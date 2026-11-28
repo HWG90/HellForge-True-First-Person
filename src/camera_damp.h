@@ -40,11 +40,12 @@ static inline TfpCameraStyle tfp_camera_style(bool bodycam, float damping_ms) {
 /* eye: the point last presented, relative to the body root in the root's frame; behind: that point minus the true
  * one; tick: when, in milliseconds; releasing: the lag is being let go (tfp_eye_damp_release), `eye` is not kept;
  * limit, ms: the lag limit and the time constant in force, which are the ones given except after a change of camera
- * style that lowered the limit (tfp_eye_damp_follow) */
-typedef struct TfpEyeDamp { float eye[3], behind[3], limit, ms; double tick; bool known, releasing; } TfpEyeDamp;
+ * style that lowered the limit (tfp_eye_damp_follow); caught: round 55, the place is the catch's (tfp_eye_catch_step),
+ * whose lag can be over the limit: a let-go takes no more of it in a frame than it would take of a lag at the limit */
+typedef struct TfpEyeDamp { float eye[3], behind[3], limit, ms; double tick; bool known, releasing, caught; } TfpEyeDamp;
 static inline void tfp_eye_damp_reset(TfpEyeDamp *d) {
   for (unsigned i = 0; i < 3; ++i) d->eye[i] = d->behind[i] = 0;
-  d->limit = d->ms = 0; d->tick = 0; d->known = false; d->releasing = false;
+  d->limit = d->ms = 0; d->tick = 0; d->known = false; d->releasing = false; d->caught = false;
 }
 /* One head-camera frame. `wanted` is the true eye relative to the body root, `damp_ms` the time constant (0: no
  * damping), `lag_m` the most the presented eye is ever behind the true one (a camera style's eye_lag_m; not above
@@ -69,6 +70,13 @@ static inline float tfp_eye_damp_follow(TfpEyeDamp *d, const float *wanted, doub
     for (unsigned i = 0; i < 3; ++i) { d->eye[i] = wanted[i]; d->behind[i] = 0; }
     d->limit = lag_m; d->ms = damp_ms; d->tick = tick; d->known = true; d->releasing = false; return 0;
   }
+  /* Round 55e: damping again while a lag the catch carried over the limit is being let go (back on foot inside the
+   * let-go): the clamp below pulled it to the limit in one frame (0.21 m: tests/camera_catch_helper_test.cpp 9). That
+   * lag is the limit in force, and it comes down to the one given at TFP_EYE_DAMP_LIMIT_M_S, as after a change of style. */
+  if (d->releasing && d->caught) {
+    const float carried = sqrtf(d->behind[0]*d->behind[0]+d->behind[1]*d->behind[1]+d->behind[2]*d->behind[2]);
+    if (isfinite(carried) && carried > d->limit) d->limit = carried;
+  }
   if (!(lag_m < d->limit)) { d->limit = lag_m; d->ms = damp_ms; }
   else { /* on the way down to a lower limit */
     d->limit -= TFP_EYE_DAMP_LIMIT_M_S*(float)(tick-d->tick)/1000;
@@ -79,6 +87,7 @@ static inline float tfp_eye_damp_follow(TfpEyeDamp *d, const float *wanted, doub
     for (unsigned i = 0; i < 3; ++i) d->eye[i] = wanted[i]+d->behind[i];
     d->releasing = false;
   }
+  d->caught = false;
   const float k = 1-expf(-(float)(tick-d->tick)/d->ms); /* the same instant again: 0, and the same answer */
   float behind[3], square = 0;
   for (unsigned i = 0; i < 3; ++i) { d->eye[i] += (wanted[i]-d->eye[i])*k; behind[i] = wanted[i]-d->eye[i]; square += behind[i]*behind[i]; }
@@ -110,6 +119,10 @@ static inline float tfp_eye_damp_let_go(TfpEyeDamp *d, double tick, uint32_t max
     const float carried = sqrtf(d->behind[0]*d->behind[0]+d->behind[1]*d->behind[1]+d->behind[2]*d->behind[2]);
     const float most = TFP_EYE_DAMP_LIMIT_M_S*(float)(tick-d->tick)/1000;
     if (carried*(1-keep) > most) keep = (carried-most)/carried;
+  } else if (d->caught) { /* round 55: the catch's lag over the limit is let go no faster than a lag at the limit */
+    const float carried = sqrtf(d->behind[0]*d->behind[0]+d->behind[1]*d->behind[1]+d->behind[2]*d->behind[2]);
+    const float most = fmaxf(d->limit*(1-keep), TFP_EYE_DAMP_LIMIT_M_S*(float)(tick-d->tick)/1000);
+    if (carried > d->limit && carried*(1-keep) > most) keep = (carried-most)/carried;
   }
   float square = 0;
   for (unsigned i = 0; i < 3; ++i) { d->behind[i] *= keep; square += d->behind[i]*d->behind[i]; }
@@ -200,5 +213,228 @@ static inline bool tfp_damp_frame_step(TfpDampFrame *f, const float *root_basis,
   frame[3] = c; frame[4] = s; frame[5] = 0;
   frame[6] = 0; frame[7] = 0; frame[8] = 1;
   return false;
+}
+/* Round 55, THE CATCH: the head camera's eye in the events that snap, and nowhere else (lock_catch_eye in
+ * src/camera_helper.c, tools/harness/replay_filter.c "event"). The damping above runs as it always did; this looks at
+ * what it would present (the damped head, against the body root, in the world's axes) and lets it through unless its
+ * step would change by more than TFP_EYE_CATCH_TRIGGER_M in the frame (what the soak counts as a big step). That is a
+ * snap of the damping's own output: a get-up from lying on the back (the root's tilt and heading snapping in one frame
+ * with the head riding them rigidly, 0.23 m in the world from rest, then the head rising 0.8 m at 4 to 7 m/s: 0.17 to
+ * 0.31 m of step change, every time, in both styles: the soaks of 2026-11-28, Stable #126 and #208, Bodycam #45, #95,
+ * #114, #212 and #231), or a dive in the head camera (0.15 to 0.28 m). Round 55's first follower, a second-order filter
+ * in every head-camera frame, took those out but doubled the floats (0.40 to 0.56 m of lag) and moved the eye where the
+ * damping had been smooth.
+ * In such a frame the catch takes over: the eye follows the head itself (not the damped head, so none of the damping's
+ * lag is added to its own), its step in the world changing from frame to frame by at most TFP_EYE_CATCH_ACCEL dt^2,
+ * more in proportion to a gap over TFP_EYE_CATCH_KNEE_M (so a long snap does not float the eye), never by more than
+ * TFP_EYE_CATCH_STEP_M (round 55e: under the soak's big step, whatever the frame's time), and never held back from the
+ * root's own change of step (the body's launch or landing), pulled to the head on TFP_EYE_CATCH_PULL_MS and braked so
+ * that it arrives at rest on it (at a gap e its speed is the head's own plus at most
+ * sqrt(2 TFP_EYE_CATCH_BRAKE TFP_EYE_CATCH_ACCEL e)). (Round 55d bounded the change of its speed against the root and
+ * held it within 0.60 m of the head; the root's change came on top of the first, and the second was a pull of its own.)
+ * It hands back to the damping from rest to rest: in a frame where the damping, started from where the eye was shown the
+ * frame before (a first-order step of the time constant in force and its limit, exactly as tfp_eye_damp_follow makes
+ * it), would present the eye within TFP_EYE_CATCH_BACK_M of the catch's place; the damping is then given that place and
+ * runs on from it, and every frame is its own again. While the head moves against the root the damping's step lags the
+ * head's and the catch's does not, so that is when the head has come to rest.
+ * It does not take a snap where jumps are looked for or the continuity carries a correction (`may` false: the
+ * continuity takes those up; round 55e the second), nor the root moving by itself (THE ROOT ALONE below), nor one of a
+ * damping already at its limit (THE FULL DAMPING below, round 55e), and it never hands back to a damping pulled along at
+ * its limit (round 55e). THE FLOAT GUARD (tfp_eye_catch_step_guarded, round 55e) keeps its float near the damping's. A frame THE CUT takes up (`cut`, src/camera_continuity.h tfp_continuity_cuts) is the
+ * damping's whatever the catch had: the cut takes the eye's whole step up as a change of camera. `force`: the catch has
+ * the eye and does not hand back (a dive in the Stable style, src/camera_helper.c: round 49 let the damping go there on
+ * 40 ms, itself a snap of up to 0.14 m). A lag the catch carried over the damping's limit, let go when the damping stops
+ * (full aim, off foot, a traversal), goes no faster than a lag at the limit would (tfp_eye_damp_let_go, `caught`).
+ * Where nothing snaps the damping's output is presented to the bit.
+ * place: the point presented the frame before, against the root (world axes); speed: its speed (m/s; known from the
+ * second frame); head: the head against the root the frame before; root: the root in the world the frame before; on:
+ * the catch has the eye. */
+#define TFP_EYE_CATCH 1                 /* tools/harness/replay_filter.c asks: an older header has none of this */
+#define TFP_EYE_CATCH_TRIGGER_M .10f    /* the damping's step changing by more than this in a frame: a snap (round 55e: was 0.06, the soak's big step;
+                                         * the 0.06 to 0.09 m engages, 25 10:14:28.671, 27 12:52:57.938, 60-A 19:34:00.991 and 30 16:38:02.152, took
+                                         * nothing out and left floats and steps worse than the damping's after them) */
+#define TFP_EYE_CATCH_ACCEL 60.0f       /* m/s^2: the most the catch's speed changes by (round 55e: was 33; TFP_EYE_CATCH_STEP_M bounds a frame now) */
+#define TFP_EYE_CATCH_PULL_MS 60.0f     /* the time constant the catch closes a small gap on */
+#define TFP_EYE_CATCH_BRAKE .5f         /* share of TFP_EYE_CATCH_ACCEL it plans to brake with */
+#define TFP_EYE_CATCH_BACK_M .003f      /* the damping takes the eye back within this of the catch's place */
+#define TFP_EYE_CATCH_KNEE_M .30f       /* a gap over this lets the speed change faster, in proportion */
+#define TFP_EYE_CATCH_STEP_M .058f      /* round 55e: the most the eye's step in the world changes by in a frame the catch has it (under the soak's 0.06 m) */
+#define TFP_EYE_CATCH_ROOT_ALONE_M .15f /* the root moved this far in a frame, the head under half as far in the world: the root alone */
+#define TFP_EYE_CATCH_FULL .95f         /* round 55e: the damping's lag this share of its limit or more: it already follows the head at the limit */
+#define TFP_EYE_CATCH_GUARD_M .025f      /* round 55e, THE FLOAT GUARD: the eye's least offset over the time below this much over the damping's alone ... */
+#define TFP_EYE_CATCH_GUARD_MS 300.0     /* ... over this long (tools/harness/trace.py FLOAT_MS, the soak's float) ... */
+#define TFP_EYE_CATCH_GUARD_UNDER_M .004f /* ... lets the step change by as much as the damping's alone would, less this */
+#define TFP_EYE_CATCH_SEEN 96u            /* frames remembered for it (300 ms at 320 frames a second) */
+/* THE FLOAT GUARD's memory: when, how far the eye shown and the damping alone were from the head, a ring; the
+ * damping alone in the world the two frames before (shadows: how many of them are known); last: the last frame's time */
+typedef struct TfpEyeCatchGuard { double tick[TFP_EYE_CATCH_SEEN], last; float eye[TFP_EYE_CATCH_SEEN], alone[TFP_EYE_CATCH_SEEN], shadow1[3], shadow2[3]; unsigned count, next, shadows; } TfpEyeCatchGuard;
+/* root_speed: the root's speed over the frame before (m/s), when root_speed_known; last_dt: that frame's time (s) */
+typedef struct TfpEyeCatch { float place[3], speed[3], head[3], root[3], root_speed[3], last_dt; double tick; bool known, speed_known, on, root_known, root_speed_known; TfpEyeCatchGuard guard; } TfpEyeCatch;
+static inline void tfp_eye_catch_reset(TfpEyeCatch *c) {
+  for (unsigned i = 0; i < 3; ++i) c->place[i] = c->speed[i] = c->head[i] = c->root[i] = c->root_speed[i] = 0;
+  c->last_dt = 0; c->tick = 0; c->known = c->speed_known = c->on = c->root_known = c->root_speed_known = false;
+  memset(&c->guard, 0, sizeof c->guard);
+}
+enum { TFP_EYE_CATCH_DAMPING = 0, TFP_EYE_CATCH_ON = 1, TFP_EYE_CATCH_BACK = 2 };
+/* One head-camera frame the damping ran in. `head`: the head against the root (world axes); `damped`: the damping's
+ * point for this frame, the same way; `damp_ms`, `limit`: the damping's time constant and lag limit in force (the
+ * hand-back's step). `out` takes the point to present. Returns TFP_EYE_CATCH_DAMPING (`out` is `damped`, to the
+ * bit), TFP_EYE_CATCH_ON (the catch's point: the caller gives the damping that place, so a lag it lets go is this
+ * one) or TFP_EYE_CATCH_BACK (handed back in this frame: `out` is the damping's step from the catch's last place,
+ * and the caller gives the damping that place). It starts again (the damping's point) after a pause longer than
+ * `max_gap_ms`, a clock that went back and an input that is not a number. */
+static inline int tfp_eye_catch_core(TfpEyeCatch *c, const float *head, const float *damped, double tick, uint32_t max_gap_ms, float damp_ms, float limit,
+                                     const float *root, bool may, bool cut, bool force, float allowed, float *out) {
+  for (unsigned i = 0; i < 3; ++i) out[i] = damped[i];
+  if (!tfp_finite3(head) || !tfp_finite3(damped) || !isfinite(tick)) { tfp_eye_catch_reset(c); return TFP_EYE_CATCH_DAMPING; }
+  if (!c->known || tick < c->tick || tick-c->tick > max_gap_ms) {
+    tfp_eye_catch_reset(c);
+    for (unsigned i = 0; i < 3; ++i) { c->place[i] = damped[i]; c->head[i] = head[i]; }
+    c->tick = tick; c->known = true;
+    c->root_known = root && tfp_finite3(root);
+    if (c->root_known) for (unsigned i = 0; i < 3; ++i) c->root[i] = root[i];
+    return TFP_EYE_CATCH_DAMPING;
+  }
+  const float dt = (float)(tick-c->tick)/1000;
+  if (!(dt > 0)) { /* the same instant again: the same answer */
+    if (!c->on) return TFP_EYE_CATCH_DAMPING;
+    for (unsigned i = 0; i < 3; ++i) out[i] = c->place[i];
+    return TFP_EYE_CATCH_ON;
+  }
+  /* THE ROOT ALONE: the game re-seating the body root by itself (the head still in the world, the root on by 0.3 to 0.6 m
+   * in one frame). Against the root that is the head jumping back; it is the continuity's to read (its re-seat), and
+   * no snap: the catch does not take it, and where it has the eye it keeps it where it was in the world. */
+  bool alone = false;
+  /* round 55e: the root's step this frame and its speed the frame before, for the bound on the eye's step in the world */
+  float root_step[3] = {0, 0, 0}, root_before[3] = {0, 0, 0}; const float last_dt = c->last_dt;
+  const bool root_steps = root && tfp_finite3(root) && c->root_known && c->root_speed_known && last_dt > 0;
+  if (root_steps) for (unsigned i = 0; i < 3; ++i) { root_step[i] = root[i]-c->root[i]; root_before[i] = c->root_speed[i]*last_dt; }
+  c->root_speed_known = root && tfp_finite3(root) && c->root_known;
+  for (unsigned i = 0; i < 3; ++i) c->root_speed[i] = c->root_speed_known ? (root[i]-c->root[i])/dt : 0;
+  c->last_dt = dt;
+  if (root && tfp_finite3(root) && c->root_known) {
+    float root_moved[3], went = 0;
+    for (unsigned i = 0; i < 3; ++i) { root_moved[i] = root[i]-c->root[i]; went += (head[i]+root_moved[i]-c->head[i])*(head[i]+root_moved[i]-c->head[i]); }
+    const float far_root = sqrtf(root_moved[0]*root_moved[0]+root_moved[1]*root_moved[1]+root_moved[2]*root_moved[2]);
+    if (far_root >= TFP_EYE_CATCH_ROOT_ALONE_M && sqrtf(went) < far_root/2) {
+      alone = true;
+      if (c->on) for (unsigned i = 0; i < 3; ++i) { c->place[i] -= root_moved[i]; c->head[i] -= root_moved[i]; }
+    }
+  }
+  c->root_known = root && tfp_finite3(root);
+  if (c->root_known) for (unsigned i = 0; i < 3; ++i) c->root[i] = root[i];
+  if (cut) { /* the continuity takes this step up whole, as a change of camera: the damping's, and its speed is not known */
+    for (unsigned i = 0; i < 3; ++i) { c->place[i] = damped[i]; c->speed[i] = 0; c->head[i] = head[i]; }
+    c->tick = tick; c->on = false; c->speed_known = false;
+    return TFP_EYE_CATCH_DAMPING;
+  }
+  if (!c->on && !force) {
+    float speed[3], change = 0;
+    for (unsigned i = 0; i < 3; ++i) { speed[i] = (damped[i]-c->place[i])/dt; change += (speed[i]-c->speed[i])*(speed[i]-c->speed[i]); }
+    /* Round 55e, THE FULL DAMPING: a damping whose lag was at its limit the frame before already moves the eye with the
+     * head; the head running on is its snap (Bodycam 27 13:08:22.449 and 29 16:20:09.050: taken, the eye went 0.45 m
+     * behind for 300 ms where the damping held 0.10 m, and a native entry came after), not one the catch can take out
+     * without floating the eye beyond the limit. */
+    float held = 0;
+    for (unsigned i = 0; i < 3; ++i) held += (c->place[i]-c->head[i])*(c->place[i]-c->head[i]);
+    const bool full = limit > 0 && sqrtf(held) >= TFP_EYE_CATCH_FULL*limit;
+    if (!may || alone || full || !c->speed_known || !(sqrtf(change)*dt > TFP_EYE_CATCH_TRIGGER_M)) { /* the damping's, to the bit */
+      for (unsigned i = 0; i < 3; ++i) { c->place[i] = damped[i]; c->speed[i] = speed[i]; c->head[i] = head[i]; }
+      c->tick = tick; c->speed_known = !alone; /* the root alone: no speed of the eye's against it */
+      return TFP_EYE_CATCH_DAMPING;
+    }
+  }
+  c->on = true;
+  float gap[3], size = 0, wanted[3], change[3], change_size = 0, next[3];
+  for (unsigned i = 0; i < 3; ++i) { gap[i] = c->head[i]-c->place[i]; size += gap[i]*gap[i]; }
+  size = sqrtf(size);
+  const float pull = size > 0 ? fminf(1000/TFP_EYE_CATCH_PULL_MS, sqrtf(2*TFP_EYE_CATCH_BRAKE*TFP_EYE_CATCH_ACCEL/size)) : 0;
+  /* Round 55e: the bound is on the eye's step in the world, from frame to frame, the measure the soak counts (round 55d
+   * bounded the change of its speed against the root: the root's own change came on top, 0.06 to 0.13 m of step change
+   * at a dive's launch where the damping had 0.04, and frames of 50 to 90 ms let 0.27 m through). The step the frame
+   * before (the eye's against the root, and the root's own) and the one wanted now (the head's step, closing the gap)
+   * differ by at most TFP_EYE_CATCH_ACCEL dt^2 (more in proportion to a gap over the knee) and never by more than
+   * TFP_EYE_CATCH_STEP_M. Where the root's steps are not known (a first frame, the root alone) its own is left out. */
+  const bool rooted = root_steps && !alone;
+  float before[3], step[3];
+  for (unsigned i = 0; i < 3; ++i) {
+    wanted[i] = (head[i]-c->head[i])/dt+gap[i]*pull;
+    before[i] = c->speed[i]*(last_dt > 0 ? last_dt : dt)+(rooted ? root_before[i] : 0);
+    change[i] = wanted[i]*dt+(rooted ? root_step[i] : 0)-before[i]; change_size += change[i]*change[i];
+  }
+  change_size = sqrtf(change_size);
+  /* The root's own change of step is the body's (a dive's launch and landing): the eye is never held back from it, so
+   * the bound is at least that (a launch of 6 m/s from one frame to the next at 60 frames a second held the eye 0.3 m
+   * behind the head under the bound alone). */
+  float root_change = 0;
+  if (rooted) for (unsigned i = 0; i < 3; ++i) root_change += (root_step[i]-root_before[i])*(root_step[i]-root_before[i]);
+  const float most = fmaxf(fmaxf(fminf(TFP_EYE_CATCH_ACCEL*dt*dt*fmaxf(1, size/TFP_EYE_CATCH_KNEE_M), TFP_EYE_CATCH_STEP_M), allowed), sqrtf(root_change));
+  const float scale = change_size > most ? most/change_size : 1;
+  for (unsigned i = 0; i < 3; ++i) { step[i] = before[i]+change[i]*scale-(rooted ? root_step[i] : 0); next[i] = c->place[i]+step[i]; }
+  int result = TFP_EYE_CATCH_ON;
+  if (!force && damp_ms > 0 && isfinite(damp_ms) && limit > 0) { /* the damping's step from the catch's last place */
+    const float k = 1-expf(-(float)(tick-c->tick)/damp_ms);
+    float back[3], lag = 0, apart = 0;
+    for (unsigned i = 0; i < 3; ++i) { back[i] = c->place[i]+(head[i]-c->place[i])*k; lag += (back[i]-head[i])*(back[i]-head[i]); }
+    lag = sqrtf(lag);
+    for (unsigned i = 0; i < 3; ++i) apart += (back[i]-next[i])*(back[i]-next[i]);
+    /* round 55e: not where that step is pulled along at the limit: that is no rest (60-A 19:40:26.775: handed back in the
+     * frame it was taken, the damping then snapped 0.18 and 0.24 m at its limit) */
+    if (lag <= limit && sqrtf(apart) <= TFP_EYE_CATCH_BACK_M) { memcpy(next, back, sizeof next); result = TFP_EYE_CATCH_BACK; c->on = false; }
+  }
+  for (unsigned i = 0; i < 3; ++i) { c->speed[i] = (next[i]-c->place[i])/dt; c->place[i] = next[i]; c->head[i] = head[i]; out[i] = next[i]; }
+  c->tick = tick; c->speed_known = true;
+  return result;
+}
+/* tfp_eye_catch_step with THE FLOAT GUARD (round 55e). `shadow`: the damping's point for this frame had the catch never
+ * had the eye (the same time constant and limit run on from where it was when the catch took the eye; while the catch
+ * does not have it, `damped` itself), against the root in the world's axes; NULL: no guard.
+ * The soak's float is the eye's least offset from the head over 300 ms. The catch, holding the step's change under
+ * TFP_EYE_CATCH_STEP_M, can be behind the head for longer than the damping would be where the head runs on (Bodycam
+ * dives and their swaps, 52-C 23:36:21.8, 38 10:27:43.8, 36 07:03:27.2: the damping snapping 0.11 to 0.25 m a frame at
+ * its 0.10 m limit, the catch 0.06 to 0.07 m off the head for 300 ms where the damping had come within 0.01 to 0.03 m
+ * of it between its snaps). Where the eye's least offset over the last TFP_EYE_CATCH_GUARD_MS is more than
+ * TFP_EYE_CATCH_GUARD_M over the damping's alone, the step may change by as much as the damping's alone does in this
+ * frame (less TFP_EYE_CATCH_GUARD_UNDER_M): never more abruptly than the eye would have moved without the catch, and
+ * nearer the head by that. Nothing else is different, and where it does not apply every frame is tfp_eye_catch_step's. */
+static inline int tfp_eye_catch_step_guarded(TfpEyeCatch *c, const float *head, const float *damped, const float *shadow, double tick, uint32_t max_gap_ms,
+                                             float damp_ms, float limit, const float *root, bool may, bool cut, bool force, float *out) {
+  TfpEyeCatchGuard *g = &c->guard;
+  const bool given = shadow && tfp_finite3(shadow) && tfp_finite3(head) && isfinite(tick);
+  if (!given || !c->known || !(tick >= g->last) || tick-g->last > max_gap_ms) { g->count = g->next = g->shadows = 0; }
+  float world[3] = {0, 0, 0}, allowed = 0;
+  const bool rooted = root && tfp_finite3(root);
+  if (given) for (unsigned i = 0; i < 3; ++i) world[i] = (rooted ? root[i] : 0)+shadow[i];
+  if (given && tick > g->last && g->shadows >= 2 && g->count > 0) {
+    float alone_change = 0, eye_least = INFINITY, alone_least = 0;
+    for (unsigned i = 0; i < 3; ++i) {
+      const float d = world[i]-2*g->shadow1[i]+g->shadow2[i]; alone_change += d*d;
+      alone_least += (shadow[i]-head[i])*(shadow[i]-head[i]);
+    }
+    alone_change = sqrtf(alone_change); alone_least = sqrtf(alone_least);
+    for (unsigned k = 0; k < g->count; ++k) {
+      const unsigned j = (g->next+TFP_EYE_CATCH_SEEN-1-k)%TFP_EYE_CATCH_SEEN;
+      if (tick-g->tick[j] > TFP_EYE_CATCH_GUARD_MS) break;
+      if (g->eye[j] < eye_least) eye_least = g->eye[j];
+      if (g->alone[j] < alone_least) alone_least = g->alone[j];
+    }
+    if (eye_least > alone_least+TFP_EYE_CATCH_GUARD_M) allowed = alone_change-TFP_EYE_CATCH_GUARD_UNDER_M;
+  }
+  const bool again = given && !(tick > g->last) && g->count > 0; /* the same instant again: remembered once */
+  const int result = tfp_eye_catch_core(c, head, damped, tick, max_gap_ms, damp_ms, limit, root, may, cut, force, allowed, out);
+  if (given && c->known && !again) {
+    float shown_off = 0, alone_off = 0;
+    for (unsigned i = 0; i < 3; ++i) { shown_off += (out[i]-head[i])*(out[i]-head[i]); alone_off += (shadow[i]-head[i])*(shadow[i]-head[i]); }
+    g->tick[g->next] = tick; g->eye[g->next] = sqrtf(shown_off); g->alone[g->next] = sqrtf(alone_off);
+    g->next = (g->next+1)%TFP_EYE_CATCH_SEEN; if (g->count < TFP_EYE_CATCH_SEEN) ++g->count;
+    for (unsigned i = 0; i < 3; ++i) { g->shadow2[i] = g->shadow1[i]; g->shadow1[i] = world[i]; }
+    if (g->shadows < 2) ++g->shadows;
+    g->last = tick;
+  }
+  return result;
+}
+static inline int tfp_eye_catch_step(TfpEyeCatch *c, const float *head, const float *damped, double tick, uint32_t max_gap_ms, float damp_ms, float limit,
+                                     const float *root, bool may, bool cut, bool force, float *out) {
+  return tfp_eye_catch_step_guarded(c, head, damped, NULL, tick, max_gap_ms, damp_ms, limit, root, may, cut, force, out);
 }
 #endif

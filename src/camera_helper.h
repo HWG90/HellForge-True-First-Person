@@ -246,6 +246,11 @@ void tfp_camera_set_settle(bool on);
  * default and after tfp_camera_reset_for_tests. Off, the root's own axes, as before. On, a level frame that turns
  * with the root only as far as the view turns the same way (src/camera_damp.h tfp_damp_frame_step). */
 void tfp_camera_set_damp_frame(bool on);
+/* Round 55: THE CATCH on the head camera's eye (src/camera_damp.h tfp_eye_catch_step: where the eye damping's output
+ * snaps, the eye follows the head with a bounded change of speed and hands back to the damping from rest to rest). On
+ * by default and after tfp_camera_reset_for_tests; off (catch_off.txt beside the DLL, to compare in the game) every
+ * frame is as before round 55. */
+void tfp_camera_set_catch(bool on);
 /* Beyond retail, and only in frames the camera lock holds. `on`: the game still presents the first-person request
  * (kind 6) although its exit has been asked for and the gun has left the first-person rig (a stim keeps the request
  * for about 0.85 s). The rig's eye then sits at the body's head; while this is on, a native frame presents the head
@@ -258,9 +263,13 @@ void tfp_camera_set_orphan(bool on);
  * TFP_ACT_DIVE: from the launch to the landing, where it becomes prone). A dive is "on foot" to the layer the lock
  * reads, so the Stable style's eye damping ran through it: with the continuity's carry on top the eye stood 0.36 to
  * 0.38 m above the rig eye when the native view came back, and floated down after the landing (soak 60: 0.355 m).
- * While this is on, in the Stable style, the head camera's eye is not damped and a lag carried is let go on 40 ms, as
- * in a clamber or a vault (src/camera_traversal.h). Bodycam is as before. The log says dive=1 while it is on (the "Held:" line after a Trace row).
- * Off (the default) and without the lock: nothing changes. */
+ * Round 49 let the Stable style's eye damping go there, on 40 ms. Round 55: the binder tells it from the avatar's own
+ * flags where the motion runtime has no sample (src/action_select.h tfp_action_flags_dive: it is idle without a
+ * controller lease, so a dive in the head camera was never told), and in the Stable style the damping runs on and THE
+ * CATCH (src/camera_damp.h tfp_eye_catch_step) is held on through the dive instead: it follows the head with none of
+ * the damping's lag, so nothing is held above the rig eye at the landing, and hands back from rest to rest after it
+ * (the 40 ms let-go of up to 0.25 m was itself a snap of 0.14 m). Bodycam is as before. The log says dive=1 while it
+ * is on (the "Held:" line after a Trace row). Off (the default) and without the lock: nothing changes. */
 void tfp_camera_set_dive(bool on);
 /* Counts since the start; behind_m: on the last such frame, how far behind the presented point the game's own eye
  * was, along the level view direction. */

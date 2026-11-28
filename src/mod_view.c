@@ -513,8 +513,9 @@ static void entry_note(void) {
  *   hold         only in a head-camera frame whose eye a swap holds: the held difference, the eye from the head
  *                camera's own in the body root's frame (m): the held native eye, its glide to the incoming weapon's
  *                eye, or its release
- *   dive         only where it is 1: the body is in a dive (the motion runtime's action), as the camera helper was
- *                told (Stable's eye damping is let go there)
+ *   dive         only where it is 1: the body is in a dive (the motion runtime's action, or without its sample the
+ *                avatar's own flags: round 55), as the camera helper was told (in the Stable style THE CATCH is held
+ *                on there, src/camera_damp.h)
  * A window is also opened when the body's action changes (src/trace_edges.h); such a window has no State line before
  * it, and "t=" starts again in it. So does one the eye opens itself (eye_edge), unless a window was open. */
 static void trace_note(void) {
@@ -524,7 +525,17 @@ static void trace_note(void) {
   const int action = motion && motion->state.phase == TFP_MOTION_PHASE_ACTIVE && motion->state.action != TFP_ACT_NONE ? (int)motion->state.action : -1;
   const unsigned edge = tfp_trace_edges_step(&edges, wire.log.has_lease, wire.controller.holding, action);
   if ((edge & TFP_TRACE_EDGE_EVENT) && lock_wanted) tfp_camera_continuity_event(); /* a lease or a hold begun or ended: the rig may be re-seated */
-  tfp_camera_set_dive(lock_wanted && action == (int)TFP_ACT_DIVE); /* round 49: Stable's eye damping is let go in a dive (src/camera_helper.h) */
+  /* Round 49: the body in a dive, for the camera helper (src/camera_helper.h tfp_camera_set_dive). Round 55: where the
+   * motion runtime has no sample (it is idle without a controller lease: a dive in the head camera, the gun out of the
+   * hands, was never told, and no kind-4 row said dive=1), from the avatar's own flags in the player snapshot
+   * (src/action_select.h tfp_action_flags_dive). */
+  bool diving = action == (int)TFP_ACT_DIVE;
+  if (lock_wanted && action < 0) {
+    TfpOpsSnapshot snapshot;
+    TfpOpsText why = {false, ""};
+    diving = tfp_ops_player_snapshot(&wire.ops, &snapshot, &why) == TFP_OPS_TRUE && tfp_action_flags_dive(snapshot.flags, sizeof snapshot.flags);
+  }
+  tfp_camera_set_dive(lock_wanted && diving);
   /* Round 24: the native view left because its request or firearm changed (a backpack picked up): the next entry may
    * hold the eye until the rig has settled (THE SETTLE). On the leave only. */
   static bool had_lease;
@@ -1157,6 +1168,14 @@ static void start(void) {
         tfp_camera_set_damp_frame(damp_frame_file != NULL);
         if (damp_frame_file) say("Test: damp_frame_on.txt: the head camera's eye is damped in a level frame that turns with the body only as far as "
                                  "the view turns the same way (a body that turns under a still view does not swing the eye)");
+        /* Round 55: THE CATCH (src/camera_damp.h tfp_eye_catch_step), on by default; catch_off.txt turns it off, to compare in
+         * the game with the eye damping alone (as before round 55). */
+        strcpy(slash + 1, "catch_off.txt");
+        FILE *catch_file = fopen(parts_path, "r");
+        if (catch_file) fclose(catch_file);
+        tfp_camera_set_catch(catch_file == NULL);
+        if (catch_file) say("Test: catch_off.txt: the head camera's eye is the eye damping's alone; a snap of it (a get-up from lying on the back, "
+                            "a dive) is shown as before round 55");
         /* The overrides of the three live features (src/wire_options.h): for testing only. */
         static const struct { const char *name; TfpFeature feature; bool on; } forced[] = {
           {"arms_live.txt", TFP_FEATURE_ARMS, true}, {"arms_off.txt", TFP_FEATURE_ARMS, false},

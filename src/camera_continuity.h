@@ -469,6 +469,40 @@ static inline void tfp_continuity_head(TfpContinuity *c, const float *head, cons
  * gave it. `detect`: jumps within a source are looked for (the native view); false: only a change of source is
  * taken up (the head camera, whose eye turns about the head with the view). Returns the correction's length;
  * `out` is the eye to present. */
+/* THE CUT's question of a frame `dt` seconds after the last (dt > 0, the state known and the frame within the gap):
+ * whether the head given makes this frame a cut (tfp_continuity_step_cut, which asks it here). `head_speed` takes the
+ * head's speed against the root that the next frame's question is asked against (1e9: none). */
+static inline bool tfp_continuity_cut_at(const TfpContinuity *c, const float *wanted, const float *world, const float *basis, const float *head,
+                                         uint32_t source, bool detect, bool quiet, float dt, float *head_speed) {
+  bool cut = false; *head_speed = 1e9f;
+  if (head && tfp_finite3(head) && c->head_known && source == c->source) {
+    float moved[3]; for (unsigned i = 0; i < 3; ++i) moved[i] = head[i]-c->head[i];
+    const float far = tfp_continuity_length(moved), bound = fmaxf(TFP_CONTINUITY_CUT_M, TFP_CONTINUITY_CUT_ACCEL*dt*dt);
+    *head_speed = far/dt;
+    /* The head jumped in the world too, as far: a root moving by itself (the game re-seating it, the head and the eye
+     * still) moves the head against the root alone, and that is the re-seat's to read, not a cut (round 19 review: the
+     * root alone 0.5 m was a cut, the eye 0.500 m off). The ten cuts seen move the head 0.33 to 0.58 m in the world. */
+    float there[3], went[3]; bool jumped = false;
+    if (c->head_placed && tfp_continuity_head_world(head, wanted, world, basis, there)) {
+      for (unsigned i = 0; i < 3; ++i) went[i] = there[i]-c->head_world[i];
+      jumped = tfp_continuity_length(went) >= bound;
+    }
+    cut = !detect && !quiet && c->head_speed < TFP_CONTINUITY_CUT_REST && far >= bound && jumped;
+  }
+  return cut;
+}
+/* Round 55: whether tfp_continuity_step_cut, called now with these, would take the frame as a cut, without calling it
+ * (nothing changes). The head camera's catch asks it before it moves the eye (src/camera_damp.h tfp_eye_catch_step): a
+ * cut takes up the whole step of the eye as a change of camera, so the catch lets the eye go there. The answer does
+ * not hang on `wanted` (the head's place in the world is the root's plus `head` in the root's axes). */
+static inline bool tfp_continuity_cuts(const TfpContinuity *c, const float *wanted, const float *world, const float *basis, const float *head,
+                                       uint32_t source, bool detect, bool quiet, double tick, uint32_t max_gap_ms) {
+  if (!world || !basis || !tfp_finite3(world)) world = basis = NULL;
+  if (!tfp_finite3(wanted) || !isfinite(tick) || !c->known || tick < c->tick || tick-c->tick > max_gap_ms) return false;
+  const float dt = (float)(tick-c->tick)/1000;
+  float speed;
+  return dt > 0 && tfp_continuity_cut_at(c, wanted, world, basis, head, source, detect, quiet, dt, &speed);
+}
 /* tfp_continuity_step_in with THE CUT: `head`, the head node the head camera's eye is built on (as the head camera's
  * own smoothing leaves it, before the eye damping), in the root's frame (as `wanted`), given only in a head-camera
  * frame of a body on foot; NULL anywhere else (nothing is a cut there). Not the eye: it sits 0.18 m ahead of the head
@@ -498,21 +532,8 @@ static inline float tfp_continuity_step_cut(TfpContinuity *c, const float *wante
   }
   float step[3], expected[3], difference[3];
   /* THE CUT: the head given in this frame and the last, of the same camera. */
-  bool cut = false; float head_speed = 1e9f;
-  if (head && tfp_finite3(head) && c->head_known && source == c->source) {
-    float moved[3]; for (unsigned i = 0; i < 3; ++i) moved[i] = head[i]-c->head[i];
-    const float far = tfp_continuity_length(moved), bound = fmaxf(TFP_CONTINUITY_CUT_M, TFP_CONTINUITY_CUT_ACCEL*dt*dt);
-    head_speed = far/dt;
-    /* The head jumped in the world too, as far: a root moving by itself (the game re-seating it, the head and the eye
-     * still) moves the head against the root alone, and that is the re-seat's to read, not a cut (round 19 review: the
-     * root alone 0.5 m was a cut, the eye 0.500 m off). The ten cuts seen move the head 0.33 to 0.58 m in the world. */
-    float there[3], went[3]; bool jumped = false;
-    if (c->head_placed && tfp_continuity_head_world(head, wanted, world, basis, there)) {
-      for (unsigned i = 0; i < 3; ++i) went[i] = there[i]-c->head_world[i];
-      jumped = tfp_continuity_length(went) >= bound;
-    }
-    cut = !detect && !quiet && c->head_speed < TFP_CONTINUITY_CUT_REST && far >= bound && jumped;
-  }
+  float head_speed = 1e9f;
+  const bool cut = tfp_continuity_cut_at(c, wanted, world, basis, head, source, detect, quiet, dt, &head_speed);
   /* a cut keeps the speed from before it for the frame after (a cut in two frames), only once */
   const float head_kept = cut && !c->head_cut ? c->head_speed : head_speed;
   const bool edge = source != c->source || cut;

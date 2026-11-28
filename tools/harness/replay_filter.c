@@ -45,6 +45,15 @@
  *                leaves out a kept leave's frames and a run that began far behind the head; the log says none of that,
  *                and here the floor is on in every such row. The presented eye in the output is the floored one.
  *
+ * Round 55: a row ends with "dive" (1: the log's "Held:" line says dive=1 for the row's tick, or replay.py --dive
+ * marks it; 0 not), and built against a camera_damp.h that has THE CATCH (TFP_EYE_CATCH) there is a further argument:
+ *   "event"      THE CATCH (src/camera_damp.h tfp_eye_catch_step) as the helper runs it (src/camera_helper.c
+ *                lock_catch_eye, from smooth_present): on what the damping presents in a row it ran in (the log's, or this
+ *                run's from where the two part), on the head node the row gives against the root in the world's axes,
+ *                not taken where jumps are looked for, handed back where THE CUT takes the frame (tfp_continuity_cuts),
+ *                held on in a Stable row in a dive (where round 49 let the damping go); where it takes the eye, the
+ *                damping is given its place and run on from there. stderr says how many rows it took.
+ *
  * The Trace lines of 0.6.0-feel.39 and before do not say how the root's axes stood. "fit" looks for them: in each
  * frame the turn of the axes from the frame before (any axis) with which this filter presents the eye the log
  * shows, the smallest such turn, or the turn of the frame before again (a root that goes on turning). Where nothing
@@ -70,7 +79,7 @@
 #endif
 
 typedef struct Row { double tick; unsigned source; int detect, quiet, fresh, given; float wanted[3], root[3], logged[3], head[3];
-                     int mask, kind, damped, off_foot, stable, rearm_only, settle_arm; float damp[3], view[3]; } Row;
+                     int mask, kind, damped, off_foot, stable, rearm_only, settle_arm, dive; float damp[3], view[3]; } Row;
 static const TfpContinuityTuning tuning = TFP_CONTINUITY_DEFAULT;
 
 static float present(TfpContinuity *c, const Row *row, const float *basis, float *shown) {
@@ -168,6 +177,7 @@ static void fit_stretch(const TfpContinuity *begin, const Row *rows, int count, 
 
 static bool settle_on; /* an argument "settle": the helper's settle_on.txt */
 static bool damp_frame, root_frame, floor_on; /* round 49, the arguments "dampframe", "rootframe" and "floor" */
+static bool event; static unsigned long catches; /* round 55, the argument "event"; how many rows THE CATCH took (stderr) */
 /* The level view direction of a row, of unit length; false: the line does not say, or it is straight up or down. */
 static bool level_view(const Row *row, float *h) {
   const float length = sqrtf(row->view[0]*row->view[0]+row->view[1]*row->view[1]);
@@ -181,6 +191,9 @@ typedef struct Rules { TfpRootMotion root; TfpTraversalWatch climb; TfpEyeDamp d
 #ifdef TFP_DAMP_FRAME
   TfpDampFrame frame;
 #endif
+#ifdef TFP_EYE_CATCH
+  TfpEyeCatch catch; TfpEyeDamp alone; /* round 55e: the damping had the catch never had the eye (the float guard) */
+#endif
 } Rules;
 static void frame_reset(Rules *r) {
 #ifdef TFP_DAMP_FRAME
@@ -189,10 +202,20 @@ static void frame_reset(Rules *r) {
   (void)r;
 #endif
 }
-static void rules_stretch(Rules *r) { memset(&r->root, 0, sizeof r->root); memset(&r->climb, 0, sizeof r->climb); tfp_eye_damp_reset(&r->damp); frame_reset(r); r->diverged = r->synced = false; }
+static void follow_reset(Rules *r) {
+#ifdef TFP_EYE_CATCH
+  tfp_eye_catch_reset(&r->catch); tfp_eye_damp_reset(&r->alone);
+#else
+  (void)r;
+#endif
+}
+static void rules_stretch(Rules *r) { memset(&r->root, 0, sizeof r->root); memset(&r->climb, 0, sizeof r->climb); tfp_eye_damp_reset(&r->damp); frame_reset(r); follow_reset(r); r->diverged = r->synced = false; }
 static void to_root(const float *v, const float *basis, float *out) { for (int a = 0; a < 3; ++a) { out[a] = 0; for (int k = 0; k < 3; ++k) out[a] += v[k]*basis[a*3+k]; } }
 static void to_world(const float *v, const float *basis, float *out) { for (int k = 0; k < 3; ++k) { out[k] = 0; for (int a = 0; a < 3; ++a) out[k] += v[a]*basis[a*3+k]; } }
 static void rules_apply(Rules *r, TfpContinuity *c, Row *row, const float *basis) {
+#ifdef TFP_EYE_CATCH
+  bool catching = false, c_forced = false; float c_ms = 0, c_lag = 0, c_raw[3], c_offset[3], c_frame[9], c_rel[3];
+#endif
   const bool known = row->mask >= 0; const uint32_t mask = known ? (uint32_t)row->mask : 0u;
   /* the eye damping: in a head-camera frame other than the native view's (the helper's head-camera branch) */
   const bool climbing = known && tfp_traversal_recent(&r->climb, mask, row->tick, 250);
@@ -211,10 +234,14 @@ static void rules_apply(Rules *r, TfpContinuity *c, Row *row, const float *basis
     /* What is low-passed is the head node against the root, not the eye built on it (0.18 m along the level view and
      * 0.04 m up, which the helper does not filter): in axes that turn or tilt under a still view the two differ, by
      * 0.075 m in the frame the root's tilt went in soak 60. The eye stands in only where the row has no head. */
-    if (row->given && (damp_frame || root_frame)) for (int k = 0; k < 3; ++k) offset[k] = row->head[k]-row->root[k];
+    if (row->given && (damp_frame || root_frame || event)) for (int k = 0; k < 3; ++k) offset[k] = row->head[k]-row->root[k];
     to_root(offset, frame, raw_rel); to_root(row->damp, frame, behind);
     const bool on_foot = row->kind == 4 && !row->off_foot && !row->quiet, ruled = tfp_traversal_damps(on_foot, climbing);
     const float ms = row->stable == 1 ? TFP_STABLE_EYE_DAMP_MS : r->bodycam_ms, lag = row->stable == 1 ? TFP_STABLE_EYE_LAG_M : TFP_EYE_DAMP_LAG_M;
+    /* Round 55, "event": a Stable row in a dive (the log's dive=1, or replay.py --dive) is damped and the catch runs
+     * there, held (round 49 let the damping go, on 40 ms: the log's rows are that, so the run parts from the log). */
+    const bool forced = event && on_foot && ruled && row->stable == 1 && row->dive == 1;
+    if (forced) r->diverged = true;
     /* as logged: the state is the logged one. A run's first row is, whatever its frame: nothing came before it. */
     if (!r->diverged && ruled == on_foot && (own || !r->synced)) {
       if (row->damped == 1) {
@@ -240,7 +267,17 @@ static void rules_apply(Rules *r, TfpContinuity *c, Row *row, const float *basis
       float added[3]; to_world(lagged, frame, added);
       for (int k = 0; k < 3; ++k) row->wanted[k] = raw[k]+added[k];
     }
-  } else { tfp_eye_damp_reset(&r->damp); frame_reset(r); r->diverged = r->synced = false; }
+#ifdef TFP_EYE_CATCH
+    if (event && ruled && ms > 0 && (row->damped == 1 || r->diverged || forced)) {
+      catching = true; c_forced = forced; c_ms = ms; c_lag = lag;
+      memcpy(c_raw, raw, sizeof c_raw); memcpy(c_rel, raw_rel, sizeof c_rel); memcpy(c_offset, offset, sizeof c_offset); memcpy(c_frame, frame, sizeof c_frame);
+    } else tfp_eye_catch_reset(&r->catch);
+#endif
+  } else { tfp_eye_damp_reset(&r->damp); frame_reset(r); r->diverged = r->synced = false;
+#ifdef TFP_EYE_CATCH
+    tfp_eye_catch_reset(&r->catch);
+#endif
+  }
   /* jumps looked for */
   const bool moving = tfp_root_motion_step(&r->root, row->root, row->tick, 250);
   bool detect = row->detect != 0;
@@ -248,6 +285,49 @@ static void rules_apply(Rules *r, TfpContinuity *c, Row *row, const float *basis
   if (detect && row->rearm_only == 1 && !in_run) detect = false;
   if (known) detect = tfp_traversal_detect(detect, row->source == 1, mask, moving);
   row->detect = detect;
+#ifdef TFP_EYE_CATCH
+  /* Round 55, "event": THE CATCH (src/camera_damp.h tfp_eye_catch_step) on what the damping presents in this row (the
+   * log's, or the run's from where they part), as the helper runs it (smooth_present, after it knows whether jumps are
+   * looked for): in a row the damping ran in, on the head node against the root in the world's axes, not taken where
+   * jumps are looked for (the continuity takes those up). Where it takes the eye, the damping is given its place and
+   * run on from there (from here the run is no longer the log's). */
+  if (catching) {
+    float head[3], damped[3], out[3];
+    for (int k = 0; k < 3; ++k) { head[k] = c_offset[k]; damped[k] = c_offset[k]+(row->wanted[k]-c_raw[k]); }
+    /* THE CUT, asked as present() will ask it */
+    float wanted_rel[3] = {0}, head_rel[3] = {0};
+    for (int a = 0; a < 3; ++a) for (int k = 0; k < 3; ++k) { wanted_rel[a] += (row->wanted[k]-row->root[k])*basis[a*3+k]; head_rel[a] += (row->head[k]-row->root[k])*basis[a*3+k]; }
+    const bool cut = row->given && tfp_continuity_cuts(c, wanted_rel, row->wanted, basis, head_rel, row->source, detect, row->quiet != 0, row->tick, 250);
+    /* round 55e: the damping had the catch never had the eye (the helper's lock_eye_alone), for THE FLOAT GUARD */
+    float alone[3];
+#ifdef TFP_EYE_CATCH_GUARD_M
+    if (!r->catch.on) { r->alone = r->damp; memcpy(alone, damped, sizeof alone); }
+    else {
+      float run[3], lagged[3], added[3];
+      tfp_eye_damp_follow(&r->alone, c_rel, row->tick, 250, c_ms, c_lag, run);
+      for (int a = 0; a < 3; ++a) lagged[a] = run[a]-c_rel[a];
+      to_world(lagged, c_frame, added);
+      for (int k = 0; k < 3; ++k) alone[k] = head[k]+added[k];
+    }
+    const int took = tfp_eye_catch_step_guarded(&r->catch, head, damped, alone, row->tick, 250, r->damp.known ? r->damp.ms : c_ms,
+                                                r->damp.known ? r->damp.limit : c_lag, row->root, !detect && !c->active, cut, c_forced, out);
+#else
+    memcpy(alone, damped, sizeof alone);
+    const int took = tfp_eye_catch_step(&r->catch, head, damped, row->tick, 250, r->damp.known ? r->damp.ms : c_ms, r->damp.known ? r->damp.limit : c_lag,
+                                        row->root, !detect && !c->active, cut, c_forced, out);
+#endif
+    (void)alone; /* round 55e: not while the continuity carries a correction (`may`) */
+    if (took != TFP_EYE_CATCH_DAMPING) {
+      float held[3], node[3];
+      for (int k = 0; k < 3; ++k) row->wanted[k] = c_raw[k]+(out[k]-head[k]);
+      to_root(out, c_frame, held); to_root(head, c_frame, node);
+      r->damp.known = true; r->damp.releasing = false; r->damp.tick = row->tick; r->damp.ms = c_ms; r->damp.caught = took == TFP_EYE_CATCH_ON;
+      if (!(r->damp.limit > 0)) r->damp.limit = c_lag;
+      for (int a = 0; a < 3; ++a) { r->damp.eye[a] = held[a]; r->damp.behind[a] = held[a]-node[a]; }
+      r->diverged = true; ++catches;
+    }
+  }
+#endif
 #ifdef TFP_CONTINUITY_SETTLE_MS
   c->settle_ok = settle_on && known && mask == 0 && row->source == 2 && !row->quiet && ((row->settle_arm >= 0 && row->settle_arm != r->settled_arm) || c->settling);
 #endif
@@ -261,6 +341,7 @@ int main(int argc, char **argv) {
     if (!strcmp(argv[i], "dampframe")) damp_frame = true;
     if (!strcmp(argv[i], "rootframe")) root_frame = true;
     if (!strcmp(argv[i], "floor")) floor_on = true;
+    if (!strcmp(argv[i], "event")) event = true;
   }
   int count = 0, room = 1024; Row *rows = malloc((size_t)room*sizeof *rows); float *axes = malloc((size_t)room*9*sizeof *axes);
   for (;;) {
@@ -272,7 +353,7 @@ int main(int argc, char **argv) {
     if (scanf("%d %f %f %f", &row.given, row.head, row.head+1, row.head+2) != 4) return 1;
     if (scanf("%d %d %d %d %f %f %f %d %d %d", &row.mask, &row.kind, &row.damped, &row.off_foot, row.damp, row.damp+1, row.damp+2, &row.stable,
               &row.rearm_only, &row.settle_arm) != 10) return 1;
-    if (scanf("%f %f %f", row.view, row.view+1, row.view+2) != 3) return 1;
+    if (scanf("%f %f %f %d", row.view, row.view+1, row.view+2, &row.dive) != 4) return 1;
     rows[count++] = row;
   }
   TfpContinuity c; memset(&c, 0, sizeof c);
@@ -328,5 +409,6 @@ int main(int argc, char **argv) {
     from = to;
   }
   free(rows); free(axes);
+  if (event) fprintf(stderr, "catch rows %lu\n", catches);
   return 0;
 }

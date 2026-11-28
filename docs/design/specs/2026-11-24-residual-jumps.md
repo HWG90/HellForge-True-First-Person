@@ -1250,3 +1250,71 @@ obstacle).
 6. A dive + swap in Stable on open ground: the float gone, and what the entry's second frame does (0.083 m in the
    replay); and the `hold=` rows of that dive, for the glide.
 7. The four new phases' scripts: that each plays what it is named for.
+
+## Round 55: THE CATCH (the head camera's eye where the damping snaps)
+
+Branch `round55d-eye-follower-dive-hold` (55d, then 55e's rules from the soak regressions). `src/camera_damp.h`
+`tfp_eye_catch_step_guarded`, wired in `src/camera_helper.c` (`lock_damp_eye`, `lock_catch_eye`, `smooth_present`) and
+run again by `tools/harness/replay_filter.c` "event". The eye damping runs as on main; where its own step would change
+by more than 0.10 m in a frame (a get-up from lying on the back, a dive in the head camera) the catch has the eye: it
+follows the head itself, its step in the world changing by at most `min(60 dt^2 x knee, 0.058 m)` and never held back
+from the root's own change of step, and hands back to the damping from rest to rest.
+
+### The rules (55e)
+
+- Engage over 0.10 m of the damping's step change (55d: 0.06; the 0.06 to 0.09 m engages took nothing out).
+- Not where jumps are looked for, nor while the continuity carries a correction (`may = !(detect || smooth.active)`).
+- Not where the damping's lag was at 95 % of its limit or more the frame before (THE FULL DAMPING).
+- No hand-back to a damping step that would be pulled along at its limit.
+- The bound is on the eye's step in the world; the root's own change passes (a 6 m/s launch at 60 fps).
+- THE FLOAT GUARD: the damping alone is run beside the catch (`lock_eye_alone`); where the eye's least offset over
+  300 ms is 0.025 m over it, the step may change by as much as the damping alone's, less 4 mm.
+- THE CUT's frame is the damping's whatever the catch had; a Stable dive holds the catch on (no hand-back).
+- Added in review: damping again inside the let-go of a lag the catch carried over the limit (back on foot within
+  it) brings that lag down at `TFP_EYE_DAMP_LIMIT_M_S`, as a lowered limit does; the clamp put 0.31 m to 0.10 m in one
+  frame (0.20 m of step change). No soak frame reaches it: all 49 soak replays are identical to b1a0909's.
+
+### The evidence (check of b1a0909 against main a57f916, all 49 `~/.cache/tfp-soak-*.modlog`)
+
+| Window | Step change, main -> branch (beyond the root) | Float, main -> branch |
+|---|---|---|
+| A126 | 0.240 -> 0.058 | 0.208 -> 0.004 |
+| A208 | 0.260 -> 0.058 | 0.200 -> 0.006 |
+| C231 | 0.309 -> 0.058 | 0.100 -> 0.012 |
+| C45 / C95 / C114 | -> 0.058 each | -> 0.002 / 0.007 / 0.005 |
+| C8 | 0.151 -> 0.100 (0.058; main's own landing frame) | 0.033 -> 0.010 |
+| C51 | 0.279 -> 0.101 (0.052; the root's own step) | 0.100 -> 0.059 |
+| C117 | 0.177 -> 0.060 (0.052) | 0.033 -> 0.031 |
+| A228 | 0.199 -> 0.066 (0.052) | 0.250 -> 0.024 |
+
+Over the soaks: frames with a step change of 0.06 m or more 3,252 -> 3,042; 271 frames better by over 5 mm, 461 worse
+by over 5 mm, 9 of those at 0.06 m or more and every one of them the root's own step (-0.008 to +0.002 m beyond it:
+38 10:16:04.197; 52-C 23:35:26.850, 23:37:01.064; 67-A 11:24:51.599; 68-C 11:27:50.722, 11:28:09.017, 11:28:18.432,
+11:29:13.619, 11:31:23.791); 0 frames worse beyond the root. Float episodes over 0.26 m: 94 -> 94, none new over
+FLOAT_M.
+
+### Accepted exceptions (the owner's ruling, 2026-11-28)
+
+The brief's end state was no float frame worse than main by more than 0.03 m. Two remain, and are accepted as named
+exceptions for the size of the improvement above (the get-ups' 0.24 to 0.31 m to 0.058 m, the floats down, the big
+steps 3,252 -> 3,042, no frame worse beyond the root):
+
+1. **Soak 30, 16:25:53.730: 0.005 -> 0.049 m (0.044 over main).** A native-view frame (kind 6), across a 167 ms gap
+   between trace windows. The catch held the eye 0.38 m from main's at 16:25:53.564 and carried it into the native
+   view; the eye entered it 0.153 m from main's at .597. The log has no rows for those 167 ms.
+2. **Soak 52-C, 23:36:22.036: 0.027 -> 0.067 m (0.040 over main; 0.010 over the allowance).** A Bodycam dive: the
+   catch's 0.058 m bound leaves the eye 0.27 m from main's for about 100 ms.
+
+### Tests
+
+`tests/camera_catch_helper_test.cpp` (`tests/run-camera-catch-helper.sh`) runs the catch through the helper on the
+fake game memory, and the same scenes, logged with the catch off, through `replay_filter.c` "event": the replay's eye
+is the helper's within 0.2 mm in every frame (so the soak numbers above rest on code a test ties to the helper).
+`tests/camera_damp_test.c` adds the knee's pace, the guard's 4 mm and the let-go resumption. Every rule is killed by
+at least one test when removed (the mutation table is in the commit); the one survivor, `lock_eye_alone` not reset in
+another frame, is equivalent (it is set from the damping in every damped frame before the catch can have the eye).
+
+### What only the game can show
+
+1. That the get-ups and head-camera dives no longer snap, in both styles.
+2. Soak 30 16:25:53 and 52-C 23:36:22 above: whether either is seen as a float.
