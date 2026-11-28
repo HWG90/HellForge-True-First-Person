@@ -687,6 +687,22 @@ static int compat_part(void) {
     CHECK(tfp_settings_menu_number(tfp_wire_settings(&wire), TFP_MENU_motion_strength) == 135 && disk_writes[0] == 1 && disk_writes[1] == 1 && !disk_copies);
     tfp_wire_settings_free(&wire);
   }
+  { /* ---- round 58: sandboxed with a user folder that takes no file (src/sandbox_env.h): src/mod_view.c gives the store
+     * no writer. Changes stay in the session, nothing is written, copied or converted, and no line is said per change ---- */
+    disk_clear();
+    disk_put("settings.json", feel24_text, strlen(feel24_text));
+    new_wire();
+    CHECK(tfp_wire_settings_bind(&wire, disk_text("settings.json"), strlen(feel24_text), "settings.json"));
+    tfp_wire_settings_disk(&wire, NULL, true);
+    CHECK(!logged("Converted") && !logged("Refused") && !disk_writes[0] && !disk_writes[1] && !disk_copies);
+    CHECK(tfp_wire_settings_locked_set(&wire, TFP_LOCKED_fov_degrees, false, false, 96));
+    CHECK(tfp_wire_settings_menu_set(&wire, TFP_MENU_motion_strength, false, false, 135));
+    for (int i = 0; i < 3; i++) tfp_wire_settings_save_frame(&wire);
+    CHECK(!disk_writes[0] && !disk_writes[1] && !disk_copies && disk_count() == 1 && !strcmp(disk_text("settings.json"), feel24_text));
+    CHECK(!logged("Saved") && !logged("Refused"));
+    CHECK(tfp_locked_view_fov_degrees(&wire) == 96 && tfp_settings_menu_number(tfp_wire_settings(&wire), TFP_MENU_motion_strength) == 135);
+    tfp_wire_settings_free(&wire);
+  }
   { /* ---- a file of 0.6.0-feel.20 to feel.24 is converted at the start: the member is gone from settings.json, the
      * file as it was is kept, the options are in locked_view.json, and everything else is as it was ---- */
     disk_clear();
