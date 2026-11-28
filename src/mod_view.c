@@ -14,6 +14,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "quit_guard.h"
+#include "start_trace.h"
 void tfp_head_set_parts(unsigned parts); /* head_visibility.c: beyond-retail test switch */
 void tfp_wire_engine_allow_arms(bool allowed); /* wire_engine.c: beyond-retail switch */
 #include "hellforge_mod.h"
@@ -180,6 +181,7 @@ static bool zoom_steady;
 static bool hold_lease;
 static char arms_refusal[200]; /* why the render hook may not go in, as last logged: one line per reason */
 static bool engine_hooked, pose_hook_told[TFP_WIN_POSE_HOOKS];
+static char engine_refusal[240]; /* round 57: why the engine bridge is off when it is not lua51.dll's own status */
 static char settings_text[TFP_SETTINGS_MAX], locked_text[1 << 16];
 /* Two places hold settings.json. The one beside this DLL is made at build time (tools/convert_settings.py)
  * and is the first run's; HellForge holds a session's mod files read-only, so what the menu and the poser
@@ -305,9 +307,83 @@ static void say(const char *format, ...) {
   va_end(args);
   hf->log(owner, "%s", line);
 }
+/* ---- round 57: start-up breadcrumbs (src/start_trace.h, docs/design/START-TRACE.md) ---------------------------------
+ * start-progress.txt in the mod's own user folder (the settings' folder, %LOCALAPPDATA%\Goose\HellForge\TrueFirstPerson,
+ * which HellForge redirects under Documents\HellForge\userdata; never the game folder). */
+static TfpStartTrace start_trace;
+static bool start_path(char *path, size_t size, bool make_folders, const char *suffix) {
+  char base[MAX_PATH];
+  static const char *const folders[] = {"Goose", "Goose\\HellForge", "Goose\\HellForge\\TrueFirstPerson"};
+  DWORD n = GetEnvironmentVariableA("LOCALAPPDATA", base, sizeof base);
+  if (!n || n >= sizeof base) return false;
+  for (size_t i = 0; make_folders && i < sizeof folders / sizeof *folders; i++) {
+    snprintf(path, size, "%s\\%s", base, folders[i]);
+    CreateDirectoryA(path, NULL);
+  }
+  return (size_t)snprintf(path, size, "%s\\%s\\" TFP_START_FILE "%s", base, folders[2], suffix) < size;
+}
+static size_t start_read(void *u, char *text, size_t size) {
+  char path[MAX_PATH + 64];
+  DWORD got = 0, total = 0;
+  (void)u;
+  if (!start_path(path, sizeof path, false, "")) return 0;
+  HANDLE file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+  if (file == INVALID_HANDLE_VALUE) return 0;
+  while (total < size && ReadFile(file, text + total, (DWORD)(size - total), &got, NULL) && got) total += got;
+  CloseHandle(file);
+  return total;
+}
+static bool start_rewrite(void *u, const char *text, size_t length) {
+  char path[MAX_PATH + 64], temp[MAX_PATH + 64];
+  DWORD put = 0;
+  (void)u;
+  if (!start_path(path, sizeof path, true, "") || !start_path(temp, sizeof temp, false, ".new")) return false;
+  HANDLE file = CreateFileA(temp, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+  if (file == INVALID_HANDLE_VALUE) return false;
+  bool ok = WriteFile(file, text, (DWORD)length, &put, NULL) && put == length && FlushFileBuffers(file);
+  CloseHandle(file);
+  if (ok) ok = MoveFileExA(temp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+  if (!ok) DeleteFileA(temp);
+  return ok;
+}
+/* One line at the end of the file; FlushFileBuffers when asked (each begin), so the marker is on the disk before the step. */
+static bool start_append(void *u, const char *line, size_t length, bool flush) {
+  char path[MAX_PATH + 64];
+  DWORD put = 0;
+  (void)u;
+  if (!start_path(path, sizeof path, false, "")) return false;
+  HANDLE file = CreateFileA(path, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+  if (file == INVALID_HANDLE_VALUE) return false;
+  bool ok = WriteFile(file, line, (DWORD)length, &put, NULL) && put == length && (!flush || FlushFileBuffers(file));
+  CloseHandle(file);
+  return ok;
+}
+static bool start_remove(void *u) {
+  char path[MAX_PATH + 64];
+  (void)u;
+  if (!start_path(path, sizeof path, false, "")) return false;
+  return DeleteFileA(path) || GetLastError() == ERROR_FILE_NOT_FOUND || GetLastError() == ERROR_PATH_NOT_FOUND;
+}
+static void start_say(void *u, const char *line) { (void)u; say("%s", line); }
+/* At init: what the last start left decides this start's skips. The record belongs to this copy of the DLL (its size and time). */
+static void start_trace_open(void) {
+  static const TfpStartIo io = {NULL, start_read, start_rewrite, start_append, start_remove, start_say};
+  char build[64] = TFP_VIEW_VERSION, dll[MAX_PATH];
+  HMODULE self = NULL;
+  WIN32_FILE_ATTRIBUTE_DATA data;
+  if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR)(void *)start_trace_open, &self)
+      && GetModuleFileNameA(self, dll, sizeof dll) && GetFileAttributesExA(dll, GetFileExInfoStandard, &data))
+    snprintf(build, sizeof build, "%s-%lx-%08lx%08lx", TFP_VIEW_VERSION, (unsigned long)data.nFileSizeLow,
+             (unsigned long)data.ftLastWriteTime.dwHighDateTime, (unsigned long)data.ftLastWriteTime.dwLowDateTime);
+  tfp_start_trace_open(&start_trace, &io, build);
+  tfp_start_bind(&start_trace);
+}
+static bool start_step(TfpStartStep step) { return tfp_start_trace_begin(&start_trace, step); }
+static void start_done(TfpStartStep step) { tfp_start_trace_done(&start_trace, step); }
 static void refuse(const char *why) {
   stage = REFUSED;
   say("Refused: %s. True First Person stays off for this session.", why);
+  tfp_start_trace_end(&start_trace, false); /* a refusal is no stop: nothing is skipped for it next time */
 }
 
 /* ---- load-time checks ---------------------------------------------------------------------------- */
@@ -1214,7 +1290,7 @@ static void start(void) {
     parts.locked_origin = where_locked[0] ? where_locked : "locked_view.json";
     parts.pose = tfp_wire_pose_linked(), parts.pose_io = tfp_win_pose_io();
     parts.engine = engine_hooked ? tfp_win_engine_api() : NULL;
-    if (!engine_hooked) say("Refused: engine bridge: %s", eng_status());
+    if (!engine_hooked) say("Refused: engine bridge: %s", engine_refusal[0] ? engine_refusal : eng_status());
     tfp_win_effects_platform(&fx_platform, tfp_win_exe());
     parts.effects = &fx_platform;
     parts.editor = tfp_mod_editor_platform(&fx_platform);
@@ -1310,33 +1386,52 @@ static void release_on_game_thread(void) {
 /* docs/design/QUIT-CRASH.md. The engine's own release routine for a {pointer, count} pair is hooked once; when it is
  * called for the one object whose release faults, each of its three pairs that the block allocator cannot own is
  * emptied first, so the routine skips it. Those few pages are then simply left to the process exit. Every other call passes through untouched. */
-static void (*quit_release_original)(uint64_t *pair);
-static void quit_release_hook(uint64_t *pair) {
+/* Round 57: the detour is src/quit_guard_thunk.S, which keeps every argument register around this work and then jumps
+ * to the original (tfp_quit_release_original) as the game called it. Here only the pair in RCX is looked at. */
+void *tfp_quit_release_original;
+void tfp_quit_release_work(uint64_t *pair) {
   uint64_t state = 0;
   if (pair && tfp_win_read(tfp_win_game() + TFP_QUIT_GUARD_STATE, &state, sizeof state) && state
       && (uint64_t)(uintptr_t)pair == state + TFP_QUIT_GUARD_TABLE) {
     for (int i = 0; i < TFP_QUIT_GUARD_PAIRS; i++)
       if (tfp_quit_guard_faulty(pair[i * 2])) pair[i * 2] = 0, *(uint32_t *)&pair[i * 2 + 1] = 0;
   }
-  quit_release_original(pair);
 }
+static bool quit_guard_tried;
 static void quit_guard(void) {
-  static bool tried;
-  static const uint8_t expected[20] = {0x48, 0x89, 0x5c, 0x24, 0x08, 0x48, 0x89, 0x6c, 0x24, 0x10, 0x48, 0x89, 0x74, 0x24, 0x18, 0x57, 0x48, 0x83, 0xec, 0x20};
-  uint8_t code[20];
-  if (tried) return;
-  tried = true;
-  uint64_t at = tfp_win_game() + TFP_QUIT_GUARD_RELEASE;
-  if (!tfp_win_read(at, code, sizeof code) || memcmp(code, expected, sizeof code)) {
-    say("Quit guard: off: game.dll+0x%x is not the release routine of build 25480438 (or another mod already hooks it)", TFP_QUIT_GUARD_RELEASE);
+  uint8_t original[TFP_QUIT_GUARD_PIN_BYTES], live[TFP_QUIT_GUARD_LIVE];
+  unsigned at = 0;
+  if (quit_guard_tried) return;
+  quit_guard_tried = true;
+  if (!start_step(TFP_START_QUIT_GUARD)) { say("Quit guard: off: skipped this start (the last start stopped while it was hooked)"); return; }
+  const uint64_t where = tfp_win_game() + TFP_QUIT_GUARD_RELEASE;
+  /* round 57: the 93-byte pin through read_code (the code before any hook), and the live first bytes unchanged */
+  const bool read_original = hf->read_code((uintptr_t)where, original, sizeof original) == 0, read_live = tfp_win_read(where, live, sizeof live);
+  switch (tfp_quit_guard_check(read_original ? original : NULL, read_live ? live : NULL, &at)) {
+  case TFP_QUIT_PIN_OK: break;
+  case TFP_QUIT_PIN_UNREADABLE:
+    say("Quit guard: off: game.dll+0x%x could not be read", TFP_QUIT_GUARD_RELEASE);
+    start_done(TFP_START_QUIT_GUARD);
+    return;
+  case TFP_QUIT_PIN_CHANGED:
+    say("Quit guard: off: game.dll+0x%x is not the release routine of build 25480438 (its %u pinned bytes differ from byte %u on)",
+        TFP_QUIT_GUARD_RELEASE, (unsigned)TFP_QUIT_GUARD_PIN_BYTES, at);
+    start_done(TFP_START_QUIT_GUARD);
+    return;
+  case TFP_QUIT_PIN_HOOKED:
+    say("Quit guard: off: another mod already hooks game.dll+0x%x (its live byte %u differs from the code before any hook)", TFP_QUIT_GUARD_RELEASE, at);
+    start_done(TFP_START_QUIT_GUARD);
     return;
   }
-  if (hf->hook(owner, (uintptr_t)at, (void *)quit_release_hook, (void **)&quit_release_original) != 0 || !quit_release_original) {
-    quit_release_original = NULL;
+  if (hf->hook(owner, (uintptr_t)where, (void *)tfp_quit_release_thunk, &tfp_quit_release_original) != 0 || !tfp_quit_release_original) {
+    tfp_quit_release_original = NULL;
     say("Quit guard: off: HellForge refused the hook at game.dll+0x%x", TFP_QUIT_GUARD_RELEASE);
+    start_done(TFP_START_QUIT_GUARD);
     return;
   }
-  say("Quit guard: on: the game's faulty release of its table at state+0x%x is skipped while closing (game.dll+0x%x)", TFP_QUIT_GUARD_TABLE, TFP_QUIT_GUARD_RELEASE);
+  start_done(TFP_START_QUIT_GUARD);
+  say("Quit guard: on: the game's faulty release of its table at state+0x%x is skipped while closing (game.dll+0x%x; its %u-byte pin matched; "
+      "every argument register is passed on)", TFP_QUIT_GUARD_TABLE, TFP_QUIT_GUARD_RELEASE, (unsigned)TFP_QUIT_GUARD_PIN_BYTES);
 }
 
 static void fov_lock_tick(void) { /* every tick: the field of view is locked while the view is being shown */
@@ -1622,13 +1717,91 @@ static void guard_resolve(void) {
     say("Keys: the game's chat state is not readable yet (%s); until it is, a toggle press right after other typing is ignored", why);
   }
 }
+/* Round 57: the first tick, with its step skipped (the last start stopped in it), waits 15 seconds after the game's first update. */
+static uint64_t first_tick_wait_until;
+static bool first_tick_seen;
+static bool first_tick_ready(void) {
+  if (!first_tick_seen) {
+    first_tick_seen = true;
+    if (!start_step(TFP_START_FIRST_TICK)) {
+      first_tick_wait_until = GetTickCount64() + 15000;
+      say("Start: the first tick's checks wait 15 seconds (the last start stopped in the first tick)");
+    }
+  }
+  return GetTickCount64() >= first_tick_wait_until;
+}
+/* Round 57: the start-up is complete once the quit guard was tried and (feel) the engine checks ran, the placement editor
+ * and the settings menu are settled; at most 30 seconds after Ready. Then start-progress.txt goes, and a skip of this start
+ * is shown once on the screen (the host's HUD, as the F11 notice; not when a NEST registration was the step skipped). */
+static uint64_t running_since;
+static TfpF11HintHud start_hud;
+static void start_settle(void) {
+  if (start_trace.ended) return;
+  const uint64_t now = GetTickCount64();
+  bool settled = quit_guard_tried;
+#ifdef TFP_FEEL
+  settled = settled && tfp_mod_editor_settled() && tfp_wire_panel_choice(&wire) != TFP_CHOICE_DECIDING &&
+            (!engine_hooked || tfp_wire_engine_state(&wire, TFP_WE_HEAD) != TFP_WE_WAITING);
+#endif
+  if (!settled && now < running_since + 30000) return;
+  tfp_start_trace_end(&start_trace, true);
+  char notice[200], why[160];
+  if (tfp_start_trace_notice(&start_trace, notice, sizeof notice) && !start_trace.skip[TFP_START_EDITOR_PANEL] && !start_trace.skip[TFP_START_SETTINGS_PANEL]) {
+    HMODULE host = GetModuleHandleA(OV_HOST_DLL);
+    OvApiFn get = host ? (OvApiFn)(void *)GetProcAddress(host, "ov_api") : NULL;
+    if (!tfp_f11_hint_hud_show(&start_hud, get ? get(3) : NULL, "goose.true-first-person/start-notice", notice, why, sizeof why))
+      say("Start: the notice could not be shown on the screen (%s)", why);
+  }
+}
+#ifdef TFP_FEEL
+/* Round 57: after the pins, lua51.dll is checked and the hooks armed (src/engine.c eng_arm), then the tick waits for the
+ * engine's state, caught at the game's next script call (at most 3 seconds), so that start() and the Ready lines come
+ * as before. False: not yet. */
+static int engine_check_stage; /* 0 not begun, 1 armed and waiting for the state, 2 done */
+static uint64_t engine_wait_until;
+static bool engine_check(uint64_t now) {
+  if (engine_check_stage == 2) return true;
+  if (engine_check_stage == 0) {
+    engine_check_stage = 2;
+    if (!engine_hooked) return true;
+    if (!start_step(TFP_START_LUA_CHECK)) {
+      engine_hooked = false;
+      snprintf(engine_refusal, sizeof engine_refusal, "skipped this start (the last start stopped while lua51.dll was checked and the state caught); "
+               "the lua51.dll hooks stay passive");
+      return true;
+    }
+    char why[200];
+    if (!eng_arm(GetCurrentThreadId(), why, sizeof why)) {
+      engine_hooked = false;
+      snprintf(engine_refusal, sizeof engine_refusal, "%s; the lua51.dll hooks stay passive (every call passes straight through)", why);
+      start_done(TFP_START_LUA_CHECK);
+      return true;
+    }
+    engine_check_stage = 1, engine_wait_until = now + 3000;
+    if (!eng_ready()) return false; /* caught at the game's script update after this tick */
+  }
+  if (!eng_ready() && now < engine_wait_until) return false;
+  if (!eng_ready()) say("Waiting: the engine's Lua state was not caught within 3 seconds of the checks; starting without it (it is caught at a later script call)");
+  start_done(TFP_START_LUA_CHECK);
+  engine_check_stage = 2;
+  return true;
+}
+/* Round 57: the engine binder's checks as start-up steps (src/wire_engine.h tfp_wire_engine_set_start_steps). */
+static TfpStartStep engine_step(int what) {
+  return what == TFP_WE_HEAD ? TFP_START_ENGINE_HEAD : what == TFP_WE_SLEEVES ? TFP_START_ENGINE_ARMS : what == TFP_WE_GRIP ? TFP_START_ENGINE_GRIP : TFP_START_MATHS;
+}
+static bool engine_step_begin(int what) { return start_step(engine_step(what)); }
+static void engine_step_done(int what) { start_done(engine_step(what)); }
+#endif
+static bool pins_passed;
 static void tick_body(void) {
+  if (stage == WAIT_MODULES && !first_tick_ready()) return; /* round 57 */
 #ifdef TFP_FEEL
   int64_t mark = perf_qpc(); /* round 28: the sections of the Perf line */
   if (stage == RUNNING) { gate_note(); steady_note(); ads_seat_tick(); }
   cockpit_frame_tick(); /* round 45: the cockpit frame over the see-through seat; hidden when not RUNNING */
 #endif
-  if (stage == RUNNING) { quit_guard(); fov_lock_tick(); lock_note(); fov_note(); }   /* not earlier: the game module and the guarded reader are set up in WAIT_MODULES */
+  if (stage == RUNNING) { quit_guard(); start_settle(); fov_lock_tick(); lock_note(); fov_note(); }   /* not earlier: the game module and the guarded reader are set up in WAIT_MODULES */
 #ifdef TFP_FEEL
   perf_lap(TFP_PERF_PRE, &mark);
 #endif
@@ -1639,7 +1812,12 @@ static void tick_body(void) {
     say("Tick: game-thread callback on thread %lu (HellForge runs it before the game's own update)", (unsigned long)GetCurrentThreadId());
   }
   if (stage == WAIT_MODULES) {
-    if (!tfp_win_setup(hf, owner)) return;
+    start_done(TFP_START_FIRST_TICK);
+    if (!start_step(TFP_START_IMAGE)) {
+      refuse("its image checks are skipped this start: the last start stopped in them (start-progress.txt in the settings' folder)");
+      return;
+    }
+    if (!tfp_win_setup(hf, owner)) { start_done(TFP_START_IMAGE); return; }
     if (conflicting_mod()) {
       refuse(TFP_CONFLICT_ID " is loaded. It hooks game.dll+0x12b2ae0 (the aim controller's exit), which this mod pins; switch it off "
              "on the Mods page");
@@ -1650,6 +1828,7 @@ static void tick_body(void) {
       return;
     }
     say("Image: game.dll and helldivers2.exe are build 25480438");
+    start_done(TFP_START_IMAGE);
     stage = WAIT_PINS;
   }
 #ifdef TFP_FEEL
@@ -1671,17 +1850,34 @@ static void tick_body(void) {
   if (stage == WAIT_PINS) {
     uint64_t now = GetTickCount64();
     if (pressed) say("Refused: the toggle key before the game's code pages could be read; try again once a mission or the ship is loaded");
-    if (now < next_pin_check) return;
-    next_pin_check = now + 500;
-    int pins = check_pins(true);
-    if (pins < 0 && !told_waiting) {
-      told_waiting = true;
-      say("Waiting: some pinned code pages are not readable yet (they are once a player exists)");
+    if (!pins_passed) {
+      if (now < next_pin_check) return;
+      next_pin_check = now + 500;
+      if (!start_step(TFP_START_PINS)) {
+        refuse("its code pins are skipped this start: the last start stopped while they were compared (start-progress.txt in the settings' folder)");
+        return;
+      }
+      int pins = check_pins(true);
+      if (pins < 0 && !told_waiting) {
+        told_waiting = true;
+        say("Waiting: some pinned code pages are not readable yet (they are once a player exists)");
+      }
+      const bool ready = pins > 0 && fields_ready();
+      start_done(TFP_START_PINS);
+      if (!ready) return;
+      pins_passed = true;
     }
-    if (pins <= 0) return;
-    if (!fields_ready()) return;
+#ifdef TFP_FEEL
+    if (!engine_check(now)) return; /* round 57: lua51.dll checked, the hooks armed, the engine's state caught */
+#endif
+    if (!start_step(TFP_START_SETTINGS)) {
+      refuse("its start (settings, binders) is skipped this start: the last start stopped in it (start-progress.txt in the settings' folder)");
+      return;
+    }
     start();
+    start_done(TFP_START_SETTINGS);
     if (stage != RUNNING) return;
+    running_since = GetTickCount64();
   }
   if (pressed) wire.toggle_requested = true;
 
@@ -1792,6 +1988,7 @@ static void session_end(HfMod *mod, HfEvent event, void *unused) {
   restored += tfp_render_slot_restore();
 #endif
   hf->log(mod, "Session end: %u dispatch slot(s) put back", restored);
+  tfp_start_trace_end(&start_trace, false); /* round 57: a session that ended before the start-up was complete is no stop */
 }
 
 #ifdef TFP_FEEL
@@ -1841,6 +2038,7 @@ __declspec(dllexport) int hellforge_mod_unload(const HfApi *api, HfMod *mod, uin
     return 1;
   }
   eng_set_script_probe(NULL);
+  tfp_start_trace_end(&start_trace, false); /* round 57 */
   tfp_mod_editor_retire();   /* its panel stays registered with the overlay host: closed, and drawing nothing */
   tfp_mod_panel_retire();    /* the settings panel likewise */
   tfp_cockpit_hud_retire(&cockpit_hud, cockpit_host()); /* round 45: the cockpit frame's HUD panel likewise (closed already: no seat is held) */
@@ -1864,13 +2062,20 @@ __declspec(dllexport) int hellforge_mod_init(const HfApi *api, HfMod *mod) {
   bool live = api->size >= offsetof(HfApi, load_phase) + sizeof api->load_phase && api->load_phase && api->load_phase(mod) == HF_LOAD_LIVE;
   say("True First Person " TFP_VIEW_VERSION " (feel build): retail 0.5.41-smooth.66 in C for build 25480438. %s", live
       ? "Set up live, while the game runs: the same set-up as at the game's start." : "Set up as the game started.");
-  engine_hooked = tfp_win_engine_init(api, mod); /* hooks lua51.dll's lua_pcall / lua_close, from the loader's thread as the donor did */
+  start_trace_open(); /* round 57: what the last start left; this start's breadcrumbs */
+  /* hooks lua51.dll's lua_pcall / lua_close, from the loader's thread as the donor did; passive until the first tick has
+   * checked the game and lua51.dll (round 57, src/engine.h eng_arm) */
+  if (start_step(TFP_START_LUA_HOOKS)) engine_hooked = tfp_win_engine_init(api, mod), start_done(TFP_START_LUA_HOOKS);
+  else snprintf(engine_refusal, sizeof engine_refusal, "skipped this start (the last start stopped while lua51.dll was hooked); lua51.dll is not hooked");
+  tfp_wire_engine_set_start_steps(engine_step_begin, engine_step_done);
 #else
+  start_trace_open();
   say("True First Person " TFP_VIEW_VERSION " (view only): retail 0.5.41-smooth.66 in C for build 25480438.");
 #endif
   api->on(mod, HF_EVENT_SESSION_END, session_end, NULL);
   if (!api->on_game_thread(mod, tick, NULL)) {
     say("Refused: the game-thread callback could not be registered");
+    tfp_start_trace_end(&start_trace, false);
     return 1;
   }
   return 0;

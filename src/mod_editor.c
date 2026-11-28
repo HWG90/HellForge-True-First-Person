@@ -5,6 +5,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include "start_trace.h"
 #include "mod_editor.h"
 #include "mod_menu.h"
 #include "goose_overlay.h"
@@ -219,7 +220,14 @@ void tfp_mod_editor_tick(const HfApi *hf, HfMod *mod, int editor_key) {
   snprintf(id, sizeof id, "goose.true-first-person/placement@%lx-%llx", (unsigned long)GetCurrentProcessId(), (unsigned long long)now);
   OvPanelDef def = {sizeof def, id, "True First Person: placement", OV_PANEL_WINDOW, 0,
                     OV_WINDOW_NO_RESIZE | OV_WINDOW_AUTO_SIZE | OV_WINDOW_NO_TITLE | OV_WINDOW_NO_SCROLLBAR | OV_WINDOW_NO_MOVE, 0, 0, draw, NULL};
+  /* round 57: the start-up breadcrumb (src/start_trace.h); skipped this start: no panel, no editor */
+  if (!tfp_start_begin(TFP_START_EDITOR_PANEL)) {
+    gave_up = true;
+    hf->log(mod, "Placement editor: off this start: its panel is not registered with NEST (the last start stopped while it was registered)");
+    return;
+  }
   panel = ov->register_panel(&def);
+  tfp_start_done(TFP_START_EDITOR_PANEL);
   if (!panel) { gave_up = true; hf->log(mod, "Refused: placement editor: Goose Overlay Host did not take the panel"); return; }
   if (ov->set_panel_alpha) ov->set_panel_alpha(panel, 0);   /* the host's own window stays empty: the editor draws its panel itself */
   hf->log(mod, "Ready: placement editor panel registered with Goose Overlay Host (API %u)", (unsigned)ov->version);

@@ -467,6 +467,11 @@ static TfpOpsSnapshot sample(void) {
   return s;
 }
 
+/* round 57: the start-up breadcrumbs as the mod sets them (src/mod_view.c), recorded */
+static int step_skip = -1;
+static unsigned step_begun, step_done_mask;
+static bool step_begin(int what) { step_begun |= 1u << what; return what != step_skip; }
+static void step_done(int what) { step_done_mask |= 1u << what; }
 int main(void) {
   TfpOpsHost memory;
   TfpWirePlatform platform = {NULL, test_clock, test_mouse, capture};
@@ -836,6 +841,22 @@ int main(void) {
   CHECK(logged("Refused: arm pieces: value maths observed=largest difference") && logged("(Quaternion.multiply) over 16 comparisons expected=the engine's own answers within 0.0001"));
   CHECK(logged("Refused: grip hand: value maths") && tfp_wire_engine_state(&wire, TFP_WE_GRIP) == TFP_WE_REFUSED && tfp_wire_engine_state(&wire, TFP_WE_HEAD) == TFP_WE_RESOLVED);
   swap_multiply = false;
+  RECATCH();
+  CHECK(!logged("Refused") && tfp_wire_engine_state(&wire, TFP_WE_GRIP) == TFP_WE_RESOLVED);
+
+  /* ---- round 57: the start-up breadcrumbs around each check (src/start_trace.h); a check skipped this start refuses only its module ---- */
+  tfp_wire_engine_set_start_steps(step_begin, step_done);
+  step_skip = TFP_WE_HEAD, step_begun = step_done_mask = 0;
+  RECATCH();
+  CHECK(logged("Refused: head visibility: skipped this start") && logged_count("Refused") == 1 && tfp_wire_engine_state(&wire, TFP_WE_HEAD) == TFP_WE_REFUSED);
+  CHECK(tfp_wire_engine_state(&wire, TFP_WE_SLEEVES) == TFP_WE_RESOLVED && tfp_wire_engine_state(&wire, TFP_WE_GRIP) == TFP_WE_RESOLVED);
+  CHECK(step_begun == (1u << TFP_WE_HEAD | 1u << TFP_WE_SLEEVES | 1u << TFP_WE_GRIP | 1u << TFP_WE_MODULES));  /* every check, the maths too */
+  CHECK(step_done_mask == (1u << TFP_WE_SLEEVES | 1u << TFP_WE_GRIP | 1u << TFP_WE_MODULES));                /* each one that ran, after it */
+  step_skip = TFP_WE_MODULES;
+  RECATCH();
+  CHECK(logged("Refused: sleeves and hand grips: the maths check is skipped this start") && tfp_wire_engine_state(&wire, TFP_WE_HEAD) == TFP_WE_RESOLVED);
+  CHECK(tfp_wire_engine_state(&wire, TFP_WE_SLEEVES) == TFP_WE_REFUSED && tfp_wire_engine_state(&wire, TFP_WE_GRIP) == TFP_WE_REFUSED);
+  tfp_wire_engine_set_start_steps(NULL, NULL);
   RECATCH();
   CHECK(!logged("Refused") && tfp_wire_engine_state(&wire, TFP_WE_GRIP) == TFP_WE_RESOLVED);
 
