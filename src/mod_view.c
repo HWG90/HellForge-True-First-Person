@@ -1158,16 +1158,23 @@ static void start(void) {
         tfp_camera_set_settle(settle_file != NULL);
         if (settle_file) say("Test: settle_on.txt: the native view coming back on mask 0 after it was left for a new request or firearm holds the "
                              "eye against the root until the rig is steady (3 frames, 350 ms at most), then eases once (THE SETTLE)");
-        /* Round 55: THE DIVE HOLD (src/camera_damp.h tfp_eye_follow_step), off by default: replayed over the soaks'
-         * head-camera dives (tools/harness/replay.py --follow --dive-hold) it made two of four worse and floated the
-         * eye 0.28 to 0.54 m; on only to compare in the game. (Round 49's damp_frame_on.txt is gone: the head camera's
-         * eye is always followed in that frame now, src/camera_helper.c lock_damp_eye.) */
-        strcpy(slash + 1, "dive_hold_on.txt");
-        FILE *dive_hold_file = fopen(parts_path, "r");
-        if (dive_hold_file) fclose(dive_hold_file);
-        tfp_camera_set_dive_hold(dive_hold_file != NULL);
-        if (dive_hold_file) say("Test: dive_hold_on.txt: in a dive in the head camera the eye is held at the head's place from before the dive "
-                                "(0.30 m from the head at most) and let go from rest to rest at the dive's end");
+        /* Round 49: the frame the head camera's eye is damped in (src/camera_damp.h tfp_damp_frame_step), off by default:
+         * it takes the 0.31 m out of a get-up from lying on the back, and replayed over the soaks (tools/harness/replay.py
+         * --damp-frame against --root-frame) it made other frames worse by more than 5 mm; on only to compare in the game. */
+        strcpy(slash + 1, "damp_frame_on.txt");
+        FILE *damp_frame_file = fopen(parts_path, "r");
+        if (damp_frame_file) fclose(damp_frame_file);
+        tfp_camera_set_damp_frame(damp_frame_file != NULL);
+        if (damp_frame_file) say("Test: damp_frame_on.txt: the head camera's eye is damped in a level frame that turns with the body only as far as "
+                                 "the view turns the same way (a body that turns under a still view does not swing the eye)");
+        /* Round 55: THE CATCH (src/camera_damp.h tfp_eye_catch_step), on by default; catch_off.txt turns it off, to compare in
+         * the game with the eye damping alone (as before round 55). */
+        strcpy(slash + 1, "catch_off.txt");
+        FILE *catch_file = fopen(parts_path, "r");
+        if (catch_file) fclose(catch_file);
+        tfp_camera_set_catch(catch_file == NULL);
+        if (catch_file) say("Test: catch_off.txt: the head camera's eye is the eye damping's alone; a snap of it (a get-up from lying on the back, "
+                            "a dive) is shown as before round 55");
         /* The overrides of the three live features (src/wire_options.h): for testing only. */
         static const struct { const char *name; TfpFeature feature; bool on; } forced[] = {
           {"arms_live.txt", TFP_FEATURE_ARMS, true}, {"arms_off.txt", TFP_FEATURE_ARMS, false},

@@ -420,12 +420,15 @@ int main() {
       g.end();
     }
     auto apart = [&](int i) { float d = 0; for (int k = 0; k < 3; ++k) d += (record[1][i][k] - record[0][i][k]) * (record[1][i][k] - record[0][i][k]); return std::sqrt(d); };
-    CHECK(frames[0] == 82 && frames[1] == 82 && apart(21) > .09f && apart(21) < .1001f); // carried at death
+    // Round 55: the head's 0.43 m in one frame from rest (g.head above) is a snap THE CATCH takes (src/camera_damp.h):
+    // what is carried at death is its lag, not the damping's 0.10 m, and it is let go no faster than a lag at the limit
+    CHECK(frames[0] == 82 && frames[1] == 82 && apart(21) > .09f && apart(21) < .45f); // carried at death
     CHECK(apart(22) > .06f && apart(22) < apart(21));                                    // the first frame down: eased
     bool falling = true;
-    for (int i = 23; i < 82; ++i) if (apart(i) > apart(i - 1) * .9f + 1e-6f) falling = false; // 10 ms of 40: 0.78 a frame
-    CHECK(falling && apart(21 + 15) < .01f);                                              // 150 ms: within 1 cm of the head's eye
-    CHECK(!std::memcmp(record[0][21 + 30], record[1][21 + 30], sizeof record[0][0] * 31)); // and gone
+    for (int i = 23; i < 82; ++i) if (apart(i) > apart(i - 1) * (apart(i - 1) > .1f ? 1.0f : .9f) + 1e-6f) falling = false; // 10 ms of 40: 0.78 a frame (over the limit: a lag at the limit's pace)
+    CHECK(falling && apart(21 + 15) < .10f && apart(21 + 25) < .01f);                    // 150 ms: under the limit; 250 ms: within 1 cm of the head's eye
+    for (int i = 22; i < 82; ++i) CHECK(apart(i - 1) - apart(i) < .1f * (1 - std::exp(-10.0f / 40)) + 1e-4f); // no faster than a lag at the limit
+    CHECK(!std::memcmp(record[0][21 + 35], record[1][21 + 35], sizeof record[0][0] * 26)); // and gone
     std::printf("damping let go at death: %.3f m carried, %.3f m in the first frame down, %.4f m after 150 ms\n", apart(21), apart(22), apart(36));
   }
   std::printf("camera death: %d checks, %d failed\n", checks, failed);

@@ -147,8 +147,13 @@ struct Game {
 };
 
 // `bodycam`: the camera style (src/camera_damp.h). Every scenario before 19 is Bodycam, which is the camera before the style existed.
+// Round 55: scenarios of the eye damping's own mechanics that reach its limit by a drop of the head of 0.5 m in one
+// frame (16, 17, 20) set this: that drop is a snap THE CATCH takes (src/camera_damp.h), so they run with it off, as
+// before round 55, and scenario 27 runs the same drops with it on (the default everywhere else).
+static bool no_catch;
 static void fresh(bool lock, bool smooth, bool trace = false, float damping_ms = 0, bool bodycam = true) {
   tfp_camera_reset_for_tests();
+  if (no_catch) tfp_camera_set_catch(false);
   TfpCameraHost host{};
   host.hook = reinterpret_cast<uint64_t>(&hook_marker); host.read = host_read; host.readable_span = host_readable_span; host.now = host_now;
   host.writable_slot = host_true_slot; host.executable = host_executable; host.cas = host_cas; host.write = host_write; host.pin = host_pin;
@@ -736,23 +741,27 @@ int main() {
   {
     const double slow = 1000.0 / 30, dt = 1000.0 / 144;
     static Twice t;
-    float went[2][2] = {{0, 0}, {0, 0}}; // [frame switch][damped]: the farthest the eye went from where it stood
-    for (int frame = 0; frame < 2; ++frame) {
+    float went[3][2] = {{0, 0}, {0, 0}, {0, 0}}; // [frame switch; 2: the root's axes with THE CATCH][damped]: the farthest the eye went from where it stood
+    for (int frame = 0; frame < 3; ++frame) {
+      no_catch = frame < 2; // round 55: the damping alone, then (2) in the root's axes with THE CATCH on
+      if (frame == 2) went[2][0] = went[2][1] = 0;
       twice(t, false, 180, [&](Game &g, auto keep) {
         const float head[3] = {1.5f, 2.2f, 1.5f};
         std::memcpy(g.s.head, head, 12);
         for (int i = 0; i < 10; ++i) { g.hip(); g.frame(slow); keep(); }
         for (int i = 1; i <= 8; ++i) { g.pose(1, 2, 0, .2f + .288f * i); std::memcpy(g.s.head, head, 12); g.hip(); g.frame(slow); keep(); }
         for (int i = 0; i < 10; ++i) { g.hip(); g.frame(slow); keep(); }
-      }, frame != 0);
+      }, frame == 1);
       CHECK(t.frames[0] == 28 && t.frames[1] == 28);
       for (int damped = 0; damped < 2; ++damped) for (int i = 10; i < 28; ++i) {
         float d = 0; for (int k = 0; k < 3; ++k) d += (t.at[damped][i][k] - t.at[damped][9][k]) * (t.at[damped][i][k] - t.at[damped][9][k]);
         went[frame][damped] = std::fmax(went[frame][damped], std::sqrt(d));
       }
-      std::printf("the root alone turning 132 degrees under a still view and a still head, the damping's frame %s: the eye went %.4f m at most, undamped %.4f m\n",
-                  frame ? "on" : "off", went[frame][1], went[frame][0]);
+      std::printf("the root alone turning 132 degrees under a still view and a still head, the damping's frame %s%s: the eye went %.4f m at most, undamped %.4f m\n",
+                  frame == 1 ? "on" : "off", frame == 2 ? ", THE CATCH on" : "", went[frame][1], went[frame][0]);
     }
+    no_catch = false;
+    CHECK(went[2][1] <= went[2][0] + 1e-3f);            // round 55: the swing is a snap of the damping's, and THE CATCH takes it
     CHECK(std::fabs(went[0][0] - went[1][0]) < 1e-6f);  // the switch changes nothing without damping
     CHECK(went[0][1] > went[0][0] + .03f);              // the root's axes: swung further than the undamped eye
     CHECK(went[1][1] <= went[1][0] + 1e-4f);            // the frame: no further
@@ -775,7 +784,9 @@ int main() {
   }
   // ---- 16. The way out of damping. A lag is carried (the head dropped 0.5 m in a frame: 0.10 m, the limit), then
   // the body leaves 'on foot' or full aim begins. The lag is not dropped in that frame: it is let go on 40 ms, is
-  // under 1 cm within 150 ms and gone after that, and the head's own motion meanwhile is not damped again. ----
+  // under 1 cm within 150 ms and gone after that, and the head's own motion meanwhile is not damped again. (THE CATCH
+  // off: no_catch; 16 to 20.) ----
+  no_catch = true;
   for (int way = 0; way < 2; ++way) {
     const double dt = 1000.0 / 144;
     static Twice t;
@@ -993,6 +1004,7 @@ int main() {
       CHECK(!std::memcmp(out[0][at600], out[1][at600], sizeof(float) * 4 * (at + after - at600))); // gone: the undamped camera
     }
   }
+  no_catch = false;
   // ---- 21. The trace says what the eye damping did to the wanted eye, and whether the body was on foot. The
   // wanted eye of a head-camera frame is written after the damping, so a log could not say whether the damping ran
   // in a frame, how far behind the head the eye was, or where the head itself was (round 10, 2026-11-24: prone and a
@@ -1342,6 +1354,54 @@ int main() {
       g.end();
     }
     tfp_camera_set_settle(false);
+  }
+  // ---- 31. Round 55, THE CATCH (src/camera_damp.h tfp_eye_catch_step) through the helper, on by default. The head
+  // drops 0.5 m in one frame (no smooth eye: no cut), Bodycam at 300 ms, 30 and 144 frames a second. The damping
+  // alone shows 0.40 m of it in that frame (0.10 m its limit); with the catch on the eye's step changes by no more than
+  // the catch's bound in any frame (33 m/s^2, stiffened in proportion past 0.30 m of gap), it comes to the head, and
+  // hands back: from there every frame is the damping's again (the same bytes as with the catch off). Then the same
+  // drop with the body leaving 'on foot' while the catch has the eye: what it carries is let go no faster than a lag at
+  // the damping's limit (0.10 m on 40 ms), and is gone. ----
+  for (int rate = 0; rate < 2; ++rate) for (int leave = 0; leave < 2; ++leave) {
+    const double dt = rate ? 1000.0 / 144 : 1000.0 / 30;
+    const int still = rate ? 60 : 15, after = rate ? 300 : 60;
+    static Twice t; // [0] THE CATCH off, [1] on
+    for (int on = 0; on < 2; ++on) {
+      fresh(true, false, false, 300);
+      tfp_camera_set_catch(on != 0);
+      clock_ms = 900000;
+      Game g; g.pose(1, 2, 0, .2f); g.look(.2f, 0); g.hip(); g.begin();
+      t.frames[on] = 0;
+      for (int i = 0; i < still; ++i) { g.hip(); g.frame(dt); std::memcpy(t.at[on][t.frames[on]++], sent.position, 16); }
+      g.pose(1, 2, 0, .2f, 1.0f);
+      for (int i = 0; i < after; ++i) {
+        if (leave && i == (rate ? 6 : 2)) g.s.state = 50; // off foot while the catch has the eye
+        g.hip(); g.frame(dt); std::memcpy(t.at[on][t.frames[on]++], sent.position, 16);
+      }
+      CHECK(tfp_camera_error() == 0);
+      g.end();
+    }
+    auto change = [&](int run, int i) { float d = 0; for (int k = 0; k < 3; ++k) { const float v = t.at[run][i][k] - 2 * t.at[run][i - 1][k] + t.at[run][i - 2][k]; d += v * v; } return std::sqrt(d); };
+    float most[2] = {0, 0};
+    for (int run = 0; run < 2; ++run) for (int i = still; i < still + after; ++i) most[run] = std::fmax(most[run], change(run, i));
+    const float bound = 33.0f * static_cast<float>(dt * dt) / 1e6f * (.5f / .3f) + 1e-3f;
+    std::printf("THE CATCH, the head 0.5 m down in one frame, %g frames a second%s: the step changes by %.4f m at most (the damping alone %.4f m)\n",
+                1000 / dt, leave ? ", off foot while caught" : "", most[1], most[0]);
+    CHECK(t.same(0, still));
+    CHECK(most[0] > .30f);
+    if (!leave) {
+      CHECK(most[1] <= bound);
+      // handed back: from there the damping runs on from where the catch left the eye, and comes to the head as the
+      // damping alone does (the two within 1 mm by the end)
+      std::printf("  %.4f m from the damping alone's eye 300 ms after the drop, %.5f m at the end\n", t.apart(still + static_cast<int>(300 / dt)), t.apart(still + after - 1));
+      CHECK(t.apart(still + after - 1) < 1e-3f);
+    } else {
+      const float pace = .10f * (1 - std::exp(-static_cast<float>(dt) / 40)) + 1e-4f;
+      bool paced = true;
+      for (int i = still + (rate ? 8 : 4); i < still + after; ++i) if (t.apart(i - 1) - t.apart(i) > pace && t.apart(i - 1) > .10f) paced = false;
+      CHECK(paced);
+      CHECK(t.same(still + after - 5, still + after));
+    }
   }
   std::printf("camera smooth: %d checks, %d failed\n", checks, failed);
   return failed != 0;

@@ -1,4 +1,4 @@
-/* Round 55, THE FOLLOWER (src/camera_damp.h tfp_eye_follow_step): rows of the soaks of 2026-11-28 (0.6.0-feel.59, main
+/* Round 55, THE CATCH (src/camera_damp.h tfp_eye_catch_step; first written for round 55's follower): rows of the soaks of 2026-11-28 (0.6.0-feel.59, main
  * d19fd57; ~/.cache/tfp-soak-67-A.modlog, Stable, and ~/.cache/tfp-soak-68-C.modlog, Bodycam, on the machine that ran
  * them), in the head camera (kind 4), the gun out of the hands, from the mod's "Trace:" lines:
  *   standup_stable_rows   soak event #126, a get-up from lying on the back (Stable):

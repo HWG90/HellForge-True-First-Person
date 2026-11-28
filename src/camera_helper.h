@@ -242,6 +242,15 @@ void tfp_camera_settle_arm(void);
 /* Round 24: THE SETTLE itself, a test switch (settle_on.txt beside the DLL); off by default and after
  * tfp_camera_reset_for_tests. Off, an armed entry is presented as without it. */
 void tfp_camera_set_settle(bool on);
+/* Round 49: the frame the head camera's eye is damped in, a test switch (damp_frame_on.txt beside the DLL); off by
+ * default and after tfp_camera_reset_for_tests. Off, the root's own axes, as before. On, a level frame that turns
+ * with the root only as far as the view turns the same way (src/camera_damp.h tfp_damp_frame_step). */
+void tfp_camera_set_damp_frame(bool on);
+/* Round 55: THE CATCH on the head camera's eye (src/camera_damp.h tfp_eye_catch_step: where the eye damping's output
+ * snaps, the eye follows the head with a bounded change of speed and hands back to the damping from rest to rest). On
+ * by default and after tfp_camera_reset_for_tests; off (catch_off.txt beside the DLL, to compare in the game) every
+ * frame is as before round 55. */
+void tfp_camera_set_catch(bool on);
 /* Beyond retail, and only in frames the camera lock holds. `on`: the game still presents the first-person request
  * (kind 6) although its exit has been asked for and the gun has left the first-person rig (a stim keeps the request
  * for about 0.85 s). The rig's eye then sits at the body's head; while this is on, a native frame presents the head
@@ -250,18 +259,18 @@ void tfp_camera_set_settle(bool on);
  * whose head or rig eye cannot be proven is presented as any other native frame and counted as refused. Off (the
  * default) and without the lock: nothing is reached or read. */
 void tfp_camera_set_orphan(bool on);
-/* Beyond retail, round 49: the binder says each tick whether the body is in a dive (TFP_ACT_DIVE: from the launch to
- * the landing, where it becomes prone): the motion runtime's action where it runs, and otherwise (round 55: it is idle
- * without a controller lease, so the head camera never heard of a dive) the avatar's own flags (src/action_select.h
- * tfp_action_flags_dive). The log says dive=1 while it is on (the "Held:" line after a Trace row). Round 49 let the
- * Stable style's eye damping go in a dive; round 55's follower runs through it (lock_damp_eye), so with the switch
- * below off it changes nothing but the log. Off (the default) and without the lock: nothing changes. */
+/* Beyond retail, round 49: the binder says each tick whether the body is in a dive (the motion runtime's action,
+ * TFP_ACT_DIVE: from the launch to the landing, where it becomes prone). A dive is "on foot" to the layer the lock
+ * reads, so the Stable style's eye damping ran through it: with the continuity's carry on top the eye stood 0.36 to
+ * 0.38 m above the rig eye when the native view came back, and floated down after the landing (soak 60: 0.355 m).
+ * Round 49 let the Stable style's eye damping go there, on 40 ms. Round 55: the binder tells it from the avatar's own
+ * flags where the motion runtime has no sample (src/action_select.h tfp_action_flags_dive: it is idle without a
+ * controller lease, so a dive in the head camera was never told), and in the Stable style the damping runs on and THE
+ * CATCH (src/camera_damp.h tfp_eye_catch_step) is held on through the dive instead: it follows the head with none of
+ * the damping's lag, so nothing is held above the rig eye at the landing, and hands back from rest to rest after it
+ * (the 40 ms let-go of up to 0.25 m was itself a snap of 0.14 m). Bodycam is as before. The log says dive=1 while it
+ * is on (the "Held:" line after a Trace row). Off (the default) and without the lock: nothing changes. */
 void tfp_camera_set_dive(bool on);
-/* Round 55: THE DIVE HOLD (src/camera_damp.h tfp_eye_follow_step), a test switch (dive_hold_on.txt beside the DLL); off
- * by default and after tfp_camera_reset_for_tests: replayed over the soaks' head-camera dives it made two of four
- * worse and floated the eye 0.28 to 0.54 m. On, in a head-camera frame of a dive the follower holds the eye at the
- * head's place of the frame before the dive, and lets it go from rest to rest at the dive's end. */
-void tfp_camera_set_dive_hold(bool on);
 /* Counts since the start; behind_m: on the last such frame, how far behind the presented point the game's own eye
  * was, along the level view direction. */
 typedef struct TfpCameraOrphanStats { uint64_t frames, refused; float behind_m; } TfpCameraOrphanStats;
