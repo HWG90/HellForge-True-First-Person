@@ -83,6 +83,9 @@ Defaults are the store's defaults (retail's, and the locked view's); on a first 
 | Bob and sway | Weapon sway strength | slider | 0 to 300, step 5 | 100 | settings.json menu.weapon_sway_strength |
 | Bob and sway | Weapon sway response speed | slider | 25 to 200, step 5 | 100 | settings.json menu.weapon_sway_speed |
 | Bob and sway | Sprint weapon movement | slider | 0 to 200, step 5 | 100 | settings.json menu.sprint_motion_strength |
+| Bob and sway | Idle sway (%) | slider | 0 to 200, step 5 | 100 | locked_view.json idle_sway_strength (round 60; src/motion_math.h TFP_MOTION_FEEL); 0 off |
+| Bob and sway | Weapon cant (%) | slider | 0 to 200, step 5 | 100 | locked_view.json weapon_cant_strength (round 60); 0 off |
+| Bob and sway | Landing dip (%) | slider | 0 to 200, step 5 | 100 | locked_view.json landing_dip_strength (round 60); 0 off |
 | Locked view | Camera lock | toggle |  | on | locked_view.json camera_lock |
 | Locked view | Field of view lock | toggle |  | on | locked_view.json fov_lock |
 | Locked view | Field of view (degrees) | slider | 50 to 120, step 1 | 80 | locked_view.json fov_degrees |

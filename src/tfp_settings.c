@@ -1015,3 +1015,16 @@ size_t tfp_settings_write_locked(const TfpSettings *s, char *out, size_t size) {
   if (out && size) out[w.used < size ? w.used : size - 1] = 0;
   return w.used;
 }
+
+/* Round 60 (tfp_settings.h TFP_SETTINGS_LOCKED, src/motion_math.h TFP_MOTION_FEEL). */
+void tfp_settings_motion_feel(const TfpSettings *s, TfpMotionOptions *out) {
+  static const struct { int feel; TfpSettingsLockedId id; } rows[TFP_MOTION_FEEL_COUNT] = {
+    {TFP_MOTION_IDLE_SWAY, TFP_LOCKED_idle_sway_strength}, {TFP_MOTION_CANT, TFP_LOCKED_weapon_cant_strength},
+    {TFP_MOTION_LANDING_DIP, TFP_LOCKED_landing_dip_strength}};
+  for (int i = 0; i < TFP_MOTION_FEEL_COUNT; i++) {
+    double n = tfp_settings_locked_number(s, rows[i].id);
+    if (n != n || n < 0) n = 0;
+    if (n > 200) n = 200;
+    out->feel[rows[i].feel] = (TfpMotionNumber){TFP_MOTION_NUMBER, n / 100};
+  }
+}

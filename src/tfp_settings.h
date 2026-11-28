@@ -96,7 +96,11 @@ typedef struct TfpSettingsMenuValue { bool is_bool, boolean; double number; } Tf
   X(camera_damping, 0, 60, 0, 100, 5) X(animated_arms, 1, 1, 0, 1, 1) X(one_handed_pistols, 1, 1, 0, 1, 1) X(put_away, 1, 1, 0, 1, 1) X(smooth_eye, 1, 1, 0, 1, 1) \
   X(fov_aim, 0, 1, 1, 3, 1) X(fov_aim_degrees, 0, 50, 20, 90, 1) X(ads_sight_cm, 0, 0, 0, 30, 1) X(see_through_cockpit, 1, 1, 0, 1, 1) \
   X(cockpit_frame, 1, 1, 0, 1, 1) X(cockpit_frame_opacity, 0, 90, 20, 100, 5) \
-  X(foregrip_thumb_wrapped, 1, 0, 0, 1, 1) X(ads_transition_ms, 0, 180, 0, 300, 10)
+  X(foregrip_thumb_wrapped, 1, 0, 0, 1, 1) X(ads_transition_ms, 0, 180, 0, 300, 10) \
+  X(idle_sway_strength, 0, 100, 0, 200, 5) X(weapon_cant_strength, 0, 100, 0, 200, 5) X(landing_dip_strength, 0, 100, 0, 200, 5)
+/* Round 60 (src/motion_math.h TFP_MOTION_FEEL): the motion feel's three strengths in percent, shown on the "Bob and sway"
+ * page: the idle sway, the weapon cant and the landing dip. 0 turns one off; 100, the default, is the tuned amount, so a
+ * file from before them reads as all three on. tfp_settings_motion_feel hands them to the motion model. */
 /* Round 42b: foregrip_thumb_wrapped is "Foregrip thumb" (src/grip_fingers.h): off, the default, is Straight (the thumb
  * laid up along a vertical grip); on is Wrapped (round it, as before the option). A file from before reads as off. */
 /* Round 20 (docs/design/specs/2026-11-22-locked-view-design.md "Round 20"): fov_aim is "Aim field of view", 1 the game's
@@ -217,6 +221,8 @@ double tfp_settings_locked_number(const TfpSettings *s, TfpSettingsLockedId id);
  * default_scale are the runtime's defaults (runtime.lua:818), used only where retail falls back to
  * them. Every field retail's table has is written; the rest are absent. */
 void tfp_settings_motion_options(const TfpSettings *s, bool default_enabled, double default_scale, TfpMotionOptions *out);
+/* Round 60: the motion feel's strengths into out->feel (percent / 100, 0 .. 2); nothing else of *out is touched. */
+void tfp_settings_motion_feel(const TfpSettings *s, TfpMotionOptions *out);
 /* menu:near_options(), menu.lua:144-149, 172-182: the two distances in metres (0: the game's own)
  * for the weapon `key` (NULL: no current weapon). *profile: a saved clipping profile supplied them. */
 void tfp_settings_near_options(const TfpSettings *s, const char *key, double *hip, double *aim, bool *profile);

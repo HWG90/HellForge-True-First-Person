@@ -75,6 +75,17 @@ static const Control CONTROLS[] = {
   ROW("weapon_sway_strength", TFP_MK_SLIDER, "Weapon sway strength", 1, M(weapon_sway_strength), RANGE(0, 300, 5)),
   ROW("weapon_sway_speed", TFP_MK_SLIDER, "Weapon sway response speed", 1, M(weapon_sway_speed), RANGE(25, 200, 5)),
   ROW("sprint_motion_strength", TFP_MK_SLIDER, "Sprint weapon movement", 1, M(sprint_motion_strength), RANGE(0, 200, 5)),
+  /* round 60 (src/motion_math.h TFP_MOTION_FEEL): stored in locked_view.json, shown here with the other weapon movement */
+  ROW("idle_sway_strength", TFP_MK_SLIDER, "Idle sway (%)", 1, L(idle_sway_strength), RANGE(0, 200, 5),
+      TIP("Standing still, the weapon drifts by a millimetre or so and never in the same pattern twice. It fades out as you walk and "
+          "nearly stops in full aim. The camera does not move. 0 turns it off. Default 100.")),
+  ROW("weapon_cant_strength", TFP_MK_SLIDER, "Weapon cant (%)", 1, L(weapon_cant_strength), RANGE(0, 200, 5),
+      TIP("The weapon tilts a little towards a sideways step and a turn, about 1 degree per metre a second of strafe and 3 degrees "
+          "for a quick turn, never past about 10. It only tilts: the weapon still points where it did. None in full aim. 0 turns it off. "
+          "Default 100.")),
+  ROW("landing_dip_strength", TFP_MK_SLIDER, "Landing dip (%)", 1, L(landing_dip_strength), RANGE(0, 200, 5),
+      TIP("After a fall or a jump down, the weapon dips a few centimetres and comes back. Harder landings dip deeper, up to a limit. "
+          "0 turns it off. Default 100.")),
   /* the locked view (docs/design/specs/2026-11-22-locked-view-design.md), in the store's order */
   ROW("camera_lock", TFP_MK_TOGGLE, "Camera lock", 2, L(camera_lock), TIP("Keep the view first person through every action and camera of your own character.")),
   ROW("fov_lock", TFP_MK_TOGGLE, "Field of view lock", 2, L(fov_lock), TIP("Hold one field of view whatever the weapon or the camera asks for.")),

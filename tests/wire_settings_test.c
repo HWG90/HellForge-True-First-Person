@@ -516,6 +516,62 @@ static int aim_in_part(void) {
   CHECK(tfp_wire_settings_locked_set(&wire, TFP_LOCKED_ads_transition_ms, false, false, 120) && tfp_locked_view_ads_transition_ms(&wire) == 120);
   return 0;
 }
+/* ---- round 60: the motion feel (locked_view.json idle_sway_strength, weapon_cant_strength, landing_dip_strength) ---- */
+static int feel_part(void) {
+  static TfpSettings s, again;
+  char why[200], text[1 << 14];
+  static const struct { int id; const char *name; } feel[3] = {
+    {TFP_LOCKED_idle_sway_strength, "idle_sway_strength"}, {TFP_LOCKED_weapon_cant_strength, "weapon_cant_strength"},
+    {TFP_LOCKED_landing_dip_strength, "landing_dip_strength"}};
+  for (int k = 0; k < 3; k++) {
+    const TfpSettingsLockedInfo *info = tfp_settings_locked_info((TfpSettingsLockedId)feel[k].id);
+    CHECK(info && !strcmp(info->name, feel[k].name) && !info->is_bool && info->value == 100 && info->min == 0 && info->max == 200 && info->step == 5);
+    CHECK(tfp_settings_locked(feel[k].name) == feel[k].id);
+  }
+  /* a file from before them (feel.63 and older): each at its default, nothing skipped */
+  static const char old_file[] = "{\"format\":1,\"locked_view\":{\"ads_sight_cm\":7,\"bodycam\":true}}";
+  CHECK(tfp_settings_defaults(&s) && tfp_settings_load_locked(&s, old_file, strlen(old_file), why, sizeof why) && !s.locked_skipped[0]);
+  for (int k = 0; k < 3; k++) CHECK(tfp_settings_locked_number(&s, (TfpSettingsLockedId)feel[k].id) == 100);
+  CHECK(tfp_settings_locked_number(&s, TFP_LOCKED_ads_sight_cm) == 7 && tfp_settings_locked_flag(&s, TFP_LOCKED_bodycam));
+  /* the model's strengths: percent / 100, the nine retail settings untouched */
+  TfpMotionOptions o;
+  memset(&o, 0, sizeof o);
+  tfp_settings_motion_feel(&s, &o);
+  for (int k = 0; k < TFP_MOTION_FEEL_COUNT; k++) CHECK(o.feel[k].kind == TFP_MOTION_NUMBER && o.feel[k].value == 1);
+  for (int k = 0; k < TFP_MOTION_SETTING_COUNT; k++) CHECK(o.setting[k].kind == TFP_MOTION_NIL);
+  /* set, kept inside 0 .. 200, written and read again */
+  CHECK(tfp_settings_set_locked(&s, TFP_LOCKED_idle_sway_strength, false, false, 0));
+  CHECK(tfp_settings_set_locked(&s, TFP_LOCKED_weapon_cant_strength, false, false, 250) && tfp_settings_locked_number(&s, TFP_LOCKED_weapon_cant_strength) == 200);
+  CHECK(tfp_settings_set_locked(&s, TFP_LOCKED_landing_dip_strength, false, false, 55));
+  CHECK(!tfp_settings_set_locked(&s, TFP_LOCKED_landing_dip_strength, true, true, 0));
+  tfp_settings_motion_feel(&s, &o);
+  CHECK(o.feel[TFP_MOTION_IDLE_SWAY].value == 0 && o.feel[TFP_MOTION_CANT].value == 2 && fabs(o.feel[TFP_MOTION_LANDING_DIP].value - .55) < 1e-12);
+  const size_t n = tfp_settings_write_locked(&s, text, sizeof text);
+  CHECK(n > 0 && strstr(text, "\"idle_sway_strength\": 0") && strstr(text, "\"weapon_cant_strength\": 200") && strstr(text, "\"landing_dip_strength\": 55"));
+  CHECK(tfp_settings_defaults(&again) && tfp_settings_load_locked(&again, text, n, why, sizeof why) && !again.locked_skipped[0]);
+  CHECK(tfp_settings_locked_number(&again, TFP_LOCKED_landing_dip_strength) == 55 && tfp_settings_locked_number(&again, TFP_LOCKED_idle_sway_strength) == 0);
+  /* never written into settings.json (feel.19 and older refuse a member they do not know) */
+  CHECK(tfp_settings_write(&s, text, sizeof text) && !strstr(text, "idle_sway") && !strstr(text, "landing_dip") && !strstr(text, "cant_strength"));
+  /* on the menu's "Bob and sway" page, as sliders 0 .. 200 step 5 */
+  int count = 0;
+  const TfpMenuControl *controls = tfp_wire_menu_controls(&count);
+  for (int k = 0; k < 3; k++) {
+    const TfpMenuControl *c = NULL;
+    for (int i = 0; i < count; i++) if (controls[i].locked == feel[k].id) c = &controls[i];
+    CHECK(c && c->kind == TFP_MK_SLIDER && c->page == 1 && !strcmp(tfp_wire_menu_pages[c->page], "Bob and sway") && c->min == 0 && c->max == 200 &&
+          c->step == 5 && c->description && strlen(c->description) > 40);
+  }
+  /* the getters: the default with no store bound, then the file's value */
+  new_wire();
+  CHECK(tfp_locked_view_idle_sway_strength(&wire) == 100 && tfp_locked_view_weapon_cant_strength(&wire) == 100 && tfp_locked_view_landing_dip_strength(&wire) == 100);
+  static const char file[] = "{\"format\":1,\"locked_view\":{\"landing_dip_strength\":20}}";
+  CHECK(tfp_wire_settings_bind(&wire, "{\"format\":1,\"first_person\":{}}", 30, "settings.json"));
+  tfp_wire_settings_bind_locked(&wire, file, strlen(file), "locked_view.json");
+  CHECK(tfp_locked_view_landing_dip_strength(&wire) == 20 && tfp_locked_view_idle_sway_strength(&wire) == 100);
+  tfp_settings_free(&s);
+  tfp_settings_free(&again);
+  return 0;
+}
 /* ---- the one list (src/wire_menu.c): every option of both files, each with a setter, once ---- */
 static bool has_fird(const char *text) {
   for (const char *t = text; t && *t; t++) if ((t[0] == 'F' || t[0] == 'f') && !strncmp(t + 1, "ird", 3)) return true;
@@ -545,9 +601,12 @@ static int list_part(void) {
     CHECK(places == (c->kind == TFP_MK_BUTTON || c->kind == TFP_MK_STATUS ? 0 : 1));
     if (c->kind == TFP_MK_CHOICE) CHECK(c->choices && c->choice_count >= 2);
     if (c->locked >= 0) {
-      /* the third page holds the locked view's options, with the store's own ranges */
+      /* the third page holds the locked view's options, with the store's own ranges; round 60's motion feel is stored
+       * beside them and shown on "Bob and sway" with the other weapon movement */
       const TfpSettingsLockedInfo *info = tfp_settings_locked_info((TfpSettingsLockedId)c->locked);
-      CHECK(info && c->page == 2);
+      const bool feel = c->locked == TFP_LOCKED_idle_sway_strength || c->locked == TFP_LOCKED_weapon_cant_strength ||
+                        c->locked == TFP_LOCKED_landing_dip_strength;
+      CHECK(info && c->page == (feel ? 1 : 2));
       if (c->kind == TFP_MK_SLIDER) CHECK(!info->is_bool && c->min == info->min && c->max == info->max && c->step == info->step);
       else if (c->kind == TFP_MK_CHOICE && !info->is_bool) CHECK(info->min == 1 && info->max == c->choice_count && info->step == 1); /* a choice over a number */
       else CHECK(info->is_bool && (c->kind == TFP_MK_TOGGLE || c->kind == TFP_MK_CHECK || (c->kind == TFP_MK_CHOICE && c->choice_count == 2)));
@@ -2008,6 +2067,7 @@ int main(int argc, char **argv) {
   if (list_part()) return 1;
   if (aim_part()) return 1;
   if (aim_in_part()) return 1;
+  if (feel_part()) return 1;
   if (compat_part()) return 1;
   printf("wire settings: %u checks passed (%zu refusals of the reader and loader; retail's answers on %zu + %zu + %zu operations, the defaults "
          "also with no file and with a broken one; placement refs; mod.set; the runtime's entry placement, near clip and weapon line)\n",
