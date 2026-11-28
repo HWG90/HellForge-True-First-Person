@@ -58,8 +58,8 @@ with no Lua API call at all.
 
 Armed, they act only on the game thread (the tick's): a call on any other thread passes through untouched. On the
 game thread, before the game's state is known, a state is looked at once (stack-neutral reads of
-`stingray.Unit.set_mesh_visibility`); a state that is not the game's is remembered (eight of them) and never
-looked at again. Once the game's state is caught, every other state passes through untouched, and the close
+`stingray.Unit.set_mesh_visibility`); a state that is not the game's is remembered (eight of them) and not looked
+at again for 2 seconds (so that the game's own state, met before its `stingray` table is set up, is not lost). Once the game's state is caught, every other state passes through untouched, and the close
 hook lets the game's state go by its pointer alone on any thread.
 
 Arming later still catches the state: the game runs a script call on its thread every frame, and the tick waits

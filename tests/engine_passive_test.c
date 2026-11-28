@@ -155,6 +155,13 @@ int main(void) {
   api_calls = 0;
   for (int i = 0; i < 5; i++) PcallHook(F, 0, 0, 0);
   CHECK(api_calls == 0 && !g_state);
+  /* remembered for 2 seconds, then looked at once more (the game's state met before its stingray table is not lost) */
+  tfp_test_ticks += 2500;
+  PcallHook(F, 0, 0, 0);
+  CHECK(api_calls > 0 && !g_state && foreign.top == 0);
+  api_calls = 0;
+  PcallHook(F, 0, 0, 0);
+  CHECK(api_calls == 0);
   /* the game's own state: caught at its next call on the game thread (the catch works when armed late) */
   PcallHook(G, 0, 0, 0);
   CHECK(g_state == G && g_stateGeneration == 1 && game.top == 0);

@@ -154,7 +154,9 @@ static volatile LONG s_captureEnabled;
 static volatile DWORD s_gameThread;
 static HMODULE s_lua;
 static lua_State* s_foreign[8];
+static uint64_t s_foreignAt[8];
 static unsigned s_foreignNext;
+#define FOREIGN_MS 2000 /* a state found not to be the game's is not looked at again for this long */
 
 /* Only the game's native SDK VM may drive visibility/effect calls. A Lua
  * loader can use the same lua51.dll for a different main state. */
@@ -197,7 +199,10 @@ void eng_set_script_probe(void (*probe)(void)) { s_scriptProbe = probe; }
 static bool OnGameThread(void) { return s_captureEnabled && GetCurrentThreadId() == s_gameThread; }
 static bool KnownForeign(lua_State* L)
 {
-    for (unsigned i = 0; i < sizeof s_foreign / sizeof *s_foreign; i++) if (s_foreign[i] == L) return true;
+    /* Remembered for FOREIGN_MS, not for good: the game's own state, met while its stingray table was not set up yet (a
+     * live start during loading), is looked at again later instead of being lost for the session. */
+    const uint64_t now = GetTickCount64();
+    for (unsigned i = 0; i < sizeof s_foreign / sizeof *s_foreign; i++) if (s_foreign[i] == L && now - s_foreignAt[i] < FOREIGN_MS) return true;
     return false;
 }
 static int PcallHook(lua_State* L, int nargs, int nresults, int errfunc)
@@ -206,7 +211,10 @@ static int PcallHook(lua_State* L, int nargs, int nresults, int errfunc)
     if (!OnGameThread()) return s_pcall(L, nargs, nresults, errfunc);
     if (g_state == NULL && L != NULL && !KnownForeign(L)) {
         Capture(L);
-        if (g_state != L) s_foreign[s_foreignNext++ % (sizeof s_foreign / sizeof *s_foreign)] = L; /* not the game's: never looked at again */
+        if (g_state != L) { /* not the game's: not looked at again for FOREIGN_MS */
+            const unsigned slot = s_foreignNext++ % (sizeof s_foreign / sizeof *s_foreign);
+            s_foreign[slot] = L, s_foreignAt[slot] = GetTickCount64();
+        }
     }
     void (*probe)(void) = s_scriptProbe;
     if (probe && L == g_state) probe();
