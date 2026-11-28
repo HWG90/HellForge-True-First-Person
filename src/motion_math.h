@@ -29,9 +29,58 @@ enum { TFP_MOTION_BOB_STRENGTH, TFP_MOTION_BOB_SPEED, TFP_MOTION_SWAY_STRENGTH, 
        TFP_MOTION_CAMERA_SWAY_STRENGTH, TFP_MOTION_CAMERA_SWAY_SPEED, TFP_MOTION_SETTING_COUNT };
 extern const char *const tfp_motion_setting_names[TFP_MOTION_SETTING_COUNT];
 
+/* Beyond retail (round 60, "feels like the base game"): three more strengths, each 0 .. 2 (0 off, 1 the tuned
+ * amount). Absent (nil) keeps what the model has; tfp_motion_math_init leaves all three at 0, so a model nobody gives
+ * them to answers as retail's motion.lua, bit for bit (tests/run-vectors-motion.sh). The menu's defaults (1 each) are
+ * the store's (locked_view.json idle_sway_strength, weapon_cant_strength, landing_dip_strength, in percent).
+ *  - TFP_MOTION_IDLE_SWAY: standing still, the weapon drifts by millimetres on x, y, z and pitch, on frequencies in
+ *    irrational ratios (sqrt 3, 1/sqrt 2, the golden ratio) of TFP_IDLE_SWAY_HZ, so it never comes back to itself.
+ *    Its clock is the sum of the update's dt (deterministic, no random numbers). Weighted by (1 - amplitude), eased
+ *    on TFP_IDLE_SWAY_EASE_S, so the walking bob takes its place; TFP_IDLE_SWAY_ADS of it in full aim, half in normal
+ *    aim. The camera gets none of it (the camera_* answers are untouched: the Stable camera stays still).
+ *  - TFP_MOTION_CANT: the weapon rolls towards a sideways move (TFP_CANT_DEG_PER_MS degrees per m/s of the eased
+ *    right speed) and towards a turn (TFP_CANT_DEG_PER_TURN degrees per 90 deg/s), soft-limited by
+ *    TFP_CANT_LIMIT_DEG * tanh(x / TFP_CANT_LIMIT_DEG), eased on TFP_CANT_EASE_S. Roll only, added to out.roll (the
+ *    sprint's own roll is kept as it was); weighted by the stance (none in full aim) and half in normal aim. Positive
+ *    roll is the weapon's top to the right (about the camera's forward axis, z up).
+ *  - TFP_MOTION_LANDING_DIP: a landing is an EVENT the model sees in the samples it already has (no read of its own):
+ *    the body came down at TFP_LANDING_MIN_SPEED m/s or more for TFP_LANDING_MIN_AIR_S or longer (so the game's
+ *    one-frame drop at a vault's end and walking down stairs are none) and then stopped (its downward speed under
+ *    TFP_LANDING_STOP of the fall's). out.landed says it, in that frame only. The weapon is kicked down on a
+ *    critically damped curve (TFP_LANDING_DIP_OMEGA; a single landing is deepest after 1/omega and back within
+ *    0.5 s): TFP_LANDING_DIP_M_PER_MS per m/s of the fall above TFP_LANDING_DIP_FROM_MS deep, close landings adding
+ *    up, never deeper than TFP_LANDING_DIP_CAP_M. out.dz carries it (weighted by the motion scale; TFP_LANDING_DIP_ADS
+ *    of it in full aim). out.camera_dz carries TFP_LANDING_DIP_CAMERA of it: wanted motion of the eye. The feel build
+ *    does not hand the model's camera_* answers to the camera (nothing reads them), so the presented eye does not dip
+ *    yet; where it is wired, the dip goes on after the continuity filter and is written on the Trace line as dip=, which
+ *    tools/harness/trace.py takes off the eye before any judge reads it (tests/test_harness_round60_landing_dip.py).
+ *    Its step changes by under half the continuity's measure in any frame (tests/motion_feel_test.c). */
+enum { TFP_MOTION_IDLE_SWAY, TFP_MOTION_CANT, TFP_MOTION_LANDING_DIP, TFP_MOTION_FEEL_COUNT };
+#define TFP_IDLE_SWAY_HZ .19
+#define TFP_IDLE_SWAY_X_M .0011
+#define TFP_IDLE_SWAY_Y_M .0006
+#define TFP_IDLE_SWAY_Z_M .0013
+#define TFP_IDLE_SWAY_PITCH_DEG .14
+#define TFP_IDLE_SWAY_EASE_S .35
+#define TFP_IDLE_SWAY_ADS .15
+#define TFP_CANT_DEG_PER_MS 1.0
+#define TFP_CANT_DEG_PER_TURN 3.0
+#define TFP_CANT_LIMIT_DEG 10.0
+#define TFP_CANT_EASE_S .12
+#define TFP_LANDING_MIN_SPEED 2.5
+#define TFP_LANDING_MIN_AIR_S .12
+#define TFP_LANDING_STOP .4
+#define TFP_LANDING_DIP_FROM_MS 2.0
+#define TFP_LANDING_DIP_M_PER_MS .008
+#define TFP_LANDING_DIP_CAP_M .04
+#define TFP_LANDING_DIP_CAMERA .35
+#define TFP_LANDING_DIP_OMEGA 14.0
+#define TFP_LANDING_DIP_ADS .25
+
 typedef struct TfpMotionOptions {
   TfpMotionFlag enabled, editor_frozen, shoulder_aim_enabled;
   TfpMotionNumber scale, setting[TFP_MOTION_SETTING_COUNT];
+  TfpMotionNumber feel[TFP_MOTION_FEEL_COUNT]; /* beyond retail (round 60); nil: unchanged */
 } TfpMotionOptions;
 
 typedef enum TfpMotionAds { TFP_MOTION_ADS_OTHER, TFP_MOTION_ADS_TRUE, TFP_MOTION_ADS_NUMBER } TfpMotionAds;
@@ -60,6 +109,11 @@ typedef struct TfpMotionOutput {
   bool sprint_target, sprint_held;
   TfpMotionReset reset;
   TfpMotionRebase rebased;
+  /* round 60 (0 / false on a reset answer and with the three strengths 0): the idle sway's weight, the cant (rad,
+   * already in roll), the weapon's landing dip (m, already in dz; the camera's share is in camera_dz), the landing
+   * event of this frame and the fall's speed then (m/s) */
+  double idle_weight, cant, dip, landing_speed;
+  bool landed;
 } TfpMotionOutput;
 
 typedef struct TfpMotionMath {
@@ -69,6 +123,10 @@ typedef struct TfpMotionMath {
   struct { uint64_t owner; double x, y, z, yaw, pitch; } previous;
   double phase, camera_phase, camera_look_x, camera_look_z, amplitude, sprint, sprint_hold, shoulder, aim;
   double look_x, look_z, right_speed, forward_speed;
+  /* round 60. feel: the three strengths. idle_time: the idle sway's clock (the sum of dt; never reset). The rest is
+   * cleared by tfp_motion_math_reset: the eased idle weight, turn rate and cant, the dip's place and speed, the fall
+   * being watched (its fastest downward speed and how long it has lasted). */
+  double feel[TFP_MOTION_FEEL_COUNT], idle_time, idle_weight, turn_rate, cant, dip, dip_speed, fall_speed, fall_time;
 } TfpMotionMath;
 
 /* Motion.new(options). options NULL: none given. false with retail's text when

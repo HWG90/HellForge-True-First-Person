@@ -410,6 +410,8 @@ TfpMotionRuntimeAnswer tfp_motion_runtime_update(TfpMotionRuntime *rt, const cha
                       option_differs(&rt->last_options.scale, &current_options.scale);
     for (int key = 0; key < TFP_MOTION_SETTING_COUNT && !options_changed; key++)
       options_changed = option_differs(&rt->last_options.setting[key], &current_options.setting[key]);
+    for (int key = 0; key < TFP_MOTION_FEEL_COUNT && !options_changed; key++) /* round 60 */
+      options_changed = option_differs(&rt->last_options.feel[key], &current_options.feel[key]);
   }
   if (options_changed) { /* :275-280 */
     const char *problem = NULL;

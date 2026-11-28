@@ -52,6 +52,7 @@ void tfp_motion_math_reset(TfpMotionMath *m) { /* :25-28 */
   m->phase = 0; m->camera_phase = 0; m->camera_look_x = 0; m->camera_look_z = 0; m->amplitude = 0;
   m->sprint = 0; m->sprint_hold = 0; m->shoulder = 0; m->aim = 0;
   m->look_x = 0; m->look_z = 0; m->right_speed = 0; m->forward_speed = 0;
+  m->idle_weight = 0; m->turn_rate = 0; m->cant = 0; m->dip = 0; m->dip_speed = 0; m->fall_speed = 0; m->fall_time = 0; /* round 60 */
 }
 void tfp_motion_math_clear_ads(TfpMotionMath *m) { /* :29-31 */
   m->sprint_hold = 0; m->sprint = 0; m->shoulder = 0;
@@ -82,8 +83,15 @@ bool tfp_motion_math_configure(TfpMotionMath *m, const TfpMotionOptions *v, cons
                                       n->value < (speed ? .25 : 0) || n->value > (speed ? 2 : 3)))
       return refuse(error, setting, "Invalid motion setting: ", key);
   }
+  for (int key = 0; key < TFP_MOTION_FEEL_COUNT; key++) { /* round 60: the three strengths, 0 .. 2 */
+    const TfpMotionNumber *n = v->feel + key;
+    if (n->kind != TFP_MOTION_NIL && (n->kind != TFP_MOTION_NUMBER || !finite_number(n->value) || n->value < 0 || n->value > 2))
+      return refuse(error, setting, "Motion feel strength must be finite and between zero and two", -1);
+  }
   for (int key = 0; key < TFP_MOTION_SETTING_COUNT; key++) /* :45 */
     if (v->setting[key].kind != TFP_MOTION_NIL) m->setting[key] = v->setting[key].value;
+  for (int key = 0; key < TFP_MOTION_FEEL_COUNT; key++)
+    if (v->feel[key].kind != TFP_MOTION_NIL) m->feel[key] = v->feel[key].value;
   /* :46-52. previous, shoulder and aim outlive the reset unless the editor freeze is on. */
   bool has_previous = m->has_previous;
   double shoulder = m->shoulder, aim = m->aim;
@@ -106,6 +114,8 @@ bool tfp_motion_math_init(TfpMotionMath *m, const TfpMotionOptions *options, con
   m->editor_frozen = false;
   m->shoulder_aim_enabled = false;
   for (int key = 0; key < TFP_MOTION_SETTING_COUNT; key++) m->setting[key] = defaults[key];
+  for (int key = 0; key < TFP_MOTION_FEEL_COUNT; key++) m->feel[key] = 0; /* round 60: off, retail's model */
+  m->idle_time = 0;
   m->previous.owner = 0;
   m->previous.x = m->previous.y = m->previous.z = m->previous.yaw = m->previous.pitch = 0;
   tfp_motion_math_reset(m);
@@ -148,7 +158,6 @@ TfpMotionOutput tfp_motion_math_update(TfpMotionMath *m, const TfpMotionSample *
   else if (distance > 2 || distance / dt > 20 || fabs(turn) > PI / 2 || fabs(pitch_turn) > PI / 2)
     rebased = TFP_MOTION_REBASE_DISCONTINUITY;
   if (rebased) { wx = 0; wy = 0; wz = 0; travel = 0; turn = 0; pitch_turn = 0; dt = lua_min(dt, .05); } /* :79 */
-  (void)wz;
   double step = lua_min(dt, .05); /* :82 */
   double speed = travel / dt;     /* :83 */
   double cosine = cos(sample->yaw), sine = sin(sample->yaw); /* :84 */
@@ -199,6 +208,56 @@ TfpMotionOutput tfp_motion_math_update(TfpMotionMath *m, const TfpMotionSample *
   double optional_x = settle((bob_x + (m->look_x - clamp(m->right_speed * .001, -.008, .008)) * walk * k[TFP_MOTION_SWAY_STRENGTH]) * weight); /* :137 */
   double optional_y = settle((bob_y - clamp(m->forward_speed * .0006, -.006, .006) * walk * k[TFP_MOTION_SWAY_STRENGTH]) * weight);            /* :138 */
   double optional_z = settle((bob_z + m->look_z * walk * k[TFP_MOTION_SWAY_STRENGTH]) * weight);                                               /* :139 */
+  /* Round 60 (motion_math.h TFP_MOTION_FEEL): worked out whatever the strengths, added below only where one is above
+   * zero, so that with all three at 0 every answer is retail's to the bit (-0 + 0 would not be). */
+  const double *f = m->feel;
+  double motion_weight = motion ? m->scale : 0;
+  m->idle_time = m->idle_time + dt; /* the idle sway's clock */
+  double idle_target = (1 - m->amplitude) * (1 - (1 - TFP_IDLE_SWAY_ADS) * ads) * (1 - .5 * m->aim);
+  m->idle_weight = damp(m->idle_weight, idle_target, step, TFP_IDLE_SWAY_EASE_S);
+  double idle = f[TFP_MOTION_IDLE_SWAY] * m->idle_weight * motion_weight;
+  static const double ROOT3 = 1.7320508075688772, HALF_ROOT2 = .70710678118654752, GOLDEN = 1.6180339887498949;
+  double clock = TAU * TFP_IDLE_SWAY_HZ * m->idle_time;
+  double idle_x = (sin(clock) + .45 * sin(clock * GOLDEN + 1.1)) / 1.45 * TFP_IDLE_SWAY_X_M * idle;
+  double idle_y = sin(clock / GOLDEN + 1.9) * TFP_IDLE_SWAY_Y_M * idle;
+  double idle_z = (sin(clock * ROOT3 + .7) + .45 * sin(clock * HALF_ROOT2 + 2.3)) / 1.45 * TFP_IDLE_SWAY_Z_M * idle;
+  double idle_pitch = sin(clock * ROOT3 / GOLDEN + .4) * TFP_IDLE_SWAY_PITCH_DEG * RAD * idle;
+  /* the cant: right speed (eased already) and the turn rate (positive yaw is a turn to the left), soft-limited, eased */
+  m->turn_rate = damp(m->turn_rate, turn / dt, step, TFP_CANT_EASE_S);
+  double lean = TFP_CANT_DEG_PER_MS * m->right_speed - TFP_CANT_DEG_PER_TURN * m->turn_rate / (PI / 2);
+  m->cant = damp(m->cant, TFP_CANT_LIMIT_DEG * tanh(lean / TFP_CANT_LIMIT_DEG), step, TFP_CANT_EASE_S);
+  double cant = f[TFP_MOTION_CANT] * m->cant * RAD * weight * (1 - .5 * m->aim);
+  /* the landing: an edge in the vertical speed of the samples already taken; nothing is watched in a rebased frame */
+  bool landed = false;
+  double landing_speed = 0;
+  if (!rebased) {
+    double vz = wz / dt;
+    if (m->fall_time >= TFP_LANDING_MIN_AIR_S && -m->fall_speed >= TFP_LANDING_MIN_SPEED && vz > TFP_LANDING_STOP * m->fall_speed) {
+      landed = true;
+      landing_speed = -m->fall_speed;
+      m->fall_time = 0; m->fall_speed = 0;
+    } else if (vz < -1) {
+      m->fall_time = m->fall_time + dt;
+      m->fall_speed = lua_min(m->fall_speed, vz);
+    } else {
+      m->fall_time = 0; m->fall_speed = 0;
+    }
+  }
+  static const double E = 2.7182818284590452;
+  if (landed) { /* a kick down; |dip| never past the cap: from (x, v) the curve is never further than |x| + |v| / (e w) */
+    double depth = clamp((landing_speed - TFP_LANDING_DIP_FROM_MS) * TFP_LANDING_DIP_M_PER_MS * f[TFP_MOTION_LANDING_DIP], 0, TFP_LANDING_DIP_CAP_M);
+    double speed_after = m->dip_speed - depth * E * TFP_LANDING_DIP_OMEGA;
+    double most = -lua_max(0, TFP_LANDING_DIP_CAP_M - fabs(m->dip)) * E * TFP_LANDING_DIP_OMEGA;
+    m->dip_speed = lua_max(speed_after, lua_min(most, m->dip_speed));
+  }
+  if (m->dip != 0 || m->dip_speed != 0) { /* critically damped, solved exactly over the step */
+    double w = TFP_LANDING_DIP_OMEGA, decay = exp(-w * step), a = m->dip_speed + w * m->dip;
+    double x = (m->dip + a * step) * decay, v = (m->dip_speed - w * a * step) * decay;
+    if (fabs(x) < 1e-7 && fabs(v) < 1e-6) x = 0, v = 0;
+    m->dip = x; m->dip_speed = v;
+  }
+  double dip_weight = (motion ? lua_min(m->scale, 1) : 0);
+  double dip = m->dip * dip_weight * (1 - (1 - TFP_LANDING_DIP_ADS) * ads), camera_dip = m->dip * dip_weight * TFP_LANDING_DIP_CAMERA;
   TfpMotionOutput out; /* :140-157 */
   out.dx = settle(clamp(optional_x - m->shoulder * .04 * stance_weight, -.15, .15));
   out.dy = settle(clamp(optional_y - m->shoulder * .06 * stance_weight, -.15, .15));
@@ -223,5 +282,9 @@ TfpMotionOutput tfp_motion_math_update(TfpMotionMath *m, const TfpMotionSample *
   out.sprint_held = !sprint && m->sprint_hold > 0;
   out.shoulder_weight = m->shoulder;
   out.bob_weight = motion ? walk * m->amplitude : 0;
+  out.idle_weight = m->idle_weight; out.cant = 0; out.dip = 0; out.landed = landed; out.landing_speed = landing_speed;
+  if (f[TFP_MOTION_IDLE_SWAY] > 0) { out.dx = out.dx + idle_x; out.dy = out.dy + idle_y; out.dz = out.dz + idle_z; out.pitch = out.pitch + idle_pitch; }
+  if (f[TFP_MOTION_CANT] > 0) { out.roll = out.roll + cant; out.cant = cant; }
+  if (f[TFP_MOTION_LANDING_DIP] > 0) { out.dz = out.dz + dip; out.camera_dz = out.camera_dz + camera_dip; out.dip = dip; }
   return out;
 }
