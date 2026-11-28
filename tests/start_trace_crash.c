@@ -3,6 +3,7 @@
  * (src/mod_view.c). With a step's name as the second argument the process writes to address 0 at the moment that step
  * would run, after its begin answered "run": the harness then reads what is on disk. Every line of the mod log goes to
  * stdout, and the steps this start skipped are printed as "skipped <step>".
+ * With TFP_START_NO_WRITES set, the trace is opened as the mod opens it when round 58's sandbox probe refused the folder.
  *   start_trace_crash <folder> [<step>|-]  */
 #define _POSIX_C_SOURCE 200809L
 #include <fcntl.h>
@@ -38,7 +39,6 @@ static bool f_append(void *u, const char *line, size_t length, bool flush) {
   close(fd);
   return ok;
 }
-static bool f_remove(void *u) { (void)u; return unlink(path) == 0 || access(path, F_OK) != 0; }
 static void f_say(void *u, const char *line) { (void)u; printf("log: %s\n", line); fflush(stdout); }
 
 /* The order the mod's start takes them on build 25480438 (the session log of 2026-11-28): init, then the first tick. */
@@ -51,7 +51,7 @@ int main(int argc, char **argv) {
   snprintf(path, sizeof path, "%s/" TFP_START_FILE, argv[1]);
   snprintf(temp, sizeof temp, "%s.new", path);
   const char *crash = argc > 2 ? argv[2] : "-";
-  TfpStartIo io = {NULL, f_read, f_rewrite, f_append, f_remove, f_say};
+  TfpStartIo io = {NULL, f_read, f_rewrite, f_append, f_say, getenv("TFP_START_NO_WRITES")};
   TfpStartTrace t;
   tfp_start_trace_open(&t, &io, "crash-test");
   for (size_t i = 0; i < sizeof order / sizeof *order; i++) {

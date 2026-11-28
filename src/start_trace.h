@@ -4,7 +4,15 @@
  * own user folder (%LOCALAPPDATA%\Goose\HellForge\TrueFirstPerson, the settings' folder; never the game's) and the file is
  * flushed (FlushFileBuffers), and the same is said in the mod log. After the step a "done <step>" line follows (written,
  * not flushed: a process that faults keeps what it wrote, only a machine that stops loses it). When the start-up is
- * complete the file is removed.
+ * over the file is rewritten (never deleted) to its header, the record and "end complete" (or "end over"): HellForge's
+ * sandbox runs the game on a copy of userdata\environment and copies back files only, never a deletion
+ * (Fork/HellForge src/HellForge.Core/SandboxFolders.cs, PlaySession.CleanUp.cs, NativeSandboxCopyBack.cs), so a removed
+ * file would come back as it was before the removal. A file whose last line is an "end" line skips nothing.
+ *
+ * When the folder takes no file (round 58's sandbox probe refused it, so the caller gives no_writes; or the first rewrite
+ * fails), the record is kept in memory only: one line says the start-up record is off for this session, the steps are
+ * said in the log only, and nothing is skipped (a record that cannot move on would hold a stale skip for good). A write
+ * that fails later in the start never skips anything either: the file is marked "end untraced" if it still takes that.
  *
  * At the next start the file says where the last start stopped:
  *   - the last line is "begin X": the game closed inside step X. That start's record of X counts one stop more, and this
@@ -50,8 +58,8 @@ typedef struct TfpStartIo {
   size_t (*read)(void *user, char *text, size_t size);                       /* the whole file; 0: none */
   bool (*rewrite)(void *user, const char *text, size_t length);              /* the file replaced, flushed */
   bool (*append)(void *user, const char *line, size_t length, bool flush);   /* one line added; flushed when asked */
-  bool (*remove)(void *user);                                                /* the file gone (true when it was not there) */
   void (*say)(void *user, const char *line);                                 /* one line in the mod log */
+  const char *no_writes;  /* non-NULL: the folder takes no file this session (why, for the log); nothing is written */
 } TfpStartIo;
 
 #define TFP_START_FILE "start-progress.txt"
@@ -62,6 +70,7 @@ typedef struct TfpStartTrace {
   bool open;                           /* this start is being traced: markers go to the file */
   bool ended;
   bool io_failed;                      /* a write failed: said once, the start goes on untraced */
+  bool memory;                         /* the record is off this session: kept in memory, nothing written or skipped */
   char build[64];                      /* this copy of the mod (the DLL's size and time) */
   unsigned stops[TFP_START_STEPS];     /* the record: stops at each step with no full run of it since */
   bool skip[TFP_START_STEPS];          /* this start skips it */
@@ -80,7 +89,8 @@ void tfp_start_trace_open(TfpStartTrace *t, const TfpStartIo *io, const char *bu
 bool tfp_start_trace_begin(TfpStartTrace *t, TfpStartStep step);
 void tfp_start_trace_done(TfpStartTrace *t, TfpStartStep step);
 /* The start-up is over: complete (true), or the mod refused or the session ended (false). A step that ran to its end
- * leaves the record; the file is removed when the record is empty, else rewritten with only the record. */
+ * leaves the record; the file is rewritten (truncated, flushed) with its header, what is left of the record and an end
+ * line, so the copy-back of a sandboxed session carries it. */
 void tfp_start_trace_end(TfpStartTrace *t, bool complete);
 /* The notice for the screen, once (false: none due). */
 bool tfp_start_trace_notice(TfpStartTrace *t, char *text, size_t size);

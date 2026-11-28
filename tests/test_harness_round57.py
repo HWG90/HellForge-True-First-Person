@@ -69,11 +69,11 @@ class StartTraceCrash(unittest.TestCase):
                 self.assertEqual(skipped, [step])
                 self.assertIn(f"Start: the last start stopped at {step}", again.stdout)
                 self.assertIn("ended", again.stdout)
-                # kept for one more try; the try after it runs it and removes the file
+                # kept for one more try; the try after it runs it and leaves an ended file with no record
                 self.assertIn(f"record {step} 1", (Path(folder) / "start-progress.txt").read_text())
                 third = self.start(folder)
                 self.assertEqual(re.findall(r"^skipped (\S+)$", third.stdout, re.M), [])
-                self.assertFalse((Path(folder) / "start-progress.txt").exists())
+                self.assertEqual((Path(folder) / "start-progress.txt").read_text(), "tfp-start 1 crash-test\nend complete\n")
 
     def test_two_stops_hold_the_step(self):
         with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as folder:
@@ -89,8 +89,103 @@ class StartTraceCrash(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as folder:
             run = self.start(folder)
             self.assertEqual(run.returncode, 0)
-            self.assertFalse((Path(folder) / "start-progress.txt").exists())
+            self.assertEqual((Path(folder) / "start-progress.txt").read_text(), "tfp-start 1 crash-test\nend complete\n")
             self.assertEqual(re.findall(r"^log: Start: ([\w-]+)$", run.stdout, re.M), STEPS)
+            self.assertFalse((Path(folder) / "start-progress.txt.new").exists())
+
+
+class SandboxCopyBack(unittest.TestCase):
+    """HellForge's sandbox: each session runs on a copy of userdata\\environment and copies back files only, never a
+    deletion (Fork/HellForge src/HellForge.Core/SandboxFolders.cs, PlaySession.CleanUp.cs, NativeSandboxCopyBack.cs).
+    The start-up record must come through that: a stop, then a start that runs the step, leaves nothing skipped."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.exe = cc(WORK / "start_trace_crash", SRC / "start_trace.c", ROOT / "tests/start_trace_crash.c")
+
+    def session(self, userdata, crash="-", env=None):
+        """One sandboxed session: userdata copied in, the start run in the copy, files copied back (deletions dropped)."""
+        with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as sandbox:
+            for f in Path(userdata).iterdir():
+                shutil.copy2(f, sandbox)
+            run = subprocess.run([str(self.exe), sandbox, crash], capture_output=True, text=True, timeout=30,
+                                 env={**os.environ, **(env or {})})
+            for f in Path(sandbox).iterdir():  # files only; a file gone from the copy stays in userdata
+                shutil.copy2(f, userdata)
+            return run
+
+    @staticmethod
+    def skipped(run):
+        return re.findall(r"^skipped (\S+)$", run.stdout, re.M)
+
+    def test_a_stop_then_full_runs_skip_nothing(self):
+        for step in STEPS:
+            with self.subTest(step=step), tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as userdata:
+                self.assertEqual(self.session(userdata, step).returncode, -signal.SIGSEGV)
+                self.assertEqual(self.skipped(self.session(userdata)), [step])       # the safe start
+                self.assertEqual(self.skipped(self.session(userdata)), [])           # tried again, runs to its end
+                for _ in range(3):
+                    run = self.session(userdata)
+                    self.assertEqual(self.skipped(run), [], run.stdout)
+                    self.assertNotIn("stopped one earlier start", run.stdout)
+                    self.assertNotIn("the last start stopped", run.stdout)
+                # the record (the check's case): one more stop there is one stop, not a hold
+                self.session(userdata, step)
+                run = self.session(userdata)
+                self.assertEqual(self.skipped(run), [step])
+                self.assertNotIn("is held", run.stdout)
+                self.assertIn(f"{step} (stops: 1)", run.stdout)
+
+    def test_two_stops_still_hold_through_the_copy(self):
+        with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as userdata:
+            self.session(userdata, "quit-guard")
+            self.session(userdata)
+            self.session(userdata, "quit-guard")
+            run = self.session(userdata)
+            self.assertEqual(self.skipped(run), ["quit-guard"])
+            self.assertIn("quit-guard is held", run.stdout)
+
+
+class WriteRefusedFolder(unittest.TestCase):
+    """A folder that takes no file (round 58's probe refused, or the write fails): the record is kept in memory, said once,
+    and nothing is skipped, even with a stale record that says a step stopped the last start."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.exe = cc(WORK / "start_trace_crash", SRC / "start_trace.c", ROOT / "tests/start_trace_crash.c")
+
+    def run_in(self, folder, crash="-", env=None):
+        return subprocess.run([str(self.exe), str(folder), crash], capture_output=True, text=True, timeout=30,
+                              env={**os.environ, **(env or {})})
+
+    def stale(self, folder):
+        (Path(folder) / "start-progress.txt").write_text("tfp-start 1 crash-test\nrecord quit-guard 2\nbegin menu\n")
+
+    def test_probe_refused(self):
+        with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as folder:
+            self.stale(folder)
+            before = (Path(folder) / "start-progress.txt").read_text()
+            for _ in range(2):
+                run = self.run_in(folder, env={"TFP_START_NO_WRITES": "the sandbox refuses the settings' folder"})
+                self.assertEqual(run.returncode, 0, run.stdout)
+                self.assertEqual(re.findall(r"^skipped (\S+)$", run.stdout, re.M), [])
+                self.assertEqual(run.stdout.count("the start-up record is off for this session"), 2)  # the line, and the end's
+                self.assertEqual(re.findall(r"^log: Start: ([\w-]+)$", run.stdout, re.M), STEPS)
+                self.assertEqual((Path(folder) / "start-progress.txt").read_text(), before)  # nothing written
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root writes into a read-only folder")
+    def test_read_only_folder(self):
+        with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as folder:
+            self.stale(folder)
+            os.chmod(folder, 0o555)
+            try:
+                for crash in ("-", "menu"):
+                    run = self.run_in(folder, crash)
+                    self.assertEqual(re.findall(r"^skipped (\S+)$", run.stdout, re.M), [])
+                    self.assertIn("the start-up record is off for this session (start-progress.txt could not be written)", run.stdout)
+                    self.assertNotIn("is held", run.stdout)
+            finally:
+                os.chmod(folder, 0o755)
 
 
 class MarkersInTheSources(unittest.TestCase):
@@ -172,6 +267,15 @@ class QuitGuardThunk(unittest.TestCase):
         path.write_text(bad)
         return path
 
+    def misaligned(self, folder):
+        """The check's mutation: 0x60 instead of 0x68 leaves RSP 8 off a multiple of 16 at the call into C."""
+        text = (SRC / "quit_guard_thunk.S").read_text()
+        bad = text.replace("$0x68", "$0x60").replace("stackalloc 0x68", "stackalloc 0x60")
+        self.assertEqual(text.count("$0x68"), 2)
+        path = Path(folder) / "quit_guard_misaligned.S"
+        path.write_text(bad)
+        return path
+
     def test_running_it(self):
         good = cc(WORK / "quit_guard_thunk", SRC / "quit_guard_thunk.S", ROOT / "tests/quit_guard_thunk_test.c")
         self.assertEqual(subprocess.run([str(good)], capture_output=True).returncode, 0)
@@ -186,13 +290,14 @@ class QuitGuardThunk(unittest.TestCase):
             self.skipTest("HellForge's zig is not on this machine")
         env = dict(os.environ, ZIG_GLOBAL_CACHE_DIR=str(ROOT / "work/zig-global"))
         with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as folder:
-            for source, want in ((SRC / "quit_guard_thunk.S", 0), (self.mutated(folder), 1)):
+            for source, want, why in ((SRC / "quit_guard_thunk.S", 0, None), (self.mutated(folder), 1, "RDX at the jump holds"),
+                                      (self.misaligned(folder), 1, "not 16-byte aligned")):
                 obj = Path(folder) / (source.stem + str(want) + ".obj")
                 subprocess.run([str(ZIG), "cc", "-target", "x86_64-windows-gnu", "-c", str(source), "-o", str(obj)], check=True, env=env)
                 run = subprocess.run(["python3", str(ROOT / "tools/check_quit_thunk.py"), str(obj)], capture_output=True, text=True)
                 self.assertEqual(run.returncode, want, run.stdout)
-                if want:
-                    self.assertIn("RDX at the jump holds", run.stdout)
+                if why:
+                    self.assertIn(why, run.stdout)
 
 
 if __name__ == "__main__":

@@ -6,7 +6,8 @@ instruction from its entry to its jump to the original: which value each of RCX,
 caller's, or something else), what each stack slot holds, and where RSP is. A call clobbers every volatile register
 (Windows x64: RAX, RCX, RDX, R8-R11, XMM0-XMM5). Exit 0 only when the thunk ends in an indirect jump with RSP back
 at its entry value and all eight argument registers holding the caller's values, and its one call is to
-tfp_quit_release_work. Any instruction it does not model that names a tracked register is taken as a write to it."""
+tfp_quit_release_work with RSP 16-byte aligned (the entry RSP is 8 past a multiple of 16: the caller's call pushed its
+return address) and the 32-byte shadow space above RSP holding none of the saved values. Any instruction it does not model that names a tracked register is taken as a write to it."""
 import argparse
 import re
 import shutil
@@ -112,6 +113,12 @@ def check(code):
                 regs[reg(dst)] = "other"
         elif m in ("call",):
             calls.append(ins.get("reloc") or (ops[0] if ops else "?"))
+            if (8 + rsp) % 16:
+                problems.append(f"RSP is {rsp:+d} from its entry at the call: not 16-byte aligned (Windows x64 needs it aligned "
+                                "before a call; the entry RSP is 8 past a multiple of 16)")
+            kept = [hex(slot - rsp) for slot, value in stack.items() if rsp <= slot < rsp + 32 and value.startswith("caller ")]
+            if kept:
+                problems.append("a saved value lies in the callee's 32-byte shadow space at the call (offsets " + ", ".join(kept) + ")")
             for r in VOLATILE:
                 if r in regs:
                     regs[r] = "clobbered by the call"
@@ -152,7 +159,7 @@ def main():
             print("check_quit_thunk: FAILED " + p)
         return 1
     print(f"check_quit_thunk: {len(code)} instructions: RCX, RDX, R8, R9 and XMM0-XMM3 reach the original's jump as the caller "
-          "passed them; RSP back at its entry; one call (tfp_quit_release_work)")
+          "passed them; RSP back at its entry; one call (tfp_quit_release_work), RSP aligned and the shadow space free at it")
     return 0
 
 

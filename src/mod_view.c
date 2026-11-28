@@ -359,16 +359,18 @@ static bool start_append(void *u, const char *line, size_t length, bool flush) {
   CloseHandle(file);
   return ok;
 }
-static bool start_remove(void *u) {
-  char path[MAX_PATH + 64];
-  (void)u;
-  if (!start_path(path, sizeof path, false, "")) return false;
-  return DeleteFileA(path) || GetLastError() == ERROR_FILE_NOT_FOUND || GetLastError() == ERROR_PATH_NOT_FOUND;
-}
 static void start_say(void *u, const char *line) { (void)u; say("%s", line); }
 /* At init: what the last start left decides this start's skips. The record belongs to this copy of the DLL (its size and time). */
+#ifdef TFP_FEEL
+static TfpSandbox sandbox; /* round 58 (src/sandbox_env.h): asked once, before the trace opens */
+#endif
 static void start_trace_open(void) {
-  static const TfpStartIo io = {NULL, start_read, start_rewrite, start_append, start_remove, start_say};
+  TfpStartIo io = {NULL, start_read, start_rewrite, start_append, start_say, NULL};
+#ifdef TFP_FEEL
+  /* A sandboxed session whose settings' folder takes no file: the start-up record is kept in memory, nothing is skipped. */
+  if (!sandbox.checked) tfp_sandbox_check(&sandbox, tfp_win_sandbox_io());
+  if (sandbox.saves_off) io.no_writes = "the sandbox refuses the settings' folder";
+#endif
   char build[64] = TFP_VIEW_VERSION, dll[MAX_PATH];
   HMODULE self = NULL;
   WIN32_FILE_ATTRIBUTE_DATA data;
@@ -1301,8 +1303,7 @@ static void start(void) {
     static const TfpSettingsDisk user_disk = {NULL, write_user_file, copy_user_file, same_user_file};
     /* Round 58: what HellForge's sandbox takes (src/sandbox_env.h): one line when sandboxed, and no writer for the
      * settings when their folder takes no file (one refusal here instead of one at every change). */
-    static TfpSandbox sandbox;
-    tfp_sandbox_check(&sandbox, tfp_win_sandbox_io());
+    if (!sandbox.checked) tfp_sandbox_check(&sandbox, tfp_win_sandbox_io()); /* asked at init, before the start-up record */
     { char sandbox_line[680]; if (tfp_sandbox_line(&sandbox, sandbox_line, sizeof sandbox_line)) say("%s", sandbox_line); }
     tfp_wire_settings_disk(&wire, tfp_sandbox_saves(&sandbox) ? &user_disk : NULL, user_file);
     /* The three live features, now that the settings are read: each setter once, and a line each that says whether the

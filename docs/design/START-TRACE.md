@@ -12,7 +12,20 @@ redirects it under `Documents\HellForge\userdata\environment\Local`, never the g
 (`FlushFileBuffers`). The mod log gets the same line (`Start: <step>`). After the step, `done <step>` is
 written without a flush: a process that faults keeps what it wrote; only a machine that stops loses it. When the
 start-up is complete (the quit guard tried, the engine checks run, the editor and menu settled; at most
-30 seconds after `Ready.`), the file is removed.
+30 seconds after `Ready.`), the file is rewritten, flushed, to its header (the DLL's size and time), what is left
+of the record and `end complete` (`end over` for a refused start or a session that ended first). It is never
+deleted: HellForge's sandbox runs the game on a copy of `userdata\environment` and copies back files only, never a
+deletion (Fork/HellForge `src/HellForge.Core/SandboxFolders.cs`, `PlaySession.CleanUp.cs`,
+`NativeSandboxCopyBack.cs`), so a removed file comes back as it was before the removal and its record stays for good.
+A file whose last line is an `end` line skips nothing.
+
+When the folder takes no file, the record is off for that session: round 58's sandbox check (`src/sandbox_env.h`)
+runs at init, before the record is opened, and when its probe file is refused the mod keeps the record in memory
+only; the same happens when the first rewrite fails. One line says `Start: the start-up record is off for this
+session (...)`, the steps are said in the log only, and nothing is skipped, whatever an older file says (a record
+that cannot move on would hold a stale skip for good). A write that fails later in a start leaves that start
+untraced and marks the file `end untraced` when it still takes that, so a begin whose done never reached the disk
+skips nothing.
 
 The steps, in the order they run, and what a start that skips one goes without:
 
@@ -82,7 +95,8 @@ arguments.
 
 ## What only a live run can show
 
-- That `start-progress.txt` is made in the redirected user folder and removed after `Start: complete`.
+- That `start-progress.txt` is made in the redirected user folder, ends `end complete` after `Start: complete`, and
+  that a sandboxed session's copy-back carries it (tests/test_harness_round57.py models the copy-back).
 - That `lua51.dll checked` comes before `the engine's Lua state is …` and the Ready lines keep their order.
 - That the quit guard's 93-byte pin matches the live `read_code` bytes under HellForge 0.5 (it matches both
   saved images) and `Quit guard: on` is still logged.

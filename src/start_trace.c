@@ -41,10 +41,17 @@ static void say(TfpStartTrace *t, const char *format, ...) {
   va_end(args);
   if (t->io.say) t->io.say(t->io.user, line);
 }
+static size_t record_text(const TfpStartTrace *t, char *text, size_t size, const char *end);
+/* A line that did not reach the file. The rest of this start is untraced, and the file is marked ended ("end untraced")
+ * when it still takes that, so a begin whose done never reached it cannot skip that step at the next start. */
 static void io_failed(TfpStartTrace *t, const char *what) {
+  char text[TFP_START_TEXT_MAX];
   if (t->io_failed) return;
   t->io_failed = true, t->open = false;
-  say(t, "Start: " TFP_START_FILE " could not be %s; this start is not traced (the skips decided above still hold)", what);
+  size_t n = record_text(t, text, sizeof text, "untraced");
+  bool marked = t->io.rewrite && t->io.rewrite(t->io.user, text, n);
+  say(t, "Start: " TFP_START_FILE " could not be %s; this start is not traced (the skips decided above still hold; %s)", what,
+      marked ? "the file is marked untraced, so nothing is skipped for this start" : "the file could not be marked either");
 }
 static bool append(TfpStartTrace *t, const char *kind, TfpStartStep step, bool flush) {
   char line[64];
@@ -52,12 +59,13 @@ static bool append(TfpStartTrace *t, const char *kind, TfpStartStep step, bool f
   if (!t->io.append || !t->io.append(t->io.user, line, (size_t)n, flush)) { io_failed(t, "written"); return false; }
   return true;
 }
-/* The header and the record: "tfp-start 1 <build>", then "record <step> <stops>" for each step with stops. */
-static size_t record_text(const TfpStartTrace *t, char *text, size_t size, bool end) {
+/* The header and the record: "tfp-start 1 <build>", then "record <step> <stops>" for each step with stops, then
+ * "end <how>" when the start is over (end NULL: it is starting). */
+static size_t record_text(const TfpStartTrace *t, char *text, size_t size, const char *end) {
   size_t n = (size_t)snprintf(text, size, "tfp-start 1 %s\n", t->build);
   for (int i = 0; i < TFP_START_STEPS && n < size; i++)
     if (t->stops[i]) n += (size_t)snprintf(text + n, size - n, "record %s %u\n", steps[i].name, t->stops[i]);
-  if (end && n < size) n += (size_t)snprintf(text + n, size - n, "end\n");
+  if (end && n < size) n += (size_t)snprintf(text + n, size - n, "end %s\n", end);
   return n < size ? n : size - 1;
 }
 static bool any_record(const TfpStartTrace *t) {
@@ -130,6 +138,17 @@ void tfp_start_trace_open(TfpStartTrace *t, const TfpStartIo *io, const char *bu
     say(t, "Start: the last start stopped after %s, between two steps (outside the mod's start-up steps): nothing is skipped for it",
         steps[t->stopped_after].name);
   }
+  /* This start's file: the record, and the markers to come. A folder that takes no file keeps the record in memory. */
+  size_t n = record_text(t, text, sizeof text, NULL);
+  const char *off = io->no_writes;
+  if (!off && (!io->rewrite || !io->rewrite(io->user, text, n))) off = TFP_START_FILE " could not be written";
+  if (off) {
+    t->memory = true;
+    say(t, "Start: the start-up record is off for this session (%s): it is kept in memory only, the steps are said in the log "
+        "only and nothing is skipped", off);
+    return;
+  }
+  t->open = true;
   for (int i = 0; i < TFP_START_STEPS; i++) {
     if (!t->stops[i]) continue;
     /* skipped: the step the last start stopped in, and a step held after a second stop */
@@ -144,9 +163,6 @@ void tfp_start_trace_open(TfpStartTrace *t, const TfpStartIo *io, const char *bu
       say(t, "Start: %s stopped one earlier start and was skipped since; this start tries it again (a second stop there holds it)", steps[i].name);
     }
   }
-  size_t n = record_text(t, text, sizeof text, false);
-  if (!io->rewrite || !io->rewrite(io->user, text, n)) { io_failed(t, "made"); return; }
-  t->open = true;
 }
 
 bool tfp_start_trace_begin(TfpStartTrace *t, TfpStartStep step) {
@@ -159,7 +175,9 @@ bool tfp_start_trace_begin(TfpStartTrace *t, TfpStartStep step) {
     }
     return false;
   }
-  if (!t->open || t->ended || t->begun[step]) return true;
+  if (t->ended || t->begun[step]) return true;
+  if (t->memory) { t->begun[step] = true; say(t, "Start: %s", steps[step].name); return true; }
+  if (!t->open) return true;
   t->begun[step] = true;
   if (append(t, "begin", step, true)) say(t, "Start: %s", steps[step].name);
   return true;
@@ -175,12 +193,12 @@ void tfp_start_trace_end(TfpStartTrace *t, bool complete) {
   t->ended = true;
   for (int i = 0; i < TFP_START_STEPS; i++) if (t->done[i]) t->stops[i] = 0;
   const char *how = complete ? "complete" : "over before it was complete (refused or the session ended)";
-  if (!any_record(t)) {
-    if (t->io.remove && t->io.remove(t->io.user)) say(t, "Start: %s; " TFP_START_FILE " removed", how);
-    else say(t, "Start: %s; " TFP_START_FILE " could not be removed", how);
-  } else {
-    size_t n = record_text(t, text, sizeof text, true);
-    bool ok = t->io.rewrite && t->io.rewrite(t->io.user, text, n);
+  if (t->memory) { say(t, "Start: %s (the start-up record is off for this session: nothing written)", how); return; }
+  /* Rewritten, never deleted: a sandboxed session's copy-back carries a file, not a deletion. */
+  size_t n = record_text(t, text, sizeof text, complete ? "complete" : "over");
+  bool ok = t->io.rewrite && t->io.rewrite(t->io.user, text, n);
+  if (!any_record(t)) say(t, "Start: %s; " TFP_START_FILE " %s", how, ok ? "marked ended with an empty record" : "could not be rewritten");
+  else {
     for (int i = 0; i < TFP_START_STEPS; i++)
       if (t->stops[i]) say(t, "Start: %s; %s kept in " TFP_START_FILE " (%u stop(s)): %s", how, steps[i].name, t->stops[i],
                            t->stops[i] >= 2 ? "held, skipped at every start" : "tried again at the next start");
