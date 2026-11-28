@@ -78,6 +78,7 @@ static void options_from(int first, TfpMotionOptions *o) { /* first: the knob of
   }
   o->editor_frozen = (TfpMotionFlag)knob(first + 21);
   o->shoulder_aim_enabled = (TfpMotionFlag)knob(first + 22);
+  for (int i = 0; i < TFP_MOTION_FEEL_COUNT; i++) o->feel[i] = (TfpMotionNumber){TFP_MOTION_NIL, 0}; /* round 60: retail has none */
 }
 
 /* ------------------------------------------------------------------ the fakes */

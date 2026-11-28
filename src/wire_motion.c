@@ -213,11 +213,22 @@ static bool host_clock(void *user, double *seconds) { /* the runtime's monotonic
   return *seconds == *seconds;
 }
 static void host_log(void *user, const char *text) { tfp_wire_say(((Motion *)user)->w, text); }
+/* Round 60: the motion feel's strengths (locked_view.json) beside whichever table the runtime answered; the defaults
+ * (100 %) when no store is bound. */
+static void feel_options(TfpWire *w, TfpMotionOptions *out) {
+  const TfpSettings *s = tfp_wire_settings(w);
+  if (s) { tfp_settings_motion_feel(s, out); return; }
+  for (int k = 0; k < TFP_MOTION_FEEL_COUNT; k++) out->feel[k] = (TfpMotionNumber){TFP_MOTION_NUMBER, 1};
+}
 static bool host_options(void *user, TfpMotionOptions *out) { /* rt:816-821 */
   Motion *m = user;
   V r[5] = {nil(), nil(), nil(), nil(), nil()};
   if (tfp_rt_call(&m->w->rt, TFP_RT_E_motion_options, NULL, r) != TFP_RT_OK) return false;
-  if (r[0].kind != TFP_RT_NIL) return tfp_wire_settings_options_of(m->w, r[0], out); /* the menu's table */
+  if (r[0].kind != TFP_RT_NIL) { /* the menu's table */
+    if (!tfp_wire_settings_options_of(m->w, r[0], out)) return false;
+    feel_options(m->w, out);
+    return true;
+  }
   memset(out, 0, sizeof *out); /* the runtime's defaults: enabled, scale, camera_bob_strength, camera_sway_strength */
   V enabled = r[1 + TFP_RT_DEFAULTS_ENABLED], scale = r[1 + TFP_RT_DEFAULTS_SCALE];
   V bob = r[1 + TFP_RT_DEFAULTS_CAMERA_BOB_STRENGTH], sway = r[1 + TFP_RT_DEFAULTS_CAMERA_SWAY_STRENGTH];
@@ -229,6 +240,7 @@ static bool host_options(void *user, TfpMotionOptions *out) { /* rt:816-821 */
   out->setting[TFP_MOTION_CAMERA_BOB_STRENGTH] = NUMBER(bob);
   out->setting[TFP_MOTION_CAMERA_SWAY_STRENGTH] = NUMBER(sway);
 #undef NUMBER
+  feel_options(m->w, out);
   return true;
 }
 static TfpMotionRuntimeGot host_controller_result(void *user, TfpMotionRuntimeControllerResult *out) { /* controller:result() */

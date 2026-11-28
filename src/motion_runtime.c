@@ -411,6 +411,17 @@ TfpMotionRuntimeAnswer tfp_motion_runtime_update(TfpMotionRuntime *rt, const cha
     for (int key = 0; key < TFP_MOTION_SETTING_COUNT && !options_changed; key++)
       options_changed = option_differs(&rt->last_options.setting[key], &current_options.setting[key]);
   }
+  /* Round 60: the motion feel's strengths alone changed (a slider of the Bob and sway page): handed to the model
+   * without retail's reconfigure, which resets the model and the clock (a dip under way would end in a jump, the
+   * bob would stop for a frame, and the next step would be taken as 1/60 s whatever the frame rate). */
+  bool feel_changed = false;
+  for (int key = 0; key < TFP_MOTION_FEEL_COUNT && !options_changed && !feel_changed; key++)
+    feel_changed = option_differs(&rt->last_options.feel[key], &current_options.feel[key]);
+  if (feel_changed) {
+    const char *problem = NULL;
+    if (!tfp_motion_math_set_feel(&rt->model, &current_options, &problem)) return NEUTRAL(TFP_MOTION_PHASE_NEUTRAL, problem);
+    for (int key = 0; key < TFP_MOTION_FEEL_COUNT; key++) rt->last_options.feel[key] = current_options.feel[key];
+  }
   if (options_changed) { /* :275-280 */
     const char *problem = NULL;
     int setting = -1;
