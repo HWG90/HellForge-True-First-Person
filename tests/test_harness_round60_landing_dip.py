@@ -1,7 +1,7 @@
 """Round 60, the landing dip (src/motion_math.h TFP_MOTION_LANDING_DIP) and the camera jump judges.
 
 The dip is wanted motion: after a landing the weapon, and a smaller share of it the camera, dips a few centimetres on a
-short critically damped curve and comes back. Where the camera's share reaches the presented eye, the Trace line says
+short smooth curve (it starts from rest) and comes back. Where the camera's share reaches the presented eye, the Trace line says
 how much with dip=<m> (signed, vertical, already in eye_world), and tools/harness/trace.py takes it off the eye before
 any judge reads it, no more of it than the model can make (trace.DIP_MOST_M, read from src/motion_math.h). So:
   1. the only fall landing of the soak logs (67-A #216, tests/reference/round55c) with the hardest capped camera dip
@@ -36,10 +36,12 @@ OMEGA = constant("TFP_LANDING_DIP_OMEGA")
 
 
 def camera_dip(seconds, depth=CAP * SHARE):
-    """The camera's dip `seconds` after a landing, the model's curve: deepest (depth) after 1/omega."""
+    """The camera's dip `seconds` after a landing, the model's curve (three equal lags, from rest): deepest (depth)
+    after 2/omega."""
     if seconds < 0:
         return 0.0
-    return -depth * math.e * OMEGA * seconds * math.exp(-OMEGA * seconds)
+    u = OMEGA * seconds
+    return -depth * (math.e ** 2 / 4) * u * u * math.exp(-u)
 
 
 def ms(stamp):
@@ -74,9 +76,9 @@ class Constants(unittest.TestCase):
         self.assertLess(trace.DIP_MOST_M, matrix.POP_M)
 
     def test_the_curve_is_the_models(self):
-        # deepest after 1/omega at the depth, back under a millimetre within 0.5 s
-        self.assertAlmostEqual(camera_dip(1 / OMEGA), -CAP * SHARE, places=9)
-        self.assertLess(abs(camera_dip(0.5)), 0.001)
+        # deepest after 2/omega at the depth, back under a millimetre within 0.7 s
+        self.assertAlmostEqual(camera_dip(2 / OMEGA), -CAP * SHARE, places=9)
+        self.assertLess(abs(camera_dip(0.7)), 0.001)
 
 
 class Labelled(unittest.TestCase):

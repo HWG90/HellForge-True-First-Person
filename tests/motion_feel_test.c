@@ -131,20 +131,39 @@ static void idle_sway(void) {
   CHECK(o.idle_weight < .03);
   for (int i = 0; i < 240; i++) o = go(&walk, 0, 0, 0, 0);
   CHECK(o.idle_weight > .9);
-  /* full aim: scaled down strongly (to TFP_IDLE_SWAY_ADS of the hip's), the camera still none */
+  /* full aim: none at all, exactly (retail has no motion in full aim), the camera none */
   Rig aim;
   rig(&aim, 1, 0, 0);
   aim.s.ads_kind = TFP_MOTION_ADS_TRUE;
   double aimed = 0, aimed_camera = 0;
   for (int i = 0; i < FRAMES / 4; i++) {
     o = go(&aim, 0, 0, 0, 0);
-    if (i > 240) aimed = largest(aimed, largest(o.dx, o.dz));
+    aimed = largest(aimed, largest(largest(o.dx, o.dy), largest(o.dz, o.pitch)));
     aimed_camera = largest(aimed_camera, largest(o.camera_dz, o.camera_pitch));
   }
+  CHECK(aimed == 0 && aimed_camera == 0);
+  /* normal aim (the shoulder aim): half of the hip's */
+  Rig shoulder;
+  rig(&shoulder, 1, 0, 0);
+  shoulder.s.shoulder_aim = true;
+  double half = 0;
+  for (int i = 0; i < FRAMES / 4; i++) { o = go(&shoulder, 0, 0, 0, 0); if (i > 240) half = largest(half, largest(o.dx, o.dz)); }
   double hip = 0;
   for (int i = 241; i < FRAMES / 4; i++) hip = largest(hip, largest(x[i], z[i]));
-  printf("idle sway in full aim: %.3f of the hip's\n", aimed / hip);
-  CHECK(aimed > 0 && aimed < .25 * hip && aimed_camera == 0);
+  printf("idle sway in normal aim: %.3f of the hip's\n", half / hip);
+  CHECK(fabs(half / hip - .5) < .05);
+  /* the strength eased: from 2 to 0 at once, no frame moves the weapon by more than a fraction of a millimetre */
+  Rig eased;
+  rig(&eased, 2, 0, 0);
+  TfpMotionOutput before = {0};
+  for (int i = 0; i < 600; i++) before = go(&eased, 0, 0, 0, 0);
+  TfpMotionOptions zero_idle;
+  memset(&zero_idle, 0, sizeof zero_idle);
+  zero_idle.feel[TFP_MOTION_IDLE_SWAY] = (TfpMotionNumber){TFP_MOTION_NUMBER, 0};
+  CHECK(tfp_motion_math_configure(&eased.m, &zero_idle, NULL, NULL));
+  double idle_jump = 0;
+  for (int i = 0; i < 120; i++) { o = go(&eased, 0, 0, 0, 0); idle_jump = largest(idle_jump, largest(o.dx - before.dx, o.dz - before.dz)); before = o; }
+  CHECK(idle_jump < .0003 && o.dx == 0 && o.dz == 0);
   /* motion off: nothing */
   Rig off;
   rig(&off, 1, 0, 0);
@@ -205,6 +224,24 @@ static void cant(void) {
   go(&s, 3, 0, 0, 0);
   TfpMotionOutput first = go(&s, 3, 0, 0, 0);
   CHECK(fabs(first.roll * DEG) < .8);
+  /* the strength eased: the slider from 200 % to 0 at once while strafing hard, no frame rolls by more than half what
+   * the motion runtime's turn guard lets through (360 deg/s, never under 1 deg), at 60 and 240 fps */
+  for (int fps = 60; fps <= 240; fps += 180) {
+    Rig hard;
+    rig(&hard, 0, 2, 0);
+    hard.dt = 1.0 / fps;
+    TfpMotionOutput was = {0};
+    for (int i = 0; i < fps * 2; i++) was = go(&hard, 6, 0, 0, 0);
+    TfpMotionOptions none;
+    memset(&none, 0, sizeof none);
+    none.feel[TFP_MOTION_CANT] = (TfpMotionNumber){TFP_MOTION_NUMBER, 0};
+    CHECK(tfp_motion_math_configure(&hard.m, &none, NULL, NULL));
+    double rolled_most = 0, limit = fmax(1, 360.0 / fps) * .5;
+    TfpMotionOutput now = was;
+    for (int i = 0; i < fps * 2; i++) { now = go(&hard, 6, 0, 0, 0); rolled_most = largest(rolled_most, (now.roll - was.roll) * DEG); was = now; }
+    printf("cant: slider 200 %% to 0 at %d fps, largest roll step %.3f deg (half the guard %.2f)\n", fps, rolled_most, limit);
+    CHECK(rolled_most < limit && now.roll == 0);
+  }
   /* the sprint's own roll is kept: sprinting straight on with the cant on is the sprint pose with no cant */
   double sprint_on = settled_roll(0, 0, false, true, 1), sprint_off = settled_roll(0, 0, false, true, 0);
   printf("cant: sprint roll %.4f deg with the cant, %.4f without\n", sprint_on, sprint_off);
@@ -212,74 +249,169 @@ static void cant(void) {
 }
 
 /* ---- 3. landing dip ---- */
-typedef struct Dip { int landings; double deepest, camera_deepest, settled_at, step_change, camera_step_change; } Dip;
-static Dip fall(double speed, double air_s, double second_speed, double gap_s, double strength) {
+/* The guard on the weapon's modifier (src/motion_runtime.c soften: GUARD_SPEED 1 m/s, never under 2 mm a frame): the
+ * dip must stay well under it, its fastest at most half of it. */
+static const double GUARD_SPEED = 1, G = 9.81;
+typedef struct Scene {
+  int fps;
+  double strength, height;     /* a free fall from rest of `height` m (gravity G) after 0.5 s standing */
+  double noise;                /* the vertical samples during the fall alternate by +-noise m/s */
+  double constant, air;        /* instead: `constant` m/s down for `air` s (stairs, a slope, a hop, a vault's end) */
+  double second, gap;          /* a second free fall of `second` m, `gap` s after the first landing */
+  bool ads, shoulder;
+  double slider_at;            /* > 0: `slider_at` s after the landing the strength is set to 0 (configure) */
+} Scene;
+typedef struct Dip {
+  int landings; double deepest, camera_deepest, settled_at, step_change, camera_step_change, fastest, first_speed, slider_step;
+} Dip;
+static Dip play(Scene sc) {
   Rig r;
-  rig(&r, 0, 0, strength);
+  rig(&r, 0, 0, sc.strength);
+  r.dt = 1.0 / sc.fps;
+  r.s.ads_kind = sc.ads ? TFP_MOTION_ADS_TRUE : TFP_MOTION_ADS_OTHER;
+  r.s.shoulder_aim = sc.shoulder;
   Dip d = {0};
-  for (int i = 0; i < 60; i++) go(&r, 0, 0, 0, 0);
-  int air = (int)(air_s * 60), gap = (int)(gap_s * 60), second = 9; /* the second fall: 0.15 s */
-  double previous = 0, previous_step = 0, camera_previous = 0, camera_previous_step = 0; int since = -1;
-  for (int i = 0; i < air + 120 + (second_speed > 0 ? gap + second : 0); i++) {
-    double vz = 0;
-    if (i < air) vz = -speed;
-    else if (second_speed > 0 && i >= air + gap && i < air + gap + second) vz = -second_speed;
-    TfpMotionOutput o = go(&r, 0, 0, vz, 0);
-    if (o.landed) { d.landings++; since = 0; }
+  d.settled_at = -1;
+  const double ground = r.s.z;
+  double top = ground + sc.height;   /* the body stands on a ledge, and falls off it at 0.5 s */
+  if (sc.constant <= 0) r.s.z = top;
+  enum { WAIT, FALL, REST } phase = WAIT;
+  double t = 0, fall_t0 = 0, landed_at = -1, previous = 0, previous_step = 0, camera_previous = 0, camera_previous_step = 0;
+  bool lifted = false, slid = false; int flip = 0, after_landing = 0, after_slider = 0;
+  const int frames = (int)(sc.fps * (.5 + sqrt(2 * sc.height / G) + sc.air + (sc.second > 0 ? sc.gap + sqrt(2 * sc.second / G) : 0) + 2.5));
+  for (int i = 0; i < frames; i++) {
+    t += r.dt;
+    double sign = (flip++ & 1) ? 1 : -1;
+    if (sc.constant > 0) {
+      if (t > .5 && t <= .5 + sc.air + 1e-9) r.s.z -= (sc.constant + sign * sc.noise / 2) * r.dt;
+    } else {
+      if (phase == WAIT && t > .5) { phase = FALL; fall_t0 = t - r.dt; }
+      if (phase == REST && sc.second > 0 && landed_at >= 0 && !lifted && t >= landed_at + sc.gap - .1) {
+        lifted = true; top = ground + sc.second; r.s.z = top;   /* up on the next ledge: a rebased frame, no motion */
+      } else if (phase == REST && lifted && t >= landed_at + sc.gap && fall_t0 < landed_at) { phase = FALL; fall_t0 = t - r.dt; }
+      if (phase == FALL) {
+        double s = t - fall_t0, truth = top - .5 * G * s * s;
+        r.s.z = truth + sign * sc.noise * r.dt / 4;   /* the samples' speeds alternate by +-noise/2 */
+        if (truth <= ground) { r.s.z = ground; phase = REST; }
+      }
+    }
+    TfpMotionOutput o = tfp_motion_math_update(&r.m, &r.s, r.dt);
+    double step = o.dz - previous, camera_step = o.camera_dz - camera_previous, speed = fabs(step) / r.dt;
+    if (o.landed) { d.landings++; if (d.landings == 1) { landed_at = t; after_landing = 1; } }
+    if (after_landing > 0) { after_landing--; if (speed > d.first_speed) d.first_speed = speed; }   /* the dip's first frame */
     if (o.dz < d.deepest) d.deepest = o.dz;
     if (o.camera_dz < d.camera_deepest) d.camera_deepest = o.camera_dz;
-    double step = o.dz - previous, camera_step = o.camera_dz - camera_previous;
+    if (speed > d.fastest) d.fastest = speed;
     if (fabs(step - previous_step) > d.step_change) d.step_change = fabs(step - previous_step);
     if (fabs(camera_step - camera_previous_step) > d.camera_step_change) d.camera_step_change = fabs(camera_step - camera_previous_step);
+    if (landed_at >= 0 && fabs(o.dz) > .001) d.settled_at = t - landed_at;
+    if (after_slider > 0) { after_slider--; if (fabs(step) > d.slider_step) d.slider_step = fabs(step); }
+    if (sc.slider_at > 0 && landed_at >= 0 && !slid && t - landed_at >= sc.slider_at - 1e-9) {
+      slid = true;
+      TfpMotionOptions off;   /* the menu's slider to 0, handed to the model as the runtime hands it (configure) */
+      memset(&off, 0, sizeof off);
+      off.feel[TFP_MOTION_LANDING_DIP] = (TfpMotionNumber){TFP_MOTION_NUMBER, 0};
+      CHECK(tfp_motion_math_configure(&r.m, &off, NULL, NULL));
+      after_slider = 3;
+    }
     previous = o.dz; previous_step = step; camera_previous = o.camera_dz; camera_previous_step = camera_step;
-    if (since >= 0) { since++; if (fabs(o.dz) > .001) d.settled_at = since / 60.0; }
   }
   return d;
 }
+static Dip fall(double height, double strength) { return play((Scene){.fps = 60, .strength = strength, .height = height}); }
 static void landing_dip(void) {
-  Dip one = fall(5, .5, 0, 0, 1);       /* about 1.3 m */
-  printf("landing dip: 5 m/s: weapon %.1f cm, camera %.1f cm, back within %.2f s\n", -one.deepest * 100, -one.camera_deepest * 100, one.settled_at);
-  CHECK(one.landings == 1);
-  CHECK(one.deepest < -.01 && one.deepest > -TFP_LANDING_DIP_CAP_M - 1e-12);
-  CHECK(one.camera_deepest < 0 && one.camera_deepest > .5 * one.deepest);        /* the camera smaller */
-  CHECK(one.settled_at > .05 && one.settled_at < .6);                             /* a short curve */
-  Dip soft = fall(3.2, .5, 0, 0, 1), hard = fall(7.5, .5, 0, 0, 1);
-  CHECK(soft.landings == 1 && hard.landings == 1 && soft.deepest > one.deepest && hard.deepest < one.deepest);
-  /* close landings add up, to the cap */
-  Dip two = fall(5, .5, 5, .1, 1);
-  CHECK(two.landings == 2 && two.deepest < one.deepest);
-  Dip many = fall(14, .5, 14, .05, 1);
-  CHECK(many.deepest >= -TFP_LANDING_DIP_CAP_M - 1e-12 && many.camera_deepest >= -TFP_LANDING_DIP_CAP_M * TFP_LANDING_DIP_CAMERA - 1e-12);
-  /* no landing: walking down a slope or stairs, a one-frame drop (the game's vault end), a short hop */
-  CHECK(fall(1.2, 2, 0, 0, 1).landings == 0);
-  CHECK(fall(16, 1 / 60.0, 0, 0, 1).landings == 0);
-  CHECK(fall(2, .3, 0, 0, 1).landings == 0);
+  /* the 1 m and 2 m falls dip, a harder landing deeper, the camera's share smaller */
+  Dip one = fall(1, 1), two = fall(2, 1), five = fall(5, 1);
+  printf("landing dip: 1 m %.2f cm, 2 m %.2f cm (camera %.2f), 5 m %.2f cm, back within %.2f s\n", -one.deepest * 100,
+         -two.deepest * 100, -two.camera_deepest * 100, -five.deepest * 100, two.settled_at);
+  CHECK(one.landings == 1 && two.landings == 1 && five.landings == 1);
+  CHECK(one.deepest < -.005 && two.deepest < one.deepest && five.deepest < two.deepest);
+  CHECK(five.deepest >= -TFP_LANDING_DIP_CAP_M - 1e-12);
+  CHECK(two.camera_deepest < 0 && two.camera_deepest > .5 * two.deepest);
+  CHECK(two.settled_at > .1 && two.settled_at < .8);                             /* a short curve */
+  /* it starts from rest and is never fast: well under the weapon's jump guard, any height, at 100 and 200 %, at 30,
+   * 60, 144 and 240 fps */
+  double fastest = 0, first = 0;
+  const int rates[4] = {30, 60, 144, 240};
+  for (int k = 0; k < 4; k++)
+    for (double strength = 1; strength <= 2; strength += 1)
+      for (double h = .8; h < 40; h *= 1.6) {
+        Dip x = play((Scene){.fps = rates[k], .strength = strength, .height = h});
+        CHECK(x.landings == 1);
+        if (x.fastest > fastest) fastest = x.fastest;
+        if (x.first_speed > first) first = x.first_speed;
+        CHECK(x.deepest >= -TFP_LANDING_DIP_CAP_M - 1e-12);
+      }
+  printf("landing dip: fastest %.3f m/s (guard %.1f m/s), first frame %.3f m/s\n", fastest, GUARD_SPEED, first);
+  CHECK(fastest < .5 * GUARD_SPEED);
+  CHECK(first < .3 * GUARD_SPEED);
+  /* close landings add up, to the cap: a second fall 0.4 s after the first */
+  Dip twice = play((Scene){.fps = 60, .strength = 1, .height = 2, .second = 2, .gap = .4});
+  CHECK(twice.landings == 2 && twice.deepest < two.deepest);
+  Dip hardest = play((Scene){.fps = 60, .strength = 2, .height = 30, .second = 30, .gap = .4});
+  CHECK(hardest.landings == 2 && hardest.deepest >= -TFP_LANDING_DIP_CAP_M - 1e-12 && hardest.fastest < .5 * GUARD_SPEED);
+  CHECK(hardest.camera_deepest >= -TFP_LANDING_DIP_CAP_M * TFP_LANDING_DIP_CAMERA - 1e-12);
+  /* no landing: walking down stairs, a one-frame drop (the game's vault end), a short hop at a steady speed */
+  CHECK(play((Scene){.fps = 60, .strength = 1, .constant = 1.2, .air = 2}).landings == 0);
+  CHECK(play((Scene){.fps = 60, .strength = 1, .constant = 16, .air = 1 / 60.0}).landings == 0);
+  CHECK(play((Scene){.fps = 60, .strength = 1, .constant = 2, .air = .3}).landings == 0);
+  /* running downhill at 3 m/s down, then flat ground: no free fall, no landing, at any rate */
+  for (int k = 0; k < 4; k++) {
+    Dip slope = play((Scene){.fps = rates[k], .strength = 1, .constant = 3, .air = 1.5});
+    printf("landing dip: downhill at 3 m/s for 1.5 s at %d fps: %d landings\n", rates[k], slope.landings);
+    CHECK(slope.landings == 0 && slope.deepest == 0);
+  }
+  /* noisy samples: the vertical speed alternating by 4 m/s from frame to frame (-6 and -2 about -4) for 1.5 s: at
+   * most one landing; a real 3 m fall with that noise on it is one landing */
+  for (int k = 0; k < 4; k++) {
+    Dip steady = play((Scene){.fps = rates[k], .strength = 1, .constant = 4, .air = 1.5, .noise = 4});
+    Dip noisy = play((Scene){.fps = rates[k], .strength = 1, .height = 3, .noise = 4});
+    printf("landing dip: alternating samples at %d fps: %d landings steady, %d in a 3 m fall\n", rates[k], steady.landings, noisy.landings);
+    CHECK(steady.landings <= 1 && noisy.landings == 1);
+  }
   /* strength 0: the landing is seen and nothing moves; strength 2 twice the depth below the cap */
-  Dip none = fall(5, .5, 0, 0, 0), deeper = fall(4, .5, 0, 0, 2), base = fall(4, .5, 0, 0, 1);
+  Dip none = fall(3, 0), deeper = fall(.8, 2), base = fall(.8, 1);
   CHECK(none.landings == 1 && none.deepest == 0 && none.camera_deepest == 0);
   CHECK(fabs(deeper.deepest / base.deepest - 2) < .02);
-  /* the camera's share against the presented eye's jump judge: its step changes by no more than the continuity's
-   * measure in any frame, at 60 frames a second and at 30, the hardest capped landing */
+  /* full aim: none, exactly, weapon and camera; normal aim: half */
+  Dip aimed = play((Scene){.fps = 60, .strength = 1, .height = 3, .ads = true});
+  Dip shouldered = play((Scene){.fps = 60, .strength = 1, .height = 3, .shoulder = true}), hip = fall(3, 1);
+  CHECK(aimed.landings == 1 && aimed.deepest == 0 && aimed.camera_deepest == 0);
+  CHECK(fabs(shouldered.deepest / hip.deepest - .5) < .05);
+  /* the slider to 0 in the middle of a dip (on its way down, deepest, on its way back): the dip goes on as it was,
+   * no frame steps by more than the dip's own speed allows (well under the guard) */
+  const double moments[3] = {.05, .17, .35};
+  for (int k = 0; k < 4; k++)
+    for (int j = 0; j < 3; j++) {
+      Dip moved = play((Scene){.fps = rates[k], .strength = 2, .height = 30, .slider_at = moments[j]});
+      if (!(moved.slider_step > 0 && moved.slider_step < .5 * GUARD_SPEED / rates[k])) printf("slider at %.2f s, %d fps: step %.5f m\n", moments[j], rates[k], moved.slider_step);
+      CHECK(moved.slider_step > 0 && moved.slider_step < .5 * GUARD_SPEED / rates[k]);
+      CHECK(moved.fastest < .5 * GUARD_SPEED);
+    }
+  /* the camera's share against the presented eye's jump judge: its step changes by under half the continuity's
+   * measure in any frame, the hardest capped landings */
   const TfpContinuityTuning t = TFP_CONTINUITY_DEFAULT;
-  CHECK(many.camera_step_change < t.pop_m * .5);
-  printf("landing dip: hardest camera step change %.4f m at 60 fps (continuity measure %.2f)\n", many.camera_step_change, t.pop_m);
+  CHECK(hardest.camera_step_change < t.pop_m * .5);
+  printf("landing dip: hardest camera step change %.4f m at 60 fps (continuity measure %.2f)\n", hardest.camera_step_change, t.pop_m);
 }
 
 /* The camera's dip through tfp_continuity_step, jumps looked for in every frame (`detect`): the eye standing, the
  * dip added to it as the helper would add wanted motion. Nothing is carried in any frame. */
 static void camera_dip_is_no_jump(void) {
   const TfpContinuityTuning t = TFP_CONTINUITY_DEFAULT;
-  for (int fps = 30; fps <= 144; fps = fps == 30 ? 60 : fps == 60 ? 144 : 1000) {
+  for (int fps = 30; fps <= 240; fps = fps == 30 ? 60 : fps == 60 ? 144 : fps == 144 ? 240 : 1000) {
     Rig r;
     rig(&r, 0, 0, 2);
     r.dt = 1.0 / fps;
     TfpContinuity c;
     memset(&c, 0, sizeof c);
     double tick = 0; float carried = 0; int landed = 0;
-    for (int i = 0; i < fps * 3; i++) {
-      double vz = i >= fps / 2 && i < fps / 2 + fps / 2 ? -14 : 0; /* a hard landing, then a second close behind */
-      if (i >= fps + fps / 8 && i < fps + fps / 8 + fps / 3) vz = -14;
-      TfpMotionOutput o = go(&r, 0, 0, vz, 0);
+    const double floor_z = r.s.z;
+    for (int i = 0; i < fps * 5; i++) {
+      double s = i / (double)fps;  /* a 12 m fall from 0.5 s (down at 2.06 s), then a second from 2.6 s */
+      double from = s >= 2.6 ? 2.6 : s >= .5 ? .5 : -1;
+      if (from > 0) { double z = floor_z + 12 - .5 * G * (s - from) * (s - from); r.s.z = z > floor_z ? z : floor_z; }
+      TfpMotionOutput o = tfp_motion_math_update(&r.m, &r.s, r.dt);
       landed += o.landed;
       tick += 1000.0 / fps;
       const float wanted[3] = {0, 0, (float)(1.6 + o.camera_dz)};
