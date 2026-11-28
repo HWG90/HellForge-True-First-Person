@@ -115,8 +115,8 @@ class DampFrame(unittest.TestCase):
 
 class Dives(unittest.TestCase):
     """Round 55: --dive marks the rows whose frame (not the line's stamp: the six frames written before an edge share
-    one) is within a span, and the row handed to replay_filter.c ends with it; --follow and its arguments reach the
-    filter after the others."""
+    one) is within a span, and the row handed to replay_filter.c ends with it; a row a "Held:" line says dive=1 of (by
+    its tick) is a dive whatever the spans; "event" reaches the filter after the others."""
 
     def test_marked_by_the_frame_not_the_stamp(self):
         rows = replay.read([line(1000, -66.0, 4, (0, 0, 0), (0, 0, 0), 0, source="head"), line(1000, -33.0, 4, (0, 0, 0), (0, 0, 0), 0, source="head"),
@@ -126,6 +126,20 @@ class Dives(unittest.TestCase):
         self.assertEqual(replay.row_text(rows[2], "axes" if rows[2]["axes"] else "eye").split()[-1], "1")
         replay.mark_dives(rows, [])
         self.assertEqual([row["dive"] for row in rows], [0, 0, 0, 0])
+
+    def test_the_logs_own_dive_rows(self):
+        tail = lambda i: " quiet=0 tick=%.3f off_foot=0 damped=1 damp=(0.00000 0.00000 0.00000) view=(0.00000 1.00000 0.00000)" % (5000 + 33.0 * i)
+        lines = []
+        for i in range(4):
+            lines.append(line(33 * i, 33.0 * i, 4, (0, 0, 0), (0, 0, 0), 0, axes=(1, 0, 0, 0, 1, 0, 0, 0, 1), source="head", tail=tail(i)))
+            if i in (1, 2):
+                lines.append("22:00:00.%03d Held: t=%.1f tick=%.3f kind=4 dive=1" % (33 * i, 33.0 * i, 5000 + 33.0 * i))
+        lines.append("22:00:00.200 Held: t=1.0 tick=5099.000 kind=4 dive=0")
+        rows = replay.read(lines)
+        self.assertEqual([row["dive_logged"] for row in rows], [0, 1, 1, 0])
+        self.assertEqual([replay.row_text(row, "axes").split()[-1] for row in rows], ["0", "1", "1", "0"])
+        replay.mark_dives(rows, [("22:00:00.090", "22:00:00.120")])  # spans add to them
+        self.assertEqual([row["dive"] for row in rows], [0, 1, 1, 1])
 
     def test_the_arguments_are_passed_on(self):
         import subprocess
@@ -139,11 +153,11 @@ class Dives(unittest.TestCase):
             rows = replay.read([line(33 * i, 33.0 * i, 4, (0.01 * i, 1, 2), (0.01 * i, 1, 2.1), 0, axes=(1, 0, 0, 0, 1, 0, 0, 0, 1), source="head",
                                      tail=" quiet=0 tick=%.3f off_foot=0 damped=1 damp=(0.00000 0.00000 0.00000) view=(0.00000 1.00000 0.00000)" % (5000 + 33.0 * i))
                                 for i in range(4)])
-            replay.replay(rows, flags=["follow", "reseat", "divehold", "headcut", "bodycam=150"])
+            replay.replay(rows, flags=["event"])
         finally:
             subprocess.run = real
         runs = [args for args in seen if args and str(args[0]).endswith("present_filter")]
-        self.assertEqual(runs[-1][1:], ["run", "follow", "reseat", "divehold", "headcut", "bodycam=150"])
+        self.assertEqual(runs[-1][1:], ["run", "event"])
 
 
 class Frames(unittest.TestCase):
