@@ -513,7 +513,8 @@ def replay(rows, logged=None, present=None, settle=False, flags=()):
     helper). `flags` (round 49): further arguments for this tree's filter, "dampframe" (the eye damping run again
     in the frame of tfp_damp_frame_step, the helper's damp_frame_on.txt), "rootframe" (run again in the same rows in
     the root's own axes: what "dampframe" is compared with) and "floor" (round 44's FLOOR on the eye presented);
-    replay_filter.c says what each does. Each row gets old_eye, old_carried, old_taken (the logged build's filter), new_eye, new_carried,
+    replay_filter.c says what each does; round 55: "follow" (THE FOLLOWER as the helper runs it) and, with it,
+    "reseat", "headcut", "nocut" (to compare), "divehold" and "bodycam=MS". Each row gets old_eye, old_carried, old_taken (the logged build's filter), new_eye, new_carried,
     new_taken (this tree's), fit (the axes used), misfit (m, the logged filter from the log) and follows."""
     given = bool(rows) and all(row["axes"] for row in rows)
     logged = logged or ("9a3470b" if given else "b7ce1ab")
@@ -546,8 +547,9 @@ def main(argv):
     parser.add_argument("--damp-frame", action="store_true", help="this tree's eye damping run again in the frame of tfp_damp_frame_step (damp_frame_on.txt; off by default)")
     parser.add_argument("--root-frame", action="store_true", help="the same rows run again in the root's own axes: what --damp-frame is compared with")
     parser.add_argument("--floor", action="store_true", help="round 44's FLOOR on the eye this tree's filter presents (src/camera_clear.h)")
-    parser.add_argument("--follow", action="store_true", help="round 55: this tree's head-camera eye run through THE FOLLOWER (src/camera_damp.h tfp_eye_follow_step)")
-    parser.add_argument("--no-reseat", action="store_true", help="with --follow: its frame never goes with the root's axes set anew")
+    parser.add_argument("--follow", action="store_true", help="round 55: this tree's head-camera eye run through THE FOLLOWER as the helper runs it (src/camera_damp.h tfp_eye_follow_step)")
+    parser.add_argument("--reseat", action="store_true", help="with --follow: its frame goes with the root's axes set anew, as round 49's (to compare)")
+    parser.add_argument("--head-cut", action="store_true", help="with --follow: THE CUT asked of the head node itself, as before round 55 (to compare)")
     parser.add_argument("--dive-hold", action="store_true", help="with --follow: THE DIVE HOLD in the rows --dive marks")
     parser.add_argument("--dive", action="append", default=[], help="HH:MM:SS.mmm-HH:MM:SS.mmm: the rows written then are a dive (repeatable)")
     parser.add_argument("--bodycam-ms", type=float, default=None, help="with --follow: the camera damping option's time constant in a Bodycam log (180)")
@@ -561,7 +563,8 @@ def main(argv):
     mark_dives(calls, [tuple(span.split("-", 1)) for span in args.dive])
     rows, given = replay(calls, args.logged, args.present, args.settle,
                          (["dampframe"] if args.damp_frame else []) + (["rootframe"] if args.root_frame else []) + (["floor"] if args.floor else [])
-                         + (["follow"] if args.follow else []) + (["noreseat"] if args.no_reseat else []) + (["divehold"] if args.dive_hold else [])
+                         + (["follow"] if args.follow else []) + (["reseat"] if args.reseat else []) + (["headcut"] if args.head_cut else [])
+                         + (["divehold"] if args.dive_hold else [])
                          + ([f"bodycam={args.bodycam_ms:g}"] if args.bodycam_ms is not None else []))
     if not given:
         calls = rows

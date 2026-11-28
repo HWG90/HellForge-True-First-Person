@@ -139,11 +139,11 @@ class Dives(unittest.TestCase):
             rows = replay.read([line(33 * i, 33.0 * i, 4, (0.01 * i, 1, 2), (0.01 * i, 1, 2.1), 0, axes=(1, 0, 0, 0, 1, 0, 0, 0, 1), source="head",
                                      tail=" quiet=0 tick=%.3f off_foot=0 damped=1 damp=(0.00000 0.00000 0.00000) view=(0.00000 1.00000 0.00000)" % (5000 + 33.0 * i))
                                 for i in range(4)])
-            replay.replay(rows, flags=["follow", "noreseat", "divehold", "cutfollowed", "bodycam=150"])
+            replay.replay(rows, flags=["follow", "reseat", "divehold", "headcut", "bodycam=150"])
         finally:
             subprocess.run = real
         runs = [args for args in seen if args and str(args[0]).endswith("present_filter")]
-        self.assertEqual(runs[-1][1:], ["run", "follow", "noreseat", "divehold", "cutfollowed", "bodycam=150"])
+        self.assertEqual(runs[-1][1:], ["run", "follow", "reseat", "divehold", "headcut", "bodycam=150"])
 
 
 class Frames(unittest.TestCase):

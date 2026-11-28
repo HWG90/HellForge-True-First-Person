@@ -638,6 +638,21 @@ int main(void) {
     CHECK(carried > .05f);
     CHECK(fabsf(tfp_eye_follow_step(&d, &f, c, 6066, 250, 90, TFP_EYE_FOLLOW_KNEE_M, false, out)-carried) < 1e-5f && fabsf(out[2]-(c[2]+behind[2])) < 1e-6f);
   }
+  /* THE ROOT ALONE (tfp_eye_follow_root_alone): a root that moved 0.3 m by itself (the head still in the world) moves the
+   * follower's place back by that, in the frame's axes, so the eye stays where it was shown; a root that carried the
+   * head with it, a move under 0.15 m, a follower with no place or one being let go: nothing. */
+  {
+    TfpEyeDamp d; tfp_eye_damp_reset(&d); TfpEyeFollow f; tfp_eye_follow_reset(&f);
+    float axes[9], place[3] = {.03f, .24f, 1.54f}, out[3]; level_axes(30, axes);
+    const float moved[3] = {.3f*cosf(30*TFP_PI/180), .3f*sinf(30*TFP_PI/180), 0}, still[3] = {0, 0, 0}, along[3] = {.25f, .1f, 0}, little[3] = {.1f, 0, 0};
+    CHECK(!tfp_eye_follow_root_alone(&d, moved, still, axes)); /* no place yet */
+    tfp_eye_follow_step(&d, &f, place, 5000, 250, 90, TFP_EYE_FOLLOW_KNEE_M, false, out);
+    CHECK(!tfp_eye_follow_root_alone(&d, moved, along, axes) && !tfp_eye_follow_root_alone(&d, little, still, axes) && same(d.eye, place));
+    CHECK(tfp_eye_follow_root_alone(&d, moved, still, axes));
+    CHECK(fabsf(d.eye[0]-place[0]) < 1e-5f && fabsf(d.eye[1]-(place[1]-.3f)) < 1e-5f && fabsf(d.eye[2]-place[2]) < 1e-5f); /* forward row: back 0.3 m */
+    float behind[3]; tfp_eye_damp_release(&d, 5010, 250, behind);
+    CHECK(!d.known || !tfp_eye_follow_root_alone(&d, moved, still, axes));
+  }
   /* The frame without re-seating: tfp_damp_frame_step is tfp_damp_frame_step_at at TFP_DAMP_FRAME_RESEAT, bit for bit;
    * at INFINITY a root that flips 180 degrees under a still view does not turn the frame. */
   {
