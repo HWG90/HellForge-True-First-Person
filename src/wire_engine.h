@@ -156,6 +156,9 @@ void tfp_wire_engine_head_checked(TfpWire *w, bool passed);
 /* 1 passed, 0 refused, -1 cannot be judged yet (nothing hangs on the rig). `sleeves` / `grip`: each module's verdict. */
 int tfp_wire_engine_check_arms(TfpWire *w, const TfpWireEngineBody *s, const TfpArmHandles *handles, bool *sleeves, bool *grip);
 bool tfp_wire_engine_check_maths(TfpWire *w);
+/* Round 57: the start-up breadcrumbs (src/start_trace.h) around each module's engine check (what: the module) and the maths
+ * check (what: TFP_WE_MODULES). begin answering false skips that check this start: the module is refused. */
+void tfp_wire_engine_set_start_steps(bool (*begin)(int what), void (*done)(int what));
 /* Tests only: a module's state without its checks (which need a live player). */
 void tfp_wire_engine_force(TfpWire *w, TfpWireEngineModule module, TfpWireEngineState state);
 #endif

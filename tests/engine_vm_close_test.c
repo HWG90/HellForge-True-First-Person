@@ -18,6 +18,7 @@ static int hook(HfMod* mod,uintptr_t target,void* detour,void** original){(void)
 int main(int argc,char** argv){
  assert(argc==2);HMODULE lua=LoadLibraryA(argv[1]);assert(lua);
  HfApi hf={0};hf.hook=hook;hf.log=log_message;hf.module_base=module;assert(eng_init(&hf,NULL)); /* s_close/s_pcall are the real exports */
+ s_captureEnabled=1;s_gameThread=GetCurrentThreadId(); /* round 57: armed for this thread, as the first tick does after its checks */
  FARPROC f=GetProcAddress(lua,"luaL_newstate");NewState newstate;memcpy(&newstate,&f,sizeof f);assert(newstate);
  f=GetProcAddress(lua,"lua_newthread");NewThread newthread;memcpy(&newthread,&f,sizeof f);assert(newthread);
  lua_State* vm=newstate();assert(vm);lua_State* other=newstate();assert(other&&other!=vm);

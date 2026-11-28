@@ -7,6 +7,9 @@
 typedef void *HMODULE;
 typedef void (*FARPROC)(void);
 typedef int32_t LONG;
+typedef uint32_t DWORD;
+/* Round 57: the hooks act only on the game thread (src/engine.c eng_arm); the test is one thread, 7 unless it says. */
+static inline DWORD GetCurrentThreadId(void) { return 7; }
 static inline HMODULE GetModuleHandleA(const char *name) { (void)name; return (HMODULE)0; }
 static inline FARPROC GetProcAddress(HMODULE module, const char *name) { (void)module; (void)name; return (FARPROC)0; }
 static inline LONG InterlockedIncrement(volatile LONG *value) { return ++*value; }

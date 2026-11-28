@@ -1674,11 +1674,23 @@ static bool rt_grip_hand_result(TfpRtHost *h, TfpRtTable *o1) { return opaque(SH
 static V rt_profile_true(TfpRtHost *h) { (void)h; return vbool(true); }
 
 /* ---- the engine's Lua state arriving and leaving -------------------------------------------- */
+/* Round 57 (src/start_trace.h): the mod's start-up breadcrumbs around each module's engine check and the maths check
+ * (what = the module, or TFP_WE_MODULES for the maths). begin false: skipped this start. None set: every check runs. */
+static bool (*start_begin_fn)(int what);
+static void (*start_done_fn)(int what);
+void tfp_wire_engine_set_start_steps(bool (*begin)(int what), void (*done)(int what)) { start_begin_fn = begin, start_done_fn = done; }
+static bool start_begin(St *st, int what) { (void)st; return !start_begin_fn || start_begin_fn(what); }
+static void start_done(St *st, int what) { (void)st; if (start_done_fn) start_done_fn(what); }
 static void resolve(St *st) {
   for (int m = 0; m < TFP_WE_MODULES; m++) {
     unsigned count = 0;
     char problem[200] = "";
     if (m == TFP_WE_SHADOWS) continue;
+    if (!start_begin(st, m)) {
+      st->state[m] = TFP_WE_REFUSED;
+      sayf(st, "Refused: %s: skipped this start (the last start stopped in its engine check; start-progress.txt)", module_names[m]);
+      continue;
+    }
     for (size_t i = 0; i < sizeof functions / sizeof *functions && !problem[0]; i++) {
       const TfpWireEngineFunction *f = &functions[i];
       if (!(f->modules & BIT(m))) continue;
@@ -1693,6 +1705,7 @@ static void resolve(St *st) {
         else snprintf(problem, sizeof problem, "stingray.%s is at %#llx outside the executable, expected exe+%#x", f->path, (unsigned long long)at, f->rva);
       }
     }
+    start_done(st, m);
     if (problem[0]) {
       st->state[m] = TFP_WE_REFUSED;
       sayf(st, "Refused: %s: %s", module_names[m], problem);
@@ -1704,7 +1717,8 @@ static void resolve(St *st) {
   }
   st->maths_ok = false;
   if (st->state[TFP_WE_SLEEVES] == TFP_WE_RESOLVED || st->state[TFP_WE_GRIP] == TFP_WE_RESOLVED) {
-    st->maths_ok = tfp_wire_engine_check_maths(st->w);
+    if (!start_begin(st, TFP_WE_MODULES)) sayf(st, "Refused: sleeves and hand grips: the maths check is skipped this start (the last start stopped in it)");
+    else st->maths_ok = tfp_wire_engine_check_maths(st->w), start_done(st, TFP_WE_MODULES);
     if (!st->maths_ok) for (int m = TFP_WE_SLEEVES; m <= TFP_WE_GRIP; m++) if (st->state[m] == TFP_WE_RESOLVED) st->state[m] = TFP_WE_REFUSED;
   }
 }

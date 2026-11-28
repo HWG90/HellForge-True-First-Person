@@ -147,7 +147,16 @@ typedef void (*CloseFn)(lua_State*);
 static PcallFn s_pcall;
 static CloseFn s_close;
 static bool s_closeInstalled, s_pcallInstalled;
+/* Round 57: 0 until eng_arm (passive: no Lua API call in either hook); then the game thread, the only thread the hooks
+ * act on. s_lua: the lua51.dll hooked at init. s_foreign: states on the game thread that are not the game's, each looked
+ * at once (until the game's state is caught; after that only its pointer is compared). */
 static volatile LONG s_captureEnabled;
+static volatile DWORD s_gameThread;
+static HMODULE s_lua;
+static lua_State* s_foreign[8];
+static uint64_t s_foreignAt[8];
+static unsigned s_foreignNext;
+#define FOREIGN_MS 2000 /* a state found not to be the game's is not looked at again for this long */
 
 /* Only the game's native SDK VM may drive visibility/effect calls. A Lua
  * loader can use the same lua51.dll for a different main state. */
@@ -187,9 +196,26 @@ static void Capture(lua_State* L)
 
 static void (*volatile s_scriptProbe)(void);
 void eng_set_script_probe(void (*probe)(void)) { s_scriptProbe = probe; }
+static bool OnGameThread(void) { return s_captureEnabled && GetCurrentThreadId() == s_gameThread; }
+static bool KnownForeign(lua_State* L)
+{
+    /* Remembered for FOREIGN_MS, not for good: the game's own state, met while its stingray table was not set up yet (a
+     * live start during loading), is looked at again later instead of being lost for the session. */
+    const uint64_t now = GetTickCount64();
+    for (unsigned i = 0; i < sizeof s_foreign / sizeof *s_foreign; i++) if (s_foreign[i] == L && now - s_foreignAt[i] < FOREIGN_MS) return true;
+    return false;
+}
 static int PcallHook(lua_State* L, int nargs, int nresults, int errfunc)
 {
-    if (s_captureEnabled && g_state == NULL) Capture(L);
+    /* Round 57: not armed, or not the game thread: straight through, no Lua API call. */
+    if (!OnGameThread()) return s_pcall(L, nargs, nresults, errfunc);
+    if (g_state == NULL && L != NULL && !KnownForeign(L)) {
+        Capture(L);
+        if (g_state != L) { /* not the game's: not looked at again for FOREIGN_MS */
+            const unsigned slot = s_foreignNext++ % (sizeof s_foreign / sizeof *s_foreign);
+            s_foreign[slot] = L, s_foreignAt[slot] = GetTickCount64();
+        }
+    }
     void (*probe)(void) = s_scriptProbe;
     if (probe && L == g_state) probe();
     return s_pcall(L, nargs, nresults, errfunc);
@@ -197,8 +223,11 @@ static int PcallHook(lua_State* L, int nargs, int nresults, int errfunc)
 static void CloseHook(lua_State* L)
 {
     /* Lua 5.1/LuaJIT closes the whole VM even when passed a coroutine. The
-     * registry identity is shared by all its states; unrelated VMs differ. */
-    if (g_state && (g_state == L || (g_registryIdentity && L_.topointer(L,LUA_REGISTRYINDEX)==g_registryIdentity)))
+     * registry identity is shared by all its states; unrelated VMs differ.
+     * Round 57: the game's own state is known by its pointer on any thread; the registry of another state is only
+     * asked for on the game thread, once the hooks are armed (a coroutine of the game's VM is closed there). */
+    if (g_state && (g_state == L || (OnGameThread() && L != NULL && !KnownForeign(L) && g_registryIdentity
+                                     && L_.topointer(L,LUA_REGISTRYINDEX)==g_registryIdentity)))
     {
         Log("the engine closed its Lua state %p", (void*)L);
         g_state = NULL;
@@ -275,8 +304,36 @@ bool eng_init(const HfApi* hf, HfMod* mod)
         }
         s_pcallInstalled = true;
     }
+    s_lua = lua;
+    /* Round 57: passive until eng_arm (the first tick's checks of the game and of lua51.dll). */
+    snprintf(g_status, sizeof g_status, "lua51.dll is hooked but not checked yet (the first tick checks it)");
+    Log("lua51.dll hooked: passive (every call passes straight through) until the first tick has checked the game and lua51.dll");
+    return true;
+}
+
+bool eng_armed(void) { return s_captureEnabled != 0; }
+bool eng_arm(unsigned long game_thread, char* why, size_t why_size)
+{
+    uint8_t dos[64], nt[0x58];
+    uint32_t pe = 0, stamp = 0, size = 0;
+    why[0] = 0;
+    if (s_captureEnabled) return true;
+    if (!s_pcallInstalled || !s_closeInstalled || s_lua == NULL) { snprintf(why, why_size, "lua51.dll was not hooked at init"); return false; }
+    HMODULE now = GetModuleHandleA("lua51.dll");
+    if (now != s_lua) { snprintf(why, why_size, "the lua51.dll loaded now is not the module hooked at init"); return false; }
+    uintptr_t base = (uintptr_t)now;
+    if (!g_hf || !g_hf->read || g_hf->read(base, dos, sizeof dos) != 0 || dos[0] != 'M' || dos[1] != 'Z') { snprintf(why, why_size, "lua51.dll's header is not readable"); return false; }
+    memcpy(&pe, dos + 0x3c, 4);
+    if (pe > 0x1000 || g_hf->read(base + pe, nt, sizeof nt) != 0 || memcmp(nt, "PE\0\0", 4)) { snprintf(why, why_size, "lua51.dll has no readable PE header"); return false; }
+    memcpy(&stamp, nt + 8, 4);
+    memcpy(&size, nt + 0x50, 4);
+    if (stamp != TFP_LUA51_STAMP) { snprintf(why, why_size, "lua51.dll's time stamp is %#x, not build 25480438's %#x", (unsigned)stamp, (unsigned)TFP_LUA51_STAMP); return false; }
+    if (size != TFP_LUA51_SIZE) { snprintf(why, why_size, "lua51.dll's image size is %#x, not build 25480438's %#x", (unsigned)size, (unsigned)TFP_LUA51_SIZE); return false; }
+    s_gameThread = (DWORD)game_thread;
     InterlockedExchange(&s_captureEnabled, 1);
-    Log("lua51.dll hooked: the engine's state is caught at its next script call");
+    snprintf(g_status, sizeof g_status, "waiting for the engine's Lua state");
+    Log("lua51.dll checked (build 25480438's: time stamp %#x, image size %#x): the hooks act from now on, on the game thread %lu only; "
+        "the engine's state is caught at its next script call", (unsigned)stamp, (unsigned)size, game_thread);
     return true;
 }
 

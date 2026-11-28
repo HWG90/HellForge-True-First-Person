@@ -20,6 +20,7 @@ static void close_state(lua_State* state){(void)state;closed++;}
 static const void* topointer(lua_State* state,int index){(void)index;return (uintptr_t)state==3?(const void*)0x200:(const void*)0x100;}
 int main(void){
  HfApi api={0};api.module_base=module;api.log=log_message;g_hf=&api;L_.pushstring=push_string;L_.rawget=raw_get;L_.type=type_of;L_.tocfunction=function_of;
+ s_captureEnabled=1;s_gameThread=GetCurrentThreadId(); /* round 57: armed for this thread */
  L_.checkstack=check;L_.pushthread=push;L_.gettop=gettop;L_.settop=settop;s_close=close_state;L_.topointer=topointer;
  lua_State* main=(lua_State*)1;lua_State* coroutine=(lua_State*)2;lua_State* unrelated=(lua_State*)3;
  top=7;can_grow=0;Capture(main);assert(top==7&&!pushes&&!pops&&!g_state); /* formerly popped argument 7 */
