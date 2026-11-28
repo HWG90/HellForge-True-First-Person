@@ -111,6 +111,13 @@ typedef struct TfpActionSample {
 /* config.action_state_mapping[resource][l1 .. ':' .. l3] = action name. */
 typedef struct TfpActionMapRow { const char *resource, *states, *action; } TfpActionMapRow;
 typedef struct TfpActionMapping { const TfpActionMapRow *rows; size_t count; } TfpActionMapping;
+/* Round 55: the dive part of stance(sample) (:54-65) on the avatar's 24 flag bytes alone (the player snapshot's
+ * `flags`), without the action resource stance() checks first: the camera helper is told a dive from it where the
+ * motion runtime has no sample (it is idle without a controller lease, so the head camera never heard of one:
+ * src/mod_view.c trace_note). False for anything but 24 bytes. */
+static inline bool tfp_action_flags_dive(const uint8_t *flags, size_t size) {
+  return flags && size == 24 && flags[9] / 32 % 4 * 32 == 0x40 && flags[12] / 32 % 2 != 0;
+}
 /* M.select(sample, mapping). mapping NULL: nil. */
 TfpAct tfp_action_select(const TfpActionSample *sample, const TfpActionMapping *mapping);
 #endif

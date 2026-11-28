@@ -398,16 +398,30 @@ def row_text(row, axes):
     """One row for replay_filter.c: tick source detect quiet fresh, wanted, root, logged eye, axes, (round 19) whether
     the head is given and the head node in the world (head_node; zeros where it is not given), and (round 24) mask,
     kind, damped, off_foot, damp, stable, rearm_only (context(); -1 where not known), and (round 49) the logged view
-    (zeros where the line does not say)."""
+    (zeros where the line does not say), and (round 55) whether the row is in a dive (mark_dives)."""
     node = head_node(row, row[axes]) if head_given(row) else None
     given = node is not None
     damped = row.get("damped")
-    return "%.3f %d %d %d %d %s %s %s %s %d %s %d %d %d %d %s %d %d %d %s\n" % (
+    return "%.3f %d %d %d %d %s %s %s %s %d %s %d %d %d %d %s %d %d %d %s %d\n" % (
         row["tick"], SOURCES.get(row["source"], 0), row["looked"], row.get("quiet", 0), row.get("fresh", False), " ".join(map(str, row["wanted"])),
         " ".join(map(str, row["root"])), " ".join(map(str, row["eye"])), " ".join(map(str, row[axes])), given, " ".join(map(str, node or [0.0, 0.0, 0.0])),
         row.get("mask", -1), row["kind"], -1 if damped is None or row.get("damp") is None else damped, row.get("off_foot") or 0,
         " ".join(map(str, row.get("damp") or [0.0, 0.0, 0.0])), row.get("stable", -1), row.get("rearm_only", 0), row.get("settle_arm", -1),
-        " ".join(map(str, row.get("view") or [0.0, 0.0, 0.0])))
+        " ".join(map(str, row.get("view") or [0.0, 0.0, 0.0])), row.get("dive", 0))
+
+
+def mark_dives(rows, spans):
+    """Round 55: row["dive"] 1 for the rows whose frame is within one of `spans` ((from, to) as HH:MM:SS.mmm on the
+    log's clock: the frame's time as context() places it, not the stamp of the line, which is the same for the six
+    frames written before an edge): the log does not say a dive in the head camera's rows (the binder's word comes from
+    the motion runtime, which is idle there without a lease), so --dive gives them; 0 elsewhere."""
+    def ms(text):
+        m = re.match(r"^(\d+):(\d+):(\d+)\.(\d+)$", text)
+        return _stamp(m)
+    marked = [(ms(a), ms(b)) for a, b in spans]
+    for row in rows:
+        at = row.get("at_ms", row["tick"])
+        row["dive"] = int(any(a <= at <= b for a, b in marked))
 
 
 def emit_head(name, rows):
@@ -532,6 +546,11 @@ def main(argv):
     parser.add_argument("--damp-frame", action="store_true", help="this tree's eye damping run again in the frame of tfp_damp_frame_step (damp_frame_on.txt; off by default)")
     parser.add_argument("--root-frame", action="store_true", help="the same rows run again in the root's own axes: what --damp-frame is compared with")
     parser.add_argument("--floor", action="store_true", help="round 44's FLOOR on the eye this tree's filter presents (src/camera_clear.h)")
+    parser.add_argument("--follow", action="store_true", help="round 55: this tree's head-camera eye run through THE FOLLOWER (src/camera_damp.h tfp_eye_follow_step)")
+    parser.add_argument("--no-reseat", action="store_true", help="with --follow: its frame never goes with the root's axes set anew")
+    parser.add_argument("--dive-hold", action="store_true", help="with --follow: THE DIVE HOLD in the rows --dive marks")
+    parser.add_argument("--dive", action="append", default=[], help="HH:MM:SS.mmm-HH:MM:SS.mmm: the rows written then are a dive (repeatable)")
+    parser.add_argument("--bodycam-ms", type=float, default=None, help="with --follow: the camera damping option's time constant in a Bodycam log (180)")
     parser.add_argument("--from", dest="start", default=None)
     parser.add_argument("--to", dest="end", default=None)
     parser.add_argument("--emit", default=None, help="write the rows of --from/--to as a C array of this name")
@@ -539,8 +558,11 @@ def main(argv):
     parser.add_argument("--worst", type=int, default=0, help="list this many rows where the logged filter, replayed, is farthest from the log")
     args = parser.parse_args(argv[1:])
     calls = read(Path(args.log).read_text(errors="replace").splitlines())
+    mark_dives(calls, [tuple(span.split("-", 1)) for span in args.dive])
     rows, given = replay(calls, args.logged, args.present, args.settle,
-                         (["dampframe"] if args.damp_frame else []) + (["rootframe"] if args.root_frame else []) + (["floor"] if args.floor else []))
+                         (["dampframe"] if args.damp_frame else []) + (["rootframe"] if args.root_frame else []) + (["floor"] if args.floor else [])
+                         + (["follow"] if args.follow else []) + (["noreseat"] if args.no_reseat else []) + (["divehold"] if args.dive_hold else [])
+                         + ([f"bodycam={args.bodycam_ms:g}"] if args.bodycam_ms is not None else []))
     if not given:
         calls = rows
 

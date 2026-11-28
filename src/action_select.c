@@ -115,7 +115,7 @@ static TfpAct stance(const TfpActionSample *s) {
   const uint8_t *f = s->stance_flags;
   if (!f || s->stance_flags_size != 24) return TFP_ACT_NONE;
   unsigned posture = f[9] / 32 % 4 * 32;                                /* f:byte(10) */
-  if (posture == 0x40 && f[12] / 32 % 2 != 0) return TFP_ACT_DIVE;       /* f:byte(13) */
+  if (tfp_action_flags_dive(f, s->stance_flags_size)) return TFP_ACT_DIVE; /* posture 0x40 and f:byte(13) */
   if (posture == 0x20 && f[10] / 2 % 2 != 0) return TFP_ACT_SLIDE;       /* f:byte(11) */
   if (posture == 0x20) return TFP_ACT_CROUCH;
   if (posture == 0x40) return TFP_ACT_PRONE;
