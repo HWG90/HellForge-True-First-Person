@@ -513,8 +513,8 @@ static void entry_note(void) {
  *                camera's own in the body root's frame (m): the held native eye, its glide to the incoming weapon's
  *                eye, or its release
  *   dive         only where it is 1: the body is in a dive (the motion runtime's action, or without its sample the
- *                avatar's own flags: round 55), as the camera helper was told (with dive_hold_on.txt THE DIVE HOLD runs
- *                there)
+ *                avatar's own flags: round 55), as the camera helper was told (in the Stable style THE CATCH is held
+ *                on there, src/camera_damp.h)
  * A window is also opened when the body's action changes (src/trace_edges.h); such a window has no State line before
  * it, and "t=" starts again in it. So does one the eye opens itself (eye_edge), unless a window was open. */
 static void trace_note(void) {
