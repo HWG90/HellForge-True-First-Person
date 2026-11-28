@@ -19,7 +19,15 @@
  * forgets it. */
 typedef int EngRef;
 
-bool eng_init(const HfApi* hf, HfMod* mod); /* from hellforge_mod_init: hooks lua51.dll */
+bool eng_init(const HfApi* hf, HfMod* mod); /* from hellforge_mod_init: hooks lua51.dll, passive (round 57) */
+/* Round 57 (docs/design/START-TRACE.md): the hooks pass every call straight through, with no Lua API call, until the
+ * first tick has checked the game (image_is, the pins) and calls eng_arm: lua51.dll must still be the module hooked at
+ * init, with build 25480438's PE time stamp and image size. Armed, the hooks act only on `game_thread` (the tick's) and,
+ * once the game's state is caught, only on it. False (and why): the hooks stay passive for the session. */
+#define TFP_LUA51_STAMP UINT32_C(0x56587fff)
+#define TFP_LUA51_SIZE UINT32_C(0x73000)
+bool eng_arm(unsigned long game_thread, char* why, size_t why_size);
+bool eng_armed(void);
 bool eng_ready(void);                        /* the engine's main Lua state is known and `stingray` exists */
 /* A function run each time the engine pcalls on its main state, before the call goes on (NULL: none). It runs
  * on the engine's thread with a script call pending: it must not use any eng_ call, and must return quickly. */

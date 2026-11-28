@@ -434,7 +434,7 @@ static void bridge(void) {
   fake_hf.log = hf_log, fake_hf.module_base = hf_module_base;
   g_hf = &fake_hf, hf = &fake_hf, hooked = true;
   s_pcall = k_pcall, s_close = k_close;
-  s_captureEnabled = 1;
+  s_captureEnabled = 1, s_gameThread = GetCurrentThreadId(); /* armed for this thread, as the first tick does (round 57) */
 }
 static int f_nothing(lua_State *L) { (void)L; return 0; }
 static void script_call(void) { /* the engine runs a script: its lua_pcall goes through the bridge's hook, which catches the state */
