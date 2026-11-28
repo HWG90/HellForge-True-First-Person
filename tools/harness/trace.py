@@ -35,7 +35,7 @@ DRAWN = re.compile(r" sock=(-?[\d.]+) arms=(\d+)(?: eye_edge=(\d))?")
 VEIL = re.compile(r" veil=(?:\(([-\d. ]+)\)|0\b)")
 # What the head camera's eye damping added to the wanted eye (0.6.0-feel.48 on): the raw target is wanted less it.
 DAMP = re.compile(r" damp=\(([-\d. ]+)\)")
-TURN = re.compile(r" turn=\(([-\d. ]+)\)")
+TURN = re.compile(r" turn=\(([-\d. ]+)\)")   # round 24: the direction the frame was shown with (unit vector; zeros: not known)
 # Round 60: the landing dip's move of the eye (src/motion_math.h TFP_MOTION_LANDING_DIP): wanted motion, already in
 # eye_world, vertical and downward. frames() takes it off the eye before any judge reads it, and no more of it than the
 # model can make (its cap times the camera's share, read from src/motion_math.h): a larger "dip" is a snap.
@@ -50,7 +50,7 @@ def _dip_most():
     return value("TFP_LANDING_DIP_CAP_M") * value("TFP_LANDING_DIP_CAMERA")
 
 
-DIP_MOST_M = _dip_most()   # round 24: the direction the frame was shown with (unit vector; zeros: not known)
+DIP_MOST_M = _dip_most()
 # Round 24: a float. The presented eye's offset from the raw target (the wanted eye less the damping: the head camera's
 # own eye, or the rig eye), the least it is over FLOAT_MS: a step judge (POP_M between two frames) does not see an eye
 # that drifts 0.6 m off and back at 0.04 m a frame, which is how the clambers of the user's log of 2026-11-24 floated
