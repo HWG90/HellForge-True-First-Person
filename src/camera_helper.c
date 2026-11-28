@@ -197,11 +197,9 @@ static volatile float lock_entry_ms = 140; /* the eased entry into the native vi
 static volatile float lock_gain, lock_max, lock_settle = 300, lock_thrown_gain, lock_thrown_max, lock_peak;
 static volatile float lock_damp_ms; /* the camera damping option as a time constant (src/camera_damp.h); 0: none */
 static _Atomic uint32_t lock_bodycam = 1; /* the camera style (src/camera_damp.h TfpCameraStyle): 1 Bodycam, the sliders as they are; 0 Stable */
-static TfpEyeDamp lock_eye_damp;    /* the head camera's eye under that option (lock_damp_eye): THE FOLLOWER's place and lag. Policy lock. */
-static TfpEyeFollow lock_eye_follow; /* round 55: THE FOLLOWER's speed and THE DIVE HOLD (src/camera_damp.h tfp_eye_follow_step); starts again with lock_eye_damp. Policy lock. */
-static TfpDampFrame lock_damp_frame; /* round 49: the frame that eye is damped in (src/camera_damp.h tfp_damp_frame_step_at). Policy lock. */
-static float lock_follow_root[3], lock_follow_head[3]; static double lock_follow_tick = -1; /* round 55: the root and the head of the follower's last frame (THE ROOT ALONE), in the world. Policy lock. */
-static _Atomic uint32_t dive_hold_on; /* round 55: tfp_camera_set_dive_hold (a test switch, dive_hold_on.txt; off by default) */
+static TfpEyeDamp lock_eye_damp;    /* the head camera's eye under that option (lock_damp_eye). Policy lock. */
+static TfpDampFrame lock_damp_frame; /* round 49: the frame that eye is damped in (src/camera_damp.h tfp_damp_frame_step). Policy lock. */
+static _Atomic uint32_t damp_frame_on; /* tfp_camera_set_damp_frame (a test switch, off by default: the root's own axes, as before) */
 static TfpKick lock_kick; static TfpQ lock_view = {0, 0, 0, 1}, lock_last_kick = {0, 0, 0, 1}; static bool lock_view_known; static double lock_tick;
 /* Beyond retail: the body down under the lock (camera_helper.h TfpCameraDownStats). lock_carry: what is left of the
  * held direction after the body is up again, in the game's view frame, eased out (LOCK_CARRY_MS). Policy lock. */
@@ -1216,60 +1214,53 @@ static bool smooth_present(Policy *p, uint32_t kind, uint32_t source, const floa
   memcpy(veil_eye_last, shown, 12); veil_eye_tick = tick; veil_eye_known = true; /* round 32: a head-camera frame's is set again after the veil */
   return correction > 0;
 }
-/* Beyond retail (the camera damping option, and the camera style, src/camera_damp.h): in a head-camera frame the eye is
- * at the head, so every movement of the head moves the view.
- * Here the head's place against the body root (`head`: as the retail smoothing left it, the point the eye is built
- * on) goes through THE FOLLOWER (round 55, src/camera_damp.h tfp_eye_follow_step: critically damped, second order,
- * on the style's half time constant, at most 90 ms: Stable 90 ms, Bodycam the camera damping option's half), in a
- * level frame that turns with the root only as far as the `view` turns the same way and never goes with the root's
- * axes set anew (tfp_damp_frame_step_at), so the body's own travel is not held back, and the eye is moved by the lag.
- * Until round 55 a first-order low-pass (tfp_eye_damp_follow, 350 ms and 0.25 m in Stable, the option and 0.10 m in
- * Bodycam) in the root's own axes (round 49's level frame was a test switch, damp_frame_on.txt): it let a get-up from
- * lying on the back through at 0.17 to 0.31 m of step change in both styles. As with the retail smoothing, the eye's
- * place in front of and above the head is not filtered: it comes from this frame's view, so turning the view (or the
- * body under it) does not swing the eye. Only in the ordinary camera's frames (kind 4) of a body on foot that the lock
- * holds: a body that is down or off foot is followed, full aim keeps the sights on the eye, and the native view is
- * the game's own. When one of those begins while a lag is carried, the lag is let go over a few frames (40 ms), not
- * in one, and nothing new is followed meanwhile; Bodycam with the camera damping option at 0 lets it go at a bounded
- * rate and follows nothing. In a dive the follower runs as anywhere on foot (round 49 let Stable's damping go there,
- * for the first-order filter's 0.25 m held at the landing; the follower's own lag is let out in the landing), and with
- * THE DIVE HOLD only under its test switch (dive_hold_on.txt). `eye` is the wanted eye in the world and takes the one
- * followed, before the continuity sees it; `node` takes the head as the follower presents it (`head` moved by the
- * lag), which THE CUT is asked of: the follower's head moves no more than its eye, so a cut does not take up a jump
- * the follower already smooths (replayed, the cut's take-up on top of the follower's catch-up was 0.14 m of step
- * change after the dives' landings). True: the state is kept for the next frame; the caller forgets it in every frame
- * that returns false or does not come here, so it starts from the true eye after those. */
-static bool lock_damp_eye(Policy *p, uint32_t kind, const float *root, const float *root_basis, const float *view, const float *head, double tick, float *eye,
-                          float *node) {
+/* Beyond retail (the camera damping option, and the camera style: Bodycam damps with that option's time constant
+ * and 0.10 m of lag at most, Stable with its own 350 ms and 0.25 m, src/camera_damp.h): in a head-camera frame the
+ * eye is at the head, so every movement of the head moves the view.
+ * Here the head's place against the body root (`head`: as the retail smoothing left it, the
+ * point the eye is built on) goes through a low-pass (src/camera_damp.h), in the root's frame (round 49 below: or, by a
+ * test switch, in a level one), so the body's own travel is not held back, and the eye is moved by that lag. As with the retail smoothing, the eye's place in front
+ * of and above the head is not filtered: it comes from this frame's view, so turning the view (or the body under
+ * it) does not swing the eye. Only in the ordinary camera's frames (kind 4) of a body on foot that the lock holds:
+ * a body that is down or off foot is followed, full aim keeps the sights on the eye, and the native view is the
+ * game's own. When one of those begins while a lag is carried, the lag is let go over a few frames (40 ms), not in
+ * one, and nothing new is damped meanwhile. A change of the camera style or of the camera damping option while a
+ * lag is carried does not move the eye by itself either: a lower limit comes into force at a bounded rate, and a lag
+ * the option leaves no damping for is let go at that rate. `eye` is the wanted eye in the world and takes the damped one, before
+ * the continuity sees it. True: the state is kept for the next frame; the caller forgets it in every frame that
+ * returns false or does not come here, so it starts from the true eye after those. */
+static bool lock_damp_eye(Policy *p, uint32_t kind, const float *root, const float *root_basis, const float *view, const float *head, double tick, float *eye) {
   const TfpCameraStyle style = tfp_camera_style(atomic_load_explicit(&lock_bodycam, memory_order_relaxed) != 0, lock_damp_ms);
-  const float follow_ms = tfp_eye_follow_ms(style.eye_damp_ms);
-  memcpy(node, head, 12);
-  /* on_foot: a frame the follower is for. Without it the lag is let go on 40 ms; with it and no time constant
+  const float damp_ms = style.eye_damp_ms;
+  /* on_foot: a frame the damping is for. Without it the lag is let go on 40 ms; with it and no time constant
    * (Bodycam with the camera damping option at 0, come to while a lag was carried) more slowly, src/camera_damp.h. */
   /* Round 24: nor in a clamber or a vault, nor in the stand-up after it (src/camera_traversal.h): Stable's 0.25 m lag
    * held the eye above a head that crouched against a rising root, and below it as the body stood up. What is carried
    * is let go on 40 ms, as at full aim. */
   const bool climbing = tfp_traversal_recent(&damp_climb, p->control_mask, tick, p->c.max_gap_ms);
-  const bool on_foot = tfp_traversal_damps(kind == 4 && !p->lock_down && !p->lock_off_foot && !p->full_ads && !p->ads_gap_active, climbing);
-  const bool damp = on_foot && follow_ms > 0;
-  const bool hold = atomic_load_explicit(&dive_hold_on, memory_order_relaxed) != 0 && atomic_load_explicit(&dive_on, memory_order_relaxed) != 0;
+  /* Round 49: nor in a dive in the Stable style (camera_helper.h tfp_camera_set_dive): a dive is "on foot" to the
+   * layer lock_off_foot reads, and Stable's lag with the continuity's carry held the eye 0.36 to 0.38 m above the rig
+   * eye at the landing. Replayed over soak 60's dive + swap (19:38:33.9 to 34.6) without it: the float 0.355 m to
+   * 0.142. Bodycam's 0.10 m follows the head as before. */
+  const bool diving = atomic_load_explicit(&dive_on, memory_order_relaxed) != 0 && atomic_load_explicit(&lock_bodycam, memory_order_relaxed) == 0;
+  const bool on_foot = tfp_traversal_damps(kind == 4 && !p->lock_down && !p->lock_off_foot && !p->full_ads && !p->ads_gap_active, climbing || diving);
+  const bool damp = on_foot && damp_ms > 0;
   trace_damp.off_foot = p->lock_off_foot;
   float relative[3] = {0}, damped[3] = {0}, behind[3] = {0}, lag = 0;
-  float frame[9];
+  /* Round 49, a test switch (tfp_camera_set_damp_frame, damp_frame_on.txt), off by default: not in the root's own axes
+   * but in a level frame that turns with the root only as far as the `view` turns the same way (src/camera_damp.h
+   * tfp_damp_frame_step): a root that turns under a still view (a get-up from lying on the back, 16.5 degrees a
+   * frame) swung the lag round with it, 0.31 m in a frame. It starts with the damping. Off, `frame` is the root's
+   * axes and every frame is main's, bit for bit. */
+  float frame[9]; bool own = true;
   if (!lock_eye_damp.known) tfp_damp_frame_reset(&lock_damp_frame);
-  const bool own = tfp_damp_frame_step_at(&lock_damp_frame, root_basis, view, tick, p->c.max_gap_ms, INFINITY, frame);
+  if (atomic_load_explicit(&damp_frame_on, memory_order_relaxed)) own = tfp_damp_frame_step(&lock_damp_frame, root_basis, view, tick, p->c.max_gap_ms, frame);
+  else memcpy(frame, root_basis, sizeof frame);
   for (unsigned axis = 0; axis < 3; ++axis) for (unsigned component = 0; component < 3; ++component)
     relative[axis] += (head[component]-root[component])*frame[axis*3+component];
   if (damp) {
     if (!tfp_finite3(relative)) return false;
-    /* THE ROOT ALONE (src/camera_damp.h tfp_eye_follow_root_alone): a root the game re-seated by itself does not carry the eye */
-    if (lock_follow_tick >= 0 && tick >= lock_follow_tick && tick-lock_follow_tick <= p->c.max_gap_ms) {
-      const float root_moved[3] = {root[0]-lock_follow_root[0], root[1]-lock_follow_root[1], root[2]-lock_follow_root[2]};
-      const float head_moved[3] = {head[0]-lock_follow_head[0], head[1]-lock_follow_head[1], head[2]-lock_follow_head[2]};
-      (void)tfp_eye_follow_root_alone(&lock_eye_damp, root_moved, head_moved, frame);
-    }
-    memcpy(lock_follow_root, root, 12); memcpy(lock_follow_head, head, 12); lock_follow_tick = tick;
-    lag = tfp_eye_follow_step(&lock_eye_damp, &lock_eye_follow, relative, tick, p->c.max_gap_ms, follow_ms, TFP_EYE_FOLLOW_KNEE_M, hold, damped);
+    lag = tfp_eye_damp_follow(&lock_eye_damp, relative, tick, p->c.max_gap_ms, damp_ms, style.eye_lag_m, damped);
     for (unsigned axis = 0; axis < 3; ++axis) behind[axis] = damped[axis]-relative[axis];
     trace_damp.ran = true;
   } else if (!((lag = on_foot ? tfp_eye_damp_release_slowly(&lock_eye_damp, tick, p->c.max_gap_ms, behind)
@@ -1277,7 +1268,7 @@ static bool lock_damp_eye(Policy *p, uint32_t kind, const float *root, const flo
   if (lag > 0 && tfp_finite3(behind)) {
     for (unsigned component = 0; component < 3; ++component) { float added = 0;
       for (unsigned axis = 0; axis < 3; ++axis) added += behind[axis]*frame[axis*3+component];
-      eye[component] += added; trace_damp.added[component] = added; if (damp) node[component] += added; }
+      eye[component] += added; trace_damp.added[component] = added; }
     /* where the eye is shown: what the way into the native view starts from (in the root's axes) */
     for (unsigned axis = 0; axis < 3; ++axis) { float in_root = behind[axis];
       if (!own) { in_root = 0; for (unsigned component = 0; component < 3; ++component) in_root += trace_damp.added[component]*root_basis[axis*3+component]; }
@@ -2018,9 +2009,9 @@ void tfp_camera_setter_from(uint64_t caller, void *camera, uint32_t unit, const 
             if (!commit_current(&policy, kind, &commit_error)) { reset(&policy, false); if (commit_error == READ_FAILED) atomic_store_explicit(&armed, 0, memory_order_release); error(commit_error); }
             else { memcpy(policy.last_relative, relative, 12); policy.last_relative_tick = tick; policy.relative_valid = true;
               if (policy.lock_now) { float shown[3] = {0}; const float smoothed[3] = {head[0]+lag[0], head[1]+lag[1], head[2]+lag[2]};
-                float followed[3]; eye_damped = lock_damp_eye(&policy, kind, root, root_basis, forward, smoothed, tick, adjusted, followed);
+                eye_damped = lock_damp_eye(&policy, kind, root, root_basis, forward, smoothed, tick, adjusted);
                 if (finite3(forward)) memcpy(trace_damp.view, forward, 12);
-                if (smooth_present(&policy, kind, SMOOTH_HEAD, root, root_basis, adjusted, followed, tick, shown)) memcpy(adjusted, shown, 12); }
+                if (smooth_present(&policy, kind, SMOOTH_HEAD, root, root_basis, adjusted, smoothed, tick, shown)) memcpy(adjusted, shown, 12); }
               memcpy(policy.last_head_world, adjusted, 12);
               /* Beyond retail, round 14: after everything that keeps the eye (the swap's hold and glide, the continuity, the
                * damping, the trace), so only what this frame hands the game changes. */
@@ -2394,7 +2385,7 @@ void tfp_camera_set_continuity(bool on, bool trace_frames) { atomic_store(&smoot
 void tfp_camera_continuity_event(void) { atomic_store(&smooth_event, 1u); }
 void tfp_camera_settle_arm(void) { atomic_store(&settle_arm, 1u); }
 void tfp_camera_set_settle(bool on) { atomic_store(&settle_on, on ? 1u : 0u); }
-void tfp_camera_set_dive_hold(bool on) { atomic_store(&dive_hold_on, on ? 1u : 0u); }
+void tfp_camera_set_damp_frame(bool on) { atomic_store(&damp_frame_on, on ? 1u : 0u); }
 void tfp_camera_set_orphan(bool on) { atomic_store(&orphan_on, on ? 1u : 0u); }
 void tfp_camera_set_dive(bool on) { atomic_store(&dive_on, on ? 1u : 0u); }
 void tfp_camera_set_veil(bool on) {
@@ -2562,7 +2553,7 @@ void tfp_camera_reset_for_tests(void) {
   atomic_store(&lock_down_error, 0); atomic_store(&lock_down_why, 0); atomic_store(&lock_body_ragdoll, 0); atomic_store(&lock_body_off_foot, 0);
   atomic_store(&lock_off_foot_body, 0); atomic_store(&lock_off_foot_at, 0); atomic_store(&lock_body_distance, 0); atomic_store(&lock_down_distance, 0);
   lock_carry = tfp_q_identity(); lock_was_held = false; lock_down_until = 0; lock_view_known = false; lock_first_known = false; lock_tick = 0; tfp_kick_reset(&lock_kick); lock_last_kick = tfp_q_identity(); tfp_turn_reset(&lock_turn); lock_game_cam_tick = -1; atomic_store(&dive_on, 0);
-  lock_damp_ms = 0; atomic_store(&lock_bodycam, 1); tfp_eye_damp_reset(&lock_eye_damp); tfp_eye_follow_reset(&lock_eye_follow); tfp_damp_frame_reset(&lock_damp_frame); lock_follow_tick = -1; atomic_store(&dive_hold_on, 0);
+  lock_damp_ms = 0; atomic_store(&lock_bodycam, 1); tfp_eye_damp_reset(&lock_eye_damp); tfp_damp_frame_reset(&lock_damp_frame); atomic_store(&damp_frame_on, 0);
   seat_forget(); seat_from_tick = 0; seat_from_q = tfp_q_identity(); seat_hand_hashes = 0; seat_hand_count = 0;
   atomic_store(&seat_frames, 0); atomic_store(&seat_refused, 0); atomic_store(&seat_glided, 0); atomic_store(&seat_entries, 0);
   atomic_store(&seat_exits, 0); atomic_store(&seat_cuts, 0); atomic_store(&seat_body_at, 0); atomic_store(&seat_body, 0);

@@ -171,9 +171,11 @@ struct Twice {
   }
   bool same(int from, int to) const { return frames[0] == frames[1] && to <= frames[0] && !std::memcmp(at[0][from], at[1][from], sizeof(float) * 4 * (to - from)); }
 };
-template <class Script> static void twice(Twice &t, bool smooth, float damping_ms, Script script) {
+// `frame`: round 49's test switch (tfp_camera_set_damp_frame: the eye damped in the frame of tfp_damp_frame_step).
+template <class Script> static void twice(Twice &t, bool smooth, float damping_ms, Script script, bool frame = false) {
   for (int damped = 0; damped < 2; ++damped) {
     fresh(true, smooth, false, damped ? damping_ms : 0.0f);
+    tfp_camera_set_damp_frame(frame);
     clock_ms = 900000;
     Game g; g.pose(1, 2, 0, .2f); g.look(.2f, 0); g.hip(); g.begin();
     t.frames[damped] = 0;
@@ -702,8 +704,7 @@ int main() {
   }
   // ---- 15. What is damped is the head against the body root, not the eye's place in front of it. With a head that
   // is still, turning the view (the eye turns about the head with it, 0.18 m out) moves the presented eye exactly as
-  // without damping. (The body turning under a still view carries the head round in the world: since round 55 that is
-  // followed like any other move of the head, scenario 15b.) ----
+  // without damping; so does the body turning under a still view (a strafe start, walking backwards). ----
   {
     const double dt = 1000.0 / 144;
     static Twice t;
@@ -713,54 +714,68 @@ int main() {
       for (int i = 0; i < 40; ++i) { g.hip(); g.frame(dt); keep(); }
     });
     CHECK(t.frames[0] == 120 && t.same(0, 120));
+    float worst = 0;
+    twice(t, false, 180, [&](Game &g, auto keep) {
+      for (int i = 0; i < 40; ++i) { g.hip(); g.frame(dt); keep(); }
+      for (int i = 1; i <= 40; ++i) { g.pose(1, 2, 0, .2f + .04f * i); g.hip(); g.frame(dt); keep(); } // the body, the view still
+      for (int i = 0; i < 40; ++i) { g.hip(); g.frame(dt); keep(); }
+    });
+    for (int i = 0; i < t.frames[0]; ++i) worst = std::fmax(worst, t.apart(i));
+    CHECK(t.frames[0] == 120 && t.frames[1] == 120 && worst < 1e-4f);
+    std::printf("damping, the body turning 92 degrees under a still view: the eye at most %.5f m from the undamped one\n", worst);
   }
-  // ---- 15b. Round 49's frame, always on since round 55 (src/camera_helper.c lock_damp_eye: THE FOLLOWER works in
-  // the level frame of tfp_damp_frame_step_at; round 49 had it behind a test switch, damp_frame_on.txt). The frame
-  // turns with the root only as far as the view does. The root alone turns 16.5 degrees a frame at 30 frames a second
-  // (the get-up of soak 60) under a still view, and the head, 0.54 m from it, stands still in the world. Without
-  // damping the eye moves only by the head camera's own smoothing, which works in the root's axes; followed, it goes
-  // no further than the undamped one (in the root's axes, as before round 55, it went 0.03 m and more further). And a
-  // head that the turning root carries round with it does move in the world: that is followed like any other move of
-  // the head, by no more than the head went, and the eye comes to it. A mouse turn over a still head is exactly the
-  // undamped one. ----
+  // ---- 15b. Round 49, a test switch (tfp_camera_set_damp_frame, damp_frame_on.txt; off by default, and off everything
+  // above and below is as it was). The frame the eye is damped in turns with the root only as far as the view does
+  // (src/camera_damp.h tfp_damp_frame_step). The root alone turns 16.5 degrees a frame at 30 frames a second (the
+  // get-up of soak 60) under a still view, and the head, 0.54 m from it, stands still in the world. Without damping
+  // the eye moves only by the head camera's own smoothing, which works in the root's axes. Damped in the root's
+  // axes the eye is swung further, by the lag those axes make of a head that did not move; damped in the frame it goes
+  // no further than the undamped one. And a head that the turning root carries round with it does move in the world:
+  // in the frame that is damped like any other move of the head (in the root's axes it is none: scenario 15), by no
+  // more than the head went, and the eye comes to it. A mouse turn over a still head is exactly the undamped one. ----
   {
     const double slow = 1000.0 / 30, dt = 1000.0 / 144;
     static Twice t;
-    float went[2] = {0, 0}; // [damped]: the farthest the eye went from where it stood
-    twice(t, false, 180, [&](Game &g, auto keep) {
-      const float head[3] = {1.5f, 2.2f, 1.5f};
-      std::memcpy(g.s.head, head, 12);
-      for (int i = 0; i < 10; ++i) { g.hip(); g.frame(slow); keep(); }
-      for (int i = 1; i <= 8; ++i) { g.pose(1, 2, 0, .2f + .288f * i); std::memcpy(g.s.head, head, 12); g.hip(); g.frame(slow); keep(); }
-      for (int i = 0; i < 10; ++i) { g.hip(); g.frame(slow); keep(); }
-    });
-    CHECK(t.frames[0] == 28 && t.frames[1] == 28);
-    for (int damped = 0; damped < 2; ++damped) for (int i = 10; i < 28; ++i) {
-      float d = 0; for (int k = 0; k < 3; ++k) d += (t.at[damped][i][k] - t.at[damped][9][k]) * (t.at[damped][i][k] - t.at[damped][9][k]);
-      went[damped] = std::fmax(went[damped], std::sqrt(d));
+    float went[2][2] = {{0, 0}, {0, 0}}; // [frame switch][damped]: the farthest the eye went from where it stood
+    for (int frame = 0; frame < 2; ++frame) {
+      twice(t, false, 180, [&](Game &g, auto keep) {
+        const float head[3] = {1.5f, 2.2f, 1.5f};
+        std::memcpy(g.s.head, head, 12);
+        for (int i = 0; i < 10; ++i) { g.hip(); g.frame(slow); keep(); }
+        for (int i = 1; i <= 8; ++i) { g.pose(1, 2, 0, .2f + .288f * i); std::memcpy(g.s.head, head, 12); g.hip(); g.frame(slow); keep(); }
+        for (int i = 0; i < 10; ++i) { g.hip(); g.frame(slow); keep(); }
+      }, frame != 0);
+      CHECK(t.frames[0] == 28 && t.frames[1] == 28);
+      for (int damped = 0; damped < 2; ++damped) for (int i = 10; i < 28; ++i) {
+        float d = 0; for (int k = 0; k < 3; ++k) d += (t.at[damped][i][k] - t.at[damped][9][k]) * (t.at[damped][i][k] - t.at[damped][9][k]);
+        went[frame][damped] = std::fmax(went[frame][damped], std::sqrt(d));
+      }
+      std::printf("the root alone turning 132 degrees under a still view and a still head, the damping's frame %s: the eye went %.4f m at most, undamped %.4f m\n",
+                  frame ? "on" : "off", went[frame][1], went[frame][0]);
     }
-    std::printf("the root alone turning 132 degrees under a still view and a still head, followed: the eye went %.4f m at most, undamped %.4f m\n", went[1], went[0]);
-    CHECK(went[1] <= went[0] + 1e-4f); // no further
+    CHECK(std::fabs(went[0][0] - went[1][0]) < 1e-6f);  // the switch changes nothing without damping
+    CHECK(went[0][1] > went[0][0] + .03f);              // the root's axes: swung further than the undamped eye
+    CHECK(went[1][1] <= went[1][0] + 1e-4f);            // the frame: no further
     twice(t, false, 180, [&](Game &g, auto keep) {
       for (int i = 0; i < 40; ++i) { g.hip(); g.frame(dt); keep(); }
       for (int i = 1; i <= 40; ++i) { g.pose(1, 2, 0, .2f + .04f * i); g.hip(); g.frame(dt); keep(); } // the body, the view still
       for (int i = 0; i < 200; ++i) { g.hip(); g.frame(dt); keep(); }
-    });
+    }, true);
     float worst = 0;
     for (int i = 0; i < t.frames[0]; ++i) worst = std::fmax(worst, t.apart(i));
     CHECK(t.frames[0] == 280 && t.frames[1] == 280 && worst > .01f && worst < .0671f * 1.6f && t.apart(279) < 1e-3f); // the head's arc: 0.067 m out, 92 degrees
-    std::printf("followed, the body turning 92 degrees under a still view, the head carried round: the eye at most %.5f m from the undamped one, %.5f m at the end\n", worst, t.apart(279));
+    std::printf("the damping's frame on, the body turning 92 degrees under a still view, the head carried round: the eye at most %.5f m from the undamped one, %.5f m at the end\n", worst, t.apart(279));
     twice(t, false, 180, [&](Game &g, auto keep) {
       for (int i = 0; i < 40; ++i) { g.hip(); g.frame(dt); keep(); }
       for (int i = 1; i <= 40; ++i) { g.look(.2f + .04f * i, 0); g.hip(); g.frame(dt); keep(); }
       for (int i = 0; i < 40; ++i) { g.hip(); g.frame(dt); keep(); }
-    });
+    }, true);
     CHECK(t.frames[0] == 120 && t.same(0, 120));
+    tfp_camera_set_damp_frame(false);
   }
-  // ---- 16. The way out of damping. A lag is carried (the head dropped 0.5 m in a frame: THE FOLLOWER is 0.43 m
-  // behind three frames later), then the body leaves 'on foot' or full aim begins. The lag is not dropped in that
-  // frame: it is let go on 40 ms, is under 3 % of itself within 150 ms and gone after that, and the head's own motion
-  // meanwhile is not followed again. ----
+  // ---- 16. The way out of damping. A lag is carried (the head dropped 0.5 m in a frame: 0.10 m, the limit), then
+  // the body leaves 'on foot' or full aim begins. The lag is not dropped in that frame: it is let go on 40 ms, is
+  // under 1 cm within 150 ms and gone after that, and the head's own motion meanwhile is not damped again. ----
   for (int way = 0; way < 2; ++way) {
     const double dt = 1000.0 / 144;
     static Twice t;
@@ -776,12 +791,12 @@ int main() {
       }
     });
     CHECK(t.frames[0] == 123 && t.frames[1] == 123 && t.same(0, 40));
-    CHECK(t.apart(40) > .4f && t.apart(42) > .4f && t.apart(42) < .5f); // carried (0.44 m: the drop less the head camera's own smoothing): the follower barely moved yet
+    CHECK(std::fabs(t.apart(40) - .10f) < 1e-3f && t.apart(42) > .09f); // carried, at the limit
     CHECK(t.apart(43) > .07f && t.apart(43) < t.apart(42));              // the first frame out: eased, not dropped
     bool falling = true;
     for (int i = 44; i < 123; ++i) if (t.apart(i) > t.apart(i - 1) * .9f + 1e-6f) falling = false; // 6.9 ms of 40: 0.84 a frame
     CHECK(falling);
-    CHECK(t.apart(42 + 21) < t.apart(42) * .03f); // 146 ms: e^-3.6
+    CHECK(t.apart(42 + 21) < .01f); // 146 ms
     CHECK(t.same(42 + 40, 123));    // gone: every frame after is the undamped one
     std::printf("damping let go (%s): %.3f m carried, %.3f m in the first frame out, %.4f m after 146 ms\n", way ? "full aim" : "off foot", t.apart(42), t.apart(43), t.apart(63));
   }
@@ -804,11 +819,11 @@ int main() {
       CHECK(head_camera && t.frames[0] == 92 && t.same(0, 92));
     }
     // The damped eye is handed on as it was shown: the way into the native view starts from it. The head has
-    // dropped 0.5 m (THE FOLLOWER is 0.44 to 0.5 m behind it) when the native view begins; with the lag handed on the
-    // first native frame is the eye where it was, without it the eye would be shown that far off for that frame. The
-    // drop in two frames (0.24 m and 0.26 m), and in one. Round 55: THE CUT is asked of the head as the follower
-    // presents it, which moved 0.001 m in the frame of the drop: no cut, in one frame or two (until round 55 a drop
-    // in one frame from rest was a cut for the smooth eye, taken up whole, with the damping's 0.10 m under it).
+    // dropped 0.5 m (the eye is 0.10 m behind) when the native view begins; with the lag handed on the first native
+    // frame is the eye where it was, without it the eye would be shown 0.10 m off for that frame. The drop in two
+    // frames (0.24 m and 0.26 m), and in one. In one frame from rest it is a pose cut for the smooth eye (round 19, THE
+    // CUT): the trace says so, the damping still runs under it (0.10 m, its limit), the eye is not moved in that frame
+    // (the cut is taken up whole) and comes down on the curve, and the native view after it starts from where it is.
     for (int frames = 2; frames >= 1; --frames) for (int smooth = 0; smooth < 2; ++smooth) {
       fresh(true, smooth != 0, true, 300);
       Game g; g.pose(1, 2, 0, .2f); g.look(.2f, 0); g.hip(); g.begin();
@@ -824,8 +839,13 @@ int main() {
       const float damp = count >= 1 ? std::sqrt(rows[count - 1].damp[0] * rows[count - 1].damp[0] + rows[count - 1].damp[1] * rows[count - 1].damp[1]
                                                 + rows[count - 1].damp[2] * rows[count - 1].damp[2]) : 0;
       const float in_drop = g.step, off = g.from_head_eye();
-      CHECK(!said && damp > .4f && damp < .5f);
-      CHECK(in_drop < .01f && off > .44f && off < .5f + .06f); // the follower's lag and the 0.06 m of the head camera's own smoothing
+      if (frames == 1 && smooth) {
+        CHECK(said && std::fabs(damp - .10f) < 1e-3f);
+        CHECK(in_drop < .01f && off > .4f);  // the cut not shown: the eye where it was, 0.5 m above the damped one
+      } else {
+        CHECK(!said);
+        CHECK(std::fabs(off - .16f) < .005f); // 0.10 m of damping and the 0.06 m of the head camera's own smoothing
+      }
       g.pose(1, 2, 0, .2f, 1.0f); g.hip(); g.frame(dt);
       g.measure_from_here();
       g.native(); g.frame(dt);
@@ -847,8 +867,7 @@ int main() {
       });
       CHECK(t.frames[0] == 83 && t.same(0, 83));
     }
-    // The most, through the helper: the head 0.5 m away in one frame; THE FOLLOWER is never more than 0.80 m behind
-    // (TFP_EYE_FOLLOW_MOST_M), and this one comes to the head without passing it.
+    // The limit, through the helper: the head 0.5 m away in one frame, the eye never more than 0.10 m behind it.
     {
       static Twice t; float worst = 0;
       twice(t, false, 300, [&](Game &g, auto keep) {
@@ -857,7 +876,7 @@ int main() {
         for (int i = 0; i < 20; ++i) { g.hip(); g.frame(dt); keep(); }
       });
       for (int i = 0; i < t.frames[0]; ++i) worst = std::fmax(worst, t.apart(i));
-      CHECK(t.frames[0] == 60 && t.frames[1] == 60 && worst <= .5f + 1e-4f && t.apart(40) > .4f && t.apart(59) < t.apart(40) * .6f);
+      CHECK(t.frames[0] == 60 && t.frames[1] == 60 && std::fabs(worst - .10f) < 1e-4f && std::fabs(t.apart(40) - .10f) < 1e-4f);
     }
   }
   // ---- 18. The body root re-seated by itself (seen in the soak of 2026-11-22, 0.6.0-feel.37, 19:45:12.826: a
@@ -923,10 +942,11 @@ int main() {
     g.end();
   }
   // ---- 20. A change of camera style while a lag is carried never moves the eye by itself. Stable, the head drops
-  // 0.5 m in one frame (THE FOLLOWER carries 0.43 to 0.5 m), and in the next the style is Bodycam at the default
-  // 60 %. Round 55: both styles follow on 90 ms (src/camera_damp.h tfp_eye_follow_ms), so the change is no change: the
-  // eye is the one the camera left in Stable shows, bit for bit. With Bodycam's camera damping at 0 nothing is
-  // followed: the lag is let go by 0.55 m a second at most (0.02 m in no frame), and is gone within the second.
+  // 0.5 m in one frame (0.25 m carried), and in the next the style is Bodycam at the default 60 % (180 ms, 0.10 m).
+  // Against the same frames without any damping, the eye moves no more than 0.02 m in any one frame at 60 and 144
+  // frames a second; at 30 it moves what the camera left in Stable moves in its own first frame from 0.25 m
+  // (0.0227 m), and no more. It is within Bodycam's 0.10 m 300 ms after the change. With Bodycam's camera damping
+  // at 0 no damping is left: the lag is let go by 0.55 m a second at most (0.02 m in no frame), and is gone in 600 ms.
   // Runs: [0] no damping, [1] the change, [2] Stable kept. (Round 19: with the smooth eye on the drop is two frames,
   // 0.24 m and 0.26 m; 0.5 m in one frame from rest is a pose cut for it, THE CUT, taken up whatever the damping did,
   // and scenario 17 says what is then shown. With it off, the drop is one frame, as before.) ----
@@ -956,20 +976,21 @@ int main() {
       for (int k = 0; k < 3; ++k) { const float now = out[run][i][k] - out[0][i][k], before = out[run][i - 1][k] - out[0][i - 1][k]; d += (now - before) * (now - before); }
       return std::sqrt(d);
     };
-    CHECK(frames[0] == at + after && frames[1] == at + after && frames[2] == at + after && lag(at - 1) > .38f && lag(at - 1) < .5f); // carried
+    CHECK(frames[0] == at + after && frames[1] == at + after && frames[2] == at + after && std::fabs(lag(at - 1) - .25f) < 1e-3f); // carried, at Stable's limit
     float most = 0, own = 0;
     for (int i = at; i < at + after; ++i) { most = std::fmax(most, moved(1, i)); own = std::fmax(own, moved(2, i)); }
     const int at300 = at + static_cast<int>(std::ceil(300 / dt - 1e-6)) - 1; // the frame 300 ms after the change
     if (!to) {
       std::printf("Stable to Bodycam with 0.25 m carried, %g frames a second, smooth eye %s: %.4f m in the first frame, at most %.4f m in one frame "
                   "(Stable kept: %.4f m), %.4f m behind after 300 ms\n", rates[rate], smooth ? "on" : "off", moved(1, at), most, own, lag(at300));
-      CHECK(!std::memcmp(out[1][at], out[2][at], sizeof(float) * 4 * after) && most == own);
-      CHECK(lag(at + after - 1) < .01f);
+      CHECK(most <= std::fmax(.02f, own) + 1e-5f && own < .023f);
+      CHECK(lag(at300) <= .10f + 1e-4f && lag(at + after - 1) < .01f);
     } else {
       std::printf("Stable to Bodycam at damping 0 with 0.25 m carried, %g frames a second, smooth eye %s: %.4f m in the first frame, at most %.4f m in one frame, %.4f m behind after 300 ms\n",
                   rates[rate], smooth ? "on" : "off", moved(1, at), most, lag(at300));
-      CHECK(most <= .02f && lag(at + 2) < lag(at - 1) && lag(at300) < lag(at - 1) - .1f); // let go at 0.55 m a second at most, not dropped
-      CHECK(!std::memcmp(out[0][at + after - 1], out[1][at + after - 1], sizeof(float) * 4)); // gone: the undamped camera
+      const int at600 = at + static_cast<int>(std::ceil(600 / dt - 1e-6)) - 1;
+      CHECK(most <= .02f && moved(1, at) > .003f && lag(at300) < .10f); // let go at 0.55 m a second at most, not dropped
+      CHECK(!std::memcmp(out[0][at600], out[1][at600], sizeof(float) * 4 * (at + after - at600))); // gone: the undamped camera
     }
   }
   // ---- 21. The trace says what the eye damping did to the wanted eye, and whether the body was on foot. The
@@ -988,16 +1009,15 @@ int main() {
     CHECK(count == 6);
     for (uint32_t i = 0; i < count; ++i) // on foot, damped, the head still: nothing added
       CHECK((rows[i].what & TFP_CAMERA_TRACE_DAMPED) && !(rows[i].what & TFP_CAMERA_TRACE_OFF_FOOT) && rows[i].damp[0] == 0 && rows[i].damp[1] == 0 && rows[i].damp[2] == 0);
-    g.pose(1, 2, 0, .2f, 1.0f); g.hip(); g.frame(dt); // the head 0.5 m down in a frame: THE FOLLOWER barely moves yet (0.42 m above it)
+    g.pose(1, 2, 0, .2f, 1.0f); g.hip(); g.frame(dt); // the head 0.5 m down in a frame: the eye is held 0.10 m above it, the limit
     count = tfp_camera_trace_read(rows, 64);
     CHECK(count == 1 && (rows[0].what & TFP_CAMERA_TRACE_DAMPED) && !(rows[0].what & TFP_CAMERA_TRACE_OFF_FOOT));
-    CHECK(rows[0].damp[2] > .4f && rows[0].damp[2] < .5f && std::fabs(rows[0].damp[0]) < 1e-3f && std::fabs(rows[0].damp[1]) < 1e-3f);
-    const float carried = rows[0].damp[2];
+    CHECK(std::fabs(rows[0].damp[2] - .10f) < 1e-3f && std::fabs(rows[0].damp[0]) < 1e-3f && std::fabs(rows[0].damp[1]) < 1e-3f);
     const float true_eye = rows[0].wanted[2] - rows[0].damp[2];
     g.s.state = 50; g.hip(); g.frame(dt); // off foot: the row says so, the damping no longer runs, and what is let go is still told
     count = tfp_camera_trace_read(rows, 64);
     CHECK(count == 1 && (rows[0].what & TFP_CAMERA_TRACE_OFF_FOOT) && !(rows[0].what & TFP_CAMERA_TRACE_DAMPED));
-    CHECK(rows[0].damp[2] > carried * .3f && rows[0].damp[2] < carried * .6f && std::fabs(rows[0].wanted[2] - rows[0].damp[2] - true_eye) < 1e-3f); // 33 ms of 40
+    CHECK(rows[0].damp[2] > .02f && rows[0].damp[2] < .09f && std::fabs(rows[0].wanted[2] - rows[0].damp[2] - true_eye) < 1e-3f);
     standing(g, 10, dt, false);
     count = tfp_camera_trace_read(rows, 64);
     CHECK(count == 10 && (rows[9].what & TFP_CAMERA_TRACE_OFF_FOOT) && rows[9].damp[2] == 0); // let go and gone
@@ -1089,10 +1109,7 @@ int main() {
   // is looked for. The diver dives out of it: in one frame the game cuts the pose, the head 0.4 m lower against a root
   // that lunges 0.08 m and turns its yaw by 2.8 rad (a dive-back), then the root goes on at 5 m/s. On foot the cut is
   // taken up as a change of camera and eased (the trace says cut); off foot (thrown) the head is shown as it is, as
-  // in scenario 13. At 8, 16.7, 33.3 and 50 ms a frame, Bodycam (no damping) and Stable (round 55: THE FOLLOWER on
-  // 90 ms, which takes the cut itself: THE CUT is asked of the head as the follower presents it, which hardly moves
-  // in that frame, so there is no cut, and the step changes by 0.001 to 0.039 m in its frame, 0.056 m for 0.55 m at
-  // 50 ms a frame).
+  // in scenario 13. At 8, 16.7, 33.3 and 50 ms a frame, Bodycam (no damping) and Stable (350 ms, 0.25 m).
   // What is measured is the head node (round 19 review), which the head camera's own smoothing keeps within 0.06 m
   // of the head: it moves 0.34 m against the root in that frame. At 50 ms a frame that is under the cut's bound there
   // (150 m/s^2 times the frame's time squared, 0.375 m: prone out of an emote moves the head 0.30 m in such a frame
@@ -1130,10 +1147,8 @@ int main() {
                   "head's at most and %.4f m after 0.8 s\n", 1.5f - height, stable ? "Stable" : "Bodycam", thrown ? "thrown off foot" : "on foot", dt, in_cut,
                   said ? " (cut)" : "", worst, g.from_head_eye());
       if (thrown) CHECK(!said && in_cut > .35f && worst < .065f); // the body's own motion, shown as it is
-      else if (under && !stable) CHECK(!said); // under the bound at 50 ms: shown as before round 19
-      else if (stable) {
-        CHECK(!said && in_cut < (big ? .06f : .04f) && worst > .2f && g.from_head_eye() < .045f); // followed, not cut
-      } else {
+      else if (under) CHECK(!said); // under the bound at 50 ms: shown as before round 19
+      else {
         CHECK(said);
         CHECK(in_cut < .04f);                       // not shown in its frame
         CHECK(worst > .2f);                         // eased: the eye comes after the head

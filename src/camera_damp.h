@@ -169,13 +169,7 @@ static inline float tfp_damp_frame_wrap(float angle) { /* into -pi..pi; the angl
 /* One frame. `root_basis`: the root's axes (rows: right, forward, up); `view`: the view's forward direction in the
  * world, or NULL; `frame` takes the axes to damp in (rows as the root's). True: `frame` is `root_basis` itself, bit
  * for bit (a level root whose every turn so far the view made with it, a first frame, or nothing to work from). */
-static inline bool tfp_damp_frame_step_at(TfpDampFrame *f, const float *root_basis, const float *view, double tick, uint32_t max_gap_ms, float reseat, float *frame);
 static inline bool tfp_damp_frame_step(TfpDampFrame *f, const float *root_basis, const float *view, double tick, uint32_t max_gap_ms, float *frame) {
-  return tfp_damp_frame_step_at(f, root_basis, view, tick, max_gap_ms, TFP_DAMP_FRAME_RESEAT, frame);
-}
-/* The same with the turn in one frame over which the game is taken to have set the root's axes anew (`reseat`,
- * radians; INFINITY: never, the frame stands through any turn the view does not make). */
-static inline bool tfp_damp_frame_step_at(TfpDampFrame *f, const float *root_basis, const float *view, double tick, uint32_t max_gap_ms, float reseat, float *frame) {
   for (unsigned i = 0; i < 9; ++i) frame[i] = root_basis[i];
   bool finite = isfinite(tick);
   for (unsigned i = 0; i < 9; ++i) finite = finite && isfinite(root_basis[i]);
@@ -192,7 +186,7 @@ static inline bool tfp_damp_frame_step_at(TfpDampFrame *f, const float *root_bas
     const float root_turn = tfp_damp_frame_wrap(root_yaw-f->root_yaw);
     const float view_turn = viewed && f->view_known ? tfp_damp_frame_wrap(view_yaw-f->view_yaw) : root_turn;
     float with = 0; /* how far the frame turns: the smaller of the two turns where they are the same way */
-    if (fabsf(root_turn) > reseat) with = root_turn; /* the axes set anew: the frame goes with them */
+    if (fabsf(root_turn) > TFP_DAMP_FRAME_RESEAT) with = root_turn; /* the axes set anew: the frame goes with them */
     else if (root_turn > 0 && view_turn > 0) with = view_turn < root_turn ? view_turn : root_turn;
     else if (root_turn < 0 && view_turn < 0) with = view_turn > root_turn ? view_turn : root_turn;
     /* the view as far or further: off as it was, to the bit (two headings read back through atan2f differ in the last
@@ -206,134 +200,5 @@ static inline bool tfp_damp_frame_step_at(TfpDampFrame *f, const float *root_bas
   frame[3] = c; frame[4] = s; frame[5] = 0;
   frame[6] = 0; frame[7] = 0; frame[8] = 1;
   return false;
-}
-/* Round 55, THE FOLLOWER: the head camera's eye in the ordinary camera's frames of a body on foot (lock_damp_eye in
- * src/camera_helper.c, tools/harness/replay_filter.c), both camera styles. Until now the eye's place against the root
- * went through the first-order low-pass above (tfp_eye_damp_follow), clamped at the style's lag. That filter's own
- * step follows the head's step at once (its output's speed is the time constant's share of the lag, so a head that
- * starts to move at 5 m/s starts the eye at once too), and its clamp hands the head's motion through rigidly once the
- * lag is at the limit: a get-up from lying on the back (the root's tilt and heading snapping in one frame, then the
- * head rising 0.8 m at 4 to 7 m/s) showed 0.17 to 0.31 m of step change over 4 to 5 frames, every time, in both
- * styles (the soaks of 2026-11-28: Stable #126 and #208, Bodycam #45, #95, #114, #212 and #231).
- * A critically damped second-order follower (x'' = -w^2 (x - target) - 2 w x', w = 1/tau), stepped exactly for a
- * target held over the frame, has no such corner: its speed is continuous, so a frame's step changes by at most
- * w^2 dt^2 of the lag plus 2 w dt of the speed difference; and its steady lag behind a ramp is 2 tau v, the
- * first-order filter's tau1 v at tau = tau1/2. So the time constant is the style's half, at most
- * TFP_EYE_FOLLOW_MAX_MS: Bodycam the camera damping option's half (90 ms at its default 60 %), Stable 90 ms too (its
- * half, 175 ms, carried 0.5 to 0.8 m of lag through the get-ups). A lag beyond TFP_EYE_FOLLOW_KNEE_M stiffens it in
- * proportion (w times lag/knee), continuous in the lag; beyond TFP_EYE_FOLLOW_MOST_M it is pulled along (a clamp, and
- * a corner). Replayed over the soaks of 2026-11-28 (tools/harness/replay.py --follow), a knee at 0.20 or 0.30 m made
- * the dives' landings worse (the stiffening is the corner then: 0.17 to 0.20 m of step change where there was 0.09),
- * and none at all floated the eye up to 0.39 m: 0.50 m is between. The cost is the lag: the get-ups carry 0.40 to
- * 0.50 m of it at the most and hold 0.25 to 0.31 m over 300 ms (FLOAT_M of tools/harness/trace.py is 0.26), against
- * 0.25 m (Stable) and 0.10 m (Bodycam) of the filter it replaces.
- * It works in a level frame that turns with the root only as far as the view turns with it (tfp_damp_frame_step_at),
- * always, and that never goes with a root's axes set anew (a dive backwards flips the heading 180 degrees in its
- * launch frame and the head rides it, 0.42 m sideways in one frame: replayed, that frame going with the root left the
- * two dives backwards at 0.19 and 0.17 m of step change; standing, at 0.15 and 0.05).
- * A frame of the follower moves `d` (its place, the lag, the time, as tfp_eye_damp_follow keeps them, so the let-go
- * of tfp_eye_damp_release is the same) and `f` (its speed, and the hold below). The caller forgets `d` in every frame
- * that is not a head-camera frame; `f` starts again with it.
- * THE DIVE HOLD (`hold`): in a dive, the eye's place is held at the head's place of the frame before the dive began (the
- * last frame without it), the way a swap holds the native eye: the follower goes there and comes to rest. The held
- * place is never more than TFP_EYE_HOLD_MOST_M from the head: further, it is pulled along. When the hold ends the
- * follower goes back to the head from where it is, at its own time constant without the stiffening (from rest to
- * rest), until the lag is under the knee again. Replayed over the four head-camera dives of the soaks of 2026-11-28 it
- * made two of them worse (0.10 to 0.18 m and 0.11 to 0.13 m of step change) and floated the eye 0.28 to 0.54 m, so
- * the helper runs it only with a test switch (dive_hold_on.txt). */
-#define TFP_EYE_FOLLOW 1                /* tools/harness/replay_filter.c asks: an older header has none of this */
-#define TFP_EYE_FOLLOW_MAX_MS 90.0f     /* the longest time constant: Bodycam's at the option's default 60 %, and Stable's */
-#define TFP_EYE_FOLLOW_KNEE_M .50f      /* a lag over this stiffens the follower in proportion */
-#define TFP_EYE_FOLLOW_MOST_M .80f      /* the most the eye is ever behind the head */
-#define TFP_EYE_HOLD_MOST_M .30f        /* the most a dive's held place is from the head */
-/* The follower's time constant for a style's eye damping time constant (TfpCameraStyle eye_damp_ms): its half, at
- * most TFP_EYE_FOLLOW_MAX_MS; 0: none. */
-static inline float tfp_eye_follow_ms(float damp_ms) {
-  if (!(damp_ms > 0) || !isfinite(damp_ms)) return 0;
-  return damp_ms/2 < TFP_EYE_FOLLOW_MAX_MS ? damp_ms/2 : TFP_EYE_FOLLOW_MAX_MS;
-}
-/* speed: the follower's, m/s in the frame's axes; held: the dive's held place; prior: the head's place of the frame
- * before; holding: a dive hold is on; settling: a hold ended, and the lag is not yet under the knee */
-typedef struct TfpEyeFollow { float speed[3], held[3], prior[3]; bool holding, settling, prior_known; } TfpEyeFollow;
-static inline void tfp_eye_follow_reset(TfpEyeFollow *f) {
-  for (unsigned i = 0; i < 3; ++i) f->speed[i] = f->held[i] = f->prior[i] = 0;
-  f->holding = f->settling = f->prior_known = false;
-}
-/* One frame. `wanted`: the head's place against the root, in the frame's axes; `tau_ms` the time constant
- * (tfp_eye_follow_ms; 0: none, and both states are forgotten); `knee_m` where the stiffening begins (not above 0:
- * none); `hold`: a dive hold (above); `out` the eye's place to present. Returns how far `out` is behind `wanted`; 0:
- * it is `wanted` itself. It starts again from the true place after a pause longer than `max_gap_ms`, a clock that
- * went back, an input that is not a number, and wherever `d` was forgotten; a lag being let go
- * (tfp_eye_damp_release) is taken up from where the eye was shown, at rest. The same instant again: the same answer. */
-static inline float tfp_eye_follow_step(TfpEyeDamp *d, TfpEyeFollow *f, const float *wanted, double tick, uint32_t max_gap_ms, float tau_ms, float knee_m,
-                                        bool hold, float *out) {
-  for (unsigned i = 0; i < 3; ++i) out[i] = wanted[i];
-  if (!tfp_finite3(wanted) || !isfinite(tick) || !(tau_ms > 0) || !isfinite(tau_ms)) { tfp_eye_damp_reset(d); tfp_eye_follow_reset(f); return 0; }
-  if (!d->known || tick < d->tick || tick-d->tick > max_gap_ms) {
-    for (unsigned i = 0; i < 3; ++i) { d->eye[i] = wanted[i]; d->behind[i] = 0; }
-    d->limit = TFP_EYE_FOLLOW_MOST_M; d->ms = tau_ms; d->tick = tick; d->known = true; d->releasing = false;
-    tfp_eye_follow_reset(f);
-    for (unsigned i = 0; i < 3; ++i) f->prior[i] = f->held[i] = wanted[i];
-    f->prior_known = true; f->holding = hold;
-    return 0;
-  }
-  if (d->releasing) { /* following again before the lag was let go: from where the point was shown, at rest */
-    for (unsigned i = 0; i < 3; ++i) { d->eye[i] = wanted[i]+d->behind[i]; f->speed[i] = 0; }
-    d->releasing = false;
-  }
-  const float *target = wanted;
-  if (hold) {
-    if (!f->holding) { for (unsigned i = 0; i < 3; ++i) f->held[i] = f->prior_known ? f->prior[i] : wanted[i]; f->holding = true; f->settling = false; }
-    const float apart[3] = {f->held[0]-wanted[0], f->held[1]-wanted[1], f->held[2]-wanted[2]};
-    const float off = sqrtf(apart[0]*apart[0]+apart[1]*apart[1]+apart[2]*apart[2]); /* not `far`: a Windows macro */
-    if (off > TFP_EYE_HOLD_MOST_M) for (unsigned i = 0; i < 3; ++i) f->held[i] = wanted[i]+apart[i]*(TFP_EYE_HOLD_MOST_M/off);
-    target = f->held;
-  } else if (f->holding) { f->holding = false; f->settling = true; }
-  const float dt = (float)(tick-d->tick)/1000;
-  float gap = 0;
-  for (unsigned i = 0; i < 3; ++i) gap += (d->eye[i]-target[i])*(d->eye[i]-target[i]);
-  gap = sqrtf(gap);
-  if (f->settling && !(gap > knee_m)) f->settling = false;
-  float w = 1000/tau_ms;
-  if (!f->holding && !f->settling && knee_m > 0 && gap > knee_m) w *= gap/knee_m;
-  const float fade = expf(-w*dt);
-  for (unsigned i = 0; i < 3; ++i) { /* the exact step of x'' = -w^2 (x - target) - 2 w x' over dt, the target held */
-    const float e = d->eye[i]-target[i], c = f->speed[i]+w*e;
-    d->eye[i] = target[i]+(e+c*dt)*fade;
-    f->speed[i] = (c-w*(e+c*dt))*fade;
-  }
-  float behind[3], square = 0;
-  for (unsigned i = 0; i < 3; ++i) { behind[i] = d->eye[i]-wanted[i]; square += behind[i]*behind[i]; }
-  float lag = sqrtf(square);
-  if (!isfinite(lag) || !tfp_finite3(f->speed)) { tfp_eye_damp_reset(d); tfp_eye_follow_reset(f); return 0; }
-  if (lag > TFP_EYE_FOLLOW_MOST_M) { /* pulled along at the most */
-    for (unsigned i = 0; i < 3; ++i) { behind[i] *= TFP_EYE_FOLLOW_MOST_M/lag; d->eye[i] = wanted[i]+behind[i]; }
-    lag = TFP_EYE_FOLLOW_MOST_M;
-  }
-  d->tick = tick; d->ms = tau_ms; d->limit = TFP_EYE_FOLLOW_MOST_M;
-  for (unsigned i = 0; i < 3; ++i) { d->behind[i] = behind[i]; f->prior[i] = wanted[i]; }
-  f->prior_known = true;
-  if (!(lag > 0)) return 0;
-  for (unsigned i = 0; i < 3; ++i) out[i] = d->eye[i];
-  return lag;
-}
-/* THE ROOT ALONE: the game re-seating the body root by itself (the head, the rig and the eye stay where they are in
- * the world, the root moves on by 0.3 to 0.6 m in one frame, round 19 review). What the follower follows is the
- * head's place against the root, so that move would carry the eye with the root, and the follower would bring it
- * back over a few hundred milliseconds (the first-order damping did the same up to its lag limit). A root that moved
- * TFP_EYE_FOLLOW_ROOT_ALONE_M or more since the frame before while the head moved in the world less than half as far
- * is no travel of the body: the follower's place is moved back by the root's move (`root_moved`, `head_moved`: in the
- * world; `frame`: this frame's axes, rows), so the eye stays where it was shown, and its speed is kept. True: so moved.
- * Nothing where the follower has no place (`d` forgotten, or a lag being let go). */
-#define TFP_EYE_FOLLOW_ROOT_ALONE_M .15f
-static inline bool tfp_eye_follow_root_alone(TfpEyeDamp *d, const float *root_moved, const float *head_moved, const float *frame) {
-  if (!d->known || d->releasing || !tfp_finite3(root_moved) || !tfp_finite3(head_moved)) return false;
-  const float root = sqrtf(root_moved[0]*root_moved[0]+root_moved[1]*root_moved[1]+root_moved[2]*root_moved[2]);
-  const float head = sqrtf(head_moved[0]*head_moved[0]+head_moved[1]*head_moved[1]+head_moved[2]*head_moved[2]);
-  if (!(root >= TFP_EYE_FOLLOW_ROOT_ALONE_M) || !(head < root/2)) return false;
-  for (unsigned a = 0; a < 3; ++a) { float along = 0;
-    for (unsigned k = 0; k < 3; ++k) along += root_moved[k]*frame[a*3+k];
-    d->eye[a] -= along; }
-  return true;
 }
 #endif
