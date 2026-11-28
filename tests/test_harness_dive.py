@@ -340,5 +340,19 @@ class Phases(unittest.TestCase):
         self.assertFalse(matrix.judge_aim("dive-swap", {"left": False, "notes": ["x"]}, [], {"pass": True, "notes": []})["pass"])
 
 
+
+class StoodNote(unittest.TestCase):
+    def test_an_unknown_stance_is_named_by_its_reason_not_a_crash(self):
+        why = "the stance is not known"
+        attempts = [{"stood": {"after": None, "standing": False, "why": why}},
+                    {"stood": {"after": "prone", "standing": False, "why": None}},
+                    {"stood": {"after": "stand", "standing": True, "why": None}}]
+        note = dive.stood_note(attempts)
+        self.assertIn(why, note)
+        self.assertIn("prone", note)
+
+    def test_nothing_to_say_when_every_try_stood(self):
+        self.assertIsNone(dive.stood_note([{"stood": {"after": "stand", "standing": True, "why": None}}]))
+
 if __name__ == "__main__":
     unittest.main()

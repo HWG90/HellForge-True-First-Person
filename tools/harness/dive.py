@@ -246,6 +246,16 @@ def stand_up(device, tail, sleep=time.sleep, clock=time.monotonic):
     return {"before": before, "presses": primary + presses, "after": action, "standing": action not in LOWERED, "why": None}
 
 
+
+def stood_note(attempts):
+    """The note for tries whose body could not be stood up, or None. A try whose stance was never read (after None)
+    is named by stand_up's reason instead (feel.64 soak: joining None crashed the soak)."""
+    down = [a["stood"]["after"] or a["stood"].get("why") or "nothing" for a in attempts if not a["stood"]["standing"]]
+    if not down:
+        return None
+    return f"the body could not be stood up before a try (the log said {', '.join(down)})"
+
+
 def in_native_view(lines):
     """True where the last word of `lines` on the view is the game's: a View line with kind=6 or an "entered the
     native view" after the last "left"; None where they say nothing."""
@@ -382,9 +392,9 @@ def dive_swap(device, tail, delays=SWAP_AFTER_S, sleep=time.sleep, clock=time.mo
     if flat:
         result["notes"].append(f"no dive in the try (swaps {', '.join(f'{d:.2f}' for d in flat)} s): the body was "
                                "not on its feet or the dive key was not heard")
-    down = [a["stood"]["after"] for a in result["attempts"] if not a["stood"]["standing"]]
-    if down:
-        result["notes"].append(f"the body could not be stood up before a try (the log said {', '.join(down)})")
+    note = stood_note(result["attempts"])
+    if note:
+        result["notes"].append(note)
     if not any(a["from_native"] for a in result["attempts"]):
         result["notes"].append("the game's view was never seen before a try (View: kind=6): the primary was not in hand")
     return result
