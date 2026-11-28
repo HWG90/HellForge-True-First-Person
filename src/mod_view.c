@@ -39,6 +39,7 @@ void tfp_wire_engine_allow_arms(bool allowed); /* wire_engine.c: beyond-retail s
 #include "wire_options.h"
 #include "arm_weight.h"
 #include "trace_edges.h"
+#include "wire_win_sandbox.h" /* round 58 */
 #define TFP_VIEW_VERSION "0.6.0-feel.59"
 #else
 #include "wire_win.h"
@@ -1298,7 +1299,12 @@ static void start(void) {
     tfp_wire_laps_start(&wire, perf_qpc); /* round 32: after every binder's pointers, before on_enable (the Perf frame line) */
     /* Where the two files are saved. A settings.json of 0.6.0-feel.20 to feel.24 is converted here, at once. */
     static const TfpSettingsDisk user_disk = {NULL, write_user_file, copy_user_file, same_user_file};
-    tfp_wire_settings_disk(&wire, &user_disk, user_file);
+    /* Round 58: what HellForge's sandbox takes (src/sandbox_env.h): one line when sandboxed, and no writer for the
+     * settings when their folder takes no file (one refusal here instead of one at every change). */
+    static TfpSandbox sandbox;
+    tfp_sandbox_check(&sandbox, tfp_win_sandbox_io());
+    { char sandbox_line[680]; if (tfp_sandbox_line(&sandbox, sandbox_line, sizeof sandbox_line)) say("%s", sandbox_line); }
+    tfp_wire_settings_disk(&wire, tfp_sandbox_saves(&sandbox) ? &user_disk : NULL, user_file);
     /* The three live features, now that the settings are read: each setter once, and a line each that says whether the
      * feature is on and whether the option or a file decided. Then what each one's start-up has to say. */
     options.set[TFP_FEATURE_ARMS] = option_arms, options.set[TFP_FEATURE_HOLD] = option_hold, options.set[TFP_FEATURE_SMOOTH] = option_smooth;
