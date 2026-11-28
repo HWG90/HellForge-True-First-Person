@@ -41,10 +41,10 @@ if [ "${1:-}" = --feel ]; then
   engine wire_engine wire_win_engine head_visibility model_shadow_source arm_pieces grip_hand
   wire_effects wire_win_effects dof vignette aim_markers first_person_movement native_ads_option
   wire_menu mod_menu wire_panel mod_panel wire_editor placement_editor mod_editor
-  arm_drive render_slot wire_options warp_glow wire_warp)
+  arm_drive render_slot wire_options warp_glow wire_warp sandbox_env wire_win_sandbox)
  TFP_FEEL_SOURCES=();for tfp_module in "${TFP_FEEL[@]}";do TFP_FEEL_SOURCES+=("$TFP_ROOT/src/$tfp_module.c");done
  "$TFP_ZIG" cc -std=c11 -fms-extensions -target x86_64-windows-gnu -shared -O2 -ffp-contract=off -Wall -Wextra -Werror -DTFP_FIELDS_REQUIRED=1 -DTFP_FEEL=1 \
-  -I "$TFP_HF/app/sdk" -I "$TFP_ROOT/src" "${TFP_FEEL_SOURCES[@]}" "$TFP_ROOT/src/pose_input_thunks.S" -luser32 \
+  -I "$TFP_HF/app/sdk" -I "$TFP_ROOT/src" "${TFP_FEEL_SOURCES[@]}" "$TFP_ROOT/src/pose_input_thunks.S" -luser32 -ladvapi32 \
   -o "$TFP_OUT/goose_true_first_person.dll"
  cp "$TFP_ROOT/manifests/feel/hellforge-mod.json" "$TFP_OUT/hellforge-mod.json"
  # The user's own retail settings and menu values, converted for the C settings store and shipped beside the DLL.
