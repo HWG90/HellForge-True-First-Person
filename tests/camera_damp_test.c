@@ -816,7 +816,8 @@ int main(void) {
           offs[i] = apart(out, head);
           if (i >= 2 && took != TFP_EYE_CATCH_DAMPING) {
             float sq = 0, hq = 0; for (int a = 0; a < 3; ++a) { const float v = shown[2][a]-2*shown[1][a]+shown[0][a], w = heads[2][a]-2*heads[1][a]+heads[0][a]; sq += v*v; hq += w*w; }
-            if (sqrtf(sq) > fmaxf(TFP_EYE_CATCH_STEP_M, guarded ? sqrtf(hq)-TFP_EYE_CATCH_GUARD_UNDER_M : 0)+1e-4f) bounded = false;
+            /* 4 mm under, written out: TFP_EYE_CATCH_GUARD_UNDER_M at 0 kept every check (round 55e's review) */
+            if (sqrtf(sq) > fmaxf(TFP_EYE_CATCH_STEP_M, guarded ? sqrtf(hq)-.004f : 0)+1e-4f) bounded = false;
           }
           if (i >= 9) { float least = 1e9f; for (int j = i-9; j <= i; ++j) least = fminf(least, offs[j]); floats[guarded] = fmaxf(floats[guarded], least); }
         }
@@ -824,6 +825,22 @@ int main(void) {
       printf("THE FLOAT GUARD, a head running on in jerks: taken at frame %d, the guard first moves the eye at frame %d; held off the head %.3f m unguarded, %.3f m guarded\n",
              engaged, first_apart, floats[0], floats[1]);
       CHECK(bit && bounded && engaged > 0 && first_apart > engaged && floats[1] < floats[0]);
+    }
+    /* THE KNEE: a gap over TFP_EYE_CATCH_KNEE_M lets the catch's speed change faster, in proportion, so a long snap
+     * does not float the eye: a step of 1.2 m in one frame at 144 frames a second (the damping's point the head itself)
+     * is within 5 cm of the head 257 ms after it (without the knee: 299 ms), and 0.8 m in 208 ms (236). */
+    {
+      static const float sizes[] = {.8f, 1.2f}; static const double by[] = {215, 265};
+      for (int s = 0; s < 2; ++s) {
+        TfpEyeCatch k; tfp_eye_catch_reset(&k); float out[3]; double ms = 5000, within = -1;
+        for (int i = 0; i < 400 && within < 0; ++i) {
+          const float head[3] = {0, 0, i >= 5 ? -sizes[s] : 0}; ms += 1000.0/144;
+          tfp_eye_catch_step(&k, head, head, ms, 250, 0, 0, NULL, true, false, false, out);
+          if (i > 5 && fabsf(out[2]-head[2]) < .05f) within = (i-5)*1000.0/144;
+        }
+        printf("THE KNEE: a step of %.1f m at 144 frames a second, within 5 cm of the head after %.0f ms\n", sizes[s], within);
+        CHECK(within > 0 && within <= by[s]);
+      }
     }
     /* A lag the catch carried over the damping's limit, let go (full aim, off foot): no faster than a lag at the limit
      * on 40 ms; a lag at or under the limit is let go exactly as before. */
@@ -841,6 +858,20 @@ int main(void) {
       TfpEyeDamp a, b; tfp_eye_damp_reset(&a); a.known = true; a.tick = 5000; a.limit = .25f; a.behind[2] = .25f; a.caught = true; b = a; b.caught = false;
       float ba[3], bb[3];
       CHECK(tfp_eye_damp_release(&a, 5033, 250, ba) == tfp_eye_damp_release(&b, 5033, 250, bb) && same(ba, bb));
+      /* Damping again inside that let-go (back on foot), the head still: the lag over the limit is the limit in force,
+       * which comes down at TFP_EYE_DAMP_LIMIT_M_S, so the eye goes no faster than that or the damping's own pull
+       * (round 55e as first built: the clamp took 0.23 m to 0.10 m in one frame). */
+      TfpEyeDamp c; tfp_eye_damp_reset(&c); c.known = true; c.tick = 5000; c.limit = .10f; c.ms = 180; c.behind[2] = .40f; c.caught = true;
+      for (int i = 1; i <= 3; ++i) (void)tfp_eye_damp_release(&c, 5000+i*1000.0/30, 250, behind);
+      float was = sqrtf(c.behind[0]*c.behind[0]+c.behind[1]*c.behind[1]+c.behind[2]*c.behind[2]), out[3]; bool slow = was > .2f; int frames = 0;
+      const float zero[3] = {0, 0, 0};
+      for (int i = 4; i < 60 && was > .10f+1e-5f; ++i, ++frames) {
+        const float lag = tfp_eye_damp_follow(&c, zero, 5000+i*1000.0/30, 250, 180, .10f, out);
+        if (was-lag > fmaxf(TFP_EYE_DAMP_LIMIT_M_S/30, was*(1-expf(-(1000.0f/30)/180)))+1e-5f) slow = false;
+        was = lag;
+      }
+      printf("damping again inside the let-go of a caught lag: down to the limit over %d frames at 30 a second\n", frames);
+      CHECK(slow && frames >= 3 && was <= .10f+1e-5f);
     }
     /* The logged get-ups and the dive backwards (soak-67-68-follow.h) through the damping, the catch and the
      * continuity (the damping as logged until the catch has the eye): the log's 0.240 m (Stable) and 0.309 m (Bodycam) of step change come under 0.06 m, the dive's 0.199 m

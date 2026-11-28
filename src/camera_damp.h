@@ -70,6 +70,13 @@ static inline float tfp_eye_damp_follow(TfpEyeDamp *d, const float *wanted, doub
     for (unsigned i = 0; i < 3; ++i) { d->eye[i] = wanted[i]; d->behind[i] = 0; }
     d->limit = lag_m; d->ms = damp_ms; d->tick = tick; d->known = true; d->releasing = false; return 0;
   }
+  /* Round 55e: damping again while a lag the catch carried over the limit is being let go (back on foot inside the
+   * let-go): the clamp below pulled it to the limit in one frame (0.21 m: tests/camera_catch_helper_test.cpp 9). That
+   * lag is the limit in force, and it comes down to the one given at TFP_EYE_DAMP_LIMIT_M_S, as after a change of style. */
+  if (d->releasing && d->caught) {
+    const float carried = sqrtf(d->behind[0]*d->behind[0]+d->behind[1]*d->behind[1]+d->behind[2]*d->behind[2]);
+    if (isfinite(carried) && carried > d->limit) d->limit = carried;
+  }
   if (!(lag_m < d->limit)) { d->limit = lag_m; d->ms = damp_ms; }
   else { /* on the way down to a lower limit */
     d->limit -= TFP_EYE_DAMP_LIMIT_M_S*(float)(tick-d->tick)/1000;
