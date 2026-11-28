@@ -192,7 +192,7 @@ typedef struct Rules { TfpRootMotion root; TfpTraversalWatch climb; TfpEyeDamp d
   TfpDampFrame frame;
 #endif
 #ifdef TFP_EYE_CATCH
-  TfpEyeCatch catch;
+  TfpEyeCatch catch; TfpEyeDamp alone; /* round 55e: the damping had the catch never had the eye (the float guard) */
 #endif
 } Rules;
 static void frame_reset(Rules *r) {
@@ -204,7 +204,7 @@ static void frame_reset(Rules *r) {
 }
 static void follow_reset(Rules *r) {
 #ifdef TFP_EYE_CATCH
-  tfp_eye_catch_reset(&r->catch);
+  tfp_eye_catch_reset(&r->catch); tfp_eye_damp_reset(&r->alone);
 #else
   (void)r;
 #endif
@@ -214,7 +214,7 @@ static void to_root(const float *v, const float *basis, float *out) { for (int a
 static void to_world(const float *v, const float *basis, float *out) { for (int k = 0; k < 3; ++k) { out[k] = 0; for (int a = 0; a < 3; ++a) out[k] += v[a]*basis[a*3+k]; } }
 static void rules_apply(Rules *r, TfpContinuity *c, Row *row, const float *basis) {
 #ifdef TFP_EYE_CATCH
-  bool catching = false, c_forced = false; float c_ms = 0, c_lag = 0, c_raw[3], c_offset[3], c_frame[9];
+  bool catching = false, c_forced = false; float c_ms = 0, c_lag = 0, c_raw[3], c_offset[3], c_frame[9], c_rel[3];
 #endif
   const bool known = row->mask >= 0; const uint32_t mask = known ? (uint32_t)row->mask : 0u;
   /* the eye damping: in a head-camera frame other than the native view's (the helper's head-camera branch) */
@@ -270,7 +270,7 @@ static void rules_apply(Rules *r, TfpContinuity *c, Row *row, const float *basis
 #ifdef TFP_EYE_CATCH
     if (event && ruled && ms > 0 && (row->damped == 1 || r->diverged || forced)) {
       catching = true; c_forced = forced; c_ms = ms; c_lag = lag;
-      memcpy(c_raw, raw, sizeof c_raw); memcpy(c_offset, offset, sizeof c_offset); memcpy(c_frame, frame, sizeof c_frame);
+      memcpy(c_raw, raw, sizeof c_raw); memcpy(c_rel, raw_rel, sizeof c_rel); memcpy(c_offset, offset, sizeof c_offset); memcpy(c_frame, frame, sizeof c_frame);
     } else tfp_eye_catch_reset(&r->catch);
 #endif
   } else { tfp_eye_damp_reset(&r->damp); frame_reset(r); r->diverged = r->synced = false;
@@ -298,8 +298,25 @@ static void rules_apply(Rules *r, TfpContinuity *c, Row *row, const float *basis
     float wanted_rel[3] = {0}, head_rel[3] = {0};
     for (int a = 0; a < 3; ++a) for (int k = 0; k < 3; ++k) { wanted_rel[a] += (row->wanted[k]-row->root[k])*basis[a*3+k]; head_rel[a] += (row->head[k]-row->root[k])*basis[a*3+k]; }
     const bool cut = row->given && tfp_continuity_cuts(c, wanted_rel, row->wanted, basis, head_rel, row->source, detect, row->quiet != 0, row->tick, 250);
+    /* round 55e: the damping had the catch never had the eye (the helper's lock_eye_alone), for THE FLOAT GUARD */
+    float alone[3];
+#ifdef TFP_EYE_CATCH_GUARD_M
+    if (!r->catch.on) { r->alone = r->damp; memcpy(alone, damped, sizeof alone); }
+    else {
+      float run[3], lagged[3], added[3];
+      tfp_eye_damp_follow(&r->alone, c_rel, row->tick, 250, c_ms, c_lag, run);
+      for (int a = 0; a < 3; ++a) lagged[a] = run[a]-c_rel[a];
+      to_world(lagged, c_frame, added);
+      for (int k = 0; k < 3; ++k) alone[k] = head[k]+added[k];
+    }
+    const int took = tfp_eye_catch_step_guarded(&r->catch, head, damped, alone, row->tick, 250, r->damp.known ? r->damp.ms : c_ms,
+                                                r->damp.known ? r->damp.limit : c_lag, row->root, !detect && !c->active, cut, c_forced, out);
+#else
+    memcpy(alone, damped, sizeof alone);
     const int took = tfp_eye_catch_step(&r->catch, head, damped, row->tick, 250, r->damp.known ? r->damp.ms : c_ms, r->damp.known ? r->damp.limit : c_lag,
-                                        row->root, !detect, cut, c_forced, out);
+                                        row->root, !detect && !c->active, cut, c_forced, out);
+#endif
+    (void)alone; /* round 55e: not while the continuity carries a correction (`may`) */
     if (took != TFP_EYE_CATCH_DAMPING) {
       float held[3], node[3];
       for (int k = 0; k < 3; ++k) row->wanted[k] = c_raw[k]+(out[k]-head[k]);

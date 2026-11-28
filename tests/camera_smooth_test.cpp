@@ -14,6 +14,7 @@
 #define _Static_assert static_assert
 extern "C" {
 #include "camera_helper.h"
+#include "camera_damp.h" // round 55e: THE CATCH's bound in scenario 31
 }
 #include "diff_camera_helper_world.h"
 using namespace dt;
@@ -154,7 +155,7 @@ struct Game {
 // `bodycam`: the camera style (src/camera_damp.h). Every scenario before 19 is Bodycam, which is the camera before the style existed.
 // Round 55: scenarios of the eye damping's own mechanics that reach its limit by a drop of the head of 0.5 m in one
 // frame (16, 17, 20) set this: that drop is a snap THE CATCH takes (src/camera_damp.h), so they run with it off, as
-// before round 55, and scenario 27 runs the same drops with it on (the default everywhere else).
+// before round 55, and scenario 31 runs the same drops with it on (the default everywhere else).
 static bool no_catch;
 static void fresh(bool lock, bool smooth, bool trace = false, float damping_ms = 0, bool bodycam = true) {
   tfp_camera_reset_for_tests();
@@ -766,7 +767,9 @@ int main() {
                   frame == 1 ? "on" : "off", frame == 2 ? ", THE CATCH on" : "", went[frame][1], went[frame][0]);
     }
     no_catch = false;
-    CHECK(went[2][1] <= went[2][0] + 1e-3f);            // round 55: the swing is a snap of the damping's, and THE CATCH takes it
+    // round 55e: the swing's step changes by under THE CATCH's trigger (0.10 m), so the catch leaves it to the damping:
+    // never further than the damping alone (round 55d took it at 0.06 m)
+    CHECK(went[2][1] <= went[0][1] + 1e-4f);
     CHECK(std::fabs(went[0][0] - went[1][0]) < 1e-6f);  // the switch changes nothing without damping
     CHECK(went[0][1] > went[0][0] + .03f);              // the root's axes: swung further than the undamped eye
     CHECK(went[1][1] <= went[1][0] + 1e-4f);            // the frame: no further
@@ -1363,7 +1366,8 @@ int main() {
   // ---- 31. Round 55, THE CATCH (src/camera_damp.h tfp_eye_catch_step) through the helper, on by default. The head
   // drops 0.5 m in one frame (no smooth eye: no cut), Bodycam at 300 ms, 30 and 144 frames a second. The damping
   // alone shows 0.40 m of it in that frame (0.10 m its limit); with the catch on the eye's step changes by no more than
-  // the catch's bound in any frame (33 m/s^2, stiffened in proportion past 0.30 m of gap), it comes to the head, and
+  // the catch's bound in any frame (TFP_EYE_CATCH_ACCEL dt^2, stiffened in proportion past 0.30 m of gap, never over
+  // TFP_EYE_CATCH_STEP_M: round 55e), it comes to the head, and
   // hands back: from there every frame is the damping's again (the same bytes as with the catch off). Then the same
   // drop with the body leaving 'on foot' while the catch has the eye: what it carries is let go no faster than a lag at
   // the damping's limit (0.10 m on 40 ms), and is gone. ----
@@ -1389,7 +1393,7 @@ int main() {
     auto change = [&](int run, int i) { float d = 0; for (int k = 0; k < 3; ++k) { const float v = t.at[run][i][k] - 2 * t.at[run][i - 1][k] + t.at[run][i - 2][k]; d += v * v; } return std::sqrt(d); };
     float most[2] = {0, 0};
     for (int run = 0; run < 2; ++run) for (int i = still; i < still + after; ++i) most[run] = std::fmax(most[run], change(run, i));
-    const float bound = 33.0f * static_cast<float>(dt * dt) / 1e6f * (.5f / .3f) + 1e-3f;
+    const float bound = std::fmin(TFP_EYE_CATCH_ACCEL * static_cast<float>(dt * dt) / 1e6f * (.5f / TFP_EYE_CATCH_KNEE_M), TFP_EYE_CATCH_STEP_M) + 1e-3f;
     std::printf("THE CATCH, the head 0.5 m down in one frame, %g frames a second%s: the step changes by %.4f m at most (the damping alone %.4f m)\n",
                 1000 / dt, leave ? ", off foot while caught" : "", most[1], most[0]);
     CHECK(t.same(0, still));

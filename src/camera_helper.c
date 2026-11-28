@@ -205,7 +205,11 @@ static TfpEyeCatch lock_eye_catch;   /* round 55: THE CATCH on that eye (lock_ca
 /* Round 55: what lock_damp_eye leaves THE CATCH in a frame the damping ran in (smooth_present asks it, once jumps
  * looked for and THE CUT are known): ready, the frame the damping worked in, whether the catch is held on (a dive in
  * the Stable style). Policy lock. */
-static struct { float frame[9]; bool ready, forced, own; } catch_frame;
+static struct { float frame[9], alone[3]; bool ready, forced, own; } catch_frame;
+/* round 55e: the damping as it would be had the catch never had the eye (THE FLOAT GUARD, src/camera_damp.h
+ * tfp_eye_catch_step_guarded): lock_eye_damp itself while the catch does not have it, run on alone while it does;
+ * catch_frame.alone takes what it adds to the head in the world. Policy lock. */
+static TfpEyeDamp lock_eye_alone;
 static bool lock_catch_eye(Policy *p, const float *root, const float *root_basis, const float *node, double tick, bool detect, bool cut, float *eye);
 static TfpKick lock_kick; static TfpQ lock_view = {0, 0, 0, 1}, lock_last_kick = {0, 0, 0, 1}; static bool lock_view_known; static double lock_tick;
 /* Beyond retail: the body down under the lock (camera_helper.h TfpCameraDownStats). lock_carry: what is left of the
@@ -1204,7 +1208,10 @@ static bool smooth_present(Policy *p, uint32_t kind, uint32_t source, const floa
     /* Round 55: THE CATCH, once it is known whether jumps are looked for and whether THE CUT takes this frame */
     if (source == SMOOTH_HEAD && node && catch_frame.ready) {
       const bool cut = head_given && tfp_continuity_cuts(&smooth, wanted_relative, wanted, root_basis, head, source, detect, p->full_ads, tick, p->c.max_gap_ms);
-      if ((catch_moved = lock_catch_eye(p, root, root_basis, node, tick, detect, cut, caught))) {
+      /* round 55e: nor while the continuity carries a correction (a cut's, a jump's, a change of camera's): it eases that
+       * step itself, and a catch on top of it held the eye 0.17 to 0.21 m off the head where the continuity alone had
+       * 0.08 to 0.16 (soaks 27, 28, 29, the swaps' head-camera frames after a cut) */
+      if ((catch_moved = lock_catch_eye(p, root, root_basis, node, tick, detect || smooth.active, cut, caught))) {
         memset(wanted_relative, 0, sizeof wanted_relative);
         for (unsigned axis = 0; axis < 3; ++axis) for (unsigned component = 0; component < 3; ++component)
           wanted_relative[axis] += (wanted[component]-root[component])*root_basis[axis*3+component];
@@ -1335,6 +1342,12 @@ static bool lock_damp_eye(Policy *p, uint32_t kind, const float *root, const flo
     lag = tfp_eye_damp_follow(&lock_eye_damp, relative, tick, p->c.max_gap_ms, damp_ms, style.eye_lag_m, damped);
     for (unsigned axis = 0; axis < 3; ++axis) behind[axis] = damped[axis]-relative[axis];
     trace_damp.ran = true;
+    /* round 55e: the damping alone (the float guard's measure) */
+    float alone[3];
+    if (!lock_eye_catch.on) { lock_eye_alone = lock_eye_damp; memcpy(alone, damped, sizeof alone); }
+    else (void)tfp_eye_damp_follow(&lock_eye_alone, relative, tick, p->c.max_gap_ms, damp_ms, style.eye_lag_m, alone);
+    for (unsigned component = 0; component < 3; ++component) { catch_frame.alone[component] = 0;
+      for (unsigned axis = 0; axis < 3; ++axis) catch_frame.alone[component] += (alone[axis]-relative[axis])*frame[axis*3+component]; }
     memcpy(catch_frame.frame, frame, sizeof frame); catch_frame.ready = true; catch_frame.forced = diving; catch_frame.own = own;
   } else if (tfp_eye_catch_reset(&lock_eye_catch), !((lag = on_foot ? tfp_eye_damp_release_slowly(&lock_eye_damp, tick, p->c.max_gap_ms, behind)
                                                                 : tfp_eye_damp_release(&lock_eye_damp, tick, p->c.max_gap_ms, behind)) > 0)) return false;
@@ -1360,10 +1373,10 @@ static bool lock_damp_eye(Policy *p, uint32_t kind, const float *root, const flo
 static bool lock_catch_eye(Policy *p, const float *root, const float *root_basis, const float *node, double tick, bool detect, bool cut, float *eye) {
   if (!catch_frame.ready || !atomic_load_explicit(&catch_on, memory_order_relaxed)) { catch_frame.ready = false; tfp_eye_catch_reset(&lock_eye_catch); return false; }
   catch_frame.ready = false;
-  float head[3], damped[3], out[3];
-  for (unsigned k = 0; k < 3; ++k) { head[k] = node[k]-root[k]; damped[k] = head[k]+trace_damp.added[k]; }
-  const int took = tfp_eye_catch_step(&lock_eye_catch, head, damped, tick, p->c.max_gap_ms, lock_eye_damp.ms, lock_eye_damp.limit, root, !detect, cut,
-                                      catch_frame.forced, out);
+  float head[3], damped[3], alone[3], out[3];
+  for (unsigned k = 0; k < 3; ++k) { head[k] = node[k]-root[k]; damped[k] = head[k]+trace_damp.added[k]; alone[k] = head[k]+catch_frame.alone[k]; }
+  const int took = tfp_eye_catch_step_guarded(&lock_eye_catch, head, damped, alone, tick, p->c.max_gap_ms, lock_eye_damp.ms, lock_eye_damp.limit, root, !detect,
+                                              cut, catch_frame.forced, out);
   if (took == TFP_EYE_CATCH_DAMPING) return false;
   float held[3] = {0}, at[3] = {0}, moved[3];
   for (unsigned axis = 0; axis < 3; ++axis) for (unsigned k = 0; k < 3; ++k) { held[axis] += out[k]*catch_frame.frame[axis*3+k]; at[axis] += head[k]*catch_frame.frame[axis*3+k]; }
@@ -2228,7 +2241,7 @@ void tfp_camera_setter_from(uint64_t caller, void *camera, uint32_t unit, const 
       }
     }
   }
-  if (diagnostics_changed && !eye_damped) { tfp_eye_damp_reset(&lock_eye_damp); tfp_eye_catch_reset(&lock_eye_catch); } /* any other frame of this camera: the damping starts again */
+  if (diagnostics_changed && !eye_damped) { tfp_eye_damp_reset(&lock_eye_damp); tfp_eye_catch_reset(&lock_eye_catch); tfp_eye_damp_reset(&lock_eye_alone); } /* any other frame of this camera: the damping starts again */
   if (diagnostics_changed && !clear_ran) clear_state = (TfpClear){0}; /* round 44: any other frame drops the push */
   /* Round 38: a seat left on a frame that is not the head camera's has no glide back; any frame the lock did not show
    * is no start for a glide; without the lock nothing of a seat is kept. */
@@ -2673,7 +2686,7 @@ void tfp_camera_reset_for_tests(void) {
   atomic_store(&lock_off_foot_body, 0); atomic_store(&lock_off_foot_at, 0); atomic_store(&lock_body_distance, 0); atomic_store(&lock_down_distance, 0);
   lock_carry = tfp_q_identity(); lock_was_held = false; lock_down_until = 0; lock_view_known = false; lock_first_known = false; lock_tick = 0; tfp_kick_reset(&lock_kick); lock_last_kick = tfp_q_identity(); tfp_turn_reset(&lock_turn); lock_game_cam_tick = -1; atomic_store(&dive_on, 0);
   lock_damp_ms = 0; atomic_store(&lock_bodycam, 1); tfp_eye_damp_reset(&lock_eye_damp); tfp_damp_frame_reset(&lock_damp_frame); atomic_store(&damp_frame_on, 0);
-  tfp_eye_catch_reset(&lock_eye_catch); memset(&catch_frame, 0, sizeof catch_frame); atomic_store(&catch_on, 1);
+  tfp_eye_catch_reset(&lock_eye_catch); tfp_eye_damp_reset(&lock_eye_alone); memset(&catch_frame, 0, sizeof catch_frame); atomic_store(&catch_on, 1);
   seat_forget(); seat_from_tick = 0; seat_from_q = tfp_q_identity(); seat_hand_hashes = 0; seat_hand_count = 0;
   atomic_store(&seat_frames, 0); atomic_store(&seat_refused, 0); atomic_store(&seat_glided, 0); atomic_store(&seat_entries, 0);
   atomic_store(&seat_exits, 0); atomic_store(&seat_cuts, 0); atomic_store(&seat_body_at, 0); atomic_store(&seat_body, 0);
