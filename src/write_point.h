@@ -26,6 +26,9 @@ typedef struct TfpWritePointOps {
   void (*after_draw)(void *user);
   void (*after_render)(void *user);
   void *user;
+  /* round 71: asked once a draw at an earlier point has returned with values written: true keeps them written (pending) to
+   * the next write, the next draw or the release, which put them back first; NULL or false puts them back at once */
+  bool (*keep)(void *user);
 } TfpWritePointOps;
 
 typedef struct TfpWritePoint {
@@ -34,7 +37,9 @@ typedef struct TfpWritePoint {
   bool after;      /* values written that must go back */
 } TfpWritePoint;
 
-typedef struct TfpWritePointDraw { bool acted, after; } TfpWritePointDraw; /* what the draw's end must do */
+/* what the draw's end must do; missed (round 71): an earlier point is chosen and did not run before this draw, so the frame
+ * shows the game's own pose (counted for the log: nothing else sees it) */
+typedef struct TfpWritePointDraw { bool acted, after, missed; } TfpWritePointDraw;
 
 static inline const char *tfp_write_point_name(unsigned point) {
   return point == TFP_WRITE_POINT_ANIM ? "after update_animations" : point == TFP_WRITE_POINT_SCENE ? "before update_scene"
@@ -77,22 +82,28 @@ static inline void tfp_write_point_early(TfpWritePoint *w, unsigned at, uint64_t
 }
 /* The primary draw, before it is forwarded. */
 static inline TfpWritePointDraw tfp_write_point_draw_begin(TfpWritePoint *w, uint64_t world, const TfpWritePointOps *ops) {
-  TfpWritePointDraw d = {false, false};
+  TfpWritePointDraw d = {false, false, false};
   if (w->acted) { /* written at an earlier point of this frame: only forwarded here */
     d.acted = true, d.after = w->after;
     w->acted = w->after = false;
     return d;
   }
   if (w->after) ops->after_render(ops->user), w->after = false; /* a pending write from another point */
-  if (w->point != TFP_WRITE_POINT_DRAW) return d;
+  if (w->point != TFP_WRITE_POINT_DRAW) {
+    d.missed = true;
+    return d;
+  }
   d.acted = true;
   d.after = ops->render(ops->user, world);
   return d;
 }
-/* Once the primary draw has returned (also when it raised). */
-static inline void tfp_write_point_draw_end(const TfpWritePointDraw *d, const TfpWritePointOps *ops) {
+/* Once the primary draw has returned (also when it raised). Round 71: a write made at an earlier point may be kept to the
+ * next write (ops->keep), never one made at the draw. */
+static inline void tfp_write_point_draw_end(TfpWritePoint *w, const TfpWritePointDraw *d, const TfpWritePointOps *ops) {
   if (d->acted) ops->after_draw(ops->user);
-  if (d->after) ops->after_render(ops->user);
+  if (!d->after) return;
+  if (w->point != TFP_WRITE_POINT_DRAW && ops->keep && ops->keep(ops->user)) w->after = true;
+  else ops->after_render(ops->user);
 }
 /* The hook is coming out (game thread): a pending write goes back now. true: something was put back. */
 static inline bool tfp_write_point_release(TfpWritePoint *w, const TfpWritePointOps *ops) {

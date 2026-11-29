@@ -25,7 +25,10 @@ static bool rec_render(void *user, uint64_t world) {
 }
 static void rec_after_draw(void *user) { (void)user; strcat(seq, "D"); }
 static void rec_after_render(void *user) { (void)user; strcat(seq, "A"), owned = false; }
-static const TfpWritePointOps ops = {rec_render, rec_after_draw, rec_after_render, NULL};
+static const TfpWritePointOps ops = {rec_render, rec_after_draw, rec_after_render, NULL, NULL};
+static bool keeping;            /* what keep answers (round 71) */
+static bool rec_keep(void *user) { (void)user; return keeping; }
+static const TfpWritePointOps keep_ops = {rec_render, rec_after_draw, rec_after_render, NULL, rec_keep};
 static void clear(void) { seq[0] = 0, renders = 0, answer = true, owned = false; }
 
 /* One frame as the game calls it: the three earlier points (update_animations, update_scene, the render preparation), then
@@ -37,7 +40,7 @@ static void frame(TfpWritePoint *w, uint64_t world, bool draw) {
   if (!draw) return;
   TfpWritePointDraw d = tfp_write_point_draw_begin(w, world, &ops);
   strcat(seq, "|"); /* the original draw */
-  tfp_write_point_draw_end(&d, &ops);
+  tfp_write_point_draw_end(w, &d, &ops);
 }
 
 static void test_draw_point(void) {
@@ -115,8 +118,9 @@ static void test_point_without_write(void) {
   tfp_write_point_reset(&w, TFP_WRITE_POINT_PREPARE);
   clear();
   TfpWritePointDraw d = tfp_write_point_draw_begin(&w, 9, &ops);
-  tfp_write_point_draw_end(&d, &ops);
+  tfp_write_point_draw_end(&w, &d, &ops);
   CHECK(!seq[0] && !d.acted);
+  CHECK(d.missed); /* round 71: a draw the chosen earlier point did not run before: the game's own pose is drawn, counted */
   /* reset drops a stale pending write without calling anything (the tick's release has already put the rig back) */
   frame(&w, 9, false);
   clear();
@@ -147,6 +151,88 @@ static void test_default_choice(void) {
   CHECK(tfp_write_point_want(true, true, false, true).slots == 7u);
 }
 
+/* Round 71: which draws show this mod's writes. A draw is missed when an earlier point is chosen and it did not run in this
+ * frame (the game did not call it, or the hook refused it there: not the game thread, inside another call, the slot not
+ * ours): that frame shows the game's own pose. A draw after the point ran, or at the draw point itself, is not missed;
+ * nor is a draw at an earlier point whose drive chose not to write (the drive ran: its own counts say why). */
+static void test_missed(void) {
+  TfpWritePoint w;
+  TfpWritePointDraw d;
+  tfp_write_point_reset(&w, TFP_WRITE_POINT_PREPARE);
+  clear();
+  tfp_write_point_early(&w, TFP_WRITE_POINT_PREPARE, 9, &ops);
+  d = tfp_write_point_draw_begin(&w, 9, &ops);
+  tfp_write_point_draw_end(&w, &d, &ops);
+  CHECK(!d.missed && d.acted);
+  clear(), answer = false; /* the drive ran and wrote nothing */
+  tfp_write_point_early(&w, TFP_WRITE_POINT_PREPARE, 9, &ops);
+  d = tfp_write_point_draw_begin(&w, 9, &ops);
+  CHECK(!d.missed);
+  tfp_write_point_draw_end(&w, &d, &ops);
+  clear(); /* the preparation's call did not come (or was refused) before this draw */
+  tfp_write_point_early(&w, TFP_WRITE_POINT_SCENE, 9, &ops);
+  d = tfp_write_point_draw_begin(&w, 9, &ops);
+  tfp_write_point_draw_end(&w, &d, &ops);
+  CHECK(d.missed && !d.acted && !seq[0]);
+  /* the next frame is whole again */
+  frame(&w, 9, true);
+  CHECK(!strcmp(seq, "R|DA"));
+  tfp_write_point_reset(&w, TFP_WRITE_POINT_DRAW);
+  clear();
+  d = tfp_write_point_draw_begin(&w, 9, &ops);
+  tfp_write_point_draw_end(&w, &d, &ops);
+  CHECK(!d.missed && d.acted);
+}
+
+/* Round 71: the drive may keep what it wrote past the draw (keep answers true: the reach's left arm, which the game's own
+ * update does not read): the put-back then comes before the next write, at the next earlier point or the next draw, or
+ * from tfp_write_point_release, never left behind. keep answering false is the rule as before. */
+static void test_keep(void) {
+  TfpWritePoint w;
+  TfpWritePointDraw d;
+  tfp_write_point_reset(&w, TFP_WRITE_POINT_PREPARE);
+  clear(), keeping = true;
+  tfp_write_point_early(&w, TFP_WRITE_POINT_PREPARE, 9, &keep_ops);
+  d = tfp_write_point_draw_begin(&w, 9, &keep_ops);
+  strcat(seq, "|");
+  tfp_write_point_draw_end(&w, &d, &keep_ops);
+  CHECK(!strcmp(seq, "R|D") && owned && w.after); /* still written after the draw: pending */
+  tfp_write_point_early(&w, TFP_WRITE_POINT_PREPARE, 9, &keep_ops);
+  CHECK(!strcmp(seq, "R|DAR") && owned); /* put back first, then written again */
+  d = tfp_write_point_draw_begin(&w, 9, &keep_ops);
+  strcat(seq, "|");
+  tfp_write_point_draw_end(&w, &d, &keep_ops);
+  CHECK(!strcmp(seq, "R|DAR|D") && owned);
+  /* the next draw without the point's write before it puts back (and is missed) */
+  d = tfp_write_point_draw_begin(&w, 9, &keep_ops);
+  CHECK(!strcmp(seq, "R|DAR|DA") && !owned && d.missed && !d.acted);
+  tfp_write_point_draw_end(&w, &d, &keep_ops);
+  /* the hook coming out puts a kept write back */
+  clear();
+  tfp_write_point_early(&w, TFP_WRITE_POINT_PREPARE, 9, &keep_ops);
+  d = tfp_write_point_draw_begin(&w, 9, &keep_ops);
+  tfp_write_point_draw_end(&w, &d, &keep_ops);
+  CHECK(owned && tfp_write_point_release(&w, &keep_ops) && !owned && !strcmp(seq, "RDA"));
+  /* keep false: put back after the draw, as before */
+  clear(), keeping = false;
+  tfp_write_point_early(&w, TFP_WRITE_POINT_PREPARE, 9, &keep_ops);
+  d = tfp_write_point_draw_begin(&w, 9, &keep_ops);
+  tfp_write_point_draw_end(&w, &d, &keep_ops);
+  CHECK(!strcmp(seq, "RDA") && !owned && !w.after);
+  /* nothing written (render false): nothing kept, whatever keep says */
+  clear(), keeping = true, answer = false;
+  tfp_write_point_early(&w, TFP_WRITE_POINT_PREPARE, 9, &keep_ops);
+  d = tfp_write_point_draw_begin(&w, 9, &keep_ops);
+  tfp_write_point_draw_end(&w, &d, &keep_ops);
+  CHECK(!strcmp(seq, "RD") && !w.after);
+  /* the draw point itself never keeps (Animated arms on: the drive's socket must be the game's at every update) */
+  tfp_write_point_reset(&w, TFP_WRITE_POINT_DRAW);
+  clear(), keeping = true;
+  d = tfp_write_point_draw_begin(&w, 9, &keep_ops);
+  tfp_write_point_draw_end(&w, &d, &keep_ops);
+  CHECK(!strcmp(seq, "RDA") && !owned && !w.after);
+}
+
 int main(void) {
   test_draw_point();
   test_prepare_point();
@@ -154,6 +240,8 @@ int main(void) {
   test_switch();
   test_point_without_write();
   test_default_choice();
+  test_missed();
+  test_keep();
   printf("write point: %u checks passed\n", checks);
   return 0;
 }
