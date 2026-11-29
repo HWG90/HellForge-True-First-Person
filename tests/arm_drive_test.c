@@ -3822,6 +3822,15 @@ static void test_visible_hand_alone(void) {
     CHECK(strstr(more, "drawn 0.000 m (0.000 to 0.000), 0.000 m from the rig's hand at most"));
     CHECK(strlen(line) < 690 && strlen(more) < 690);
     printf("  (%zu and %zu characters)\n", strlen(line), strlen(more));
+    /* round 69: written before the render preparation (arms_prepare.txt), the rig's matrices once the draw returned are what was
+     * drawn, and the reading says so; back at the draw, round 68's words again */
+    tfp_arm_drive_set_early_point(true);
+    line = tfp_arm_drive_visible_line(&v, 0);
+    CHECK(strstr(line, "reading: on the grip as drawn (written before the render preparation, the point the screen shows: round 69)") &&
+          strlen(line) < 690);
+    tfp_arm_drive_set_early_point(false);
+    line = tfp_arm_drive_visible_line(&v, 0);
+    CHECK(strstr(line, "(not what the screen shows: round 68)"));
     /* round 68: the frames line, every matrix in the gun root's frame: the node, the hold (the node's own frame without a
      * pose), the hand at the three points, the camera */
     const char *frames = tfp_arm_drive_visible_frames_line(&v);

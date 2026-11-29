@@ -123,6 +123,9 @@ static inline bool tfp_arm_drive_put_back(bool keep_file, bool restore_file) { (
 /* The test of the first game run: ignore the body and turn the rig's l_shoulder by 70 degrees about its
  * own Z, through the same writer and refresh. */
 void tfp_arm_drive_set_bend(bool on);
+/* Round 69: the drive's writes are made before the render preparation (src/write_point.h, arms_prepare.txt), where the screen
+ * shows them; only the probe's reading words change. */
+void tfp_arm_drive_set_early_point(bool on);
 
 /* The action hold (a probe; docs/design/ACTION-CAMERA.md "Action hold"). Off at the start and for good
  * unless this is called with true; off, nothing below differs from before. While on (the controller is

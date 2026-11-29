@@ -515,3 +515,131 @@ NULL goes back to the node's own frame. `tests/test_harness_visible_hand.py` rea
   which also means every earlier "the hand is on the grip" in the log was of matrices that were not drawn.
 - With such a write: the grip pose, tuned with `grip_try.txt` (the starting point for a vertical-grip hold: fingers
   forward round the handle's front, `TFP_GRIP_POSE_NODE`, the node's own frame, which is a sound hold on paper).
+
+## Round 69 (2026-11-29): the write point the screen shows: before the render preparation
+
+Branch `round69-arm-pose`, from main at 1b1fb6d with round 68 cherry-picked. Five harness sessions (the fourth crashed in
+the lever's loadout before the view was on, below). The version is not changed.
+
+### Where the frame's poses go to the renderer (game.dll and the exe of build 25480438, read offline)
+
+The game's own order in one frame (game.dll main update 0xab5000, then the native render 0xab7680, which the engine calls
+after the Lua `render` callback; `NATIVE`: the exe's engine tables, root `*(game+0x3326308)` = exe+0x27c8d80):
+
+| Where | What | Engine call |
+|---|---|---|
+| game+0xab61e3 | `World.update_animations` of the main world (`G+0x10e8`) | WorldAPI (root+0x08, exe+0x27cab40) slot +0x3f0, exe+0x333dc0 → exe+0x1b0670 |
+| game+0xab621a | a game job over the animated units (0xab41f0) | |
+| game+0xab6235 | `World.update_scene` of the main world | WorldAPI +0x420, exe+0x334120 → exe+0x1b0b10 |
+| game+0xab6250 | `World.update` of the second world (`G+0x1118`) | WorldAPI +0x3e0, exe+0x333bd0 (both of the above) |
+| game+0xab6f11 | the first-person rig's update 0x127a420 | |
+| game+0xab76e8 | the primary world's **render preparation** | application table (root+0x10, exe+0x27c9e60) slot +0x30, exe+0x318090 |
+| game+0xab7700 | the second world's render preparation | the same slot |
+| game+0xab7afc | the primary draw (where every write up to round 68 was made) | application table +0x28, exe+0x318150 |
+
+The Lua names come from the exe's registration of `World` (exe+0x3ecb67 `update_animations` → exe+0x3ecf60 → 0x1b0670,
+exe+0x3eccbb `update_scene` → exe+0x3ed660 → 0x1b0b10). exe+0x318090 calls the render interface (`*(exe+0x1a10208)+0x338`)
+at exe+0x108780 with the world: it looks the world up in the renderer's table and either hands a 0x58-byte command to the
+render thread's queue or runs the world's render update at once (exe+0x1e6220, 0x62ee70, 0x62e910, 0x62e6b0).
+
+### What the game showed (`~/.cache/tfp-arm69/`)
+
+A test build put the arm drive's write at any of four points, chosen live (`arm_points.txt` beside the DLL, then
+`arm_write_point.txt` beside `locked_view.json`: `draw`, `anim` after update_animations, `scene` before update_scene,
+`prepare` before the render preparation). The Liberator with the real Vertical Grip (`levers.py loadout ... --grip`),
+moved into view as in round 68 (its idle placement 34.1 cm right, 25 forward, 16.5 up, 35 degrees yaw in the user's
+`settings.json` for the session; the user's files put back byte for byte after each session).
+
+- **Session 1** (`arm_bend.txt`: l_shoulder, rig node 10, turned 70 degrees). At the draw: the left arm on screen, the
+  glove behind the vertical grip by the trigger guard (`s1-draw.png`, `s1-draw2.png` after switching back). At `anim`,
+  `scene` and `prepare`: the left arm is gone from the view (`s1-anim.png`, `s1-scene.png`, `s1-prepare.png`;
+  `cmp1.png`, `cmp1-zoom.png`). So the renderer does skin the first-person arms from the rig's own joints; it takes them
+  after update_scene and no later than the render preparation of the primary world, and a write at the draw comes after
+  that. Every arm write since feel.21 was therefore never on screen (below).
+- **Session 2** (Animated arms on, the user's own option). At the draw the game's arm; at `prepare` the mod's copy of
+  the body's arms and its reach: the left glove with its wrist display on the vertical grip, the upper arm filling the
+  left of the view because of the moved placement (`s2-draw.png`, `s2-prepare.png`, `cmp2.png`, `cmp2-hand.png`).
+- **Session 3** (the build below: `arms_prepare.txt` and `arms_off.txt`, Animated arms off). The left arm reached forward,
+  the hand on the vertical grip (`s3-reach.png`); the log every second `Grip: visible hand: Animated arms off (...
+  reach in force 30 of 30 frames, 30 all the way ...) ... reading: on the grip as drawn (written before the render
+  preparation, the point the screen shows: round 69)`.
+- **Session 4** crashed in `levers.py loadout` before the view was switched on (`helldivers2.exe+0x66d26c`, writing
+  0x500000000, under lua51.dll; no render hook was in: the log has no "render hook in"; `session4-crash.txt`).
+- **Session 5** (`arm_points.txt`, `arms_off.txt`, `visible_hand_on.txt`: the reach with Animated arms off, the point
+  switched live in one scene): draw, prepare, draw, prepare (`s5-draw.png`, `s5-prepare.png`, `s5-draw2.png`,
+  `s5-prepare2.png`; `cmp5.png`). At the draw the game's glove behind the grip, the grip itself in view; before the
+  preparation the left hand closed on the grip, the grip hidden in it, the straight thumb up the receiver's side. Fire
+  and reload: the reach lets go for the reload the game flags (`Grip: IK target: ... the game's action`) and the game's
+  reload shows (`s5-reload.png`), then the hand is on the grip again (`s5-after.png`, `cmp5-reload.png`). A turn from
+  `grip_try.txt` (fingers up the handle) changes the drawn hand (`s5-try-up.png`, `cmp5-turn.png`): the round 68 lever
+  now tunes what is seen.
+
+In the repository: `docs/design/specs/img/round69-write-point.jpg` (the bend and the reach, each written at the draw and
+before the preparation).
+
+### Earlier claims, checked
+
+- **feel.21's "with arm_bend.txt the left arm left the view and the pistol was held in one hand"**
+  (`2026-11-22-locked-view-design.md`) has no picture or log behind it. The capture of that evening
+  (`work/captures/feel21-arms-2026-11-22.jpg`) shows the same arm pose in sprint, reload and ammo check, that is the
+  game's own still pose, and a pistol in one hand at the hip is the game's own pose too. Rounds 68 and 69 measured the
+  same bend at the same call (the primary draw) and it is not drawn. The claim was a misreading; so is round 67's "rig
+  joint writes at the primary draw do reach the screen (feel.21's bend, the arms in sprint, reload and ammo check)".
+- What did reach the game from the draw was what the game reads back in its next update: the weapon socket written with
+  `arms_live_keep.txt` moved the camera (round 12), because the kind-6 evaluator seats the eye by it during the update.
+- The script-level bend of feel.20 (`tools/harness/arm_bend.lua`, at the Lua `render` callback, which runs before the
+  native render and so before the preparation) was not drawn either. Session 1 contradicts that only if the probe bent the
+  drawn rig: its `find()` takes the first unit with `weapon_aim`, `attach_hand_r` and `fp_cha_avatar` nodes, and it was
+  not checked that this was `s->viewmodel`. Not settled; it changes nothing here.
+- Lead (b), the game's own left-hand IK (chain 0C92A44D bound to the gun's IK_left), is not needed for the hand on screen
+  any more, and the moved IK_left alone still does not move the drawn hand (round 64's picture, and the draw shots of
+  session 5 with the IK target moved all the way).
+
+### What changed
+
+1. **`src/write_point.h`** (new, pure): the drive's write point. Only the chosen point runs the drive
+   (`tfp_write_point_early`); the primary draw then only forwards; once it has returned the probe reads and the game's
+   values go back (`tfp_write_point_draw_end`), as when the drive wrote at the draw. A write that no primary draw followed
+   goes back before the next write (or at the draw, or by `tfp_write_point_release`); a change of point between frames
+   drops a stale "acted"; the reset when the hook goes in drops anything pending. The point `draw` is every earlier
+   round's behaviour, bit for bit.
+2. **`src/render_slot.c`**: besides the draw's slot, the wanted extra slots go in and out with it, all or none, by the
+   same compare-and-swap rule, each with its contract (the call site's bytes at game+0xab61c8 / 0xab6220 / 0xab76d6, the
+   function's first bytes at exe+0x333dc0 / 0x334120 / 0x318090 as before any hook and now, the engine's root and table,
+   a writable slot holding the function or this mod's thunk). Each thunk acts only on its own call site's return
+   (game+0xab61e9, 0xab623b, 0xab76ea), on the game thread, with the hook armed and the draw's slot still owned; the
+   other calls (the second world's preparation at game+0xab7700, other code's update_scene) are only forwarded. Every
+   thunk counts as in flight, so a live unload still waits for all of them.
+3. **The test file `arms_prepare.txt`** beside the DLL (read once at the start, off by default): only the render
+   preparation's slot goes in with the draw's, the drive writes there, and with Animated arms off the left arm's reach
+   onto a fitted grip runs (as `visible_hand_on.txt` does; its let-go for a reload, a hold, a handgun, a hand the game has
+   elsewhere, its put-back after every draw, are the reach's own, unchanged). With Animated arms on the drive's whole
+   copy of the body's arms is drawn for the first time; it was never seen before this round and is not judged here.
+4. **The experiment lever `arm_points.txt`** (all three extra slots) with `arm_write_point.txt` (read once a second), kept
+   for the next rounds.
+5. **The probe's reading** with an early point: "on the grip as drawn (written before the render preparation, the point
+   the screen shows: round 69)" (`tfp_arm_drive_set_early_point`); at the draw round 68's words stay.
+6. **The log**: `Test: arms_prepare.txt: ...` at the start, and the hook-in line names the extra slot.
+
+### Tests
+
+`tests/write_point_test.c` (`tests/run-write-point.sh`, 19 checks, a recorder for the drive): the draw point as before
+(render, draw, after-draw, put-back; nothing to put back when nothing was written); the preparation point (written there
+once per frame, the draw only forwards, put back after it, six frames); only the chosen point writes; a write with no
+draw after it put back before the next (twice) and by the release; a switch of point with a write pending; a point out of
+range is the draw's; an earlier point chosen with nothing written leaves the draw alone; the reset drops a stale write.
+`tests/arm_drive_test.c`: the reading with the early point and back. The whole suite (93 scripts) and the 387 harness
+tests pass; `build.sh --feel` builds.
+
+### Only the game can show (next round)
+
+- **The hand's turn on the grip**, now that it is seen: `grip_try.txt` live with `arms_prepare.txt` (session 5 showed
+  the node's own frame closing the hand round the grip with the straight thumb up the receiver's side; a turn from the
+  file changes it at once). Then the default.
+- **The user's own placement**: every picture here has the gun moved into view; at the user's hip placement the hand and
+  the forearm's path past the camera are to be seen (the forearm came from the lower right through the view with the
+  moved gun).
+- **Animated arms on at the preparation**: the drive's copy (42 joints, the weapon socket, the alignment) has never been
+  on screen before; session 2 shows it running, with the upper arm in front of the camera at the moved placement. Its
+  look in motion is a round of its own before `arms_prepare.txt` can become the default.
+- Making the preparation point the default (the test file's switch the other way round), once the two above are judged.

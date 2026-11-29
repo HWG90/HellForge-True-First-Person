@@ -162,6 +162,7 @@ enum { GRIP_SPEED_MS = 80, GRIP_TRACK_MS = 250, GRIP_SETTLE_MS = 150, GRIP_SETTL
 static struct {
   TfpArmDriveHost host;
   bool has_host, on, restore_after, bend;
+  bool early_point; /* round 69: the drive writes before the render preparation (src/write_point.h), so "drawn" is what the screen shows */
   bool hold, ready; /* tfp_arm_drive_set_hold, tfp_arm_drive_set_hold_ready */
   float weight;
   uint32_t retake; /* TFP_ARM_RETAKE_*: why the binding's provisional alignment is to be taken once more (0: it is not): align() */
@@ -1703,7 +1704,9 @@ const char *tfp_arm_drive_visible_line(const TfpArmDriveVisible *v, unsigned par
   if (!drawn->n) reading = "the draw's return was not measured";
   else if (2 * v->reposed > drawn->n) reading = "the draw moves the hand after this mod's writes (an IK or pose inside it): writes at the hook cannot hold it";
   else if (gdrawn->n && v->glove_off_m > .01f) reading = "the glove's bone is not where the rig's hand is: the drawn glove follows another copy of the pose";
-  else if (drawn->most_m <= .02f && (!gdrawn->n || gdrawn->most_m <= .02f)) reading = "on the grip in the rig's matrices once the draw returned (not what the screen shows: round 68)";
+  else if (drawn->most_m <= .02f && (!gdrawn->n || gdrawn->most_m <= .02f))
+    reading = d.early_point ? "on the grip as drawn (written before the render preparation, the point the screen shows: round 69)"
+                            : "on the grip in the rig's matrices once the draw returned (not what the screen shows: round 68)";
   else if (written->n && written->most_m > .02f && !v->drive_frames && !v->reach_frames) reading = "off the grip, nothing of this mod moved the arm: the game's pose does not follow the moved IK_left";
   else if (2 * v->let_go > v->frames) reading = "off the grip: the game has the hand away from it (an action it does not flag), so the reach let go";
   else reading = "off the grip as drawn on some frames (easing, an action, or a reach not taken)";
@@ -1811,6 +1814,7 @@ void tfp_arm_drive_set(bool on, bool restore_after_draw, float weight) {
   d.weight = weight >= 0 && weight <= 1 ? weight : weight > 1 ? 1 : 0; /* a NaN: 0, the game's own pose */
 }
 void tfp_arm_drive_set_bend(bool on) { d.bend = on; }
+void tfp_arm_drive_set_early_point(bool on) { d.early_point = on; }
 void tfp_arm_drive_set_grip(bool on, bool one_handed) { d.grip.on = on, d.grip.one_handed = one_handed; }
 void tfp_arm_drive_set_game_ik(bool on) { d.gik.on = on; }
 void tfp_arm_drive_set_game_ik_alone(bool on) { d.gik.alone = on; }

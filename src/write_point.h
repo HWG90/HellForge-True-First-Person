@@ -1,0 +1,87 @@
+/* Round 69: where in the frame the arm drive writes the first-person rig (docs/design/specs/2026-11-29-foregrip-direct.md,
+ * "Round 69"). Pure; the engine half is src/render_slot.c, the drive is src/arm_drive.c.
+ *
+ * Round 68 proved in the game that nothing written into the rig at the primary draw (application table +0x28) reaches the
+ * screen, although the rig's matrices read back as written: the renderer has taken the frame's poses before that call.
+ * Round 69 showed a 70-degree l_shoulder bend and the left hand's reach on the screen when the same writes are made before
+ * the primary world's render preparation (application table +0x30, exe+0x318090, called at game+0xab76e8 just before the
+ * draw), and also before update_scene and after update_animations (WorldAPI +0x420 / +0x3f0 in the game's update).
+ *
+ * The rule kept here, for every point:
+ *   - only the chosen point runs the drive (tfp_arm_drive_render);
+ *   - the primary draw then only forwards, and once it has returned the probe reads (after_draw) and the game's values go
+ *     back (after_render), exactly as when the drive wrote at the draw;
+ *   - a write that no primary draw followed is put back before the next write, or by tfp_write_point_release when the hook
+ *     comes out, so the rig never keeps this mod's values into a frame the game evaluates. */
+#ifndef TFP_WRITE_POINT_H
+#define TFP_WRITE_POINT_H
+#include <stdbool.h>
+#include <stdint.h>
+
+enum { TFP_WRITE_POINT_DRAW = 0, TFP_WRITE_POINT_ANIM, TFP_WRITE_POINT_SCENE, TFP_WRITE_POINT_PREPARE, TFP_WRITE_POINTS };
+
+/* The drive, as the hook calls it. render: true when values were written that must go back (after_render). */
+typedef struct TfpWritePointOps {
+  bool (*render)(void *user, uint64_t world);
+  void (*after_draw)(void *user);
+  void (*after_render)(void *user);
+  void *user;
+} TfpWritePointOps;
+
+typedef struct TfpWritePoint {
+  unsigned point;  /* TFP_WRITE_POINT_* */
+  bool acted;      /* the chosen earlier point ran the drive this frame, and no primary draw has returned since */
+  bool after;      /* values written that must go back */
+} TfpWritePoint;
+
+typedef struct TfpWritePointDraw { bool acted, after; } TfpWritePointDraw; /* what the draw's end must do */
+
+static inline const char *tfp_write_point_name(unsigned point) {
+  return point == TFP_WRITE_POINT_ANIM ? "after update_animations" : point == TFP_WRITE_POINT_SCENE ? "before update_scene"
+       : point == TFP_WRITE_POINT_PREPARE ? "before the render preparation" : "at the primary draw";
+}
+/* Between frames (the tick). A write left pending by the old point is not this frame's: it goes back at the next draw or write. */
+static inline void tfp_write_point_set(TfpWritePoint *w, unsigned point) {
+  const unsigned p = point < TFP_WRITE_POINTS ? point : TFP_WRITE_POINT_DRAW;
+  if (p != w->point) w->acted = false;
+  w->point = p;
+}
+/* When the hook goes in: nothing pending (whatever an earlier hook wrote was put back by the drive's release). */
+static inline void tfp_write_point_reset(TfpWritePoint *w, unsigned point) {
+  w->acted = w->after = false;
+  w->point = point < TFP_WRITE_POINTS ? point : TFP_WRITE_POINT_DRAW;
+}
+/* The game's call of an earlier point `at` (game thread, its own call site): the drive runs if `at` is the chosen point. */
+static inline void tfp_write_point_early(TfpWritePoint *w, unsigned at, uint64_t world, const TfpWritePointOps *ops) {
+  if (at == TFP_WRITE_POINT_DRAW || at != w->point) return;
+  if (w->after) ops->after_render(ops->user); /* the last write met no draw */
+  w->after = ops->render(ops->user, world);
+  w->acted = true;
+}
+/* The primary draw, before it is forwarded. */
+static inline TfpWritePointDraw tfp_write_point_draw_begin(TfpWritePoint *w, uint64_t world, const TfpWritePointOps *ops) {
+  TfpWritePointDraw d = {false, false};
+  if (w->acted) { /* written at an earlier point of this frame: only forwarded here */
+    d.acted = true, d.after = w->after;
+    w->acted = w->after = false;
+    return d;
+  }
+  if (w->after) ops->after_render(ops->user), w->after = false; /* a pending write from another point */
+  if (w->point != TFP_WRITE_POINT_DRAW) return d;
+  d.acted = true;
+  d.after = ops->render(ops->user, world);
+  return d;
+}
+/* Once the primary draw has returned (also when it raised). */
+static inline void tfp_write_point_draw_end(const TfpWritePointDraw *d, const TfpWritePointOps *ops) {
+  if (d->acted) ops->after_draw(ops->user);
+  if (d->after) ops->after_render(ops->user);
+}
+/* The hook is coming out (game thread): a pending write goes back now. true: something was put back. */
+static inline bool tfp_write_point_release(TfpWritePoint *w, const TfpWritePointOps *ops) {
+  const bool pending = w->after;
+  if (pending) ops->after_render(ops->user);
+  w->acted = w->after = false;
+  return pending;
+}
+#endif

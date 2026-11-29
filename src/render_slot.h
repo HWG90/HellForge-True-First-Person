@@ -29,4 +29,10 @@ bool tfp_render_slot_idle(void);
 void tfp_render_slot_cost(uint64_t *frames, double *mean_us, double *max_us);
 /* calls: every call through the slot; first_thread / first_return: of the first primary draw seen. */
 const TfpWinHook *tfp_render_slot_hook(void);
+/* Round 69 (src/write_point.h): where the arm drive writes. Each earlier point is the game's own call of an engine table
+ * slot in the same frame (render_slot.c); the wanted slots (a mask of 1 << (TFP_WRITE_POINT_* - 1)) go in and out with
+ * the draw's, all or none. Call tfp_render_slot_want_points before the hook goes in. */
+void tfp_render_slot_want_points(unsigned mask);
+void tfp_render_slot_set_point(unsigned point);
+unsigned tfp_render_slot_point(void);
 #endif

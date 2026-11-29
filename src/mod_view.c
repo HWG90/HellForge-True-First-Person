@@ -35,6 +35,7 @@ void tfp_wire_engine_allow_arms(bool allowed); /* wire_engine.c: beyond-retail s
 #include "wire_panel.h"
 #include "mod_editor.h"
 #include "render_slot.h"
+#include "write_point.h"
 #include "grip_pose.h"
 #include "arm_drive.h"
 #include "wire_options.h"
@@ -160,6 +161,14 @@ static bool panel_wanted;
  * shoulder instead of following the body; rest_trace.txt makes the "Rest:" line (the resting weapon pose, once a
  * second) come every tick. */
 static bool arms_live, arms_keep, arms_restore, arms_bend, arms_rest_trace, grip_off;
+/* Round 69 test switches, files beside the DLL read once at the start (src/write_point.h):
+ *   arms_prepare.txt: the arm drive writes before the primary world's render preparation (application table +0x30), the
+ *     point the screen shows, instead of at the primary draw, where nothing written is drawn (round 68); it brings the
+ *     left arm's reach onto a fitted grip with Animated arms off as visible_hand_on.txt does;
+ *   arm_points.txt: three earlier points' slots go in (update_animations, update_scene, the render preparation), and
+ *     arm_write_point.txt beside locked_view.json (draw, anim, scene, prepare), read once a second, chooses one: the
+ *     experiment that found the point. */
+static bool arm_points, arms_prepare;
 /* Round 42b test switch game_ik_off.txt: the gun's own IK_left (the target of the game's left-hand IK) is never moved onto a
  * fitted grip (src/game_ik.h), to compare. */
 static bool game_ik_off;
@@ -827,6 +836,16 @@ static void option_smooth(void *user, bool on) {
 static void arms_start(void) {
   tfp_render_slot_setup(hf);
   tfp_arm_drive_set_bend(arms_bend);
+  tfp_render_slot_want_points(arm_points ? 7u : arms_prepare ? 1u << (TFP_WRITE_POINT_PREPARE - 1) : 0u);
+  if (arms_prepare && !arm_points) tfp_render_slot_set_point(TFP_WRITE_POINT_PREPARE), tfp_arm_drive_set_early_point(true);
+  if (arms_prepare && !arm_points)
+    say("Test: arms_prepare.txt: the arm drive writes the first-person rig before the primary world's render preparation (application table +0x30, "
+        "exe+0x318090, called at game+0xab76e8), the point the screen shows (round 69), not at the primary draw; the game's values go back once the draw "
+        "has returned, as before. With Animated arms off the left arm is reached onto a fitted grip there (as with visible_hand_on.txt)");
+  if (arm_points)
+    say("Test: arm_points.txt: three earlier write points go in with the render hook (update_animations WorldAPI +0x3f0, update_scene WorldAPI +0x420, "
+        "the render preparation application +0x30); arm_write_point.txt beside locked_view.json (draw, anim, scene or prepare), read once a second, "
+        "chooses where the arm drive writes; the game's values go back after the primary draw at every point");
   if (arms_bend) say("Test: arm_bend.txt: while the native first-person view is shown, the first-person rig's l_shoulder (node 10) is turned "
                      "70 degrees about its own Z at the primary draw; the body is ignored");
   else if (arms_live) say("Arms: on: the body's arm animation is written onto the first-person arm rig at the primary draw while the "
@@ -957,6 +976,30 @@ static void arms_tick(void) {
       if (seen.frames) say("Rest: %s", tfp_arm_drive_rest_line(&seen));
     }
 #ifdef TFP_FEEL
+    if (arm_points) { /* round 69 lever (feel build, a test): arm_write_point.txt beside locked_view.json, read once a second */
+      static uint64_t next_point;
+      static int told_point = -1;
+      if (now >= next_point) {
+        char path[MAX_PATH + 32], text[32] = "";
+        next_point = now + 1000;
+        if (user_file_path(path, sizeof path, TFP_SETTINGS_FILE, false)) {
+          char *slash = strrchr(path, '\\');
+          if (slash) {
+            strcpy(slash + 1, "arm_write_point.txt");
+            const size_t n = read_file(path, text, sizeof text - 1);
+            text[n] = 0;
+          }
+        }
+        const unsigned want = !strncmp(text, "anim", 4) ? TFP_WRITE_POINT_ANIM : !strncmp(text, "scene", 5) ? TFP_WRITE_POINT_SCENE
+                            : !strncmp(text, "prepare", 7) ? TFP_WRITE_POINT_PREPARE : TFP_WRITE_POINT_DRAW;
+        if ((int)want != told_point) {
+          tfp_render_slot_set_point(want);
+          tfp_arm_drive_set_early_point(want != TFP_WRITE_POINT_DRAW);
+          say("Test: arm_write_point.txt: the arm drive writes %s", tfp_write_point_name(want));
+          told_point = (int)want;
+        }
+      }
+    }
     { /* round 68 lever (feel build, a test): grip_try.txt in the user's folder (beside locked_view.json), read once a second:
        * 9 to 14 numbers, the hand's pose on a fitted grip (src/grip_pose.h: X along R F U, Z along R F U, the wrist from the
        * node along R F U) then the curls (pinky ring middle index) and the thumb turn (the rest TFP_GRIP_POSE_NODE's). "node",
@@ -1034,7 +1077,9 @@ static void arms_tick(void) {
     if (!tfp_render_slot_installed() && now >= next_try) {
       next_try = now + 500;
       const char *why = tfp_render_slot_install();
-      if (!why) say("Arms: render hook in (application table +0x28, was the world renderer exe+0x318150)");
+      if (!why) say("Arms: render hook in (application table +0x28, was the world renderer exe+0x318150)%s",
+                    arm_points ? "; with it update_animations (WorldAPI +0x3f0), update_scene (+0x420) and the render preparation (application +0x30): arm_points.txt"
+                    : arms_prepare ? "; with it the render preparation (application table +0x30, was exe+0x318090), where the drive writes: arms_prepare.txt" : "");
       else if (strcmp(why, arms_refusal)) { /* one line per reason, not one per try */
         snprintf(arms_refusal, sizeof arms_refusal, "%s", why);
         say("Refused: arms: the render hook was not put in: %s", why);
@@ -1274,14 +1319,16 @@ static void start(void) {
         }
 #ifdef TFP_FEEL
         static const char *const arm_files[] = {"arms_live_keep.txt", "arms_live_restore.txt", "arm_bend.txt", "rest_trace.txt", "grip_off.txt", "game_ik_off.txt",
-                                                "visible_hand_on.txt"};
-        bool *const arm_switches[] = {&arms_keep, &arms_restore, &arms_bend, &arms_rest_trace, &grip_off, &game_ik_off, &visible_hand_on};
-        for (int i = 0; i < 7; i++) {
+                                                "visible_hand_on.txt", "arm_points.txt", "arms_prepare.txt"};
+        bool *const arm_switches[] = {&arms_keep, &arms_restore, &arms_bend, &arms_rest_trace, &grip_off, &game_ik_off, &visible_hand_on, &arm_points,
+                                      &arms_prepare};
+        for (int i = 0; i < 9; i++) {
           strcpy(slash + 1, arm_files[i]);
           FILE *arm_file = fopen(parts_path, "r");
           if (arm_file) fclose(arm_file);
           *arm_switches[i] = arm_file != NULL;
         }
+        if (arms_prepare) visible_hand_on = true; /* round 69: the left arm's reach, at the point the screen shows */
         strcpy(slash + 1, "depth_off.txt");
         FILE *depth_file = fopen(parts_path, "r");
         if (depth_file) fclose(depth_file);

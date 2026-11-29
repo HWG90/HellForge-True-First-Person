@@ -38,6 +38,7 @@
 #include "arm_drive.h"
 #include "profile.h"
 #include "slot_platform.h"
+#include "write_point.h"
 
 #define B_GAME_PRIMARY_CALL   UINT32_C(0xab7ac7)  /* host:149 */
 #define B_HEX_PRIMARY_CALL    "488b053ae886024c8bc583bb78c40a0002" /* host:143 */
@@ -63,6 +64,56 @@ static char contract_text[200];
 static void render_thunk(void *world, void *camera, void *viewport, const float *optional4, void *opaque5, const void *opaque6, uint32_t opaque7,
                          uint32_t opaque8);
 static uint64_t thunk_address(void) { return (uint64_t)(uintptr_t)render_thunk; }
+
+/* ---- round 69: earlier write points (tfp_render_slot_set_point) ----
+ * Round 68 proved that nothing written into the first-person rig at the primary draw reaches the screen, while the
+ * rig's matrices read back as written. Three earlier points of the same frame, each the game's own call of an engine
+ * table slot (the same compare-and-swap rule as the draw's slot; build 25480438, game.dll's main update 0xab5000 and
+ * render 0xab7680):
+ *   - ANIM: the main world's World.update_animations, WorldAPI (root+0x08, exe+0x27cab40) slot +0x3f0 (exe+0x333dc0),
+ *     called at game+0xab61e3 (return 0xab61e9); this mod acts once it has returned.
+ *   - SCENE: the main world's World.update_scene, WorldAPI slot +0x420 (exe+0x334120), called at game+0xab6235 (return
+ *     0xab623b) after the game's post-animation job (game+0xab621a); this mod acts before it is forwarded.
+ *   - PREPARE: the primary world's render preparation, application table +0x30 (exe+0x318090), called at game+0xab76e8
+ *     (return 0xab76ea) just before the primary draw; this mod acts before it is forwarded.
+ * At such a point the arm drive runs as it does at the draw (tfp_arm_drive_render); the draw then only forwards, and the
+ * game's values go back once it has returned, as at the draw (src/write_point.h holds that rule and its test). ANIM acts
+ * once update_animations has returned, SCENE and PREPARE before their call is forwarded. In the game (round 69) a write at
+ * any of the three is drawn and a write at the draw is not; arms_prepare.txt uses PREPARE, the latest that shows. */
+typedef struct ExtraSlot {
+  const char *name;
+  uint32_t table_exe, slot_offset, function_exe, call_game, return_game;
+  const char *function_hex, *call_hex;
+  uint64_t slot, original;
+} ExtraSlot;
+static uint64_t extra_thunk_address(int which);
+static ExtraSlot extras[] = {
+    [TFP_WRITE_POINT_ANIM - 1] = {"update_animations (WorldAPI +0x3f0)", UINT32_C(0x27cab40), 0x3f0, UINT32_C(0x333dc0), UINT32_C(0xab61c8),
+                                   UINT32_C(0xab61e9), "e9abc8e7ff", "488b05390187024533c9498b8ee81000004533c00f28cf488b5008ff92f0030000", 0, 0},
+    [TFP_WRITE_POINT_SCENE - 1] = {"update_scene (WorldAPI +0x420)", UINT32_C(0x27cab40), 0x420, UINT32_C(0x334120), UINT32_C(0xab6220),
+                                    UINT32_C(0xab623b), "488b0501c16d01f30f10905c050000e9dcc9e7ff",
+                                    "488b05e10087020f28cf498b8ee8100000488b5008ff9220040000", 0, 0},
+    [TFP_WRITE_POINT_PREPARE - 1] = {"render preparation (application +0x30)", UINT32_C(0x27c9e60), 0x30, UINT32_C(0x318090), UINT32_C(0xab76d6),
+                                      UINT32_C(0xab76ea), "48895c2408574883ec30488bf9488b0d64816f01", "488b052bec8602498bca488b5010488b4230ffd0", 0, 0},
+};
+enum { EXTRAS = sizeof extras / sizeof extras[0] };
+static volatile LONG point;          /* TFP_WRITE_POINT_*: where the drive writes (any thread sets it; the game thread reads it) */
+static unsigned extras_wanted;       /* set at start-up: a mask of 1 << (TFP_WRITE_POINT_* - 1), the extra slots that go in with the draw's */
+static TfpWritePoint wp;             /* game thread: src/write_point.h */
+static bool ops_render(void *user, uint64_t world) {
+  (void)user;
+  LARGE_INTEGER t0, t1;
+  QueryPerformanceCounter(&t0);
+  const bool after = tfp_arm_drive_render(world, true);
+  QueryPerformanceCounter(&t1);
+  const LONG64 spent = t1.QuadPart - t0.QuadPart; /* what the arm drive costs this frame, for the Arms line */
+  cost_total += spent, cost_count++;
+  if (spent > cost_max) cost_max = spent;
+  return after;
+}
+static void ops_after_draw(void *user) { (void)user; tfp_arm_drive_after_draw(); }
+static void ops_after_render(void *user) { (void)user; tfp_arm_drive_after_render(); }
+static const TfpWritePointOps drive_ops = {ops_render, ops_after_draw, ops_after_render, NULL};
 
 /* ---- the contract ---- */
 static bool image_is(uint64_t base, uint32_t stamp, uint32_t size) {
@@ -112,6 +163,59 @@ static const char *contract(Contract *out) {
   *out = (Contract){slot, exe + B_EXE_RENDER, current};
   return NULL;
 }
+static char extra_text[200];
+/* The extra slot's table, slot and function as pinned; *current what the slot holds. NULL: it may go in. */
+static const char *extra_contract(int i, uint64_t *slot, uint64_t *current) {
+  const uint64_t game = tfp_win_game(), exe = tfp_win_exe();
+  ExtraSlot *x = &extras[i];
+  uint64_t root = 0, table = 0;
+  int state;
+  if ((state = code_state(game + x->call_game, x->call_hex)) != 1)
+    return snprintf(extra_text, sizeof extra_text, "the call of %s at game+%#x %s", x->name, (unsigned)x->call_game, state ? "is hooked by another mod" : "differs"), extra_text;
+  if ((state = code_state(exe + x->function_exe, x->function_hex)) != 1)
+    return snprintf(extra_text, sizeof extra_text, "%s's entry exe+%#x %s", x->name, (unsigned)x->function_exe, state ? "is hooked by another mod" : "differs"), extra_text;
+  if (!tfp_win_read(game + FP_API_ROOT, &root, 8) || root != exe + B_EXE_ROOT) return "the engine's root differs";
+  if (!tfp_win_read(root + (x->table_exe == B_EXE_APPLICATION ? L_ROOT_APPLICATION : 0x08), &table, 8) || table != exe + x->table_exe)
+    return snprintf(extra_text, sizeof extra_text, "the table of %s differs", x->name), extra_text;
+  *slot = table + x->slot_offset;
+  if ((*slot & 7) || !tfp_win_writable_slot(*slot, exe) || !tfp_win_read(*slot, current, 8))
+    return snprintf(extra_text, sizeof extra_text, "the slot of %s is not accessible", x->name), extra_text;
+  if (*current != exe + x->function_exe && *current != extra_thunk_address(i))
+    return snprintf(extra_text, sizeof extra_text, "the slot of %s holds %#llx: another mod owns it", x->name, (unsigned long long)*current), extra_text;
+  return NULL;
+}
+void tfp_render_slot_want_points(unsigned mask) { extras_wanted = mask & ((1u << EXTRAS) - 1); }
+void tfp_render_slot_set_point(unsigned p) { InterlockedExchange(&point, p < TFP_WRITE_POINTS ? (LONG)p : 0); }
+unsigned tfp_render_slot_point(void) { return (unsigned)InterlockedCompareExchange(&point, 0, 0); }
+/* Puts the wanted extra slots in (all or none). NULL: in. */
+static const char *extras_install(void) {
+  const uint64_t exe = tfp_win_exe();
+  for (int i = 0; i < EXTRAS; i++) {
+    if (!(extras_wanted & (1u << i))) continue;
+    uint64_t slot = 0, current = 0;
+    uintptr_t found = 0;
+    const char *why = extra_contract(i, &slot, &current);
+    if (why) return why;
+    if (current == extra_thunk_address(i)) { extras[i].slot = slot, extras[i].original = exe + extras[i].function_exe; continue; }
+    extras[i].original = current;
+    if (!fp_atomic_pointer((uintptr_t)slot, (uintptr_t)current, (uintptr_t)extra_thunk_address(i), &found) || found != current)
+      return snprintf(extra_text, sizeof extra_text, "the slot of %s changed hands while the hook was going in", extras[i].name), extra_text;
+    extras[i].slot = slot;
+  }
+  return NULL;
+}
+static unsigned extras_restore(void) {
+  unsigned restored = 0;
+  for (int i = 0; i < EXTRAS; i++) {
+    uintptr_t found = 0;
+    if (!extras[i].slot) continue;
+    if (fp_atomic_pointer((uintptr_t)extras[i].slot, (uintptr_t)extra_thunk_address(i), (uintptr_t)extras[i].original, &found) &&
+        found == extra_thunk_address(i))
+      restored++;
+    extras[i].slot = 0;
+  }
+  return restored;
+}
 const char *tfp_render_slot_contract(void) {
   Contract c;
   return contract(&c);
@@ -132,6 +236,9 @@ const char *tfp_render_slot_install(void) {
   if (why) return why;
   if (c.current == thunk_address()) { /* already in (this build put it there: nothing else knows the address) */
     hook.slot = c.slot, hook.original = c.original;
+    const char *extra = extras_install();
+    if (extra) return extra;
+    tfp_write_point_reset(&wp, tfp_render_slot_point());
     InterlockedExchange(&armed, 1);
     return NULL;
   }
@@ -141,6 +248,13 @@ const char *tfp_render_slot_install(void) {
     return "the render slot changed hands while the hook was going in";
   }
   hook.slot = c.slot;
+  const char *extra = extras_install();
+  if (extra) { /* all or none: the draw's slot comes out again */
+    extras_restore();
+    tfp_render_slot_restore();
+    return extra;
+  }
+  tfp_write_point_reset(&wp, tfp_render_slot_point());
   InterlockedExchange(&armed, 1);
   return NULL;
 }
@@ -148,8 +262,9 @@ unsigned tfp_render_slot_restore(void) {
   uintptr_t found = 0;
   unsigned restored = 0;
   InterlockedExchange(&armed, 0);
-  if (!hook.slot) return 0;
-  if (fp_atomic_pointer((uintptr_t)hook.slot, (uintptr_t)thunk_address(), (uintptr_t)hook.original, &found) && found == thunk_address()) restored = 1;
+  restored += extras_restore();
+  if (!hook.slot) return restored;
+  if (fp_atomic_pointer((uintptr_t)hook.slot, (uintptr_t)thunk_address(), (uintptr_t)hook.original, &found) && found == thunk_address()) restored++;
   hook.slot = 0; /* whatever is there now is not this mod's */
   return restored;
 }
@@ -173,7 +288,8 @@ static __declspec(noinline) void render_thunk(void *world, void *camera, void *v
                                               uint32_t opaque7, uint32_t opaque8) {
   const uint64_t from = (uint64_t)(uintptr_t)_ReturnAddress();
   const RenderWorld original = (RenderWorld)(uintptr_t)hook.original; /* set before the slot ever held this function */
-  bool acted = false, after = false;
+  bool acted = false;
+  TfpWritePointDraw drawn = {false, false};
   InterlockedIncrement(&inflight);
   InterlockedIncrement(&calls);
   if (from == tfp_win_game() + B_GAME_PRIMARY_RETURN && InterlockedCompareExchange(&armed, 0, 0)) {
@@ -183,25 +299,66 @@ static __declspec(noinline) void render_thunk(void *world, void *camera, void *v
     if (!hook.first_thread) hook.first_return = from, hook.first_thread = GetCurrentThreadId();
     if (!game_thread) tfp_arm_drive_render((uint64_t)(uintptr_t)world, false); /* counted as a refusal; nothing read or written */
     else if (!depth && slot_owned()) {
-      depth = 1, acted = true;
-      LARGE_INTEGER t0, t1;
-      QueryPerformanceCounter(&t0);
-      after = tfp_arm_drive_render((uint64_t)(uintptr_t)world, true);
-      QueryPerformanceCounter(&t1);
-      const LONG64 spent = t1.QuadPart - t0.QuadPart; /* what the arm drive costs this frame, for the Arms line */
-      cost_total += spent, cost_count++;
-      if (spent > cost_max) cost_max = spent;
+      depth = 1;
+      tfp_write_point_set(&wp, tfp_render_slot_point());
+      drawn = tfp_write_point_draw_begin(&wp, (uint64_t)(uintptr_t)world, &drive_ops);
+      acted = drawn.acted;
+      if (!acted) depth = 0;
     }
   }
   /* An exception of the engine's own passes through; the game's values still go back and the count still comes down. */
   __try {
     original(world, camera, viewport, optional4, opaque5, opaque6, opaque7, opaque8);
   } __finally {
-    if (acted) tfp_arm_drive_after_draw(); /* round 67: the probe's last point, the hand as the draw left it (reads only) */
-    if (after) tfp_arm_drive_after_render();
+    /* round 67: the probe's last point, the hand as the draw left it (reads only); then the game's values go back */
+    tfp_write_point_draw_end(&drawn, &drive_ops);
     if (acted) depth = 0;
     InterlockedDecrement(&inflight);
   }
+}
+
+/* ---- round 69: the extra slots' functions ---- */
+static bool game_thread_now(void) {
+  const ULONGLONG now = GetTickCount64(), ticked = tick_ms;
+  return (LONG)GetCurrentThreadId() == InterlockedCompareExchange(&tick_thread, 0, 0) && ticked && now >= ticked && now - ticked <= TICK_MAX_AGE_MS;
+}
+/* The drive at an earlier point of the frame (game thread, its own call site; src/write_point.h runs it at the chosen point). */
+static void write_point(int i, uint64_t world) {
+  if (!InterlockedCompareExchange(&armed, 0, 0) || depth || !game_thread_now() || !slot_owned()) return;
+  depth = 1;
+  tfp_write_point_set(&wp, tfp_render_slot_point());
+  tfp_write_point_early(&wp, (unsigned)i + 1, world, &drive_ops);
+  depth = 0;
+}
+typedef void (*WorldDt)(void *, float, void *, void *);   /* update_animations (world, dt, r8, r9) */
+typedef void (*WorldDt2)(void *, float);                   /* update_scene (world, dt) */
+typedef void (*WorldOnly)(void *);                         /* render preparation (world) */
+static __declspec(noinline) void anim_thunk(void *world, float dt, void *r8, void *r9) {
+  const uint64_t from = (uint64_t)(uintptr_t)_ReturnAddress();
+  InterlockedIncrement(&inflight);
+  __try {
+    ((WorldDt)(uintptr_t)extras[0].original)(world, dt, r8, r9);
+    if (from == tfp_win_game() + extras[0].return_game) write_point(0, (uint64_t)(uintptr_t)world);
+  } __finally { InterlockedDecrement(&inflight); }
+}
+static __declspec(noinline) void scene_thunk(void *world, float dt) {
+  const uint64_t from = (uint64_t)(uintptr_t)_ReturnAddress();
+  InterlockedIncrement(&inflight);
+  __try {
+    if (from == tfp_win_game() + extras[1].return_game) write_point(1, (uint64_t)(uintptr_t)world);
+    ((WorldDt2)(uintptr_t)extras[1].original)(world, dt);
+  } __finally { InterlockedDecrement(&inflight); }
+}
+static __declspec(noinline) void prepare_thunk(void *world) {
+  const uint64_t from = (uint64_t)(uintptr_t)_ReturnAddress();
+  InterlockedIncrement(&inflight);
+  __try {
+    if (from == tfp_win_game() + extras[2].return_game) write_point(2, (uint64_t)(uintptr_t)world);
+    ((WorldOnly)(uintptr_t)extras[2].original)(world);
+  } __finally { InterlockedDecrement(&inflight); }
+}
+static uint64_t extra_thunk_address(int which) {
+  return which == 0 ? (uint64_t)(uintptr_t)anim_thunk : which == 1 ? (uint64_t)(uintptr_t)scene_thunk : (uint64_t)(uintptr_t)prepare_thunk;
 }
 
 /* The arm drive's own time inside the primary draw since the last call: frames measured, mean and largest in
