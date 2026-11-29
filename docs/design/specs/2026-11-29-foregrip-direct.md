@@ -643,3 +643,113 @@ tests pass; `build.sh --feel` builds.
   on screen before; session 2 shows it running, with the upper arm in front of the camera at the moved placement. Its
   look in motion is a round of its own before `arms_prepare.txt` can become the default.
 - Making the preparation point the default (the test file's switch the other way round), once the two above are judged.
+
+## Round 70 (2026-11-29): a natural hold, the arm from the left shoulder; the preparation point is the default
+
+Branch `round70-natural-grip`, from main at 898f3ae. Six harness sessions (AR-23 Liberator with the real Vertical Grip,
+`levers.py loadout ... --grip`; the user's TFP files put back byte for byte after each, every test file removed). The
+version is not changed.
+
+### Why the reach's arm crossed from the lower right
+
+A new log line once a second (`Grip: arm in the camera's (right, forward, up): ...`, below) put the rig's left arm in the
+camera's frame. Round 69's placement (the gun moved into view: 34.1 cm right, 25 forward, 16.5 up, 35 degrees yaw) is a
+move of the rig's presentation root, node 7, and everything that hangs from it moves too, the arms included:
+
+| | root 7 | l_shoulder (node 10) | the game's elbow (node 12) | written elbow (round 69's reach) |
+|---|---|---|---|---|
+| the user's hip placement | (0.115 0.030 -0.207) | (-0.050 -0.094 -0.258) | (-0.081 0.151 -0.433) | (-0.026 0.250 -0.374) |
+| round 69's moved placement | (0.341 0.029 0.041), turned 35 degrees | (0.278 -0.166 -0.010) | (0.110 0.016 -0.185) | (0.099 0.130 -0.124) |
+
+So the shoulder chosen was the cause: the rig's own shoulder sits 28 cm right of the eye and level with it at the moved
+placement (5 cm left of the eye and 26 cm under it at the user's own). The two-bone solve was right for that shoulder; its
+elbow came 10 cm right of the eye, 13 forward and 12 down, and the forearm from there to the grip runs through the lower
+right of the view. The hand's turn added to it: the grip node's own frame is a hand whose forearm runs straight back from
+the handle, level with it, which with the gun turned 35 degrees points at the camera. The fixed pole (down, a little left
+and back in node 7's frame, which the placement also turns) and the drive's alignment (not used with Animated arms off) were
+not the cause: at the hip both poles gave the same elbow within 3 mm (the arm is nearly straight there).
+
+### What changed
+
+1. **The shoulder fixed in the camera's frame** (`TfpOffhand.has_anchor`, `anchor`; `tfp_arm_drive_set_reach_shoulder`):
+   the reach with Animated arms off hangs the left arm from (-0.15 right, -0.02 forward, -0.32 up) of the eye
+   (`TFP_REACH_SHOULDER_EYE`; the body's own l_shoulder measured -0.13 to -0.18, -0.10 to +0.04, -0.31 to -0.39), whatever
+   the placement. The upper arm's position (rig node 10) is moved there with the reach's ease (SHOULDER_MPS) and back with
+   it, the reach is measured and solved from it, and the stretch's forward move is added as before.
+2. **The elbow down and out as the eye sees it** (`TfpOffhand.has_pole`, `pole`; `TFP_REACH_POLE_EYE`): round 23's pole
+   (-0.35, -0.15, -0.92) taken in the camera's frame instead of node 7's. `pose_pole` (the side of the game's own elbow) is
+   kept as a lever setting; tried in session 2, it bends the arm as the game's rig does, from the rig's shoulder, and does
+   not help.
+3. **A natural hold** (`src/grip_hold.h`, `tfp_grip_hold_natural`): the hand keeps the handle where the node's frame has it
+   in the palm and is turned about the handle's axis (up to 75 degrees) and then across the palm (up to 30) until the way the
+   forearm leaves the wrist points at the elbow the reach will make (`tfp_og_elbow_at`: the same stretch and pole as the full
+   reach, from the anchored shoulder to the node). Its change from the node's frame is the probe's hold and carries the
+   handle into the new hand's frame for the fingers. At the hip it is small (turn -3, tilt -8 degrees), with the gun moved
+   into view -43 and -30.
+4. **The straight thumb forward** (`TfpGripFingers.thumb_along`): the Straight thumb option lays the thumb along the gun's
+   forward beside the handle (square to it, with its 10-degree lean towards it) instead of up the handle to the receiver.
+   The default `thumb_along` is up the handle (the Animated arms on reach keeps that).
+5. **The default** (`src/write_point.h` `tfp_write_point_want`, tested first): with Animated arms off the left hand's reach
+   runs and writes before the render preparation; `arms_prepare.txt` is no longer needed (still read, changes nothing);
+   `arms_draw.txt` beside the DLL puts both back at the draw with no reach (round 69's default; `visible_hand_on.txt` still
+   asks for the reach there). The preparation's slot goes in with the draw's and the point follows the Animated arms option
+   live (the tick). Animated arms on stays at the draw (below).
+6. **The log**: `Grip: arm in the camera's (right, forward, up): root 7 axes ...; node 11 is joint 1's (parent node 10);
+   entry root 7(..) shoulder 10(..) node 11(..) elbow 12(..) hand 13(..); written ...; the body's l_shoulder (..); shoulder
+   ..., elbow ..., hold ... (turn T, tilt T deg), thumb ...` once a second with the frames line; the start lines say where
+   the reach writes.
+7. **The lever** (feel build, a test): `reach_try.txt` beside `locked_view.json`, read once a second: words `pole=hint|pose|eye`,
+   `hold=node|natural`, `thumb=up|forward`, `shoulder=rig|eye`, `anchor=X,Y,Z`; a word left out is the default.
+   `pole=hint hold=node thumb=up shoulder=rig` is round 69's reach.
+
+The drive's reach (Animated arms on) is untouched: it clears the anchor, the pole and the hold every frame.
+
+### What the game showed (`~/.cache/tfp-arm70/`)
+
+- **Session 1** (the user's hip placement, round 69's build of this branch: the game's-side pole and the hold, no anchor):
+  the hand is under the bottom edge at the hip; the arm line gave the table above. `s1-new.png`, `s1-new-down*.png`,
+  `s1-old-down*.png`, `s1-actions.png`.
+- **Session 2** (moved placement): the same build, new and round 69's style alike, the forearm from the lower right
+  (`s2-new.png`, `s2-old.png`); the arm line showed the shoulder 28 cm right of the eye.
+- **Session 3** (moved, the anchor with the game's elbow carried to it for the hold): the arm from the lower left, but the
+  hold's turn clamped at 75 degrees (the carried elbow was wrong) and the hand under the grip (`s3-b-bright.png`).
+- **Session 4** (moved, the build above with the eye pole and `tfp_og_elbow_at`): the forearm comes from the lower left
+  like the game's own arm, the elbow below and out of the view, the hand wrapped round the vertical grip, the back of the
+  hand to the gun's left, the fingers round its front (`s4-new.png`, `s4-new-hand.png`); fire then reload: the reach lets
+  go and the game's reload shows, then the hand is back; melee: the gun swings away, then back; a walk and a turn keep the
+  hold (`s4-actions.png`). Round 69's style in the same scene: `s4-old.png` (`cmp-moved.png`).
+- **Session 5** (the user's hip placement, the default build: only `arms_off.txt`; the log: `Arms: with Animated arms off
+  the left arm is reached onto a fitted grip before the primary world's render preparation ...`, the hook in with the
+  preparation's slot): the forearm comes into the bottom of the view from the left, the hand on the grip under the edge
+  (`s5-new.png`, `s5-new-down2.png`; round 69's style `s5-old-down.png`, its forearm straight up the middle). Reload, melee,
+  sprint and rest (`s5-actions.png`): let go for the reload and the melee, held again after.
+- **Session 6** (Animated arms on, the user's option; `arm_points.txt`, `arm_write_point.txt` draw then prepare, the hip
+  placement): before the preparation the drive's copy of the body's left arm is drawn with its upper arm and elbow filling
+  the lower left of the view and the forearm across to the grip, standing and walking (`s6-cmp.png`, `s6-cmp2.png`).
+  **Not usable**: Animated arms on keeps writing at the draw (where it is not shown, the game's own arms are), so turning the
+  option on changes nothing on screen, as before this round.
+
+In the repository: `docs/design/specs/img/round70-natural-grip.jpg` (top: the gun moved into view, round 69's reach and
+round 70's; bottom: the user's hip placement looking down, the same two) and `round70-animated-arms-prepare.jpg` (Animated
+arms on at the draw and before the preparation).
+
+### Tests
+
+`tests/offhand_grip_test.c`: `test_anchor_and_poles` (an anchored arm ends on its targets with the shoulder at the anchor
+plus the stretch's move, the reach measured from the anchor, the elbow on the pole's side and where `tfp_og_elbow_at` puts
+it; an anchor out of reach refused; `pose_pole` bends to the pose's side, the explicit pole goes before it),
+`test_natural_hold` (the handle's point in the palm kept, the limits kept, -X on the elbow as seen across the palm whenever
+the slant is free, nothing turned for an elbow straight behind, refusals), `test_thumb_forward_on_bind` (the straight thumb
+forward lies 10.0 degrees from the gun's forward, outside the handle, no higher up it than the body's own). `tests/write_point_test.c`
+`test_default_choice` (the default above, arms_draw.txt, visible_hand_on.txt, the lever). `tests/arm_drive_test.c`: the
+round 70 reach in the fake world (on the hold, the shoulder at its anchor towards the hand, the elbow below it, the arm line,
+put back every draw; off again is round 69's). The whole suite (93 scripts), the 387 harness tests and `build.sh --feel` pass.
+
+### Only the game can show (next round)
+
+- The user's own eyes on the hold in play (only harness pictures so far), other fitted grips (angled, flashlight) and guns
+  with a fore-end node, prone and crouch.
+- The anchor is one fixed point: a placement far from the user's (much higher or lower) may want it moved with
+  `reach_try.txt anchor=...` before a default per stance or per placement is chosen.
+- Animated arms on: its copy of the body's arms would need its own shoulder rule (the same placement move carries the body's
+  arms into the view) before it can be drawn.

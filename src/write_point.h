@@ -40,6 +40,23 @@ static inline const char *tfp_write_point_name(unsigned point) {
   return point == TFP_WRITE_POINT_ANIM ? "after update_animations" : point == TFP_WRITE_POINT_SCENE ? "before update_scene"
        : point == TFP_WRITE_POINT_PREPARE ? "before the render preparation" : "at the primary draw";
 }
+/* Round 70: what the hook is to do, from the switches. animated: the Animated arms option (live); arms_draw: the file
+ * arms_draw.txt beside the DLL (round 69's point, the draw, for Animated arms off too); visible_hand: the file
+ * visible_hand_on.txt; lever: arm_points.txt (round 69's experiment: every earlier slot in, arm_write_point.txt chooses).
+ *   - Animated arms off: the left hand's reach on a fitted grip runs (reach), written before the render preparation, the point
+ *     the screen shows (rounds 69 and 70). arms_draw.txt: at the draw, and the reach only with visible_hand_on.txt.
+ *   - Animated arms on: the drive's copy of the body's arms is written at the draw, where it is not shown, as before round 70
+ *     (round 70: at the preparation it was shown and was not usable: the spec). The preparation's slot stays in, so the option
+ *     can be switched off live.
+ * point: TFP_WRITE_POINTS when the lever's file chooses. slots: the earlier slots wanted (bit point - 1). */
+typedef struct TfpWritePointWant { unsigned point, slots; bool reach; } TfpWritePointWant;
+#define TFP_WRITE_POINT_ANIMATED TFP_WRITE_POINT_DRAW /* Animated arms on: round 70's verdict */
+static inline TfpWritePointWant tfp_write_point_want(bool animated, bool arms_draw, bool visible_hand, bool lever) {
+  TfpWritePointWant w = {TFP_WRITE_POINT_DRAW, 0, visible_hand || !arms_draw};
+  if (lever) w.point = TFP_WRITE_POINTS, w.slots = 7u;
+  else if (!arms_draw) w.point = animated ? TFP_WRITE_POINT_ANIMATED : TFP_WRITE_POINT_PREPARE, w.slots = 1u << (TFP_WRITE_POINT_PREPARE - 1);
+  return w;
+}
 /* Between frames (the tick). A write left pending by the old point is not this frame's: it goes back at the next draw or write. */
 static inline void tfp_write_point_set(TfpWritePoint *w, unsigned point) {
   const unsigned p = point < TFP_WRITE_POINTS ? point : TFP_WRITE_POINT_DRAW;

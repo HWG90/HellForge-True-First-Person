@@ -398,6 +398,7 @@ typedef struct TfpArmDriveVisPoint {
   float m, least_m, most_m;       /* the distance in the last of them, the least and the most */
 } TfpArmDriveVisPoint;
 enum { TFP_ARM_VIS_ENTRY = 0, TFP_ARM_VIS_WRITTEN, TFP_ARM_VIS_DRAWN, TFP_ARM_VIS_POINTS };
+enum { TFP_ARM_VIS_ARM_NODES = 5 };
 typedef struct TfpArmDriveVisible {
   uint32_t frames;                /* primary draws in the native view of the local player's rig (the camera on its eye) */
   uint32_t drive_frames;          /* of them with Animated arms on (the mod's arm copy) */
@@ -421,6 +422,14 @@ typedef struct TfpArmDriveVisible {
    * point and the camera; has_frame bit i: 0 node, 1 hold, 2..4 the hand at the points, 5 camera */
   uint32_t has_frame;
   float frame[6][12];
+  /* round 70: the rig's left arm in the camera's frame (right, forward, up) at the entry and as written (has_arm bits 0 and 1):
+   * nodes 7 (the root), 10 (shoulder), 11, 12 (elbow), 13 (hand); the root's axes at the entry; joint 1 of the map (node 11)
+   * and its parent; the reach's style in force (src/grip_hold.h), the hold's turn and tilt in degrees */
+  uint32_t has_arm, joint1, joint1_parent;
+  float arm[2][TFP_ARM_VIS_ARM_NODES][3], root_axes[3][3];
+  bool natural, thumb_forward, anchored, has_body_shoulder;
+  unsigned pole; /* TFP_REACH_POLE_* in force */
+  float hold_turn, hold_tilt, body_shoulder[3]; /* the body's l_shoulder in the camera's frame at the entry */
 } TfpArmDriveVisible;
 void tfp_arm_drive_visible_take(TfpArmDriveVisible *out);
 /* Round 67b: how many of the two lines the log says for a second's measure: 2 in a second with a fitted grip node; with none,
@@ -441,6 +450,25 @@ const char *tfp_arm_drive_visible_line(const TfpArmDriveVisible *v, unsigned par
 /* Round 68: "the fitted grip's node X(..) Y(..) Z(..) @(..); the hold ...; the hand at the entry / written / drawn ...; the
  * camera ...", each in the gun root's frame (X right, Y forward, Z up), the last frame of the second. NULL: none measured. */
 const char *tfp_arm_drive_visible_frames_line(const TfpArmDriveVisible *v);
+/* Round 70: "root 7 axes X(..) Y(..) Z(..); node 11 is joint 1's (parent node N); entry root 7(..) shoulder 10(..) node 11(..)
+ * elbow 12(..) hand 13(..); written ...; elbow ..., hold ... (turn T, tilt T deg), thumb ...", positions in the camera's frame
+ * (right, forward, up), the last frame of the second. NULL: none measured. */
+const char *tfp_arm_drive_visible_arm_line(const TfpArmDriveVisible *v);
+/* Round 70: the left arm's reach with Animated arms off: pose_pole bends the elbow to the side the game's own pose has it on
+ * (src/offhand_grip.h TfpOffhand.pose_pole), natural_hold turns the hand about the handle to the game's own elbow
+ * (src/grip_hold.h), thumb_forward lays the straight thumb along the gun's forward beside the handle instead of up it.
+ * All off: round 69's reach. Animated arms on (the drive's reach) keeps round 69's in every case. */
+enum { TFP_REACH_POLE_FIXED = 0, TFP_REACH_POLE_POSE, TFP_REACH_POLE_EYE };
+void tfp_arm_drive_set_reach_style(unsigned pole, bool natural_hold, bool thumb_forward);
+/* Round 70: the shoulder the reach with Animated arms off hangs the left arm from, in the camera's frame (metres right, forward,
+ * up; src/offhand_grip.h TfpOffhand.anchor); NULL: the rig's own shoulder (round 69), which the placement moves with the gun. */
+void tfp_arm_drive_set_reach_shoulder(const double *eye);
+#define TFP_REACH_SHOULDER_EYE {-.15, -.02, -.32}
+#define TFP_REACH_SHOULDER_ANCHORED true
+/* Round 70: the defaults (the feel build's reach_try.txt changes them live, a test) */
+#define TFP_REACH_POLE TFP_REACH_POLE_EYE
+#define TFP_REACH_NATURAL_HOLD true
+#define TFP_REACH_THUMB_FORWARD true
 /* After the primary draw has returned (src/render_slot.c, before tfp_arm_drive_after_render, on every draw the hook acted on):
  * the probe's third point. Reads only. */
 void tfp_arm_drive_after_draw(void);

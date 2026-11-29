@@ -81,6 +81,16 @@ typedef struct TfpOffhand {
   double body[3][3][3];   /* the drive's local rotations last frame */
   bool pinned;            /* set by the caller each frame: the body's own hand is on the target (the game pins it there);
                            * once held, the drawn hand's distance from the target is then not asked (round 36b) */
+  bool pose_pole;         /* set by the caller each frame (round 70): the elbow bends to the side the given pose has it on (the
+                           * game's own elbow, for the reach with Animated arms off), not to the fixed pole */
+  bool has_anchor;        /* set by the caller each frame (round 70): the arm hangs from `anchor` (node 7's frame), not from the
+                           * pose's own shoulder: the upper arm's position is moved there (eased with the reach, SHOULDER_MPS at
+                           * most), and the reach is measured and solved from it. The pose's own elbow side (pose_pole) is still
+                           * taken from the pose's own shoulder */
+  double anchor[3];
+  bool has_pole;          /* set by the caller each frame (round 70): the elbow bends towards `pole` (a direction in node 7's
+                           * frame; the caller's "down and a little out" seen from the eye), before pose_pole and the fixed pole */
+  double pole[3];
 } TfpOffhand;
 typedef struct TfpOffhandResult {
   unsigned reason;        /* TFP_OG_* */
@@ -244,6 +254,30 @@ static inline void tfp_og_swing(double ru[3][3], double rf[3][3], const double e
   tfp_og_arc(v, h2e, axis, &angle);
   tfp_og_turn_rows(rf, axis, angle);
 }
+/* Round 70: where the reach's elbow will be for a hand at P from a shoulder at S (the same stretch and shoulder rule as the
+ * full reach, the elbow bent towards `pole` across the reach; no last side): for the caller's choice of the hand's turn before
+ * the reach is solved (src/grip_hold.h). false: P on the shoulder. */
+static inline bool tfp_og_elbow_at(const double S[3], const double P[3], double a, double b, const double pole[3], double E[3]) {
+  double to[3], dir[3], side[3];
+  tfp_og_sub(P, S, to);
+  const double dist = tfp_og_len(to);
+  if (!(dist > 1e-6) || !(a > 1e-6) || !(b > 1e-6)) return false;
+  for (unsigned i = 0; i < 3; ++i) dir[i] = to[i] / dist;
+  const double most = (a + b) * TFP_OG_STRETCH, forward = fmin(fmax(dist - most, 0), (a + b) * TFP_OG_SHOULDER);
+  const double reach = fmax(fabs(a - b) + 1e-4, fmin(dist - forward, most));
+  const double h = tfp_og_dot(pole, dir);
+  for (unsigned i = 0; i < 3; ++i) side[i] = pole[i] - dir[i] * h;
+  double n = tfp_og_len(side);
+  if (n < 1e-6) {
+    double angle;
+    tfp_og_arc(dir, dir, side, &angle);
+    tfp_og_cross(dir, side, side);
+    n = tfp_og_len(side);
+  }
+  const double along = (a * a - b * b + reach * reach) / (2 * reach), up = sqrt(fmax(0, a * a - along * along));
+  for (unsigned i = 0; i < 3; ++i) E[i] = S[i] + dir[i] * (forward + along) + side[i] / n * up;
+  return true;
+}
 /* The full reach of the hand onto target T: the three local rotations; the shoulder forward along the line to T by
  * what the arm lacks at STRETCH, up to SHOULDER of its length. The bones point where the reach puts them; the twist
  * about each is the body's (the drive's pose swung onto the reach, as main solved it), reached from the last full
@@ -251,7 +285,8 @@ static inline void tfp_og_swing(double ru[3][3], double rf[3][3], const double e
  * the shoulder left a little twist behind on every loop and the elbow and wrist wound up while the hand stayed on the
  * grip (review of round 26: 37 -> 173 degrees in 1000 one-second 3 cm loops); taken whole from the body, a body arm
  * jittering by 10 degrees a frame twisted the drawn arm by 12 in a frame. */
-static inline void tfp_og_full(TfpOffhand *s, const TfpOgFrame L[3], const double S[3], double a, double b, const TfpOgFrame *T, double twist) {
+static inline void tfp_og_full(TfpOffhand *s, const TfpOgFrame L[3], const double S[3], const double S_pose[3], const double E[3], double a, double b,
+                               const TfpOgFrame *T, double twist) {
   double to[3], dir[3], hint[3] = {-.35, -.15, -.92}, side[3];
   tfp_og_sub(T->p, S, to);
   const double dist = tfp_og_len(to);
@@ -261,7 +296,20 @@ static inline void tfp_og_full(TfpOffhand *s, const TfpOgFrame L[3], const doubl
   const double reach = fmax(fabs(a - b) + 1e-4, fmin(dist - forward, most));
   double S2[3];
   for (unsigned i = 0; i < 3; ++i) S2[i] = S[i] + dir[i] * forward;
-  /* the pole, across the reach; the last side keeps it where the pole comes near the reach's line */
+  /* the pole, across the reach; the last side keeps it where the pole comes near the reach's line. Round 70: with pose_pole
+   * the pole is the pose's own elbow (from the shoulder), where it stands off the reach's line by a fifth of its length or
+   * more: the game's elbow hangs below and out from its shoulder, and an arm bent that way comes from the shoulder as the
+   * game's does. The fixed pole was set for the drive's copy of the body; on the game's own first-person pose with the gun
+   * moved into view it put the elbow across, under the gun (round 69's picture). */
+  if (s->has_pole && tfp_og_len(s->pole) > 1e-6) memcpy(hint, s->pole, sizeof hint);
+  else if (s->pose_pole) {
+    double es[3];
+    tfp_og_sub(E, S_pose, es);
+    const double en = tfp_og_len(es), on = tfp_og_dot(es, dir);
+    double off[3];
+    for (unsigned i = 0; i < 3; ++i) off[i] = es[i] - dir[i] * on;
+    if (en > 1e-4 && tfp_og_len(off) > .2 * en) memcpy(hint, es, sizeof hint);
+  }
   const double hn = tfp_og_len(hint);
   for (unsigned i = 0; i < 3; ++i) hint[i] /= hn;
   const double h = tfp_og_dot(hint, dir);
@@ -301,7 +349,7 @@ static inline void tfp_og_full(TfpOffhand *s, const TfpOgFrame L[3], const doubl
   memcpy(s->full[0], ru, sizeof ru);
   tfp_og_rmul_t(rf, ru, s->full[1]);
   tfp_og_rmul_t(T->r, rf, s->full[2]);
-  for (unsigned i = 0; i < 3; ++i) s->full_shift[i] = dir[i] * forward;
+  for (unsigned i = 0; i < 3; ++i) s->full_shift[i] = s->has_anchor ? S2[i] - S_pose[i] : dir[i] * forward; /* round 70: and to the anchor */
   s->has_full = true;
 }
 /* One frame. upper, fore, hand: the drive's locals of rig nodes 10, 12, 13 (of node 7, 10 and 12), changed in place
@@ -330,6 +378,8 @@ static inline TfpOffhandResult tfp_offhand_step(TfpOffhand *s, TfpGraftMatrix *u
   tfp_og_sub(E, S, es), tfp_og_sub(H, E, he);
   const double a = tfp_og_len(es), b = tfp_og_len(he);
   if (!(a > 1e-4) || !(b > 1e-4)) { out.reason = TFP_OG_NOT_RIGID; return out; }
+  double S0[3]; /* where the arm hangs from: the pose's shoulder, or the caller's anchor (round 70) */
+  memcpy(S0, s->has_anchor ? s->anchor : S, sizeof S0);
   /* how far the drive's own joints turned since the last frame (for the log: what the body did, not this) */
   double body = 0;
   for (unsigned j = 0; j < 3; ++j) {
@@ -343,13 +393,13 @@ static inline TfpOffhandResult tfp_offhand_step(TfpOffhand *s, TfpGraftMatrix *u
   if (usable) {
     T = tfp_og_frame(target);
     double ts[3], th[3];
-    tfp_og_sub(T.p, S, ts), tfp_og_sub(T.p, H, th);
+    tfp_og_sub(T.p, S0, ts), tfp_og_sub(T.p, H, th);
     out.reach_share = (float)(tfp_og_len(ts) / (a + b));
     if (!(s->reaching && s->pinned) && tfp_og_len(th) > (s->reaching ? TFP_OG_SHIFT_KEEP_M : TFP_OG_SHIFT_M)) usable = false, reason = TFP_OG_TOO_FAR;
     else if (tfp_og_len(ts) > (s->reaching ? TFP_OG_REACH_KEEP : TFP_OG_REACH) * (a + b)) usable = false, reason = TFP_OG_OUT_OF_REACH;
   } else if (wanted) reason = TFP_OG_NO_TARGET;
   const bool going = wanted && usable;
-  if (usable) tfp_og_full(s, L, S, a, b, &T, TFP_OG_TWIST_DPS * seconds * (TFP_OG_PI / 180));
+  if (usable) tfp_og_full(s, L, S0, S, E, a, b, &T, TFP_OG_TWIST_DPS * seconds * (TFP_OG_PI / 180));
   /* the full reach as corrections of the drive's rotations; how far the furthest joint is from the drive's */
   double full_c[3][3][3], most_c = 0;
   if (s->has_full)
