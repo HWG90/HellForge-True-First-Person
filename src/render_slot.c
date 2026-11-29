@@ -407,10 +407,13 @@ static __declspec(noinline) void prepare_thunk(void *world) {
 /* round 73: the main update's end (WorldAPI +0x30, world only); this mod acts once it has returned */
 static __declspec(noinline) void end_thunk(void *world) {
   const uint64_t from = (uint64_t)(uintptr_t)_ReturnAddress();
+  const bool main_end = from == tfp_win_game() + extras[3].return_game;
   InterlockedIncrement(&inflight);
   __try {
+    /* END_BEFORE: before it is forwarded (after the first-person rig's update 0x127a420 at game+0xab6f11) */
+    if (main_end && tfp_render_slot_point() == TFP_WRITE_POINT_END_BEFORE) write_point(TFP_WRITE_POINT_END_BEFORE - 1, (uint64_t)(uintptr_t)world);
     ((WorldOnly)(uintptr_t)extras[3].original)(world);
-    if (from == tfp_win_game() + extras[3].return_game) write_point(3, (uint64_t)(uintptr_t)world);
+    if (main_end) write_point(3, (uint64_t)(uintptr_t)world);
   } __finally { InterlockedDecrement(&inflight); }
 }
 static uint64_t extra_thunk_address(int which) {

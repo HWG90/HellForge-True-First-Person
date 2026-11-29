@@ -20,7 +20,10 @@
 
 /* Round 73: END, after the main update's last engine call (WorldAPI +0x30 on the main world, game+0xab7646): after the
  * first-person rig's update (0x127a420) and before the Lua render callback and the render preparation. A lever only. */
-enum { TFP_WRITE_POINT_DRAW = 0, TFP_WRITE_POINT_ANIM, TFP_WRITE_POINT_SCENE, TFP_WRITE_POINT_PREPARE, TFP_WRITE_POINT_END, TFP_WRITE_POINTS };
+/* END_BEFORE: the same call, this mod acting before it is forwarded (the slot is END's: TFP_WRITE_POINT_SLOTS). */
+enum { TFP_WRITE_POINT_DRAW = 0, TFP_WRITE_POINT_ANIM, TFP_WRITE_POINT_SCENE, TFP_WRITE_POINT_PREPARE, TFP_WRITE_POINT_END, TFP_WRITE_POINT_END_BEFORE,
+       TFP_WRITE_POINTS };
+enum { TFP_WRITE_POINT_SLOTS = 4 }; /* the earlier points' slots: ANIM, SCENE, PREPARE, END (END_BEFORE shares END's) */
 
 /* The drive, as the hook calls it. render: true when values were written that must go back (after_render). */
 typedef struct TfpWritePointOps {
@@ -45,7 +48,7 @@ typedef struct TfpWritePointDraw { bool acted, after, missed; } TfpWritePointDra
 
 static inline const char *tfp_write_point_name(unsigned point) {
   return point == TFP_WRITE_POINT_ANIM ? "after update_animations" : point == TFP_WRITE_POINT_SCENE ? "before update_scene"
-       : point == TFP_WRITE_POINT_PREPARE ? "before the render preparation" : point == TFP_WRITE_POINT_END ? "after the main update's end"
+       : point == TFP_WRITE_POINT_PREPARE ? "before the render preparation" : point == TFP_WRITE_POINT_END ? "after the main update's end" : point == TFP_WRITE_POINT_END_BEFORE ? "before the main update's end"
        : "at the primary draw";
 }
 /* Round 70: what the hook is to do, from the switches. animated: the Animated arms option (live); arms_draw: the file
@@ -63,7 +66,7 @@ typedef struct TfpWritePointWant { unsigned point, slots; bool reach; } TfpWrite
 #define TFP_WRITE_POINT_ANIMATED TFP_WRITE_POINT_DRAW /* Animated arms on: round 70's verdict */
 static inline TfpWritePointWant tfp_write_point_want(bool animated, bool arms_draw, bool visible_hand, bool lever) {
   TfpWritePointWant w = {TFP_WRITE_POINT_DRAW, 0, visible_hand};
-  if (lever) w.point = TFP_WRITE_POINTS, w.slots = (1u << (TFP_WRITE_POINTS - 1)) - 1, w.reach = visible_hand || !arms_draw;
+  if (lever) w.point = TFP_WRITE_POINTS, w.slots = (1u << TFP_WRITE_POINT_SLOTS) - 1, w.reach = visible_hand || !arms_draw;
   else if (visible_hand && !arms_draw) w.point = animated ? TFP_WRITE_POINT_ANIMATED : TFP_WRITE_POINT_PREPARE, w.slots = 1u << (TFP_WRITE_POINT_PREPARE - 1);
   return w;
 }

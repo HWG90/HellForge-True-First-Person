@@ -157,6 +157,17 @@ static void test_default_choice(void) {
   CHECK(lever.slots == 15u && lever.reach && lever.point == TFP_WRITE_POINTS);
   CHECK(tfp_write_point_want(true, true, false, true).slots == 15u && !tfp_write_point_want(true, true, false, true).reach);
   CHECK(!strcmp(tfp_write_point_name(TFP_WRITE_POINT_END), "after the main update's end"));
+  CHECK(!strcmp(tfp_write_point_name(TFP_WRITE_POINT_END_BEFORE), "before the main update's end"));
+  /* round 73: END_BEFORE runs the drive at its own call like any earlier point (render_slot.c gives it END's slot) */
+  TfpWritePoint w;
+  tfp_write_point_reset(&w, TFP_WRITE_POINT_END_BEFORE);
+  clear();
+  tfp_write_point_early(&w, TFP_WRITE_POINT_END, 9, &ops);
+  CHECK(!seq[0]);
+  tfp_write_point_early(&w, TFP_WRITE_POINT_END_BEFORE, 9, &ops);
+  TfpWritePointDraw d = tfp_write_point_draw_begin(&w, 9, &ops);
+  tfp_write_point_draw_end(&w, &d, &ops);
+  CHECK(d.acted && !d.missed && seq[0]);
 }
 
 /* Round 71: which draws show this mod's writes. A draw is missed when an earlier point is chosen and it did not run in this

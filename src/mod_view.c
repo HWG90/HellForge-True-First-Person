@@ -859,7 +859,7 @@ static void arms_start(void) {
   if (arm_points)
     say("Test: arm_points.txt: four earlier write points go in with the render hook (update_animations WorldAPI +0x3f0, update_scene WorldAPI +0x420, "
         "the main update's end WorldAPI +0x30, the render preparation application +0x30); arm_write_point.txt beside locked_view.json (draw, anim, scene, "
-        "end or prepare), read once a second, chooses where the arm drive writes; the game's values go back after the primary draw at every point");
+        "end_before, end or prepare), read once a second, chooses where the arm drive writes; the game's values go back after the primary draw at every point");
   if (arms_bend) say("Test: arm_bend.txt: while the native first-person view is shown, the first-person rig's l_shoulder (node 10) is turned "
                      "70 degrees about its own Z at the primary draw; the body is ignored");
   else if (arms_live) say("Arms: on: the body's arm animation is written onto the first-person arm rig at the primary draw while the "
@@ -1018,7 +1018,8 @@ static void arms_tick(void) {
           }
         }
         const unsigned want = !strncmp(text, "anim", 4) ? TFP_WRITE_POINT_ANIM : !strncmp(text, "scene", 5) ? TFP_WRITE_POINT_SCENE
-                            : !strncmp(text, "prepare", 7) ? TFP_WRITE_POINT_PREPARE : !strncmp(text, "end", 3) ? TFP_WRITE_POINT_END
+                            : !strncmp(text, "prepare", 7) ? TFP_WRITE_POINT_PREPARE : !strncmp(text, "end_before", 10) ? TFP_WRITE_POINT_END_BEFORE
+                            : !strncmp(text, "end", 3) ? TFP_WRITE_POINT_END
                             : TFP_WRITE_POINT_DRAW;
         if ((int)want != told_point) {
           tfp_render_slot_set_point(want);
