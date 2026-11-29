@@ -177,6 +177,8 @@ bool tfp_locked_view_cockpit_frame(TfpWire *w);
 double tfp_locked_view_cockpit_frame_opacity(TfpWire *w);
 /* Round 42b: "Foregrip thumb" (src/grip_fingers.h): true is Wrapped; false, also when nothing is stored, is Straight. */
 bool tfp_locked_view_foregrip_thumb_wrapped(TfpWire *w);
+/* Round 77: "Scopes: the game's zoom" (src/fov_lock.h tfp_fov_optic_magnifies): true, also when nothing is stored. */
+bool tfp_locked_view_optic_zoom(TfpWire *w);
 /* Round 60: the motion feel's strengths in percent (0 .. 200, default 100; src/motion_math.h TFP_MOTION_FEEL). */
 double tfp_locked_view_idle_sway_strength(TfpWire *w);
 double tfp_locked_view_weapon_cant_strength(TfpWire *w);

@@ -1757,6 +1757,7 @@ static void fov_lock_tick(void) { /* every tick: the field of view is locked whi
   /* "Aim field of view" (round 20): a chosen value holds in full aim with the lock off too, while the view is shown */
   const float aim = tfp_locked_view_aim_field(&wire);
   tfp_fov_set_lock_aim(shown ? (float)(tfp_locked_view_fov_degrees(&wire)*3.14159265358979/180) : 0, view || !(aim > 0) ? aim : TFP_FOV_AIM_ZOOM, (double)now);
+  tfp_fov_set_optic_zoom(tfp_locked_view_optic_zoom(&wire)); /* round 77: "Scopes: the game's zoom" (src/fov_lock.h) */
 }
 static void lock_note(void) { /* once a second while the view is on: frames by camera, frames missed, the largest kick */
   static uint64_t next, told_frames, told_foreign, told_missed;
@@ -1881,7 +1882,7 @@ static void ads_seat_tick(void) {
   TfpAimSample sample = {
     .full_ads = pose_on && ads.full_ads, .weapon = tfp_wire_settings_weapon_name(&wire),
     .game_fov = f.game_radians > 0 ? f.game_radians : NAN, .shown_fov = f.shown_radians > 0 ? f.shown_radians : NAN,
-    .aim_field = tfp_locked_view_aim_field(&wire), .sight = near_on && sight > 0 ? sight : NAN,
+    .aim_field = tfp_fov_optic_zoom_shown() ? TFP_FOV_AIM_OPTIC : tfp_locked_view_aim_field(&wire), /* round 77 */ .sight = near_on && sight > 0 ? sight : NAN,
     .wanted = (float)(tfp_locked_view_ads_sight_cm(&wire)/100), .pull = ads.pull, .closer = ads.closer, .ads_forward = ads.ads_forward,
     .near_clip = near_on ? applied : NAN, .depth = ads.depth, .editor = editor && tfp_editor_is_active(editor),
     .editor_action = editor ? tfp_editor_preview_action(editor) : NULL, .now_ms = (double)GetTickCount64(),

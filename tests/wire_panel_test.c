@@ -120,7 +120,10 @@ static int store_part(void) {
   /* the twenty-one options and their defaults (round 20: Aim field of view, its chosen degrees, the sight distance in aim;
    * round 38: See through the exosuit cockpit, on; round 45: Cockpit frame, on, and its opacity, 90; round 42b: Foregrip
    * thumb; round 42: Aim-in time, 180 ms; round 60: the motion feel's three strengths, 100 % each, shown on Bob and sway) */
-  CHECK(TFP_LOCKED_COUNT == 24);
+  CHECK(TFP_LOCKED_COUNT == 25);
+  /* round 77: Scopes: the game's zoom, on (a magnifying optic in full aim shows the game's zoom whatever Aim field of view says) */
+  CHECK(tfp_settings_locked_flag(&s, TFP_LOCKED_optic_zoom) && tfp_settings_locked_info(TFP_LOCKED_optic_zoom)->is_bool &&
+        tfp_settings_locked("optic_zoom") == TFP_LOCKED_optic_zoom);
   CHECK(tfp_settings_locked_number(&s, TFP_LOCKED_idle_sway_strength) == 100 && tfp_settings_locked_number(&s, TFP_LOCKED_weapon_cant_strength) == 100 &&
         tfp_settings_locked_number(&s, TFP_LOCKED_landing_dip_strength) == 100);
   CHECK(tfp_settings_locked_number(&s, TFP_LOCKED_ads_transition_ms) == 180 && !tfp_settings_locked_info(TFP_LOCKED_ads_transition_ms)->is_bool);
@@ -601,7 +604,7 @@ static int panel_part(void) {
   CHECK(drawn("tab:First person") && drawn("tab:Bob and sway") && drawn("tab:Locked view"));
   int count = 0, sliders = 0, checks_drawn = 0, keys = 0, described = 0, choices = 0;
   const TfpMenuControl *controls = tfp_wire_menu_controls(&count);
-  CHECK(count == 52);   /* round 38: See through the exosuit cockpit; round 45: Cockpit frame and its opacity; round 42b: Foregrip thumb; round 42: Aim-in time; round 60: Idle sway, Weapon cant, Landing dip */
+  CHECK(count == 53);   /* round 77: Scopes: the game's zoom; round 38: See through the exosuit cockpit; round 45: Cockpit frame and its opacity; round 42b: Foregrip thumb; round 42: Aim-in time; round 60: Idle sway, Weapon cant, Landing dip */
   for (int i = 0; i < count; i++) {
     const TfpMenuControl *c = &controls[i];
     char line[420];
@@ -633,7 +636,8 @@ static int panel_part(void) {
     }
     if (c->description) { snprintf(line, sizeof line, "tip:%s", c->description); CHECK(drawn_part(line)); described++; }
   }
-  CHECK(sliders == 21 && checks_drawn == 18 && keys == 2 && choices == 4 && described == 39); /* round 60: three sliders, each described */
+  CHECK(sliders == 21 && checks_drawn == 19 && keys == 2 && choices == 4 && described == 40); /* round 60: three sliders, each described; round 77: one toggle */
+  CHECK(drawn("check:Scopes: the game's zoom=on"));                 /* round 77: on by default, whatever Aim field of view says */
   CHECK(drawn("slider:Idle sway (%)=100[0..200]") && drawn("slider:Weapon cant (%)=100[0..200]") && drawn("slider:Landing dip (%)=100[0..200]"));
   CHECK(drawn("check:Cockpit frame=on") && drawn("slider:Cockpit frame opacity (%)=90[20..100]")); /* round 45: enabled with the see-through cockpit on */
   CHECK(drawn("text:First person through every action, one field of view, and how much your body's movement moves the view."));
@@ -880,6 +884,14 @@ static int panel_part(void) {
         drawn("slider:Cockpit frame opacity (%)=60[20..100] (disabled)"));
   ov.flip = "Cockpit frame"; draw_frame(); game_update();          /* greyed: a click does nothing */
   CHECK(tfp_locked_view_cockpit_frame(&wire) && ov.flip);
+  ov.flip = NULL;
+  /* ---- round 77: Scopes: the game's zoom, a toggle stored as optic_zoom: on unless switched off ---- */
+  draw_frame();
+  CHECK(drawn("check:Scopes: the game's zoom=on") && tfp_locked_view_optic_zoom(&wire));
+  ov.flip = "Scopes: the game's zoom"; draw_frame(); game_update(); draw_frame();
+  CHECK(!tfp_locked_view_optic_zoom(&wire) && strstr(saved_text, "\"optic_zoom\": false") && drawn("check:Scopes: the game's zoom=off"));
+  ov.flip = "Scopes: the game's zoom"; draw_frame(); game_update(); draw_frame();
+  CHECK(tfp_locked_view_optic_zoom(&wire) && strstr(saved_text, "\"optic_zoom\": true") && drawn("check:Scopes: the game's zoom=on"));
   ov.flip = NULL;
   /* ---- round 42b: Foregrip thumb, a choice of two over the stored Boolean: Straight unless picked Wrapped ---- */
   draw_frame();
