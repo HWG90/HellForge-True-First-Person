@@ -21,8 +21,11 @@
 /* Round 73: END, after the main update's last engine call (WorldAPI +0x30 on the main world, game+0xab7646): after the
  * first-person rig's update (0x127a420) and before the Lua render callback and the render preparation. A lever only. */
 /* END_BEFORE: the same call, this mod acting before it is forwarded (the slot is END's: TFP_WRITE_POINT_SLOTS). */
+/* Round 74: RIG, once the first-person rig's update 0x127a420 has returned to its call at game+0xab6f11 (return game+0xab6f16):
+ * a code hook on 0x127a420 (src/rig_hook.h), not an engine table slot; the earliest point after the game's last pose of the
+ * first-person arm in the main update. */
 enum { TFP_WRITE_POINT_DRAW = 0, TFP_WRITE_POINT_ANIM, TFP_WRITE_POINT_SCENE, TFP_WRITE_POINT_PREPARE, TFP_WRITE_POINT_END, TFP_WRITE_POINT_END_BEFORE,
-       TFP_WRITE_POINTS };
+       TFP_WRITE_POINT_RIG, TFP_WRITE_POINTS };
 enum { TFP_WRITE_POINT_SLOTS = 4 }; /* the earlier points' slots: ANIM, SCENE, PREPARE, END (END_BEFORE shares END's) */
 
 /* The drive, as the hook calls it. render: true when values were written that must go back (after_render). */
@@ -49,7 +52,7 @@ typedef struct TfpWritePointDraw { bool acted, after, missed; } TfpWritePointDra
 static inline const char *tfp_write_point_name(unsigned point) {
   return point == TFP_WRITE_POINT_ANIM ? "after update_animations" : point == TFP_WRITE_POINT_SCENE ? "before update_scene"
        : point == TFP_WRITE_POINT_PREPARE ? "before the render preparation" : point == TFP_WRITE_POINT_END ? "after the main update's end" : point == TFP_WRITE_POINT_END_BEFORE ? "before the main update's end"
-       : "at the primary draw";
+       : point == TFP_WRITE_POINT_RIG ? "after the first-person rig's update" : "at the primary draw";
 }
 /* Round 70: what the hook is to do, from the switches. animated: the Animated arms option (live); arms_draw: the file
  * arms_draw.txt beside the DLL (round 69's point, the draw, for Animated arms off too); visible_hand: the file
@@ -62,11 +65,13 @@ static inline const char *tfp_write_point_name(unsigned point) {
  *   - Animated arms on: the drive's copy of the body's arms is written at the draw, where it is not shown, as before round 70.
  *     With the reach asked for the preparation's slot stays in, so the option can be switched off live.
  * point: TFP_WRITE_POINTS when the lever's file chooses. slots: the earlier slots wanted (bit point - 1). */
-typedef struct TfpWritePointWant { unsigned point, slots; bool reach; } TfpWritePointWant;
+/* rig (round 74): the code hook after the first-person rig's update goes in with the render hook (src/rig_hook.h); skin: the
+ * code hook on the skin matrix copy (src/skin_patch.h) */
+typedef struct TfpWritePointWant { unsigned point, slots; bool reach, rig, skin; } TfpWritePointWant;
 #define TFP_WRITE_POINT_ANIMATED TFP_WRITE_POINT_DRAW /* Animated arms on: round 70's verdict */
 static inline TfpWritePointWant tfp_write_point_want(bool animated, bool arms_draw, bool visible_hand, bool lever) {
-  TfpWritePointWant w = {TFP_WRITE_POINT_DRAW, 0, visible_hand};
-  if (lever) w.point = TFP_WRITE_POINTS, w.slots = (1u << TFP_WRITE_POINT_SLOTS) - 1, w.reach = visible_hand || !arms_draw;
+  TfpWritePointWant w = {TFP_WRITE_POINT_DRAW, 0, visible_hand, false, false};
+  if (lever) w.point = TFP_WRITE_POINTS, w.slots = (1u << TFP_WRITE_POINT_SLOTS) - 1, w.reach = visible_hand || !arms_draw, w.rig = w.skin = true;
   else if (visible_hand && !arms_draw) w.point = animated ? TFP_WRITE_POINT_ANIMATED : TFP_WRITE_POINT_PREPARE, w.slots = 1u << (TFP_WRITE_POINT_PREPARE - 1);
   return w;
 }

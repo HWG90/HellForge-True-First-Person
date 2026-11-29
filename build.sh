@@ -51,7 +51,7 @@ if [ "${1:-}" = --feel ]; then
   engine wire_engine wire_win_engine head_visibility model_shadow_source arm_pieces grip_hand
   wire_effects wire_win_effects dof vignette aim_markers first_person_movement native_ads_option
   wire_menu mod_menu wire_panel mod_panel wire_editor placement_editor mod_editor
-  arm_drive render_slot wire_options warp_glow wire_warp start_trace sandbox_env wire_win_sandbox)
+  arm_drive render_slot copy_watch wire_options warp_glow wire_warp start_trace sandbox_env wire_win_sandbox)
  tfp_thunk_check
  TFP_FEEL_SOURCES=();for tfp_module in "${TFP_FEEL[@]}";do TFP_FEEL_SOURCES+=("$TFP_ROOT/src/$tfp_module.c");done
  "$TFP_ZIG" cc -std=c11 -fms-extensions -target x86_64-windows-gnu -shared -O2 -ffp-contract=off -Wall -Wextra -Werror -DTFP_FIELDS_REQUIRED=1 -DTFP_FEEL=1 \

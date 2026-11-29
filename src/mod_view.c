@@ -36,6 +36,7 @@ void tfp_wire_engine_allow_arms(bool allowed); /* wire_engine.c: beyond-retail s
 #include "mod_editor.h"
 #include "render_slot.h"
 #include "write_point.h"
+#include "copy_watch.h"
 #include "grip_pose.h"
 #include "arm_drive.h"
 #include "wire_options.h"
@@ -171,6 +172,7 @@ static bool arms_live, arms_keep, arms_restore, arms_bend, arms_rest_trace, grip
  *     arm_write_point.txt beside locked_view.json (draw, anim, scene, prepare), read once a second, chooses one: the
  *     experiment that found the point. */
 static bool arm_points, arms_prepare, arms_draw, arms_prepare_file; /* round 73: arms_prepare only with visible_hand_on.txt (the reach off by default) */
+static bool skin_try; /* round 74: reach_try.txt skin=on (src/skin_patch.h) */
 /* Round 42b test switch game_ik_off.txt: the gun's own IK_left (the target of the game's left-hand IK) is never moved onto a
  * fitted grip (src/game_ik.h), to compare. */
 static bool game_ik_off;
@@ -846,6 +848,7 @@ static void arms_start(void) {
   {
     const TfpWritePointWant want = tfp_write_point_want(arms_live || arms_bend, arms_draw, visible_hand_on, arm_points);
     tfp_render_slot_want_points(want.slots);
+    tfp_render_slot_set_mod(owner), tfp_render_slot_want_rig(want.rig), tfp_render_slot_want_skin(want.skin); /* round 74 */
     if (want.point < TFP_WRITE_POINTS) tfp_render_slot_set_point(want.point), tfp_arm_drive_set_early_point(want.point != TFP_WRITE_POINT_DRAW);
   }
   if (arms_prepare && !arm_points)
@@ -1019,13 +1022,64 @@ static void arms_tick(void) {
         }
         const unsigned want = !strncmp(text, "anim", 4) ? TFP_WRITE_POINT_ANIM : !strncmp(text, "scene", 5) ? TFP_WRITE_POINT_SCENE
                             : !strncmp(text, "prepare", 7) ? TFP_WRITE_POINT_PREPARE : !strncmp(text, "end_before", 10) ? TFP_WRITE_POINT_END_BEFORE
-                            : !strncmp(text, "end", 3) ? TFP_WRITE_POINT_END
+                            : !strncmp(text, "end", 3) ? TFP_WRITE_POINT_END : !strncmp(text, "rig", 3) ? TFP_WRITE_POINT_RIG
                             : TFP_WRITE_POINT_DRAW;
         if ((int)want != told_point) {
           tfp_render_slot_set_point(want);
           tfp_arm_drive_set_early_point(want != TFP_WRITE_POINT_DRAW);
           say("Test: arm_write_point.txt: the arm drive writes %s", tfp_write_point_name(want));
           told_point = (int)want;
+        }
+      }
+    }
+    { /* round 74 (feel build, a test): the reach's meshes for the skin messages (reach_try.txt skin=on), every tick */
+      uint64_t worlds[8];
+      const unsigned n = skin_try && tfp_render_slot_skin_hooked() ? tfp_arm_drive_skin_worlds(worlds, 8) : 0;
+      tfp_render_slot_set_skin_meshes(worlds, n);
+      static uint64_t next_skin;
+      if (tfp_render_slot_skin_hooked() && now >= next_skin) {
+        uint64_t worker, game, patched, unmatched;
+        next_skin = now + 1000;
+        tfp_render_slot_skin_counts(&worker, &game, &patched, &unmatched);
+        if (worker || game || patched || unmatched)
+          say("Skin: %u meshes; messages recorded: %llu by the workers, %llu by the game thread; %llu of the game's given the reach's matrices, %llu left",
+              n, (unsigned long long)worker, (unsigned long long)game, (unsigned long long)patched, (unsigned long long)unmatched);
+      }
+    }
+    { /* round 74 probe (feel build, a test): copy_watch.txt in the user's folder (beside locked_view.json), read once a second;
+       * when its text changes to something not empty, the drawn left hand's translations (the glove's bone, the rig's hand) are
+       * watched for one second with the debug registers of every thread (src/copy_watch.h); copy_watch.tsv beside it */
+      static uint64_t next_watch;
+      static char told_watch[40] = "";
+      char path[MAX_PATH + 32] = "";
+      bool have_path = false;
+      if (user_file_path(path, sizeof path, TFP_SETTINGS_FILE, false)) {
+        char *slash = strrchr(path, '\\');
+        if (slash) have_path = true, slash[1] = 0;
+      }
+      if (have_path && tfp_copy_watch_active()) {
+        char out[MAX_PATH + 32];
+        snprintf(out, sizeof out, "%scopy_watch.tsv", path);
+        const char *line = tfp_copy_watch_tick(out);
+        if (line) say("Test: copy_watch.txt: %s", line);
+      } else if (have_path && now >= next_watch) {
+        char file[MAX_PATH + 32], text[40] = "";
+        next_watch = now + 1000;
+        snprintf(file, sizeof file, "%scopy_watch.txt", path);
+        const size_t n = read_file(file, text, sizeof text - 1);
+        text[n] = 0;
+        if (strcmp(text, told_watch)) {
+          snprintf(told_watch, sizeof told_watch, "%s", text);
+          if (text[0]) {
+            uint64_t at[2] = {0, 0};
+            unsigned long long given = 0;
+            /* "at 0x...": that address (8-aligned) alone instead of the hand's */
+            const unsigned count = !strncmp(text, "at ", 3) && sscanf(text + 3, "%llx", &given) == 1 && given ? (at[0] = given, 1u) : tfp_arm_drive_watch_targets(at);
+            const char *why = count ? tfp_copy_watch_arm(at, count, 1000) : "the reach's units are not known (no reach on a fitted grip now)";
+            if (why) say("Test: copy_watch.txt: not armed: %s", why);
+            else say("Test: copy_watch.txt: watching %s%#llx and the rig's hand %#llx for 1 s (point: %s)", count > 1 ? "the glove's bone " : "",
+                     (unsigned long long)at[0], (unsigned long long)at[count - 1], tfp_write_point_name(tfp_render_slot_point()));
+          }
         }
       }
     }
@@ -1064,6 +1118,8 @@ static void arms_tick(void) {
           const char *wait_at = strstr(text, "wait_us=");
           if (wait_at) sscanf(wait_at + 8, "%u", &wait);
           tfp_render_slot_set_wait_us(wait);
+          skin_try = strstr(text, "skin=on") != NULL; /* round 74: the game's skin messages of the reach's meshes given the reach */
+          say("Test: reach_try.txt: the game's skin messages of the reach's meshes %s", skin_try ? "are given the reach's matrices after its refresh (skin=on)" : "are left as the game made them");
           say("Test: reach_try.txt: the gun's units %s; %u us waited before the write at the render preparation",
               tree ? "brought up to date after this mod's writes (round 73)" : "not brought up to date (tree=off, as up to round 72)", wait);
           say("Test: reach_try.txt: the reach's writes go back %s", keep ? "before the next write (kept past the draw: round 71)" : "after the draw");
@@ -1158,7 +1214,7 @@ static void arms_tick(void) {
       next_try = now + 500;
       const char *why = tfp_render_slot_install();
       if (!why) say("Arms: render hook in (application table +0x28, was the world renderer exe+0x318150)%s",
-                    arm_points ? "; with it update_animations (WorldAPI +0x3f0), update_scene (+0x420), the main update's end (+0x30) and the render preparation (application +0x30): arm_points.txt"
+                    arm_points ? "; with it update_animations (WorldAPI +0x3f0), update_scene (+0x420), the main update's end (+0x30), the render preparation (application +0x30) the code hook after the first-person rig's update (game+0x127a420) and the one on the skin matrix copy (exe+0x4f20b0), pins matched: arm_points.txt"
                     : arms_prepare ? "; with it the render preparation (application table +0x30, was exe+0x318090), where the reach with Animated arms off writes" : "");
       else if (strcmp(why, arms_refusal)) { /* one line per reason, not one per try */
         snprintf(arms_refusal, sizeof arms_refusal, "%s", why);
@@ -1166,7 +1222,7 @@ static void arms_tick(void) {
       }
     }
   } else if (tfp_render_slot_installed() && tfp_arm_drive_release()) {
-    tfp_render_slot_remove();
+    tfp_render_slot_remove(); /* round 74: the rig hook (arm_points.txt) stays in its chain and only forwards from here (see the unload) */
     say("Arms: render hook out; the first-person rig holds the game's own joint values");
   }
   const TfpWinHook *hook = tfp_render_slot_hook();
@@ -1632,8 +1688,9 @@ static void release_on_game_thread(void) {
   if (!why) tfp_wire_warp_release(&wire, &warp, warp_say); /* round 22: a restore still owed (the view is off by now, so normally none) */
   if (!why) { /* the arm drive: its joint values go back here, on the game thread, then its hook comes out */
     tfp_arm_drive_set(false, false, 1.0f);
-    if (tfp_arm_drive_release()) tfp_render_slot_remove();
-    else why = tfp_arm_drive_held();
+    if (tfp_arm_drive_release()) {
+      tfp_render_slot_remove();
+    } else why = tfp_arm_drive_held();
   }
   if (!why && !tfp_mod_menu_release(hf, owner, &wire)) why = "DBF-MCM did not release the settings menu";
   release_why = why;
@@ -2280,7 +2337,11 @@ __declspec(dllexport) int hellforge_mod_unload(const HfApi *api, HfMod *mod, uin
     /* The render hook comes out first; a world render that is inside it now (it stays inside for a whole draw)
      * must have returned before this build may be taken out of memory. */
     render_restored = tfp_render_slot_restore();
-    for (int waited = 0; !tfp_render_slot_idle(); waited++) {
+    tfp_copy_watch_end(); /* round 74: the debug registers cleared and the handler out */
+    /* round 74: HellForge's unhook of game+0x127a420 left the function's entry broken in the game (the next call jumped to
+     * 0x1a408c0 and faulted, session 1): the rig hook, once placed, is never taken out, so this build stays for the session */
+    if (tfp_render_slot_rig_hooked()) why = "the hook of the first-person rig's update (game+0x127a420, arm_points.txt) stays for the session";
+    for (int waited = 0; !why && !tfp_render_slot_idle(); waited++) {
       if (waited >= 2000) { why = "a world render did not leave this mod's render hook within 2 seconds"; break; }
       Sleep(1);
     }
