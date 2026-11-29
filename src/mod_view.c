@@ -1188,6 +1188,13 @@ static void arms_tick(void) {
         tick_cost_count ? (double)tick_cost_total * us / (double)tick_cost_count : 0, (double)tick_cost_max * us, (long)tick_cost_count, mean, most,
         (unsigned long long)drawn, (unsigned long long)draws, (unsigned long long)missed, (unsigned long long)refused, (unsigned long long)off_thread,
         (unsigned long long)kept);
+    { /* round 72: the frame's points in time (src/render_slot.h tfp_render_slot_timing) */
+      double gap_mean[4], gap_most[4];
+      tfp_render_slot_timing(gap_mean, gap_most);
+      say("Timing: update_animations to update_scene %.0f us mean (%.0f largest), to the render preparation %.0f (%.0f), to the primary draw %.0f (%.0f), "
+          "the draw %.0f (%.0f); -1: not measured",
+          gap_mean[0], gap_most[0], gap_mean[1], gap_most[1], gap_mean[2], gap_most[2], gap_mean[3], gap_most[3]);
+    }
     /* the Perf line: the same ticks in sections, the vignette's entity copy, and what was counted in the second */
     static uint64_t told_counts[TFP_WIN_COUNTS], told_calls, told_logs, told_say;
     static uint32_t told_scans;

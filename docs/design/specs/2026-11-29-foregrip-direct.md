@@ -753,3 +753,113 @@ put back every draw; off again is round 69's). The whole suite (93 scripts), the
   `reach_try.txt anchor=...` before a default per stance or per placement is chosen.
 - Animated arms on: its copy of the body's arms would need its own shoulder rule (the same placement move carries the body's
   arms into the view) before it can be drawn.
+
+## Round 71 (2026-11-29, `round71-live-verify`): the flicker seen, counted from the hook's side
+
+The live check of round 70 saw, on single frames, the drawn left arm in the game's own pose instead of on the grip (the
+sleeve and glove up at the trigger guard, the gauntlet off the forearm): about 5 of 170 captures in one session, 1 of 46 in
+the next, 0 of 220 in the last (`~/.cache/tfp-verify71/`, `s2-fl-moved-zoom.png`, `strip1/f14-16.png`). The Cost line
+gained the write point's counters (primary draws, draws without the chosen point's write, the point's calls refused, draws
+off the game thread): every second 30 draws, 0 missed, 0 refused, 0 off thread, the second of a bad frame included.
+`reach_try.txt put_back=next` (off by default) keeps the reach's writes in the rig past the draw and puts them back just
+before the next write, on the guess that the renderer reads the joints on another thread after the draw has returned.
+
+## Round 72 (2026-11-29): put_back=next does not cure it; the flicker is a race with the game's own work, worse under load
+
+Branch `round72-grip-flicker`, from main at 8377e39. Four harness sessions (the Liberator with the standard Vertical Grip,
+`levers.py loadout primary "AR-23 Liberator" --grip` about 9 s after the view came on, swap 2 then 1; the gun moved into
+view as in rounds 69-71; Animated arms off by `arms_off.txt`; sessions 3 and 4 with `arm_points.txt` so
+`arm_write_point.txt` could choose the point live). The user's TFP files were put back byte for byte after the last
+session and every test file removed (`~/.cache/tfp-flicker72/restore.sh`: `RESTORED-IDENTICAL`). The version is not
+changed and no default changes.
+
+### How the frames were counted
+
+`tools/harness/flicker.py` (new; `tests/test_harness_flicker.py`): `burst` takes consecutive captures of the game window
+with nothing played (Spectacle, about 2.7 a second at 30 game frames a second, so each capture is one frame sampled from
+about every eleventh); it asks the engine whether the game has the focus before every capture and never takes it (it waits,
+then stops), and deletes unread any capture that is not the game window's size. `count` decides each capture by the box
+right of the gauntlet (x 700-940, y 430-780 of the 1430 x 871 capture), where the game's sleeve rises to the trigger guard:
+the box with its light and contrast taken out is correlated with two templates (one capture of each kind from the same
+session) refined as their classes' means per 100 captures. The two kinds sit far apart (margins +-0.4 to 0.6; no capture
+within 0.05 in the blocks below); every count was checked by eye on its sheet of bad frames and their neighbours. The bad
+frames are of three looks: the whole left arm the game's (`img/round72-grip-flicker.jpg`, middle), and mixed ones where the
+gauntlet, or the glove and gauntlet, are on the reach while the sleeve is the game's (right): the arm's appearance units
+come out of one frame each on their own.
+
+The blocks alternated the modes (`reach_try.txt` and `arm_write_point.txt` rewritten between blocks), because the rate
+changes with time: with nothing else on the machine it is near 0, while the desktop or other processes keep the CPUs busy
+it rises to 15-60%. To have that state at will, some blocks ran with 8 or 16 busy loops on the 16 CPUs (`load72.sh`).
+
+### What was measured (captures with the game's own arm / captures)
+
+| condition | before the preparation, put back after the draw (default) | before the preparation, `put_back=next` |
+|---|---|---|
+| s2, 600 in a row each, the machine busy by itself (load average 7-8) | 92 / 600 (15.3%) | 114 / 600 (19.0%) |
+| s2, alternating blocks of 50, quiet | 1 / 300 | 0 / 300 |
+| s4, alternating blocks of 100, quiet | 0 / 500 | 3 / 400 |
+| s2, alternating blocks of 50, 16 busy loops | 111 / 200 (55.5%) | 104 / 200 (52.0%) |
+| s4, alternating blocks of 50, 8 busy loops | 29 / 100 | 25 / 100 |
+
+The rate followed the machine, not the mode: in the s2 runs every 10 s with 0 bad captures had the capture rate up and the
+tick and the drive cheaper (`Cost:` tick 400 us mean against 550-690, the arms in the draw 60-70 us against 90-130), and both
+long runs fell from 30% to 0 when the load did. (One s4 block in which the player was killed and dropped in again, and the
+captures of other windows deleted unread while the user had the desktop, are not counted.)
+
+The earlier write points (`arm_points.txt`; the reach the same, only where it is written):
+
+| condition | after update_animations | before update_scene | before the preparation |
+|---|---|---|---|
+| no added load (load average 3-9), `put_back=next` (s4) | 10 / 50 | 10 / 50 | 3 / 400 |
+| no added load, put back after the draw (s4) | 25 / 30 | | 0 / 500 |
+| 8 busy loops, `put_back=next` (s4) | 56 / 100 | 56 / 100 | 25 / 100 |
+| 16 busy loops (s3, first run; counted, the captures not kept) | 43 / 50 (next), 47 / 50 (draw) | 46 / 50 (next), 23 / 30 (draw) | 31 / 58 (next), 46 / 100 (draw) |
+
+### What that rules out, and what it points at
+
+- **Not the put-back racing the renderer after the draw.** With `put_back=next` the reach stays in the rig from the
+  preparation until just before the next frame's write, and the rate is the same as with the put-back right after the draw,
+  quiet and loaded. So it is not made the default (the task's condition), and the lever stays as it was.
+- **Not a frame the write point missed.** The Cost line kept reading 30 draws, 0 missed, 0 refused, 0 off the game thread
+  every second, the loaded seconds included; the probe's `Grip: visible hand, glove and gun:` line kept reading the rig's
+  hand and the glove unit's hand bone on the grip once the draw had returned (written 0.000 m, drawn 0.000 m, every frame).
+  So the rig's and the glove unit's own matrices hold the reach through the draw on the bad frames too; what is drawn on
+  those frames comes from a copy of the pose that the mod's writes and refresh did not reach in time.
+- **A race with the game's own work, which load stretches.** The new `Timing:` line (below) shows the game thread's
+  spacing unchanged under load (update_animations to update_scene 3 us, to the preparation 1.1-1.2 ms, to the draw 0.1-0.2
+  ms, the draw itself 0.08-0.1 ms: it only queues the frame), so what moves is work on other threads. The earlier the write,
+  the more often the game's pose wins, even with no added load (20% after update_animations or before update_scene against under 1%
+  before the preparation): between those points and the preparation the game evaluates the arm again, and the drawn copy is
+  made from whichever of its evaluation and the mod's refresh finished last. The mixed frames say the drawn copy is made per
+  appearance unit (sleeve, glove, gauntlet), each on its own: consistent with jobs on other threads that evaluate those units
+  from the rig, started before the preparation and finishing before or after the mod's refresh depending on load.
+
+### Where the frame's work is (from the live image of game.dll, dumped read-only in session 4)
+
+The main update (0xab5000) runs update_animations (game+0xab61e3), a game job (0xab621a), update_scene (0xab6235), the
+second world's update (0xab6250), then systems with dt; 0x127a420 is called twice (game+0xab6ecd with `[G+0x248b408]`,
+game+0xab6f11 with `G+0x2561c40`) around a second `World.update` (WorldAPI +0x3e0 at game+0xab6f01), and the update ends with
+WorldAPI +0x30 on the main world (game+0xab7646). The render preparation is not in the update: it is in the native render
+function 0xab7680 (game+0xab76e8, then the second world's at +0xab7700), which runs after the Lua render callback, then the
+draw. So there is a whole stretch (the end of the update, the Lua render callback) between the game's last write of the arm
+and the preparation, in which the units' evaluation can be in flight.
+
+### What changed
+
+1. **`Timing:` line** (`src/render_slot.c` `tfp_render_slot_timing`, `src/mod_view.c`): once a second with the Cost line,
+   the mean and largest time from after update_animations to before update_scene, from there to before the preparation,
+   from there to the primary draw's entry, and the draw itself (game thread, the primary world; with the default only the
+   last two are measured, the others need `arm_points.txt`, -1 when not measured). Reads the clock only.
+2. **`tools/harness/flicker.py`** and **`tests/test_harness_flicker.py`** (above).
+3. Nothing else: the default stays as round 71 left it (`put_back=draw`: the reach is put back after the draw; the lever
+   `put_back=next` is kept for the next round's tries).
+
+### Only the game can show (next round)
+
+- Which copy is drawn: the appearance units' (sleeve, glove, gauntlet) skinning data and who fills it when. Read it, not the
+  units' matrices, at the draw's return on loaded frames (the probe's glove reading is the unit's world array, which holds
+  the reach on bad frames too).
+- A write point after the game's last evaluation of the arm and before its appearance units are evaluated: the end of the
+  main update (WorldAPI +0x30 at game+0xab7646) and after 0x127a420 (game+0xab6f11) are the candidates in the dump; or waiting
+  for the game's jobs before the write at the preparation, if the engine's own join can be called there.
+- Any fix needs the loaded A/B above (8 busy loops, blocks alternated) to show 0 bad frames; quiet runs do not tell.
