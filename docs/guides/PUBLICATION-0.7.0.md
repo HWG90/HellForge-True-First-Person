@@ -31,3 +31,7 @@
 - Playtest 1: renamed "Playtest 1: 0.7.0", body updated (build link, ZIP name, known issues), comment posted.
 - Discord: the post in HellForge Official #mod-showcase is edited to 0.7.0 with the Nexus and GitHub links, and
   renamed "True First Person - Early Preview (0.7.0)" after the Nexus page went live.
+
+## Correction, 2026-11-29
+
+The install steps named private mods (First Person Controller, First Person + VR Mode, the rig trial). They now read "Switch off any other first-person mod. Two cannot run together." on the Nexus description, the GitHub release notes, the Playtest 1 body and TEST-BUILD.md (f9d0919). The Discord post never named them.
