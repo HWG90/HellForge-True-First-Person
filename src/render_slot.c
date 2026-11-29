@@ -39,6 +39,9 @@
 #include "profile.h"
 #include "slot_platform.h"
 #include "write_point.h"
+#include "rig_hook.h"
+#include "copy_watch.h"
+#include "skin_patch.h"
 
 #define B_GAME_PRIMARY_CALL   UINT32_C(0xab7ac7)  /* host:149 */
 #define B_HEX_PRIMARY_CALL    "488b053ae886024c8bc583bb78c40a0002" /* host:143 */
@@ -125,11 +128,102 @@ enum { EXTRAS = sizeof extras / sizeof extras[0] };
 static volatile LONG point;          /* TFP_WRITE_POINT_*: where the drive writes (any thread sets it; the game thread reads it) */
 static unsigned extras_wanted;       /* set at start-up: a mask of 1 << (TFP_WRITE_POINT_* - 1), the extra slots that go in with the draw's */
 static TfpWritePoint wp;             /* game thread: src/write_point.h */
+/* ---- round 74: the skin messages (src/skin_patch.h) ----
+ * A code hook on exe+0x4f20b0 (skin_patch.h; pinned, HellForge's hook, kept for the session like the rig hook) records, for the
+ * meshes of the reach (the rig and its arm units: skin_graphs, set by the game thread before update_scene's copies), the
+ * message each copy appended: on the workers the game's pose, on the game thread this mod's reach. Right after the reach's
+ * refresh (ops_render, game thread, before the render preparation is forwarded) the game's messages of this frame get the
+ * reach's matrices. The detour on the workers only compares, reads the node it has just appended and stores it with one
+ * interlocked increment; it calls nothing. */
+static bool game_thread_now(void);
+static HfMod *hf_mod;
+enum { SKIN_RECORDS = 128, SKIN_GRAPHS = 8 };
+typedef struct SkinRecord { volatile LONG64 node, worlds, frame; volatile LONG game; } SkinRecord;
+static SkinRecord skin_records[SKIN_RECORDS];
+static volatile LONG skin_next;
+static volatile LONG64 skin_frame = 1;            /* this frame's number: the primary draw's return starts the next */
+static volatile LONG64 skin_worlds[SKIN_GRAPHS];  /* the world arrays of the reach's meshes (0: none) */
+static volatile LONG skin_on;                      /* records wanted */
+static void *skin_original;
+static bool skin_wanted, skin_hooked;
+static volatile LONG skin_patched, skin_unmatched, skin_seen_worker, skin_seen_game;
+static char skin_text[200];
+typedef void (*SkinCopy)(void *, void *, const int32_t *, uint32_t);
+static void skin_detour(void *queue, void *graph, const int32_t *indices, uint32_t count) {
+  ((SkinCopy)(uintptr_t)skin_original)(queue, graph, indices, count);
+  if (!InterlockedCompareExchange(&skin_on, 0, 0) || !queue || !graph || !count) return;
+  const LONG64 worlds = *(volatile LONG64 *)((uint8_t *)graph + TFP_SKIN_GRAPH_WORLDS); /* the copy has just read it */
+  bool ours = false;
+  for (int i = 0; i < SKIN_GRAPHS && !ours; i++) ours = worlds && InterlockedCompareExchange64(&skin_worlds[i], 0, 0) == worlds;
+  if (!ours) return;
+  uint8_t *node = (uint8_t *)(uintptr_t)*(volatile LONG64 *)((uint8_t *)queue + TFP_SKIN_QUEUE_TAIL);
+  if (!tfp_skin_message_of(node, indices, count)) return; /* another thread's append came between: not recorded */
+  const LONG i = (InterlockedIncrement(&skin_next) - 1) & (SKIN_RECORDS - 1);
+  const LONG game = game_thread_now();
+  InterlockedExchange64(&skin_records[i].node, 0);
+  skin_records[i].worlds = worlds, skin_records[i].frame = InterlockedCompareExchange64(&skin_frame, 0, 0), skin_records[i].game = game;
+  InterlockedExchange64(&skin_records[i].node, (LONG64)(uintptr_t)node);
+  InterlockedIncrement(game ? &skin_seen_game : &skin_seen_worker);
+}
+/* Game thread, after the reach's refresh: every worker message of this frame for a reach mesh gets the matrices of the game
+ * thread's latest message of the same mesh (same id and indices: tfp_skin_patch). */
+static void skin_patch_frame(void) {
+  if (!skin_hooked || !InterlockedCompareExchange(&skin_on, 0, 0)) return;
+  const LONG64 frame = InterlockedCompareExchange64(&skin_frame, 0, 0);
+  const LONG last = InterlockedCompareExchange(&skin_next, 0, 0);
+  for (LONG k = 0; k < SKIN_RECORDS; k++) {
+    SkinRecord *d = &skin_records[(last - 1 - k) & (SKIN_RECORDS - 1)];
+    const LONG64 dnode = InterlockedCompareExchange64(&d->node, 0, 0);
+    if (!dnode || d->frame != frame || d->game) continue;
+    uint8_t *src = NULL;
+    for (LONG j = 0; j < SKIN_RECORDS && !src; j++) { /* the newest game-thread message of the same mesh */
+      SkinRecord *g = &skin_records[(last - 1 - j) & (SKIN_RECORDS - 1)];
+      const LONG64 gnode = InterlockedCompareExchange64(&g->node, 0, 0);
+      if (gnode && g->frame == frame && g->game && g->worlds == d->worlds) src = (uint8_t *)(uintptr_t)gnode;
+    }
+    if (src && tfp_skin_patch((uint8_t *)(uintptr_t)dnode, src) == 1) InterlockedIncrement(&skin_patched);
+    else InterlockedIncrement(&skin_unmatched);
+  }
+}
+void tfp_render_slot_set_skin_meshes(const uint64_t *worlds, unsigned n) {
+  for (unsigned i = 0; i < SKIN_GRAPHS; i++) InterlockedExchange64(&skin_worlds[i], i < n ? (LONG64)worlds[i] : 0);
+  InterlockedExchange(&skin_on, n && skin_hooked);
+}
+void tfp_render_slot_want_skin(bool on) { skin_wanted = on; }
+bool tfp_render_slot_skin_hooked(void) { return skin_hooked; }
+void tfp_render_slot_skin_counts(uint64_t *worker, uint64_t *game, uint64_t *patched, uint64_t *unmatched) {
+  *worker = (uint64_t)InterlockedExchange(&skin_seen_worker, 0), *game = (uint64_t)InterlockedExchange(&skin_seen_game, 0);
+  *patched = (uint64_t)InterlockedExchange(&skin_patched, 0), *unmatched = (uint64_t)InterlockedExchange(&skin_unmatched, 0);
+}
+static const char *skin_install(void) {
+  static const struct { const char *name; bool exe; uint32_t rva; const char *hex; } pin = TFP_SKIN_PIN;
+  uint8_t code[64], live[TFP_SKIN_LIVE];
+  if (skin_hooked) return NULL;
+  if (!hf || !hf_mod || !hf->hook || !hf->read_code) return "HellForge's hook is not available";
+  const uint64_t exe = tfp_win_exe(), at = exe + pin.rva;
+  const unsigned n = (unsigned)strlen(pin.hex) / 2;
+  if (!exe || n > sizeof code || hf->read_code((uintptr_t)at, code, n) != 0 || hf->read((uintptr_t)at, live, sizeof live) != 0)
+    return "the skin matrix copy (exe+0x4f20b0) could not be read";
+  for (unsigned i = 0; i < n; i++) {
+    unsigned byte = 0;
+    sscanf(pin.hex + 2 * i, "%2x", &byte);
+    if (code[i] != (uint8_t)byte) return snprintf(skin_text, sizeof skin_text, "the skin matrix copy (exe+0x4f20b0) differs from build 25480438's (byte %u)", i), skin_text;
+  }
+  if (memcmp(code, live, sizeof live)) return "the skin matrix copy (exe+0x4f20b0) is hooked by another mod";
+  if (!tfp_win_executable(at)) return "the skin matrix copy (exe+0x4f20b0) is not executable code";
+  void *original = NULL;
+  if (hf->hook(hf_mod, (uintptr_t)at, (void *)skin_detour, &original) != 0 || !original) return "HellForge refused the hook of the skin matrix copy (exe+0x4f20b0)";
+  skin_original = original;
+  skin_hooked = true;
+  return NULL;
+}
 static bool ops_render(void *user, uint64_t world) {
   (void)user;
   LARGE_INTEGER t0, t1;
   QueryPerformanceCounter(&t0);
+  tfp_copy_watch_point(TFP_CW_WRITE);
   const bool after = tfp_arm_drive_render(world, true);
+  if (after) skin_patch_frame(); /* round 74: the game's messages of the reach's meshes carry the reach too */
   QueryPerformanceCounter(&t1);
   const LONG64 spent = t1.QuadPart - t0.QuadPart; /* what the arm drive costs this frame, for the Arms line */
   cost_total += spent, cost_count++;
@@ -137,7 +231,7 @@ static bool ops_render(void *user, uint64_t world) {
   return after;
 }
 static void ops_after_draw(void *user) { (void)user; tfp_arm_drive_after_draw(); }
-static void ops_after_render(void *user) { (void)user; tfp_arm_drive_after_render(); }
+static void ops_after_render(void *user) { (void)user; tfp_arm_drive_after_render(); tfp_copy_watch_point(TFP_CW_PUT_BACK); }
 static bool ops_keep(void *user) { (void)user; return tfp_arm_drive_keep_written(); }
 static const TfpWritePointOps drive_ops = {ops_render, ops_after_draw, ops_after_render, NULL, ops_keep};
 
@@ -211,6 +305,42 @@ static const char *extra_contract(int i, uint64_t *slot, uint64_t *current) {
   return NULL;
 }
 void tfp_render_slot_want_points(unsigned mask) { extras_wanted = mask & ((1u << EXTRAS) - 1); }
+
+/* ---- round 74: the code hook after the first-person rig's update (src/rig_hook.h) ----
+ * Goes in with the draw's slot when wanted (tfp_render_slot_want_rig), all or none, and then stays in the function's chain for
+ * the session (render_slot.h says why); while the render hook is out the detour only forwards. */
+static HfMod *hf_mod;
+static bool rig_wanted, rig_hooked;
+static void *rig_original;               /* HellForge's: the next hook in the chain or the function's own code */
+static char rig_text[200];
+static uint64_t rig_detour(void *self, float dt, void *r8, void *r9);
+void tfp_render_slot_set_mod(HfMod *mod) { hf_mod = mod; }
+void tfp_render_slot_want_rig(bool on) { rig_wanted = on; }
+bool tfp_render_slot_rig_hooked(void) { return rig_hooked; }
+static const char *rig_install(void) {
+  static const char *const names[2] = {"the first-person rig's update (game+0x127a420)", "its call at game+0xab6f07"};
+  static const char *const states[] = {"", "could not be read", "differs from build 25480438's", "is hooked by another mod", "is hooked by another mod"};
+  enum { FN = 58, CALL = 22 };
+  uint8_t function[FN], call[CALL], live_function[TFP_RIG_HOOK_LIVE], live_call[CALL];
+  unsigned at = 0, which = 0;
+  if (rig_hooked) return NULL;
+  if (!hf || !hf_mod || !hf->hook || !hf->read_code) return "HellForge's hook is not available";
+  const uint64_t game = tfp_win_game();
+  const bool ok = game && hf->read_code((uintptr_t)(game + TFP_RIG_HOOK_FUNCTION), function, FN) == 0 &&
+                  hf->read_code((uintptr_t)(game + TFP_RIG_HOOK_CALL), call, CALL) == 0 &&
+                  hf->read((uintptr_t)(game + TFP_RIG_HOOK_FUNCTION), live_function, sizeof live_function) == 0 &&
+                  hf->read((uintptr_t)(game + TFP_RIG_HOOK_CALL), live_call, CALL) == 0;
+  const TfpRigPinState state = tfp_rig_hook_check(ok ? function : NULL, ok ? call : NULL, ok ? live_function : NULL, ok ? live_call : NULL, &at, &which);
+  if (state != TFP_RIG_PIN_OK)
+    return snprintf(rig_text, sizeof rig_text, "%s %s (byte %u)", names[state == TFP_RIG_PIN_UNREADABLE ? 0 : which], states[state], at), rig_text;
+  if (!tfp_win_executable(game + TFP_RIG_HOOK_FUNCTION)) return "the first-person rig's update (game+0x127a420) is not executable code";
+  void *original = NULL;
+  if (hf->hook(hf_mod, (uintptr_t)(game + TFP_RIG_HOOK_FUNCTION), (void *)rig_detour, &original) != 0 || !original)
+    return "HellForge refused the hook of the first-person rig's update (game+0x127a420)";
+  rig_original = original;
+  rig_hooked = true;
+  return NULL;
+}
 void tfp_render_slot_set_point(unsigned p) { InterlockedExchange(&point, p < TFP_WRITE_POINTS ? (LONG)p : 0); }
 unsigned tfp_render_slot_point(void) { return (unsigned)InterlockedCompareExchange(&point, 0, 0); }
 /* Puts the wanted extra slots in (all or none). NULL: in. */
@@ -264,6 +394,8 @@ const char *tfp_render_slot_install(void) {
     hook.slot = c.slot, hook.original = c.original;
     const char *extra = extras_install();
     if (extra) return extra;
+    if (rig_wanted && (extra = rig_install())) return extra;
+    if (skin_wanted && (extra = skin_install())) return extra;
     tfp_write_point_reset(&wp, tfp_render_slot_point());
     InterlockedExchange(&armed, 1);
     return NULL;
@@ -275,6 +407,8 @@ const char *tfp_render_slot_install(void) {
   }
   hook.slot = c.slot;
   const char *extra = extras_install();
+  if (!extra && rig_wanted) extra = rig_install(); /* round 74 */
+  if (!extra && skin_wanted) extra = skin_install();
   if (extra) { /* all or none: the draw's slot comes out again */
     extras_restore();
     tfp_render_slot_restore();
@@ -329,6 +463,7 @@ static __declspec(noinline) void render_thunk(void *world, void *camera, void *v
     } else if (!depth && slot_owned()) {
       depth = 1;
       stamp(3);
+      tfp_copy_watch_point(TFP_CW_DRAW);
       tfp_write_point_set(&wp, tfp_render_slot_point());
       drawn = tfp_write_point_draw_begin(&wp, (uint64_t)(uintptr_t)world, &drive_ops);
       InterlockedIncrement(&miss_draws);
@@ -342,7 +477,8 @@ static __declspec(noinline) void render_thunk(void *world, void *camera, void *v
     original(world, camera, viewport, optional4, opaque5, opaque6, opaque7, opaque8);
   } __finally {
     /* round 67: the probe's last point, the hand as the draw left it (reads only); then the game's values go back */
-    if (acted) stamp(4);
+    if (acted) stamp(4), tfp_copy_watch_point(TFP_CW_DRAW_RETURN);
+    if (from == tfp_win_game() + B_GAME_PRIMARY_RETURN) InterlockedIncrement64(&skin_frame); /* round 74: the next frame's messages */
     tfp_write_point_draw_end(&wp, &drawn, &drive_ops);
     if (acted) depth = 0;
     InterlockedDecrement(&inflight);
@@ -375,14 +511,14 @@ static __declspec(noinline) void anim_thunk(void *world, float dt, void *r8, voi
   InterlockedIncrement(&inflight);
   __try {
     ((WorldDt)(uintptr_t)extras[0].original)(world, dt, r8, r9);
-    if (from == tfp_win_game() + extras[0].return_game) write_point(0, (uint64_t)(uintptr_t)world);
+    if (from == tfp_win_game() + extras[0].return_game) tfp_copy_watch_point(TFP_CW_ANIM_RETURN), write_point(0, (uint64_t)(uintptr_t)world);
   } __finally { InterlockedDecrement(&inflight); }
 }
 static __declspec(noinline) void scene_thunk(void *world, float dt) {
   const uint64_t from = (uint64_t)(uintptr_t)_ReturnAddress();
   InterlockedIncrement(&inflight);
   __try {
-    if (from == tfp_win_game() + extras[1].return_game) write_point(1, (uint64_t)(uintptr_t)world);
+    if (from == tfp_win_game() + extras[1].return_game) tfp_copy_watch_point(TFP_CW_SCENE), write_point(1, (uint64_t)(uintptr_t)world);
     ((WorldDt2)(uintptr_t)extras[1].original)(world, dt);
   } __finally { InterlockedDecrement(&inflight); }
 }
@@ -400,7 +536,7 @@ static __declspec(noinline) void prepare_thunk(void *world) {
   const uint64_t from = (uint64_t)(uintptr_t)_ReturnAddress();
   InterlockedIncrement(&inflight);
   __try {
-    if (from == tfp_win_game() + extras[2].return_game) wait_before_write(), write_point(2, (uint64_t)(uintptr_t)world);
+    if (from == tfp_win_game() + extras[2].return_game) tfp_copy_watch_point(TFP_CW_PREPARE), wait_before_write(), write_point(2, (uint64_t)(uintptr_t)world);
     ((WorldOnly)(uintptr_t)extras[2].original)(world);
   } __finally { InterlockedDecrement(&inflight); }
 }
@@ -411,10 +547,34 @@ static __declspec(noinline) void end_thunk(void *world) {
   InterlockedIncrement(&inflight);
   __try {
     /* END_BEFORE: before it is forwarded (after the first-person rig's update 0x127a420 at game+0xab6f11) */
+    if (main_end) tfp_copy_watch_point(TFP_CW_END_ENTRY);
     if (main_end && tfp_render_slot_point() == TFP_WRITE_POINT_END_BEFORE) write_point(TFP_WRITE_POINT_END_BEFORE - 1, (uint64_t)(uintptr_t)world);
     ((WorldOnly)(uintptr_t)extras[3].original)(world);
-    if (main_end) write_point(3, (uint64_t)(uintptr_t)world);
+    if (main_end) tfp_copy_watch_point(TFP_CW_END_RETURN), write_point(3, (uint64_t)(uintptr_t)world);
   } __finally { InterlockedDecrement(&inflight); }
+}
+/* round 74: the first-person rig's update (0x127a420), hooked through HellForge; acts once its call at game+0xab6f11 has
+ * returned (src/rig_hook.h tfp_rig_hook_acts). RCX, XMM1 (dt), R8 and R9 are forwarded; RDX is not set by any caller. */
+typedef uint64_t (*RigUpdate)(void *, float, void *, void *);
+static __declspec(noinline) uint64_t rig_detour(void *self, float dt, void *r8, void *r9) {
+  const uint64_t from = (uint64_t)(uintptr_t)_ReturnAddress(), game = tfp_win_game();
+  uint64_t result = 0;
+  const bool ours = from == game + TFP_RIG_HOOK_RETURN;
+  InterlockedIncrement(&inflight);
+  __try {
+    if (ours) tfp_copy_watch_point(TFP_CW_RIG_ENTRY);
+    result = ((RigUpdate)(uintptr_t)rig_original)(self, dt, r8, r9);
+    if (ours) {
+      uint64_t state = 0, world = 0;
+      tfp_copy_watch_point(TFP_CW_RIG_RETURN);
+      if (tfp_win_read(game + TFP_RIG_HOOK_STATE, &state, 8) &&
+          tfp_rig_hook_acts(game, from, (uint64_t)(uintptr_t)self, state, game_thread_now(), InterlockedCompareExchange(&armed, 0, 0) != 0) &&
+          tfp_win_read(state + TFP_RIG_HOOK_WORLD, &world, 8) && world)
+        write_point(TFP_WRITE_POINT_RIG - 1, world);
+      else if (tfp_render_slot_point() == TFP_WRITE_POINT_RIG && InterlockedCompareExchange(&armed, 0, 0)) InterlockedIncrement(&miss_refused);
+    }
+  } __finally { InterlockedDecrement(&inflight); }
+  return result;
 }
 static uint64_t extra_thunk_address(int which) {
   return which == 0 ? (uint64_t)(uintptr_t)anim_thunk : which == 1 ? (uint64_t)(uintptr_t)scene_thunk

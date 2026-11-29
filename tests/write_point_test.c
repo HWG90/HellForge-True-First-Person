@@ -155,6 +155,9 @@ static void test_default_choice(void) {
   /* the lever (arm_points.txt): every earlier slot in (round 73: the end of the main update too), the reach on, the file chooses */
   const TfpWritePointWant lever = tfp_write_point_want(false, false, false, true);
   CHECK(lever.slots == 15u && lever.reach && lever.point == TFP_WRITE_POINTS);
+  CHECK(lever.rig && !off.rig && !reach.rig && !draw.rig); /* round 74: the rig hook only with the lever */
+  CHECK(lever.skin && !off.skin && !reach.skin && !reach_on.skin && !draw.skin); /* round 74: the skin messages' hook only with the lever */
+  CHECK(!strcmp(tfp_write_point_name(TFP_WRITE_POINT_RIG), "after the first-person rig's update"));
   CHECK(tfp_write_point_want(true, true, false, true).slots == 15u && !tfp_write_point_want(true, true, false, true).reach);
   CHECK(!strcmp(tfp_write_point_name(TFP_WRITE_POINT_END), "after the main update's end"));
   CHECK(!strcmp(tfp_write_point_name(TFP_WRITE_POINT_END_BEFORE), "before the main update's end"));
@@ -168,6 +171,20 @@ static void test_default_choice(void) {
   TfpWritePointDraw d = tfp_write_point_draw_begin(&w, 9, &ops);
   tfp_write_point_draw_end(&w, &d, &ops);
   CHECK(d.acted && !d.missed && seq[0]);
+  /* round 74: RIG runs the drive at the rig hook's return like any earlier point, and only there */
+  tfp_write_point_reset(&w, TFP_WRITE_POINT_RIG);
+  clear();
+  frame(&w, 5, false);
+  CHECK(!seq[0]);
+  tfp_write_point_early(&w, TFP_WRITE_POINT_RIG, 5, &ops);
+  d = tfp_write_point_draw_begin(&w, 5, &ops);
+  strcat(seq, "|");
+  tfp_write_point_draw_end(&w, &d, &ops);
+  CHECK(d.acted && !d.missed && !strcmp(seq, "R|DA") && worlds[0] == 5 && !owned);
+  clear();
+  d = tfp_write_point_draw_begin(&w, 5, &ops); /* a frame the rig hook did not act in: missed, the game's own pose shows */
+  tfp_write_point_draw_end(&w, &d, &ops);
+  CHECK(d.missed && !seq[0]);
 }
 
 /* Round 71: which draws show this mod's writes. A draw is missed when an earlier point is chosen and it did not run in this

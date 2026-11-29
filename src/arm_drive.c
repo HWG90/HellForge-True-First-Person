@@ -310,6 +310,7 @@ static struct {
     unsigned arm_count;
     TfpArmDriveVisible seen;
   } vis;
+  struct { uintptr_t rig, glove; uint32_t rig_ref, glove_ref, glove_node; unsigned arms; uintptr_t arm[ARM_UNITS]; uint32_t arm_ref[ARM_UNITS]; } watch; /* round 74: the last draw's reach units (src/copy_watch.h, src/skin_patch.h) */
 } d;
 
 static const FpMemory *mem(void) { return &d.host.memory; }
@@ -1683,6 +1684,12 @@ static void vis_measure(unsigned point) {
   }
   if (point == TFP_ARM_VIS_ENTRY) d.vis.entry_m = grip_gap(hand.values + 12, grip.values + 12);
   vis_arm(v, point); /* round 70 */
+  if (point == TFP_ARM_VIS_ENTRY) { /* round 74: kept for the copy watch, which the tick arms */
+    d.watch.rig = d.vis.rig, d.watch.rig_ref = d.vis.rig_ref, d.watch.glove = 0, d.watch.glove_node = UINT32_MAX, d.watch.arms = 0;
+    for (unsigned i = 0; i < d.vis.arm_count && i < ARM_UNITS; ++i) d.watch.arm[d.watch.arms] = d.vis.arm[i].object, d.watch.arm_ref[d.watch.arms++] = d.vis.arm[i].ref;
+    for (unsigned i = 0; i < d.vis.arm_count; ++i)
+      if (d.vis.arm[i].node != UINT32_MAX) { d.watch.glove = d.vis.arm[i].object, d.watch.glove_ref = d.vis.arm[i].ref, d.watch.glove_node = d.vis.arm[i].node; break; }
+  }
   for (unsigned i = 0; i < d.vis.arm_count; ++i) { /* the first arm unit with a bone on the hand: the glove */
     if (d.vis.arm[i].node == UINT32_MAX || unit(d.vis.arm[i].ref) != d.vis.arm[i].object || !world_of(d.vis.arm[i].object, d.vis.arm[i].node, &bone)) continue;
     vis_point(&v->glove[point], grip_gap(bone.values + 12, grip.values + 12));
@@ -2133,6 +2140,31 @@ void tfp_arm_drive_set_reach_style(unsigned pole, bool natural_hold, bool thumb_
 }
 void tfp_arm_drive_set_reach_keep(bool keep) { d.reach_keep = keep; }
 void tfp_arm_drive_set_tree_refresh(bool on) { d.tree_off = !on; }
+/* Round 74 (src/copy_watch.h, a test): the addresses of the drawn left hand's translation, 8 bytes each: the glove unit's bone
+ * on the rig's hand (first, when found) and the rig's hand node (rig node 13), both in their units' world arrays; game thread,
+ * every unit proven first. The count (0: the reach's units are not known). */
+unsigned tfp_arm_drive_watch_targets(uint64_t out[2]) {
+  unsigned n = 0;
+  uintptr_t worlds;
+  /* the last draw's units (d.vis is only on inside a draw): proven again here */
+  if (!d.watch.rig || unit(d.watch.rig_ref) != d.watch.rig || !ptr(d.watch.rig + L_UNIT_WORLDS, &worlds) || !worlds) return 0;
+  const uint64_t rig_hand = (uint64_t)worlds + 64 * (uint64_t)RIG_HAND + 48;
+  if (d.watch.glove && d.watch.glove_node != UINT32_MAX && unit(d.watch.glove_ref) == d.watch.glove && ptr(d.watch.glove + L_UNIT_WORLDS, &worlds) && worlds)
+    out[n++] = (uint64_t)worlds + 64 * (uint64_t)d.watch.glove_node + 48;
+  out[n++] = rig_hand;
+  return n;
+}
+/* Round 74 (src/skin_patch.h): the world arrays of the reach's meshes, the rig's and its arm units' (the last draw's, every
+ * unit proven again); the count, at most max. Game thread. */
+unsigned tfp_arm_drive_skin_worlds(uint64_t *out, unsigned max) {
+  unsigned n = 0;
+  uintptr_t worlds;
+  if (!max || !d.watch.rig || unit(d.watch.rig_ref) != d.watch.rig || !ptr(d.watch.rig + L_UNIT_WORLDS, &worlds) || !worlds) return 0;
+  out[n++] = worlds;
+  for (unsigned i = 0; i < d.watch.arms && n < max; ++i)
+    if (unit(d.watch.arm_ref[i]) == d.watch.arm[i] && ptr(d.watch.arm[i] + L_UNIT_WORLDS, &worlds) && worlds) out[n++] = worlds;
+  return n;
+}
 bool tfp_arm_drive_keep_written(void) {
   const bool keep = d.reach_keep && d.owned && d.own_reach;
   d.reach_kept += keep;

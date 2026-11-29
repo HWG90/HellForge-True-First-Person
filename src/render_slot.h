@@ -48,4 +48,21 @@ void tfp_render_slot_set_point(unsigned point);
  * 0: no wait (the default). */
 void tfp_render_slot_set_wait_us(unsigned us);
 unsigned tfp_render_slot_point(void);
+/* Round 74 (src/rig_hook.h): the code hook on the first-person rig's update (game+0x127a420), for TFP_WRITE_POINT_RIG. Wanted
+ * before the render hook goes in (set_mod first: HellForge's hook is per mod); it goes in with the draw's slot, all or none,
+ * after its pins (read_code) matched, and only forwards while the render hook is out. Once placed it stays for the session:
+ * HellForge's unhook of it broke the function's entry in the game (round 74, session 1), so it is never taken out and a live
+ * unload is refused while tfp_render_slot_rig_hooked. */
+void tfp_render_slot_set_mod(HfMod *mod);
+/* Round 74 (src/skin_patch.h): the code hook on the skin matrix copy (exe+0x4f20b0), wanted before the render hook goes in; it
+ * goes in with it (all or none) and stays for the session like the rig hook. set_skin_meshes (game thread, every frame before
+ * update_scene): the world arrays of the reach's meshes (the rig and its arm units), whose messages are recorded; n 0 stops the
+ * records. The counts since the last call: messages recorded on the workers and on the game thread, game messages given the
+ * reach's matrices, and those left (no reach message of the same mesh in the frame). */
+void tfp_render_slot_want_skin(bool on);
+bool tfp_render_slot_skin_hooked(void);
+void tfp_render_slot_set_skin_meshes(const uint64_t *worlds, unsigned n);
+void tfp_render_slot_skin_counts(uint64_t *worker, uint64_t *game, uint64_t *patched, uint64_t *unmatched);
+void tfp_render_slot_want_rig(bool on);
+bool tfp_render_slot_rig_hooked(void);
 #endif

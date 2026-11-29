@@ -482,6 +482,10 @@ void tfp_arm_drive_set_tree_refresh(bool on);
  * mod's writes ..., once the draw returned ...; brought up to date on F frames (U units)". NULL: nothing measured. */
 const char *tfp_arm_drive_visible_float_line(const TfpArmDriveVisible *v);
 bool tfp_arm_drive_keep_written(void);
+/* Round 74 (src/copy_watch.h): the glove bone's and the rig hand's translations in their world arrays; the count. */
+unsigned tfp_arm_drive_watch_targets(uint64_t out[2]);
+/* Round 74 (src/skin_patch.h): the world arrays of the rig and its arm units (the reach's meshes); the count. */
+unsigned tfp_arm_drive_skin_worlds(uint64_t *out, unsigned max);
 uint64_t tfp_arm_drive_kept_take(void);
 #define TFP_REACH_SHOULDER_EYE {-.15, -.02, -.32}
 #define TFP_REACH_SHOULDER_ANCHORED true

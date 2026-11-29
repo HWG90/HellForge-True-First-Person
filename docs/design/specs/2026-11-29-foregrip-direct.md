@@ -951,3 +951,123 @@ and in the drive's (Animated arms on) and costs nothing with the reach off.
   same loaded A/B with 0 bad frames before the reach can be the default again.
 - The float with the reach on at the user's own placement and other guns (measured here only with the Liberator moved into
   view).
+
+## Round 74 (2026-11-29): the copy of the arm that is drawn, found; the flicker not cured, the reach stays off
+
+Branch `round74-arm-copy`, from main at d6d9111. Five harness sessions (`~/.cache/tfp-arm74/`; the Liberator with the real
+Vertical Grip moved into view as in rounds 69-73, Animated arms off by `arms_off.txt`, `arm_points.txt` and
+`visible_hand_on.txt`). The user's TFP files were put back byte for byte after every session and every test file removed
+(`restore.sh`: `RESTORED-IDENTICAL` five times; the 151 earlier backup folders kept, the sessions' own removed). The version is
+not changed and **no default changes**: the left arm's reach stays off (round 73's default).
+
+### The copy, found (the debug registers of every thread, read live)
+
+A new test probe, `copy_watch.txt` (`src/copy_watch.c`, below), set DR0 and DR1 of all 85 threads of the game (read back on
+85, none left alone, none failed) on the translation of the glove's bone on the rig's hand and of the rig's hand (node 13), for
+one second, with the reach written before the render preparation, and recorded every access (thread, instruction, time)
+beside the frame's points from the render hook's slots and the rig hook (`s2-watch-prepare.tsv`, `s3-watch1.tsv`; 31 frames
+each):
+
+| who | where | thread | when, after update_animations returned |
+|---|---|---|---|
+| the game's evaluation of the units' world matrices (writes) | exe+0x5967e0..0x596b96, 0x596d3e | the job workers | 36-1962 us, mean 261 |
+| **the copy of the drawn pose** (reads) | **exe+0x4f20b0** (reads at exe+0x4f2122/0x4f213e) | the job workers | 900-4890 us; every frame 74-567 us (mean 99-115) **before the first-person rig's update 0x127a420 is entered** |
+| this mod's refresh of the reach and its put-back (World.update_unit) | exe+0x597158.., 0x59776c.., and the copy again through exe+0x1b2dc0 | the game thread | after the hook's write, and after the draw |
+
+**What exe+0x4f20b0 is.** rcx a message queue, rdx a unit's scene graph (the unit + 0x60: its world matrices at +0x28 are the
+unit's +0x88), r8 the node indices, r9d their count. It allocates a message through exe+0x4f1ea0, appends it to the queue with
+one `xchg [queue+8]` (a lock-free list: the tail at +8, the sentinel at +0x18, each node's first qword the next), and fills it
+with each node's world matrix as 3 x 4 floats (the skinning palette), type 2, with the mesh's id and the u16 node indices
+(`src/skin_patch.h` has the layout). The drawn arm is made from these messages, not from the units' matrices: that is why the
+probe always read the reach in the rig and the glove on bad frames (round 72).
+
+**When it is scheduled.** In the game's frame the copy runs in jobs (exe+0x1a4c10, calling it at exe+0x1a53aa) that
+exe+0x1b20e0 kicks through the job system (exe+0x626500) from **World.update_scene** (exe+0x1b0b10, the call at exe+0x1b116e),
+after the evaluation jobs; they finish about 0.1 ms before the game thread enters 0x127a420 (game+0xab6f11). World.update_unit,
+which this mod calls to refresh the rig and its arm units, runs the same copy on the game thread into **another queue** (the
+game thread's: 0x3b5fba770 against the workers' 0x3b5fba8c0 in session 3; queue objects come from a per-frame pool, allocated
+at exe+0x9e636 on the game thread and reset at exe+0x53e630 by another thread). So a frame with the reach carries two
+messages for each of the five meshes (the rig and the four arm units of its binding: sleeves, glove, gauntlet), the game's pose
+from the workers and the reach from the game thread, in different queues; the drawn one is whichever the render side applies
+last. That fits everything seen since round 71: the appearance units come out on their own (one message each), and no write
+point of this mod's frame removes it, because none decides the order of the two queues.
+
+Consequences for the write point: the copy is inside update_scene, after the game's last pose of the arm and before any point
+this mod has (the earliest, after 0x127a420, comes ~0.1 ms after it); a write before update_scene is undone by the game's
+evaluation (rounds 72, 73).
+
+### The write point after 0x127a420 (the round 73 lead), measured
+
+`src/rig_hook.h` and `src/render_slot.c` `rig_detour`: a HellForge hook on 0x127a420 that acts only when its call at
+game+0xab6f11 returns to game+0xab6f16 with RCX = the game state + 0x2561c40, on the game thread, while the render hook is in
+(`tfp_rig_hook_acts`); pinned through read_code (the function's first 58 bytes, once in game.dll; the call site's 22 bytes, once)
+and its live bytes; RCX, XMM1, R8, R9 forwarded. `arm_write_point.txt` `rig` (lever, with `arm_points.txt`). The reach shows
+there (`s1-rig.png`). Alternating blocks of 50, 8 busy loops, counted by `flicker.py`'s classifier (one window per run, the bad
+template from the run; checked by eye on samples, `img/round74-ab-check.jpg`: top two rows counted bad, the bottom row good):
+
+| run | before the preparation | after 0x127a420 (rig) |
+|---|---|---|
+| session 1 (5 blocks each; two cut short by focus loss and Spectacle timeouts) | 55 / 182 | 51 / 214 |
+| session 2 (3 blocks each) | 67 / 134 | 62 / 150 |
+| **total** | **122 / 316 (38.6%)** | **113 / 364 (31.0%)** |
+
+Better than the preparation, about as round 73's main update's end (18-23%), not 0: as expected now that the copy is known to
+be before it.
+
+### The fix tried, not measured: the game's messages given the reach
+
+`src/skin_patch.h` and `src/render_slot.c` `skin_detour` / `skin_patch_frame` (lever: `arm_points.txt` puts the hook in,
+`reach_try.txt` word `skin=on` switches it): a HellForge hook on exe+0x4f20b0 (pinned: its first 45 bytes, once in the saved and
+the live helldivers2.exe, ending in the call of exe+0x4f1ea0) records, for the five meshes of the reach (their world arrays, set
+by the tick from the last draw's units), the message each copy has just appended (the queue's tail, checked to be this copy's
+indices); on the workers it only compares, reads and stores with one interlocked increment. Right after the reach's refresh
+(game thread, before the preparation is forwarded) every worker message of this frame for those meshes gets the matrices of
+the game thread's newest message of the same mesh (same id, count and indices: `tfp_skin_patch`), so both queues carry the reach
+whatever order they are applied in. Live (session 5): the hook in, the workers' messages recorded (150 a second: 5 meshes x 30
+frames), but by then the reach was not in force (the swap left the pistol in hand) and, with the Liberator back, the game
+window lost the focus to the user's desktop for good: no frame with the reach and `skin=on` was drawn, so it is **not
+measured**. Next round: the same A/B, `skin=on` against off at the preparation, 8 busy loops, >= 300 frames each.
+
+### The sessions
+
+- **Session 1**: the rig point's first blocks; then `key u` (view off) took the render hook out and, at that time,
+  `hf->unhook` of 0x127a420; 8 ms later the game thread's next call of 0x127a420 jumped to 0x1a408c0 and faulted
+  (`s1-crash.txt`: `c0000005 ... at ?+0x1a408c0`, the stack's top game+0xab6f16; modloader: "hook of game.dll+0x127a420 left its
+  chain (0 left)" then the crash). So **HellForge's unhook of a function hooked mid-session broke its entry**. The rig and skin
+  hooks are therefore never taken out: once placed they stay for the session and only forward while the render hook is out,
+  and a live unload is refused while the rig hook is in (`hellforge_mod_unload`).
+- **Session 2**: the copy watch (above), then the rig/preparation blocks.
+- **Session 3**: the watch with the copy's stack (its caller and queue), then a watch on the game thread's queue tail.
+- **Session 4**: crashed in `levers.py loadout` before the reach was on, at helldivers2.exe+0x66d26c under lua51.dll, the same
+  place as round 69's session 4 crash (no reach, no patch running; `s4-crash.txt`).
+- **Session 5**: the skin patch, not measured (above). Two captures turned out to be of other windows (the user's desktop):
+  deleted; no capture was taken without the game's focus after that, and the session was ended.
+
+### What changed
+
+1. `src/rig_hook.h` (pins, `tfp_rig_hook_check`, `tfp_rig_hook_acts`), `src/render_slot.c` (the rig hook, all or none with the
+   render hook; never unhooked), `src/write_point.h` (`TFP_WRITE_POINT_RIG`; `TfpWritePointWant.rig`/`.skin`, both only with
+   the lever).
+2. `src/copy_watch.c`, `src/copy_watch.h` (the debug register probe; `copy_watch.txt` beside `locked_view.json`, its text changed
+   to anything arms it for one second on the glove's bone and the rig's hand, `at 0x...` on one given address; the lists in
+   `copy_watch.tsv` beside it, a summary in the log; the handler out at unload). Feel build only, test file only.
+3. `src/skin_patch.h`, the skin hook and patch in `src/render_slot.c`, `tfp_arm_drive_skin_worlds` /
+   `tfp_arm_drive_watch_targets` (`src/arm_drive.c`), `Skin:` line once a second while the hook is in.
+4. `src/mod_view.c`: the levers above; the unload refusal.
+
+### Tests
+
+`tests/rig_hook_test.c` (`run-rig-hook.sh`: the pins' shape, the call's target and self pointer, the five pin states, the acting
+rule, the copy watch's DR7), `tests/skin_patch_test.c` (`run-skin-patch.sh`: a message as exe+0x4f1ea0 lays it out recognised,
+matched to its indices, patched only from the same mesh's), `tests/write_point_test.c` (the RIG point, the lever's rig and skin),
+`tests/test_harness_round74.py` (the rig pins once in the three game.dll images, the skin pin once in the saved and live exe,
+`tools/verify_profile.py` on both headers). The whole suite (95 scripts), the 396 harness tests and `build.sh --feel` pass.
+
+### Only the game can show (next round)
+
+- `skin=on` against off before the preparation under 8 busy loops (the lever is in this build): if 0, the reach can be the
+  default again with the skin hook in (it is a code hook on the exe that runs on the job workers: its detour only compares and
+  records; it must then be proven not to fire for other units and not to slow the workers).
+- If not 0: the order the render side applies the queues in (the reset at exe+0x53e630 is on the consuming thread; its caller
+  applies them), or the copy job's own call (exe+0x1a53aa) given the reach's matrices before it reads, from the last frame's
+  solve relative to the rig's root.
