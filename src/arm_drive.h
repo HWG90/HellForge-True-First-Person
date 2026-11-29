@@ -430,6 +430,13 @@ typedef struct TfpArmDriveVisible {
   bool natural, thumb_forward, anchored, has_body_shoulder;
   unsigned pole; /* TFP_REACH_POLE_* in force */
   float hold_turn, hold_tilt, body_shoulder[3]; /* the body's l_shoulder in the camera's frame at the entry */
+  /* round 73, the float: the most any of the gun's mounted units (the gun on the rig's socket, its attachments, units mounted on
+   * it from elsewhere) is from where its parent's node and its own local record put it, at the three points (measured with or
+   * without a fitted grip); float_parts: the units measured in the last frame. tree_frames: frames in which this mod brought the
+   * gun's units up to date after its writes; tree_updates: the units it updated */
+  TfpArmDriveVisPoint float_m[TFP_ARM_VIS_POINTS], float_deg[TFP_ARM_VIS_POINTS]; /* the attachments on the gun (and units mounted on it) */
+  TfpArmDriveVisPoint gun_m[TFP_ARM_VIS_POINTS], gun_deg[TFP_ARM_VIS_POINTS];     /* the gun on the rig's socket */
+  uint32_t float_parts, tree_frames, tree_updates;
 } TfpArmDriveVisible;
 void tfp_arm_drive_visible_take(TfpArmDriveVisible *out);
 /* Round 67b: how many of the two lines the log says for a second's measure: 2 in a second with a fitted grip node; with none,
@@ -467,6 +474,13 @@ void tfp_arm_drive_set_reach_shoulder(const double *eye);
  * the next write (src/write_point.h keep) instead of at once: the left arm only, which the game's update does not read.
  * tfp_arm_drive_keep_written answers the write point once a draw has returned (game thread); _kept_take: how many since. */
 void tfp_arm_drive_set_reach_keep(bool keep);
+/* Round 73: after this mod's writes in a frame (the gun's IK_left, the reach, the drive), every unit of the gun not where its
+ * parent puts it is updated, parents first, so the gun's attachments and the hand stay on the gun (the user's "float"). Off
+ * (the feel build's reach_try.txt tree=off): as up to round 72. On by default. */
+void tfp_arm_drive_set_tree_refresh(bool on);
+/* Round 73: "the gun's N units from where their parents put them: at the hook's entry M m / D deg (most M m / D deg), after this
+ * mod's writes ..., once the draw returned ...; brought up to date on F frames (U units)". NULL: nothing measured. */
+const char *tfp_arm_drive_visible_float_line(const TfpArmDriveVisible *v);
 bool tfp_arm_drive_keep_written(void);
 uint64_t tfp_arm_drive_kept_take(void);
 #define TFP_REACH_SHOULDER_EYE {-.15, -.02, -.32}

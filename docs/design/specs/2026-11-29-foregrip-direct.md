@@ -863,3 +863,91 @@ and the preparation, in which the units' evaluation can be in flight.
   main update (WorldAPI +0x30 at game+0xab7646) and after 0x127a420 (game+0xab6f11) are the candidates in the dump; or waiting
   for the game's jobs before the write at the preparation, if the engine's own join can be called there.
 - Any fix needs the loaded A/B above (8 busy loops, blocks alternated) to show 0 bad frames; quiet runs do not tell.
+
+## Round 73 (2026-11-29): the float found and fixed; the flicker not, so the reach is off by default again
+
+Branch `round73-race-float`, from main at 61313b0. Two harness sessions (`~/.cache/tfp-race73/`; the Liberator with the real
+Vertical Grip moved into view as in rounds 69-72, Animated arms off by `arms_off.txt`, `arm_points.txt` so the point is chosen
+live). The user's TFP files were put back byte for byte after the last session and every test file removed
+(`restore.sh`: `RESTORED-IDENTICAL`). The version is not changed.
+
+### B, the float ("the hand, grip, muzzle attachment, and optic float off the weapon when moving")
+
+A new line once a second, `Grip: float:`, measures every unit of the gun against where its parent's node and its own local
+record put it, at the hook's entry, after this mod's writes and once the draw returned: the gun on the rig's socket, and its
+attachments (and units mounted on it from elsewhere) on the gun. With the round 72 code path (`reach_try.txt tree=off`) while
+strafing and turning (session 1):
+
+| | at the hook's entry | after this mod's writes |
+|---|---|---|
+| attachments on the gun | 0.0000 m / 0.00 deg | 0.0000 m / 0.00 deg |
+| the gun on the rig's socket | 0.0000 m / 0.00 deg | up to 0.0198 m / 5.87 deg (means 0.5-8.8 mm a second) |
+
+**Cause.** When the hook runs, the game has already changed the rig for this frame (placement, motion) but its world matrices
+are still those the gun's units were evaluated against: everything agrees. The reach then calls `World.update_unit` on the
+rig (to show its arm), which evaluates the whole rig from its records: the rig, its weapon socket and the arm units move to
+this frame's place, the gun's units do not. So the right hand and the socket are where they belong and the gun's units, and
+the left hand reaching for the grip read before the update, are a frame of motion behind: 0 standing still, up to 2 cm and 6
+degrees in a strafe or a turn. (The IK target's own update of the gun does not take part: the gun's IK_left was rewritten by
+the game on 0 frames, so it is written once and never again while held.)
+
+**Fix** (`src/arm_drive.c` `keep_gun_together`): after this mod's writes in a frame (the reach's update of the rig, the IK
+target's update of the gun, the drive's frames with no joint changed), and before the reach reads the grip, every unit of the
+gun that is not where its parent now puts it is updated, parents first (the gun on the socket, then its attachments, then
+units mounted on it from elsewhere); a part not mounted as expected is skipped with its descendants. With the reach off
+nothing of it runs. Live (session 1, the same strafes and turns): **0.0000 m / 0.00 deg** after the writes and once the draw
+returned, every second (the line rounds to 0.05 mm / 0.005 deg). Screenshots mid-strafe and mid-turn, each way:
+`s1-strafe*-off.png`, `s1-strafe*-on.png`, `s1-turn-*.png`, `cmp-float.png`; in the repository `img/round73-float-strafe.jpg`
+(left tree=off, right fixed). It costs 5 unit updates a frame with the Liberator (its parts are never bit-exact current to
+`mount_current`'s tolerance, so they are always updated; the drive's own path did the same since round 13).
+
+Test (`tests/arm_drive_test.c` `test_gun_kept_together`): a fake engine whose update of the rig also evaluates the gun on it
+but not its attachments, the rig moved 1 cm a frame after the game's evaluation: with `tree=off` the attachments 0.0100 m off
+the gun and the hand 0.0100 m off the grip (the float reproduced); with the fix 0.000000 m and 0.000017 m; the reach off: no
+gun unit is touched.
+
+### A, the flicker: a race this mod's write points cannot win
+
+The same alternating test as round 72 with 8 busy loops (blocks of 50 captures, modes interleaved; counted by
+`flicker.py`'s classifier in session 1 and, where lighting changed, by nearest labelled captures in session 2, 48 labelled by
+eye with 48 of 48 right left-one-out; every bad sheet checked by eye: `ab/*/bad-*.png`, `knn-*.png`):
+
+| session | before the preparation (round 70) | after the main update's end (new: WorldAPI +0x30 at game+0xab7646, after it) | before the main update's end (new: the same call, before it) | before the preparation, 3 ms waited first (new) |
+|---|---|---|---|---|
+| 1 | 124 / 300 (41%) | 55 / 300 (18%) | | 150 / 150 (100%) |
+| 2 | 113 / 300 (38%) | | 69 / 300 (23%) | |
+
+(`img/round73-flicker.jpg`: a good frame, a mixed one, a whole bad one, a 3 ms one.) What it shows:
+- **Waiting is worse, every time.** With 3 ms between the hook's entry at the preparation and the write, all 150 frames show
+  the game's own arm. So the drawn copy of the arm is taken by work on another thread that is already running when the game
+  thread reaches the preparation; the earlier the write lands, the more often it is in the copy.
+- **Earlier is better only down to the game's last write of the arm.** At the main update's end (after the first-person rig's
+  update 0x127a420) the rate is about half the preparation's; before update_scene and after update_animations it was worse
+  (round 72), because the game poses the arm again in between.
+- **No point is free of it.** Even before the main update's end, the latest call the game makes before the copy that this
+  mod can hook through a table slot, 23% of frames under load. The copy therefore starts at or before that call, so with no
+  code patch inside the game's own update the race stays. Round 72's other leads are what remains: a write straight after
+  0x127a420 (game+0xab6f11, a direct call: a code hook), or finding and waiting on the job that copies the arm.
+
+### Default chosen
+
+The reach is **off by default again**: Animated arms off is round 63's (the game's IK target alone, at the draw, no extra slot;
+`src/write_point.h` `tfp_write_point_want`, tested first in `tests/write_point_test.c`). `visible_hand_on.txt` beside the DLL
+switches round 70's reach on (before the preparation), now with the gun's units kept together. The float fix is in that path
+and in the drive's (Animated arms on) and costs nothing with the reach off.
+
+### What changed
+
+1. `keep_gun_together` and `tfp_arm_drive_set_tree_refresh` (`src/arm_drive.c`, `src/arm_drive.h`), and the `Grip: float:`
+   line (`tfp_arm_drive_visible_float_line`).
+2. The default above.
+3. Levers (feel build, tests): `arm_write_point.txt` `end` and `end_before` (the main update's end, WorldAPI +0x30, called at
+   game+0xab7646: a fourth extra slot with its contract in `src/render_slot.c`; `arm_points.txt` puts it in with the others);
+   `reach_try.txt` `tree=off` (round 72's path) and `wait_us=N` (a wait before the write at the preparation, at most 5 ms).
+
+### Only the game can show (next round)
+
+- A write point between 0x127a420's return and the copy (a code hook at game+0xab6f16), or the copying job itself, then the
+  same loaded A/B with 0 bad frames before the reach can be the default again.
+- The float with the reach on at the user's own placement and other guns (measured here only with the Liberator moved into
+  view).

@@ -149,6 +149,9 @@ static struct { uint32_t unit, node; bool update; } calls[CALLS];
 static unsigned call_count, sets, updates, fault_set_at;
 static uint32_t evaluates; /* the unit whose World.update_unit evaluates its nodes (0: none; the fake engine otherwise leaves the worlds as the test put them) */
 static bool evaluates_rig, evaluates_glove; /* round 67: World.update_unit evaluates the rig (its own links) and the glove (on the rig's worlds) */
+/* round 73: World.update_unit evaluates the gun's units (each on its parent's worlds); cascades_rig: an update of the rig also
+ * evaluates the gun hanging on it, but not the gun's own attachments (the float's mechanism, as the fake models it) */
+static bool evaluates_tree, cascades_rig;
 /* world = local x parent's world for each node linked inside the unit (kind 1, an earlier node) or to its external array (kind 2) */
 static void evaluate_all(uint32_t unit) {
   uint32_t nodes, links[TFP_GRAFT_RIG_NODES];
@@ -184,6 +187,8 @@ static bool update_unit(void *user, uint64_t function, uint64_t world, uint32_t 
   calls[call_count].unit = unit, calls[call_count].node = 0, calls[call_count++].update = true;
   updates++;
   if ((evaluates_rig && unit == RIG) || (evaluates_glove && unit == GLOVE)) evaluate_all(unit);
+  if (evaluates_tree && (unit == GUN || unit == 603 /* FOREGRIP */ || unit == OPTIC)) evaluate_all(unit);
+  if (cascades_rig && unit == RIG) evaluate_all(GUN);
   if (evaluates == unit) { /* the engine's evaluation, for that unit's nodes with a parent in it: world = local x parent's world */
     uint32_t nodes, links[16];
     CHECK(read_fake(&f, object_of(unit) + 0x70, &nodes, 4) && nodes <= 16 && read_fake(&f, links_of(unit), links, nodes * 4));
@@ -207,7 +212,7 @@ static void fresh(void) {
   const TfpArmDriveHost host = {NULL, memory, is_executable, set_local, update_unit};
   tfp_arm_drive_set_host(&host);
   forget_calls();
-  fault_set_at = 0, not_executable = 0, evaluates = 0, evaluates_rig = evaluates_glove = false;
+  fault_set_at = 0, not_executable = 0, evaluates = 0, evaluates_rig = evaluates_glove = evaluates_tree = cascades_rig = false;
 }
 
 /* What the retired maths asks for: bound on the frame, the body's socket aligned to the rig's own socket
@@ -4007,6 +4012,126 @@ static void test_visible_hand_alone(void) {
          off + 1);
 }
 /* The probe's readings for each cause it is there to tell apart. */
+/* ---- round 73: the gun's units kept together (the user: "the hand, grip, muzzle attachment, and optic float off the weapon
+ * when moving") ---- */
+/* Each unit's local records made from its worlds as they are (node 0 on its parent's `socket`, the others on node 0), so the
+ * fake engine's evaluation gives back what is there. */
+static void tree_records(uint32_t ref, uintptr_t parent_worlds, uint32_t socket, uint32_t nodes) {
+  TfpGraftMatrix w0, p, wi;
+  CHECK(read_fake(&f, worlds_of(ref), &w0, 64) && read_fake(&f, parent_worlds + socket * 64, &p, 64));
+  TfpGraftLocal l = REST;
+  TfpGraftMatrix rel = tfp_graft_relative(&w0, &p);
+  tfp_graft_set_local(&l, &rel), put(locals_of(ref) + 0, &l, 64);
+  for (uint32_t i = 1; i < nodes; i++) {
+    uint32_t link;
+    CHECK(read_fake(&f, links_of(ref) + i * 4, &link, 4));
+    if ((link & 65535) != 1) n32(links_of(ref) + i * 4, (0u << 16) | 1);
+    CHECK(read_fake(&f, worlds_of(ref) + i * 64, &wi, 64));
+    TfpGraftLocal li = REST;
+    rel = tfp_graft_relative(&wi, &w0);
+    tfp_graft_set_local(&li, &rel);
+    if (ref == GUN && i == 2) CHECK(read_fake(&f, locals_of(GUN) + 2 * 64, &li, 64)); /* the IK_left keeps the game's record */
+    put(locals_of(ref) + i * 64, &li, 64);
+  }
+}
+/* the game's frame as the fake has it: the gun's units evaluated (update_scene), then the rig moved by `step` with the arms on it
+ * (the placement and motion after update_scene, the first-person rig's update), the gun's units left where they were */
+static void tree_frame(const float *step) {
+  evaluate_all(GUN), evaluate_all(FOREGRIP), evaluate_all(OPTIC);
+  TfpGraftMatrix w[TFP_GRAFT_RIG_NODES];
+  CHECK(read_fake(&f, worlds_of(RIG), w, sizeof w));
+  for (unsigned i = 0; i < TFP_GRAFT_RIG_NODES; i++)
+    for (unsigned j = 0; j < 3; j++) w[i].values[12 + j] += step[j];
+  put(worlds_of(RIG), w, sizeof w);
+  evaluate_all(RIG), evaluate_all(GLOVE);
+}
+/* how far the fitted grip's node and the optic's root are from where the gun's evaluated node 1 puts them; the rig's hand
+ * (node 13) from the grip's node as it is then */
+static float tree_gap(float *hand_m) {
+  TfpGraftMatrix g1, w[2];
+  TfpGraftLocal l[2];
+  float most = 0;
+  CHECK(read_fake(&f, worlds_of(GUN) + 64, &g1, 64));
+  CHECK(read_fake(&f, locals_of(FOREGRIP), l, sizeof l) && read_fake(&f, worlds_of(FOREGRIP), w, sizeof w));
+  const TfpGraftMatrix m0 = tfp_graft_local_matrix(&l[0]), e0 = tfp_graft_product(&m0, &g1);
+  const TfpGraftMatrix m1 = tfp_graft_local_matrix(&l[1]), e1 = tfp_graft_product(&m1, &e0);
+  most = fmaxf(grip_m(&w[0], &e0), grip_m(&w[1], &e1));
+  TfpGraftMatrix o, hand;
+  TfpGraftLocal ol;
+  CHECK(read_fake(&f, locals_of(OPTIC), &ol, 64) && read_fake(&f, worlds_of(OPTIC), &o, 64));
+  const TfpGraftMatrix om = tfp_graft_local_matrix(&ol), oe = tfp_graft_product(&om, &g1);
+  most = fmaxf(most, grip_m(&o, &oe));
+  CHECK(read_fake(&f, worlds_of(RIG) + 13 * 64, &hand, 64));
+  *hand_m = grip_m(&hand, &e1);
+  return most;
+}
+static float tree_gap_seen, tree_hand_seen;
+static void note_tree(void) { tree_gap_seen = tree_gap(&tree_hand_seen); }
+static void test_gun_kept_together(void) {
+  float ahead[3];
+  forward_of_socket(.12f, -.04f, ahead);
+  visible_world(ahead, true);
+  tree_records(GUN, worlds_of(RIG), TFP_GRAFT_RIG_SOCKET, 4), tree_records(FOREGRIP, worlds_of(GUN), 1, 2), tree_records(OPTIC, worlds_of(GUN), 1, 2);
+  evaluates_tree = cascades_rig = true;
+  evaluates = 0;
+  static const float still[3] = {0, 0, 0};
+  tree_frame(still);
+  float hand_m;
+  CHECK(tree_gap(&hand_m) < 1e-5f); /* the records give back what is there */
+  tfp_arm_drive_set(false, true, 1);
+  tfp_arm_drive_set_grip(true, false);
+  tfp_arm_drive_set_game_ik(true);
+  tfp_arm_drive_set_game_ik_alone(true);
+  tfp_arm_drive_set_visible_hand(true);
+  uint64_t t = 1000;
+  for (int i = 0; i < 80; i++) tree_frame(still), vis_draw(t += 16, note_tree);
+  (void)vis_take();
+  CHECK(tree_gap_seen < 1e-5f && tree_hand_seen < 1e-3f); /* standing still: on the grip, the gun whole */
+  /* moving: the rig 1 cm a frame sideways (0.6 m/s at 60 frames a second). Up to round 72 (tree=off): the reach's update of
+   * the rig brings the gun along and leaves its attachments a frame behind, and the hand on the grip where it was */
+  float step[3];
+  for (unsigned j = 0; j < 3; j++) step[j] = .01f * rig_world[TFP_GRAFT_RIG_SOCKET].values[j];
+  tfp_arm_drive_set_tree_refresh(false);
+  float worst_gap = 0, worst_hand = 0;
+  for (int i = 0; i < 30; i++) {
+    tree_frame(step), vis_draw(t += 16, note_tree);
+    if (i >= 5) worst_gap = fmaxf(worst_gap, tree_gap_seen), worst_hand = fmaxf(worst_hand, tree_hand_seen);
+  }
+  TfpArmDriveVisible v = vis_take();
+  printf("arm drive: round 73: tree=off, moving 1 cm a frame: the attachments %.4f m off the gun as drawn, the hand %.4f m off the grip\n",
+         (double)worst_gap, (double)worst_hand);
+  CHECK(worst_gap > .009f && worst_hand > .009f); /* the float, reproduced */
+  CHECK(v.float_m[TFP_ARM_VIS_WRITTEN].most_m > .009f && !v.tree_frames);
+  /* round 73: the gun's units brought up to date before the grip is read and after the rig's update: nothing floats, the hand
+   * on the grip where the gun is, every frame */
+  tfp_arm_drive_set_tree_refresh(true);
+  worst_gap = worst_hand = 0;
+  for (int i = 0; i < 30; i++) {
+    tree_frame(step), vis_draw(t += 16, note_tree);
+    if (i >= 2) worst_gap = fmaxf(worst_gap, tree_gap_seen), worst_hand = fmaxf(worst_hand, tree_hand_seen);
+  }
+  v = vis_take();
+  printf("arm drive: round 73: moving 1 cm a frame: the attachments %.6f m off the gun as drawn, the hand %.6f m off the grip\n",
+         (double)worst_gap, (double)worst_hand);
+  CHECK(worst_gap < 1e-4f && worst_hand < 1e-3f);
+  CHECK(v.float_m[TFP_ARM_VIS_ENTRY].most_m < 1e-4f && v.gun_m[TFP_ARM_VIS_ENTRY].most_m > .009f); /* the game's: the gun a frame behind the rig */
+  CHECK(v.float_m[TFP_ARM_VIS_WRITTEN].most_m < 1e-4f && v.gun_m[TFP_ARM_VIS_WRITTEN].most_m < 1e-4f && v.float_deg[TFP_ARM_VIS_WRITTEN].most_m < .1f);
+  CHECK(v.tree_frames == 30 && v.tree_updates >= 90 && v.float_parts == 3);
+  const char *line = tfp_arm_drive_visible_float_line(&v);
+  printf("arm drive: round 73: %s (%zu characters)\n", line, strlen(line));
+  CHECK(line && strlen(line) < 640 && strstr(line, "the gun's 3 units from where their parents put them") && strstr(line, "brought up to date by this mod on 30 frames"));
+  /* the reach off (visible_hand_on.txt gone: round 73's default): nothing of the gun's units is updated by this mod (the IK
+   * target already on the grip writes nothing), the game's own evaluation stays as it is */
+  tfp_arm_drive_set_visible_hand(false);
+  for (int i = 0; i < 30; i++) tree_frame(still), vis_draw(t += 16, NULL);
+  (void)vis_take();
+  forget_calls();
+  for (int i = 0; i < 10; i++) tree_frame(step), vis_draw(t += 16, NULL);
+  v = vis_take();
+  for (unsigned c = 0; c < call_count; c++) CHECK(calls[c].unit != GUN && calls[c].unit != FOREGRIP && calls[c].unit != OPTIC);
+  CHECK(!v.tree_frames && v.float_m[TFP_ARM_VIS_DRAWN].most_m < 1e-4f);
+  CHECK(tfp_arm_drive_release() && !tfp_arm_drive_held());
+}
 static void test_visible_hand_probe(void) {
   float ahead[3];
   forward_of_socket(.12f, -.04f, ahead);
@@ -4164,6 +4289,7 @@ int main(int argc, char **argv) {
   test_game_ik_foregrip_choice();
   test_visible_hand_alone();
   test_visible_hand_probe();
+  test_gun_kept_together();
   if (argc == 3) test_rest_recorded(argv[2]);
   printf("arm drive: %u checks passed\n", checks);
   return 0;

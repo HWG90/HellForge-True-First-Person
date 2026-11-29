@@ -43,5 +43,9 @@ const TfpWinHook *tfp_render_slot_hook(void);
  * the draw's, all or none. Call tfp_render_slot_want_points before the hook goes in. */
 void tfp_render_slot_want_points(unsigned mask);
 void tfp_render_slot_set_point(unsigned point);
+/* Round 73 lever (the feel build's reach_try.txt wait_us=N, a test only): before the drive writes at the render preparation the
+ * game thread waits N microseconds (at most 5000), to see whether the flicker is work of other threads still in flight there.
+ * 0: no wait (the default). */
+void tfp_render_slot_set_wait_us(unsigned us);
 unsigned tfp_render_slot_point(void);
 #endif

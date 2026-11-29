@@ -115,6 +115,11 @@ static ExtraSlot extras[] = {
                                     "488b05e10087020f28cf498b8ee8100000488b5008ff9220040000", 0, 0},
     [TFP_WRITE_POINT_PREPARE - 1] = {"render preparation (application +0x30)", UINT32_C(0x27c9e60), 0x30, UINT32_C(0x318090), UINT32_C(0xab76d6),
                                       UINT32_C(0xab76ea), "48895c2408574883ec30488bf9488b0d64816f01", "488b052bec8602498bca488b5010488b4230ffd0", 0, 0},
+    /* round 73: the main update's last engine call, WorldAPI +0x30 (exe+0x335360) on the main world (G+0x10e8), called at
+     * game+0xab7646 (return 0xab7649) after the first-person rig's update (0x127a420 at game+0xab6f11); this mod acts once it has
+     * returned. A lever only (arm_points.txt, arm_write_point.txt "end"). */
+    [TFP_WRITE_POINT_END - 1] = {"the main update's end (WorldAPI +0x30)", UINT32_C(0x27cab40), 0x30, UINT32_C(0x335360), UINT32_C(0xab7634),
+                                  UINT32_C(0xab7649), "48894c24085541574883ec484c8bf9488b8950002300", "488b05cdec8602498b8ee8100000488b5008ff5230", 0, 0},
 };
 enum { EXTRAS = sizeof extras / sizeof extras[0] };
 static volatile LONG point;          /* TFP_WRITE_POINT_*: where the drive writes (any thread sets it; the game thread reads it) */
@@ -357,7 +362,7 @@ static void write_point(int i, uint64_t world) {
     return;
   }
   depth = 1;
-  stamp(i);
+  if (i < 3) stamp(i); /* round 73: the main update's end is not one of the Timing line's points */
   tfp_write_point_set(&wp, tfp_render_slot_point());
   tfp_write_point_early(&wp, (unsigned)i + 1, world, &drive_ops);
   depth = 0;
@@ -381,16 +386,39 @@ static __declspec(noinline) void scene_thunk(void *world, float dt) {
     ((WorldDt2)(uintptr_t)extras[1].original)(world, dt);
   } __finally { InterlockedDecrement(&inflight); }
 }
+static volatile LONG wait_us; /* round 73 lever: tfp_render_slot_set_wait_us */
+void tfp_render_slot_set_wait_us(unsigned us) { InterlockedExchange(&wait_us, (LONG)(us > 5000 ? 5000 : us)); }
+static void wait_before_write(void) {
+  const LONG us = InterlockedCompareExchange(&wait_us, 0, 0);
+  if (us <= 0 || tfp_render_slot_point() != TFP_WRITE_POINT_PREPARE || !game_thread_now()) return;
+  LARGE_INTEGER rate, t0, t;
+  QueryPerformanceFrequency(&rate), QueryPerformanceCounter(&t0);
+  const LONG64 until = t0.QuadPart + rate.QuadPart * us / 1000000;
+  do { SwitchToThread(); QueryPerformanceCounter(&t); } while (t.QuadPart < until);
+}
 static __declspec(noinline) void prepare_thunk(void *world) {
   const uint64_t from = (uint64_t)(uintptr_t)_ReturnAddress();
   InterlockedIncrement(&inflight);
   __try {
-    if (from == tfp_win_game() + extras[2].return_game) write_point(2, (uint64_t)(uintptr_t)world);
+    if (from == tfp_win_game() + extras[2].return_game) wait_before_write(), write_point(2, (uint64_t)(uintptr_t)world);
     ((WorldOnly)(uintptr_t)extras[2].original)(world);
   } __finally { InterlockedDecrement(&inflight); }
 }
+/* round 73: the main update's end (WorldAPI +0x30, world only); this mod acts once it has returned */
+static __declspec(noinline) void end_thunk(void *world) {
+  const uint64_t from = (uint64_t)(uintptr_t)_ReturnAddress();
+  const bool main_end = from == tfp_win_game() + extras[3].return_game;
+  InterlockedIncrement(&inflight);
+  __try {
+    /* END_BEFORE: before it is forwarded (after the first-person rig's update 0x127a420 at game+0xab6f11) */
+    if (main_end && tfp_render_slot_point() == TFP_WRITE_POINT_END_BEFORE) write_point(TFP_WRITE_POINT_END_BEFORE - 1, (uint64_t)(uintptr_t)world);
+    ((WorldOnly)(uintptr_t)extras[3].original)(world);
+    if (main_end) write_point(3, (uint64_t)(uintptr_t)world);
+  } __finally { InterlockedDecrement(&inflight); }
+}
 static uint64_t extra_thunk_address(int which) {
-  return which == 0 ? (uint64_t)(uintptr_t)anim_thunk : which == 1 ? (uint64_t)(uintptr_t)scene_thunk : (uint64_t)(uintptr_t)prepare_thunk;
+  return which == 0 ? (uint64_t)(uintptr_t)anim_thunk : which == 1 ? (uint64_t)(uintptr_t)scene_thunk
+       : which == 2 ? (uint64_t)(uintptr_t)prepare_thunk : (uint64_t)(uintptr_t)end_thunk;
 }
 
 /* The arm drive's own time inside the primary draw since the last call: frames measured, mean and largest in

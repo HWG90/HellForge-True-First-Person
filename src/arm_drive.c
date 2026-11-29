@@ -291,10 +291,15 @@ static struct {
   bool reach_keep;           /* round 71: the alone reach's writes stay in the rig past the draw, put back before the next write
                               * (tfp_arm_drive_set_reach_keep, src/write_point.h keep) */
   uint64_t reach_kept;       /* round 71: draws whose reach was kept past them (for the log) */
+  bool gun_updated;          /* round 73: this frame's writes updated the gun unit (gik_frame) */
+  bool tree_off;             /* round 73 lever (reach_try.txt tree=off): the gun's units are not brought up to date after this
+                              * mod's writes (keep_gun_together), as up to round 72 */
   /* round 67, the probe of the hand that is drawn (tfp_arm_drive_visible_take): one primary draw at a time, from the hook's
    * entry to tfp_arm_drive_after_draw */
   struct {
     bool on;                 /* this draw is measured: the units below are of it */
+    bool tree_on;            /* round 73: the gun's units of this draw are measured (the float), with or without a fitted grip */
+    uintptr_t world;
     uintptr_t rig, rig_worlds, grip, camera, gun, body;
     uint32_t rig_ref, grip_ref, grip_node, camera_ref, gun_ref, body_ref;
     bool has_written;
@@ -430,6 +435,102 @@ static bool refresh_arms(const Api *a, uintptr_t world, uintptr_t rig, uintptr_t
     }
   }
   return true;
+}
+
+/* ---- round 73: the gun's units kept together (the float, docs/design/specs/2026-11-29-foregrip-direct.md "Round 73") ---- */
+/* How far a mounted part's root (each node of it hung on its parent's array) is from where its parent's node and its own local
+ * record put it: metres, and degrees between the axes with their scale taken out. false: not mounted as expected. */
+static bool mount_gap(const Part *part, float *m, float *degrees) {
+  uintptr_t external, parent_worlds, links, locals, worlds;
+  uint32_t nodes, parent_nodes;
+  static uint32_t graph[512];
+  *m = *degrees = 0;
+  if (!u32(part->object + L_UNIT_NODES, &nodes) || !nodes || nodes > 512 || !u32(part->parent + L_UNIT_NODES, &parent_nodes) || !parent_nodes ||
+      parent_nodes > 512 || !ptr(part->object + L_UNIT_EXTERNAL, &external) || !ptr(part->parent + L_UNIT_WORLDS, &parent_worlds) ||
+      external != parent_worlds || !ptr(part->object + L_UNIT_LINKS, &links) || !ptr(part->object + L_UNIT_LOCALS, &locals) ||
+      !ptr(part->object + L_UNIT_WORLDS, &worlds) || !rd(links, graph, nodes * sizeof *graph))
+    return false;
+  bool mounted = false;
+  for (unsigned i = 0; i < nodes; ++i) {
+    if ((uint16_t)graph[i] != 2) continue;
+    const unsigned socket = graph[i] >> 16;
+    TfpGraftLocal local;
+    TfpGraftMatrix parent, actual;
+    if (socket >= parent_nodes || !rd(external + 64 * (uintptr_t)socket, &parent, sizeof parent) || !rd(locals + 64 * (uintptr_t)i, &local, sizeof local) ||
+        !rd(worlds + 64 * (uintptr_t)i, &actual, sizeof actual))
+      return false;
+    mounted = true;
+    double gap = 0, trace = 0;
+    bool axes = true;
+    for (unsigned j = 0; j < 3; ++j) {
+      double expected = parent.values[12 + j];
+      for (unsigned k = 0; k < 3; ++k) expected += (double)local.position[k] * parent.values[4 * k + j];
+      gap += (expected - actual.values[12 + j]) * (expected - actual.values[12 + j]);
+    }
+    for (unsigned axis = 0; axis < 3 && axes; ++axis) {
+      double e[3], a[3], el = 0, al = 0, dot = 0;
+      for (unsigned j = 0; j < 3; ++j) {
+        e[j] = 0;
+        for (unsigned k = 0; k < 3; ++k) e[j] += (double)local.basis[3 * axis + k] * parent.values[4 * k + j];
+        a[j] = actual.values[4 * axis + j], el += e[j] * e[j], al += a[j] * a[j];
+      }
+      if (!(el > 1e-12) || !(al > 1e-12)) { axes = false; break; } /* a folded part: its position alone */
+      for (unsigned j = 0; j < 3; ++j) dot += e[j] * a[j];
+      trace += dot / sqrt(el * al);
+    }
+    const double c = (trace - 1) / 2;
+    const float here_m = (float)sqrt(gap), here_deg = axes ? (float)(acos(c > 1 ? 1 : c < -1 ? -1 : c) * 57.29577951308232) : 0;
+    if (!isfinite(here_m) || !isfinite(here_deg)) return false;
+    if (here_m > *m) *m = here_m;
+    if (here_deg > *degrees) *degrees = here_deg;
+  }
+  return mounted;
+}
+static void mounted_elsewhere(const Units *u, Tree *tree);
+/* The gun's units: the gun on the rig, its attachments, and units mounted on its matrices from elsewhere. false: none read. */
+static bool gun_tree(const Units *u, Tree *tree) {
+  tree->count = 0;
+  if (u->gun_away || !u->weapon || !collect(u->world, u->rig, u->weapon, u->weapon_ref, 0, tree) || !tree->count) return false;
+  mounted_elsewhere(u, tree);
+  return true;
+}
+/* The most any part is off its mount (mount_gap), over the parts that could be read: the gun on the rig's socket (gun_*), and
+ * every other unit on the gun (part_*); *parts: how many were read. */
+static void tree_float(const Units *u, float *gun_m, float *gun_deg, float *part_m, float *part_deg, uint32_t *parts) {
+  Tree tree;
+  *gun_m = *gun_deg = *part_m = *part_deg = 0, *parts = 0;
+  if (!gun_tree(u, &tree)) return;
+  for (unsigned i = 0; i < tree.count; ++i) {
+    float pm, pd;
+    if (!part_owner(u->world, &tree.units[i]) || !mount_gap(&tree.units[i], &pm, &pd)) continue;
+    ++*parts;
+    float *m = i ? part_m : gun_m, *deg = i ? part_deg : gun_deg;
+    if (pm > *m) *m = pm;
+    if (pd > *deg) *deg = pd;
+  }
+}
+/* Round 73 (the user, 2026-11-29: "the hand, grip, muzzle attachment, and optic float off the weapon when moving"): after this
+ * mod's writes in a frame, every unit of the gun that is not where its parent now puts it is updated, parents first (the gun on
+ * the rig's socket, then its attachments, then units mounted on it from elsewhere), so the gun's units are drawn together and
+ * the reach aims at the grip where the gun is. A part not mounted as expected is skipped with its descendants. The number
+ * updated; -1: an engine call faulted. */
+static int keep_gun_together(const Units *u, const Api *a) {
+  Tree tree;
+  if (d.tree_off || !gun_tree(u, &tree)) return 0;
+  int updated = 0;
+  for (unsigned i = 0; i < tree.count; ++i) {
+    const Part *part = &tree.units[i];
+    bool current = false;
+    if (!part_owner(u->world, part) || !mount_current(part, &current)) {
+      while (i + 1 < tree.count && tree.units[i + 1].depth > part->depth) ++i;
+      continue;
+    }
+    if (current) continue;
+    if (!update(a, u->world, part->ref)) return -1;
+    d.stats.pieces++, updated++;
+  }
+  if (updated > 0) d.vis.seen.tree_frames++, d.vis.seen.tree_updates += (uint32_t)updated;
+  return updated;
 }
 
 /* ---- putting the game's values back (graft:147-179 graft_restore_graph) ---- */
@@ -1441,6 +1542,7 @@ static void gik_frame(const Units *u, const Api *a) {
     d.gik.applied = out, d.gik.owned = true;
     seen->ik_writes++;
     if (!update(a, u->world, u->weapon_ref)) { seen->ik_why = TFP_GIK_FAULT, seen->ik_share = (float)share; return; }
+    d.gun_updated = true; /* round 73: the gun alone was evaluated again: its attachments follow (keep_gun_together) */
   } else d.gik.applied = out, d.gik.owned = true;
   const float *g = d.gik.target.values + 12, *o = game.position;
   seen->ik_m = sqrtf((g[0] - o[0]) * (g[0] - o[0]) + (g[1] - o[1]) * (g[1] - o[1]) + (g[2] - o[2]) * (g[2] - o[2]));
@@ -1600,6 +1702,21 @@ static void vis_measure(unsigned point) {
     v->has_camera = true;
   }
 }
+/* Round 73: the float at one of the three points: the gun's units from where their parents put them (tree_float). */
+static void vis_float(unsigned point) {
+  TfpArmDriveVisible *v = &d.vis.seen;
+  if (!d.vis.tree_on) return;
+  if (unit(d.vis.rig_ref) != d.vis.rig || unit(d.vis.gun_ref) != d.vis.gun) { d.vis.tree_on = false; return; }
+  const Units u = {.world = d.vis.world, .rig = d.vis.rig, .rig_ref = d.vis.rig_ref, .weapon = d.vis.gun, .weapon_ref = d.vis.gun_ref,
+                   .body = unit(d.vis.body_ref) == d.vis.body ? d.vis.body : 0, .body_ref = d.vis.body_ref};
+  float gun_m, gun_deg, m, degrees;
+  uint32_t parts;
+  tree_float(&u, &gun_m, &gun_deg, &m, &degrees, &parts);
+  if (!parts) return;
+  vis_point(&v->float_m[point], m), vis_point(&v->float_deg[point], degrees);
+  vis_point(&v->gun_m[point], gun_m), vis_point(&v->gun_deg[point], gun_deg);
+  v->float_parts = parts;
+}
 /* The hook's entry, before any write of this mod: which grip node is the fitted one (gik_choose: the one the game's IK target
  * goes to), and the first point. */
 static void vis_begin(const Units *u, bool drive_on) {
@@ -1608,6 +1725,10 @@ static void vis_begin(const Units *u, bool drive_on) {
   uint32_t why;
   d.vis.on = false, d.vis.has_written = false, d.vis.grip = 0, d.vis.entry_m = d.vis.entry_own_m = INFINITY;
   v->frames++, v->drive_frames += drive_on, v->reach_on = d.visible_hand;
+  /* round 73: the gun's units as the game left them (the float), whether or not a grip is fitted */
+  d.vis.tree_on = !u->gun_away && u->weapon, d.vis.world = u->world, d.vis.rig = u->rig, d.vis.rig_ref = u->rig_ref;
+  d.vis.gun = u->weapon, d.vis.gun_ref = u->weapon_ref, d.vis.body = u->body, d.vis.body_ref = u->body_ref;
+  vis_float(TFP_ARM_VIS_ENTRY);
   if (!ptr(u->rig + L_UNIT_WORLDS, &rig_worlds)) return;
   vis_arms(u, rig_worlds);
   uintptr_t grip = 0;
@@ -1650,6 +1771,9 @@ static void reach_alone(const Units *u, const Api *a) {
    * (not measured: far). Eased out like any other let-go; taken again once the game brings the hand back. */
   if (wanted && !(d.vis.entry_m <= TFP_ARM_VIS_LET_GO_M) && !(d.vis.entry_own_m <= TFP_ARM_VIS_LET_GO_M)) wanted = false, v->let_go++;
   if (!wanted && !d.grip.ik.active && !(d.grip.ik.weight > 0) && !(d.grip.finger_weight > 0)) return;
+  /* round 73: the gun's units where the rig now puts them before the grip is read: the game's own evaluation of them can be from
+   * before the rig last moved, and the reach's update of the rig brings the gun along but not its attachments (the float) */
+  if (keep_gun_together(u, a) < 0) return;
   if (!ptr(u->rig + L_UNIT_LOCALS, &locals) || locals != d.locals || !ptr(u->rig + L_UNIT_WORLDS, &rig_worlds) || !rd(locals, current, sizeof current) ||
       !rd(rig_worlds, rig_now, sizeof rig_now))
     return;
@@ -1747,7 +1871,10 @@ static void reach_alone(const Units *u, const Api *a) {
   if (changed && update(a, u->world, u->rig_ref)) refresh_arms(a, u->world, u->rig, rig_worlds, d.arms, d.arm_count);
 }
 void tfp_arm_drive_after_draw(void) {
-  if (!d.has_host || !d.vis.on) return;
+  if (!d.has_host) return;
+  vis_float(TFP_ARM_VIS_DRAWN); /* round 73 */
+  d.vis.tree_on = false;
+  if (!d.vis.on) return;
   vis_measure(TFP_ARM_VIS_DRAWN);
   d.vis.on = false;
 }
@@ -1848,6 +1975,23 @@ const char *tfp_arm_drive_visible_frames_line(const TfpArmDriveVisible *v) {
   return line;
 }
 
+const char *tfp_arm_drive_visible_float_line(const TfpArmDriveVisible *v) {
+  static char line[640];
+  static const char *const at[TFP_ARM_VIS_POINTS] = {"at the hook's entry", "after this mod's writes", "once the draw returned"};
+  if (!v->float_parts) return NULL;
+  int n = snprintf(line, sizeof line, "the gun's %u units from where their parents put them (its attachments on the gun; the gun on the rig's socket):",
+                   (unsigned)v->float_parts);
+  for (unsigned p = 0; p < TFP_ARM_VIS_POINTS && n > 0 && (size_t)n < sizeof line; ++p) {
+    if (!v->float_m[p].n) continue;
+    n += snprintf(line + n, sizeof line - (size_t)n, " %s %.4f m / %.2f deg (most %.4f m / %.2f deg; the gun %.4f m / %.2f deg, most %.4f m / %.2f deg; %u frames);",
+                  at[p], (double)v->float_m[p].m, (double)v->float_deg[p].m, (double)v->float_m[p].most_m, (double)v->float_deg[p].most_m,
+                  (double)v->gun_m[p].m, (double)v->gun_deg[p].m, (double)v->gun_m[p].most_m, (double)v->gun_deg[p].most_m, (unsigned)v->float_m[p].n);
+  }
+  if (n > 0 && (size_t)n < sizeof line)
+    snprintf(line + n, sizeof line - (size_t)n, " brought up to date by this mod on %u frames (%u units)%s", (unsigned)v->tree_frames,
+             (unsigned)v->tree_updates, d.tree_off ? " [tree=off: not brought up to date]" : "");
+  return line;
+}
 const char *tfp_arm_drive_visible_arm_line(const TfpArmDriveVisible *v) {
   static char line[690];
   static const char *const names[TFP_ARM_VIS_ARM_NODES] = {"root 7", "shoulder 10", "node 11", "elbow 12", "hand 13"};
@@ -1904,6 +2048,7 @@ static uint32_t drive(const Units *u) {
       if (!tfp_graft_mix(&base[i], &poses[i], d.weight, &target[i])) return TFP_ARM_POSE;
     d.grip.measure = false; /* grip_frame says, when it runs */
     if (d.grip.on || d.grip.ik.active || d.grip.ik.weight > 0 || d.grip.finger_weight > 0) grip_frame(u, body, target);
+    d.gun_updated = false;
     if (d.gik.on || d.gik.owned) gik_frame(u, &a); /* round 42b: the game's IK target, after grip_frame said what is held */
     /* For the log (stats.draw.sock_m): the socket as it is about to be drawn less the game's own, along the view.
      * Both are locals of the socket's parent (the rig's root, which the drive does not write), so the difference
@@ -1941,7 +2086,9 @@ static uint32_t drive(const Units *u) {
     int weapon = u->gun_away ? 1 : update_weapon(&a, u->world, &tree);
     if (weapon <= 0) return weapon ? TFP_ARM_FAULT : TFP_ARM_TREE;
   }
+  if (!d.bend && !changed && d.gun_updated && keep_gun_together(u, &a) < 0) return TFP_ARM_FAULT; /* round 73: gik_frame's update of the gun when no joint changed */
   vis_measure(TFP_ARM_VIS_WRITTEN); /* round 67: the probe's second point, as the draw is forwarded */
+  vis_float(TFP_ARM_VIS_WRITTEN);
   if (!d.bend) grip_drawn(rig_worlds); /* nothing written: the hand as the game evaluated it (round 36b) */
   return TFP_ARM_NONE;
 }
@@ -1985,6 +2132,7 @@ void tfp_arm_drive_set_reach_style(unsigned pole, bool natural_hold, bool thumb_
   d.grip.pole = pole, d.grip.natural_hold = natural_hold, d.grip.thumb_forward = thumb_forward;
 }
 void tfp_arm_drive_set_reach_keep(bool keep) { d.reach_keep = keep; }
+void tfp_arm_drive_set_tree_refresh(bool on) { d.tree_off = !on; }
 bool tfp_arm_drive_keep_written(void) {
   const bool keep = d.reach_keep && d.owned && d.own_reach;
   d.reach_kept += keep;
@@ -2190,13 +2338,20 @@ static bool gik_alone_frame(uint64_t world) {
   if (d.bend || ((!d.bound || !same_units(&u, &d.units) || d.bound_bend) && !bind(&u))) d.bound = false; /* no map: the reach does not run */
   vis_begin(&u, false);
   d.grip.seen.ik_alone++;
+  d.gun_updated = false;
   gik_frame(&u, &a);
+  /* round 73: the gun's units together before the reach reads the grip (gik_frame's update moves the gun alone), and again
+   * after the reach's update of the rig the gun hangs on */
+  if (d.gun_updated && keep_gun_together(&u, &a) < 0) return false;
+  const uint64_t joints = d.stats.joints;
   reach_alone(&u, &a);
+  if (d.stats.joints != joints && keep_gun_together(&u, &a) < 0) return false;
   vis_measure(TFP_ARM_VIS_WRITTEN);
+  vis_float(TFP_ARM_VIS_WRITTEN);
   return true;
 }
 bool tfp_arm_drive_render(uint64_t world, bool game_thread) {
-  d.vis.on = false; /* the probe measures only a draw it began (vis_begin) */
+  d.vis.on = d.vis.tree_on = false; /* the probe measures only a draw it began (vis_begin) */
   if (!d.has_host || (!d.on && !d.gik.alone && !d.owned && !d.gik.owned)) return false;
   if (!game_thread) {
     if (d.on) refused(TFP_ARM_THREAD);
