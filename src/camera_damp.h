@@ -119,6 +119,7 @@ static inline float tfp_eye_damp_follow(TfpEyeDamp *d, const float *wanted, doub
 #define TFP_EYE_DAMP_ROOT_ALONE 1        /* tools/harness/replay_filter.c asks: an older header has none of this */
 #define TFP_EYE_DAMP_ROOT_ALONE_M .15f   /* the root off its course by this much in a frame, the head by under half as much: the root alone */
 #define TFP_EYE_DAMP_ROOT_ALONE_COURSES 2.0f /* ... and by more than this many of its course's own steps (a stop, a turn: at most two) */
+#define TFP_EYE_DAMP_ROOT_ALONE_SPEED 15.0f /* ... and off it faster than this, m/s (a body's own start or stop: under its run, 10; 72-C's snap 26) */
 typedef struct TfpRootAlone { float root[3], head[3], root_speed[3], head_speed[3]; double tick; bool known, coursed; } TfpRootAlone;
 static inline void tfp_root_alone_reset(TfpRootAlone *r) { memset(r, 0, sizeof *r); }
 /* One frame: `root` and `head` in the world. True: the root moved alone; `shift` takes how far (the world's axes).
@@ -129,7 +130,14 @@ static inline void tfp_root_alone_reset(TfpRootAlone *r) { memset(r, 0, sizeof *
  * turns or goes back) is off it by at most twice the course's step; a snap is a move well beyond that: 72-C's root
  * was off its course by 0.865 m in a frame in which the course went 0.219 m (3.9 steps). So the root alone needs both
  * TFP_EYE_DAMP_ROOT_ALONE_M and more than TFP_EYE_DAMP_ROOT_ALONE_COURSES steps of its course; and after one, the
- * root's course is measured again before anything is asked (a frame later). */
+ * root's course is measured again before anything is asked (a frame later).
+ * Round 61 check: a standing root has a course of 0, so a hard start (the root from standing to a run in one frame,
+ * the head easing in over 4) is off its course by its whole step, more than two of none: taken for the root alone at
+ * 30 fps and below (20 fps 9 m/s: 0.45 m), it moved the damping's point by the step and the eye's worst step change,
+ * a frame later, grew (30 fps 9 m/s: 0.175 -> 0.283 m). How far the root is off its course in a frame, over the frame's
+ * time, is how much its speed changed: a body's own start, stop or turn changes it by no more than it runs (a sprint,
+ * under 10 m/s; a turn back is held by the courses), a snap by far more (72-C: 0.865 m in 33.4 ms, 26 m/s). So the root
+ * alone also needs that over TFP_EYE_DAMP_ROOT_ALONE_SPEED. */
 static inline bool tfp_root_alone_step(TfpRootAlone *r, const float *root, const float *head, double tick, uint32_t max_gap_ms, float *shift) {
   shift[0] = shift[1] = shift[2] = 0;
   if (!tfp_finite3(root) || !tfp_finite3(head) || !isfinite(tick)) { tfp_root_alone_reset(r); return false; }
@@ -146,7 +154,8 @@ static inline bool tfp_root_alone_step(TfpRootAlone *r, const float *root, const
     const float root_far = sqrtf(root_off[0]*root_off[0]+root_off[1]*root_off[1]+root_off[2]*root_off[2]);
     const float head_far = sqrtf(head_off[0]*head_off[0]+head_off[1]*head_off[1]+head_off[2]*head_off[2]);
     const float course = sqrtf(r->root_speed[0]*r->root_speed[0]+r->root_speed[1]*r->root_speed[1]+r->root_speed[2]*r->root_speed[2])*dt;
-    alone = root_far >= TFP_EYE_DAMP_ROOT_ALONE_M && root_far > TFP_EYE_DAMP_ROOT_ALONE_COURSES*course && head_far < root_far/2;
+    alone = root_far >= TFP_EYE_DAMP_ROOT_ALONE_M && root_far > TFP_EYE_DAMP_ROOT_ALONE_COURSES*course &&
+            root_far > TFP_EYE_DAMP_ROOT_ALONE_SPEED*dt && head_far < root_far/2;
     if (alone) memcpy(shift, root_off, sizeof root_off);
   }
   for (unsigned i = 0; i < 3; ++i) { r->root_speed[i] = (root[i]-r->root[i])/dt; r->head_speed[i] = (head[i]-r->head[i])/dt; }

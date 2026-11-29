@@ -56,7 +56,9 @@
  *
  * Round 61: built against a camera_damp.h that has THE ROOT ALONE (TFP_EYE_DAMP_ROOT_ALONE), the damping's rule is made
  * again as lock_damp_eye makes it: in a row the damping runs in where the root moved alone (tfp_root_alone_step, on the
- * point damped and the root in the world), the damping's point is moved with it and the run parts from the log there.
+ * point damped and the root in the world, with all its conditions: the 0.15 m, the courses and, since the round 61
+ * check, the speed TFP_EYE_DAMP_ROOT_ALONE_SPEED), the damping's point is moved with it and the run parts from the log
+ * there. With "event", stderr names each such row ("root alone tick T D m") and how many there were.
  *
  * The Trace lines of 0.6.0-feel.39 and before do not say how the root's axes stood. "fit" looks for them: in each
  * frame the turn of the axes from the frame before (any axis) with which this filter presents the eye the log
@@ -181,6 +183,7 @@ static void fit_stretch(const TfpContinuity *begin, const Row *rows, int count, 
 
 static bool settle_on; /* an argument "settle": the helper's settle_on.txt */
 static bool damp_frame, root_frame, floor_on; /* round 49, the arguments "dampframe", "rootframe" and "floor" */
+static unsigned long alone_rows; /* round 61: how many rows THE ROOT ALONE took (stderr, with "event") */
 static bool event; static unsigned long catches; /* round 55, the argument "event"; how many rows THE CATCH took (stderr) */
 /* The level view direction of a row, of unit length; false: the line does not say, or it is straight up or down. */
 static bool level_view(const Row *row, float *h) {
@@ -264,7 +267,8 @@ static void rules_apply(Rules *r, TfpContinuity *c, Row *row, const float *basis
       if (!r->damp.known) tfp_root_alone_reset(&r->root_alone);
       float shift[3];
       if (tfp_root_alone_step(&r->root_alone, row->root, node, row->tick, 250, shift) && ruled && ms > 0 && r->damp.known && !r->damp.releasing) {
-        root_alone = true; to_root(shift, frame, alone_shift); r->diverged = true;
+        root_alone = true; to_root(shift, frame, alone_shift); r->diverged = true; ++alone_rows;
+        if (event) fprintf(stderr, "root alone tick %.3f %.4f m\n", row->tick, (double)sqrtf(shift[0]*shift[0]+shift[1]*shift[1]+shift[2]*shift[2]));
       }
     }
 #endif
@@ -439,6 +443,6 @@ int main(int argc, char **argv) {
     from = to;
   }
   free(rows); free(axes);
-  if (event) fprintf(stderr, "catch rows %lu\n", catches);
+  if (event) fprintf(stderr, "catch rows %lu\nroot alone rows %lu\n", catches, alone_rows);
   return 0;
 }

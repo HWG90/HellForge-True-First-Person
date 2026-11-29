@@ -235,6 +235,35 @@ static float root_stop(bool rule, float ms, float v, float damp_ms, float limit,
   }
   return most;
 }
+/* Round 61 check: a hard start. The body stands, then in frame 10 the root goes from standing to `v` m/s along y in
+ * one frame while the head eases in over 4 frames; it runs on for 1 s. The camera damping `damp_ms`, `limit`, `ms` a
+ * frame. Returns the most the presented eye's step in the world changed from frame to frame (as root_snap measures it,
+ * the head's own change not taken off); `fired` takes how often the root was taken to move alone. `rule`: what the rule
+ * finds is taken off the damping. */
+static float hard_start(bool rule, float ms, float v, float damp_ms, float limit, int *fired) {
+  TfpEyeDamp d; tfp_eye_damp_reset(&d); *fired = 0;
+#ifdef TFP_EYE_DAMP_ROOT_ALONE
+  TfpRootAlone r; tfp_root_alone_reset(&r);
+#else
+  (void)rule;
+#endif
+  const int run = (int)(1000/ms);
+  float ry = 0, hy = 0, hv = 0, shown[3] = {0}, most = 0; double t = 1000;
+  for (int i = 0; i < 10+run; ++i) {
+    t += ms;
+    if (i >= 10) { ry += v*ms/1000; hv = fminf(v, hv+v/4); hy += hv*ms/1000; }
+    const float root[3] = {0, ry, 0}, head[3] = {0, hy, 1.5f}; float rel[3], out[3];
+#ifdef TFP_EYE_DAMP_ROOT_ALONE
+    float shift[3];
+    if (tfp_root_alone_step(&r, root, head, t, 250, shift)) { ++*fired; if (rule) tfp_eye_damp_reseat(&d, shift); }
+#endif
+    for (int k = 0; k < 3; ++k) rel[k] = head[k]-root[k];
+    tfp_eye_damp_follow(&d, rel, t, 250, damp_ms, limit, out);
+    shown[0] = shown[1]; shown[1] = shown[2]; shown[2] = ry+out[1];
+    if (i >= 2) { const float c = fabsf(shown[2]-2*shown[1]+shown[0]); if (c > most) most = c; }
+  }
+  return most;
+}
 int main(void) {
   /* The option's percentage as a time constant: 0 none, 100 % 300 ms, linear; anything else is kept inside that. */
   CHECK(tfp_camera_damping_ms(0) == 0 && tfp_camera_damping_ms(60) == 180 && tfp_camera_damping_ms(100) == 300);
@@ -997,6 +1026,27 @@ int main(void) {
       const float with = root_stop(true, times[a], speeds[b], styles[n].damp_ms, styles[n].limit, &fired);
       const float main_eye = root_stop(false, times[a], speeds[b], styles[n].damp_ms, styles[n].limit, &fired_main);
       printf("  the root stops dead under a head that eases to a stop, %g m/s, %g ms a frame, %s: the eye off the head at most %.4f m (main %.4f), "
+             "taken for the root alone %d times\n", (double)speeds[b], (double)times[a], styles[n].name, (double)with, (double)main_eye, fired);
+      CHECK(fired == 0);
+      CHECK(with == main_eye);
+    }
+  }
+  /* Round 61 check: a hard start is no root alone. A standing root has a course of 0, so a root that goes from
+   * standing to a run in one frame while the head eases in is off its course by its whole step, more than two of the
+   * course's steps (none) and the head under half as far: taken for the root alone, the damping's point was moved by
+   * the step and the eye's worst step change, the frame after, grew (30 fps 9 m/s: 0.175 -> 0.283 m; 20 fps 9 m/s:
+   * 0.10 -> 0.29). A body's own start changes its speed by no more than it runs; a snap goes faster than anything
+   * runs (72-C: 0.865 m in 33.4 ms, 26 m/s): the root alone also needs its move off the course to be faster than
+   * TFP_EYE_DAMP_ROOT_ALONE_SPEED. At 20, 30, 60 and 144 frames a second, 6.5 and 9 m/s, both styles: never taken,
+   * the eye as main has it, to the bit. */
+  {
+    static const float times[] = {50, 33.3f, 16.7f, 6.94f}, speeds[] = {6.5f, 9};
+    static const struct { float damp_ms, limit; const char *name; } styles[] = {{300, TFP_EYE_DAMP_LAG_M, "Bodycam"}, {150, .25f, "Stable"}};
+    for (unsigned a = 0; a < 4; ++a) for (unsigned b = 0; b < 2; ++b) for (unsigned n = 0; n < 2; ++n) {
+      int fired = 0, fired_main = 0;
+      const float with = hard_start(true, times[a], speeds[b], styles[n].damp_ms, styles[n].limit, &fired);
+      const float main_eye = hard_start(false, times[a], speeds[b], styles[n].damp_ms, styles[n].limit, &fired_main);
+      printf("  a hard start, %g m/s, %g ms a frame, %s: the eye's step changed by at most %.4f m (main %.4f), "
              "taken for the root alone %d times\n", (double)speeds[b], (double)times[a], styles[n].name, (double)with, (double)main_eye, fired);
       CHECK(fired == 0);
       CHECK(with == main_eye);

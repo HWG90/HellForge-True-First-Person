@@ -1423,6 +1423,27 @@ rest on code a test ties to the helper.
    cut in two frames after a head placed one frame without a course is two cuts (it was one: the second frame was on
    the first's "course").
 
+**Check (round 61), one risk, fixed.** A second check of 19260e2 found *a hard start taken for the root alone* at low
+frame rates. A standing root has a course of 0, so a root that goes from standing to a run in one frame while the head
+eases in over 4 frames is off its course by its whole step, more than two of the course's steps (none), and the head
+under half as far: the rule fired once, moved the damping's point by the step, and the worst step change, the frame
+after, was bigger than main's (30 fps 9 m/s 0.175 -> 0.283 m, 30 fps 6.5 m/s 0.154 -> 0.204 m, 20 fps 9 m/s
+0.10 -> 0.29 m). How far the root is off its course in a frame, over the frame's time, is how much its speed changed;
+a body's own start, stop or turn changes it by no more than it runs (a sprint start is under 10 m/s; a turn back, up to
+twice the run, is held by the courses), a snap by far more (72-C: 0.865 m in 33.4 ms, 26 m/s). So the root alone also
+needs that over `TFP_EYE_DAMP_ROOT_ALONE_SPEED`, 15 m/s (`src/camera_damp.h`, beside `TFP_EYE_DAMP_ROOT_ALONE_COURSES`).
+At 144 fps nothing changes (a 9 m/s start is 0.06 m in a frame, under the 0.15 m); the cost is that a snap slower than
+15 m/s (under 0.50 m in a 33 ms frame, 0.75 m in 50 ms) is damped as before.
+`tests/camera_damp_test.c`: hard starts at 50, 33.3, 16.7 and 6.94 ms a frame, 6.5 and 9 m/s, both styles: never taken,
+the eye's worst step change exactly main's (Bodycam 0.1813, 0.2125 m at 50 ms; 0.1541, 0.1749 m at 33.3 ms; 0.1041,
+0.1376 m at 16.7 ms; 0.0443, 0.0614 m at 6.94 ms; on the branch before the fix 0.2981, 0.4030, 0.2045, 0.2831 m and
+0.1461 m at 16.7 ms 9 m/s, fired once each); the snap made up still taken (0.1105 -> 0.0000 m) and 72-C's logged rows
+one firing, row 6, 0.8657 m (`tests/camera_continuity_test.c`); the stop at 0 firings, as main. `replay_filter.c`
+"event" now names on stderr each row THE ROOT ALONE takes ("root alone tick T D m", and the count). The 53 logs
+replayed again (`replay.py --event`, main's headers against this tree's): THE ROOT ALONE takes one row in all of them,
+72-C 23:41:33.554 (0.8651 m), and every figure above is the same to the frame (0.06 m frames 3,238 -> 3,231, 17 better,
+18 worse, floats 310 -> 310, cuts 40 -> 38).
+
 ### B. The dive + swap's float, 0.24 to 0.29 m (diagnosed; not changed)
 
 Matrix dive-swap (69-A 23:06:32.283, 0.241 m), Stable soak 71-A #18 (23:26:22.251, 0.263 m), #176 (23:35:23.663,
