@@ -123,6 +123,9 @@ static inline bool tfp_arm_drive_put_back(bool keep_file, bool restore_file) { (
 /* The test of the first game run: ignore the body and turn the rig's l_shoulder by 70 degrees about its
  * own Z, through the same writer and refresh. */
 void tfp_arm_drive_set_bend(bool on);
+/* Round 69: the drive's writes are made before the render preparation (src/write_point.h, arms_prepare.txt), where the screen
+ * shows them; only the probe's reading words change. */
+void tfp_arm_drive_set_early_point(bool on);
 
 /* The action hold (a probe; docs/design/ACTION-CAMERA.md "Action hold"). Off at the start and for good
  * unless this is called with true; off, nothing below differs from before. While on (the controller is
@@ -261,6 +264,10 @@ void tfp_arm_drive_set_game_ik_alone(bool on);
  * Off (wrapped) at the start. With the game's IK target on, the fingers close by that target's share of its way, since
  * the drawn hand is on the handle only as far as the target is. */
 void tfp_arm_drive_set_grip_thumb(bool straight);
+/* Round 68: the left hand's pose on a fitted grip (src/grip_pose.h): built from the grip's handle axis and the gun's forward
+ * instead of the grip node's own turn. NULL: the node's own frame (up to round 67). Copied. */
+struct TfpGripPose;
+void tfp_arm_drive_set_grip_pose(const struct TfpGripPose *pose);
 /* What the grip did in the driven frames since the last call, for the "Grip:" line (the call empties it). */
 enum {
   TFP_ARM_GRIP_OFF = 0,   /* switched off */
@@ -409,6 +416,11 @@ typedef struct TfpArmDriveVisible {
   uint32_t reposed;               /* frames rig node 13 was more than 1 cm from where this mod's writes left it, once the draw returned */
   bool has_camera;
   float camera[3];                /* the hand less the grip along the camera's right, up and forward, once the draw returned, last frame */
+  /* round 68: the last frame's matrices in the gun root's frame (rows X, Y, Z, origin: 12 floats), for the frames line: the
+   * fitted grip's node, the hold the reach aims at (the node with the hand's pose, src/grip_pose.h), the rig's hand at each
+   * point and the camera; has_frame bit i: 0 node, 1 hold, 2..4 the hand at the points, 5 camera */
+  uint32_t has_frame;
+  float frame[6][12];
 } TfpArmDriveVisible;
 void tfp_arm_drive_visible_take(TfpArmDriveVisible *out);
 /* Round 67b: how many of the two lines the log says for a second's measure: 2 in a second with a fitted grip node; with none,
@@ -426,6 +438,9 @@ unsigned tfp_arm_drive_visible_parts(const TfpArmDriveVisible *v, bool *told_non
  * the same points, the rig's hand from the gun's own IK_left at the entry, whether the game rewrote the IK_left, and the
  * hand's offset from the grip along the camera's axes. Static buffers; NULL: nothing for that part. */
 const char *tfp_arm_drive_visible_line(const TfpArmDriveVisible *v, unsigned part);
+/* Round 68: "the fitted grip's node X(..) Y(..) Z(..) @(..); the hold ...; the hand at the entry / written / drawn ...; the
+ * camera ...", each in the gun root's frame (X right, Y forward, Z up), the last frame of the second. NULL: none measured. */
+const char *tfp_arm_drive_visible_frames_line(const TfpArmDriveVisible *v);
 /* After the primary draw has returned (src/render_slot.c, before tfp_arm_drive_after_render, on every draw the hook acted on):
  * the probe's third point. Reads only. */
 void tfp_arm_drive_after_draw(void);

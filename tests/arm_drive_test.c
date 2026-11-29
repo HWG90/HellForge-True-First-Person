@@ -9,6 +9,7 @@
 #include "arm_weight.h"
 #include "offhand_grip.h"
 #include "grip_fingers.h"
+#include "grip_pose.h"
 #include "game_ik.h"
 #include "snapshot.h"
 #include <stdlib.h>
@@ -3718,6 +3719,18 @@ static void note_drawn(void) { drawn_m = vis_grip_m(); }
 static void repose_hand(void) { put(worlds_of(RIG) + 13 * 64, &game_hand, 64); } /* the game's own hand put back inside the draw */
 /* the game poses the rig anew between two draws (game_locals: what it holds now), evaluated with the glove on it */
 static void game_pose(void) { put(locals_of(RIG), game_locals, sizeof game_locals), evaluate_all(RIG), evaluate_all(GLOVE); }
+/* round 68: the frames line's rows (X, Y, Z, origin: 12 floats) */
+static float vis_dot(const float *a, const float *b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+static double vis_rows_degrees(const float *a, const float *b) {
+  double trace = 0;
+  for (unsigned i = 0; i < 9; i++) trace += (double)a[i] * b[i];
+  const double c = (trace - 1) / 2;
+  return acos(c > 1 ? 1 : c < -1 ? -1 : c) * 180 / 3.14159265358979323846;
+}
+static float vis_gap(const float *a, const float *b) {
+  const float d[3] = {a[9] - b[9], a[10] - b[10], a[11] - b[11]};
+  return sqrtf(vis_dot(d, d));
+}
 static void test_visible_hand_alone(void) {
   float ahead[3];
   forward_of_socket(.12f, -.04f, ahead); /* the standard vertical grip: 0.12 m forward and down from the gun's own node */
@@ -3804,10 +3817,56 @@ static void test_visible_hand_alone(void) {
   {
     const char *line = tfp_arm_drive_visible_line(&v, 0), *more = tfp_arm_drive_visible_line(&v, 1);
     printf("arm drive: visible hand: the reach on the grip in %d frames of 16 ms: %s\n  %s\n", on + 1, line, more);
-    CHECK(strstr(line, "reach in force 20 of 20 frames, 20 all the way") && strstr(line, "reading: on the grip as drawn"));
+    CHECK(strstr(line, "reach in force 20 of 20 frames, 20 all the way") && strstr(line, "reading: on the grip in the rig's matrices once the draw returned (not what the screen shows: round 68)"));
+    CHECK(!strstr(line, "on the grip as drawn")); /* round 68: the rig's matrices after the draw are not what is drawn */
     CHECK(strstr(more, "drawn 0.000 m (0.000 to 0.000), 0.000 m from the rig's hand at most"));
     CHECK(strlen(line) < 690 && strlen(more) < 690);
     printf("  (%zu and %zu characters)\n", strlen(line), strlen(more));
+    /* round 69: written before the render preparation (arms_prepare.txt), the rig's matrices once the draw returned are what was
+     * drawn, and the reading says so; back at the draw, round 68's words again */
+    tfp_arm_drive_set_early_point(true);
+    line = tfp_arm_drive_visible_line(&v, 0);
+    CHECK(strstr(line, "reading: on the grip as drawn (written before the render preparation, the point the screen shows: round 69)") &&
+          strlen(line) < 690);
+    tfp_arm_drive_set_early_point(false);
+    line = tfp_arm_drive_visible_line(&v, 0);
+    CHECK(strstr(line, "(not what the screen shows: round 68)"));
+    /* round 68: the frames line, every matrix in the gun root's frame: the node, the hold (the node's own frame without a
+     * pose), the hand at the three points, the camera */
+    const char *frames = tfp_arm_drive_visible_frames_line(&v);
+    printf("arm drive: visible hand: frames: %s (%zu characters)\n", frames, strlen(frames));
+    CHECK(frames && strlen(frames) < 690 && v.has_frame == 0x3f);
+    CHECK(strstr(frames, "node X(") && strstr(frames, "; hold X(") && strstr(frames, "; hand entry X(") && strstr(frames, "; hand written X(") &&
+          strstr(frames, "; hand drawn X(") && strstr(frames, "; camera X("));
+    CHECK(!memcmp(v.frame[0], v.frame[1], sizeof v.frame[0])); /* no pose: the hold is the node */
+    CHECK(vis_rows_degrees(v.frame[4], v.frame[1]) < .5 && vis_gap(v.frame[4], v.frame[1]) < 1e-3);
+  }
+  /* round 68: a pose for the hand on the grip (src/grip_pose.h; the feel build's grip_try.txt lever): fingers up the handle,
+   * the back of the hand to the gun's left, the wrist 2 cm left of the node. The reach turns the hand to it (eased, as
+   * every reach), the probe measures against it, the fingers close round the handle carried into the hand's frame; NULL
+   * goes back to the node's own frame */
+  {
+    const TfpGripPose up = {{0, 0, 1}, {-1, 0, 0}, {-.02, 0, 0}, {50, 60, 62, 58}, 25};
+    tfp_arm_drive_set_grip_pose(&up);
+    for (int i = 0; i < 60; i++) vis_draw(t += 16, note_drawn);
+    (void)vis_take();
+    for (int i = 0; i < 20; i++) vis_draw(t += 16, note_drawn);
+    v = vis_take();
+    CHECK(v.has_frame == 0x3f && v.hand[TFP_ARM_VIS_DRAWN].m < 1e-3f && v.hand_turn[TFP_ARM_VIS_DRAWN].m < .5f);
+    const float *node = v.frame[0], *hold = v.frame[1];
+    const float up_handle[3] = {-node[3], -node[4], -node[5]};
+    CHECK(vis_dot(hold, up_handle) > .999f); /* the hand's X up the handle */
+    CHECK(vis_rows_degrees(hold, node) > 30); /* not the node's turn */
+    CHECK(fabsf(vis_gap(hold, node) - .02f) < 1e-3f); /* the wrist 2 cm from the node */
+    CHECK(vis_rows_degrees(v.frame[4], hold) < .5 && vis_gap(v.frame[4], hold) < 1e-3);
+    CHECK(rig_is_games() && !stats().owned); /* still put back after every draw */
+    tfp_arm_drive_set_grip_pose(NULL);
+    for (int i = 0; i < 60; i++) vis_draw(t += 16, note_drawn);
+    (void)vis_take();
+    for (int i = 0; i < 20; i++) vis_draw(t += 16, note_drawn);
+    v = vis_take();
+    CHECK(!memcmp(v.frame[0], v.frame[1], sizeof v.frame[0]) && v.hand[TFP_ARM_VIS_DRAWN].m < 1e-3f && v.hand_turn[TFP_ARM_VIS_DRAWN].m < .5f);
+    printf("arm drive: visible hand: a pose on the grip (fingers up the handle) held, then the node's own frame again\n");
   }
   /* round 67b: an action the game does not flag (an ammo check, a melee, a throw with put-away off, a climb, an emote): its
    * own pose has the hand far from the grip and from the gun's own IK_left: the reach lets go, eased, then writes nothing,

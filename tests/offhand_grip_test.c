@@ -2,6 +2,7 @@
  * presentation root (X right, Y forward, Z up): reach, stretch, the elbow's side, the step limit over random target
  * paths at four frame times, a target going round behind the shoulder, release, and the refusals. */
 #include "offhand_grip.h"
+#include "grip_pose.h"
 #include "grip_fingers.h"
 #include "fp_hand_bind.h"
 #include <stdio.h>
@@ -771,6 +772,112 @@ static void test_fingers_on_bind(void) {
          tip_least * 100, tip_most * 100, bone_least * 100, thumb_y[0], thumb_y[1], thumb_y[2]);
 }
 
+/* Round 68: the hand's pose from the grip's axis and the gun's (src/grip_pose.h), on the standard vertical grip's node as
+ * filediver and the game have it in the gun's frame. */
+static TfpGraftMatrix gp_matrix(const double rows[3][3], const double at[3]) {
+  TfpGraftMatrix m = {0};
+  for (unsigned i = 0; i < 3; i++) {
+    const double n = tfp_og_len(rows[i]);
+    for (unsigned j = 0; j < 3; j++) m.values[4 * i + j] = (float)(rows[i][j] / n);
+    m.values[12 + i] = (float)at[i];
+  }
+  m.values[15] = 1;
+  return m;
+}
+static double gp_degrees(const TfpGraftMatrix *a, const TfpGraftMatrix *b) {
+  double trace = 0;
+  for (unsigned i = 0; i < 3; i++)
+    for (unsigned j = 0; j < 3; j++) trace += (double)a->values[4 * i + j] * b->values[4 * i + j];
+  const double c = (trace - 1) / 2;
+  return acos(c > 1 ? 1 : c < -1 ? -1 : c) * 180 / TFP_OG_PI;
+}
+static void test_grip_pose(void) {
+  /* the vertical grip's node, made rigid (Gram-Schmidt on the dump's rounded rows) */
+  double rows[3][3], g[3][3];
+  memcpy(rows, vgrip_node_axes, sizeof rows);
+  for (unsigned j = 0; j < 3; j++) rows[0][j] /= tfp_og_len(vgrip_node_axes[0]);
+  {
+    const double along = tfp_og_dot(rows[1], rows[0]);
+    for (unsigned j = 0; j < 3; j++) rows[1][j] -= along * rows[0][j];
+    const double n = tfp_og_len(rows[1]);
+    for (unsigned j = 0; j < 3; j++) rows[1][j] /= n;
+    tfp_og_cross(rows[0], rows[1], rows[2]);
+  }
+  const TfpGraftMatrix node = gp_matrix(rows, vgrip_node_origin);
+  CHECK(tfp_graft_rigid(&node));
+  /* G: R, F, U within 6 degrees of the gun's X, Y, Z (the handle stands 5.4 degrees off square under the gun) */
+  CHECK(tfp_grip_frame(&node, g));
+  CHECK(g[0][0] > cos(6 * TFP_OG_PI / 180) && g[1][1] > cos(6 * TFP_OG_PI / 180) && g[2][2] > cos(6 * TFP_OG_PI / 180));
+  for (unsigned i = 0; i < 3; i++) CHECK(fabs(tfp_og_len(g[i]) - 1) < 1e-9);
+  CHECK(fabs(tfp_og_dot(g[1], g[2])) < 1e-9 && fabs(tfp_og_dot(g[0], g[2])) < 1e-9);
+  /* TFP_GRIP_POSE_NODE gives the node's own frame back: K the identity within 0.1 degree and 1 mm */
+  const TfpGripPose same = TFP_GRIP_POSE_NODE;
+  TfpGraftMatrix k, hand;
+  const TfpGraftMatrix identity = {.values = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}};
+  CHECK(tfp_grip_pose_k(&same, &node, &k) && gp_degrees(&k, &identity) < .1);
+  CHECK(fabsf(k.values[12]) < 1e-3f && fabsf(k.values[13]) < 1e-3f && fabsf(k.values[14]) < 1e-3f);
+  /* a pose: fingers up the handle, the back of the hand to the gun's left, the wrist 2 cm left and 1 cm up of the node */
+  const TfpGripPose up = {{0, 0, 1}, {-1, 0, .3}, {-.02, 0, .01}, {50, 60, 62, 58}, 25};
+  CHECK(tfp_grip_pose_hand(&up, &node, &hand) && tfp_graft_rigid(&hand));
+  for (unsigned j = 0; j < 3; j++) {
+    CHECK(fabs(hand.values[j] - g[2][j]) < 1e-5); /* X = U */
+    CHECK(fabs(hand.values[12 + j] - (node.values[12 + j] - .02 * g[0][j] + .01 * g[2][j])) < 1e-5);
+  }
+  CHECK(fabs(hand.values[8] * g[0][0] + hand.values[9] * g[0][1] + hand.values[10] * g[0][2] + 1) < 1e-5); /* Z made square to X: -R */
+  /* K carries the node to the hand in any frame: the node in another frame (turned and moved), K * it = the hand there */
+  CHECK(tfp_grip_pose_k(&up, &node, &k));
+  {
+    const double turn[3][3] = {{.6, .8, 0}, {-.8, .6, 0}, {0, 0, 1}}, at[3] = {1, 2, 3};
+    const TfpGraftMatrix other = gp_matrix(turn, at), node_there = tfp_graft_product(&node, &other), hand_there = tfp_graft_product(&hand, &other),
+                         made = tfp_graft_product(&k, &node_there);
+    CHECK(gp_degrees(&made, &hand_there) < .01);
+    for (unsigned j = 0; j < 3; j++) CHECK(fabsf(made.values[12 + j] - hand_there.values[12 + j]) < 1e-4f);
+  }
+  /* a point of the node's frame (the handle) in the hand's: the same place in the gun's frame */
+  {
+    double in_hand[3], back[3];
+    tfp_grip_pose_in_hand(&k, tfp_gf_handle_at, 1, in_hand);
+    for (unsigned j = 0; j < 3; j++) {
+      double a = node.values[12 + j], b = hand.values[12 + j];
+      for (unsigned i = 0; i < 3; i++) a += tfp_gf_handle_at[i] * node.values[4 * i + j], b += in_hand[i] * hand.values[4 * i + j];
+      back[j] = a - b;
+    }
+    CHECK(tfp_og_len(back) < 1e-5);
+    double dir[3];
+    tfp_grip_pose_in_hand(&k, tfp_gf_handle_up, 0, dir);
+    CHECK(fabs(tfp_og_len(dir) - 1) < 1e-4 && dir[0] > .99); /* up the handle is the hand's X now */
+  }
+  /* an angled grip: the handle leans 30 degrees forward; the hand leans with it */
+  {
+    const double c = cos(30 * TFP_OG_PI / 180), s = sin(30 * TFP_OG_PI / 180), lean[3][3] = {{1, 0, 0}, {0, c, s}, {0, -s, c}};
+    const TfpGraftMatrix turn = gp_matrix(lean, (double[3]){0, 0, 0}), angled = tfp_graft_product(&node, &turn);
+    TfpGraftMatrix hand_angled;
+    CHECK(tfp_grip_pose_hand(&up, &angled, &hand_angled));
+    const double x[3] = {hand.values[0], hand.values[1], hand.values[2]}, y[3] = {hand_angled.values[0], hand_angled.values[1], hand_angled.values[2]};
+    CHECK(fabs(acos(tfp_og_dot(x, y)) * 180 / TFP_OG_PI - 30) < .5);
+  }
+  /* a handle along the gun is not a foregrip's: no pose */
+  {
+    const double along[3][3] = {{1, 0, 0}, {0, -1, 0}, {0, 0, -1}};
+    const TfpGraftMatrix flat = gp_matrix(along, vgrip_node_origin);
+    CHECK(!tfp_grip_frame(&flat, g) && !tfp_grip_pose_k(&up, &flat, &k));
+  }
+  /* the fingers' targets start at the constants (tfp_grip_fingers_find) */
+  {
+    TfpGraft gr;
+    uint32_t fn[TFP_GRAFT_RIG_NODES];
+    TfpGraftLocal bind[TFP_GRAFT_JOINTS];
+    TfpGripFingers fingers;
+    bind_locals(&gr, fn, bind);
+    CHECK(tfp_grip_fingers_find(&gr, fn, &fingers));
+    for (unsigned f = 0; f < TFP_GF_THUMB; f++) CHECK(fingers.curl[f] == tfp_gf_curl_degrees[f]);
+    CHECK(fingers.thumb_turn == TFP_GF_THUMB_TURN_DEGREES && !memcmp(fingers.handle_at, tfp_gf_handle_at, sizeof fingers.handle_at) &&
+          !memcmp(fingers.handle_up, tfp_gf_handle_up, sizeof fingers.handle_up));
+  }
+  printf("grip pose: G within 6 degrees of the gun's axes on the vertical grip; the node's own pose K = identity; a pose's hand, K in "
+         "another frame, the handle carried into the hand's frame, an angled grip's 30-degree lean, a flat handle refused\n");
+}
+
 /* Round 42b: the straight thumb (the option "Foregrip thumb: Straight") on the same bind pose and handle. */
 static double degrees_between(const double a[3], const double b[3]) {
   double c[3];
@@ -887,6 +994,7 @@ int main(void) {
   test_fingers();
   test_fingers_on_bind();
   test_thumb_straight_on_bind();
+  test_grip_pose();
   test_long_hold();
   test_logged_reach();
   test_logged_reach_edge();

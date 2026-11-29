@@ -53,6 +53,10 @@ static const double tfp_gf_handle_up[3] = {.009, -.9955, .094}; /* along it, tow
 typedef struct TfpGripFingers {
   bool ok;
   unsigned joint[TFP_GF_FINGERS][3]; /* joints of the drive's map (TfpGraft.fp[joint] is the rig node) */
+  /* round 68: what the hand closes to, set by tfp_grip_fingers_find to the constants above; the caller may change them for
+   * a hand that is not on the node's own frame (src/grip_pose.h): the curls, thumb joints 2 and 3's turn, and the handle's
+   * axis in the hand's frame (a point, and up it towards the gun) */
+  double curl[TFP_GF_THUMB], thumb_turn, handle_at[3], handle_up[3];
 } TfpGripFingers;
 
 /* fp_cha_avatar's left fingers, joints 1 to 3 (the engine's 32-bit name ids; filediver's thin hash list) */
@@ -77,6 +81,9 @@ static inline bool tfp_grip_fingers_find(const TfpGraft *g, const uint32_t *fn, 
       if (found == TFP_GRAFT_JOINTS) return false;
       out->joint[f][k] = found;
     }
+  for (unsigned f = 0; f < TFP_GF_THUMB; ++f) out->curl[f] = tfp_gf_curl_degrees[f];
+  out->thumb_turn = TFP_GF_THUMB_TURN_DEGREES;
+  memcpy(out->handle_at, tfp_gf_handle_at, sizeof out->handle_at), memcpy(out->handle_up, tfp_gf_handle_up, sizeof out->handle_up);
   out->ok = true;
   return true;
 }
@@ -103,12 +110,12 @@ static inline void tfp_grip_thumb_straight(const TfpGripFingers *fingers, TfpGra
   const TfpGraftMatrix f2 = tfp_graft_product(&m2, &m1), f3 = tfp_graft_product(&m3, &f2); /* in the hand's frame */
   double thumb[3], in[3], aim[3], axis[3];
   for (unsigned j = 0; j < 3; ++j) thumb[j] = (double)f3.values[12 + j] + TFP_GF_TIP_M * (double)f3.values[j] - (double)m1.values[12 + j];
-  for (unsigned j = 0; j < 3; ++j) in[j] = tfp_gf_handle_at[j] - (double)m1.values[12 + j];
-  const double length = tfp_og_len(thumb), rise = tfp_og_dot(in, tfp_gf_handle_up);
-  for (unsigned j = 0; j < 3; ++j) in[j] -= rise * tfp_gf_handle_up[j]; /* from the thumb's root straight to the handle's axis */
+  for (unsigned j = 0; j < 3; ++j) in[j] = fingers->handle_at[j] - (double)m1.values[12 + j];
+  const double length = tfp_og_len(thumb), rise = tfp_og_dot(in, fingers->handle_up);
+  for (unsigned j = 0; j < 3; ++j) in[j] -= rise * fingers->handle_up[j]; /* from the thumb's root straight to the handle's axis */
   const double away = tfp_og_len(in), lean = away > 1e-6 ? TFP_GF_THUMB_LEAN_DEGREES * (TFP_OG_PI / 180) : 0;
   if (!(length > 1e-6)) return;
-  for (unsigned j = 0; j < 3; ++j) thumb[j] /= length, aim[j] = cos(lean) * tfp_gf_handle_up[j] + (lean > 0 ? sin(lean) * in[j] / away : 0);
+  for (unsigned j = 0; j < 3; ++j) thumb[j] /= length, aim[j] = cos(lean) * fingers->handle_up[j] + (lean > 0 ? sin(lean) * in[j] / away : 0);
   tfp_og_cross(thumb, aim, axis);
   const double sine = tfp_og_len(axis);
   if (!(sine > 1e-9)) return; /* there already (or straight away from it: left alone) */
@@ -131,8 +138,8 @@ static inline void tfp_grip_fingers_close(const TfpGripFingers *fingers, TfpGraf
       TfpGraftMatrix m = tfp_graft_local_matrix(l);
       if (!tfp_graft_rigid(&m)) continue;
       TfpOgFrame fr = tfp_og_frame(&m);
-      const double turn = f == TFP_GF_THUMB ? TFP_GF_THUMB_TURN_DEGREES * (TFP_OG_PI / 180)
-                                            : tfp_gf_curl_degrees[f] * (TFP_OG_PI / 180) - tfp_gf_curl_rows(fr.r);
+      const double turn = f == TFP_GF_THUMB ? fingers->thumb_turn * (TFP_OG_PI / 180)
+                                            : fingers->curl[f] * (TFP_OG_PI / 180) - tfp_gf_curl_rows(fr.r);
       if (turn == 0) continue;
       double axis[3];
       memcpy(axis, fr.r[1], sizeof axis);
