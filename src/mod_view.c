@@ -1052,6 +1052,9 @@ static void arms_tick(void) {
           if (anchor) sscanf(anchor + 7, "%lf,%lf,%lf", &eye[0], &eye[1], &eye[2]);
           const bool rig_shoulder = strstr(text, "shoulder=rig") != NULL || (!strstr(text, "shoulder=eye") && !TFP_REACH_SHOULDER_ANCHORED);
           tfp_arm_drive_set_reach_shoulder(rig_shoulder ? NULL : eye);
+          const bool keep = strstr(text, "put_back=next") ? true : strstr(text, "put_back=draw") ? false : TFP_REACH_KEEP;
+          tfp_arm_drive_set_reach_keep(keep);
+          say("Test: reach_try.txt: the reach's writes go back %s", keep ? "before the next write (kept past the draw: round 71)" : "after the draw");
           say("Test: reach_try.txt: the shoulder %s", rig_shoulder ? "the rig's own" : "anchored to the eye");
           if (!rig_shoulder) say("Test: reach_try.txt: the shoulder at %.3f right, %.3f forward, %.3f up of the eye", eye[0], eye[1], eye[2]);
           say("Test: reach_try.txt: the reach with Animated arms off: elbow %s, hand %s, straight thumb %s",
@@ -1176,9 +1179,15 @@ static void arms_tick(void) {
     tfp_render_slot_cost(&drawn, &mean, &most);
     LARGE_INTEGER rate; QueryPerformanceFrequency(&rate);
     const double us = rate.QuadPart ? 1e6 / (double)rate.QuadPart : 0;
-    say("Cost: tick %.0f us mean, %.0f us largest over %ld ticks; arms in the draw %.0f us mean, %.0f us largest over %llu frames",
+    uint64_t draws = 0, missed = 0, refused = 0, off_thread = 0; /* round 71: draws that show the game's own pose */
+    tfp_render_slot_misses(&draws, &missed, &refused, &off_thread);
+    const uint64_t kept = tfp_arm_drive_kept_take();
+    say("Cost: tick %.0f us mean, %.0f us largest over %ld ticks; arms in the draw %.0f us mean, %.0f us largest over %llu frames; "
+        "write point: %llu primary draws, %llu without the chosen point's write before them (the game's own pose drawn), %llu calls of the "
+        "point refused, %llu draws off the game thread, the reach kept past %llu",
         tick_cost_count ? (double)tick_cost_total * us / (double)tick_cost_count : 0, (double)tick_cost_max * us, (long)tick_cost_count, mean, most,
-        (unsigned long long)drawn);
+        (unsigned long long)drawn, (unsigned long long)draws, (unsigned long long)missed, (unsigned long long)refused, (unsigned long long)off_thread,
+        (unsigned long long)kept);
     /* the Perf line: the same ticks in sections, the vignette's entity copy, and what was counted in the second */
     static uint64_t told_counts[TFP_WIN_COUNTS], told_calls, told_logs, told_say;
     static uint32_t told_scans;

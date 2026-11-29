@@ -288,6 +288,9 @@ static struct {
   bool visible_hand;
   bool reach_alone;          /* the last frame the grip's reach ran was one of the drive off (a change of mode starts the reach again) */
   bool own_reach;            /* round 67b: what this mod holds in the rig now is the alone reach's (its put-back counts apart) */
+  bool reach_keep;           /* round 71: the alone reach's writes stay in the rig past the draw, put back before the next write
+                              * (tfp_arm_drive_set_reach_keep, src/write_point.h keep) */
+  uint64_t reach_kept;       /* round 71: draws whose reach was kept past them (for the log) */
   /* round 67, the probe of the hand that is drawn (tfp_arm_drive_visible_take): one primary draw at a time, from the hook's
    * entry to tfp_arm_drive_after_draw */
   struct {
@@ -1980,6 +1983,17 @@ static void grip_pose_fingers(void) {
 }
 void tfp_arm_drive_set_reach_style(unsigned pole, bool natural_hold, bool thumb_forward) {
   d.grip.pole = pole, d.grip.natural_hold = natural_hold, d.grip.thumb_forward = thumb_forward;
+}
+void tfp_arm_drive_set_reach_keep(bool keep) { d.reach_keep = keep; }
+bool tfp_arm_drive_keep_written(void) {
+  const bool keep = d.reach_keep && d.owned && d.own_reach;
+  d.reach_kept += keep;
+  return keep;
+}
+uint64_t tfp_arm_drive_kept_take(void) {
+  const uint64_t n = d.reach_kept;
+  d.reach_kept = 0;
+  return n;
 }
 void tfp_arm_drive_set_reach_shoulder(const double *eye) {
   d.grip.anchor_on = eye != NULL;

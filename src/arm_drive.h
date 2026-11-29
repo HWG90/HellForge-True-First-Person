@@ -463,11 +463,18 @@ void tfp_arm_drive_set_reach_style(unsigned pole, bool natural_hold, bool thumb_
 /* Round 70: the shoulder the reach with Animated arms off hangs the left arm from, in the camera's frame (metres right, forward,
  * up; src/offhand_grip.h TfpOffhand.anchor); NULL: the rig's own shoulder (round 69), which the placement moves with the gun. */
 void tfp_arm_drive_set_reach_shoulder(const double *eye);
+/* Round 71: with keep the alone reach's writes (Animated arms off) stay in the rig after the primary draw and go back before
+ * the next write (src/write_point.h keep) instead of at once: the left arm only, which the game's update does not read.
+ * tfp_arm_drive_keep_written answers the write point once a draw has returned (game thread); _kept_take: how many since. */
+void tfp_arm_drive_set_reach_keep(bool keep);
+bool tfp_arm_drive_keep_written(void);
+uint64_t tfp_arm_drive_kept_take(void);
 #define TFP_REACH_SHOULDER_EYE {-.15, -.02, -.32}
 #define TFP_REACH_SHOULDER_ANCHORED true
 /* Round 70: the defaults (the feel build's reach_try.txt changes them live, a test) */
 #define TFP_REACH_POLE TFP_REACH_POLE_EYE
 #define TFP_REACH_NATURAL_HOLD true
+#define TFP_REACH_KEEP false /* round 71: put back after the draw unless reach_try.txt says put_back=next */
 #define TFP_REACH_THUMB_FORWARD true
 /* After the primary draw has returned (src/render_slot.c, before tfp_arm_drive_after_render, on every draw the hook acted on):
  * the probe's third point. Reads only. */

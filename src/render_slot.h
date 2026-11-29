@@ -27,6 +27,10 @@ void tfp_render_slot_tick(void);
 bool tfp_render_slot_idle(void);
 /* The arm drive's time inside the primary draw since the last call (game thread). */
 void tfp_render_slot_cost(uint64_t *frames, double *mean_us, double *max_us);
+/* Round 71, since the last call (and cleared): primary draws on the game thread, of them those an earlier chosen write
+ * point did not run before (the frame shows the game's own pose), the chosen point's calls refused (not the game thread,
+ * inside another call, the slot not ours), primary draws off the game thread. */
+void tfp_render_slot_misses(uint64_t *draws, uint64_t *missed, uint64_t *refused, uint64_t *off_thread);
 /* calls: every call through the slot; first_thread / first_return: of the first primary draw seen. */
 const TfpWinHook *tfp_render_slot_hook(void);
 /* Round 69 (src/write_point.h): where the arm drive writes. Each earlier point is the game's own call of an engine table

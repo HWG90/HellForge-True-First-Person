@@ -53,6 +53,10 @@ enum { TICK_MAX_AGE_MS = 500 };                   /* host:392 */
 
 typedef void (*RenderWorld)(void *, void *, void *, const float *, void *, const void *, uint32_t, uint32_t); /* host:14 */
 static LONG64 cost_total, cost_max, cost_count; /* game thread only: the wrapper's measured branch and the tick */
+/* Round 71: the draws whose frame shows the game's own pose although an earlier write point is chosen (write_point.h
+ * missed), the earlier point's calls refused at the chosen point (not the game thread, inside another call, the slot not
+ * ours) and primary draws off the game thread; any thread counts, the tick reads and clears (tfp_render_slot_misses). */
+static volatile LONG miss_draws, miss_missed, miss_refused, miss_off_thread;
 static const HfApi *hf;
 static TfpWinHook hook;                  /* slot, original: where the hook is in now */
 static volatile LONG armed, inflight, calls;
@@ -113,7 +117,8 @@ static bool ops_render(void *user, uint64_t world) {
 }
 static void ops_after_draw(void *user) { (void)user; tfp_arm_drive_after_draw(); }
 static void ops_after_render(void *user) { (void)user; tfp_arm_drive_after_render(); }
-static const TfpWritePointOps drive_ops = {ops_render, ops_after_draw, ops_after_render, NULL};
+static bool ops_keep(void *user) { (void)user; return tfp_arm_drive_keep_written(); }
+static const TfpWritePointOps drive_ops = {ops_render, ops_after_draw, ops_after_render, NULL, ops_keep};
 
 /* ---- the contract ---- */
 static bool image_is(uint64_t base, uint32_t stamp, uint32_t size) {
@@ -289,7 +294,7 @@ static __declspec(noinline) void render_thunk(void *world, void *camera, void *v
   const uint64_t from = (uint64_t)(uintptr_t)_ReturnAddress();
   const RenderWorld original = (RenderWorld)(uintptr_t)hook.original; /* set before the slot ever held this function */
   bool acted = false;
-  TfpWritePointDraw drawn = {false, false};
+  TfpWritePointDraw drawn = {false, false, false};
   InterlockedIncrement(&inflight);
   InterlockedIncrement(&calls);
   if (from == tfp_win_game() + B_GAME_PRIMARY_RETURN && InterlockedCompareExchange(&armed, 0, 0)) {
@@ -297,11 +302,15 @@ static __declspec(noinline) void render_thunk(void *world, void *camera, void *v
     const bool game_thread = (LONG)GetCurrentThreadId() == InterlockedCompareExchange(&tick_thread, 0, 0) && ticked && now >= ticked &&
                              now - ticked <= TICK_MAX_AGE_MS;
     if (!hook.first_thread) hook.first_return = from, hook.first_thread = GetCurrentThreadId();
-    if (!game_thread) tfp_arm_drive_render((uint64_t)(uintptr_t)world, false); /* counted as a refusal; nothing read or written */
-    else if (!depth && slot_owned()) {
+    if (!game_thread) {
+      InterlockedIncrement(&miss_off_thread);
+      tfp_arm_drive_render((uint64_t)(uintptr_t)world, false); /* counted as a refusal; nothing read or written */
+    } else if (!depth && slot_owned()) {
       depth = 1;
       tfp_write_point_set(&wp, tfp_render_slot_point());
       drawn = tfp_write_point_draw_begin(&wp, (uint64_t)(uintptr_t)world, &drive_ops);
+      InterlockedIncrement(&miss_draws);
+      if (drawn.missed) InterlockedIncrement(&miss_missed);
       acted = drawn.acted;
       if (!acted) depth = 0;
     }
@@ -311,7 +320,7 @@ static __declspec(noinline) void render_thunk(void *world, void *camera, void *v
     original(world, camera, viewport, optional4, opaque5, opaque6, opaque7, opaque8);
   } __finally {
     /* round 67: the probe's last point, the hand as the draw left it (reads only); then the game's values go back */
-    tfp_write_point_draw_end(&drawn, &drive_ops);
+    tfp_write_point_draw_end(&wp, &drawn, &drive_ops);
     if (acted) depth = 0;
     InterlockedDecrement(&inflight);
   }
@@ -324,7 +333,11 @@ static bool game_thread_now(void) {
 }
 /* The drive at an earlier point of the frame (game thread, its own call site; src/write_point.h runs it at the chosen point). */
 static void write_point(int i, uint64_t world) {
-  if (!InterlockedCompareExchange(&armed, 0, 0) || depth || !game_thread_now() || !slot_owned()) return;
+  if (!InterlockedCompareExchange(&armed, 0, 0)) return;
+  if (depth || !game_thread_now() || !slot_owned()) {
+    if ((unsigned)i + 1 == tfp_render_slot_point()) InterlockedIncrement(&miss_refused); /* round 71: the chosen point refused */
+    return;
+  }
   depth = 1;
   tfp_write_point_set(&wp, tfp_render_slot_point());
   tfp_write_point_early(&wp, (unsigned)i + 1, world, &drive_ops);
@@ -363,6 +376,10 @@ static uint64_t extra_thunk_address(int which) {
 
 /* The arm drive's own time inside the primary draw since the last call: frames measured, mean and largest in
  * microseconds. Read and reset by the tick (the game thread, the same thread the wrapper measures on). */
+void tfp_render_slot_misses(uint64_t *draws, uint64_t *missed, uint64_t *refused, uint64_t *off_thread) {
+  *draws = (uint64_t)InterlockedExchange(&miss_draws, 0), *missed = (uint64_t)InterlockedExchange(&miss_missed, 0);
+  *refused = (uint64_t)InterlockedExchange(&miss_refused, 0), *off_thread = (uint64_t)InterlockedExchange(&miss_off_thread, 0);
+}
 void tfp_render_slot_cost(uint64_t *frames, double *mean_us, double *max_us) {
   LARGE_INTEGER rate;
   QueryPerformanceFrequency(&rate);
