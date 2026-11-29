@@ -146,6 +146,14 @@ typedef struct TfpMotionRuntimeState {
   bool has_reset, has_rebased;        /* with has_*: TFP_MOTION_RESET_NONE / TFP_MOTION_REBASE_NONE is retail's false */
   TfpMotionReset reset;
   TfpMotionRebase rebased;
+  /* Round 66, for the log (src/wire_motion.c): the model's round-60 answers of the last full update (has_feel; zero
+   * after a clear or a neutral answer): the cant added to roll (rad, signed: positive is the weapon's top to the right),
+   * the idle sway's offset (m) and the weapon's landing dip (m, <= 0). landings counts every landing the model saw
+   * (never reset), landing_speed and landing_depth (m/s, m) are the last one's. */
+  bool has_feel;
+  double feel_cant, feel_idle, feel_dip;
+  uint64_t landings;
+  double landing_speed, landing_depth;
 } TfpMotionRuntimeState;
 
 typedef struct TfpMotionRuntimePlacement { bool has; TfpActionPlacement value; } TfpMotionRuntimePlacement;
