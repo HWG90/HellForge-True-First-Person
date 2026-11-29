@@ -44,6 +44,7 @@ static void frame(TfpWire *w) {
   PART(f->has_motion, tfp_wire_motion_second)
   PART(f->has_engine, tfp_wire_engine_second)
   PART(f->has_effects, tfp_wire_effects_second)
+  PART(f->has_motion, tfp_wire_motion_feel_second) /* round 66: last, so the line's older fields keep their places */
 #undef PART
   tfp_wire_say(w, f->line);
 }

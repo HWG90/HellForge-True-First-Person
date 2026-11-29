@@ -45,6 +45,9 @@ typedef struct Motion {
   unsigned frames;
   double peak_move, peak_turn;
   uint64_t applied, coalesced, softened, refused;
+  /* round 66: the feel model's peaks of this second (cant signed, rad; sway, dip m) and the landings logged */
+  double peak_cant, peak_sway, peak_dip;
+  uint64_t landings_logged, landings_second;
 } Motion;
 static Motion *state(TfpWire *w) { return w ? w->ext[TFP_WIRE_EXT_MOTION] : NULL; }
 #define M(h) state((TfpWire *)(h)->user)
@@ -499,6 +502,17 @@ void tfp_wire_motion_frame(TfpWire *w) {
   }
   if (!m || !m->made || !w->rt.has[TFP_RT_O_MOTION]) return;
   const TfpMotionRuntimeState *s = &m->rt.state;
+  /* Round 66: a landing the model saw is an event: one line, on the tick its counter moved (never per frame). A counter
+   * that went back (a runtime made again) is taken as it is, no line. */
+  if (s->landings != m->landings_logged) {
+    if (s->landings > m->landings_logged) {
+      char line[96];
+      snprintf(line, sizeof line, "Motion: landing fall=%.2f depth=%.2f", s->landing_speed, s->landing_depth * 100);
+      tfp_wire_say(w, line);
+      m->landings_second += s->landings - m->landings_logged;
+    }
+    m->landings_logged = s->landings;
+  }
   /* The runtime keeps its last sampled action while the pose lease is unavailable. */
   if (s->phase == TFP_MOTION_PHASE_IDLE || s->phase == TFP_MOTION_PHASE_NONE) return;
   if (s->action != TFP_ACT_NONE && m->logged_action != s->action) {
@@ -518,6 +532,21 @@ void tfp_wire_motion_frame(TfpWire *w) {
   m->frames++;
   if (move > m->peak_move) m->peak_move = move;
   if (turn > m->peak_turn) m->peak_turn = turn;
+  if (s->has_feel) {
+    if (fabs(s->feel_cant) > fabs(m->peak_cant)) m->peak_cant = s->feel_cant;
+    if (s->feel_idle > m->peak_sway) m->peak_sway = s->feel_idle;
+    if (s->feel_dip < m->peak_dip) m->peak_dip = s->feel_dip;
+  }
+}
+size_t tfp_wire_motion_feel_second(TfpWire *w, char *out, size_t size) {
+  Motion *m = state(w);
+  if (!out || !size) return 0;
+  *out = 0;
+  if (!m || !m->made) return 0;
+  int n = snprintf(out, size, "cant=%+.2f sway=%.2f dip=%.2f landings=%llu", m->peak_cant * 57.29577951308232, m->peak_sway * 1000,
+                   m->peak_dip < 0 ? -m->peak_dip * 100 : 0.0, (unsigned long long)m->landings_second);
+  m->peak_cant = m->peak_sway = m->peak_dip = 0, m->landings_second = 0;
+  return n < 0 ? 0 : (size_t)n < size ? (size_t)n : size - 1;
 }
 size_t tfp_wire_motion_second(TfpWire *w, char *out, size_t size) {
   Motion *m = state(w);

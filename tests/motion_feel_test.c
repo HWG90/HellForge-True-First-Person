@@ -424,12 +424,53 @@ static void camera_dip_is_no_jump(void) {
   }
 }
 
+/* ---- 4. round 66: what the log is told (src/wire_motion.c, the Feel line's sway= and the landing event's depth=) ---- */
+static void telemetry(void) {
+  /* idle_offset: the length of the idle sway's (x, y, z) added to the weapon, never more than its three amplitudes */
+  Rig r, off;
+  rig(&r, 1, 0, 0); rig(&off, 0, 1, 1);
+  double most = 0, off_most = 0, bound = sqrt(TFP_IDLE_SWAY_X_M * TFP_IDLE_SWAY_X_M + TFP_IDLE_SWAY_Y_M * TFP_IDLE_SWAY_Y_M +
+                                               TFP_IDLE_SWAY_Z_M * TFP_IDLE_SWAY_Z_M);
+  for (int i = 0; i < 60 * 30; i++) {
+    TfpMotionOutput o = go(&r, 0, 0, 0, 0), q = go(&off, 0, 0, 0, 0);
+    if (o.idle_offset > most) most = o.idle_offset;
+    if (q.idle_offset > off_most) off_most = q.idle_offset;
+  }
+  printf("telemetry: idle sway offset at most %.3f mm (bound %.3f mm)\n", most * 1000, bound * 1000);
+  CHECK(most > .5 * bound && most <= bound + 1e-12 && off_most == 0);
+  /* cant: the signed roll it added (rad), the top to the right when strafing right */
+  Rig c;
+  rig(&c, 0, 1, 0);
+  TfpMotionOutput o;
+  for (int i = 0; i < 120; i++) o = go(&c, 2, 0, 0, 0);
+  CHECK(o.cant > 0);
+  for (int i = 0; i < 120; i++) o = go(&c, -2, 0, 0, 0);
+  CHECK(o.cant < 0);
+  /* landing_depth: the kick's depth (m) on the landing's frame only, the dip formula at that strength */
+  Rig d;
+  rig(&d, 0, 0, 1);
+  int landings = 0;
+  double depth = 0, speed = 0, other = 0, z0 = d.s.z, t = 0;
+  for (int i = 0; i < 60 * 4; i++) {
+    t += d.dt;
+    double s = t - .5, fall_t = sqrt(2 * 2 / G);
+    double z = s <= 0 ? z0 : s >= fall_t ? z0 - 2 : z0 - .5 * G * s * s;
+    TfpMotionOutput x = go(&d, 0, 0, (z - d.s.z) / d.dt, 0);
+    if (x.landed) { landings++; depth = x.landing_depth; speed = x.landing_speed; }
+    else if (x.landing_depth != 0) other = x.landing_depth;
+  }
+  double want = fmin(fmax((speed - TFP_LANDING_DIP_FROM_MS) * TFP_LANDING_DIP_M_PER_MS, 0), TFP_LANDING_DIP_CAP_M);
+  printf("telemetry: 2 m fall landed at %.2f m/s, depth %.2f cm\n", speed, depth * 100);
+  CHECK(landings == 1 && depth > .005 && fabs(depth - want) < 1e-12 && other == 0);
+}
+
 int main(void) {
   configuration();
   idle_sway();
   cant();
   landing_dip();
   camera_dip_is_no_jump();
+  telemetry();
   if (failed) { printf("motion feel: %d of %d checks failed\n", failed, checks); return 1; }
   printf("motion feel: %d checks passed (idle sway, cant, landing dip, the camera's dip no jump)\n", checks);
   return 0;

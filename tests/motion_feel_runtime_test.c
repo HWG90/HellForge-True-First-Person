@@ -63,7 +63,7 @@ static bool h_to_parent(void *u, const TfpLocomotionValue *value, const double c
 
 static TfpMotionRuntimeHost host;
 
-typedef struct Run { unsigned long long softened; double lowest; int frames; } Run;
+typedef struct Run { unsigned long long softened; double lowest; int frames; unsigned long long landings; double fall, depth, deepest_dip; } Run;
 /* At `fps`: standing 0.5 s on a ledge `height` m up, a free fall, 3 s on the ground. jump_at >= 0: at that many s after
  * touching down the weapon jumps by 4 cm in one frame and stays there (no dip). slider_at > 0: that many s after
  * touching down the landing dip slider goes to 0. */
@@ -74,6 +74,7 @@ static Run run(int fps, double strength, double height, double jump_at, double s
   CHECK(tfp_motion_runtime_init(&rt, &host, NULL, &error));
   const double dt = 1.0 / fps, fall_time = sqrt(2 * height / G);
   int frames = (int)(fps * (.5 + fall_time + 3));
+  double deepest_dip = 0;
   for (int i = 0; i < frames; i++) {
     clock_now += dt;
     double t = (i + 1) * dt, s = t - .5;
@@ -83,11 +84,12 @@ static Run run(int fps, double strength, double height, double jump_at, double s
     if (slider_at > 0 && after >= slider_at) dip_strength = 0;
     const char *reason = NULL;
     CHECK(tfp_motion_runtime_update(&rt, &reason) == TFP_MOTION_RUNTIME_TRUE);
+    if (rt.state.has_feel && rt.state.feel_dip < deepest_dip) deepest_dip = rt.state.feel_dip; /* round 66: the log's dip= */
   }
   TfpMotionRuntimeState st;
   tfp_motion_runtime_result(&rt, &st);
   CHECK(st.phase == TFP_MOTION_PHASE_ACTIVE);
-  return (Run){(unsigned long long)st.softened, lowest_dz, frames};
+  return (Run){(unsigned long long)st.softened, lowest_dz, frames, (unsigned long long)st.landings, st.landing_speed, st.landing_depth, deepest_dip};
 }
 
 int main(void) {
@@ -108,6 +110,9 @@ int main(void) {
         if (r.lowest < deepest) deepest = r.lowest;
         CHECK(r.softened == 0);
         CHECK(r.lowest < -.005);   /* the dip reached the weapon: it was not blended away */
+        /* round 66: the state the log reads: one landing, its fall speed and kick depth, the dip as it was applied */
+        CHECK(r.landings == 1 && r.fall > TFP_LANDING_MIN_SPEED && r.depth > 0 && r.depth <= TFP_LANDING_DIP_CAP_M + 1e-12);
+        CHECK(r.deepest_dip < -.005 && r.deepest_dip >= -TFP_LANDING_DIP_CAP_M - 1e-12);
       }
     /* the same fall without a dip, and the weapon jumping by the hardest dip's depth in one frame: softened */
     Run jump = run(rates[k], 0, 2, .2, -1);

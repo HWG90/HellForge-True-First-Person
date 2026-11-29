@@ -70,6 +70,7 @@ static void clear(TfpMotionRuntime *rt, bool keep_continuity) { /* :61-72 */
   state->has_bob_weight = true; state->bob_weight = 0;
   state->sprint_target = TFP_MOTION_TRI_FALSE; state->sprint_held = TFP_MOTION_TRI_FALSE;
   state->has_shoulder_weight = true; state->shoulder_weight = 0;
+  state->has_feel = false; state->feel_cant = 0; state->feel_idle = 0; state->feel_dip = 0; /* round 66 */
 }
 
 static TfpMotionRuntimeModifier mix_modifier(const double from[TFP_MOTION_AXES], const TfpMotionRuntimeModifier *to, double mix) { /* :73-86 */
@@ -206,6 +207,7 @@ static void neutral(TfpMotionRuntime *rt, const TfpMotionRuntimeLease *lease, Tf
   state->has_bob_weight = true; state->bob_weight = 0;
   state->sprint_target = TFP_MOTION_TRI_FALSE; state->sprint_held = TFP_MOTION_TRI_FALSE;
   state->has_shoulder_weight = true; state->shoulder_weight = 0;
+  state->has_feel = false; state->feel_cant = 0; state->feel_idle = 0; state->feel_dip = 0; /* round 66 */
   apply(rt, lease, identity, phase, reason, false, false);
 }
 
@@ -611,6 +613,15 @@ TfpMotionRuntimeAnswer tfp_motion_runtime_update(TfpMotionRuntime *rt, const cha
   state->sprint_held = full ? tri(output.sprint_held) : TFP_MOTION_TRI_NIL;
   state->has_bob_weight = full; state->bob_weight = output.bob_weight;
   state->has_shoulder_weight = full; state->shoulder_weight = output.shoulder_weight;
+  /* round 66: the model's feel answers for the log; a held clock (dt 0) keeps the last full update's */
+  if (full) {
+    state->has_feel = true;
+    state->feel_cant = output.cant; state->feel_idle = output.idle_offset; state->feel_dip = output.dip;
+    if (output.landed) {
+      state->landings = state->landings + 1;
+      state->landing_speed = output.landing_speed; state->landing_depth = output.landing_depth;
+    }
+  }
   apply(rt, lease, parent, TFP_MOTION_PHASE_ACTIVE, NULL, false, rt->handoff.has); /* :404 */
   return answered(rt, reason);
 }

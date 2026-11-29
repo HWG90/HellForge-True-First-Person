@@ -399,6 +399,54 @@ int main(void) {
   wire.frame_extra(&wire);
   CHECK(logged("Feel: t=501.0 pose=") && logged(" motion=") && logged(" head=") && logged(" dof="));
   if (getenv("TFP_SHOW_LOG")) for (int i = 0; i < line_count; i++) printf("  log: %s\n", lines[i]);
+  /* ---- round 66: the feel model's numbers at the Feel line's end, and one Motion: landing line per landing ---- */
+  {
+    TfpMotionRuntime *motion = (TfpMotionRuntime *)tfp_wire_motion_runtime(&wire);
+    CHECK(motion != NULL);
+    TfpMotionRuntimeState previous = motion->state;
+    motion->state.phase = TFP_MOTION_PHASE_ACTIVE;
+    motion->state.action = TFP_ACT_IDLE;
+    tfp_wire_motion_frame(&wire);                               /* a Motion: action line, not counted below */
+    line_count = 0;
+    motion->state.has_feel = true;
+    const double cants[4] = {.02, -.0436332, .03, 0};           /* rad: the largest magnitude is -2.50 deg */
+    const double idles[4] = {.0004, .00085, .0002, 0};
+    const double dips[4] = {0, -.006, -.017, -.004};
+    double t = 501.5;
+    for (int i = 0; i < 4; i++) {
+      motion->state.feel_cant = cants[i]; motion->state.feel_idle = idles[i]; motion->state.feel_dip = dips[i];
+      if (i == 1) { motion->state.landings++; motion->state.landing_speed = 6.25; motion->state.landing_depth = .034; }
+      wire.rt.clock_previous = tfp_wire_number(t += .1);
+      wire.frame_extra(&wire);
+      wire.frame_extra(&wire);                                  /* a second tick of the same landing: no second line */
+    }
+    int events = 0, feels = 0;
+    for (int i = 0; i < line_count; i++) {
+      if (strstr(lines[i], "Motion: landing")) events++;
+      if (strstr(lines[i], "Feel:")) feels++;
+    }
+    CHECK(events == 1 && logged("Motion: landing fall=6.25 depth=3.40"));
+    CHECK(feels == 0);
+    wire.rt.clock_previous = tfp_wire_number(502.05);           /* the second ends */
+    wire.frame_extra(&wire);
+    const char *feel_line = NULL;
+    for (int i = 0; i < line_count; i++) if (strstr(lines[i], "Feel:")) feel_line = lines[i];
+    CHECK(feel_line && strstr(feel_line, " motion=") && strstr(feel_line, " dof="));
+    const char *tail = " cant=-2.50 sway=0.85 dip=1.70 landings=1";
+    CHECK(strlen(feel_line) > strlen(tail) && !strcmp(feel_line + strlen(feel_line) - strlen(tail), tail));
+    /* the next second: the peaks start again, no landing */
+    line_count = 0;
+    motion->state.feel_cant = .0087266; motion->state.feel_idle = 0; motion->state.feel_dip = 0;
+    wire.rt.clock_previous = tfp_wire_number(502.6); wire.frame_extra(&wire);
+    wire.rt.clock_previous = tfp_wire_number(503.1); wire.frame_extra(&wire);
+    CHECK(line_count == 1 && strstr(lines[0], "Feel:") && strstr(lines[0], " cant=+0.50 sway=0.00 dip=0.00 landings=0") &&
+          !logged("Motion: landing"));
+    /* a counter that went back (a new runtime) is no landing */
+    motion->state.landings = 0;
+    wire.rt.clock_previous = tfp_wire_number(503.2); wire.frame_extra(&wire);
+    CHECK(!logged("Motion: landing"));
+    motion->state = previous;
+  }
   wire.controller.enabled = false;
   CHECK(text_is(tfp_wire_text("x"), "x"));
 

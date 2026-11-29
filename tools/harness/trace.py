@@ -319,6 +319,42 @@ def past_head(rows, eye="eye", gap_ms=GAP_MS):
     return [run for run in past_runs(rows, eye=eye, gap_ms=gap_ms) if run["frames"] >= PAST_FRAMES and run["ms"] >= PAST_RUN_MS]
 
 
+# Round 66: the feel model's numbers (src/wire_motion.h tfp_wire_motion_feel_second), at the very end of the once-a-second
+# Feel line: cant= (deg, signed: + is the weapon's top to the right of the screen), sway= (mm), dip= (cm, a depth),
+# landings=; and the event line of each landing (src/wire_motion.c): "Motion: landing fall=<m/s> depth=<cm>".
+FEEL = re.compile(r"^(\d+:\d+:\d+(?:\.\d+)?) Feel: t=(-?[\d.]+) .*? cant=([-+]?[\d.]+) sway=([\d.]+) dip=([\d.]+) landings=(\d+)(?:\s|$)")
+FEEL_MOTION = re.compile(r" motion=(?:on|off) action=([\w-]+) .*? speed=([-\d.]+)")
+LANDING = re.compile(r"^(\d+:\d+:\d+(?:\.\d+)?) Motion: landing fall=([-\d.]+) depth=([-\d.]+)")
+
+
+def stamp_s(stamp):
+    """Seconds of the day of a log stamp "HH:MM:SS" or "HH:MM:SS.mmm"."""
+    h, m, s = stamp.split(":")
+    return int(h) * 3600 + int(m) * 60 + float(s)
+
+
+def feel_rows(lines):
+    """Every Feel line of `lines` that has the round-66 fields, as {at (s of the day), stamp, t, cant, sway, dip,
+    landings, action, speed}; action and speed (the motion fragment's) are None where the line has no motion part.
+    Lines of older builds (no cant=) are left out."""
+    rows = []
+    for line in lines:
+        m = FEEL.match(line)
+        if not m:
+            continue
+        motion = FEEL_MOTION.search(line)
+        rows.append({"at": stamp_s(m[1]), "stamp": m[1], "t": float(m[2]), "cant": float(m[3]), "sway": float(m[4]),
+                     "dip": float(m[5]), "landings": int(m[6]), "action": motion[1] if motion else None,
+                     "speed": float(motion[2]) if motion else None})
+    return rows
+
+
+def landing_events(lines):
+    """Every "Motion: landing" line of `lines` as {at, stamp, fall (m/s), depth (cm)}."""
+    return [{"at": stamp_s(m[1]), "stamp": m[1], "fall": float(m[2]), "depth": float(m[3])}
+            for m in (LANDING.match(line) for line in lines) if m]
+
+
 def main(argv):
     log = Path(argv[1]) if len(argv) > 1 else newest()
     pops = total = 0
