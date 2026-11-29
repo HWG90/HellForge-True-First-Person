@@ -1318,3 +1318,183 @@ another frame, is equivalent (it is set from the damping in every damped frame b
 
 1. That the get-ups and head-camera dives no longer snap, in both styles.
 2. Soak 30 16:25:53 and 52-C 23:36:22 above: whether either is seen as a float.
+
+## Round 61: a root that snaps by itself under a dive, and the dive + swap's float
+
+Branch `round61-root-jump`, from main 2e06e40 (0.6.0-feel.64 with round 60). From the harness soaks of 2026-11-28:
+Stable `~/.cache/tfp-soak-69-A.modlog` (with the matrix, `~/.cache/tfp-feel64/matrix.out`) and
+`~/.cache/tfp-soak-71-A.modlog` (`~/.cache/tfp-feel64b/soak-A-stable.out`), Bodycam `~/.cache/tfp-soak-72-C.modlog`
+(`~/.cache/tfp-feel64b/soak-bodycam.out`). Nothing was run in the game.
+
+### A. Bodycam #8 dive-swap, 23:41:33.554: "jump 0.930 m (body 0.763)" (fixed)
+
+**What the rows say.** A dive down a slope, Bodycam with the camera damping on, the head camera (kind 4, nothing looked
+for). Head and root go on together at about 6.5 m/s, the root 0.35 m under the eye. In one frame (tick 583997746.860)
+the root drops 1.005 m (z 10.517 -> 9.512, 31 m/s) and stays there: from that frame on it is 1.0 m under the eye, as it
+goes on at its old speed (0.229, 0.233, 0.233 m a frame). The head does not: its z step is -0.163 m against -0.124 the
+frame before (from `head_shown`), its step in the world 0.29 m against 0.22 m. **The root moved alone; the body did
+not.** (One second later, 23:41:34.555, is a different thing: root and head go up 0.76 m together, the root then stands
+still and the head comes back down over 230 ms. That is the game moving the whole body, see "What is left".)
+
+**Why the eye went with it.** Two things, in this order.
+
+1. THE CUT (`tfp_continuity_cut_at`) took the frame for a pose cut: the head 0.69 m further from the root, from a head at
+   rest against the root, and moving 0.29 m in the world, over the 0.25 m bound. That last test was meant to keep the
+   root alone out ("the head still in the world"), but it counted the head's world move from rest, and a diving head
+   goes 0.22 m a frame. Taken as a cut, the step was taken up whole against the root (`taken=cut`, 0.689 m carried) and
+   the eye kept its place against a root that had fallen 1.0 m: 1.037 m shown in one frame, then eased back over 400 ms.
+   The judge's "taken root" is the next frame, where the root's re-seat reading took over with 0.675 m still carried.
+2. The eye damping low-passes the head against the root, so to it the head jumped 0.86 m up: its lag went from nothing
+   to its 0.10 m limit in that frame (`damp=(... -0.10000)`), and the wanted eye itself moved 0.400 m for the head's
+   0.29 m. With the cut fixed alone this is what is left: 0.17 m of step change (the helper test below).
+
+**What changed.**
+
+- THE CUT counts the head's move in the world from rest and from the head's own course there (`head_course`, its speed
+  in the world over the frame before; a cut's frame keeps the course from before it, so a cut in two frames is still two
+  cuts, and a cut's frame with no course before it leaves the course unknown). The head is still in the world, and the
+  frame no cut, where EITHER of the two moves is under the bound; a cut moves the head over the bound both from rest and
+  off its course. Out of an emote the head stands in the world, so every cut seen is as far off its course as from rest:
+  the ten logged cuts (`tests/reference/soak-30-cut.h`) are cuts as before, to the same figures.
+- THE ROOT ALONE in the damping (`src/camera_damp.h` `tfp_root_alone_step`, `tfp_eye_damp_reseat`; `lock_damp_eye`).
+  The root's course and the head's (their speeds in the world over the last frame) are kept; a frame in which the root
+  is off its course by 0.15 m or more (`TFP_EYE_DAMP_ROOT_ALONE_M`, the catch's own root-alone figure) while the head is
+  off its own by under half as much, and the root's move is more than two of its course's own steps
+  (`TFP_EYE_DAMP_ROOT_ALONE_COURSES`), moves the damping's point with the root's jump, so the lag is what it was; the
+  root's course is then not known and is measured again over the next frame, in which nothing is asked. A stop, a turn
+  or a reversal is off the course by at most two of its steps; 72-C's snap was off it by 0.865 m in a frame in which the
+  course went 0.219 m (3.9 steps). A body moved whole is not this (23:41:34.555:
+  the head with the root), nor is anything else: every other frame is damped as before, to the bit. `replay_filter.c`
+  runs the same rule (the run parts from the log at such a row).
+
+**The replay** (`tools/harness/replay.py ~/.cache/tfp-soak-72-C.modlog --logged 2e06e40 --event`, 23:41:33.4 to 34.5,
+step change as a vector):
+
+| | 23:41:33.554 | 23:41:33.588 | the eye's step at the snap | float (300 ms) |
+|---|---|---|---|---|
+| main 2e06e40 (the log) | 0.871 | 0.930 | 1.037 m | 0.161 m |
+| this branch | 0.027 | 0.031 | 0.245 m (the frame before 0.219) | 0.030 m |
+
+The landing 400 ms later (23:41:33.955 and .988, the root's own change 0.070 and 0.183 m) moves by +0.006 and +0.012 m
+(0.096 -> 0.102, 0.164 -> 0.176): the damping comes to the landing without the 0.10 m lag it had carried there.
+
+**Over all 53 soak logs** (`~/.cache/tfp-soak-*.modlog`, each replayed with `--event` through main's headers and this
+tree's, frame for frame): frames with a step change of 0.06 m or more 3,238 -> 3,231; 17 frames better by over 5 mm,
+18 worse by over 5 mm, two of them at 0.06 m or more (the landing above, both the root's own); float frames over 0.26 m
+310 -> 310, two frames' float worse by over 0.03 m (72-C 23:41:35.491 and .524: 0.000 -> 0.034 m). THE CUT decides
+otherwise in two frames of all the logs (40 -> 38 rows taken as cuts): this one, and Bodycam 52-C 23:36:03.340, a dive's
+launch (the head dropping into the dive, 0.18 m off its course, the root gathering way), which main took up as a cut
+carrying 0.22 m and which is now followed as the head's own. 15 of the 18 worse frames are there (23:36:03.340 to
+04.374): main's cut eased the launch out at 0.014 to 0.041 m of step change a frame, THE CATCH now has it at its own
+bound, 0.058 m a frame (`TFP_EYE_CATCH_STEP_M`, under the soak's 0.06 m), for about ten frames, twice; the float there
+0.085 -> 0.038 m and 0.100 -> 0.003 m. The other three are 72-C's landing (above) and 23:41:35.591 (0.007 -> 0.013 m).
+Figures re-run after the review fixes below (the same 53 logs, the same driver): to the frame the same, so THE ROOT
+ALONE takes one frame in all the logs, 72-C 23:41:33.554, before and after the review.
+
+**Tests.** `tests/camera_continuity_test.c`: the logged rows (`tests/reference/soak-72-root-snap.h`, from
+`--emit-head`) through the filter, measured in the world: no cut, the eye's step 1.0372 -> 0.4001 m (the wanted eye's,
+the logged damping in it), nothing carried. `tests/camera_damp_test.c`: the same snap made up, the damping's step change
+beyond the head's 0.1105 -> 0.0000 m, and a body moved whole damped to the bit as before.
+`tests/camera_catch_helper_test.cpp`: the snap through the helper on the fake game memory (Bodycam 300 ms, the smooth eye
+and the catch on, 30 frames a second): the drawn eye's step change at most 0.884 m on main, 0.171 m with THE CUT's fix
+alone, 0.006 m with both; and `replay_filter.c` "event" is the helper's within 0.06 mm there, so the soak figures above
+rest on code a test ties to the helper.
+
+**Review (round 61), three blockers, fixed.** An independent check of the branch blocked the merge on these:
+
+1. *A root that stops was a root alone, and stuck there.* `tfp_root_alone_step` kept the root's old course after a
+   firing. A root that really stops a frame before the head (running 6.5 m/s at 30 fps, the root dead still, the head
+   easing to a stop over 4 frames) is off its course by its whole step (0.22 m) and the head by under half: taken for
+   the root alone, the old course kept, and every later frame of the root standing was off that course again: the rule
+   fired 120 times in 150 frames and held the eye 0.10 m (Bodycam) or 0.25 m (Stable) off the head for 3.6 s, where
+   main stays within 0.037 m (also at 50 ms 6.5 m/s and 16.7 ms 9 m/s). Fixed: the root alone needs the root more than
+   two course steps off (a stop is at most one), and after a firing the course is measured again before anything is
+   asked. `tests/camera_damp_test.c`: the stop at 16.7, 33.3 and 50 ms, 6.5 and 9 m/s, both styles: never taken, the
+   eye off the head exactly as main has it (Bodycam 0.0641, 0.0411, 0.0264 m; Stable at 9 m/s 0.0716, 0.0423,
+   0.0174 m); a snap and then a stop is one firing, the course unknown in the snap's frame and known the frame after.
+   `tests/camera_continuity_test.c`: 72-C's logged rows through `tfp_root_alone_step`: one firing, row 6, 0.8657 m.
+2. *THE CUT misfired at low frame rates.* Counted off the head's course alone, a head that stops in the world while the
+   root runs on was a cut carrying 0.50 to 0.87 m (40 ms 6.5 m/s, 33.3 ms 9 m/s, 50 ms 9 m/s), where main makes none;
+   main had the mirror (counted from rest: a root that stops under a head that runs on, 0.50 to 0.87 m at the same
+   rates). Fixed by the EITHER rule above. `tests/camera_continuity_test.c`: both, at 8, 16.7, 33.3, 40 and 50 ms,
+   6.5 and 9 m/s: no cut, nothing carried (main fails the mirror rows); 72-C no cut; the ten logged cuts the same
+   figures as main's to the digit.
+3. *A cut's frame with no course before it took its own move as the course*: now it leaves the course unknown. Test: a
+   cut in two frames after a head placed one frame without a course is two cuts (it was one: the second frame was on
+   the first's "course").
+
+**Check (round 61), one risk, fixed.** A second check of 19260e2 found *a hard start taken for the root alone* at low
+frame rates. A standing root has a course of 0, so a root that goes from standing to a run in one frame while the head
+eases in over 4 frames is off its course by its whole step, more than two of the course's steps (none), and the head
+under half as far: the rule fired once, moved the damping's point by the step, and the worst step change, the frame
+after, was bigger than main's (30 fps 9 m/s 0.175 -> 0.283 m, 30 fps 6.5 m/s 0.154 -> 0.204 m, 20 fps 9 m/s
+0.10 -> 0.29 m). How far the root is off its course in a frame, over the frame's time, is how much its speed changed;
+a body's own start, stop or turn changes it by no more than it runs (a sprint start is under 10 m/s; a turn back, up to
+twice the run, is held by the courses), a snap by far more (72-C: 0.865 m in 33.4 ms, 26 m/s). So the root alone also
+needs that over `TFP_EYE_DAMP_ROOT_ALONE_SPEED`, 15 m/s (`src/camera_damp.h`, beside `TFP_EYE_DAMP_ROOT_ALONE_COURSES`).
+At 144 fps nothing changes (a 9 m/s start is 0.06 m in a frame, under the 0.15 m); the cost is that a snap slower than
+15 m/s (under 0.50 m in a 33 ms frame, 0.75 m in 50 ms) is damped as before.
+`tests/camera_damp_test.c`: hard starts at 50, 33.3, 16.7 and 6.94 ms a frame, 6.5 and 9 m/s, both styles: never taken,
+the eye's worst step change exactly main's (Bodycam 0.1813, 0.2125 m at 50 ms; 0.1541, 0.1749 m at 33.3 ms; 0.1041,
+0.1376 m at 16.7 ms; 0.0443, 0.0614 m at 6.94 ms; on the branch before the fix 0.2981, 0.4030, 0.2045, 0.2831 m and
+0.1461 m at 16.7 ms 9 m/s, fired once each); the snap made up still taken (0.1105 -> 0.0000 m) and 72-C's logged rows
+one firing, row 6, 0.8657 m (`tests/camera_continuity_test.c`); the stop at 0 firings, as main. `replay_filter.c`
+"event" now names on stderr each row THE ROOT ALONE takes ("root alone tick T D m", and the count). The 53 logs
+replayed again (`replay.py --event`, main's headers against this tree's): THE ROOT ALONE takes one row in all of them,
+72-C 23:41:33.554 (0.8651 m), and every figure above is the same to the frame (0.06 m frames 3,238 -> 3,231, 17 better,
+18 worse, floats 310 -> 310, cuts 40 -> 38).
+
+### B. The dive + swap's float, 0.24 to 0.29 m (diagnosed; not changed)
+
+Matrix dive-swap (69-A 23:06:32.283, 0.241 m), Stable soak 71-A #18 (23:26:22.251, 0.263 m), #176 (23:35:23.663,
+0.236 m), #191 (23:36:10.769, 0.266 m), and the Bodycam soak's #8 (72-C 23:41:42.903, 0.285 m). Every one is a swap
+0.1 to 0.2 s into a dive (`dive=1` on every row), and every one is the same course of frames:
+
+1. Native view (kind 6) in the dive, nothing carried. The gun leaves the hands and the head camera has the view for
+   about ten frames (31.883 to 32.218 in the matrix; 23:26:21.918 to 22.251).
+2. The swap holds the eye where the rig eye was (`hold=` -0.055 -0.575 0.216 and alike: 0.62 to 0.63 m from the head
+   camera's own eye). **In a dive the rig eye is 0.33 to 0.41 m behind the head node and 0.24 to 0.33 m under it**
+   (`veil_head` on the leave's row: 0.408 -0.268, 0.394 -0.256, 0.381 -0.243, 0.332 -0.328): the held eye is inside the
+   helmet. Round 44's floor (`clear=` 0.432 to 0.495 m on the soaks' leave rows) or, in the matrix (`clear=0`), the veil
+   (0.39 m) moves it to in front of the head.
+3. The continuity takes that up: where the floor moved the wanted eye, as the change of camera itself (`taken=edge`,
+   0.432 to 0.494 m carried); where the veil did (after the filter), the eye stands, and the hold's glide (0.63 m is over
+   `TFP_EYE_GLIDE_FAR_M`, so retail's 70 ms: 0.17, 0.10, 0.07 m in its first frames) is taken up as three jumps,
+   jumps being looked for after the swap (0.202, 0.327, 0.370 m carried).
+4. About 330 ms later the native view comes back, the rig eye 0.4 m back again, and that change is taken up too
+   (0.340 to 0.475 m carried), then let out over 300 to 400 ms.
+
+So for 600 to 700 ms the eye shown is between two places 0.4 to 0.5 m apart, eased towards one and then the other, and
+its least offset from either camera's eye over 300 ms is 0.24 to 0.29 m. Neither the body nor a misread: two eyes that
+stand 0.4 to 0.5 m apart in a dive, each where it is built to be, and the eye shown goes from one to the other twice in
+a third of a second. Nothing of this round changes it: replayed with `--event`, the five windows' floats are the same
+through main's headers and this tree's (0.202, 0.259, 0.226, 0.264 and 0.285 m; the replay of Stable's dive rows runs
+the catch again and is off the logs' 0.241, 0.263, 0.236, 0.266 and 0.285 by up to 0.04 m).
+
+**Why not changed.** Each way of closing it changes what every dive + swap shows, and none can be judged from the
+log:
+
+- keep the rig eye's place through the swap (no floor, no veil): the eye inside the helmet for ten frames, which is
+  what the floor and the veil are there to prevent;
+- put the native view's eye where the head camera's is during a dive: moves the arms and the gun in the picture of
+  every dive, by 0.4 m;
+- remember the head camera's eye against the rig eye per posture (round 49's "eye memory kept per posture") and glide
+  to it before the native view comes back: about 300 ms of head camera to do it in, with the rig eye moving 0.2 m a
+  frame against the head in the dive's own arc; not built.
+
+**What a fix has to satisfy.** Over these five windows, replayed through `replay.py --event`: the float under 0.26 m
+without a step change of 0.06 m or more anywhere in the swap's 700 ms, and the eye never behind the head node in a
+head-camera frame (`veil_head`, `head_shown`).
+
+### What is left
+
+1. **The whole-body lift of 72-C 23:41:34.555** (after the landing of A): the root goes up 0.763 m in one frame and stays
+   there, the head with it (0.756 m), and the next frame the head drops 0.43 m back against the standing root, then
+   0.07 to 0.18 m a frame to where it was in the world; the eye shows the 0.756 m up in one frame and THE CATCH eases
+   the way down (0.067, 0.123, 0.180, 0.180, 0.122, 0.065 m). The judge calls it the body's own (it is: root and head
+   move together), and nothing here hides it. A frame that moves the whole body 0.76 m (23 m/s) against its course
+   could be eased like a cut, but in its frame it cannot be told from a body thrown by an explosion, which the camera
+   must follow. Left.
+2. B above.
+3. Only the game can show: that the dive down a slope no longer drops the view with the root, in both styles; and that
+   the dive's launch of 52-C 23:36:03.340, now followed as the head's own, reads as the dive and not as a dip.

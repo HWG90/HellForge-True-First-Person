@@ -54,6 +54,12 @@
  *                held on in a Stable row in a dive (where round 49 let the damping go); where it takes the eye, the
  *                damping is given its place and run on from there. stderr says how many rows it took.
  *
+ * Round 61: built against a camera_damp.h that has THE ROOT ALONE (TFP_EYE_DAMP_ROOT_ALONE), the damping's rule is made
+ * again as lock_damp_eye makes it: in a row the damping runs in where the root moved alone (tfp_root_alone_step, on the
+ * point damped and the root in the world, with all its conditions: the 0.15 m, the courses and, since the round 61
+ * check, the speed TFP_EYE_DAMP_ROOT_ALONE_SPEED), the damping's point is moved with it and the run parts from the log
+ * there. With "event", stderr names each such row ("root alone tick T D m") and how many there were.
+ *
  * The Trace lines of 0.6.0-feel.39 and before do not say how the root's axes stood. "fit" looks for them: in each
  * frame the turn of the axes from the frame before (any axis) with which this filter presents the eye the log
  * shows, the smallest such turn, or the turn of the frame before again (a root that goes on turning). Where nothing
@@ -177,6 +183,7 @@ static void fit_stretch(const TfpContinuity *begin, const Row *rows, int count, 
 
 static bool settle_on; /* an argument "settle": the helper's settle_on.txt */
 static bool damp_frame, root_frame, floor_on; /* round 49, the arguments "dampframe", "rootframe" and "floor" */
+static unsigned long alone_rows; /* round 61: how many rows THE ROOT ALONE took (stderr, with "event") */
 static bool event; static unsigned long catches; /* round 55, the argument "event"; how many rows THE CATCH took (stderr) */
 /* The level view direction of a row, of unit length; false: the line does not say, or it is straight up or down. */
 static bool level_view(const Row *row, float *h) {
@@ -194,6 +201,9 @@ typedef struct Rules { TfpRootMotion root; TfpTraversalWatch climb; TfpEyeDamp d
 #ifdef TFP_EYE_CATCH
   TfpEyeCatch catch; TfpEyeDamp alone; /* round 55e: the damping had the catch never had the eye (the float guard) */
 #endif
+#ifdef TFP_EYE_DAMP_ROOT_ALONE
+  TfpRootAlone root_alone; /* round 61: THE ROOT ALONE in the damping (lock_damp_eye) */
+#endif
 } Rules;
 static void frame_reset(Rules *r) {
 #ifdef TFP_DAMP_FRAME
@@ -209,7 +219,11 @@ static void follow_reset(Rules *r) {
   (void)r;
 #endif
 }
-static void rules_stretch(Rules *r) { memset(&r->root, 0, sizeof r->root); memset(&r->climb, 0, sizeof r->climb); tfp_eye_damp_reset(&r->damp); frame_reset(r); follow_reset(r); r->diverged = r->synced = false; }
+static void rules_stretch(Rules *r) { memset(&r->root, 0, sizeof r->root); memset(&r->climb, 0, sizeof r->climb); tfp_eye_damp_reset(&r->damp); frame_reset(r); follow_reset(r); r->diverged = r->synced = false;
+#ifdef TFP_EYE_DAMP_ROOT_ALONE
+  tfp_root_alone_reset(&r->root_alone);
+#endif
+}
 static void to_root(const float *v, const float *basis, float *out) { for (int a = 0; a < 3; ++a) { out[a] = 0; for (int k = 0; k < 3; ++k) out[a] += v[k]*basis[a*3+k]; } }
 static void to_world(const float *v, const float *basis, float *out) { for (int k = 0; k < 3; ++k) { out[k] = 0; for (int a = 0; a < 3; ++a) out[k] += v[a]*basis[a*3+k]; } }
 static void rules_apply(Rules *r, TfpContinuity *c, Row *row, const float *basis) {
@@ -242,6 +256,22 @@ static void rules_apply(Rules *r, TfpContinuity *c, Row *row, const float *basis
      * there, held (round 49 let the damping go, on 40 ms: the log's rows are that, so the run parts from the log). */
     const bool forced = event && on_foot && ruled && row->stable == 1 && row->dive == 1;
     if (forced) r->diverged = true;
+    /* Round 61, THE ROOT ALONE (src/camera_damp.h tfp_root_alone_step), as lock_damp_eye asks it: on the point damped, in
+     * the world, against the root; where the root moved alone in a row the damping runs in, the damping's point is moved
+     * with it and the run parts from the log there. */
+    bool root_alone = false; float alone_shift[3] = {0, 0, 0};
+#ifdef TFP_EYE_DAMP_ROOT_ALONE
+    {
+      float node[3];
+      for (int k = 0; k < 3; ++k) node[k] = row->root[k]+offset[k];
+      if (!r->damp.known) tfp_root_alone_reset(&r->root_alone);
+      float shift[3];
+      if (tfp_root_alone_step(&r->root_alone, row->root, node, row->tick, 250, shift) && ruled && ms > 0 && r->damp.known && !r->damp.releasing) {
+        root_alone = true; to_root(shift, frame, alone_shift); r->diverged = true; ++alone_rows;
+        if (event) fprintf(stderr, "root alone tick %.3f %.4f m\n", row->tick, (double)sqrtf(shift[0]*shift[0]+shift[1]*shift[1]+shift[2]*shift[2]));
+      }
+    }
+#endif
     /* as logged: the state is the logged one. A run's first row is, whatever its frame: nothing came before it. */
     if (!r->diverged && ruled == on_foot && (own || !r->synced)) {
       if (row->damped == 1) {
@@ -262,7 +292,11 @@ static void rules_apply(Rules *r, TfpContinuity *c, Row *row, const float *basis
     } else {
       r->diverged = true;
       float lagged[3] = {0, 0, 0}, out[3];
-      if (ruled && ms > 0) { tfp_eye_damp_follow(&r->damp, raw_rel, row->tick, 250, ms, lag, out); for (int a = 0; a < 3; ++a) lagged[a] = out[a]-raw_rel[a]; }
+      if (ruled && ms > 0) {
+#ifdef TFP_EYE_DAMP_ROOT_ALONE
+        if (root_alone) tfp_eye_damp_reseat(&r->damp, alone_shift);
+#endif
+        tfp_eye_damp_follow(&r->damp, raw_rel, row->tick, 250, ms, lag, out); for (int a = 0; a < 3; ++a) lagged[a] = out[a]-raw_rel[a]; }
       else tfp_eye_damp_let_go(&r->damp, row->tick, 250, ruled, lagged);
       float added[3]; to_world(lagged, frame, added);
       for (int k = 0; k < 3; ++k) row->wanted[k] = raw[k]+added[k];
@@ -409,6 +443,6 @@ int main(int argc, char **argv) {
     from = to;
   }
   free(rows); free(axes);
-  if (event) fprintf(stderr, "catch rows %lu\n", catches);
+  if (event) fprintf(stderr, "catch rows %lu\nroot alone rows %lu\n", catches, alone_rows);
   return 0;
 }
