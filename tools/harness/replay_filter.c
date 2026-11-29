@@ -54,6 +54,9 @@
  *                held on in a Stable row in a dive (where round 49 let the damping go); where it takes the eye, the
  *                damping is given its place and run on from there. stderr says how many rows it took.
  *
+ * Round 62: built against a camera_damp.h that has TFP_EYE_CATCH_DIVE, "event" tells THE CATCH the rows in a dive (dive
+ * 1, in either style; tfp_eye_catch_step_dived), as lock_catch_eye does: THE FULL DAMPING does not keep it off there.
+ *
  * Round 61: built against a camera_damp.h that has THE ROOT ALONE (TFP_EYE_DAMP_ROOT_ALONE), the damping's rule is made
  * again as lock_damp_eye makes it: in a row the damping runs in where the root moved alone (tfp_root_alone_step, on the
  * point damped and the root in the world, with all its conditions: the 0.15 m, the courses and, since the round 61
@@ -343,8 +346,13 @@ static void rules_apply(Rules *r, TfpContinuity *c, Row *row, const float *basis
       to_world(lagged, c_frame, added);
       for (int k = 0; k < 3; ++k) alone[k] = head[k]+added[k];
     }
+#ifdef TFP_EYE_CATCH_DIVE /* round 62: a dive (the row's dive=1) in either style: THE FULL DAMPING does not keep the catch off its landing */
+    const int took = tfp_eye_catch_step_dived(&r->catch, head, damped, alone, row->tick, 250, r->damp.known ? r->damp.ms : c_ms,
+                                              r->damp.known ? r->damp.limit : c_lag, row->root, !detect && !c->active, cut, c_forced, row->dive == 1, out);
+#else
     const int took = tfp_eye_catch_step_guarded(&r->catch, head, damped, alone, row->tick, 250, r->damp.known ? r->damp.ms : c_ms,
                                                 r->damp.known ? r->damp.limit : c_lag, row->root, !detect && !c->active, cut, c_forced, out);
+#endif
 #else
     memcpy(alone, damped, sizeof alone);
     const int took = tfp_eye_catch_step(&r->catch, head, damped, row->tick, 250, r->damp.known ? r->damp.ms : c_ms, r->damp.known ? r->damp.limit : c_lag,

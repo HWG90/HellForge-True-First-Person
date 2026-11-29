@@ -205,7 +205,7 @@ static TfpEyeCatch lock_eye_catch;   /* round 55: THE CATCH on that eye (lock_ca
 /* Round 55: what lock_damp_eye leaves THE CATCH in a frame the damping ran in (smooth_present asks it, once jumps
  * looked for and THE CUT are known): ready, the frame the damping worked in, whether the catch is held on (a dive in
  * the Stable style). Policy lock. */
-static struct { float frame[9], alone[3]; bool ready, forced, own; } catch_frame;
+static struct { float frame[9], alone[3]; bool ready, forced, own, dive; } catch_frame;
 /* round 55e: the damping as it would be had the catch never had the eye (THE FLOAT GUARD, src/camera_damp.h
  * tfp_eye_catch_step_guarded): lock_eye_damp itself while the catch does not have it, run on alone while it does;
  * catch_frame.alone takes what it adds to the head in the world. Policy lock. */
@@ -1361,6 +1361,9 @@ static bool lock_damp_eye(Policy *p, uint32_t kind, const float *root, const flo
     for (unsigned component = 0; component < 3; ++component) { catch_frame.alone[component] = 0;
       for (unsigned axis = 0; axis < 3; ++axis) catch_frame.alone[component] += (alone[axis]-relative[axis])*frame[axis*3+component]; }
     memcpy(catch_frame.frame, frame, sizeof frame); catch_frame.ready = true; catch_frame.forced = diving; catch_frame.own = own;
+    /* Round 62: a dive in either style, for THE CATCH (src/camera_damp.h tfp_eye_catch_step_dived: THE FULL DAMPING does
+     * not keep it off a dive's landing). */
+    catch_frame.dive = atomic_load_explicit(&dive_on, memory_order_relaxed) != 0;
   } else if (tfp_eye_catch_reset(&lock_eye_catch), !((lag = on_foot ? tfp_eye_damp_release_slowly(&lock_eye_damp, tick, p->c.max_gap_ms, behind)
                                                                 : tfp_eye_damp_release(&lock_eye_damp, tick, p->c.max_gap_ms, behind)) > 0)) return false;
   if (lag > 0 && tfp_finite3(behind)) {
@@ -1387,8 +1390,8 @@ static bool lock_catch_eye(Policy *p, const float *root, const float *root_basis
   catch_frame.ready = false;
   float head[3], damped[3], alone[3], out[3];
   for (unsigned k = 0; k < 3; ++k) { head[k] = node[k]-root[k]; damped[k] = head[k]+trace_damp.added[k]; alone[k] = head[k]+catch_frame.alone[k]; }
-  const int took = tfp_eye_catch_step_guarded(&lock_eye_catch, head, damped, alone, tick, p->c.max_gap_ms, lock_eye_damp.ms, lock_eye_damp.limit, root, !detect,
-                                              cut, catch_frame.forced, out);
+  const int took = tfp_eye_catch_step_dived(&lock_eye_catch, head, damped, alone, tick, p->c.max_gap_ms, lock_eye_damp.ms, lock_eye_damp.limit, root, !detect,
+                                            cut, catch_frame.forced, catch_frame.dive, out);
   if (took == TFP_EYE_CATCH_DAMPING) return false;
   float held[3] = {0}, at[3] = {0}, moved[3];
   for (unsigned axis = 0; axis < 3; ++axis) for (unsigned k = 0; k < 3; ++k) { held[axis] += out[k]*catch_frame.frame[axis*3+k]; at[axis] += head[k]*catch_frame.frame[axis*3+k]; }
