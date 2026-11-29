@@ -320,3 +320,102 @@ IK_left every frame, which is why the IK target alone never showed.
 - Why the drive's reach does not show with Animated arms on: the probe's reading.
 - How the glove looks on the grip (the reach copies the grip node's turn onto rig node 13; the round 42 keep test put
   it there too and the user did not see a grip).
+
+## Round 67b (2026-11-29): the probe ships; the reach with Animated arms off is a test file
+
+Same branch, after main (rounds 64 to 66, 0.7.0) was merged in. **Nothing here has run in the game either.** The
+version is not changed.
+
+### Why
+
+A check of round 67 found three faults in the reach with Animated arms off (`reach_alone`): it had no gate on the
+game's own hand and never let go by distance, so it would have held the hand on the grip through every left-hand
+action the game does not flag (an ammo check or inspect, a melee, a throw or stim with put-away off, climbing,
+emotes); it writes rig node 13 at the primary draw, the same mechanism that already does not show with Animated arms
+on, so it is likely not to show here either; and it was on by default. The decision: the probe ships, the reach does
+not by default.
+
+### What changed
+
+1. **The reach is a test.** It runs only when a file `visible_hand_on.txt` is beside the DLL (read once at the start,
+   feel build). Without it `reach_alone` returns before anything (not even its clock runs), so Animated arms off is
+   round 63's: only the gun's IK_left (the game's IK target) is moved onto a fitted grip, nothing of the rig is
+   written. `visible_hand_off.txt` is gone (no longer read).
+2. **The hook stays in with Animated arms off for the probe**, also with `game_ik_off.txt` (round 67 left it out when
+   both test files were there). The alone path no longer needs the IK target or the reach on; it needs the grip
+   option on. With nothing to move it binds (reads), measures and writes nothing.
+3. **The let-go (file on).** At the hook's entry the probe now keeps this draw's game pose of rig node 13 from the
+   fitted grip's node and from the gun's own IK_left where the game keeps it. When both are more than
+   `TFP_ARM_VIS_LET_GO_M` (0.25 m; at rest the hand is some 0.12 m from a vertical grip and on the IK_left; not
+   measured counts as far) the reach is not wanted that frame: it eases out like every other let-go, writes nothing
+   once out, and takes the hand again when the game brings it back. Counted as `let_go`.
+4. **The probe's log volume.** `tfp_arm_drive_visible_parts`: both "Grip: visible hand" lines only in a second with a
+   fitted grip node; a second with none says the one "no fitted grip node" line when that starts, then nothing until a
+   grip is back. The reach's put-back after every draw is counted apart (`reach_restores`), so the once-a-second
+   "Arms:" line still comes with Animated arms off only when something changes, as on main.
+5. **The hand's turn is measured.** The first line now has `turned from it: at the entry A deg (least to most),
+   written B deg (...), drawn C deg (...)`: the angle between rig node 13's basis and the fitted grip node's at the
+   three points. The point labels are shorter to keep the line under say()'s 700 (`at the entry (the game's pose)`,
+   `written`, `drawn`), the "the rig's arms are drawn (the camera on its eye)" clause left the measured line (it is
+   always so when measured), and the reach's mode says `let go on N (the game's hand over 0.25 m from grip and
+   IK_left)`. A new reading, before the last: "off the grip: the game has the hand away from it (an action it does not
+   flag), so the reach let go" (let go on over half the frames).
+6. **The start-up lines say what is true**: "Arms: off: the first-person rig's arms are the game's own pose and nothing
+   of the rig is written; on a fitted grip only the gun's IK_left (the game's IK target) is moved onto the grip (round
+   63)" without the file (or "...the gun's IK_left stays the game's too (game_ik_off.txt)"); with it "...except the left
+   arm: visible_hand_on.txt reaches it (nodes 10, 12, 13 and the fingers) onto a fitted grip at the primary draw and
+   puts it back after the draw; ..."; with grip_off.txt "...nothing of the rig is written". The Grip and render-hook
+   start lines say the same; "Test: visible_hand_on.txt: ..." when the file is there.
+7. **`tools/harness/hand_check.py`** reads the probe lines of a session (or of `--window FROM-TO` stretches) and prints,
+   for each mode seen (Animated arms on; off, the reach off; off + visible_hand_on.txt), the seconds with a grip, the
+   drawn hand's distance and turn (median, most), the game's hand at the entry, the seconds the reach let go, the
+   glove, the gun's IK_left rewritten by the game, the camera's offset and the readings counted.
+
+### Tests
+
+`tests/arm_drive_test.c` `test_visible_hand_alone`: without the file the rig is never written, the drawn hand stays
+0.126 m off, the turn is measured (51.9 degrees from the vertical grip's node at all three points) and no put-back is
+counted; with `game_ik_off` as well the probe still measures 10 of 10 draws and neither the rig nor the gun's IK_left
+is written. With the file: the reach takes the hand in 14 frames (the first frame starts its clock and writes nothing),
+turned 0.0 degrees once drawn, its put-backs counted as `reach_restores` and none as `restores`; an un-flagged action
+(the game's own shoulder turned 70 degrees, the hand 0.598 m from the grip and the IK_left, no reload flag): let go on
+40 of 40 frames, nothing written after 16, the drawn hand the game's, the new reading; the game's arm back: on the grip
+again, no let-go. Reload, hold, handgun, camera, other gun, option off and freed rig as in round 67.
+`test_visible_hand_probe`: the lines to say (`tfp_arm_drive_visible_parts`): a grip 2 and 2; none 1 then 0; no draw
+measured 0 and nothing changes; none after a grip 1 again. `tests/test_harness_visible_hand.py`: hand_check.py reads
+the lines the C test prints (both parts, the three modes, no grip, windows, the exit code).
+
+### Reading the probe live (harness)
+
+1. `bash build.sh --feel`; `tools/harness/session.sh up` (installs `dist/true-first-person-feel` with a backup,
+   launches through the Bingus harness to a solo difficulty 1 mission). The mod log is
+   `logs/sessions/<id>/mod-goose.true-first-person.log` (hand_check.py takes the newest by default).
+2. `python3 tools/harness/levers.py loadout primary "AR-23 Liberator" --grip` (the result's `units` must say
+   `underbarrel/standard_verticalgrip from package ca8d89f4fb0ce5ef, grip node 8`).
+3. **Animated arms on** (the option on). Stand still at the hip 5 s, `python3 tools/harness/drive.py shot
+   ~/.cache/tfp-grip67/on-hip.png`, then `drive.py run "key r"` (reload) and 3 s still. Note the stamps of the still
+   stretch. `python3 tools/harness/hand_check.py --window FROM-TO`: under "Animated arms on" the drawn distance and
+   turn, the glove, the reading. This is the one that tells why the drive's reach does not show: "the draw moves the
+   hand after this mod's writes" (the hook is too early), "the glove's bone is not where the rig's hand is" (the glove
+   follows another copy), or "on the grip as drawn" with a shot off the grip (its turn: compare the turn and the
+   camera offset with the shot).
+4. **Animated arms off, no file** (the option off, live). The same 5 s, `off-hip.png`, reload. hand_check.py: under
+   "Animated arms off, the reach off (round 63)" the entry and drawn distance alike (about 0.12 m), the turn, the IK_left
+   "rewritten by the game" count (near the frame count: the gun's animation resets it every frame, which is why the IK
+   target alone never shows), the reading "off the grip, nothing of this mod moved the arm". No rig joint is written: the
+   "Arms:" line does not come every second.
+5. **Animated arms off + `visible_hand_on.txt`**: `tools/harness/session.sh down`; `touch
+   "$HF/mods/true-first-person/visible_hand_on.txt"` (`$HF` as in session.sh; `up` copies only the DLL, the manifest and
+   settings.json, so the file stays); `session.sh up` again (the file is read at the start: the start-up line must say
+   "visible_hand_on.txt reaches it" and "Test: visible_hand_on.txt"), the loadout lever, Animated arms off. The same 5 s,
+   `off-reach-hip.png`, then a melee (`drive.py run "key v"`, the default melee key), an ammo check (its key in the
+   game's bindings) and a reload, 3 s still after each, a shot during each if it can be timed. hand_check.py: under
+   "Animated arms off + visible_hand_on.txt" "on the grip as drawn" while still and let go in the seconds of the melee
+   and the ammo check, back after; `--window` on each action prints the entry distance the let-go saw. The shot decides
+   whether the written hand shows.
+6. `tools/harness/session.sh down`, then `rm "$HF/mods/true-first-person/visible_hand_on.txt"` (the mod list goes back;
+   the file would otherwise switch the reach on in every later feel session).
+
+What decides next: if step 5's shot shows the glove on the grip, the reach can be considered for a default later, with
+the let-go's threshold checked against the step 5 actions' entry distances; if it does not, the next round changes the
+rig's IK target itself (round 67's "What the readings decide next").

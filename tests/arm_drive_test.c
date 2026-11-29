@@ -3716,6 +3716,8 @@ static bool vis_draw(uint64_t now, void (*inside)(void)) {
 static float drawn_m; /* rig node 13 from the grip as the draw had it (between the hook and the put-back) */
 static void note_drawn(void) { drawn_m = vis_grip_m(); }
 static void repose_hand(void) { put(worlds_of(RIG) + 13 * 64, &game_hand, 64); } /* the game's own hand put back inside the draw */
+/* the game poses the rig anew between two draws (game_locals: what it holds now), evaluated with the glove on it */
+static void game_pose(void) { put(locals_of(RIG), game_locals, sizeof game_locals), evaluate_all(RIG), evaluate_all(GLOVE); }
 static void test_visible_hand_alone(void) {
   float ahead[3];
   forward_of_socket(.12f, -.04f, ahead); /* the standard vertical grip: 0.12 m forward and down from the gun's own node */
@@ -3736,7 +3738,8 @@ static void test_visible_hand_alone(void) {
   tfp_arm_drive_set_game_ik_alone(true);
   tfp_arm_drive_set_grip_thumb(true);
   uint64_t t = 1000;
-  /* round 63's behaviour (visible_hand_off.txt): the IK target only, the rig never written, the drawn hand off the grip */
+  /* round 67b: without visible_hand_on.txt the reach never runs: round 63's behaviour (the IK target only), the rig never
+   * written, the drawn hand off the grip; the probe still measures */
   for (int i = 0; i < 40; i++) CHECK(!vis_draw(t += 16, note_drawn));
   CHECK(!rig_sets() && rig_is_games() && fabsf(drawn_m - entry_m) < 1e-4f);
   TfpArmDriveVisible v = vis_take();
@@ -3749,12 +3752,28 @@ static void test_visible_hand_alone(void) {
     const char *line = tfp_arm_drive_visible_line(&v, 0), *more = tfp_arm_drive_visible_line(&v, 1);
     printf("arm drive: visible hand: round 63 alone: %s\n  %s\n", line, more);
     CHECK(strlen(line) < 640 && strlen(more) < 640);
+    printf("  (%zu and %zu characters)\n", strlen(line), strlen(more));
     CHECK(strstr(line, "Animated arms off (the game's own arm pose; the mod's left-arm reach switched off)") &&
           strstr(line, "reading: off the grip, nothing of this mod moved the arm: the game's pose does not follow the moved IK_left"));
     CHECK(strstr(more, "frames still this mod's record, 0 rewritten by the game") && strstr(more, "forward of the grip as the camera sees it"));
     const char *ik = tfp_arm_drive_grip_ik_line(&g);
     CHECK(strstr(ik, "the game's IK target (the gun's own IK_left) moved onto the fitted grip") && !strstr(ik, "held by"));
+    /* round 67b: node 13's turn against the grip node, measured (the vertical grip's node is turned from the game's hand) */
+    CHECK(v.hand_turn[TFP_ARM_VIS_ENTRY].n == 40 && v.hand_turn[TFP_ARM_VIS_DRAWN].n == 40 && v.hand_turn[TFP_ARM_VIS_DRAWN].m > 1);
+    CHECK(strstr(line, "(moved after the writes on 0 frames); turned from it: at the entry 51.9 deg (51.9 to 51.9), written 51.9 deg"));
   }
+  CHECK(!stats().restores && !stats().reach_restores);
+  /* round 67b: game_ik_off.txt too and no visible_hand_on.txt: the hook still runs the probe, nothing of the rig or the gun is
+   * written */
+  tfp_arm_drive_set_game_ik(false);
+  forget_calls();
+  for (int i = 0; i < 10; i++) CHECK(!vis_draw(t += 16, note_drawn));
+  CHECK(!rig_sets() && rig_is_games() && gik_is(&ik_game) && fabsf(drawn_m - entry_m) < 1e-4f);
+  v = vis_take();
+  CHECK(v.frames == 10 && v.hand[TFP_ARM_VIS_DRAWN].n == 10 && !v.reach_on && !v.reach_frames);
+  tfp_arm_drive_set_game_ik(true);
+  for (int i = 0; i < 40; i++) vis_draw(t += 16, note_drawn);
+  (void)vis_take();
   /* round 67: the left arm reached onto the grip, eased, only nodes 10, 12, 13 and the fingers written, and put back after
    * every draw bit for bit */
   tfp_arm_drive_set_visible_hand(true);
@@ -3762,7 +3781,7 @@ static void test_visible_hand_alone(void) {
   float last = entry_m;
   for (int i = 0; i < 60; i++) {
     forget_calls();
-    CHECK(vis_draw(t += 16, note_drawn));
+    CHECK(vis_draw(t += 16, note_drawn) || !i); /* round 67b: the reach's clock starts on its first frame (nothing of it ran while off) */
     CHECK(rig_is_games() && !stats().owned); /* every joint back after the draw, exactly */
     for (unsigned c = 0; c < call_count; c++) if (!calls[c].update && calls[c].unit == RIG) CHECK(allowed[calls[c].node]);
     CHECK(fabsf(drawn_m - last) < .03f); /* a glide, never a jump */
@@ -3773,9 +3792,12 @@ static void test_visible_hand_alone(void) {
   v = vis_take();
   tfp_arm_drive_grip_take(&g);
   CHECK(v.reach_on && v.reach_frames >= 55 && v.reach_held >= 25 && v.hand[TFP_ARM_VIS_WRITTEN].m < 1e-3f && v.hand[TFP_ARM_VIS_DRAWN].m < 1e-3f && !v.reposed);
+  CHECK(!v.let_go && v.hand_turn[TFP_ARM_VIS_DRAWN].m < .5f);
+  /* the reach's put-backs are not the drive's (the Arms: line with Animated arms off comes only on a change, as on main) */
+  CHECK(!stats().restores && stats().reach_restores >= 55);
   CHECK(fabsf(v.hand[TFP_ARM_VIS_ENTRY].m - entry_m) < 1e-3f && v.glove[TFP_ARM_VIS_DRAWN].m < 1e-3f && v.glove_off_m < 1e-4f);
   CHECK(g.vertical && g.thumb_straight >= 50 && v.has_camera && fabsf(v.camera[0]) < 1e-3f && fabsf(v.camera[2]) < 1e-3f);
-  CHECK(strstr(tfp_arm_drive_visible_line(&v, 0), "Animated arms off (the game's own arm pose; the mod's left-arm reach in force 60 of 60 frames") &&
+  CHECK(strstr(tfp_arm_drive_visible_line(&v, 0), "Animated arms off (the game's own arm pose; the mod's left-arm reach in force 59 of 60 frames") &&
         strstr(tfp_arm_drive_visible_line(&v, 0), "reading: off the grip as drawn on some frames (easing"));
   for (int i = 0; i < 20; i++) vis_draw(t += 16, note_drawn);
   v = vis_take();
@@ -3783,7 +3805,39 @@ static void test_visible_hand_alone(void) {
     const char *line = tfp_arm_drive_visible_line(&v, 0), *more = tfp_arm_drive_visible_line(&v, 1);
     printf("arm drive: visible hand: the reach on the grip in %d frames of 16 ms: %s\n  %s\n", on + 1, line, more);
     CHECK(strstr(line, "reach in force 20 of 20 frames, 20 all the way") && strstr(line, "reading: on the grip as drawn"));
-    CHECK(strstr(more, "once the draw returned 0.000 m (0.000 to 0.000), 0.000 m from the rig's hand at most"));
+    CHECK(strstr(more, "drawn 0.000 m (0.000 to 0.000), 0.000 m from the rig's hand at most"));
+    CHECK(strlen(line) < 690 && strlen(more) < 690);
+    printf("  (%zu and %zu characters)\n", strlen(line), strlen(more));
+  }
+  /* round 67b: an action the game does not flag (an ammo check, a melee, a throw with put-away off, a climb, an emote): its
+   * own pose has the hand far from the grip and from the gun's own IK_left: the reach lets go, eased, then writes nothing,
+   * and takes the hand again once the game brings it back */
+  {
+    const TfpGraftLocal shoulder = game_locals[10];
+    game_locals[10] = tfp_graft_bend_z(shoulder, 70);
+    game_pose();
+    const float away_m = vis_grip_m();
+    CHECK(away_m > TFP_ARM_VIS_LET_GO_M + .1f);
+    int gone = -1;
+    for (int i = 0; i < 40; i++) {
+      forget_calls();
+      vis_draw(t += 16, note_drawn);
+      CHECK(rig_is_games());
+      if (gone < 0 && !rig_sets()) gone = i;
+    }
+    CHECK(gone >= 3 && gone <= 30 && fabsf(drawn_m - away_m) < 1e-4f);
+    v = vis_take();
+    CHECK(v.let_go == 40 && v.hand[TFP_ARM_VIS_ENTRY].least_m > TFP_ARM_VIS_LET_GO_M && v.own.least_m > TFP_ARM_VIS_LET_GO_M);
+    const char *line = tfp_arm_drive_visible_line(&v, 0);
+    printf("arm drive: visible hand: an un-flagged action, the game's hand %.3f m away: let go in %d frames: %s\n", (double)away_m, gone + 1, line);
+    CHECK(strstr(line, "let go on 40 (the game's hand over 0.25 m from grip and IK_left)"));
+    CHECK(strstr(line, "reading: off the grip: the game has the hand away from it (an action it does not flag), so the reach let go"));
+    game_locals[10] = shoulder;
+    game_pose();
+    for (int i = 0; i < 40; i++) vis_draw(t += 16, note_drawn);
+    CHECK(drawn_m < 1e-3f);
+    v = vis_take();
+    CHECK(v.let_go == 0);
   }
   /* a reload the game flags: eased back to the game's own arm, then nothing written at all */
   reload_flag(true);
@@ -3887,6 +3941,20 @@ static void test_visible_hand_probe(void) {
   for (int i = 0; i < 40; i++) vis_draw(t += 16, NULL);
   v = vis_take();
   CHECK(v.no_grip == v.frames && strstr(tfp_arm_drive_visible_line(&v, 0), "no fitted grip node on the gun in the hands") && !tfp_arm_drive_visible_line(&v, 1));
+  { /* round 67b: the log says both lines only in a second with a fitted grip; without one, one line when that starts */
+    bool told = false;
+    const TfpArmDriveVisible empty = {0};
+    CHECK(tfp_arm_drive_visible_parts(&v, &told) == 1 && told);
+    CHECK(tfp_arm_drive_visible_parts(&v, &told) == 0 && told);
+    CHECK(tfp_arm_drive_visible_parts(&empty, &told) == 0 && told); /* no draw measured: nothing, and nothing changes */
+    CHECK(tfp_arm_drive_visible_parts(&v, &told) == 0 && told);
+    gun_is(GUN);
+    for (int i = 0; i < 10; i++) vis_draw(t += 16, NULL);
+    const TfpArmDriveVisible with = vis_take();
+    CHECK(tfp_arm_drive_visible_parts(&with, &told) == 2 && !told);
+    CHECK(tfp_arm_drive_visible_parts(&with, &told) == 2 && !told);
+    CHECK(tfp_arm_drive_visible_parts(&v, &told) == 1 && told);
+  }
   gun_is(GUN);
   /* Animated arms on: the frames are the drive's, its reach measured the same way */
   tfp_arm_drive_set(true, true, 1);
