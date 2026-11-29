@@ -1,0 +1,1889 @@
+{
+ "build": 25480438,
+ "source": "filediver over HellForge's game folder; HellForge mappings/references.json",
+ "ik_left": "0x67C94E4B",
+ "units": {
+  "8fc2784308e9ba99": {
+   "path": "lieutenant_flag/lieutenant_flag",
+   "packages": [
+    "086e54bc88865de2",
+    "7c33f358689e2c74"
+   ],
+   "nodes": 25,
+   "ik_left": [],
+   "loadable": []
+  },
+  "541eb319127c7484": {
+   "path": "magazine/assault_rifle_grenadier_magazine_standard",
+   "packages": [
+    "49f1972458f7ccec"
+   ],
+   "nodes": 16,
+   "ik_left": [],
+   "loadable": [
+    "49f1972458f7ccec"
+   ]
+  },
+  "7f0e355dedbdf3d5": {
+   "path": "magazine/assault_rifle_helghast_magazine",
+   "packages": [
+    "40f2a2ce5c20418f"
+   ],
+   "nodes": 17,
+   "ik_left": [],
+   "loadable": [
+    "40f2a2ce5c20418f"
+   ]
+  },
+  "16ab263bc03b4f96": {
+   "path": "magazine/assault_rifle_karbin_magazine_standard",
+   "packages": [
+    "82751a054bdfd075",
+    "c7c2d638edffd06d"
+   ],
+   "nodes": 18,
+   "ik_left": [],
+   "loadable": [
+    "82751a054bdfd075"
+   ]
+  },
+  "963aca558cd906bc": {
+   "path": "magazine/assault_rifle_large_calibre_mag_standard",
+   "packages": [
+    "7be04adb392a3045",
+    "ebc7888cf3886e91"
+   ],
+   "nodes": 17,
+   "ik_left": [],
+   "loadable": [
+    "ebc7888cf3886e91"
+   ]
+  },
+  "7f49b46efdd850ef": {
+   "path": "magazine/assault_rifle_nacho_mag_standard",
+   "packages": [
+    "fd3eef9a0329b2c2"
+   ],
+   "nodes": 16,
+   "ik_left": [],
+   "loadable": [
+    "fd3eef9a0329b2c2"
+   ]
+  },
+  "20c03774d6e1d87f": {
+   "path": "magazine/assault_rifle_risk_magazine_standard",
+   "packages": [
+    "f90a06c6e291692d"
+   ],
+   "nodes": 13,
+   "ik_left": [],
+   "loadable": [
+    "f90a06c6e291692d"
+   ]
+  },
+  "e8de5e95b9635c21": {
+   "path": "magazine/assaultrifle_drum_magazine",
+   "packages": [
+    "1c81d72c6bcb72f0",
+    "272519d2e9bf5324",
+    "3b2c86dd5b316eb2",
+    "abb5be515c9e779c",
+    "dbd9381f9ea9788f",
+    "fc5b6bff0db90aab"
+   ],
+   "nodes": 18,
+   "ik_left": [],
+   "loadable": [
+    "dbd9381f9ea9788f"
+   ]
+  },
+  "7be1e04a7738e673": {
+   "path": "magazine/assaultrifle_extended_magazine",
+   "packages": [
+    "3b2c86dd5b316eb2",
+    "4709331e1a3c3ac9",
+    "57240a76af850923",
+    "a14f1a98c80575af",
+    "dbd9381f9ea9788f",
+    "fc5b6bff0db90aab"
+   ],
+   "nodes": 18,
+   "ik_left": [],
+   "loadable": [
+    "4709331e1a3c3ac9",
+    "a14f1a98c80575af",
+    "dbd9381f9ea9788f"
+   ]
+  },
+  "2d761a80bcbfe792": {
+   "path": "magazine/assaultrifle_extended_magazine_fastreload",
+   "packages": [
+    "7d678bb75cfb937b",
+    "c46cf24278594a7d",
+    "fc5b6bff0db90aab"
+   ],
+   "nodes": 18,
+   "ik_left": [],
+   "loadable": [
+    "c46cf24278594a7d"
+   ]
+  },
+  "89cce4d15db88aa8": {
+   "path": "magazine/assaultrifle_rico_magazine_standard",
+   "packages": [
+    "d1968909ea085527",
+    "e829d44fb5653ec4"
+   ],
+   "nodes": 16,
+   "ik_left": [],
+   "loadable": [
+    "d1968909ea085527",
+    "e829d44fb5653ec4"
+   ]
+  },
+  "a4fa3ef43a8cecaf": {
+   "path": "magazine/assaultrifle_standard_magazine",
+   "packages": [
+    "047c26f2f11d253e",
+    "3e98cd4b147320f3",
+    "792b2a2ba11ae85d",
+    "bdea01a4245e2aae",
+    "c26c3ee3cb998a3d",
+    "fc5b6bff0db90aab"
+   ],
+   "nodes": 18,
+   "ik_left": [],
+   "loadable": []
+  },
+  "344cbd588a1f8058": {
+   "path": "magazine/assaultrifle_standard_magazine_fastreload",
+   "packages": [
+    "fc5b6bff0db90aab"
+   ],
+   "nodes": 18,
+   "ik_left": [],
+   "loadable": []
+  },
+  "9992e382b80955cc": {
+   "path": "magazine/assaultshotgun_box_magazine",
+   "packages": [
+    "22427242698f51a0",
+    "be36d9447219f1b2"
+   ],
+   "nodes": 26,
+   "ik_left": [],
+   "loadable": []
+  },
+  "68b8d040421e8a49": {
+   "path": "magazine/assaultshotgun_box_magazine_extended",
+   "packages": [
+    "0a557495e6c95ea7",
+    "a1adc0bfb7feec90",
+    "c5a05d09369d0670"
+   ],
+   "nodes": 25,
+   "ik_left": [],
+   "loadable": [
+    "c5a05d09369d0670"
+   ]
+  },
+  "3ddb9d36da22555d": {
+   "path": "magazine/assaultshotgun_drum_magazine",
+   "packages": [
+    "149fdb737443c5fe",
+    "2fe755e42b659f64",
+    "b32472b150d4fa9b",
+    "c5a05d09369d0670"
+   ],
+   "nodes": 36,
+   "ik_left": [],
+   "loadable": [
+    "2fe755e42b659f64",
+    "c5a05d09369d0670"
+   ]
+  },
+  "c891acf9e8dbda97": {
+   "path": "magazine/automatic_pistol_extended_magazine",
+   "packages": [
+    "99f20df1c4cf885a",
+    "b15cd2256a2e677b"
+   ],
+   "nodes": 12,
+   "ik_left": [],
+   "loadable": []
+  },
+  "c245c696e80677ed": {
+   "path": "magazine/battle_rifle_standard_magazine",
+   "packages": [
+    "a66d7cf238070ca7"
+   ],
+   "nodes": 20,
+   "ik_left": [],
+   "loadable": [
+    "a66d7cf238070ca7"
+   ]
+  },
+  "819ec78bcaf69c49": {
+   "path": "magazine/chemgun_cannister",
+   "packages": [
+    "750605cfc0173701"
+   ],
+   "nodes": 8,
+   "ik_left": [],
+   "loadable": [
+    "750605cfc0173701"
+   ]
+  },
+  "820ac4b5db9b2585": {
+   "path": "magazine/crossbow_greyfax_explosive_magazine",
+   "packages": [
+    "ba40a2814d01bda0"
+   ],
+   "nodes": 20,
+   "ik_left": [],
+   "loadable": [
+    "ba40a2814d01bda0"
+   ]
+  },
+  "076692fd83a83c5c": {
+   "path": "magazine/energy_weapon_shark_magazine",
+   "packages": [
+    "ae4f2e79b546847c"
+   ],
+   "nodes": 10,
+   "ik_left": [],
+   "loadable": [
+    "ae4f2e79b546847c"
+   ]
+  },
+  "be0ac4e655b2e19f": {
+   "path": "magazine/faf_missile_launcher_helghast_magazine",
+   "packages": [
+    "5795e99a988d10b7"
+   ],
+   "nodes": 19,
+   "ik_left": [],
+   "loadable": [
+    "5795e99a988d10b7"
+   ]
+  },
+  "48fd06b465e8b681": {
+   "path": "magazine/faf_missile_standard",
+   "packages": [
+    "530bb611a14b6ce3"
+   ],
+   "nodes": 15,
+   "ik_left": [],
+   "loadable": [
+    "530bb611a14b6ce3"
+   ]
+  },
+  "a134e110ef4ef865": {
+   "path": "magazine/flamer_pistol_canister",
+   "packages": [
+    "41ce78fe8f96bebe"
+   ],
+   "nodes": 7,
+   "ik_left": [],
+   "loadable": []
+  },
+  "9c22a90da9c79de3": {
+   "path": "magazine/flamethrower_canister",
+   "packages": [
+    "2cee40dfbd0b174d",
+    "784671f2b3a4da79",
+    "a37891d879cb3b1d"
+   ],
+   "nodes": 11,
+   "ik_left": [],
+   "loadable": [
+    "784671f2b3a4da79"
+   ]
+  },
+  "511910c41a70122d": {
+   "path": "magazine/flamethrower_ripley_canister",
+   "packages": [
+    "49fd919a67a5db66"
+   ],
+   "nodes": 14,
+   "ik_left": [],
+   "loadable": []
+  },
+  "5f4b129d947d79d7": {
+   "path": "magazine/grenade_40mm_frag",
+   "packages": [
+    "b29a2fa06fdd99d2"
+   ],
+   "nodes": 13,
+   "ik_left": [],
+   "loadable": []
+  },
+  "5207aee5f447a3e4": {
+   "path": "magazine/grenade_launcher_ammo_box",
+   "packages": [
+    "9d4eb484c405e7a2"
+   ],
+   "nodes": 37,
+   "ik_left": [],
+   "loadable": []
+  },
+  "b98f2b3d1bde24b0": {
+   "path": "magazine/grenade_launcher_ammo_frag",
+   "packages": [
+    "0089bbe3e284fcaa",
+    "4fee9cc13c0b4cec"
+   ],
+   "nodes": 48,
+   "ik_left": [],
+   "loadable": [
+    "0089bbe3e284fcaa",
+    "4fee9cc13c0b4cec"
+   ]
+  },
+  "b7cd35e0edc15cd7": {
+   "path": "magazine/heavy_mg_box_large",
+   "packages": [
+    "0bdf199f7ac14f43",
+    "81da0125a3af89ee",
+    "902c54afb4ed396f"
+   ],
+   "nodes": 38,
+   "ik_left": [],
+   "loadable": [
+    "902c54afb4ed396f"
+   ]
+  },
+  "80e8335ab4042fcf": {
+   "path": "magazine/hotshot_heatsink",
+   "packages": [
+    "7f927f50fa6c50e8"
+   ],
+   "nodes": 12,
+   "ik_left": [],
+   "loadable": []
+  },
+  "1ec5f54265a91c83": {
+   "path": "magazine/jet_rifle_drum_magazine",
+   "packages": [
+    "10a7605527187ef5",
+    "ab37d0554198acc8"
+   ],
+   "nodes": 16,
+   "ik_left": [],
+   "loadable": [
+    "10a7605527187ef5"
+   ]
+  },
+  "029cfc4c193211c3": {
+   "path": "magazine/jet_rifle_stick_magazine_large",
+   "packages": [
+    "e0807831d6f456c8"
+   ],
+   "nodes": 16,
+   "ik_left": [],
+   "loadable": [
+    "e0807831d6f456c8"
+   ]
+  },
+  "612f7f6193fb1b2b": {
+   "path": "magazine/laser_battery_large",
+   "packages": [
+    "cf1acde501ccfa1b"
+   ],
+   "nodes": 9,
+   "ik_left": [],
+   "loadable": [
+    "cf1acde501ccfa1b"
+   ]
+  },
+  "e3541de70b7ec1c0": {
+   "path": "magazine/laser_battery_medium",
+   "packages": [
+    "6db0c562c2bc10b3"
+   ],
+   "nodes": 13,
+   "ik_left": [],
+   "loadable": [
+    "6db0c562c2bc10b3"
+   ]
+  },
+  "bfc3a108c853a738": {
+   "path": "magazine/laser_battery_small",
+   "packages": [
+    "32cb44321da1b5a0",
+    "cae3f1e8a44a80b3"
+   ],
+   "nodes": 8,
+   "ik_left": [],
+   "loadable": [
+    "32cb44321da1b5a0",
+    "cae3f1e8a44a80b3"
+   ]
+  },
+  "e4b63990d1feb4c3": {
+   "path": "magazine/laser_rifle_charge_extended_heatsink",
+   "packages": [
+    "1f0273265bf3875e"
+   ],
+   "nodes": 26,
+   "ik_left": [],
+   "loadable": []
+  },
+  "d44c25420aa3e2ff": {
+   "path": "magazine/laser_rifle_charge_magazine",
+   "packages": [
+    "487bcf38276eb725",
+    "bc80aeb7d13ac9ad"
+   ],
+   "nodes": 26,
+   "ik_left": [],
+   "loadable": []
+  },
+  "925b08e8fad4b36b": {
+   "path": "magazine/laser_rifle_charge_quick_fire_heatsink",
+   "packages": [
+    "0014a4ba255675bd"
+   ],
+   "nodes": 26,
+   "ik_left": [],
+   "loadable": []
+  },
+  "73a5ecad32ba599b": {
+   "path": "magazine/lmg_box_large",
+   "packages": [
+    "3b2c86dd5b316eb2",
+    "8f295b4d04c3a06c"
+   ],
+   "nodes": 35,
+   "ik_left": [],
+   "loadable": [
+    "8f295b4d04c3a06c"
+   ]
+  },
+  "9d81323b153dc429": {
+   "path": "magazine/machinegun_box_large",
+   "packages": [
+    "3b2c86dd5b316eb2",
+    "73cfbbf2e883af96",
+    "792b2a2ba11ae85d",
+    "a37891d879cb3b1d",
+    "c024a2e8ae639757"
+   ],
+   "nodes": 43,
+   "ik_left": [],
+   "loadable": [
+    "c024a2e8ae639757"
+   ]
+  },
+  "6c0b6e983bbfc1f1": {
+   "path": "magazine/machinegun_box_small",
+   "packages": [
+    "154bd6143819df7d"
+   ],
+   "nodes": 43,
+   "ik_left": [],
+   "loadable": []
+  },
+  "e53e4b0c20563d21": {
+   "path": "magazine/magazine_heatsink_revolver",
+   "packages": [
+    "82dcd83d81a385f3"
+   ],
+   "nodes": 5,
+   "ik_left": [],
+   "loadable": [
+    "82dcd83d81a385f3"
+   ]
+  },
+  "b1bc2b7252ccbc03": {
+   "path": "magazine/magazine_mediumheatsink_laserrifle_improvedcapacity",
+   "packages": [
+    "b9c02bb092fca9d1",
+    "f79b65e482594bef"
+   ],
+   "nodes": 12,
+   "ik_left": [],
+   "loadable": []
+  },
+  "2e7f91374c0b471c": {
+   "path": "magazine/magazine_mediumheatsink_laserrifle_improvedcooldown",
+   "packages": [
+    "187866959c3bb809"
+   ],
+   "nodes": 12,
+   "ik_left": [],
+   "loadable": []
+  },
+  "50cd7e9f909fe5a1": {
+   "path": "magazine/magazine_mediumheatsink_laserrifle_standard",
+   "packages": [
+    "3a49b4448eaa94fe",
+    "82dcd83d81a385f3",
+    "cd83cb2e73d4fba6"
+   ],
+   "nodes": 12,
+   "ik_left": [],
+   "loadable": [
+    "3a49b4448eaa94fe",
+    "82dcd83d81a385f3"
+   ]
+  },
+  "80f0a339e905d2d3": {
+   "path": "magazine/magazine_plasma_medium_extended",
+   "packages": [
+    "4f1aeae93aeb9527",
+    "c51f160470b34ae3"
+   ],
+   "nodes": 12,
+   "ik_left": [],
+   "loadable": [
+    "c51f160470b34ae3"
+   ]
+  },
+  "193becdf64aa66a9": {
+   "path": "magazine/magazine_plasma_medium_standard",
+   "packages": [
+    "c51f160470b34ae3",
+    "d678f7b4e7c3901a"
+   ],
+   "nodes": 12,
+   "ik_left": [],
+   "loadable": [
+    "c51f160470b34ae3"
+   ]
+  },
+  "990b06bf5c26bd01": {
+   "path": "magazine/magazine_plasma_pistol_extended",
+   "packages": [
+    "7b523d4ef1c8f4ee"
+   ],
+   "nodes": 12,
+   "ik_left": [],
+   "loadable": []
+  },
+  "aca180fc6f846411": {
+   "path": "magazine/magazine_plasma_pistol_standard",
+   "packages": [
+    "515ddabd01bd0c64",
+    "9effc1c882578baf",
+    "ca8d89f4fb0ce5ef"
+   ],
+   "nodes": 12,
+   "ik_left": [],
+   "loadable": [
+    "ca8d89f4fb0ce5ef"
+   ]
+  },
+  "005c2262f672caf4": {
+   "path": "magazine/magnum_pistol_magazine_standard",
+   "packages": [
+    "b47514ae19a494f0"
+   ],
+   "nodes": 18,
+   "ik_left": [],
+   "loadable": [
+    "b47514ae19a494f0"
+   ]
+  },
+  "8a7631bbb4f6f3d8": {
+   "path": "magazine/marksman_rifle_shark_magazine",
+   "packages": [
+    "0cbb8fc14f7d3433"
+   ],
+   "nodes": 10,
+   "ik_left": [],
+   "loadable": [
+    "0cbb8fc14f7d3433"
+   ]
+  },
+  "37c2891774b38c87": {
+   "path": "magazine/marksmanrifle_extended_magazine",
+   "packages": [
+    "e4aca30d86b21463"
+   ],
+   "nodes": 18,
+   "ik_left": [],
+   "loadable": []
+  },
+  "c61c59b6b987bc27": {
+   "path": "magazine/marksmanrifle_short_drake_magazine",
+   "packages": [
+    "2ecd1248e0696796"
+   ],
+   "nodes": 22,
+   "ik_left": [],
+   "loadable": []
+  },
+  "986e6696b34b8902": {
+   "path": "magazine/marksmanrifle_short_magazine",
+   "packages": [
+    "eb94fd6a9c4b7522"
+   ],
+   "nodes": 18,
+   "ik_left": [],
+   "loadable": []
+  },
+  "bdbefa6543a75942": {
+   "path": "magazine/marksmanrifle_standard_drake_magazine",
+   "packages": [
+    "2404fa21fe49c32d",
+    "48a3312a8c002dcd"
+   ],
+   "nodes": 22,
+   "ik_left": [],
+   "loadable": [
+    "2404fa21fe49c32d"
+   ]
+  },
+  "462fc89d4903b33d": {
+   "path": "magazine/marksmanrifle_standard_magazine",
+   "packages": [
+    "9974f498c67d5e20",
+    "b60a5080bcdc100f"
+   ],
+   "nodes": 18,
+   "ik_left": [],
+   "loadable": [
+    "9974f498c67d5e20"
+   ]
+  },
+  "ee89d98cbe33e976": {
+   "path": "magazine/pdw_drum_magazine",
+   "packages": [
+    "661c5c71cc017b97"
+   ],
+   "nodes": 18,
+   "ik_left": [],
+   "loadable": []
+  },
+  "369b53e850e72ba9": {
+   "path": "magazine/pdw_drum_magazine_pepper",
+   "packages": [
+    "9a58aa87e9da0172"
+   ],
+   "nodes": 18,
+   "ik_left": [],
+   "loadable": []
+  },
+  "77c5d934407114f4": {
+   "path": "magazine/pdw_extended_magazine",
+   "packages": [
+    "5193b8a6d77f5a0a",
+    "c97c859c01d50fcf",
+    "e7ecee81b70d696f",
+    "ea1b5bcaaf3eef23",
+    "f230d2d2adcc034a"
+   ],
+   "nodes": 17,
+   "ik_left": [],
+   "loadable": []
+  },
+  "fa6c1158a93b8ec4": {
+   "path": "magazine/pdw_extended_magazine_pepper",
+   "packages": [
+    "0827284b048bed82",
+    "c922b8940f7f5162"
+   ],
+   "nodes": 17,
+   "ik_left": [],
+   "loadable": [
+    "0827284b048bed82"
+   ]
+  },
+  "cc4cd9593abb87be": {
+   "path": "magazine/pdw_standard_magazine",
+   "packages": [
+    "d85cf8192edbddc1"
+   ],
+   "nodes": 17,
+   "ik_left": [],
+   "loadable": []
+  },
+  "6f5afa606a4400d1": {
+   "path": "magazine/pdw_standard_magazine_pepper",
+   "packages": [
+    "59e86f7c0601a2e2"
+   ],
+   "nodes": 17,
+   "ik_left": [],
+   "loadable": []
+  },
+  "4f839e923046e631": {
+   "path": "magazine/pistol_magazine",
+   "packages": [
+    "3b2c86dd5b316eb2",
+    "5193b8a6d77f5a0a",
+    "bf2250de0b17285c",
+    "e7ecee81b70d696f",
+    "fe712728dec82bc7"
+   ],
+   "nodes": 15,
+   "ik_left": [],
+   "loadable": []
+  },
+  "4ffb842ce1093f3f": {
+   "path": "magazine/pistol_nacho_mag_standard",
+   "packages": [
+    "2a5298e1c2f70c82"
+   ],
+   "nodes": 17,
+   "ik_left": [],
+   "loadable": [
+    "2a5298e1c2f70c82"
+   ]
+  },
+  "619795f79ceda1b3": {
+   "path": "magazine/pistol_shark_magazine",
+   "packages": [
+    "9514615d563612f1"
+   ],
+   "nodes": 15,
+   "ik_left": [],
+   "loadable": [
+    "9514615d563612f1"
+   ]
+  },
+  "52ff81fcba0c059d": {
+   "path": "magazine/plasma_blaster_canister",
+   "packages": [
+    "a7b23b55209766ae"
+   ],
+   "nodes": 12,
+   "ik_left": [],
+   "loadable": [
+    "a7b23b55209766ae"
+   ]
+  },
+  "503c0e01fbafa86a": {
+   "path": "magazine/railgun_magazine",
+   "packages": [
+    "70d708e5fd627493",
+    "7f37db9b767844c2"
+   ],
+   "nodes": 15,
+   "ik_left": [],
+   "loadable": [
+    "70d708e5fd627493",
+    "7f37db9b767844c2"
+   ]
+  },
+  "db50297b40133d12": {
+   "path": "magazine/recoilless_grenade_standard",
+   "packages": [
+    "6ca87637eaeb5923"
+   ],
+   "nodes": 13,
+   "ik_left": [],
+   "loadable": [
+    "6ca87637eaeb5923"
+   ]
+  },
+  "fc1f0a3b3fc97238": {
+   "path": "magazine/smart_pistol_magazine_standard",
+   "packages": [
+    "5d5c93ef05a46880",
+    "f3174ef31b118a55"
+   ],
+   "nodes": 15,
+   "ik_left": [],
+   "loadable": [
+    "f3174ef31b118a55"
+   ]
+  },
+  "13a5fc03ec21e8fb": {
+   "path": "magazine/smg_defender_extended_magazine",
+   "packages": [
+    "5354a9ac5770888c"
+   ],
+   "nodes": 14,
+   "ik_left": [],
+   "loadable": []
+  },
+  "be4590c2f615c441": {
+   "path": "magazine/smg_defender_standard_magazine",
+   "packages": [
+    "0601a2f91ec178a9",
+    "9b856579552160e5"
+   ],
+   "nodes": 14,
+   "ik_left": [],
+   "loadable": [
+    "0601a2f91ec178a9"
+   ]
+  },
+  "d5cb9b5401b261f9": {
+   "path": "magazine/smg_flamer_cannister",
+   "packages": [
+    "63bd4fd7d65199fe",
+    "a275324ae43dfd50"
+   ],
+   "nodes": 11,
+   "ik_left": [],
+   "loadable": [
+    "a275324ae43dfd50"
+   ]
+  },
+  "1b1fcc0e025c1f7d": {
+   "path": "magazine/smg_flamer_extended_magazine",
+   "packages": [
+    "81558b003da7ae40",
+    "a275324ae43dfd50"
+   ],
+   "nodes": 14,
+   "ik_left": [],
+   "loadable": [
+    "a275324ae43dfd50"
+   ]
+  },
+  "97856895ea7a7b96": {
+   "path": "magazine/smg_flamer_magazine_helical",
+   "packages": [
+    "414feae0e1b4ce15"
+   ],
+   "nodes": 16,
+   "ik_left": [],
+   "loadable": []
+  },
+  "9237ccec8fe86d22": {
+   "path": "magazine/smg_flamer_standard_magazine",
+   "packages": [
+    "5e264395c66c0013"
+   ],
+   "nodes": 14,
+   "ik_left": [],
+   "loadable": []
+  },
+  "48d2ddc8e9a80b1e": {
+   "path": "magazine/smg_helghast_magazine",
+   "packages": [
+    "9494c346e564d15f"
+   ],
+   "nodes": 14,
+   "ik_left": [],
+   "loadable": [
+    "9494c346e564d15f"
+   ]
+  },
+  "43639dc374b75c5f": {
+   "path": "magazine/smg_nacho_mag_standard",
+   "packages": [
+    "e0d35fe7ce80e3f0"
+   ],
+   "nodes": 15,
+   "ik_left": [],
+   "loadable": [
+    "e0d35fe7ce80e3f0"
+   ]
+  },
+  "7372947782b91123": {
+   "path": "magazine/smg_rhino_standard_magazine",
+   "packages": [
+    "0edad8ddec238bd9"
+   ],
+   "nodes": 17,
+   "ik_left": [],
+   "loadable": [
+    "0edad8ddec238bd9"
+   ]
+  },
+  "6abddd8224a3328f": {
+   "path": "magazine/smg_solvent_extended_magazine",
+   "packages": [
+    "f8d841ae320e62bf"
+   ],
+   "nodes": 14,
+   "ik_left": [],
+   "loadable": []
+  },
+  "8f141212b0f6f515": {
+   "path": "magazine/smg_solvent_standard_magazine",
+   "packages": [
+    "76ecb634596a82f3",
+    "94eaeaffd878dd6d"
+   ],
+   "nodes": 13,
+   "ik_left": [],
+   "loadable": [
+    "94eaeaffd878dd6d"
+   ]
+  },
+  "dd8cbbac49f7c628": {
+   "path": "magazine/sniper_rifle_helghast_magazine",
+   "packages": [
+    "351506bb55187cf9"
+   ],
+   "nodes": 15,
+   "ik_left": [],
+   "loadable": [
+    "351506bb55187cf9"
+   ]
+  },
+  "6e165f05a49233f6": {
+   "path": "magazine/sniperrifle_standard_magazine",
+   "packages": [
+    "a37891d879cb3b1d",
+    "ea6967f8565a2d76"
+   ],
+   "nodes": 14,
+   "ik_left": [],
+   "loadable": [
+    "ea6967f8565a2d76"
+   ]
+  },
+  "07d605bd50c98461": {
+   "path": "magazine/vigilance_magazine_extended",
+   "packages": [
+    "2404fa21fe49c32d",
+    "4911594c67c24c66"
+   ],
+   "nodes": 16,
+   "ik_left": [],
+   "loadable": [
+    "2404fa21fe49c32d"
+   ]
+  },
+  "9b30d4ac39ddff10": {
+   "path": "magazine/vigilance_magazine_standard",
+   "packages": [
+    "2404fa21fe49c32d",
+    "df59f9c78a184bd5"
+   ],
+   "nodes": 16,
+   "ik_left": [],
+   "loadable": [
+    "2404fa21fe49c32d"
+   ]
+  },
+  "618c00f2f115c1fe": {
+   "path": "magazine/volley_gun_magazine",
+   "packages": [
+    "9ceed8ae1331d7bf"
+   ],
+   "nodes": 26,
+   "ik_left": [],
+   "loadable": [
+    "9ceed8ae1331d7bf"
+   ]
+  },
+  "c70345c3342ca205": {
+   "path": "muzzle/muzzle_10g_duckbill",
+   "packages": [
+    "650a24debc71e5c7"
+   ],
+   "nodes": 12,
+   "ik_left": [],
+   "loadable": []
+  },
+  "3ae8ba6377efe3ae": {
+   "path": "muzzle/muzzle_10g_full_choke",
+   "packages": [
+    "5238bd7b9eca7c3f",
+    "fc5b6bff0db90aab"
+   ],
+   "nodes": 12,
+   "ik_left": [],
+   "loadable": []
+  },
+  "b571e0428ca83b9e": {
+   "path": "muzzle/muzzle_10g_half_choke",
+   "packages": [
+    "5c8058963f766439",
+    "fc5b6bff0db90aab"
+   ],
+   "nodes": 12,
+   "ik_left": [],
+   "loadable": []
+  },
+  "74b9289347cc3503": {
+   "path": "muzzle/muzzle_10g_standard",
+   "packages": [
+    "3d8ffc158042f62f"
+   ],
+   "nodes": 12,
+   "ik_left": [],
+   "loadable": []
+  },
+  "8cd335a5f711bb59": {
+   "path": "muzzle/muzzle_12g_duckbill",
+   "packages": [
+    "754f8570c7a383a6",
+    "c5a05d09369d0670"
+   ],
+   "nodes": 12,
+   "ik_left": [],
+   "loadable": [
+    "c5a05d09369d0670"
+   ]
+  },
+  "75713afac474d9c4": {
+   "path": "muzzle/muzzle_12g_full_choke",
+   "packages": [
+    "3a3cde32420b1fb4"
+   ],
+   "nodes": 12,
+   "ik_left": [],
+   "loadable": []
+  },
+  "0aae32c4479eaa26": {
+   "path": "muzzle/muzzle_12g_half_choke",
+   "packages": [
+    "a952bd560a4b1e0d"
+   ],
+   "nodes": 12,
+   "ik_left": [],
+   "loadable": []
+  },
+  "d8cf7fe059b4bf1e": {
+   "path": "muzzle/muzzle_12g_standard",
+   "packages": [
+    "c5a05d09369d0670",
+    "d6e442e0741b6c5f"
+   ],
+   "nodes": 12,
+   "ik_left": [],
+   "loadable": [
+    "c5a05d09369d0670"
+   ]
+  },
+  "ec824b9d8b7f7b58": {
+   "path": "muzzle/muzzle_12mm_compensator",
+   "packages": [
+    "d4aa75d30a8d7773"
+   ],
+   "nodes": 13,
+   "ik_left": [],
+   "loadable": []
+  },
+  "316a396d1939a997": {
+   "path": "muzzle/muzzle_12mm_flashhider",
+   "packages": [
+    "8b23d93db6312d96"
+   ],
+   "nodes": 12,
+   "ik_left": [],
+   "loadable": []
+  },
+  "26ec4f9513fc6525": {
+   "path": "muzzle/muzzle_12mm_muzzlebreak",
+   "packages": [
+    "7aecfc5c8a82a7b8"
+   ],
+   "nodes": 12,
+   "ik_left": [],
+   "loadable": []
+  },
+  "6b88fea13ec2d78e": {
+   "path": "muzzle/muzzle_12mm_naked",
+   "packages": [
+    "0827284b048bed82",
+    "3b2c86dd5b316eb2",
+    "5193b8a6d77f5a0a",
+    "57f3b4c04762cb1e",
+    "792b2a2ba11ae85d",
+    "bf2250de0b17285c",
+    "e7ecee81b70d696f",
+    "ea1b5bcaaf3eef23",
+    "f230d2d2adcc034a"
+   ],
+   "nodes": 12,
+   "ik_left": [],
+   "loadable": [
+    "0827284b048bed82"
+   ]
+  },
+  "28aee9c6a2282aa3": {
+   "path": "muzzle/muzzle_5mm_compensator",
+   "packages": [
+    "6aeebfbdb87d1d5f",
+    "fc5b6bff0db90aab"
+   ],
+   "nodes": 13,
+   "ik_left": [],
+   "loadable": []
+  },
+  "2ed76d29ce509a74": {
+   "path": "muzzle/muzzle_5mm_flashhider",
+   "packages": [
+    "6aedc8963a6c1eae"
+   ],
+   "nodes": 12,
+   "ik_left": [],
+   "loadable": []
+  },
+  "5c1e075cba68340b": {
+   "path": "muzzle/muzzle_5mm_muzzlebreak",
+   "packages": [
+    "6723e952d71531eb",
+    "fc5b6bff0db90aab"
+   ],
+   "nodes": 12,
+   "ik_left": [],
+   "loadable": []
+  },
+  "756e3fdaca41cfca": {
+   "path": "muzzle/muzzle_5mm_naked",
+   "packages": [
+    "26e18a495385517e",
+    "3b2c86dd5b316eb2",
+    "82751a054bdfd075",
+    "8f295b4d04c3a06c",
+    "a14f1a98c80575af",
+    "a37891d879cb3b1d",
+    "be6c260fadcb8719",
+    "c46cf24278594a7d",
+    "dbd9381f9ea9788f",
+    "fc5b6bff0db90aab"
+   ],
+   "nodes": 12,
+   "ik_left": [],
+   "loadable": [
+    "82751a054bdfd075",
+    "8f295b4d04c3a06c",
+    "a14f1a98c80575af",
+    "be6c260fadcb8719",
+    "c46cf24278594a7d",
+    "dbd9381f9ea9788f"
+   ]
+  },
+  "a0b52d203e689d18": {
+   "path": "muzzle/muzzle_8mm_compensator",
+   "packages": [
+    "8f67c47bf021d580",
+    "b4b38c1e20bdecd3",
+    "fc5b6bff0db90aab"
+   ],
+   "nodes": 13,
+   "ik_left": [],
+   "loadable": []
+  },
+  "f9c6092b665018b8": {
+   "path": "muzzle/muzzle_8mm_flashhider",
+   "packages": [
+    "8b430445e4323b7c",
+    "f5142161602a58af",
+    "fc5b6bff0db90aab"
+   ],
+   "nodes": 12,
+   "ik_left": [],
+   "loadable": []
+  },
+  "b191a4f26558a9cc": {
+   "path": "muzzle/muzzle_8mm_muzzlebreak",
+   "packages": [
+    "464dc7f48516a446",
+    "c1a50175e4faa831",
+    "fc5b6bff0db90aab"
+   ],
+   "nodes": 12,
+   "ik_left": [],
+   "loadable": []
+  },
+  "7b153e02ad22d12c": {
+   "path": "muzzle/muzzle_8mm_naked",
+   "packages": [
+    "0601a2f91ec178a9",
+    "2404fa21fe49c32d",
+    "39b3e89338c6ae66",
+    "3b2c86dd5b316eb2",
+    "49f1972458f7ccec",
+    "55788a7ebd929436",
+    "73cfbbf2e883af96",
+    "792b2a2ba11ae85d",
+    "94eaeaffd878dd6d",
+    "a275324ae43dfd50",
+    "a37891d879cb3b1d",
+    "c024a2e8ae639757"
+   ],
+   "nodes": 12,
+   "ik_left": [],
+   "loadable": [
+    "0601a2f91ec178a9",
+    "2404fa21fe49c32d",
+    "49f1972458f7ccec",
+    "94eaeaffd878dd6d",
+    "a275324ae43dfd50",
+    "c024a2e8ae639757"
+   ]
+  },
+  "642f2be0417d0beb": {
+   "path": "muzzle/muzzle_drake",
+   "packages": [
+    "2404fa21fe49c32d",
+    "aedc4c57e8239d58"
+   ],
+   "nodes": 15,
+   "ik_left": [],
+   "loadable": [
+    "2404fa21fe49c32d"
+   ]
+  },
+  "7dc6dda584cc5223": {
+   "path": "muzzle/muzzle_laser_rifle_charge_standard",
+   "packages": [
+    "2eb0fbe82bd8e228",
+    "487bcf38276eb725"
+   ],
+   "nodes": 11,
+   "ik_left": [],
+   "loadable": []
+  },
+  "679e174bb3bcca68": {
+   "path": "muzzle/muzzle_laser_smg_blaster",
+   "packages": [
+    "28569b6c8c641298",
+    "f62f312ac22f4914"
+   ],
+   "nodes": 10,
+   "ik_left": [],
+   "loadable": [
+    "28569b6c8c641298"
+   ]
+  },
+  "a188cbb5913fbd63": {
+   "path": "muzzle/muzzle_laser_smg_blaster_focus",
+   "packages": [
+    "28569b6c8c641298",
+    "c630d7c0ea6ceaca"
+   ],
+   "nodes": 10,
+   "ik_left": [],
+   "loadable": [
+    "28569b6c8c641298"
+   ]
+  },
+  "0c7314742b88806c": {
+   "path": "muzzle/muzzle_plasma_choke",
+   "packages": [
+    "ca8d89f4fb0ce5ef"
+   ],
+   "nodes": 13,
+   "ik_left": [],
+   "loadable": [
+    "ca8d89f4fb0ce5ef"
+   ]
+  },
+  "bc9182001d0312bd": {
+   "path": "muzzle/muzzle_plasma_standard",
+   "packages": [
+    "c51f160470b34ae3"
+   ],
+   "nodes": 13,
+   "ik_left": [],
+   "loadable": [
+    "c51f160470b34ae3"
+   ]
+  },
+  "4851d75853622a47": {
+   "path": "muzzle/muzzle_revolver_medium",
+   "packages": [
+    "393f7ce48d9515de",
+    "5193b8a6d77f5a0a",
+    "94b554570b12c088",
+    "e7ecee81b70d696f"
+   ],
+   "nodes": 15,
+   "ik_left": [],
+   "loadable": []
+  },
+  "6d54652ee217d712": {
+   "path": "optics/optics_highpower_scope",
+   "packages": [
+    "2404fa21fe49c32d",
+    "52ebdf76131c8f38",
+    "a37891d879cb3b1d",
+    "e0807831d6f456c8",
+    "ea6967f8565a2d76"
+   ],
+   "nodes": 12,
+   "ik_left": [],
+   "loadable": [
+    "2404fa21fe49c32d",
+    "e0807831d6f456c8",
+    "ea6967f8565a2d76"
+   ]
+  },
+  "3692944f9a88fdef": {
+   "path": "optics/optics_highpower_scope_02",
+   "packages": [
+    "1b8308d020ce682d"
+   ],
+   "nodes": 12,
+   "ik_left": [],
+   "loadable": []
+  },
+  "f9f37dcce764fad6": {
+   "path": "optics/optics_ironsight",
+   "packages": [
+    "047c26f2f11d253e",
+    "686c085d91781491",
+    "792b2a2ba11ae85d"
+   ],
+   "nodes": 13,
+   "ik_left": [],
+   "loadable": []
+  },
+  "129e5fb1b13c2018": {
+   "path": "optics/optics_lowpower_scope",
+   "packages": [
+    "0e6452d74d3a9dd3",
+    "28569b6c8c641298",
+    "32cb44321da1b5a0",
+    "3a49b4448eaa94fe",
+    "3b2c86dd5b316eb2",
+    "487bcf38276eb725",
+    "49f1972458f7ccec",
+    "6db0c562c2bc10b3",
+    "7f927f50fa6c50e8",
+    "9ceed8ae1331d7bf",
+    "a14f1a98c80575af",
+    "a66d7cf238070ca7",
+    "cae3f1e8a44a80b3",
+    "d1968909ea085527",
+    "dbd9381f9ea9788f",
+    "f90a06c6e291692d",
+    "fc5b6bff0db90aab"
+   ],
+   "nodes": 12,
+   "ik_left": [],
+   "loadable": [
+    "28569b6c8c641298",
+    "32cb44321da1b5a0",
+    "3a49b4448eaa94fe",
+    "49f1972458f7ccec",
+    "6db0c562c2bc10b3",
+    "9ceed8ae1331d7bf",
+    "a14f1a98c80575af",
+    "a66d7cf238070ca7",
+    "cae3f1e8a44a80b3",
+    "d1968909ea085527",
+    "dbd9381f9ea9788f",
+    "f90a06c6e291692d"
+   ]
+  },
+  "3a8ad42985c52dc7": {
+   "path": "optics/optics_marksman_rifle_shark",
+   "packages": [
+    "0cbb8fc14f7d3433",
+    "914e182a431a53a6"
+   ],
+   "nodes": 14,
+   "ik_left": [],
+   "loadable": [
+    "0cbb8fc14f7d3433"
+   ]
+  },
+  "44a2a59ca08ac865": {
+   "path": "optics/optics_midpower_scope",
+   "packages": [
+    "03b4b7a46856ccb2",
+    "2404fa21fe49c32d",
+    "2947afe42093062f",
+    "3b2c86dd5b316eb2",
+    "7356dd3333111570",
+    "9974f498c67d5e20",
+    "dbd9381f9ea9788f",
+    "e829d44fb5653ec4"
+   ],
+   "nodes": 12,
+   "ik_left": [],
+   "loadable": [
+    "03b4b7a46856ccb2",
+    "2404fa21fe49c32d",
+    "2947afe42093062f",
+    "9974f498c67d5e20",
+    "dbd9381f9ea9788f",
+    "e829d44fb5653ec4"
+   ]
+  },
+  "f5e1e4bd4ecdc192": {
+   "path": "optics/optics_railgun",
+   "packages": [
+    "2a9fb8f5d0576eae",
+    "7f37db9b767844c2",
+    "899923de5ebeb3a2"
+   ],
+   "nodes": 13,
+   "ik_left": [],
+   "loadable": [
+    "2a9fb8f5d0576eae",
+    "7f37db9b767844c2"
+   ]
+  },
+  "3d58ea61b2b485cc": {
+   "path": "optics/optics_reddot",
+   "packages": [
+    "10a7605527187ef5",
+    "3b2c86dd5b316eb2",
+    "522be23400cc6086",
+    "695ba4a2683b4ce3",
+    "6f605198a099fcf2",
+    "70d708e5fd627493",
+    "73cfbbf2e883af96",
+    "a37891d879cb3b1d",
+    "ba40a2814d01bda0",
+    "c024a2e8ae639757",
+    "c51f160470b34ae3",
+    "dbd9381f9ea9788f",
+    "f79b65e482594bef",
+    "fc5b6bff0db90aab"
+   ],
+   "nodes": 12,
+   "ik_left": [],
+   "loadable": [
+    "10a7605527187ef5",
+    "70d708e5fd627493",
+    "ba40a2814d01bda0",
+    "c024a2e8ae639757",
+    "c51f160470b34ae3",
+    "dbd9381f9ea9788f"
+   ]
+  },
+  "9dbc8aa8702ac9e1": {
+   "path": "optics/optics_reddot_02",
+   "packages": [
+    "0601a2f91ec178a9",
+    "0827284b048bed82",
+    "0b831a7dd55e8736",
+    "4307bf2d275eec1d",
+    "5193b8a6d77f5a0a",
+    "55938279f6ef8664",
+    "7af5df78217fd645",
+    "82751a054bdfd075",
+    "94eaeaffd878dd6d",
+    "b779a2f9d0928e03",
+    "c5a05d09369d0670",
+    "e566e3aaf90db459",
+    "e7ecee81b70d696f",
+    "ea1b5bcaaf3eef23",
+    "f230d2d2adcc034a",
+    "fc5b6bff0db90aab"
+   ],
+   "nodes": 12,
+   "ik_left": [],
+   "loadable": [
+    "0601a2f91ec178a9",
+    "0827284b048bed82",
+    "82751a054bdfd075",
+    "94eaeaffd878dd6d",
+    "b779a2f9d0928e03",
+    "c5a05d09369d0670",
+    "e566e3aaf90db459"
+   ]
+  },
+  "fa6f926a77b78b55": {
+   "path": "optics/optics_reddot_03",
+   "packages": [
+    "0089bbe3e284fcaa",
+    "0edad8ddec238bd9",
+    "2fe755e42b659f64",
+    "4fee9cc13c0b4cec",
+    "9d4eb484c405e7a2",
+    "ad393286210eef73",
+    "ca8d89f4fb0ce5ef"
+   ],
+   "nodes": 12,
+   "ik_left": [],
+   "loadable": [
+    "0089bbe3e284fcaa",
+    "0edad8ddec238bd9",
+    "2fe755e42b659f64",
+    "4fee9cc13c0b4cec",
+    "ca8d89f4fb0ce5ef"
+   ]
+  },
+  "45be635fb904f4dc": {
+   "path": "optics/optics_reddot_04",
+   "packages": [
+    "1b006880ac88d1cd",
+    "3b2c86dd5b316eb2",
+    "4709331e1a3c3ac9",
+    "6657e3ccf2960f28",
+    "8f295b4d04c3a06c",
+    "902c54afb4ed396f",
+    "c46cf24278594a7d",
+    "c5a05d09369d0670"
+   ],
+   "nodes": 12,
+   "ik_left": [],
+   "loadable": [
+    "1b006880ac88d1cd",
+    "4709331e1a3c3ac9",
+    "8f295b4d04c3a06c",
+    "902c54afb4ed396f",
+    "c46cf24278594a7d",
+    "c5a05d09369d0670"
+   ]
+  },
+  "2457b559aa341cc1": {
+   "path": "optics/optics_support",
+   "packages": [
+    "45730e588f30a508",
+    "5d68e55823acd1bf",
+    "6ad7cc21015a5f85",
+    "6ca87637eaeb5923",
+    "a7b23b55209766ae",
+    "ae4f2e79b546847c",
+    "c0052e5b38e18c33",
+    "cf1acde501ccfa1b",
+    "f7646e79610c124d"
+   ],
+   "nodes": 12,
+   "ik_left": [],
+   "loadable": [
+    "5d68e55823acd1bf",
+    "6ad7cc21015a5f85",
+    "6ca87637eaeb5923",
+    "a7b23b55209766ae",
+    "ae4f2e79b546847c",
+    "c0052e5b38e18c33",
+    "cf1acde501ccfa1b",
+    "f7646e79610c124d"
+   ]
+  },
+  "7301b3dc5b1bffb8": {
+   "path": "optics/sniper_rifle_helghast_scope",
+   "packages": [
+    "2d821486db99d8cb",
+    "351506bb55187cf9"
+   ],
+   "nodes": 17,
+   "ik_left": [],
+   "loadable": [
+    "351506bb55187cf9"
+   ]
+  },
+  "ce5a33e0063824f1": {
+   "path": "underbarrel/45degree_verticalgrip",
+   "packages": [
+    "e1ce0be08c5d7193"
+   ],
+   "nodes": 16,
+   "ik_left": [
+    10
+   ],
+   "loadable": []
+  },
+  "177863efec0c9807": {
+   "path": "underbarrel/advanced_verticalgrip",
+   "packages": [
+    "b902854bbc65cd9b"
+   ],
+   "nodes": 17,
+   "ik_left": [
+    11
+   ],
+   "loadable": []
+  },
+  "0040c16bd48573e2": {
+   "path": "underbarrel/empty_flashlight",
+   "packages": [
+    "1045338fe7559a16",
+    "1e66f9faaf4be211",
+    "4364418f4758b3aa",
+    "44dd33af0ef2b0d1",
+    "aaa4485c0b8a76ed",
+    "e0d35fe7ce80e3f0",
+    "fd3eef9a0329b2c2"
+   ],
+   "nodes": 10,
+   "ik_left": [],
+   "loadable": [
+    "44dd33af0ef2b0d1",
+    "aaa4485c0b8a76ed",
+    "e0d35fe7ce80e3f0",
+    "fd3eef9a0329b2c2"
+   ]
+  },
+  "a06a7ffd0982c7e3": {
+   "path": "underbarrel/empty_laser",
+   "packages": [
+    "ab44d0cd03a6004d"
+   ],
+   "nodes": 9,
+   "ik_left": [],
+   "loadable": []
+  },
+  "e69567209a83df39": {
+   "path": "underbarrel/empty_laser_flashlight",
+   "packages": [
+    "2a5298e1c2f70c82",
+    "5c404005f63b0e8c"
+   ],
+   "nodes": 11,
+   "ik_left": [],
+   "loadable": [
+    "2a5298e1c2f70c82"
+   ]
+  },
+  "9549ff64ba3fd5a1": {
+   "path": "underbarrel/flashlight_verticalgrip",
+   "packages": [
+    "c5de422eed100414"
+   ],
+   "nodes": 14,
+   "ik_left": [
+    8
+   ],
+   "loadable": []
+  },
+  "a9a19cffe985c468": {
+   "path": "underbarrel/standard_bayonet",
+   "packages": [
+    "68aa9a343aa4333c",
+    "75cf73a0819bf767",
+    "e829d44fb5653ec4"
+   ],
+   "nodes": 12,
+   "ik_left": [],
+   "loadable": [
+    "e829d44fb5653ec4"
+   ]
+  },
+  "e6b6467135035059": {
+   "path": "underbarrel/standard_flashlight_pistol",
+   "packages": [
+    "3968938b8147df7c",
+    "40f2a2ce5c20418f",
+    "5193b8a6d77f5a0a",
+    "82dcd83d81a385f3",
+    "8c3b838d05731044",
+    "94b554570b12c088",
+    "99f20df1c4cf885a",
+    "e7ecee81b70d696f"
+   ],
+   "nodes": 13,
+   "ik_left": [],
+   "loadable": [
+    "40f2a2ce5c20418f",
+    "82dcd83d81a385f3"
+   ]
+  },
+  "309f7e645a8d2b56": {
+   "path": "underbarrel/standard_laser_flashlight_pistol",
+   "packages": [
+    "0601a2f91ec178a9",
+    "0827284b048bed82",
+    "0edad8ddec238bd9",
+    "10a7605527187ef5",
+    "2fe755e42b659f64",
+    "32cb44321da1b5a0",
+    "3a49b4448eaa94fe",
+    "3b2c86dd5b316eb2",
+    "487bcf38276eb725",
+    "5193b8a6d77f5a0a",
+    "82751a054bdfd075",
+    "8475f912fb83a589",
+    "8f295b4d04c3a06c",
+    "94eaeaffd878dd6d",
+    "a14f1a98c80575af",
+    "b47514ae19a494f0",
+    "bf2250de0b17285c",
+    "c46cf24278594a7d",
+    "c51f160470b34ae3",
+    "c5a05d09369d0670",
+    "cae3f1e8a44a80b3",
+    "d1968909ea085527",
+    "dbd9381f9ea9788f",
+    "e7ecee81b70d696f",
+    "ea1b5bcaaf3eef23",
+    "f230d2d2adcc034a",
+    "f79b65e482594bef"
+   ],
+   "nodes": 14,
+   "ik_left": [],
+   "loadable": [
+    "0601a2f91ec178a9",
+    "0827284b048bed82",
+    "0edad8ddec238bd9",
+    "10a7605527187ef5",
+    "2fe755e42b659f64",
+    "32cb44321da1b5a0",
+    "3a49b4448eaa94fe",
+    "82751a054bdfd075",
+    "8f295b4d04c3a06c",
+    "94eaeaffd878dd6d",
+    "a14f1a98c80575af",
+    "b47514ae19a494f0",
+    "c46cf24278594a7d",
+    "c51f160470b34ae3",
+    "c5a05d09369d0670",
+    "cae3f1e8a44a80b3",
+    "d1968909ea085527",
+    "dbd9381f9ea9788f"
+   ]
+  },
+  "7441b048b94491fc": {
+   "path": "underbarrel/standard_laser_pistol",
+   "packages": [
+    "1b006880ac88d1cd",
+    "2ab752f65427a44c",
+    "4709331e1a3c3ac9",
+    "58038f21c4334481",
+    "9974f498c67d5e20"
+   ],
+   "nodes": 12,
+   "ik_left": [],
+   "loadable": [
+    "1b006880ac88d1cd",
+    "4709331e1a3c3ac9",
+    "58038f21c4334481",
+    "9974f498c67d5e20"
+   ]
+  },
+  "f9df21c8e52cac95": {
+   "path": "underbarrel/standard_verticalgrip",
+   "packages": [
+    "64f56a84b883af7d",
+    "ca8d89f4fb0ce5ef",
+    "fc5b6bff0db90aab"
+   ],
+   "nodes": 13,
+   "ik_left": [
+    8
+   ],
+   "loadable": [
+    "ca8d89f4fb0ce5ef"
+   ]
+  },
+  "f40dea68b213b005": {
+   "path": "underbarrel/trenchgun_default_bayonet",
+   "packages": [
+    "838a0fde641bb2b0",
+    "933148104d23a322"
+   ],
+   "nodes": 11,
+   "ik_left": [],
+   "loadable": [
+    "933148104d23a322"
+   ]
+  },
+  "02cd7321cd8445f5": {
+   "path": null,
+   "packages": [
+    "49f1972458f7ccec",
+    "e16e0aa7740716a2"
+   ],
+   "nodes": 19,
+   "ik_left": [
+    12
+   ],
+   "loadable": [
+    "49f1972458f7ccec"
+   ]
+  },
+  "1ccc1838cf7137c4": {
+   "path": null,
+   "packages": [
+    "f76547e27a0e3617"
+   ],
+   "nodes": 13,
+   "ik_left": [
+    8
+   ],
+   "loadable": []
+  },
+  "3ae1f60c5efd2b43": {
+   "path": null,
+   "packages": [
+    "9d966b498656604a"
+   ],
+   "nodes": 14,
+   "ik_left": [
+    8
+   ],
+   "loadable": []
+  },
+  "411c4fd07740a7dd": {
+   "path": null,
+   "packages": [
+    "8241a28246a6466e",
+    "fc5b6bff0db90aab"
+   ],
+   "nodes": 13,
+   "ik_left": [
+    8
+   ],
+   "loadable": []
+  },
+  "64cdb52aca152be1": {
+   "path": null,
+   "packages": [
+    "18235e0c9ec0e636"
+   ],
+   "nodes": 24,
+   "ik_left": [
+    11
+   ],
+   "loadable": []
+  },
+  "7712b5411d4c4099": {
+   "path": null,
+   "packages": [
+    "09985dc611a3a8b6"
+   ],
+   "nodes": 30,
+   "ik_left": [
+    11
+   ],
+   "loadable": []
+  },
+  "8f6f7c8c1e4b9b6d": {
+   "path": null,
+   "packages": [
+    "0b831a7dd55e8736",
+    "695ba4a2683b4ce3",
+    "e566e3aaf90db459",
+    "fc5b6bff0db90aab"
+   ],
+   "nodes": 11,
+   "ik_left": [
+    6
+   ],
+   "loadable": [
+    "e566e3aaf90db459"
+   ]
+  },
+  "b82dae5e2635e00b": {
+   "path": null,
+   "packages": [
+    "08e7b8b93e0dc696",
+    "09985dc611a3a8b6",
+    "190e1924b96d3e88",
+    "2511c5cc36c7f2a9",
+    "6d00d24e49c29e21",
+    "8cb6fc1ec423e92d",
+    "e442d21ade76709e"
+   ],
+   "nodes": 40,
+   "ik_left": [
+    12
+   ],
+   "loadable": []
+  },
+  "b9c209b4f99b5335": {
+   "path": null,
+   "packages": [
+    "babbc0daac137ece",
+    "f90a06c6e291692d"
+   ],
+   "nodes": 24,
+   "ik_left": [
+    11
+   ],
+   "loadable": [
+    "f90a06c6e291692d"
+   ]
+  },
+  "e0e097b347bdfe6c": {
+   "path": null,
+   "packages": [
+    "7af5df78217fd645"
+   ],
+   "nodes": 11,
+   "ik_left": [
+    6
+   ],
+   "loadable": []
+  }
+ }
+}

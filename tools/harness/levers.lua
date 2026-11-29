@@ -431,10 +431,11 @@ function K.attachments(resource)
     end
     return out, defs
 end
--- A weapon's customization for a spawn: its defaults, with the named items put in their slots.
+-- A weapon's customization for a spawn: its defaults, with the named items put in their slots. Also returns the
+-- named items' ids (16 hex digits), in order: levers.py loads the package of each one's unit before the spawn.
 function K.customization(resource, wanted)
     local defs = K.defaults(resource)
-    local mods, said = {}, {}
+    local mods, said, ids = {}, {}, {}
     local all
     for _, d in ipairs(defs) do mods[d.slot] = d.id end
     for _, name in ipairs(wanted or {}) do
@@ -443,11 +444,12 @@ function K.customization(resource, wanted)
         for _, a in ipairs(all) do if a.name:lower() == name:lower() then if hit and hit.id ~= a.id then refuse('two attachments are called ' .. name) end; hit = a end end
         if not hit then refuse('no attachment called "' .. name .. '" near the defaults of ' .. resource) end
         said[#said + 1] = name .. ' (slot ' .. hit.slot .. ', ' .. hit.id .. (mods[hit.slot] and ', in place of the default' or ', a slot with no default') .. ')'
+        ids[#ids + 1] = hit.id
         mods[hit.slot] = hit.id
     end
     local list = {}
     for slot = 0, 9 do if mods[slot] then list[#list + 1] = mods[slot] end end
-    return list, said
+    return list, said, ids
 end
 -- A pick-up's zones (events manager): zone 1 is the ground pick-up. open: the game's own call.
 function K.zone(entity, zone, open)

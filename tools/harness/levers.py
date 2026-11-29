@@ -10,6 +10,8 @@ backend and nothing the account owns changes: every lever acts on the running mi
   levers.py teleport X Y [Z]              to map coordinates (Z: the ground there when left out)
   levers.py ahead METRES                  that far along the way the body faces
   levers.py loadout SLOT NAME [--grip]    primary | secondary | support: a weapon into the hands' slot, by name
+                                          (--with=ATTACHMENT; each one's unit is loaded first, --stand-in: go on
+                                          when it cannot be, the game then fits a one-node stand-in)
   levers.py armor NAME                    (not built: see HARNESS.md)
   levers.py stratagems [NAME NAME ...]    the equipped stratagems; with names, each is added as a new slot
   levers.py spawn item NAME [METRES]      a pick-up on the ground ahead
@@ -40,6 +42,7 @@ HERE = Path(__file__).resolve().parent
 HARNESS = Path(os.environ.get("HD2H_DIR", Path.home() / "hellforge-research/tools/BingusDevelopmentHarness"))
 SDK = Path(os.environ.get("HF_SDK", Path.home() / ".local/share/hellforge-prefix/pfx/drive_c/users/steamuser/Documents/HellForge/app/sdk"))
 SITES_FILE = HERE / "levers_sites.json"
+UNITS_FILE = HERE / "attachment_units.json"   # attachment_units_gen.py: each attachment unit's packages and grip node
 KERNEL_FILE = HERE / "levers.lua"
 VERSION = "1"
 
@@ -250,13 +253,21 @@ def lua_list(values):
     return "{" + ",".join(lua_string(v) if isinstance(v, str) else repr(v) for v in values) + "}"
 
 
+def _listed(value):
+    """A Lua list as the bridge hands it back: a list, an empty table as {} or nothing."""
+    if isinstance(value, dict):
+        return [value[k] for k in sorted(value, key=lambda k: int(k))] if value else []
+    return list(value or [])
+
+
 class Levers:
     """The levers, each returning a dict of what it found and did. `game` runs the Lua; `names` is the parsed
     content header; `bodies` finds the physics body candidates; `sleep` waits (replaced in tests)."""
 
-    def __init__(self, game=None, names=None, bodies=find_bodies, sleep=time.sleep, memory=None):
+    def __init__(self, game=None, names=None, bodies=find_bodies, sleep=time.sleep, memory=None, units=None):
         self.game = game or Game()
         self._names = names
+        self._units = units                       # attachment_units.json's "units" (read when first needed)
         self.bodies = bodies
         self.sleep = sleep
         self.memory = memory                      # a file that keeps the body's address between commands
@@ -331,20 +342,24 @@ class Levers:
             return name.lower(), name.lower()
         return pick(self.names["entity"], name, "entity")
 
-    def loadout(self, slot, name, attachments=(), take=True, wait=6.0):
+    def loadout(self, slot, name, attachments=(), take=True, wait=6.0, stand_in=False):
         """A weapon into a hand slot of the running mission: the game's spawn with the weapon's default
-        customization (and the named attachments in their slots), the game's equip, the weapon controller's
-        selection, then the displaced weapon removed."""
+        customization (and the named attachments in their slots, each one's unit made resident first:
+        attachment_units), the game's equip, the weapon controller's selection, then the displaced weapon removed.
+        `stand_in`: go on when a named attachment's unit could not be made resident (the game then fits a
+        one-node stand-in with no grip node)."""
         number = SLOTS.get(slot) or _refuse("a slot is primary, secondary or support")
         full, resource = self.entity(name)
         package = self.ready(resource)
         here = self.where()
+        chosen = self.game.lua("local mods,said,ids=K.customization(%s,%s) return {mods=mods,attachments=said,ids=ids}"
+                               % (lua_string(resource), lua_list(list(attachments))))
+        units = [self.attachment_unit(i, stand_in) for i in _listed(chosen.get("ids"))]
         made = self.game.lua(
-            "local mods,said=K.customization(%s,%s) local w=K.where() local e=K.spawn(%s,w.x,w.y,w.z+0.4,mods) "
-            "local old=K.equip(e,%d) return {entity=e,old=old,attachments=said,mods=mods}"
-            % (lua_string(resource), lua_list(list(attachments)), lua_string(resource), number))
+            "local w=K.where() local e=K.spawn(%s,w.x,w.y,w.z+0.4,%s) local old=K.equip(e,%d) return {entity=e,old=old}"
+            % (lua_string(resource), lua_list(_listed(chosen.get("mods"))), number))
         result = {"slot": slot, "name": full, "resource": resource, "package": package, "entity": made["entity"],
-                  "displaced": made["old"], "attachments": made.get("attachments") or [], "before": here}
+                  "displaced": made["old"], "attachments": _listed(chosen.get("attachments")), "units": units, "before": here}
         if take:
             self.sleep(0.2)
             self.game.lua("K.take(%d) return true" % number)
@@ -364,6 +379,38 @@ class Levers:
                 result["removed"] = str(error)
         result["after"] = self.where()
         return result
+
+    def attachment_unit(self, item, stand_in=False):
+        """Round 64: makes a named attachment's unit resident before the spawn. The game spawns a weapon's
+        customization from the units it holds; one it does not hold is fitted as a one-node stand-in with no grip
+        node (the lever's Vertical Grip on the AR-23 Liberator and the BR-14 Adjudicator, the
+        mod's units line: "on [0] node 11 (7950e36e) ..., 1 nodes, no grip node"). The game's own loadout loads
+        the unit's package with the weapon; a spawn from here does not. An item's id is its unit's name hash
+        (Vertical Grip f9df21c8e52cac95 is standard_verticalgrip.unit). The packages holding the unit come from
+        attachment_units.json, those HellForge loads first; a package the game already holds counts too."""
+        row = self.units_table().get(item.lower())
+        out = {"id": item, "unit": row.get("path") if row else None, "nodes": row.get("nodes") if row else None,
+               "grip_node": (row.get("ik_left") or [None])[0] if row else None, "package": None, "tried": []}
+        packages = (row["loadable"] + [p for p in row["packages"] if p not in row["loadable"]]) if row else []
+        for candidate in packages:
+            try:
+                self.load(candidate)
+            except LeverError as error:
+                out["tried"].append("%s: %s" % (candidate, error)); continue
+            out["package"] = candidate
+            return out
+        why = ("no package holding unit %s could be loaded (%s)" % (item, "; ".join(out["tried"])) if row else
+               "%s is not an attachment unit attachment_units.json knows" % item)
+        if not stand_in:
+            raise LeverError("refused: %s: the game would fit a one-node stand-in with no grip node "
+                             "(--stand-in goes on anyway)" % why)
+        out["stand_in"] = why
+        return out
+
+    def units_table(self):
+        if self._units is None:
+            self._units = json.loads(UNITS_FILE.read_text())["units"] if UNITS_FILE.exists() else {}
+        return self._units
 
     def stratagems(self, names=None):
         """Without names: the equipped slots. With names: adds each as a slot of its own after the last (a type
@@ -468,7 +515,7 @@ def main(argv):
             if "--grip" in rest: grips.append("Vertical Grip")
             words = [a for a in rest[1:] if not a.startswith("--")]
             if rest[0] in NOT_BUILT: _refuse(NOT_BUILT[rest[0]])
-            out = levers.loadout(rest[0], " ".join(words), grips, take="--keep-hand" not in rest)
+            out = levers.loadout(rest[0], " ".join(words), grips, take="--keep-hand" not in rest, stand_in="--stand-in" in rest)
         elif command in NOT_BUILT:
             _refuse(NOT_BUILT[command])
         elif command == "stratagems":

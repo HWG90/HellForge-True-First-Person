@@ -129,9 +129,10 @@ class Body(unittest.TestCase):
 class FakeGame:
     """Stands in for levers.Game: answers the kernel calls the levers make and keeps their order."""
 
-    def __init__(self, bodies_ok=True):
+    def __init__(self, bodies_ok=True, refused=()):
         self.calls, self.hand, self.entity, self.slots, self.bodies_ok = [], 474, 500, [124, 33], bodies_ok
         self.pos = [1.0, 2.0, 3.0]
+        self.refused = set(refused)                    # packages K.load refuses
 
     def lua(self, body, timeout=40):
         self.calls.append(body)
@@ -140,9 +141,14 @@ class FakeGame:
                     "in_hand": self.hand, "primary": 474, "secondary": 476, "support": 0, "active": 1}
         if "K.ready(" in body:
             return ["resident", "aaaaaaaaaaaaaaaa"]
+        if "K.customization(" in body:
+            named = "Vertical Grip" in body
+            return {"mods": ["a4fa3ef43a8cecaf", "f9df21c8e52cac95" if named else "9549ff64ba3fd5a1"],
+                    "attachments": ["Vertical Grip (slot 1, f9df21c8e52cac95, in place of the default)"] if named else {},
+                    "ids": ["f9df21c8e52cac95"] if named else {}}            # an empty Lua table comes back as {}
         if "K.equip(" in body:
             self.entity += 1
-            return {"entity": self.entity, "old": 474, "attachments": ["Vertical Grip (slot 1)"], "mods": []}
+            return {"entity": self.entity, "old": 474}
         if body.startswith("K.take("):
             self.hand = self.entity; return True
         if body.startswith("return K.remove("):
@@ -155,6 +161,8 @@ class FakeGame:
         if body.startswith("return K.stratagem_row("):
             return {"package": "bbbbbbbbbbbbbbbb", "item": 0x1FC9CA61 if "(32)" in body else 0, "traits": 0}
         if body.startswith("return K.load("):
+            if body.split('"')[1] in self.refused:
+                raise levers.LeverError("refused: HellForge would not load package %s and the game does not hold it" % body.split('"')[1])
             return "resident"
         if body.startswith("return K.add_stratagem("):
             self.slots.append(int(body.split("(")[1].rstrip(")"))); return len(self.slots)
@@ -173,13 +181,61 @@ class Work(unittest.TestCase):
         kinds = [c.split("(")[0].split()[-1] for c in game.calls]
         self.assertLess(game.calls.index(next(c for c in game.calls if "K.ready(" in c)), game.calls.index(next(c for c in game.calls if "K.spawn(" in c)))
         spawn = next(c for c in game.calls if "K.spawn(" in c)
-        self.assertIn('K.customization("968211c0033dce64",{"Vertical Grip"})', spawn)         # defaults, the grip in its slot
+        chosen = next(c for c in game.calls if "K.customization(" in c)
+        self.assertIn('K.customization("968211c0033dce64",{"Vertical Grip"})', chosen)        # defaults, the grip in its slot
+        self.assertIn('{"a4fa3ef43a8cecaf","f9df21c8e52cac95"}', spawn)                       # spawned with that list
         self.assertIn("K.equip(e,1)", spawn)
+        # round 64: the grip's unit (standard_verticalgrip) made resident before the spawn, by a package HellForge loads
+        grip = game.calls.index('return K.load("ca8d89f4fb0ce5ef")')
+        self.assertLess(game.calls.index(chosen), grip); self.assertLess(grip, game.calls.index(spawn))
+        self.assertEqual(result["units"], [{"id": "f9df21c8e52cac95", "unit": "underbarrel/standard_verticalgrip", "nodes": 13,
+                                            "grip_node": 8, "package": "ca8d89f4fb0ce5ef", "tried": []}])
+        self.assertEqual(result["attachments"], ["Vertical Grip (slot 1, f9df21c8e52cac95, in place of the default)"])
         self.assertLess(game.calls.index(spawn), game.calls.index("K.take(1) return true"))
         self.assertEqual(game.calls[-2], "return K.remove(474)")                              # the displaced one, last
         self.assertTrue(result["in_hand"]); self.assertEqual(result["entity"], 501); self.assertIn("K.where", kinds[-1])
         with self.assertRaises(levers.LeverError):
             self.tool(FakeGame()).loadout("grenade", "liberator")
+
+    def test_loadout_attachment_unit_first(self):
+        """Round 64: without its unit resident the game fits a one-node stand-in with no grip node, so the lever
+        refuses unless told to go on; each package holding the unit is tried, HellForge's first."""
+        game = FakeGame(refused={"ca8d89f4fb0ce5ef", "64f56a84b883af7d", "fc5b6bff0db90aab"})
+        with self.assertRaises(levers.LeverError) as said:
+            self.tool(game).loadout("primary", "liberator", ["Vertical Grip"])
+        self.assertIn("one-node stand-in", str(said.exception))
+        self.assertFalse(any("K.spawn(" in c for c in game.calls))                           # nothing spawned
+        loads = [c for c in game.calls if c.startswith("return K.load(")]
+        self.assertEqual(loads, ['return K.load("ca8d89f4fb0ce5ef")', 'return K.load("64f56a84b883af7d")', 'return K.load("fc5b6bff0db90aab")'])
+        game = FakeGame(refused={"ca8d89f4fb0ce5ef", "64f56a84b883af7d", "fc5b6bff0db90aab"})
+        result = self.tool(game).loadout("primary", "liberator", ["Vertical Grip"], stand_in=True)
+        self.assertIn("could be loaded", result["units"][0]["stand_in"]); self.assertIsNone(result["units"][0]["package"])
+        self.assertTrue(any("K.spawn(" in c for c in game.calls))
+        game = FakeGame(refused={"ca8d89f4fb0ce5ef"})                                       # the game holds another one
+        self.assertEqual(self.tool(game).loadout("primary", "liberator", ["Vertical Grip"])["units"][0]["package"], "64f56a84b883af7d")
+        game = FakeGame()                                                                    # no attachment named: no load
+        result = self.tool(game).loadout("primary", "liberator")
+        self.assertEqual((result["units"], result["attachments"]), ([], []))
+        self.assertIn('{"a4fa3ef43a8cecaf","9549ff64ba3fd5a1"}', next(c for c in game.calls if "K.spawn(" in c))
+        self.assertFalse(any(c.startswith("return K.load(") for c in game.calls))
+        unknown = self.tool(FakeGame(), units={})                                            # a unit the table lacks
+        with self.assertRaises(levers.LeverError):
+            unknown.loadout("primary", "liberator", ["Vertical Grip"])
+        self.assertIn("not an attachment unit", self.tool(FakeGame(), units={}).loadout("primary", "liberator", ["Vertical Grip"], stand_in=True)["units"][0]["stand_in"])
+
+    def test_attachment_units_table(self):
+        """The grip nodes of build 25480438's attachment units (filediver over HellForge's game folder): only the
+        vertical grips and a few unnamed grip or fore-end units carry IK_left; no magazine, muzzle or optic does."""
+        units = json.loads(levers.UNITS_FILE.read_text())["units"]
+        grips = {u["path"]: (u["nodes"], u["ik_left"]) for u in units.values() if u["path"] and u["ik_left"]}
+        self.assertEqual(grips, {"underbarrel/standard_verticalgrip": (13, [8]), "underbarrel/flashlight_verticalgrip": (14, [8]),
+                                 "underbarrel/advanced_verticalgrip": (17, [11]), "underbarrel/45degree_verticalgrip": (16, [10])})
+        for u in units.values():
+            if u["path"] and u["path"].split("/")[0] in ("magazine", "muzzle", "optics"):
+                self.assertEqual(u["ik_left"], [], u["path"])
+            self.assertTrue(set(u["loadable"]) <= set(u["packages"]))
+        self.assertEqual(units["f9df21c8e52cac95"]["loadable"], ["ca8d89f4fb0ce5ef"])        # the SG-8P's loadout package
+        self.assertEqual(units["9549ff64ba3fd5a1"]["packages"], ["c5de422eed100414"])        # not one HellForge loads
 
     def test_teleport_remembers_and_finds_again(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -235,6 +291,9 @@ class Phases(unittest.TestCase):
         self.assertEqual(phases_levers.kept("foregrip-liberator", lines)["Grip:"]["count"], 1)
         self.assertIn("refused: x", phases_levers.summary({"refused": "refused: x"}))
         self.assertIn("with Vertical Grip", phases_levers.summary({"name": "AR-23 Liberator", "entity": 5, "in_hand": True, "attachments": ["Vertical Grip"]}))
+        self.assertIn("; underbarrel/standard_verticalgrip from package ca8d89f4fb0ce5ef, grip node 8", phases_levers.summary(
+            {"name": "AR-23 Liberator", "entity": 5, "in_hand": True, "attachments": ["Vertical Grip"], "units": [
+                {"id": "f9df21c8e52cac95", "unit": "underbarrel/standard_verticalgrip", "grip_node": 8, "package": "ca8d89f4fb0ce5ef"}]}))
 
     def test_setup_uses_the_levers(self):
         game = FakeGame()
