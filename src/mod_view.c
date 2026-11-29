@@ -1042,8 +1042,8 @@ static void arms_tick(void) {
         next_skin = now + 1000;
         tfp_render_slot_skin_counts(&worker, &game, &patched, &unmatched);
         if (worker || game || patched || unmatched)
-          say("Skin: %u meshes; messages recorded: %llu by the workers, %llu by the game thread; %llu of the game's given the reach's matrices, %llu left",
-              n, (unsigned long long)worker, (unsigned long long)game, (unsigned long long)patched, (unsigned long long)unmatched);
+          say("Skin: %u meshes; messages recorded: %llu by the workers, %llu by the game thread; %llu of the game's refilled with the reach's matrices, %llu left; %s",
+              n, (unsigned long long)worker, (unsigned long long)game, (unsigned long long)patched, (unsigned long long)unmatched, tfp_render_slot_skin_sample());
       }
     }
     { /* round 74 probe (feel build, a test): copy_watch.txt in the user's folder (beside locked_view.json), read once a second;
@@ -1119,7 +1119,7 @@ static void arms_tick(void) {
           if (wait_at) sscanf(wait_at + 8, "%u", &wait);
           tfp_render_slot_set_wait_us(wait);
           skin_try = strstr(text, "skin=on") != NULL; /* round 74: the game's skin messages of the reach's meshes given the reach */
-          say("Test: reach_try.txt: the game's skin messages of the reach's meshes %s", skin_try ? "are given the reach's matrices after its refresh (skin=on)" : "are left as the game made them");
+          say("Test: reach_try.txt: the game's skin messages of the reach's meshes %s", skin_try ? "are refilled from the reach's meshes' own world matrices after its refresh (skin=on; round 75)" : "are left as the game made them");
           say("Test: reach_try.txt: the gun's units %s; %u us waited before the write at the render preparation",
               tree ? "brought up to date after this mod's writes (round 73)" : "not brought up to date (tree=off, as up to round 72)", wait);
           say("Test: reach_try.txt: the reach's writes go back %s", keep ? "before the next write (kept past the draw: round 71)" : "after the draw");

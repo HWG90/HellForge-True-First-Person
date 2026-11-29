@@ -62,4 +62,35 @@ static inline int tfp_skin_patch(uint8_t *dst_node, uint8_t *src_node) {
   memcpy(d.matrices, s.matrices, (size_t)d.count * TFP_SKIN_MATRIX);
   return 1;
 }
+/* Round 75: round 74's patch never matched in the game (session 1: 150 of 150 of the workers' messages a second "left"): each
+ * copy carries the nodes its own dirty bits name (the workers' job builds its index list at exe+0x1a5370, World.update_unit's
+ * through exe+0x4f2180), so the game's message and the reach's never have the same nodes. Instead the game's message is
+ * refilled from the unit's own world matrices (`worlds`: 64 bytes a node, 4 x 4 floats), which hold the reach once the
+ * refresh has run, in the copy's layout (exe+0x4f210e..0x4f215d: the message's row r, column c is the matrix's [c][r]).
+ * nodes: the unit's node count (its scene graph +0x10, the bound exe+0x4f2180 walks); a message naming a node past it is left
+ * as it is. Returns the matrices written (0: not a skin message, or left alone). */
+#define TFP_SKIN_GRAPH_NODES 0x10
+static inline uint32_t tfp_skin_refill(uint8_t *node, const uint8_t *worlds, uint32_t nodes) {
+  TfpSkinMessage m;
+  if (!worlds || !tfp_skin_message(node, &m)) return 0;
+  for (uint32_t i = 0; i < m.count; i++)
+    if (m.indices[i] >= nodes) return 0;
+  for (uint32_t i = 0; i < m.count; i++) {
+    const uint8_t *w = worlds + (size_t)m.indices[i] * 64;
+    uint8_t *out = m.matrices + (size_t)i * TFP_SKIN_MATRIX;
+    for (unsigned r = 0; r < 3; r++)
+      for (unsigned c = 0; c < 4; c++) memcpy(out + 4 * (r * 4 + c), w + 4 * (c * 4 + r), 4);
+  }
+  return m.count;
+}
+/* How many nodes two messages have in common (for the log: why round 74's patch did not match). */
+static inline uint32_t tfp_skin_common(uint8_t *a_node, uint8_t *b_node) {
+  TfpSkinMessage a, b;
+  uint32_t n = 0;
+  if (!tfp_skin_message(a_node, &a) || !tfp_skin_message(b_node, &b)) return 0;
+  for (uint32_t i = 0; i < a.count; i++)
+    for (uint32_t j = 0; j < b.count; j++)
+      if (a.indices[i] == b.indices[j]) { n++; break; }
+  return n;
+}
 #endif

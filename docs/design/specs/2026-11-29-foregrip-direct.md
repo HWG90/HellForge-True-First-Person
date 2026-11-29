@@ -1071,3 +1071,102 @@ matched to its indices, patched only from the same mesh's), `tests/write_point_t
 - If not 0: the order the render side applies the queues in (the reset at exe+0x53e630 is on the consuming thread; its caller
   applies them), or the copy job's own call (exe+0x1a53aa) given the reach's matrices before it reads, from the last frame's
   solve relative to the rig's root.
+
+## Round 75 (2026-11-29): the skin patch measured (it never matched; refilled, still not 0), scoped rifles in full aim checked
+
+Branch `round75-skin-scope`, from main at d00468d. Five harness sessions (`~/.cache/tfp-skin75/`; the mod's default settings
+in the user folder with the Liberator's idle placement moved into view as in rounds 69-74, `arms_off.txt`, `arm_points.txt`,
+`visible_hand_on.txt`). The user's TFP files were put back byte for byte after every session and every test file removed
+(`restore.sh`: `RESTORED-IDENTICAL` five times; the 151 earlier backup folders kept, the sessions' own removed). The version
+is not changed and **no default changes**: the left arm's reach stays off (round 73's default).
+
+### A, the skin patch: why round 74's never acted, and the measurement
+
+**It never matched.** Session 1, `skin=on` before the preparation with the reach in force: `Skin: 5 meshes; messages recorded:
+150 by the workers, 300 by the game thread; 0 of the game's given the reach's matrices, 150 left` every second. The copy's
+two callers each build their own node list from dirty bits (the workers' job at exe+0x1a5370 before its call at exe+0x1a53aa;
+World.update_unit's through exe+0x4f2180, which walks the unit's bits up to its node count, the scene graph's +0x10), so the
+game's message and the reach's never name the same nodes. Session 5 logged it: a worker message of **36** nodes, the game
+thread's of the same mesh **29**, all 29 in common (the rig has 38). Round 74's `tfp_skin_patch` asked for the same count and
+indices, so it copied nothing.
+
+**Fix (`src/skin_patch.h` `tfp_skin_refill`, test first in `tests/skin_patch_test.c`).** Each worker message of the frame for
+a reach mesh is refilled from the mesh's own world matrices (the scene graph's +0x28, 64 bytes a node), which hold the reach
+once its refresh has run, in the copy's own layout (exe+0x4f210e..0x4f215d: the message's row r, column c is the matrix's
+[c][r]), for the nodes the message itself names; a message naming a node at or past the unit's count is left alone. The
+`Skin:` line now says how many were refilled and compares one worker message with the game thread's. Live (session 5): every
+second with the reach in force, 150 of 150 worker messages refilled, 0 left (69235 refilled over the run, 0 left).
+
+**Measured** (session 5; alternating blocks of 50, `skin=on` against off, both before the preparation, 8 busy loops;
+counted by `flicker.py`'s classifier, one window, margins 0.145 or more, none close; checked by eye: `chk-*.png`, in the
+repository `img/round75-skin-ab.jpg`: rows 1 and 3 counted good, rows 2 and 4 bad, `skin=on` the top two):
+
+| | `skin=on` (refilled) | off |
+|---|---|---|
+| blocks under the full load (on 1-4, off 1-5) | 73 / 133 (55%) | 126 / 227 (56%) |
+| all captures (with on-5, 1 capture, and on-6, the loops ended during it: 6 / 34) | 79 / 168 (47%) | |
+
+Not 0, and no better than off: the bad frames are the same two looks as since round 71 (the whole arm the game's, or the
+sleeve the game's with the glove on the grip). Spectacle under the busy loops kept timing out (30 s), so the blocks are short
+of 50 and the totals short of the 300 asked for; the difference is nowhere near what 0 would need. No other artefact was seen
+with `skin=on` (no stretched or torn mesh in any capture). So the workers' messages, refilled in place before the preparation,
+are not what the bad frames draw: either the render side has taken them before the preparation, or a later message wins. The
+next candidates: the game thread's own message after the draw (the put-back's World.update_unit, the game's pose: 5 more
+messages every frame, applied into the next frame's), and the order the render side applies the queues in.
+
+### Default chosen
+
+The reach stays **off** by default (the task's condition: `skin=on` did not reach 0). `skin=on` keeps the refill as the lever
+(feel build, `arm_points.txt`), `tfp_skin_patch` is kept for the tests.
+
+### B, scoped rifles (a tester's report: a telescopic scope sits low and right "while aiming"; a red-dot gun aims centred)
+
+Session 1, the mod's default placements, Animated arms off: R-63 Diligence, R-63CS Diligence Counter Sniper, and the
+Liberator with SNIPER SCOPE 10x HELGHAST (`levers.py loadout primary "AR-23 Liberator" "--with=SNIPER SCOPE 10x HELGHAST"`;
+the plain SNIPER SCOPE 10x is not in `attachment_units.json`), each at the hip, in shoulder aim (right button held) and in
+full aim (right button and the aim-mode middle button, the log's `State: aim in` after one press, 0.68-0.73 s):
+`~/.cache/tfp-skin75/scope/*-sheet.png`, `img/round75-scope-aim.jpg` (left shoulder aim, right full aim; rows Diligence,
+Counter Sniper, Liberator 10x).
+
+- **Full aim puts the scope on the eye with the default placement**, all three: the scope's ring centred and its reticle on
+  the screen's centre (Diligence: the reticle at 715,425 of the 1430 x 871 capture, the centre 715,426). Nothing to fix.
+- **Shoulder aim is the tester's frame**: the gun low and right with the scope's eyepiece off the eye and the game's shoulder
+  crosshair at the centre. That is the game's over-the-shoulder aim seen from the eye, placed by the `__all` aim placement
+  (0.094 m right, 0.032 m down, roll -4.3 deg); a red-dot gun "aims centred" in the tester's other frame because that is
+  full aim. Sighting through a scope is full aim: the middle mouse button while aiming.
+- **Camera inside geometry** (the tester's 0:20 frame: a dark slab across the top left with thin lines, as a resupply pod came
+  down): not seen in any capture of these sessions (rifles at the hip, in both aims, a rock spire close in front).
+
+### The sessions
+
+- **Session 1**: the scoped rifles (above); `skin=on` unmatched (above). It ended in a crash (21:58:44, in JIT code under
+  lua51.dll and divers_best_friend.dll, reading 0x1b3133b16) while a Lua read of this mod's skin records through the harness
+  was running (a read of stale message nodes is the likely cause: not done again).
+- **Sessions 2, 3, 4**: crashed in `levers.py loadout primary "AR-23 Liberator" --grip` about 9 s after the view came on,
+  each right after HellForge requested the Liberator's package (`packages/generated/loadout/assault_rifle`), a 3 s freeze,
+  then `helldivers2.exe+0x66d26c` under lua51.dll (the game's buddy allocator: a free list's next pointer overwritten, one
+  with ASCII text) as in rounds 69 and 74. Session 2 also started without the game window's focus and the harness's input
+  took it once (the drive's own focus step); the next 20 minutes were waited. From session 3 on every input step checked the
+  focus first and gave up without it (`g.py`); the game was focused once at each session's start, after a minute's steady
+  desktop.
+- **Session 5**: the Liberator's package made resident first (`K.ready` right after control, one poll), then the view, 8 s,
+  the loadout with the grip: no crash. The A/B (above). Two first tries of it stopped at once on the engine's focus answer
+  timing out under the busy loops (the game kept the focus: KWin's active window was the game); from then a no or no answer
+  from the engine was checked against KWin's active window, never by taking the focus.
+
+### What changed
+
+1. `src/skin_patch.h` `tfp_skin_refill`, `tfp_skin_common`, `TFP_SKIN_GRAPH_NODES`; `src/render_slot.c` `skin_patch_frame`
+   refills (the record keeps the scene graph); `tfp_render_slot_skin_sample` and the `Skin:` line (`src/mod_view.c`).
+2. Tests: `tests/skin_patch_test.c` (refilled in the copy's layout for the message's own nodes, a node past the count left
+   alone, not a message left alone, the common nodes). The whole suite (95 scripts), the 396 harness tests and
+   `build.sh --feel` pass.
+
+### Only the game can show (next round)
+
+- With `skin=on`, the game thread's message after the draw (the put-back's refresh, the game's pose) left out or refilled
+  with the reach, and the same loaded A/B: if the bad frames are that message applied after the next frame's, it goes to 0.
+- Where the render side takes the messages (the consumer that resets the queues at exe+0x53e630) relative to the
+  preparation: if before, no write after update_scene can be drawn and the copy job's own input (exe+0x1a53aa) is the place.
+- The loadout crash (`helldivers2.exe+0x66d26c`, four of five `--grip` loadouts in this round): making the weapon's package
+  resident before the view goes on avoided it once.
