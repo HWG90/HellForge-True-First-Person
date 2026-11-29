@@ -1,13 +1,13 @@
-# True First Person for HellForge: test build 0.6.0-feel.59
+# True First Person for HellForge: 0.7.0 (early preview)
 
-For HellForge 0.4 and 0.5 on game build 25480438. This is a test build: it works, it is not finished, and I want to
-hear what breaks.
+For HellForge 0.4 and 0.5 on game build 25480438. HellForge only. This is an early preview: it works, nothing is
+final, many menu options are still in progress, and I want to hear what breaks.
 
 ## Install
 
 1. Close the game and the HellForge launcher.
 2. Extract the ZIP into HellForge's `mods` folder. Don't put the ZIP itself in `mods`: it holds three mods, and
-   HellForge 0.4 takes a ZIP there as one mod (it says "no hellforge-mod.json ... in its one top-level folder"). It adds three folders:
+   HellForge takes a ZIP there as one mod (0.4 says "no hellforge-mod.json ... in its one top-level folder"). It adds three folders:
    - `true-first-person`: the mod.
    - `mcm`: DBF-MCM 0.1.74-hellforge.4, the settings menu. With it, every option is on the mod's
      "True First Person" page.
@@ -50,6 +50,45 @@ keep their values. "View kick when thrown" works in both.
 To get the old behaviour back: choose **Bodycam**. Your slider values are still there.
 
 Tested in the game: ten actions in each style (Stable: no kick at all; Bodycam: 2.4 to 5.8 degrees); I have not played it yet.
+
+## Changed and fixed in 0.7.0
+
+Everything since 0.6.0-feel.59. The version is now a plain number. These changes have passed my tests and my automated
+game runs; the foregrip has been tried in the game and still does not work, and Animated arms has no visible effect yet (see Known issues).
+
+- **Smoother camera.**
+  - The view no longer snaps 26 to 73 degrees when the game swaps between its camera and the head camera (rolling,
+    throwing, getting up); the turn is now under a degree.
+  - Getting up from prone or a dive no longer jumps the view (0.24 to 0.31 m before, about 6 cm now).
+  - A dive down a slope no longer drops the view by almost a metre.
+  - Fewer small jumps overall: in my long test runs the flagged camera frames fell by more than half.
+  - The view no longer flicks sideways at the moment the game changes camera.
+- **New on the Bob and sway page** (each 0 to 200 %, default 100 %, none of them in full aim):
+  - **Idle sway:** the gun breathes a little when you stand still, never in a repeating pattern.
+  - **Weapon tilt:** the gun leans a few degrees into a strafe or a turn.
+  - **Landing dip:** the gun dips a few centimetres when you land from a fall.
+- **Aim-in time** (0 to 300 ms, default 180 = as before; 0 = instant): how long the gun takes to settle on the sight
+  once the game enters aim. The game's own short wait before aiming is not changed.
+- **Scopes in full aim:** at a wide field of view the scope, receiver and stock are no longer cut away.
+- **Placement editor:** the weapon list is grouped under Primary, Secondary, Support and Other.
+- **Keys:** a quick tap of the toggle key is always caught, one press never toggles twice, and typing in chat or an
+  overlay no longer toggles the view.
+- **Exosuit:** a **Cockpit frame** option draws a cockpit frame with gauges over the see-through view, and the gear on
+  your diver (sample pouch, pistol, knife, support weapon) is hidden while you are seated.
+- **Throwing:** the head camera stays in front of your head during a throw, so your back and cape no longer show.
+- **Pistol reloads:** the view no longer slides during one-handed reloads.
+- **Start-up safety:** the mod records each start-up step; if a start ever crashes, the next start names the step in
+  the log and skips it. It also copes with HellForge's sandbox (one clear line in the log when the sandbox refuses a
+  settings write).
+
+**Known issues in this build:**
+- **Animated arms** currently has no visible effect: the arms you see are the game's own pose with the option on or
+  off. That is also why the support hand does not take a foregrip yet. I've found why (the game sends the arms' pose
+  to the renderer before the mod's changes) and I'm working on it.
+- Diving and swapping weapons at the same moment can still float the view about 25 cm for a third of a second.
+- Sprinting into a low vault can step the view about 10 cm.
+- Many menu options are still debug options or in progress and may do nothing yet.
+- Scope of Authority 2.27.13 can crash HellForge 0.5 at the title screen. That is not this mod.
 
 ## Changed and fixed in 0.6.0-feel.59
 
