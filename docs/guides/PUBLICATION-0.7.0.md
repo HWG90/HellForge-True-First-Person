@@ -35,3 +35,4 @@
 ## Correction, 2026-11-29
 
 The install steps named private mods (First Person Controller, First Person + VR Mode, the rig trial). They now read "Switch off any other first-person mod. Two cannot run together." on the Nexus description, the GitHub release notes, the Playtest 1 body and TEST-BUILD.md (f9d0919). The Discord post never named them.
+The same line was fixed in the notes of every older pre-release that had it (feel.18, 19, 50, 51, 52, 56, 59). Afterwards no release notes and no issue or comment names those mods.
