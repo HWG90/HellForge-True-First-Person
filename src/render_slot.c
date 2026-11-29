@@ -138,7 +138,7 @@ static TfpWritePoint wp;             /* game thread: src/write_point.h */
 static bool game_thread_now(void);
 static HfMod *hf_mod;
 enum { SKIN_RECORDS = 128, SKIN_GRAPHS = 8 };
-typedef struct SkinRecord { volatile LONG64 node, worlds, frame; volatile LONG game; } SkinRecord;
+typedef struct SkinRecord { volatile LONG64 node, worlds, frame, graph; volatile LONG game; } SkinRecord; /* graph: round 75 (the node count) */
 static SkinRecord skin_records[SKIN_RECORDS];
 static volatile LONG skin_next;
 static volatile LONG64 skin_frame = 1;            /* this frame's number: the primary draw's return starts the next */
@@ -148,6 +148,7 @@ static void *skin_original;
 static bool skin_wanted, skin_hooked;
 static volatile LONG skin_patched, skin_unmatched, skin_seen_worker, skin_seen_game;
 static char skin_text[200];
+static char skin_sample[160]; /* round 75: one worker message against the game thread's of the same mesh, for the Skin: line */
 typedef void (*SkinCopy)(void *, void *, const int32_t *, uint32_t);
 static void skin_detour(void *queue, void *graph, const int32_t *indices, uint32_t count) {
   ((SkinCopy)(uintptr_t)skin_original)(queue, graph, indices, count);
@@ -161,30 +162,44 @@ static void skin_detour(void *queue, void *graph, const int32_t *indices, uint32
   const LONG i = (InterlockedIncrement(&skin_next) - 1) & (SKIN_RECORDS - 1);
   const LONG game = game_thread_now();
   InterlockedExchange64(&skin_records[i].node, 0);
-  skin_records[i].worlds = worlds, skin_records[i].frame = InterlockedCompareExchange64(&skin_frame, 0, 0), skin_records[i].game = game;
+  skin_records[i].worlds = worlds, skin_records[i].graph = (LONG64)(uintptr_t)graph, skin_records[i].frame = InterlockedCompareExchange64(&skin_frame, 0, 0), skin_records[i].game = game;
   InterlockedExchange64(&skin_records[i].node, (LONG64)(uintptr_t)node);
   InterlockedIncrement(game ? &skin_seen_game : &skin_seen_worker);
 }
-/* Game thread, after the reach's refresh: every worker message of this frame for a reach mesh gets the matrices of the game
- * thread's latest message of the same mesh (same id and indices: tfp_skin_patch). */
+/* Game thread, after the reach's refresh: every worker message of this frame for a reach mesh is refilled from the mesh's own
+ * world matrices, which now hold the reach (round 75, tfp_skin_refill: round 74 copied the game thread's message of the same
+ * mesh over it, but the two never carry the same nodes, so nothing was ever patched). The first such message of the frame is
+ * also compared with the game thread's newest of the same mesh, for the log. */
 static void skin_patch_frame(void) {
   if (!skin_hooked || !InterlockedCompareExchange(&skin_on, 0, 0)) return;
   const LONG64 frame = InterlockedCompareExchange64(&skin_frame, 0, 0);
   const LONG last = InterlockedCompareExchange(&skin_next, 0, 0);
+  bool sampled = false;
   for (LONG k = 0; k < SKIN_RECORDS; k++) {
     SkinRecord *d = &skin_records[(last - 1 - k) & (SKIN_RECORDS - 1)];
     const LONG64 dnode = InterlockedCompareExchange64(&d->node, 0, 0);
     if (!dnode || d->frame != frame || d->game) continue;
-    uint8_t *src = NULL;
-    for (LONG j = 0; j < SKIN_RECORDS && !src; j++) { /* the newest game-thread message of the same mesh */
-      SkinRecord *g = &skin_records[(last - 1 - j) & (SKIN_RECORDS - 1)];
-      const LONG64 gnode = InterlockedCompareExchange64(&g->node, 0, 0);
-      if (gnode && g->frame == frame && g->game && g->worlds == d->worlds) src = (uint8_t *)(uintptr_t)gnode;
+    const uint8_t *graph = (const uint8_t *)(uintptr_t)d->graph;
+    const uint32_t nodes = graph ? *(const volatile uint32_t *)(graph + TFP_SKIN_GRAPH_NODES) : 0;
+    const uint64_t worlds = graph ? *(const volatile uint64_t *)(graph + TFP_SKIN_GRAPH_WORLDS) : 0;
+    if (!sampled) {
+      uint8_t *src = NULL;
+      for (LONG j = 0; j < SKIN_RECORDS && !src; j++) { /* the newest game-thread message of the same mesh */
+        SkinRecord *g = &skin_records[(last - 1 - j) & (SKIN_RECORDS - 1)];
+        const LONG64 gnode = InterlockedCompareExchange64(&g->node, 0, 0);
+        if (gnode && g->frame == frame && g->game && g->worlds == d->worlds) src = (uint8_t *)(uintptr_t)gnode;
+      }
+      TfpSkinMessage a, b;
+      if (src && tfp_skin_message((uint8_t *)(uintptr_t)dnode, &a) && tfp_skin_message(src, &b))
+        snprintf(skin_sample, sizeof skin_sample, "a worker message of %u nodes, the game thread's of the same mesh %u, %u in common (the unit has %u)",
+                 a.count, b.count, tfp_skin_common((uint8_t *)(uintptr_t)dnode, src), nodes), sampled = true;
     }
-    if (src && tfp_skin_patch((uint8_t *)(uintptr_t)dnode, src) == 1) InterlockedIncrement(&skin_patched);
+    if (worlds == (uint64_t)d->worlds && nodes && nodes < 4096 && tfp_skin_refill((uint8_t *)(uintptr_t)dnode, (const uint8_t *)(uintptr_t)worlds, nodes))
+      InterlockedIncrement(&skin_patched);
     else InterlockedIncrement(&skin_unmatched);
   }
 }
+const char *tfp_render_slot_skin_sample(void) { return skin_sample; }
 void tfp_render_slot_set_skin_meshes(const uint64_t *worlds, unsigned n) {
   for (unsigned i = 0; i < SKIN_GRAPHS; i++) InterlockedExchange64(&skin_worlds[i], i < n ? (LONG64)worlds[i] : 0);
   InterlockedExchange(&skin_on, n && skin_hooked);
