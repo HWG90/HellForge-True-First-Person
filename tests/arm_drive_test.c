@@ -2860,7 +2860,7 @@ static void test_game_ik_foregrip(void) {
   }
   CHECK(back >= slide_frames - 1 && back <= slide_frames + 2 && gik_is(&game) && !tfp_arm_drive_held());
   tfp_arm_drive_grip_take(&g);
-  CHECK(g.ik_restores == 1 && g.gate == TFP_ARM_GATE_ACTION && g.ik_why == TFP_GIK_NOT_HELD);
+  CHECK(g.ik_restores == 1 && g.gate == TFP_ARM_GATE_ACTION && g.ik_why == TFP_GIK_ACTION);
   printf("arm drive: game IK: let go, the gun's IK_left back on the game's own record in %d frames\n", back + 1);
   /* held again; the game writes its own record meanwhile: that is what goes back */
   tfp_arm_drive_set_hold(false);
@@ -3443,6 +3443,209 @@ static void test_game_ik_follow(void) {
   }
   printf("arm drive: game IK: no let-go from the slide at any of them, alone, with a 0.24 m/s and a 0.6 m/s sway of the hand, and with a hand that stays behind\n");
 }
+/* ---- round 63: the fitted grip is the game's IK target without the gate, Animated arms on or off ---- */
+/* The user's report on feel.59 ("hand grip still not working", Animated arms off): with the arm drive off nothing ran, so the
+ * gun's IK_left was never moved and the game's own arms held the receiver; and with it on, the move waited for the gate to
+ * hold the body's hand on a grip node, which the body's hand on the gun's own IK_left 0.456 m away never was. */
+static unsigned rig_sets(void) {
+  unsigned n = 0;
+  for (unsigned i = 0; i < call_count; i++) n += !calls[i].update && calls[i].unit == RIG;
+  return n;
+}
+/* frames of 16 ms until the gun's IK_left is on `p` (gun frame), at most `most`; -1: never. Every step within the smoothstep's
+ * bound for `dist`. */
+static int gik_until_at(uint64_t *t, const float *p, float dist, int most) {
+  TfpGraftMatrix hand, socket;
+  const double slide = tfp_gik_seconds(dist);
+  TfpGraftLocal last = gik_node();
+  for (int i = 0; i < most; i++) {
+    grip_draw(*t += 16, &hand, &socket);
+    const TfpGraftLocal now = gik_node();
+    CHECK(gik_from(&now, last.position) <= 1.5f * .016f / (float)slide * dist * 1.01f + 1e-5f);
+    last = now;
+    if (gik_from(&now, p) < 1e-5f) return i;
+  }
+  return -1;
+}
+static int gik_until_game(uint64_t *t, const TfpGraftLocal *game, float dist, int most) {
+  TfpGraftMatrix hand, socket;
+  const double slide = tfp_gik_seconds(dist);
+  TfpGraftLocal last = gik_node();
+  for (int i = 0; i < most; i++) {
+    grip_draw(*t += 16, &hand, &socket);
+    const TfpGraftLocal now = gik_node();
+    CHECK(gik_from(&now, last.position) <= 1.5f * .016f / (float)slide * dist * 1.01f + 1e-5f);
+    last = now;
+    if (!memcmp(&now, game, 64)) return i;
+  }
+  return -1;
+}
+static void test_game_ik_foregrip_direct(void) {
+  static const float zero[3] = {0, 0, 0};
+  float ahead[3];
+  forward_of_socket(.12f, -.04f, ahead);
+  TfpGraftMatrix hand, socket;
+  TfpArmDriveGrip g;
+  /* Animated arms off: the drive off, the game's IK target alone on */
+  fresh();
+  grip_resources();
+  grip_world(&rig_world[TFP_GRAFT_RIG_SOCKET], zero, NULL);
+  gik_gun();
+  const TfpGraftLocal game = gik_node();
+  tfp_arm_drive_set(false, true, 1);
+  tfp_arm_drive_set_grip(true, false);
+  tfp_arm_drive_set_game_ik(true);
+  uint64_t t = 1000;
+  /* the gun's own grip only: untouched, nothing written anywhere */
+  for (int i = 0; i < 20; i++) grip_draw(t += 16, &hand, &socket);
+  CHECK(!call_count && gik_is(&game) && !tfp_arm_drive_held()); /* not asked for: the render entry does nothing */
+  tfp_arm_drive_set_game_ik_alone(true);
+  for (int i = 0; i < 20; i++) grip_draw(t += 16, &hand, &socket);
+  tfp_arm_drive_grip_take(&g);
+  CHECK(!call_count && gik_is(&game) && !tfp_arm_drive_held() && g.ik_alone == 20 && !g.frames && g.ik_why == TFP_GIK_GUN_OWN);
+  CHECK(strstr(tfp_arm_drive_grip_ik_line(&g), "the game's own arms (Animated arms off); the game's IK target stays on the gun's own IK_left: "
+                                               "the hand holds the gun's own node"));
+  /* an attachment with no grip node of its own (the optic): untouched */
+  {
+    const TfpGraftLocal before = gik_node();
+    for (int i = 0; i < 10; i++) grip_draw(t += 16, &hand, &socket);
+    CHECK(gik_is(&before) && !call_count);
+  }
+  /* a vertical grip fitted: the gun's IK_left slides onto its node, eased, the rig never written */
+  fit_grip(ahead);
+  const TfpGraftMatrix want = gik_target();
+  const float dist = gik_from(&game, want.values + 12);
+  const int on = gik_until_at(&t, want.values + 12, dist, 60);
+  const int slide_frames = (int)(tfp_gik_seconds(dist) / .016);
+  CHECK(on >= slide_frames - 1 && on <= slide_frames + 2);
+  for (int i = 0; i < 20; i++) grip_draw(t += 16, &hand, &socket);
+  CHECK(gik_node_from(want.values + 12) < 1e-5f && tfp_arm_drive_held() && !rig_sets());
+  gik_writes_only_node();
+  tfp_arm_drive_grip_take(&g);
+  CHECK(g.ik_frames && g.ik_full >= 20 && g.ik_alone >= g.ik_frames && g.ik_share == 1 && !g.frames);
+  CHECK(strstr(tfp_arm_drive_grip_ik_line(&g), "the game's own arms (Animated arms off), held by the game's IK, its target (the gun's own IK_left) moved onto the fitted grip"));
+  printf("arm drive: game IK: Animated arms off: the gun's IK_left on the fitted grip's node %.3f m away in %d frames of 16 ms, no gate, the rig not written\n",
+         (double)dist, on + 1);
+  /* a reload the game flags: eased back onto the game's own record, bit for bit; on again once it clears */
+  reload_flag(true);
+  const int back = gik_until_game(&t, &game, dist, 60);
+  CHECK(back >= slide_frames - 1 && back <= slide_frames + 2 && !tfp_arm_drive_held());
+  tfp_arm_drive_grip_take(&g);
+  CHECK(g.ik_why == TFP_GIK_ACTION && g.ik_restores == 1);
+  for (int i = 0; i < 5; i++) grip_draw(t += 16, &hand, &socket);
+  tfp_arm_drive_grip_take(&g);
+  CHECK(!g.ik_frames && strstr(tfp_arm_drive_grip_ik_line(&g), "stays on the gun's own IK_left: the game's action (a reload it flags, or a hold)"));
+  reload_flag(false);
+  CHECK(gik_until_at(&t, want.values + 12, dist, 60) >= 0);
+  /* a hold (a throw, a stratagem): the same */
+  tfp_arm_drive_set_hold(true);
+  CHECK(gik_until_game(&t, &game, dist, 60) >= 0);
+  tfp_arm_drive_set_hold(false);
+  CHECK(gik_until_at(&t, want.values + 12, dist, 60) >= 0);
+  /* a handgun (one hand): eased back */
+  tfp_arm_drive_set_grip(true, true);
+  CHECK(gik_until_game(&t, &game, dist, 60) >= 0);
+  tfp_arm_drive_set_grip(true, false);
+  CHECK(gik_until_at(&t, want.values + 12, dist, 60) >= 0);
+  /* another gun: the first one's node back at once */
+  make_unit(GUN2, 4, object_of(RIG), (8u << 16) | 2);
+  gun_is(GUN2);
+  grip_draw(t += 16, &hand, &socket);
+  CHECK(gik_is(&game) && !tfp_arm_drive_held());
+  gun_is(GUN);
+  CHECK(gik_until_at(&t, want.values + 12, dist, 60) >= 0);
+  /* another camera: back at once */
+  request(4);
+  grip_draw(t += 16, &hand, &socket);
+  CHECK(gik_is(&game) && !tfp_arm_drive_held());
+  request(6);
+  CHECK(gik_until_at(&t, want.values + 12, dist, 60) >= 0);
+  /* the grip option off, or game_ik_off.txt: back at once */
+  tfp_arm_drive_set_grip(false, false);
+  grip_draw(t += 16, &hand, &socket);
+  CHECK(gik_is(&game) && !tfp_arm_drive_held());
+  tfp_arm_drive_set_grip(true, false);
+  CHECK(gik_until_at(&t, want.values + 12, dist, 60) >= 0);
+  /* switched off altogether (the hook comes out): released at once */
+  tfp_arm_drive_set_game_ik_alone(false);
+  CHECK(tfp_arm_drive_release() && gik_is(&game) && !tfp_arm_drive_held());
+  forget_calls();
+  for (int i = 0; i < 10; i++) grip_draw(t += 16, &hand, &socket);
+  CHECK(!call_count && gik_is(&game));
+  /* Animated arms on, the body's hand nowhere near a grip node (0.456 m off, the user's log): the gate never holds it, and
+   * the gun's IK_left still goes onto the fitted grip */
+  static const float away[3] = {.456f, 0, 0};
+  float away_ahead[3];
+  for (unsigned i = 0; i < 3; i++) away_ahead[i] = away[i] + ahead[i];
+  fresh();
+  grip_resources();
+  grip_world(&rig_world[TFP_GRAFT_RIG_SOCKET], away, NULL);
+  gik_gun();
+  const TfpGraftLocal game_far = gik_node();
+  fit_grip(away_ahead);
+  tfp_arm_drive_set(true, true, 1);
+  tfp_arm_drive_set_grip(true, false);
+  tfp_arm_drive_set_game_ik(true);
+  t = 1000;
+  const TfpGraftMatrix want_far = gik_target();
+  const float dist_far = gik_from(&game_far, want_far.values + 12);
+  CHECK(gik_until_at(&t, want_far.values + 12, dist_far, 60) >= 0);
+  tfp_arm_drive_grip_take(&g);
+  CHECK(!g.held && g.state == TFP_ARM_GRIP_FREE && g.gate == TFP_ARM_GATE_FAR && g.ik_frames && g.ik_why == TFP_GIK_NONE);
+  reload_flag(true);
+  CHECK(gik_until_game(&t, &game_far, dist_far, 60) >= 0);
+  reload_flag(false);
+  CHECK(gik_until_at(&t, want_far.values + 12, dist_far, 60) >= 0);
+  printf("arm drive: game IK: Animated arms on, the body's hand 0.456 m off any grip node: the gun's IK_left still on the fitted grip; a reload puts it back\n");
+  /* Animated arms switched off live while the drive's values are in the rig (arms_live_keep.txt): they go back on the
+   * next draw, and the gun's IK_left stays on the grip */
+  tfp_arm_drive_set(true, false, 1);
+  for (int i = 0; i < 5; i++) grip_draw(t += 16, &hand, &socket);
+  CHECK(stats().owned);
+  tfp_arm_drive_set(false, false, 1);
+  tfp_arm_drive_set_game_ik_alone(true);
+  forget_calls();
+  grip_draw(t += 16, &hand, &socket);
+  CHECK(!stats().owned && rig_sets() && gik_node_from(want_far.values + 12) < 1e-5f);
+  forget_calls();
+  for (int i = 0; i < 5; i++) grip_draw(t += 16, &hand, &socket);
+  CHECK(!rig_sets() && gik_node_from(want_far.values + 12) < 1e-5f);
+  CHECK(tfp_arm_drive_release() && !tfp_arm_drive_held());
+}
+/* Two attachments with grip nodes: the one on the gun's underbarrel slot is the hand's, else the nearest to the gun's IK_left. */
+static TfpGraftMatrix gik_choice(bool foregrip_on_slot) {
+  static const float zero[3] = {0, 0, 0};
+  float ahead[3], optic_grip[3];
+  forward_of_socket(.12f, -.04f, ahead);
+  forward_of_socket(.05f, .06f, optic_grip); /* nearer the gun's IK_left than the foregrip's, but not on the underbarrel slot */
+  TfpGraftMatrix hand, socket;
+  fresh();
+  grip_resources();
+  grip_world(&rig_world[TFP_GRAFT_RIG_SOCKET], zero, optic_grip);
+  n32(links_of(OPTIC), (3u << 16) | 2); /* the optic on gun node 3 (not attach_underbarrel) */
+  gik_gun();
+  fit_grip(ahead);
+  if (!foregrip_on_slot) n32(links_of(FOREGRIP), (3u << 16) | 2);
+  tfp_arm_drive_set(false, true, 1);
+  tfp_arm_drive_set_grip(true, false);
+  tfp_arm_drive_set_game_ik(true);
+  tfp_arm_drive_set_game_ik_alone(true);
+  uint64_t t = 1000;
+  for (int i = 0; i < 60; i++) grip_draw(t += 16, &hand, &socket);
+  TfpGraftMatrix root, optic;
+  CHECK(read_fake(&f, worlds_of(GUN), &root, 64) && read_fake(&f, worlds_of(OPTIC) + 64, &optic, 64));
+  return tfp_graft_relative(&optic, &root);
+}
+static void test_game_ik_foregrip_choice(void) {
+  gik_choice(true);
+  const TfpGraftMatrix want = gik_target();
+  CHECK(gik_node_from(want.values + 12) < 1e-5f);
+  CHECK(tfp_arm_drive_release() && !tfp_arm_drive_held());
+  const TfpGraftMatrix near = gik_choice(false);
+  CHECK(gik_node_from(near.values + 12) < 1e-5f);
+  CHECK(tfp_arm_drive_release() && !tfp_arm_drive_held());
+  printf("arm drive: game IK: two attachments with grip nodes: the underbarrel slot's is the target; neither on it, the nearest to the gun's IK_left\n");
+}
 /* The ease and the pose (src/game_ik.h). */
 static void test_game_ik_maths(void) {
   CHECK(tfp_gik_ease(0, true, 0, .25) == 0 && tfp_gik_ease(.5, false, -1, .25) == .5 && tfp_gik_ease(.5, true, .1, 0) == .5);
@@ -3538,6 +3741,8 @@ int main(int argc, char **argv) {
   test_game_ik_guards();
   test_game_ik_fingers();
   test_game_ik_follow();
+  test_game_ik_foregrip_direct();
+  test_game_ik_foregrip_choice();
   if (argc == 3) test_rest_recorded(argv[2]);
   printf("arm drive: %u checks passed\n", checks);
   return 0;

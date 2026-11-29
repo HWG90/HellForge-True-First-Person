@@ -247,6 +247,7 @@ static struct {
   /* round 42b: the gun's own IK_left, moved onto a fitted grip for the game's IK (src/game_ik.h; gik_* below) */
   struct {
     bool on;
+    bool alone;              /* round 63: also while the drive is off (tfp_arm_drive_set_game_ik_alone) */
     bool bound;              /* node and parent known for this gun object and node count */
     uintptr_t bound_object;
     uint32_t bound_nodes, node, parent;
@@ -1232,7 +1233,39 @@ static bool gik_restore(void) {
   d.grip.seen.ik_restores++;
   return true;
 }
-/* One driven frame, after grip_frame has said whether the hand is held and on which node. */
+/* Round 63: the grip node a hand holds on this gun, as the game's IK target: an attachment's (never the gun's own; a
+ * child of the gun or a unit mounted on its matrices from elsewhere), the one hanging on the gun's underbarrel slot
+ * (attach_underbarrel, where the foregrips and vertical grips go) before any other, and among equals the nearest to the
+ * gun's own IK_left where the game keeps it: the hand's own place on the gun, so the shortest slide. Pump fore-ends and
+ * grips on other slots are taken by the same rule when no underbarrel grip is fitted. 1: *object, *node; 0: none; -1: not read. */
+#define GIK_UNDERBARREL UINT32_C(0x7950e36e)
+static int gik_choose(const Units *u, uintptr_t *object, uint32_t *node) {
+  Tree tree = {0};
+  uintptr_t gun_worlds;
+  TfpGraftMatrix own;
+  if (!collect(u->world, u->rig, u->weapon, u->weapon_ref, 0, &tree) || !tree.count || tree.units[0].object != u->weapon) return -1;
+  mounted_elsewhere(u, &tree);
+  if (!ptr(u->weapon + L_UNIT_WORLDS, &gun_worlds) || !grip_node_world(u->weapon, gun_worlds, d.gik.node, &own) || !tfp_graft_rigid(&own)) return -1;
+  bool found = false, best_slot = false;
+  float best_m = FLT_MAX;
+  for (unsigned i = 1; i < tree.count; ++i) {
+    const GripUnit *g = tree.units[i].object != u->weapon ? grip_unit(&tree.units[i]) : NULL;
+    uintptr_t worlds;
+    if (!g || !g->count || !ptr(tree.units[i].object + L_UNIT_WORLDS, &worlds)) continue;
+    const bool slot = tree.units[i].parent == u->weapon && g->on_name == GIK_UNDERBARREL;
+    for (unsigned k = 0; k < g->count; ++k) {
+      TfpGraftMatrix w;
+      if (!grip_node_world(tree.units[i].object, worlds, g->node[k], &w) || !tfp_graft_rigid(&w)) continue;
+      const float m = grip_gap(w.values + 12, own.values + 12);
+      if (found && (best_slot && !slot)) continue;
+      if (found && best_slot == slot && !(m < best_m)) continue;
+      found = true, best_slot = slot, best_m = m, *object = tree.units[i].object, *node = g->node[k];
+    }
+  }
+  return found;
+}
+/* One driven frame, after grip_frame has said whether the hand is held and on which node (round 63: or alone, with the
+ * drive off: gik_alone_frame). */
 static void gik_frame(const Units *u, const Api *a) {
   TfpArmDriveGrip *seen = &d.grip.seen;
   double seconds = 0;
@@ -1247,12 +1280,18 @@ static void gik_frame(const Units *u, const Api *a) {
     if (!gik_restore()) { seen->ik_why = TFP_GIK_FAULT, seen->ik_share = 0; return; }
   }
   uint32_t why = TFP_GIK_NONE;
+  uintptr_t target_object = 0;
+  uint32_t target_node = 0;
+  int chosen;
   if (!d.gik.on || !d.grip.on) why = TFP_GIK_OFF;
   else if (u->gun_away || !u->weapon || d.grip.one_handed) why = TFP_GIK_NOT_HELD;
   else if (!gik_bind(u->weapon, &why)) {}
+  else if ((chosen = gik_choose(u, &target_object, &target_node)) < 0) why = TFP_GIK_UNREAD; /* also brings the units from elsewhere up to date */
   else if (gik_carries(u->weapon, u->weapon_ref, d.gik.node)) why = TFP_GIK_CARRIES;
-  else if (!(d.grip.held && d.grip.latched && d.grip.target_object)) why = TFP_GIK_NOT_HELD;
-  else if (!d.grip.attachment || d.grip.target_object == u->weapon) why = TFP_GIK_GUN_OWN;
+  else if (d.grip.action) why = TFP_GIK_ACTION;
+  else if (d.on && d.grip.held && d.grip.latched && d.grip.attachment && d.grip.target_object && d.grip.target_object != u->weapon)
+    target_object = d.grip.target_object, target_node = d.grip.target_node; /* the node the drive's own reach holds: the two agree */
+  else if (!chosen) why = TFP_GIK_GUN_OWN;
   /* the same gun made again with its IK_left on another node: the record kept is of the first */
   if (d.gik.owned && d.gik.bound && d.gik.bound_object == u->weapon && d.gik.own_node != d.gik.node) {
     d.gik.has_target = false;
@@ -1272,16 +1311,16 @@ static void gik_frame(const Units *u, const Api *a) {
   if (want) {
     /* the attachment's grip node in the frame of the node the gun's IK_left hangs on, both as evaluated now */
     if (ptr(u->weapon + L_UNIT_WORLDS, &gun_worlds) && rd(gun_worlds + 64 * (uintptr_t)d.gik.parent, &parent, sizeof parent) &&
-        tfp_graft_rigid(&parent) && ptr(d.grip.target_object + L_UNIT_WORLDS, &grip_worlds) &&
-        rd(grip_worlds + 64 * (uintptr_t)d.grip.target_node, &grip, sizeof grip) && tfp_graft_rigid(&grip)) {
+        tfp_graft_rigid(&parent) && ptr(target_object + L_UNIT_WORLDS, &grip_worlds) &&
+        rd(grip_worlds + 64 * (uintptr_t)target_node, &grip, sizeof grip) && tfp_graft_rigid(&grip)) {
       const TfpGraftMatrix target = tfp_graft_relative(&grip, &parent);
       if (tfp_graft_rigid(&target)) {
-        if (!d.gik.has_target || d.gik.target_object != d.grip.target_object || d.gik.target_node != d.grip.target_node) {
+        if (!d.gik.has_target || d.gik.target_object != target_object || d.gik.target_node != target_node) {
           /* another grip node while the node is on its way or there: it slides from where it was aimed, never jumps */
           if (d.gik.has_target && d.gik.progress > 0)
             d.gik.from = d.gik.shown, d.gik.cross = 0, d.gik.cross_s = tfp_gik_seconds((double)grip_gap(d.gik.shown.values + 12, target.values + 12));
           else d.gik.cross = 1;
-          d.gik.target_object = d.grip.target_object, d.gik.target_node = d.grip.target_node;
+          d.gik.target_object = target_object, d.gik.target_node = target_node;
         }
         d.gik.target = target, d.gik.has_target = true;
       } else why = TFP_GIK_UNREAD;
@@ -1419,6 +1458,7 @@ void tfp_arm_drive_set(bool on, bool restore_after_draw, float weight) {
 void tfp_arm_drive_set_bend(bool on) { d.bend = on; }
 void tfp_arm_drive_set_grip(bool on, bool one_handed) { d.grip.on = on, d.grip.one_handed = one_handed; }
 void tfp_arm_drive_set_game_ik(bool on) { d.gik.on = on; }
+void tfp_arm_drive_set_game_ik_alone(bool on) { d.gik.alone = on; }
 void tfp_arm_drive_set_grip_thumb(bool straight) { d.grip.thumb_straight = straight; }
 void tfp_arm_drive_grip_take(TfpArmDriveGrip *out) {
   *out = d.grip.seen;
@@ -1513,14 +1553,18 @@ const char *tfp_arm_drive_grip_drawn_line(const TfpArmDriveGrip *g) {
 }
 const char *tfp_arm_drive_grip_ik_line(const TfpArmDriveGrip *g) {
   static char line[400];
-  if (!g->frames) return NULL;
-  if (!g->ik_on) snprintf(line, sizeof line, "the mod's reach alone; the game's IK target is not moved (switched off)");
+  /* round 63: with the drive off (Animated arms off) the frames are those the IK target ran alone */
+  const bool alone = !g->frames;
+  const unsigned frames = alone ? g->ik_alone : g->frames;
+  if (!frames) return NULL;
+  const char *who = alone ? "the game's own arms (Animated arms off)" : "the mod's reach alone";
+  if (!g->ik_on) snprintf(line, sizeof line, "%s; the game's IK target is not moved (switched off)", who);
   else if (g->ik_frames)
-    snprintf(line, sizeof line, "held by the game's IK, its target (the gun's own IK_left) moved onto the fitted grip: %u of %u frames (%u all the way), "
-             "%.3f m from where the game keeps it, now %.2f of the way; %u writes, %u put back", (unsigned)g->ik_frames, (unsigned)g->frames,
-             (unsigned)g->ik_full, (double)g->ik_m, (double)g->ik_share, (unsigned)g->ik_writes, (unsigned)g->ik_restores);
+    snprintf(line, sizeof line, "%sheld by the game's IK, its target (the gun's own IK_left) moved onto the fitted grip: %u of %u frames (%u all the way), "
+             "%.3f m from where the game keeps it, now %.2f of the way; %u writes, %u put back", alone ? "the game's own arms (Animated arms off), " : "",
+             (unsigned)g->ik_frames, frames, (unsigned)g->ik_full, (double)g->ik_m, (double)g->ik_share, (unsigned)g->ik_writes, (unsigned)g->ik_restores);
   else
-    snprintf(line, sizeof line, "the mod's reach alone; the game's IK target stays on the gun's own IK_left: %s; %u writes, %u put back",
+    snprintf(line, sizeof line, "%s; the game's IK target stays on the gun's own IK_left: %s; %u writes, %u put back", who,
              tfp_gik_why_name(g->ik_why), (unsigned)g->ik_writes, (unsigned)g->ik_restores);
   const size_t used = strlen(line);
   if (g->thumb_straight) snprintf(line + used, sizeof line - used, "; a vertical grip, the thumb straight along it: %u frames", (unsigned)g->thumb_straight);
@@ -1578,8 +1622,26 @@ void tfp_arm_drive_rest_take(TfpArmDriveRest *out) {
 }
 static void refused(uint32_t reason) { d.stats.refused++, d.stats.reason = reason; }
 
+/* Round 63: a primary draw with the drive off and the game's IK target alone on (Animated arms off): the same proof of the
+ * local player's rig, gun and camera, the same action flags, then only gik_frame; nothing of the rig is written (what
+ * the drive had written before it was switched off goes back first). false: not proven (everything goes back). */
+static bool gik_alone_frame(uint64_t world) {
+  static TfpSnapshot s;
+  Units u;
+  Api a;
+  if (!d.gik.on || !d.grip.on || !tfp_snapshot(mem(), TFP_SNAPSHOT_FULL, &s, NULL, 0) || s.camera_kind != 6) return false;
+  d.grip.action = d.hold || s.reloading;
+  if (prove((uintptr_t)world, &s, lenient(), &u) != TFP_ARM_NONE || !api(&a)) return false;
+  if (d.owned) {
+    d.bound = false;
+    if (!restore()) return false;
+  }
+  d.grip.seen.ik_alone++;
+  gik_frame(&u, &a);
+  return true;
+}
 bool tfp_arm_drive_render(uint64_t world, bool game_thread) {
-  if (!d.has_host || (!d.on && !d.owned && !d.gik.owned)) return false;
+  if (!d.has_host || (!d.on && !d.gik.alone && !d.owned && !d.gik.owned)) return false;
   if (!game_thread) {
     if (d.on) refused(TFP_ARM_THREAD);
     return false;
@@ -1626,7 +1688,7 @@ bool tfp_arm_drive_render(uint64_t world, bool game_thread) {
     if (native_view) refused(reason);
     else d.stats.idle++;
     d.stats.draw.sock_m = 0; /* not driven: no socket was written, so the Trace row's sock= reads 0 with arms=0 */
-  }
+  } else if (d.gik.alone && gik_alone_frame(world)) return false;
   /* Not driven: nothing of the binding is kept, and what is written goes back to the game's values. */
   d.bound = false;
   restore();

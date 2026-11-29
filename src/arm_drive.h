@@ -238,13 +238,22 @@ const char *tfp_arm_drive_held(void);
 void tfp_arm_drive_set_grip(bool on, bool one_handed);
 /* Round 42b (src/game_ik.h, docs/design/specs/2026-11-25-game-ik.md): the game solves the drawn left arm onto the gun's own
  * IK_left node by its own IK (the first-person rig's state machine, chain 0C92A44D), whatever the drive writes into nodes
- * 10, 12, 13. on: while the hand is held on an attachment's grip node, the gun's own IK_left node (a leaf locator) is given
+ * 10, 12, 13. on: while the hand is held on an attachment's grip node (round 63: whenever the gun is in both hands with a
+ * fitted grip node and no action runs; tfp_arm_drive_set_game_ik_alone), the gun's own IK_left node (a leaf locator) is given
  * that node's pose in the gun's frame, easing there and back in the time the distance asks (tfp_gik_seconds), so the game's IK puts the hand on the
  * fitted grip; the game's own record goes back exactly when the gun changes or goes, the drive stops or is not driven, or
  * this is switched off, and eased when the hand lets go or the attachment goes. Only the local player's first-person gun
  * (the one the drive proved on the rig's socket). The drive's own reach of nodes 10, 12, 13 runs as before: it aims at the
  * same pose, so the two agree. Off at the start and until this is called with true. */
 void tfp_arm_drive_set_game_ik(bool on);
+/* Round 63 (docs/design/specs/2026-11-29-foregrip-direct.md): the game's IK target also while the drive itself is off
+ * (Animated arms off: the first-person arms are the game's own, posed by that same IK chain). on: each primary draw on the
+ * game thread proves the local player's rig, gun and camera as the drive does and runs the IK target alone, writing nothing
+ * of the rig. The binder keeps the render hook in while this is on. The target itself, in both modes since round 63: the
+ * fitted attachment's grip node (the one on the gun's underbarrel slot, else the nearest to the gun's own IK_left) whenever
+ * the gun is in both hands and no reload the game flags and no hold is running, without the body's-hand gate (the drive's
+ * own reach still waits for it); the game's own record back as before. Off at the start. */
+void tfp_arm_drive_set_game_ik_alone(bool on);
 /* Round 42b (src/grip_fingers.h): how the thumb closes on a VERTICAL grip (an attachment's grip node whose Y runs down the
  * gun). straight: laid up along the handle, joints 2 and 3 the body's own; else wrapped round it as on every other grip.
  * Off (wrapped) at the start. With the game's IK target on, the fingers close by that target's share of its way, since
@@ -338,6 +347,7 @@ typedef struct TfpArmDriveGrip {
   float ik_m;                     /* the grip's node from where the game keeps the gun's IK_left, last frame it was read */
   uint32_t ik_frames, ik_full;    /* frames the node was moved; of those, all the way onto the grip */
   uint32_t ik_writes, ik_restores;/* writes of the node; times the game's own record went back */
+  uint32_t ik_alone;              /* round 63: frames the game's IK target ran with the drive off (Animated arms off) */
   bool vertical;                  /* the grip held is a vertical one (its node's Y runs down the gun), last frame */
   uint32_t thumb_straight;        /* frames the hand was closed with the straight thumb (tfp_arm_drive_set_grip_thumb) */
 } TfpArmDriveGrip;
