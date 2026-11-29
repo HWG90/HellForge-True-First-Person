@@ -1797,4 +1797,94 @@ eye of its time and is in What is left.
 6. The judge reads a stop only while the head stays still, so a landing that bounces is read only up to the bounce;
    read through bounces it finds 72-C 23:41:34.689 (0.148 m below the head for 9 frames, after a root snap): to look at
    before the judge is widened.
-7. Only the game can show: round 61's dive + swap float (B) as before.
+7. Only the game can show: round 61's dive + swap float (B) as before. (Round 65 below: tried, not shipped.)
+
+## Round 65: the dive + swap's float (tried; not shipped)
+
+Branch `round65-dive-swap` from main b2d07ef. **Nothing the player sees changed**: one way was built in replay, it
+meets two of the three parts of round 61's "What a fix has to satisfy" and not the third, so the camera is main's.
+
+### Where the float of the head-camera stretch comes from
+
+Round 61 B has the course of frames. Read again against the `Held:` lines, the float has two halves, and they have
+different causes:
+
+1. **The head-camera stretch (the first 330 ms).** The swap holds the eye at the rig eye (`hold=` the leave's delta
+   D, -0.06 -0.59 +0.23 m in the root's axes in 69-A), and from the second frame glides it to the *incoming weapon's
+   remembered eye* (`eye_memory`, -0.07 -0.15 +0.05 m: learned standing). The way is 0.45 to 0.6 m, over
+   `TFP_EYE_GLIDE_FAR_M`, so it is retail's 70 ms glide: 0.17, 0.10 and 0.07 m in its first three frames (69-A
+   23:06:31.950 to .015). The continuity takes those as jumps (`taken=jump`, 0.20 to 0.37 m carried) and lets them
+   out over 350 ms, so the eye shown lags the eye wanted by 0.2 to 0.5 m for the whole stretch (the eye shown, eye +
+   `veil=`, against the wanted eye: 0 at the leave, 0.26 to 0.52 m at 200 to 330 ms in all five windows; the floor
+   holds the eye in front of the head along the view, but the glide's 0.18 m down is not along the view). And the
+   standing eye is not where the native view comes back in a dive.
+2. **The way back into the native view.** The rig eye comes back 0.33 to 0.41 m behind the head node and 0.24 to 0.33 m
+   above it; the eye of a head-camera frame is at least `TFP_CAMERA_CLEAR_M` (0.10 m) in front (the floor) or should
+   be. So the change of camera there is 0.42 to 0.56 m whatever the head-camera stretch does, unless the head-camera
+   eye goes behind the head or the native eye is moved (round 61's first two ways). The continuity lets it out over
+   330 to 400 ms, and the rig's own jumps in its first frames (`taken=jump`, 0.17 to 0.32 m steps of the wanted eye,
+   71-A 23:36:10.836 to .903) and the root's (`taken=root`) are taken up inside that let-out.
+
+So the most a change of the swap's hold can do is the first half. Round 49's "eye memory kept per posture" comes to
+this: in a dive the posture's own eye is D itself. Held at D through the stretch, the rig eye comes back within
+0.12 m of where it was held (69-A, where nothing pushes it: the native change of camera 0.203 m on main, 0.120 m held
+at D), so a remembered dive eye would be no better than the leave's own.
+
+### The way tried: THE DIVE HOLD
+
+In a swap that leaves the native view in a dive (`dive=1`): the hold is kept at D (no glide to the incoming weapon's
+eye) until the native view comes back; the push and the floor (round 44) keep it `TFP_CAMERA_CLEAR_M` in front of the
+head along the level view; and the push is not refused for a run that begins more than `TFP_CAMERA_CLEAR_FAR_M` behind
+the head (69-A 23:06:31.883, 74-C 03:19:37.822, 73-A 03:02:58.811, 69-A 23:10:57.029: 0.408 to 0.52 m, where main's
+eye stays behind the head node through the stretch: 69-A 0.05 to 0.19 m after the veil's own frames, the veil moving it
+clear and letting it out back behind). The leave's frame takes the whole move, as every soak leave of 0.43 to 0.49 m already does.
+
+Prototype (scratch, not in the tree): the logged wanted eye of each held head-camera row of a dive leave rewritten
+(wanted less the logged `hold=` plus D, in the row's root axes; the push made again from `head_shown=` and the shown
+eye as `max(0, 0.10 - ahead)`, caught), replayed through this tree's filter with `--event`, and the eye shown modelled
+after it (the floor; the veil and its let-out where no push ran). What it cannot see: the damping is the logged one
+(0 in these rows), the push is taken as caught, THE ENTRY (round 55, the native frame handed the eye shown) is not
+replayed (as on main), and the veil's field-of-view limit is not modelled.
+
+### The figures
+
+The five windows (replayed eye, as round 61 measured; in brackets the eye shown, modelled):
+
+| Window | float main | float THE DIVE HOLD | filter's steps of 0.06 m or more in 700 ms, main -> tried | least ahead of the head, main -> tried |
+|---|---|---|---|---|
+| 69-A 23:06:31.883 | 0.202 | 0.101 | none -> 0.099 (300 ms: the root's own 0.089 change while the push's let-out runs) | -0.43 -> +0.10 |
+| 71-A #18 23:26:21.918 | 0.259 | 0.012 | none -> none (0.121 -> 0.136 at the native change, reduced: the wanted 0.51 m) | +0.10 -> +0.10 |
+| 71-A #176 23:35:23.329 | 0.226 | 0.219 | 0.068, 0.065 -> 0.062, 0.064 | +0.10 -> +0.10 |
+| 71-A #191 23:36:10.435 | 0.264 | 0.238 | 0.074 -> 0.071 (567 ms, `taken=root`) | +0.10 -> +0.10 |
+| 72-C 23:41:42.569 | 0.285 (0.285) | 0.110 (0.094) | none -> none (0.070 -> 0.087 reduced, the wanted 0.124) | +0.10 -> +0.10 |
+
+(The leave frame itself, the native eye to the last digit with the body still hidden, is left out of "ahead": main's
+-0.43 in 69-A is the stretch after it.) The native change of camera: main 0.20 to 0.52 m, tried 0.42 to 0.56 m.
+
+All 16 dive leaves of the 55 soak logs (with 73-A and 74-C): the float under 0.26 m in 14 (main 8), over it in 72-C
+23:53:05.035 (0.330 -> 0.306) and 74-C 03:19:37.822 (0.301 -> 0.281); worse but under 0.26 in 69-A 23:10:57.029 (0.246
+-> 0.251), 72-C 23:44:41.148 (0.010 -> 0.141) and 74-C 03:18:31.085 (0.207 -> 0.250); never behind the head (main: four
+leaves, 0.43 to 0.52 m); the filter's steps of 0.06 m or more in the 700 ms 12 -> 11. Over all 250,110 frames: steps of
+0.06 m or more 3,398 -> 3,393 (6 frames worse: 69-A 23:06:32.183 0.066 -> 0.099, 71-A 23:26:22.285 0.121 -> 0.136, 72-C
+23:41:42.701 0.070 -> 0.087 and .802 0.020 -> 0.063, 73-A 02:48:43.883 0.046 -> 0.064, 03:02:59.078 0.061 -> 0.097, each
+with the wanted eye's own change as large: 0.07 to 0.51 m; 13 better), frames floating over 0.26 m 326 -> 300 (one
+episode worse: 74-C 03:19:38.157 to .390, up to 0.281 m, where main's own float of 0.301 m is 30 ms earlier), cuts 40
+-> 40, past_head faults 4 -> 4 (the same four). 344 frames moved.
+
+### Why not shipped
+
+The float is under 0.26 m in all five windows and the eye is never behind the head, but the third part is not met:
+steps of 0.06 m or more that are the filter's remain in three of the five (71-A #176 0.062 and 0.064, #191 0.071, and
+69-A's 0.099), and those of #176 and #191 are main's own, unchanged within 0.006 m: the continuity taking up the rig's jumps and
+the root's re-seat inside the let-out of the native change of camera, which no hold in the head camera reaches. The
+check of all logs is also not clean (six frames over 0.06 m worse, one float worse), and made-up input at 20 to 144
+frames a second was not run for it, there being nothing to ship. So the camera is main's.
+
+### What a fix has to do now
+
+1. The head-camera half is solved in replay by THE DIVE HOLD (above); it can be built when the other half is.
+2. The native half: the change of camera back is 0.42 to 0.56 m by construction (the floor in front of the head, the
+   rig eye 0.33 to 0.41 m behind it) and its let-out must take the rig's own jumps (0.17 to 0.32 m a frame in its first
+   four frames) and the root's re-seats without a step change of 0.06 m: a rule in `src/camera_continuity.h` for jumps
+   taken inside a running let-out (they begin the curve again from its value and speed), to be tried on its own.
+3. Only the game can show whether the dive's held eye at rig height, 0.10 m in front of the head, reads well.
