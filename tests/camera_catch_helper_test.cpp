@@ -593,6 +593,40 @@ int main(int argc, char **argv) {
       });
       CHECK(t.ran && t.taken && t.plain < 1e-3f && t.event < 1e-3f);
     }
+    // ---- Round 61: a body root snapped alone under a dive (Bodycam soak 72-C, 23:41:33.554; tests/reference/soak-72-root-snap.h).
+    // The smooth eye on, Bodycam at 300 ms (0.10 m), 30 frames a second. The body gathers way down a slope to 0.22 m
+    // a frame forwards and 0.13 m down (7.7 m/s), the head with the root; then the root drops 0.86 m in one frame by
+    // itself and goes on from there, the head going on as it went. THE CUT took that for a pose cut (the head 0.86 m
+    // against the root from rest against it, 0.26 m in the world) and kept the eye against the root: 0.86 m with it in
+    // one frame; and the damping, low-passing the head against the root, went with it by its 0.10 m limit. Now the eye
+    // goes on with the head, and the replay is the helper's. ----
+    {
+      const double dt = 1000.0 / 30; static Run snapped; int at = 0;
+      auto script = [&](Game &g, auto keep) {
+        g.pose(1, 2, 0, .2f, 1.45f); // the replay learns Bodycam's time constant from the log: a dip of 5 cm first
+        for (int i = 0; i < 40; ++i) { g.hip(); g.frame(dt); keep(); }
+        g.pose(1, 2, 0, .2f);
+        for (int i = 0; i < 40; ++i) { g.hip(); g.frame(dt); keep(); }
+        float y = 2, z = 0, drop = 0;
+        for (int i = 1; i <= 60; ++i) {
+          const float share = std::fmin(1.0f, static_cast<float>(i) / 30);
+          y += .22f * share; z -= .13f * share;
+          if (i == 40) { drop = .86f; at = snapped.n + 1; }
+          g.pose(1, y, z - drop, .2f, 1.5f + drop); g.hip(); g.frame(dt); keep();
+        }
+      };
+      const Tied t = tie("a root snapped alone under a dive", smooth_300, script);
+      play(snapped, smooth_300, true, script);
+      float most = 0, step = 0;
+      for (int i = at - 1; i <= at + 6; ++i) most = std::fmax(most, world_change(snapped, i));
+      { float d[3]; for (int k = 0; k < 3; ++k) d[k] = snapped.eye[at - 1][k] - snapped.eye[at - 2][k]; step = length3(d); }
+      bool cut = false; for (int i = 0; i < snapped.n; ++i) cut = cut || (snapped.row_known[i] && (snapped.row[i].what & TFP_CAMERA_TRACE_CUT));
+      std::printf("  a root snapped 0.86 m alone under a dive: the drawn eye's step %.4f m in the frame (the head's 0.255), its step change at most %.4f m; %s\n",
+                  static_cast<double>(step), static_cast<double>(most), cut ? "taken as a cut" : "no cut");
+      CHECK(!cut);
+      CHECK(most < .02f);
+      CHECK(t.ran && t.plain < 1e-3f && t.event < 1e-3f);
+    }
   }
 
   std::printf("camera catch helper: %d checks, %d failed\n", checks, failed);

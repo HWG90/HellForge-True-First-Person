@@ -309,6 +309,7 @@ typedef struct TfpContinuity {
   bool head_known, head_cut;             /* THE CUT: last frame's head is known; last frame was a cut */
   float head[3], head_speed;             /* last frame: the head in the root's frame, and its speed the frame before a cut (m/s; unknown: huge) */
   bool head_placed; float head_world[3]; /* last frame: the same head in the world, where the world was given */
+  bool head_coursed; float head_course[3]; /* round 61: the head's speed in the world over the last frame (m/s; a cut's frame keeps the one before it) */
   bool rest_end;                         /* the curve is a cut's: it ends with no acceleration either (tfp_continuity_curve) */
   bool aim_entry;                        /* THE AIM ENTRY: the curve is an entry's into full aim; the 80 ms of full aim do not shorten it */
   bool quiet;                            /* ... last frame was in full aim */
@@ -457,11 +458,24 @@ static inline bool tfp_continuity_head_world(const float *head, const float *wan
   return tfp_finite3(out);
 }
 /* THE CUT: the head kept for the next frame. `speed`: its speed against the root that a cut is asked against (m/s). */
-static inline void tfp_continuity_head(TfpContinuity *c, const float *head, const float *wanted, const float *world, const float *basis, float speed, bool cut) {
+/* `dt`: seconds since the frame before (0: none, a start); round 61: the head's speed in the world is kept from the two,
+ * except in a cut's frame, whose move is no course: it keeps the course from before it (the frame after one cut can be
+ * a cut too, asked against the course from before it, as the speed against the root is), or, with none known, leaves
+ * the course unknown. */
+static inline void tfp_continuity_head(TfpContinuity *c, const float *head, const float *wanted, const float *world, const float *basis, float speed, bool cut,
+                                       float dt) {
+  const bool was = c->head_placed; float before[3]; memcpy(before, c->head_world, sizeof before);
   c->head_known = head && tfp_finite3(head); c->head_cut = cut;
   c->head_speed = c->head_known ? speed : 1e9f;
   for (unsigned i = 0; i < 3; ++i) c->head[i] = c->head_known ? head[i] : 0;
   c->head_placed = c->head_known && tfp_continuity_head_world(head, wanted, world, basis, c->head_world);
+  if (cut) {
+    if (!c->head_placed || !c->head_coursed) { c->head_coursed = false; memset(c->head_course, 0, sizeof c->head_course); }
+    return;
+  }
+  c->head_coursed = c->head_placed && was && dt > 0;
+  for (unsigned i = 0; i < 3; ++i) c->head_course[i] = c->head_coursed ? (c->head_world[i]-before[i])/dt : 0;
+  if (!tfp_finite3(c->head_course)) { c->head_coursed = false; memset(c->head_course, 0, sizeof c->head_course); }
 }
 /* One presented frame. `wanted`: the eye the helper would present, in the body's frame. `world`, `basis`: the same
  * eye in the world and the body root's axis rows (wanted = basis times (world - root)), or both NULL where the
@@ -481,11 +495,21 @@ static inline bool tfp_continuity_cut_at(const TfpContinuity *c, const float *wa
     *head_speed = far/dt;
     /* The head jumped in the world too, as far: a root moving by itself (the game re-seating it, the head and the eye
      * still) moves the head against the root alone, and that is the re-seat's to read, not a cut (round 19 review: the
-     * root alone 0.5 m was a cut, the eye 0.500 m off). The ten cuts seen move the head 0.33 to 0.58 m in the world. */
-    float there[3], went[3]; bool jumped = false;
+     * root alone 0.5 m was a cut, the eye 0.500 m off). The ten cuts seen move the head 0.33 to 0.58 m in the world.
+     * Round 61: as far off the head's own course in the world (its speed there over the frame before, where known).
+     * Counted from rest, a head that went on as it went in a dive (6.5 m/s, 0.22 m a frame) while the root snapped 1.0 m
+     * down under it was a cut, and the eye was kept against the root: 1.037 m in one frame for the head's 0.29 m
+     * (Bodycam soak 72-C, 23:41:33.554; tests/reference/soak-72-root-snap.h). But off its course alone is the mirror
+     * error: a head that stops in the world while the root runs on is off its course by its whole step, 0.50 to 0.87 m
+     * carried as a cut at 33 to 50 ms a frame (round 61 review; from rest, as before, the same of a root that stops
+     * under a head that runs on). So the head is still in the world where EITHER of the two is under the bound, and a
+     * cut moves it over the bound both from rest and off its course. Out of an emote the head stood in the world, so
+     * every cut seen is as far off its course as from rest. */
+    float there[3]; bool jumped = false;
     if (c->head_placed && tfp_continuity_head_world(head, wanted, world, basis, there)) {
-      for (unsigned i = 0; i < 3; ++i) went[i] = there[i]-c->head_world[i];
-      jumped = tfp_continuity_length(went) >= bound;
+      float went[3], off[3];
+      for (unsigned i = 0; i < 3; ++i) { went[i] = there[i]-c->head_world[i]; off[i] = went[i]-(c->head_coursed ? c->head_course[i]*dt : 0); }
+      jumped = tfp_continuity_length(went) >= bound && tfp_continuity_length(off) >= bound;
     }
     cut = !detect && !quiet && c->head_speed < TFP_CONTINUITY_CUT_REST && far >= bound && jumped;
   }
@@ -520,7 +544,7 @@ static inline float tfp_continuity_step_cut(TfpContinuity *c, const float *wante
     c->known = true; c->tick = tick; c->source = source;
     for (unsigned i = 0; i < 3; ++i) c->wanted[i] = c->shown[i] = wanted[i];
     tfp_continuity_place(c, wanted, world, basis);
-    tfp_continuity_head(c, head, wanted, world, basis, 1e9f, false); /* its speed not known: no cut in the next frame */
+    tfp_continuity_head(c, head, wanted, world, basis, 1e9f, false, 0); /* its speed not known: no cut in the next frame */
     return 0;
   }
   float value[3], speed[3];
@@ -641,7 +665,7 @@ static inline float tfp_continuity_step_cut(TfpContinuity *c, const float *wante
     c->known = true; c->tick = tick; c->source = source;
     for (unsigned i = 0; i < 3; ++i) c->wanted[i] = c->shown[i] = wanted[i];
     tfp_continuity_place(c, wanted, world, basis);
-    tfp_continuity_head(c, head, wanted, world, basis, 1e9f, false);
+    tfp_continuity_head(c, head, wanted, world, basis, 1e9f, false, 0);
     return 0;
   }
   /* THE TRIAL: the frame before went on after a stop and its speed was believed. A frame that does not go on within
@@ -834,7 +858,7 @@ static inline float tfp_continuity_step_cut(TfpContinuity *c, const float *wante
   for (unsigned i = 0; i < 3; ++i) { out[i] = wanted[i]+value[i]; c->ago[i] = c->wanted[i]; c->wanted[i] = wanted[i]; c->shown[i] = out[i]; }
   c->ago_known = !edge; /* across a change of camera the eye before is another camera's */
   c->tick = tick; c->source = source; c->quiet = quiet;
-  tfp_continuity_head(c, head, wanted, world, basis, head_kept, cut);
+  tfp_continuity_head(c, head, wanted, world, basis, head_kept, cut, dt);
   return carried;
 }
 /* Without THE CUT: every caller but the helper's head-camera frames. */

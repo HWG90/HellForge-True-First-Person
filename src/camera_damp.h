@@ -103,6 +103,65 @@ static inline float tfp_eye_damp_follow(TfpEyeDamp *d, const float *wanted, doub
   for (unsigned i = 0; i < 3; ++i) out[i] = d->eye[i];
   return lag;
 }
+/* Round 61, THE ROOT ALONE in the damping. What is low-passed is the head against the body root, so a root that the game
+ * moves by itself under a head that goes on is, to the damping, the head jumping against it by as much: the lag goes to
+ * its limit in that frame and the eye shown goes with the root by that much. Seen in the Bodycam soak of 2026-11-28
+ * (72-C, 23:41:33.554; tests/reference/soak-72-root-snap.h): in a dive down a slope the root dropped 1.0 m in one
+ * frame and stayed there, the head went on as it went, and the damping's lag went from nothing to its 0.10 m, down: the
+ * eye's step changed by 0.19 m where the head's changed by 0.07.
+ * So the root's course is kept (its speed in the world over its last frame, and the head's), and a frame in which the
+ * root is off its course by TFP_EYE_DAMP_ROOT_ALONE_M or more while the head is off its own by less than half as much
+ * is the root alone (and more than two of the course's own steps: see tfp_root_alone_step): `shift` takes how far the
+ * root is off its course (in the world), the caller moves the damping's point by as much (tfp_eye_damp_reseat, in the
+ * axes it damps in), and the root's course is measured again over the next frame. A body moved whole (the head with
+ * the root: 72-C 23:41:34.555, both 0.76 m up) is no root alone and is damped as it always was, as is everything else, to the bit. It starts again after
+ * a pause longer than `max_gap_ms`, a clock that went back or an input that is not a number. */
+#define TFP_EYE_DAMP_ROOT_ALONE 1        /* tools/harness/replay_filter.c asks: an older header has none of this */
+#define TFP_EYE_DAMP_ROOT_ALONE_M .15f   /* the root off its course by this much in a frame, the head by under half as much: the root alone */
+#define TFP_EYE_DAMP_ROOT_ALONE_COURSES 2.0f /* ... and by more than this many of its course's own steps (a stop, a turn: at most two) */
+typedef struct TfpRootAlone { float root[3], head[3], root_speed[3], head_speed[3]; double tick; bool known, coursed; } TfpRootAlone;
+static inline void tfp_root_alone_reset(TfpRootAlone *r) { memset(r, 0, sizeof *r); }
+/* One frame: `root` and `head` in the world. True: the root moved alone; `shift` takes how far (the world's axes).
+ * Round 61 review: a root that stops dead under a head that eases to a stop is off its course by its whole step and
+ * the head by less than half of that (6.5 m/s at 30 fps: 0.22 m and 0.05 m); taken for the root alone, with the old
+ * course kept, every later frame of the root standing was off that course and taken too, and the eye was held 0.10 m
+ * (Bodycam) or 0.25 m (Stable) off the head for seconds. A root that does not go faster than its course (it stops,
+ * turns or goes back) is off it by at most twice the course's step; a snap is a move well beyond that: 72-C's root
+ * was off its course by 0.865 m in a frame in which the course went 0.219 m (3.9 steps). So the root alone needs both
+ * TFP_EYE_DAMP_ROOT_ALONE_M and more than TFP_EYE_DAMP_ROOT_ALONE_COURSES steps of its course; and after one, the
+ * root's course is measured again before anything is asked (a frame later). */
+static inline bool tfp_root_alone_step(TfpRootAlone *r, const float *root, const float *head, double tick, uint32_t max_gap_ms, float *shift) {
+  shift[0] = shift[1] = shift[2] = 0;
+  if (!tfp_finite3(root) || !tfp_finite3(head) || !isfinite(tick)) { tfp_root_alone_reset(r); return false; }
+  const bool again = !r->known || tick < r->tick || tick-r->tick > max_gap_ms;
+  const float dt = again ? 0 : (float)(tick-r->tick)/1000;
+  if (again || !(dt > 0)) {
+    if (again) { r->coursed = false; memcpy(r->root, root, sizeof r->root); memcpy(r->head, head, sizeof r->head); r->tick = tick; r->known = true; }
+    return false;
+  }
+  bool alone = false;
+  if (r->coursed) {
+    float root_off[3], head_off[3];
+    for (unsigned i = 0; i < 3; ++i) { root_off[i] = root[i]-r->root[i]-r->root_speed[i]*dt; head_off[i] = head[i]-r->head[i]-r->head_speed[i]*dt; }
+    const float root_far = sqrtf(root_off[0]*root_off[0]+root_off[1]*root_off[1]+root_off[2]*root_off[2]);
+    const float head_far = sqrtf(head_off[0]*head_off[0]+head_off[1]*head_off[1]+head_off[2]*head_off[2]);
+    const float course = sqrtf(r->root_speed[0]*r->root_speed[0]+r->root_speed[1]*r->root_speed[1]+r->root_speed[2]*r->root_speed[2])*dt;
+    alone = root_far >= TFP_EYE_DAMP_ROOT_ALONE_M && root_far > TFP_EYE_DAMP_ROOT_ALONE_COURSES*course && head_far < root_far/2;
+    if (alone) memcpy(shift, root_off, sizeof root_off);
+  }
+  for (unsigned i = 0; i < 3; ++i) { r->root_speed[i] = (root[i]-r->root[i])/dt; r->head_speed[i] = (head[i]-r->head[i])/dt; }
+  /* After the root alone its course is not known (this frame's move is the snap): it is measured again over the next
+   * frame, and nothing is asked in that one. */
+  r->coursed = !alone && tfp_finite3(r->root_speed) && tfp_finite3(r->head_speed);
+  memcpy(r->root, root, sizeof r->root); memcpy(r->head, head, sizeof r->head); r->tick = tick;
+  return alone;
+}
+/* The damping's point moved with a root that moved alone by `shift` (in the axes the damping works in): the lag is what
+ * it was, and the head's place against the root, which jumped by as much the other way, is followed from there. */
+static inline void tfp_eye_damp_reseat(TfpEyeDamp *d, const float *shift) {
+  if (!d->known || d->releasing || !tfp_finite3(shift)) return;
+  for (unsigned i = 0; i < 3; ++i) d->eye[i] -= shift[i];
+}
 /* The same with the camera damping option's own limit, TFP_EYE_DAMP_LAG_M. */
 static inline float tfp_eye_damp_step(TfpEyeDamp *d, const float *wanted, double tick, uint32_t max_gap_ms, float damp_ms, float *out) {
   return tfp_eye_damp_follow(d, wanted, tick, max_gap_ms, damp_ms, TFP_EYE_DAMP_LAG_M, out);

@@ -1,6 +1,7 @@
 /* Continuity of the presented eye (src/camera_continuity.h): what is taken up, what is left alone, how the
  * correction ends. The figures in the comments are the game's, from the feel.22 session of 2026-11-22. */
 #include "camera_continuity.h"
+#include "camera_damp.h"
 #include <stdio.h>
 #include "reference/soak-6-steps.h"
 #include "reference/soak-8-steps.h"
@@ -12,6 +13,7 @@
 #include "reference/soak-slowing-steps.h"
 #include "reference/soak-21-alternation.h"
 #include "reference/soak-30-cut.h"
+#include "reference/soak-72-root-snap.h"
 #include "reference/soak-aim-entry.h"
 static int checks, failed;
 #define CHECK(c) do { ++checks; if (!(c)) { ++failed; printf("FAILED line %d: %s\n", __LINE__, #c); } } while (0)
@@ -652,6 +654,52 @@ static CutScene cut_scene(const HeadFrame *rows, int count, int cut, bool always
     if (i == cut) { s.cut = e; s.logged = l; }
     if (i == cut+1) s.next = e-own;
     if (i >= cut+2 && e-w > s.arc) s.arc = e-w;
+  }
+  s.cuts = (unsigned)CUTS(&c);
+  return s;
+}
+/* Round 61: logged head-camera rows through the filter as cut_scene runs them, measured in the world (the root's snap is
+ * no part of what the eye may do): in the frame `snap`, the presented eye's step and the wanted eye's; over every
+ * frame, the most the presented eye's change of step (as a vector) is beyond the wanted eye's own; the most carried. */
+typedef struct SnapScene { float shown, wanted, beyond, carried; unsigned cuts; } SnapScene;
+static SnapScene snap_scene(const HeadFrame *rows, int count, int snap) {
+  TfpContinuity c; memset(&c, 0, sizeof c);
+  SnapScene s = {0, 0, 0, 0, 0}; float shown[3][3] = {{0}}, wanted[3][3] = {{0}};
+  for (int i = 0; i < count; ++i) {
+    const HeadFrame *f = &rows[i]; float relative[3] = {0}, head[3] = {0}, out[3];
+    for (int a = 0; a < 3; ++a) for (int k = 0; k < 3; ++k) relative[a] += (f->wanted[k]-f->root[k])*f->axes[a*3+k];
+    head_node(f, head);
+    const bool given = f->kind == 4 && f->source == HEAD && !f->off_foot;
+    const float carried = CUT_STEP(&c, relative, f->wanted, f->axes, given ? head : NULL, (uint32_t)f->source, f->looked != 0, 1000.0+(double)f->ms, out);
+    if (carried > s.carried) s.carried = carried;
+    for (int n = 0; n < 2; ++n) for (int k = 0; k < 3; ++k) { shown[n][k] = shown[n+1][k]; wanted[n][k] = wanted[n+1][k]; }
+    for (int k = 0; k < 3; ++k) { shown[2][k] = f->root[k]; for (int a = 0; a < 3; ++a) shown[2][k] += out[a]*f->axes[a*3+k]; wanted[2][k] = f->wanted[k]; }
+    if (i == snap) {
+      float e = 0, w = 0;
+      for (int k = 0; k < 3; ++k) { e += (shown[2][k]-shown[1][k])*(shown[2][k]-shown[1][k]); w += (wanted[2][k]-wanted[1][k])*(wanted[2][k]-wanted[1][k]); }
+      s.shown = sqrtf(e); s.wanted = sqrtf(w);
+    }
+    if (i < 2) continue;
+    float e = 0, w = 0;
+    for (int k = 0; k < 3; ++k) { const float de = shown[2][k]-2*shown[1][k]+shown[0][k], dw = wanted[2][k]-2*wanted[1][k]+wanted[0][k]; e += de*de; w += dw*dw; }
+    if (sqrtf(e)-sqrtf(w) > s.beyond) s.beyond = sqrtf(e)-sqrtf(w);
+  }
+  s.cuts = (unsigned)CUTS(&c);
+  return s;
+}
+/* Round 61 review: the head camera, root and head running together at `v` m/s along y, `dt_ms` a frame; from frame 20
+ * the head stands in the world while the root runs on (`root_stops` false), or the mirror, the root stands while the
+ * head runs on. Neither is a cut: the head is still in the world against its course, or against rest. */
+typedef struct ApartScene { unsigned cuts; float carried; } ApartScene;
+static ApartScene apart_scene(float dt_ms, float v, bool root_stops) {
+  TfpContinuity c; memset(&c, 0, sizeof c); ApartScene s = {0, 0};
+  const float basis[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1}; float ry = 0, hy = 0; double t = 1000;
+  for (int i = 0; i < 40; ++i) {
+    t += dt_ms;
+    if (i > 0) { if (i < 20) { ry += v*dt_ms/1000; hy += v*dt_ms/1000; } else if (root_stops) hy += v*dt_ms/1000; else ry += v*dt_ms/1000; }
+    const float world[3] = {0, hy+.18f, 1.6f}, rel[3] = {0, hy+.18f-ry, 1.6f}, head[3] = {0, hy-ry, 1.5f}; float out[3];
+    const float carried = CUT_STEP(&c, rel, world, basis, head, HEAD, false, t, out);
+    if (carried > s.carried) s.carried = carried;
   }
   s.cuts = (unsigned)CUTS(&c);
   return s;
@@ -1948,6 +1996,52 @@ int main(void) {
     CHECK(thrown_given.cuts == 0 && thrown_given.apart < 1e-4f);
     CHECK(held.cuts == 0 && held.apart < 1e-4f);
   }
+  /* Round 61: the body root snapped 1.0 m down under a head in a dive (Bodycam soak 72, 23:41:33.554): the head went on
+   * at its own 6.5 m/s and was 0.69 m further from the root, from a head at rest against the root, and moved 0.29 m in
+   * the world: a cut by the rule as it stood (the world's 0.25 m counted from rest, where this head was going 0.22 m a
+   * frame). Kept against the root the eye went 1.037 m with it. Now the head's move in the world is counted from its own
+   * course there: no cut, the root's snap is the re-seat's, and the eye goes where the wanted eye goes. */
+  {
+    const SnapScene s = snap_scene(soak72_root_snap, (int)(sizeof soak72_root_snap/sizeof *soak72_root_snap), 6);
+    printf("  a root snapped 1.0 m under a dive (soak 72-C 23:41:33.554): the eye's step %.4f m (the wanted eye's %.4f), its step change at most %.4f m beyond "
+           "the wanted eye's, %.4f m carried at most, %u cuts\n", (double)s.shown, (double)s.wanted, (double)s.beyond, (double)s.carried, s.cuts);
+    CHECK(s.cuts == 0);
+    CHECK(s.shown < s.wanted+.005f);     /* the eye moves no more than the wanted eye: 1.037 m for 0.400 before */
+    CHECK(s.beyond < .03f);
+    CHECK(s.carried < .05f);
+  }
+#ifdef TFP_EYE_DAMP_ROOT_ALONE
+  /* ... and the same rows are THE ROOT ALONE to the damping (src/camera_damp.h tfp_root_alone_step), in that frame
+   * alone: the root 0.865 m off its course in a frame in which the course went 0.219 m (3.9 of its steps, over the two
+   * a stop or a turn can make), the head node off its own by under half as much. */
+  {
+    const int count = (int)(sizeof soak72_root_snap/sizeof *soak72_root_snap); TfpRootAlone r; tfp_root_alone_reset(&r);
+    int fired = 0, fired_at = -1; float far = 0;
+    for (int i = 0; i < count; ++i) {
+      const HeadFrame *f = &soak72_root_snap[i]; float head[3], node[3], shift[3];
+      head_node(f, head);
+      for (int k = 0; k < 3; ++k) { node[k] = f->root[k]; for (int a = 0; a < 3; ++a) node[k] += head[a]*f->axes[a*3+k]; }
+      if (tfp_root_alone_step(&r, f->root, node, 1000.0+(double)f->ms, 250, shift)) { ++fired; fired_at = i; far = sqrtf(shift[0]*shift[0]+shift[1]*shift[1]+shift[2]*shift[2]); }
+    }
+    printf("  the same rows to the damping: taken for the root alone %d time(s), in row %d, %.4f m off its course\n", fired, fired_at, (double)far);
+    CHECK(fired == 1 && fired_at == 6);
+    CHECK(far > .8f && far < .9f);
+  }
+#endif
+  /* Round 61 review: the head still in the world against rest OR against its course is no cut. Counted off its course
+   * alone, a head that stops in the world while the root runs on was a cut carrying 0.50 to 0.87 m (40 ms 6.5 m/s,
+   * 33.3 and 50 ms 9 m/s); counted from rest alone (main), the mirror, a root that stops under a head that runs on,
+   * was (33.3 ms 9 m/s, 40 ms, 50 ms 9 m/s: 0.50 to 0.87 m). Neither now, at 8 to 50 ms a frame, 6.5 and 9 m/s. */
+  {
+    static const float times[] = {8, 16.7f, 33.3f, 40, 50}, speeds[] = {6.5f, 9};
+    for (unsigned d = 0; d < 5; ++d) for (unsigned v = 0; v < 2; ++v) {
+      const ApartScene head_stops = apart_scene(times[d], speeds[v], false), root_stops = apart_scene(times[d], speeds[v], true);
+      printf("  %g ms a frame, %g m/s: the head stops in the world, the root on: %u cuts, %.3f m carried; the root stops, the head on: %u cuts, %.3f m\n",
+             (double)times[d], (double)speeds[v], head_stops.cuts, (double)head_stops.carried, root_stops.cuts, (double)root_stops.carried);
+      CHECK(head_stops.cuts == 0 && head_stops.carried == 0);
+      CHECK(root_stops.cuts == 0 && root_stops.carried == 0);
+    }
+  }
   /* Made up, at 8, 16.7, 33.3 and 50 ms a frame: a pose cut of 0.4 m out of an emote, then the dive's own arc from rest
    * at 30 m/s^2 against a root lunging at 5 m/s. The cut is taken up and eased like a change of camera; the arc is
    * shown as it is, the curve under it. And honest fast motion from rest is no cut at any frame time: the head
@@ -2023,6 +2117,19 @@ int main(void) {
       CUT_STEP(&c, relative, NULL, NULL, head, HEAD, false, tick, out);
     }
     CHECK(c.cuts == 0);
+    /* Round 61 review: a cut's frame with no course before it leaves the course unknown (its own move is no course).
+     * The head stands where the world is not given, then one frame where it is (the head placed, no course yet), then
+     * drops 0.4 m twice: two cuts, the second asked from rest as the first (with the first's move taken for the course,
+     * the second was on course: no cut). */
+    memset(&c, 0, sizeof c); tick = 1000;
+    for (int i = 0; i < PLAIN_STILL+3; ++i, tick += 33.3) {
+      const float z = i < PLAIN_STILL+1 ? 1.6f : i == PLAIN_STILL+1 ? 1.2f : .8f;
+      const float eye[3] = {.1f, .23f, z+.04f}, head[3] = {.1f, .05f, z}, basis[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1}; float out[3];
+      if (i < PLAIN_STILL) CUT_STEP(&c, eye, NULL, NULL, head, HEAD, false, tick, out);
+      else CUT_STEP(&c, eye, eye, basis, head, HEAD, false, tick, out);
+    }
+    printf("  a cut in two frames with no course of the head before it: %u cuts\n", (unsigned)c.cuts);
+    CHECK(c.cuts == 2);
 #undef PLAIN_START
   }
   /* The ease of a cut ends at rest: its acceleration comes down to nothing with it, so the eye does not stop short where

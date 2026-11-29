@@ -171,6 +171,70 @@ static void ramp_up(double ms, float *h) { h[0] = 0; h[1] = 0; h[2] = ms < 100 ?
 static void rigid(double ms, float *h) { /* the get-up's frame 0: the head carried 0.24 m by a snap of the root's axes, then on */
   h[0] = ms >= 100 ? .24f : 0; h[1] = 0; h[2] = ms >= 133 ? (float)fmin(.8, (ms-133)/1000*5) : 0;
 }
+/* Round 61, THE ROOT ALONE in the damping: a dive down a slope, 33.4 ms a frame, the root and the head going on together
+ * at (-1.8, 4.6, -3.9) m/s, the head 0.35 m above the root and on; in frame 10 the root is `jump` further on in one
+ * frame (Bodycam soak 72-C, 23:41:33.554: 0.86 m down, by itself) and goes on from there; `head_too`: the head as well
+ * (the game moving the whole body: 23:41:34.555). Bodycam's damping (300 ms, 0.10 m), the axes level. Returns the most
+ * the presented eye's step in the world changed (a vector) from frame to frame, less the head's own change; `lag`
+ * takes the largest lag. `rule`: the root's move alone taken off the damping (tfp_eye_damp_reseat). */
+static float root_snap(bool rule, bool head_too, const float *jump, float *lag) {
+  TfpEyeDamp d; tfp_eye_damp_reset(&d);
+#ifdef TFP_EYE_DAMP_ROOT_ALONE
+  TfpRootAlone r; tfp_root_alone_reset(&r);
+#else
+  (void)rule;
+#endif
+  const float v[3] = {-1.8f, 4.6f, -3.9f}, dt = .0334f;
+  float shown[3][3] = {{0}}, heads[3][3] = {{0}}, most = 0; *lag = 0;
+  for (int i = 0; i < 30; ++i) {
+    float root[3], head[3], rel[3], out[3];
+    for (int k = 0; k < 3; ++k) { root[k] = v[k]*dt*(float)i+(i >= 10 ? jump[k] : 0); head[k] = v[k]*dt*(float)i+(k == 2 ? .35f : .1f)+(head_too && i >= 10 ? jump[k] : 0); }
+#ifdef TFP_EYE_DAMP_ROOT_ALONE
+    float shift[3];
+    if (tfp_root_alone_step(&r, root, head, 1000.0+i*33.4, 250, shift) && rule) tfp_eye_damp_reseat(&d, shift);
+#endif
+    for (int k = 0; k < 3; ++k) rel[k] = head[k]-root[k];
+    const float l = tfp_eye_damp_follow(&d, rel, 1000.0+i*33.4, 250, 300, TFP_EYE_DAMP_LAG_M, out);
+    if (i >= 12 && l > *lag) *lag = l;
+    for (int n = 0; n < 2; ++n) for (int k = 0; k < 3; ++k) { shown[n][k] = shown[n+1][k]; heads[n][k] = heads[n+1][k]; }
+    for (int k = 0; k < 3; ++k) { shown[2][k] = root[k]+out[k]; heads[2][k] = head[k]; }
+    if (i < 2) continue;
+    float e = 0, h = 0;
+    for (int k = 0; k < 3; ++k) { const float de = shown[2][k]-2*shown[1][k]+shown[0][k], dh = heads[2][k]-2*heads[1][k]+heads[0][k]; e += de*de; h += dh*dh; }
+    if (sqrtf(e)-sqrtf(h) > most) most = sqrtf(e)-sqrtf(h);
+  }
+  return most;
+}
+/* Round 61 review: a root that really stops. Running at `v` m/s along y, `ms` a frame; in frame 30 the root stops dead
+ * and the head eases to a stop over 4 frames; the body stands 3 s, then walks sideways at 1.5 m/s for 1 s. The camera
+ * damping `damp_ms`, `limit`. Returns how far the eye shown is off the head at most after the stop (from frame 40);
+ * `fired` takes how often the root was taken to move alone. `rule`: what the rule finds is taken off the damping. */
+static float root_stop(bool rule, float ms, float v, float damp_ms, float limit, int *fired) {
+  TfpEyeDamp d; tfp_eye_damp_reset(&d); *fired = 0;
+#ifdef TFP_EYE_DAMP_ROOT_ALONE
+  TfpRootAlone r; tfp_root_alone_reset(&r);
+#else
+  (void)rule;
+#endif
+  const int stand = (int)(3000/ms), walk = (int)(1000/ms);
+  float ry = 0, rx = 0, hy = 0, hx = 0, hv = v, most = 0; double t = 1000;
+  for (int i = 0; i < 30+stand+walk; ++i) {
+    t += ms;
+    if (i > 0 && i < 30) { ry += v*ms/1000; hy += v*ms/1000; }
+    else if (i >= 30 && i < 30+stand) { hv = fmaxf(0, hv-v/4); hy += hv*ms/1000; }
+    else if (i >= 30+stand) { rx += 1.5f*ms/1000; hx += 1.5f*ms/1000; }
+    const float root[3] = {rx, ry, 0}, head[3] = {hx, hy, 1.5f}; float rel[3], out[3];
+#ifdef TFP_EYE_DAMP_ROOT_ALONE
+    float shift[3];
+    if (tfp_root_alone_step(&r, root, head, t, 250, shift)) { ++*fired; if (rule) tfp_eye_damp_reseat(&d, shift); }
+#endif
+    for (int k = 0; k < 3; ++k) rel[k] = head[k]-root[k];
+    tfp_eye_damp_follow(&d, rel, t, 250, damp_ms, limit, out);
+    float o = 0; for (int k = 0; k < 3; ++k) o += (out[k]-rel[k])*(out[k]-rel[k]);
+    if (i >= 40 && sqrtf(o) > most) most = sqrtf(o);
+  }
+  return most;
+}
 int main(void) {
   /* The option's percentage as a time constant: 0 none, 100 % 300 ms, linear; anything else is kept inside that. */
   CHECK(tfp_camera_damping_ms(0) == 0 && tfp_camera_damping_ms(60) == 180 && tfp_camera_damping_ms(100) == 300);
@@ -903,6 +967,57 @@ int main(void) {
       f[9] = 0x20; CHECK(!tfp_action_flags_dive(f, 24));
     }
   }
+  /* Round 61, THE ROOT ALONE: the damping low-passes the head against the root, so a root that jumps by itself under a
+   * head that goes on (0.86 m down in one frame, soak 72-C 23:41:33.554) was the head jumping 0.86 m up against it: the
+   * lag went from nothing to the 0.10 m limit in that frame, and the eye shown moved 0.10 m with the root, 0.13 m of
+   * step change where the head had 0.07. Taken off the damping (its point moved with the root's jump), the eye goes on
+   * with the head; a body moved whole (the head with the root) is the damping's as it was, to the bit. */
+  {
+    const float snap[3] = {-.0185f, .0696f, -.8618f}; float lag = 0, lag_before = 0, lag_whole = 0, lag_whole_before = 0;
+    const float after = root_snap(true, false, snap, &lag), before = root_snap(false, false, snap, &lag_before);
+    const float whole = root_snap(true, true, snap, &lag_whole), whole_before = root_snap(false, true, snap, &lag_whole_before);
+    printf("  a root snapped 0.86 m alone under a dive: the eye's step change beyond the head's %.4f m (without the rule %.4f), lag %.4f m (%.4f); the body "
+           "moved whole: %.4f (%.4f)\n", (double)after, (double)before, (double)lag, (double)lag_before, (double)whole, (double)whole_before);
+    CHECK(before > .05f);                 /* the damping's snap, as the log shows it */
+    CHECK(after < .005f);
+    CHECK(lag < .005f);                   /* nothing held: the head never moved against where the root was going */
+    CHECK(whole == whole_before && lag_whole == lag_whole_before);
+  }
+  /* Round 61 review: a stop is no root alone. A root that stops dead a frame before the head (which eases to a stop
+   * over 4 frames) is off its course by its whole step and the head by less than half: taken for the root alone with
+   * the old course kept, every later frame of the root standing was taken too, and the eye was held 0.10 m (Bodycam)
+   * and 0.25 m (Stable) off the head for 3.6 s, where main keeps it within 0.037 m (30 fps, 6.5 m/s). A stop is off the course by at most
+   * one of the course's steps; the root alone needs more than two (TFP_EYE_DAMP_ROOT_ALONE_COURSES). At 6.5 and 9 m/s,
+   * 16.7, 33.3 and 50 ms a frame, both styles: never taken, the eye as main has it, to the bit. */
+  {
+    static const float times[] = {16.7f, 33.3f, 50}, speeds[] = {6.5f, 9};
+    static const struct { float damp_ms, limit; const char *name; } styles[] = {{300, TFP_EYE_DAMP_LAG_M, "Bodycam"}, {150, .25f, "Stable"}};
+    for (unsigned a = 0; a < 3; ++a) for (unsigned b = 0; b < 2; ++b) for (unsigned n = 0; n < 2; ++n) {
+      int fired = 0, fired_main = 0;
+      const float with = root_stop(true, times[a], speeds[b], styles[n].damp_ms, styles[n].limit, &fired);
+      const float main_eye = root_stop(false, times[a], speeds[b], styles[n].damp_ms, styles[n].limit, &fired_main);
+      printf("  the root stops dead under a head that eases to a stop, %g m/s, %g ms a frame, %s: the eye off the head at most %.4f m (main %.4f), "
+             "taken for the root alone %d times\n", (double)speeds[b], (double)times[a], styles[n].name, (double)with, (double)main_eye, fired);
+      CHECK(fired == 0);
+      CHECK(with == main_eye);
+    }
+  }
+#ifdef TFP_EYE_DAMP_ROOT_ALONE
+  /* ... and after the root alone its course is measured again: a root snapped 0.86 m alone (as above) that then stops
+   * dead two frames later is no second root alone, and nothing is asked in the frame after the snap. */
+  {
+    TfpRootAlone r; tfp_root_alone_reset(&r);
+    const float v[3] = {-1.8f, 4.6f, -3.9f}, snap[3] = {-.0185f, .0696f, -.8618f}, dt = .0334f; int fired = 0, fired_at = -1;
+    for (int i = 0; i < 30; ++i) {
+      const int on = i < 12 ? i : 12; float root[3], head[3], shift[3];
+      for (int k = 0; k < 3; ++k) { root[k] = v[k]*dt*(float)on+(i >= 10 ? snap[k] : 0); head[k] = v[k]*dt*(float)(i < 13 ? i : 13)+(k == 2 ? .35f : .1f); }
+      if (tfp_root_alone_step(&r, root, head, 1000.0+i*33.4, 250, shift)) { ++fired; fired_at = i; }
+      if (i == 10) CHECK(!r.coursed);  /* the snap's frame: its move is no course */
+      if (i == 11) CHECK(r.coursed);   /* measured again over the frame after it */
+    }
+    CHECK(fired == 1 && fired_at == 10);
+  }
+#endif
   printf("camera damp: %d checks, %d failed\n", checks, failed);
   return failed != 0;
 }

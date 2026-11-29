@@ -210,6 +210,7 @@ static struct { float frame[9], alone[3]; bool ready, forced, own; } catch_frame
  * tfp_eye_catch_step_guarded): lock_eye_damp itself while the catch does not have it, run on alone while it does;
  * catch_frame.alone takes what it adds to the head in the world. Policy lock. */
 static TfpEyeDamp lock_eye_alone;
+static TfpRootAlone lock_root_alone; /* round 61: THE ROOT ALONE in the damping (src/camera_damp.h tfp_root_alone_step); starts again with lock_eye_damp. Policy lock. */
 static bool lock_catch_eye(Policy *p, const float *root, const float *root_basis, const float *node, double tick, bool detect, bool cut, float *eye);
 static TfpKick lock_kick; static TfpQ lock_view = {0, 0, 0, 1}, lock_last_kick = {0, 0, 0, 1}; static bool lock_view_known; static double lock_tick;
 /* Beyond retail: the body down under the lock (camera_helper.h TfpCameraDownStats). lock_carry: what is left of the
@@ -1337,6 +1338,17 @@ static bool lock_damp_eye(Policy *p, uint32_t kind, const float *root, const flo
   else memcpy(frame, root_basis, sizeof frame);
   for (unsigned axis = 0; axis < 3; ++axis) for (unsigned component = 0; component < 3; ++component)
     relative[axis] += (head[component]-root[component])*frame[axis*3+component];
+  /* Round 61, THE ROOT ALONE (src/camera_damp.h): a root the game moves by itself under a head that goes on is no move of
+   * the head; the damping's point goes with it, so the lag is what it was (Bodycam soak 72-C, 23:41:33.554: the root
+   * 1.0 m down in one frame in a dive, the lag 0 -> 0.10 m with it). */
+  if (!lock_eye_damp.known) tfp_root_alone_reset(&lock_root_alone);
+  float alone_shift[3];
+  if (tfp_root_alone_step(&lock_root_alone, root, head, tick, p->c.max_gap_ms, alone_shift) && damp) {
+    float in_frame[3] = {0};
+    for (unsigned axis = 0; axis < 3; ++axis) for (unsigned component = 0; component < 3; ++component) in_frame[axis] += alone_shift[component]*frame[axis*3+component];
+    tfp_eye_damp_reseat(&lock_eye_damp, in_frame);
+    if (lock_eye_catch.on) tfp_eye_damp_reseat(&lock_eye_alone, in_frame);
+  }
   if (damp) {
     if (!tfp_finite3(relative)) return false;
     lag = tfp_eye_damp_follow(&lock_eye_damp, relative, tick, p->c.max_gap_ms, damp_ms, style.eye_lag_m, damped);
@@ -2686,7 +2698,7 @@ void tfp_camera_reset_for_tests(void) {
   atomic_store(&lock_off_foot_body, 0); atomic_store(&lock_off_foot_at, 0); atomic_store(&lock_body_distance, 0); atomic_store(&lock_down_distance, 0);
   lock_carry = tfp_q_identity(); lock_was_held = false; lock_down_until = 0; lock_view_known = false; lock_first_known = false; lock_tick = 0; tfp_kick_reset(&lock_kick); lock_last_kick = tfp_q_identity(); tfp_turn_reset(&lock_turn); lock_game_cam_tick = -1; atomic_store(&dive_on, 0);
   lock_damp_ms = 0; atomic_store(&lock_bodycam, 1); tfp_eye_damp_reset(&lock_eye_damp); tfp_damp_frame_reset(&lock_damp_frame); atomic_store(&damp_frame_on, 0);
-  tfp_eye_catch_reset(&lock_eye_catch); tfp_eye_damp_reset(&lock_eye_alone); memset(&catch_frame, 0, sizeof catch_frame); atomic_store(&catch_on, 1);
+  tfp_eye_catch_reset(&lock_eye_catch); tfp_eye_damp_reset(&lock_eye_alone); tfp_root_alone_reset(&lock_root_alone); memset(&catch_frame, 0, sizeof catch_frame); atomic_store(&catch_on, 1);
   seat_forget(); seat_from_tick = 0; seat_from_q = tfp_q_identity(); seat_hand_hashes = 0; seat_hand_count = 0;
   atomic_store(&seat_frames, 0); atomic_store(&seat_refused, 0); atomic_store(&seat_glided, 0); atomic_store(&seat_entries, 0);
   atomic_store(&seat_exits, 0); atomic_store(&seat_cuts, 0); atomic_store(&seat_body_at, 0); atomic_store(&seat_body, 0);
