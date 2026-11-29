@@ -30,6 +30,11 @@ void tfp_render_slot_cost(uint64_t *frames, double *mean_us, double *max_us);
 /* Round 71, since the last call (and cleared): primary draws on the game thread, of them those an earlier chosen write
  * point did not run before (the frame shows the game's own pose), the chosen point's calls refused (not the game thread,
  * inside another call, the slot not ours), primary draws off the game thread. */
+/* Round 72, since the last call (and cleared; game thread): the mean and largest time in microseconds from after
+ * update_animations to before update_scene, from there to before the render preparation, from there to the primary draw's
+ * entry, and the draw itself (its entry to its return); a mean of -1: no such pair (the earlier slots are only in with
+ * arm_points.txt; with the default only the last two). */
+void tfp_render_slot_timing(double mean_us[4], double max_us[4]);
 void tfp_render_slot_misses(uint64_t *draws, uint64_t *missed, uint64_t *refused, uint64_t *off_thread);
 /* calls: every call through the slot; first_thread / first_return: of the first primary draw seen. */
 const TfpWinHook *tfp_render_slot_hook(void);

@@ -57,6 +57,22 @@ static LONG64 cost_total, cost_max, cost_count; /* game thread only: the wrapper
  * missed), the earlier point's calls refused at the chosen point (not the game thread, inside another call, the slot not
  * ours) and primary draws off the game thread; any thread counts, the tick reads and clears (tfp_render_slot_misses). */
 static volatile LONG miss_draws, miss_missed, miss_refused, miss_off_thread;
+/* Round 72: where the frame's time goes between the points (game thread, primary world only; QPC stamps of the last calls:
+ * after update_animations, before update_scene, before the render preparation, the draw's entry and return). Per gap the
+ * sum, the largest and the count since the tick last read them (tfp_render_slot_timing). */
+static LONG64 stamp_at[5];
+static LONG64 gap_sum[4], gap_max[4], gap_count[4];
+static void stamp(int at) {
+  LARGE_INTEGER t;
+  QueryPerformanceCounter(&t);
+  stamp_at[at] = t.QuadPart;
+  if (at == 0) return;
+  const LONG64 from = stamp_at[at - 1];
+  if (!from || t.QuadPart < from) return;
+  const LONG64 gap = t.QuadPart - from;
+  gap_sum[at - 1] += gap, gap_count[at - 1]++;
+  if (gap > gap_max[at - 1]) gap_max[at - 1] = gap;
+}
 static const HfApi *hf;
 static TfpWinHook hook;                  /* slot, original: where the hook is in now */
 static volatile LONG armed, inflight, calls;
@@ -307,6 +323,7 @@ static __declspec(noinline) void render_thunk(void *world, void *camera, void *v
       tfp_arm_drive_render((uint64_t)(uintptr_t)world, false); /* counted as a refusal; nothing read or written */
     } else if (!depth && slot_owned()) {
       depth = 1;
+      stamp(3);
       tfp_write_point_set(&wp, tfp_render_slot_point());
       drawn = tfp_write_point_draw_begin(&wp, (uint64_t)(uintptr_t)world, &drive_ops);
       InterlockedIncrement(&miss_draws);
@@ -320,6 +337,7 @@ static __declspec(noinline) void render_thunk(void *world, void *camera, void *v
     original(world, camera, viewport, optional4, opaque5, opaque6, opaque7, opaque8);
   } __finally {
     /* round 67: the probe's last point, the hand as the draw left it (reads only); then the game's values go back */
+    if (acted) stamp(4);
     tfp_write_point_draw_end(&wp, &drawn, &drive_ops);
     if (acted) depth = 0;
     InterlockedDecrement(&inflight);
@@ -339,6 +357,7 @@ static void write_point(int i, uint64_t world) {
     return;
   }
   depth = 1;
+  stamp(i);
   tfp_write_point_set(&wp, tfp_render_slot_point());
   tfp_write_point_early(&wp, (unsigned)i + 1, world, &drive_ops);
   depth = 0;
@@ -379,6 +398,15 @@ static uint64_t extra_thunk_address(int which) {
 void tfp_render_slot_misses(uint64_t *draws, uint64_t *missed, uint64_t *refused, uint64_t *off_thread) {
   *draws = (uint64_t)InterlockedExchange(&miss_draws, 0), *missed = (uint64_t)InterlockedExchange(&miss_missed, 0);
   *refused = (uint64_t)InterlockedExchange(&miss_refused, 0), *off_thread = (uint64_t)InterlockedExchange(&miss_off_thread, 0);
+}
+void tfp_render_slot_timing(double mean_us[4], double max_us[4]) {
+  LARGE_INTEGER rate;
+  QueryPerformanceFrequency(&rate);
+  const double us = rate.QuadPart ? 1e6 / (double)rate.QuadPart : 0;
+  for (int i = 0; i < 4; i++) {
+    mean_us[i] = gap_count[i] ? (double)gap_sum[i] * us / (double)gap_count[i] : -1, max_us[i] = (double)gap_max[i] * us;
+    gap_sum[i] = gap_max[i] = gap_count[i] = 0;
+  }
 }
 void tfp_render_slot_cost(uint64_t *frames, double *mean_us, double *max_us) {
   LARGE_INTEGER rate;
