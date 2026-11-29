@@ -902,6 +902,14 @@ def judge(lines, toggles=False, reload=False, throw=False, mouse=False, stance=T
     floated, float_row = trace_reader.largest_float(rows) if traced else (0.0, None)   # round 24
     ok = held > 0 and missed == 0 and (jump < (POP_M if traced else LIMIT_M) or toggles) and not refused and (floated <= trace_reader.FLOAT_M or toggles)   # the toggle itself is a cut by design
     extra, first = {}, []
+    # Round 62 check: the eye carried on past the head (trace.past_head: THE CATCH's speed past a head that stopped dead).
+    passed = trace_reader.past_head(rows) if traced else []
+    extra.update({"past_head": passed, "past_head_m": max([0.0] + [p["most"] for p in passed])})
+    for p in passed:
+        first.append(f"the eye went on {p['most']:.3f} m past the head, the way the head had gone, for {p['frames']} frames ({p['at']} to {p['until']}): "
+                     f"over {trace_reader.PAST_M:.2f} m for more than {trace_reader.PAST_FRAMES}" + (": the phase switched the view, not counted" if toggles else ""))
+        if not toggles:
+            ok = False
     # Round 49: the turn at a change of camera, and the veil's bound.
     snaps = [t for t in turn_snaps(judged_rows) if t["degrees"] > TURN_DEG]
     worst = max(turn_snaps(judged_rows), key=lambda t: t["degrees"], default=None)

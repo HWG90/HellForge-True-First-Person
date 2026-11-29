@@ -344,11 +344,17 @@ static inline bool tfp_damp_frame_step(TfpDampFrame *f, const float *root_basis,
 /* THE FLOAT GUARD's memory: when, how far the eye shown and the damping alone were from the head, a ring; the
  * damping alone in the world the two frames before (shadows: how many of them are known); last: the last frame's time */
 typedef struct TfpEyeCatchGuard { double tick[TFP_EYE_CATCH_SEEN], last; float eye[TFP_EYE_CATCH_SEEN], alone[TFP_EYE_CATCH_SEEN], shadow1[3], shadow2[3]; unsigned count, next, shadows; } TfpEyeCatchGuard;
-/* root_speed: the root's speed over the frame before (m/s), when root_speed_known; last_dt: that frame's time (s) */
-typedef struct TfpEyeCatch { float place[3], speed[3], head[3], root[3], root_speed[3], last_dt; double tick; bool known, speed_known, on, root_known, root_speed_known; TfpEyeCatchGuard guard; } TfpEyeCatch;
+#define TFP_EYE_CATCH_WENT_MS 100.0f    /* round 62 check: how long the head's move is remembered for NOT PAST THE HEAD ... */
+#define TFP_EYE_CATCH_WENT_M .05f       /* ... and how far it must have gone lately for there to be a way it is going */
+#define TFP_EYE_CATCH_DIVE_ALONE_MS 200.0 /* round 62 check: so long after THE ROOT ALONE a dive does not let the catch past THE FULL DAMPING */
+/* root_speed: the root's speed over the frame before (m/s), when root_speed_known; last_dt: that frame's time (s);
+ * dived (round 62 check): the catch has the eye because a dive let it past THE FULL DAMPING (it never carries the eye
+ * past the head: NOT PAST THE HEAD, below); went: the head's move against the root lately (TFP_EYE_CATCH_WENT_MS) */
+/* alone_tick: the last frame read as THE ROOT ALONE, when alone_seen */
+typedef struct TfpEyeCatch { float place[3], speed[3], head[3], root[3], root_speed[3], went[3], last_dt; double tick, alone_tick; bool known, speed_known, on, root_known, root_speed_known, dived, alone_seen; TfpEyeCatchGuard guard; } TfpEyeCatch;
 static inline void tfp_eye_catch_reset(TfpEyeCatch *c) {
-  for (unsigned i = 0; i < 3; ++i) c->place[i] = c->speed[i] = c->head[i] = c->root[i] = c->root_speed[i] = 0;
-  c->last_dt = 0; c->tick = 0; c->known = c->speed_known = c->on = c->root_known = c->root_speed_known = false;
+  for (unsigned i = 0; i < 3; ++i) c->place[i] = c->speed[i] = c->head[i] = c->root[i] = c->root_speed[i] = c->went[i] = 0;
+  c->last_dt = 0; c->tick = c->alone_tick = 0; c->known = c->speed_known = c->on = c->root_known = c->root_speed_known = c->dived = c->alone_seen = false;
   memset(&c->guard, 0, sizeof c->guard);
 }
 enum { TFP_EYE_CATCH_DAMPING = 0, TFP_EYE_CATCH_ON = 1, TFP_EYE_CATCH_BACK = 2 };
@@ -393,15 +399,19 @@ static inline int tfp_eye_catch_core(TfpEyeCatch *c, const float *head, const fl
     for (unsigned i = 0; i < 3; ++i) { root_moved[i] = root[i]-c->root[i]; went += (head[i]+root_moved[i]-c->head[i])*(head[i]+root_moved[i]-c->head[i]); }
     const float far_root = sqrtf(root_moved[0]*root_moved[0]+root_moved[1]*root_moved[1]+root_moved[2]*root_moved[2]);
     if (far_root >= TFP_EYE_CATCH_ROOT_ALONE_M && sqrtf(went) < far_root/2) {
-      alone = true;
+      alone = true; c->alone_seen = true; c->alone_tick = tick;
       if (c->on) for (unsigned i = 0; i < 3; ++i) { c->place[i] -= root_moved[i]; c->head[i] -= root_moved[i]; }
     }
   }
   c->root_known = root && tfp_finite3(root);
   if (c->root_known) for (unsigned i = 0; i < 3; ++i) c->root[i] = root[i];
+  { /* round 62 check: the head's move lately, for NOT PAST THE HEAD (read only there); not over the root alone's frame */
+    const float keep = expf(-dt*1000/TFP_EYE_CATCH_WENT_MS);
+    for (unsigned i = 0; i < 3; ++i) c->went[i] = c->went[i]*keep+(alone ? 0 : head[i]-c->head[i]);
+  }
   if (cut) { /* the continuity takes this step up whole, as a change of camera: the damping's, and its speed is not known */
     for (unsigned i = 0; i < 3; ++i) { c->place[i] = damped[i]; c->speed[i] = 0; c->head[i] = head[i]; }
-    c->tick = tick; c->on = false; c->speed_known = false;
+    c->tick = tick; c->on = false; c->speed_known = false; c->dived = false;
     return TFP_EYE_CATCH_DAMPING;
   }
   if (!c->on && !force) {
@@ -414,18 +424,23 @@ static inline int tfp_eye_catch_core(TfpEyeCatch *c, const float *head, const fl
      * Round 62: not in a dive (`dive`, the binder's word, src/mod_view.c): there the head's own landing comes under a
      * damping at its limit (the Bodycam soak of 2026-11-28, 74-C 03:10:28.768, a dive backwards: the head dropping 0.26
      * and 0.24 m in two frames and stopping dead under the 0.10 m limit, 0.228 and 0.219 m of step change), and taken
-     * the eye comes down 0.075 and 0.032 m and is back on the head within 0.01 m 100 ms later
-     * (tests/reference/soak-74-dive-back.h). Every Bodycam soak with the dive told (68-C, 70-C, 72-C, 74-C) replayed:
-     * that landing is the only frame that changes. The full damping's own cases (an emote and a melee, Bodycam 27 and
-     * 29) are no dive and are kept off as before. */
+     * the eye comes down 0.075 and 0.047 m (tests/reference/soak-74-dive-back.h). Every Bodycam soak with the dive told
+     * (68-C, 70-C, 72-C, 74-C) replayed: that landing is the only place that changes. The full damping's own cases (an
+     * emote and a melee, Bodycam 27 and 29) are no dive and are kept off as before. Such a catch (`dived`) never takes
+     * the eye past the head (NOT PAST THE HEAD, below). And not within TFP_EYE_CATCH_DIVE_ALONE_MS of THE ROOT ALONE
+     * (the round 62 check): a root snapping alone in a dive with the head going with it over 70 ms left the damping at
+     * its limit, the dive let the catch in on the head's catching up, and it ran the eye 3.4 m away at 20 frames a
+     * second (1.3 to 3.0 m at 30 jittered); THE FULL DAMPING had kept it off there, and keeps it off again. */
     float held = 0;
     for (unsigned i = 0; i < 3; ++i) held += (c->place[i]-c->head[i])*(c->place[i]-c->head[i]);
-    const bool full = !dive && limit > 0 && sqrtf(held) >= TFP_EYE_CATCH_FULL*limit;
+    const bool dived = dive && !(c->alone_seen && tick-c->alone_tick <= TFP_EYE_CATCH_DIVE_ALONE_MS);
+    const bool at_limit = limit > 0 && sqrtf(held) >= TFP_EYE_CATCH_FULL*limit, full = !dived && at_limit;
     if (!may || alone || full || !c->speed_known || !(sqrtf(change)*dt > TFP_EYE_CATCH_TRIGGER_M)) { /* the damping's, to the bit */
       for (unsigned i = 0; i < 3; ++i) { c->place[i] = damped[i]; c->speed[i] = speed[i]; c->head[i] = head[i]; }
       c->tick = tick; c->speed_known = !alone; /* the root alone: no speed of the eye's against it */
       return TFP_EYE_CATCH_DAMPING;
     }
+    c->dived = at_limit; /* taken where only the dive let it */
   }
   c->on = true;
   float gap[3], size = 0, wanted[3], change[3], change_size = 0, next[3];
@@ -452,6 +467,14 @@ static inline int tfp_eye_catch_core(TfpEyeCatch *c, const float *head, const fl
   float root_change = 0;
   if (rooted) for (unsigned i = 0; i < 3; ++i) root_change += (root_step[i]-root_before[i])*(root_step[i]-root_before[i]);
   const float most = fmaxf(fmaxf(fminf(TFP_EYE_CATCH_ACCEL*dt*dt*fmaxf(1, size/TFP_EYE_CATCH_KNEE_M), TFP_EYE_CATCH_STEP_M), allowed), sqrtf(root_change));
+  /* Round 62 check, NOT PAST THE HEAD (a catch a dive let in; below): `way`, the way the head has been going lately
+   * (against the root, over TFP_EYE_CATCH_WENT_MS), where it has gone more than TFP_EYE_CATCH_WENT_M that way. */
+  float way[3] = {0, 0, 0};
+  bool wayed = false;
+  if (c->dived) {
+    const float went = sqrtf(c->went[0]*c->went[0]+c->went[1]*c->went[1]+c->went[2]*c->went[2]);
+    if (went > TFP_EYE_CATCH_WENT_M) { wayed = true; for (unsigned i = 0; i < 3; ++i) way[i] = c->went[i]/went; }
+  }
   const float scale = change_size > most ? most/change_size : 1;
   for (unsigned i = 0; i < 3; ++i) { step[i] = before[i]+change[i]*scale-(rooted ? root_step[i] : 0); next[i] = c->place[i]+step[i]; }
   int result = TFP_EYE_CATCH_ON;
@@ -465,6 +488,36 @@ static inline int tfp_eye_catch_core(TfpEyeCatch *c, const float *head, const fl
      * frame it was taken, the damping then snapped 0.18 and 0.24 m at its limit) */
     if (lag <= limit && sqrtf(apart) <= TFP_EYE_CATCH_BACK_M) { memcpy(next, back, sizeof next); result = TFP_EYE_CATCH_BACK; c->on = false; }
   }
+  /* Round 62 check, NOT PAST THE HEAD. A catch a dive let past THE FULL DAMPING takes the damping's speed over at its
+   * limit (the eye going with the head at 7 to 10 m/s). Where the head then stops dead (a dive's landing) or a root
+   * snapping alone has the eye run on to it, the catch's bound (60 m/s^2, 0.058 m a frame) kept the eye going on past
+   * the head: 0.32 m below a stopped head for 7 frames at 60 frames a second, 0.54 m at 10 m/s (a prone head is 0.3 to
+   * 0.4 m off the ground: the floor), and a root snapping alone in a dive ran it away by 3.4 m at 20 frames a second.
+   * The damping never goes past the head. So, that way (`way`, the head's way lately):
+   *   THE APPROACH: an eye behind the head by `gap` comes no nearer in a frame than it could still stop from in what is
+   *     left, braking TFP_EYE_CATCH_STEP_M a frame: c with c (c/m+1)/2 = gap-c, c = (-3m+sqrt(9m^2+8m gap))/2. So it
+   *     slows as it comes up to the head, instead of meeting it at speed;
+   *   THE STOP: it never goes further ahead of the head than it was (and never from behind it to ahead); where the step
+   *     would, it stops there, and its speed that way is the head's (what it carried is dropped).
+   * A catch a dive did not let in is as before, to the bit. */
+  if (wayed && result == TFP_EYE_CATCH_ON) {
+    float ahead = 0, was = 0;
+    for (unsigned i = 0; i < 3; ++i) { ahead += (next[i]-head[i])*way[i]; was += (c->place[i]-head[i])*way[i]; }
+    if (was < 0) { /* THE APPROACH */
+      const float m = TFP_EYE_CATCH_STEP_M, gap = -was, closest = (-3*m+sqrtf(9*m*m+8*m*gap))/2, closer = gap+ahead;
+      if (closer > closest) { for (unsigned i = 0; i < 3; ++i) next[i] -= (closer-closest)*way[i]; ahead -= closer-closest; }
+    }
+    const float may_be = fmaxf(was, 0);
+    if (ahead > may_be) { /* THE STOP */
+      float over = ahead-may_be, going = 0;
+      for (unsigned i = 0; i < 3; ++i) next[i] -= over*way[i];
+      for (unsigned i = 0; i < 3; ++i) going += ((next[i]-c->place[i])-(head[i]-c->head[i]))/dt*way[i];
+      for (unsigned i = 0; i < 3; ++i) { c->speed[i] = (next[i]-c->place[i])/dt-(going > 0 ? going*way[i] : 0); c->place[i] = next[i]; c->head[i] = head[i]; out[i] = next[i]; }
+      c->tick = tick; c->speed_known = true;
+      return result;
+    }
+  }
+  if (!c->on) c->dived = false;
   for (unsigned i = 0; i < 3; ++i) { c->speed[i] = (next[i]-c->place[i])/dt; c->place[i] = next[i]; c->head[i] = head[i]; out[i] = next[i]; }
   c->tick = tick; c->speed_known = true;
   return result;

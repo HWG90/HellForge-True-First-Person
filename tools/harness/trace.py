@@ -209,6 +209,67 @@ def largest_float(rows, eye="eye"):
     return held, row
 
 
+# Round 62 check: the eye shown past the head. THE CATCH in a dive took the damping's speed over and, its step bound
+# keeping it going, carried the eye on past a head that had stopped dead: 0.32 m below the head for 7 frames at 60
+# frames a second (a prone head is 0.3 to 0.4 m off the ground: the floor). The step judge (POP_M, the soak's 0.06 m)
+# did not see it, each frame's step changing by under 0.058 m, nor the float (FLOAT_MS: 300 ms of offset where it
+# lasted 120 to 150 ms). Here: "ahead", how far the eye is from the raw target (raw_target: the head camera's own eye)
+# the way that target has gone against the body root over the last PAST_WAY_MS (where it went at least PAST_WAY_M: a
+# head still on its body has no way; against the root, as the damping and the catch work: a damping's lag behind a head
+# rising on a falling body is below the head and ahead of it in the world); a lag is behind it (negative), only a
+# carried speed puts the eye ahead. And the eye must have gone further that way than the head over the span, by as much:
+# a lag left from a move the head has turned back from is on the side the head now goes towards, ahead of it by the
+# offset alone (the damping, Stable soak 50-A 23:06:04.334: the head up and forward 0.1 m, then aside). Only frames where the continuity
+# carries no more than PAST_CARRIED_M are read: a carried correction keeps the eye where the camera was, anywhere
+# against a target that jumped, and is the step judge's and the carry's own to judge. A run of more than PAST_FRAMES
+# consecutive frames each over PAST_M ahead is a fault (a landing: the eye below the head).
+PAST_M = 0.05
+PAST_FRAMES = 3
+PAST_WAY_MS = 150.0
+PAST_WAY_M = 0.10
+PAST_CARRIED_M = 0.01
+
+
+def past_head(rows, eye="eye", gap_ms=GAP_MS):
+    """The runs of frames (rows: frames(), or replay.py's) in which rows[i][eye] is more than PAST_M ahead of
+    raw_target() the way the target has gone over the last PAST_WAY_MS, longer than PAST_FRAMES: [{"at", "until",
+    "frames", "most"}] (the first frame's and the last frame's time, how many, the most ahead, m). A pause over `gap_ms`,
+    a frame without a target, an eye or a root, or one carrying more than PAST_CARRIED_M ("carried"; "new_carried" for
+    replay.py's "new_eye") starts the measure again."""
+    runs, run, start = [], None, 0
+    carried_key = "new_carried" if eye == "new_eye" else "carried"
+    targets = [raw_target(row) if row.get(eye) and row.get("root") and abs(row.get(carried_key) or 0.0) <= PAST_CARRIED_M else None for row in rows]
+    against = [[t - r for t, r in zip(target, row["root"])] if target else None for target, row in zip(targets, rows)]
+    def close():
+        if run and run["frames"] > PAST_FRAMES:
+            runs.append(run)
+    for i, row in enumerate(rows):
+        broken = targets[i] is None or (i and (row["tick"] - rows[i - 1]["tick"] > gap_ms or targets[i - 1] is None))
+        if broken:
+            close(); run = None; start = i
+            if targets[i] is None:
+                continue
+        first = i
+        while first > start and row["tick"] - rows[first - 1]["tick"] <= PAST_WAY_MS:
+            first -= 1
+        way = [a - b for a, b in zip(against[i], against[first])]
+        went = sum(x * x for x in way) ** 0.5
+        ahead = 0.0
+        if went >= PAST_WAY_M:
+            off = [e - t for e, t in zip(row[eye], targets[i])]
+            travel = [(e - r) - (f - q) for e, r, f, q in zip(row[eye], row["root"], rows[first][eye], rows[first]["root"])]
+            # ahead of the head that way, and having gone further that way than the head did over the span
+            ahead = min(sum(o * w for o, w in zip(off, way)) / went, sum(x * w for x, w in zip(travel, way)) / went - went)
+        if ahead > PAST_M:
+            if run is None:
+                run = {"at": row.get("at"), "until": row.get("at"), "frames": 0, "most": 0.0}
+            run["frames"] += 1; run["until"] = row.get("at"); run["most"] = max(run["most"], ahead)
+        else:
+            close(); run = None
+    close()
+    return runs
+
+
 def main(argv):
     log = Path(argv[1]) if len(argv) > 1 else newest()
     pops = total = 0
