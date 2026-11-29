@@ -57,6 +57,9 @@ typedef struct TfpGripFingers {
    * a hand that is not on the node's own frame (src/grip_pose.h): the curls, thumb joints 2 and 3's turn, and the handle's
    * axis in the hand's frame (a point, and up it towards the gun) */
   double curl[TFP_GF_THUMB], thumb_turn, handle_at[3], handle_up[3];
+  /* round 70: the way the straight thumb lies, in the hand's frame (a unit vector): up the handle (handle_up, the default and
+   * every round before) or along the gun's forward, beside the handle (the caller's) */
+  double thumb_along[3];
 } TfpGripFingers;
 
 /* fp_cha_avatar's left fingers, joints 1 to 3 (the engine's 32-bit name ids; filediver's thin hash list) */
@@ -84,6 +87,7 @@ static inline bool tfp_grip_fingers_find(const TfpGraft *g, const uint32_t *fn, 
   for (unsigned f = 0; f < TFP_GF_THUMB; ++f) out->curl[f] = tfp_gf_curl_degrees[f];
   out->thumb_turn = TFP_GF_THUMB_TURN_DEGREES;
   memcpy(out->handle_at, tfp_gf_handle_at, sizeof out->handle_at), memcpy(out->handle_up, tfp_gf_handle_up, sizeof out->handle_up);
+  memcpy(out->thumb_along, tfp_gf_handle_up, sizeof out->thumb_along);
   out->ok = true;
   return true;
 }
@@ -113,9 +117,13 @@ static inline void tfp_grip_thumb_straight(const TfpGripFingers *fingers, TfpGra
   for (unsigned j = 0; j < 3; ++j) in[j] = fingers->handle_at[j] - (double)m1.values[12 + j];
   const double length = tfp_og_len(thumb), rise = tfp_og_dot(in, fingers->handle_up);
   for (unsigned j = 0; j < 3; ++j) in[j] -= rise * fingers->handle_up[j]; /* from the thumb's root straight to the handle's axis */
+  { /* round 70: the lean is square to the way the thumb lies (up the handle, or forward beside it) */
+    const double along = tfp_og_dot(in, fingers->thumb_along);
+    for (unsigned j = 0; j < 3; ++j) in[j] -= along * fingers->thumb_along[j];
+  }
   const double away = tfp_og_len(in), lean = away > 1e-6 ? TFP_GF_THUMB_LEAN_DEGREES * (TFP_OG_PI / 180) : 0;
   if (!(length > 1e-6)) return;
-  for (unsigned j = 0; j < 3; ++j) thumb[j] /= length, aim[j] = cos(lean) * fingers->handle_up[j] + (lean > 0 ? sin(lean) * in[j] / away : 0);
+  for (unsigned j = 0; j < 3; ++j) thumb[j] /= length, aim[j] = cos(lean) * fingers->thumb_along[j] + (lean > 0 ? sin(lean) * in[j] / away : 0);
   tfp_og_cross(thumb, aim, axis);
   const double sine = tfp_og_len(axis);
   if (!(sine > 1e-9)) return; /* there already (or straight away from it: left alone) */

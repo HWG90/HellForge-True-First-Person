@@ -4,6 +4,7 @@
 #include "offhand_grip.h"
 #include "grip_pose.h"
 #include "grip_fingers.h"
+#include "grip_hold.h"
 #include "fp_hand_bind.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -990,10 +991,214 @@ static void test_thumb_straight_on_bind(void) {
          full.chord, body.chord, full.last, full.tip_m * 100, body.tip_m * 100, full.tip[1]);
 }
 
+/* Round 70: the arm hung from an anchor (a shoulder fixed in the camera's frame): the hand ends on the target, the shoulder
+ * written at the anchor (plus the stretch's forward move), the reach measured from the anchor; an explicit pole bends the
+ * elbow to its side; pose_pole bends it to the side of the pose's own elbow; tfp_og_elbow_at is the elbow the full reach
+ * makes. */
+static void test_anchor_and_poles(void) {
+  const double anchor[3] = {-.15, -.02, -.32};
+  for (int n = 0; n < 200; n++) {
+    TfpOffhand s;
+    tfp_offhand_reset(&s);
+    s.has_anchor = true, memcpy(s.anchor, anchor, sizeof anchor);
+    s.has_pole = true;
+    const double pole[3] = {-.35, -.15, -.92};
+    memcpy(s.pole, pole, sizeof pole);
+    double p[3], r[3][3];
+    const double distance = .2 + rnd() * .4;
+    const double yaw = rnd() * 1.2 - .5, pitch = rnd() * 1.0 - .4;
+    p[0] = anchor[0] + distance * cos(pitch) * sin(yaw), p[1] = anchor[1] + distance * cos(pitch) * cos(yaw), p[2] = anchor[2] + distance * sin(pitch);
+    const World b = world(&(Arm){model().upper, model().fore, model().hand});
+    if (gap(p, b.h.p) > TFP_OG_SHIFT_M - .02) { n--; continue; }
+    random_rotation(r);
+    const TfpGraftMatrix t = target_at(p, r);
+    Arm a;
+    TfpOffhandResult res = {0};
+    const Arm base = model();
+    for (int i = 0; i < 120; i++) { /* the shoulder moves SHOULDER_MPS at most: give it the time */
+      a = base;
+      s.has_anchor = true, s.has_pole = true;
+      res = tfp_offhand_step(&s, &a.upper, &a.fore, &a.hand, &t, true, 1 / 60.0);
+    }
+    const World w = world(&a);
+    CHECK(res.reason == TFP_OG_HELD && gap(w.h.p, p) < 3e-5);
+    double dir[3];
+    tfp_og_sub(p, anchor, dir);
+    const double dist = tfp_og_len(dir), lack = fmax(0, dist - (UPPER + LOWER) * TFP_OG_STRETCH);
+    for (unsigned i = 0; i < 3; i++) dir[i] /= dist;
+    double moved[3];
+    for (unsigned i = 0; i < 3; i++) moved[i] = anchor[i] + dir[i] * lack;
+    CHECK(gap(w.u.p, moved) < 3e-5 && fabs(gap(w.f.p, w.u.p) - UPPER) < 1e-5 && fabs(gap(w.h.p, w.f.p) - LOWER) < 1e-5);
+    CHECK(fabs(res.reach_share - dist / (UPPER + LOWER)) < 1e-4);
+    /* the elbow on the pole's side of the line, and where tfp_og_elbow_at says */
+    double es[3], off[3], e[3];
+    tfp_og_sub(w.f.p, w.u.p, es);
+    const double along = tfp_og_dot(es, dir);
+    for (unsigned i = 0; i < 3; i++) off[i] = es[i] - dir[i] * along;
+    CHECK(tfp_og_dot(off, pole) > 0);
+    CHECK(tfp_og_elbow_at(anchor, p, UPPER, LOWER, pole, e) && gap(e, w.f.p) < 1e-4);
+  }
+  { /* far beyond the anchor's reach: refused as out of reach, though the pose's own shoulder is near */
+    TfpOffhand s;
+    tfp_offhand_reset(&s);
+    const double far_anchor[3] = {-2, -2, -2};
+    s.has_anchor = true, memcpy(s.anchor, far_anchor, sizeof far_anchor);
+    const World b = world(&(Arm){model().upper, model().fore, model().hand});
+    double r[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
+    const TfpGraftMatrix t = target_at(b.h.p, r);
+    Arm a = model();
+    const TfpOffhandResult res = tfp_offhand_step(&s, &a.upper, &a.fore, &a.hand, &t, true, 1 / 60.0);
+    CHECK(res.reason == TFP_OG_OUT_OF_REACH);
+  }
+  { /* pose_pole: the elbow on the pose's own side; the explicit pole goes before it */
+    const Arm base = model();
+    const World b = world(&base);
+    double pose_side[3], dir[3], p[3];
+    for (unsigned i = 0; i < 3; i++) p[i] = b.h.p[i] + (i == 0 ? .03 : i == 1 ? .05 : 0); /* near the pose's hand: its elbow well off the line */
+    tfp_og_sub(p, b.u.p, dir);
+    const double dl = tfp_og_len(dir);
+    for (unsigned i = 0; i < 3; i++) dir[i] /= dl;
+    tfp_og_sub(b.f.p, b.u.p, pose_side);
+    const double pa = tfp_og_dot(pose_side, dir);
+    for (unsigned i = 0; i < 3; i++) pose_side[i] -= dir[i] * pa;
+    CHECK(tfp_og_len(pose_side) > .2 * gap(b.f.p, b.u.p));
+    double r[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
+    const TfpGraftMatrix t = target_at(p, r);
+    for (int mode = 0; mode < 2; mode++) {
+      TfpOffhand s;
+      tfp_offhand_reset(&s);
+      const double up[3] = {0, 0, 1};
+      Arm a;
+      for (int i = 0; i < 60; i++) {
+        a = base;
+        s.pose_pole = true;
+        s.has_pole = mode == 1;
+        memcpy(s.pole, up, sizeof up);
+        tfp_offhand_step(&s, &a.upper, &a.fore, &a.hand, &t, true, 1 / 60.0);
+      }
+      const World w = world(&a);
+      double es[3], off[3];
+      tfp_og_sub(w.f.p, w.u.p, es);
+      const double along = tfp_og_dot(es, dir);
+      for (unsigned i = 0; i < 3; i++) off[i] = es[i] - dir[i] * along;
+      if (mode == 0) CHECK(tfp_og_dot(off, pose_side) / (tfp_og_len(off) * tfp_og_len(pose_side)) > .99);
+      else CHECK(off[2] > 0);
+    }
+  }
+  printf("offhand grip: the arm hung from an anchor reaches its targets from there; the explicit pole and the pose's own side bend the elbow\n");
+}
+/* Round 70: the natural hold (src/grip_hold.h): the handle stays where it was in the palm, -X turns towards the elbow about
+ * the handle and then across the palm, each by its limit at most; nothing to turn for an elbow straight behind the wrist. */
+static void test_natural_hold(void) {
+  TfpGraftMatrix node = {{0}};
+  for (unsigned i = 0; i < 3; i++) {
+    for (unsigned j = 0; j < 3; j++) node.values[4 * i + j] = (float)vgrip_node_axes[i][j];
+    node.values[12 + i] = (float)vgrip_node_origin[i];
+  }
+  node.values[15] = 1;
+  { /* make the dumped axes exactly square (the dump is rounded to 3 places) */
+    TfpOgFrame f = tfp_og_frame(&node);
+    double x[3], y[3], z[3];
+    memcpy(x, f.r[0], sizeof x), memcpy(y, f.r[1], sizeof y);
+    const double xn = tfp_og_len(x);
+    for (unsigned j = 0; j < 3; j++) x[j] /= xn;
+    const double xy = tfp_og_dot(x, y);
+    for (unsigned j = 0; j < 3; j++) y[j] -= xy * x[j];
+    const double yn = tfp_og_len(y);
+    for (unsigned j = 0; j < 3; j++) y[j] /= yn;
+    tfp_og_cross(x, y, z);
+    for (unsigned j = 0; j < 3; j++) node.values[j] = (float)x[j], node.values[4 + j] = (float)y[j], node.values[8 + j] = (float)z[j];
+  }
+  CHECK(tfp_graft_rigid(&node));
+  const TfpOgFrame f0 = tfp_og_frame(&node);
+  double c[3];
+  for (unsigned j = 0; j < 3; j++) c[j] = f0.p[j] + tfp_gf_handle_at[0] * f0.r[0][j] + tfp_gf_handle_at[1] * f0.r[1][j] + tfp_gf_handle_at[2] * f0.r[2][j];
+  const double turn_most = TFP_GRIP_HOLD_TURN_DEGREES * TFP_OG_PI / 180, tilt_most = TFP_GRIP_HOLD_TILT_DEGREES * TFP_OG_PI / 180;
+  unsigned free_runs = 0;
+  for (int n = 0; n < 500; n++) {
+    double elbow[3];
+    for (unsigned j = 0; j < 3; j++) elbow[j] = c[j] + (rnd() - .5) * .8;
+    if (gap(elbow, c) < .1) { n--; continue; }
+    TfpGraftMatrix out;
+    double turn, tilt;
+    CHECK(tfp_grip_hold_natural(&node, tfp_gf_handle_at, tfp_gf_handle_up, elbow, turn_most, tilt_most, &out, &turn, &tilt));
+    CHECK(fabs(turn) <= turn_most + 1e-9 && fabs(tilt) <= tilt_most + 1e-9);
+    const TfpOgFrame f = tfp_og_frame(&out);
+    double c2[3], to[3], back[3];
+    for (unsigned j = 0; j < 3; j++) c2[j] = f.p[j] + tfp_gf_handle_at[0] * f.r[0][j] + tfp_gf_handle_at[1] * f.r[1][j] + tfp_gf_handle_at[2] * f.r[2][j];
+    CHECK(gap(c2, c) < 1e-5); /* the handle's point in the palm is where it was */
+    tfp_og_sub(elbow, c, to);
+    for (unsigned j = 0; j < 3; j++) back[j] = -f.r[0][j];
+    const double before = degrees_between((double[3]){-f0.r[0][0], -f0.r[0][1], -f0.r[0][2]}, to), after = degrees_between(back, to);
+    CHECK(after <= before + 1e-6);
+    if (fabs(tilt) < tilt_most - 1e-6) { /* the slant within its limit: -X on the elbow as seen across the palm (it lies in the palm's plane) */
+      const double out_of_palm = asin(fmin(1, fabs(tfp_og_dot(to, f.r[2])) / tfp_og_len(to))) * 180 / TFP_OG_PI;
+      CHECK(fabs(after - out_of_palm) < .01);
+      if (fabs(turn) < turn_most - 1e-6) { CHECK(after < 6); free_runs++; } /* both free: within the handle's lean off the palm (5.4 degrees) */
+    }
+    /* K carries the handle into the new hand's frame where the hand now holds it */
+    const TfpGraftMatrix k = tfp_graft_relative(&out, &node);
+    double at[3];
+    tfp_grip_pose_in_hand(&k, tfp_gf_handle_at, 1, at);
+    CHECK(gap(at, tfp_gf_handle_at) < 1e-5);
+  }
+  CHECK(free_runs > 20);
+  { /* an elbow straight back along -X: nothing to turn */
+    double elbow[3];
+    for (unsigned j = 0; j < 3; j++) elbow[j] = c[j] - .3 * f0.r[0][j];
+    TfpGraftMatrix out;
+    double turn, tilt;
+    CHECK(tfp_grip_hold_natural(&node, tfp_gf_handle_at, tfp_gf_handle_up, elbow, turn_most, tilt_most, &out, &turn, &tilt));
+    CHECK(fabs(turn) < 1e-6 && fabs(tilt) < 1e-6 && degrees(&out, &node) < .01);
+  }
+  { /* refusals: the elbow on the handle, a NaN */
+    TfpGraftMatrix out;
+    double nan_elbow[3] = {NAN, 0, 0};
+    CHECK(!tfp_grip_hold_natural(&node, tfp_gf_handle_at, tfp_gf_handle_up, c, turn_most, tilt_most, &out, NULL, NULL) && !memcmp(&out, &node, sizeof out));
+    CHECK(!tfp_grip_hold_natural(&node, tfp_gf_handle_at, tfp_gf_handle_up, nan_elbow, turn_most, tilt_most, &out, NULL, NULL));
+  }
+  printf("natural hold: the handle kept in the palm, the forearm's way turned onto the elbow within %.0f and %.0f degrees (%u of 500 within both)\n",
+         TFP_GRIP_HOLD_TURN_DEGREES, TFP_GRIP_HOLD_TILT_DEGREES, free_runs);
+}
+/* Round 70: the straight thumb laid forward beside the handle (thumb_along the gun's forward, square to the handle): joint 1 to
+ * the tip within the lean of that way, outside the handle, and no higher up the handle than the body's own thumb tip. */
+static void test_thumb_forward_on_bind(void) {
+  TfpGraft g;
+  uint32_t fn[TFP_GRAFT_RIG_NODES];
+  TfpGraftLocal bind[TFP_GRAFT_JOINTS], l[TFP_GRAFT_JOINTS];
+  TfpGripFingers fingers;
+  bind_locals(&g, fn, bind);
+  CHECK(tfp_grip_fingers_find(&g, fn, &fingers));
+  CHECK(!memcmp(fingers.thumb_along, tfp_gf_handle_up, sizeof fingers.thumb_along)); /* the default: up the handle, as before */
+  /* the gun's forward in the node's (the hand's) frame, square to the handle */
+  double fwd[3] = {vgrip_node_axes[0][1], vgrip_node_axes[1][1], vgrip_node_axes[2][1]};
+  const double rise = tfp_og_dot(fwd, tfp_gf_handle_up);
+  for (unsigned j = 0; j < 3; j++) fwd[j] -= rise * tfp_gf_handle_up[j];
+  const double n = tfp_og_len(fwd);
+  for (unsigned j = 0; j < 3; j++) fwd[j] /= n, fingers.thumb_along[j] = fwd[j];
+  const Thumb body = thumb_of(bind);
+  memcpy(l, bind, sizeof l);
+  tfp_grip_fingers_close(&fingers, l, 1, TFP_GF_THUMB_STRAIGHT);
+  TfpGraftMatrix w[FP_HAND_LAST + 1];
+  bind_hand_frame(l, w);
+  double tip[3], chord[3];
+  bind_tip(&w[28], tip);
+  for (unsigned j = 0; j < 3; j++) chord[j] = tip[j] - w[26].values[12 + j];
+  const Thumb t = thumb_of(l);
+  CHECK(fabs(degrees_between(chord, fwd) - TFP_GF_THUMB_LEAN_DEGREES) < .5);
+  CHECK(t.outside && t.tip_along <= body.tip_along + .005);
+  printf("straight thumb forward: joint 1 to the tip %.1f degrees from the gun's forward, %.1f from up the handle (its lean %.1f); "
+         "the tip %.1f cm from the axis, %.1f cm up it (the body's %.1f)\n",
+         degrees_between(chord, fwd), t.chord, TFP_GF_THUMB_LEAN_DEGREES, t.tip_m * 100, t.tip_along * 100, body.tip_along * 100);
+}
+
 int main(void) {
   test_fingers();
   test_fingers_on_bind();
   test_thumb_straight_on_bind();
+  test_anchor_and_poles();
+  test_natural_hold();
+  test_thumb_forward_on_bind();
   test_grip_pose();
   test_long_hold();
   test_logged_reach();

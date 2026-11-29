@@ -3868,6 +3868,47 @@ static void test_visible_hand_alone(void) {
     CHECK(!memcmp(v.frame[0], v.frame[1], sizeof v.frame[0]) && v.hand[TFP_ARM_VIS_DRAWN].m < 1e-3f && v.hand_turn[TFP_ARM_VIS_DRAWN].m < .5f);
     printf("arm drive: visible hand: a pose on the grip (fingers up the handle) held, then the node's own frame again\n");
   }
+  /* round 70: the reach's style with Animated arms off: the shoulder fixed in the camera's frame, the elbow down and out from
+   * the eye, the hand turned about the handle to its forearm, the straight thumb forward. The hand is on the hold the probe
+   * measures (the natural hold's K), the shoulder written where the anchor is as the camera sees it, the rig still the game's
+   * after every draw; the arm line says so. Off again: round 69's reach */
+  {
+    /* the anchor: the rig's own shoulder as the camera sees it, 4 cm lower and 2 cm further left (this fake's camera is not at a
+     * head: TFP_REACH_SHOULDER_EYE would be out of reach) */
+    CHECK(v.has_arm & 1);
+    const double eye[3] = {v.arm[TFP_ARM_VIS_ENTRY][1][0] - .02, v.arm[TFP_ARM_VIS_ENTRY][1][1], v.arm[TFP_ARM_VIS_ENTRY][1][2] - .04};
+    tfp_arm_drive_set_reach_style(TFP_REACH_POLE_EYE, true, true);
+    tfp_arm_drive_set_reach_shoulder(eye);
+    for (int i = 0; i < 120; i++) vis_draw(t += 16, note_drawn);
+    (void)vis_take();
+    for (int i = 0; i < 20; i++) vis_draw(t += 16, note_drawn);
+    v = vis_take();
+    CHECK(v.has_frame == 0x3f && v.hand[TFP_ARM_VIS_DRAWN].m < 1e-3f && v.hand_turn[TFP_ARM_VIS_DRAWN].m < .5f);
+    CHECK(rig_is_games() && !stats().owned);
+    CHECK((v.has_arm & 3) == 3 && v.anchored && v.natural && v.pole == TFP_REACH_POLE_EYE && v.thumb_forward);
+    { /* the shoulder at the anchor, or forward of it towards the hand by the stretch's move (SHOULDER of the arm at most) */
+      double moved[3], to_hand[3];
+      for (unsigned k = 0; k < 3; k++) moved[k] = v.arm[TFP_ARM_VIS_WRITTEN][1][k] - eye[k], to_hand[k] = v.arm[TFP_ARM_VIS_WRITTEN][4][k] - eye[k];
+      const double m = sqrt(moved[0] * moved[0] + moved[1] * moved[1] + moved[2] * moved[2]);
+      const double h = sqrt(to_hand[0] * to_hand[0] + to_hand[1] * to_hand[1] + to_hand[2] * to_hand[2]);
+      CHECK(m < TFP_OG_SHOULDER * .62 && (m < .002 || (moved[0] * to_hand[0] + moved[1] * to_hand[1] + moved[2] * to_hand[2]) / (m * h) > .999));
+      printf("arm drive: round 70: the shoulder written %.3f m from the anchor, towards the hand\n", m);
+    }
+    CHECK(v.arm[TFP_ARM_VIS_WRITTEN][3][2] < v.arm[TFP_ARM_VIS_WRITTEN][1][2]); /* the elbow below the shoulder */
+    const char *arm = tfp_arm_drive_visible_arm_line(&v);
+    printf("arm drive: visible hand: round 70's reach: %s (%zu characters)\n", arm, strlen(arm));
+    CHECK(arm && strlen(arm) < 690 && strstr(arm, "shoulder anchored to the eye, elbow down and out from the eye, hold natural") && strstr(arm, "thumb forward"));
+    CHECK(strstr(arm, "root 7 axes X(") && strstr(arm, "; entry root 7(") && strstr(arm, "; written root 7("));
+    tfp_arm_drive_set_reach_style(TFP_REACH_POLE_FIXED, false, false);
+    tfp_arm_drive_set_reach_shoulder(NULL);
+    for (int i = 0; i < 120; i++) vis_draw(t += 16, note_drawn);
+    (void)vis_take();
+    for (int i = 0; i < 20; i++) vis_draw(t += 16, note_drawn);
+    v = vis_take();
+    CHECK(!v.anchored && !v.natural && !v.thumb_forward && v.pole == TFP_REACH_POLE_FIXED && !memcmp(v.frame[0], v.frame[1], sizeof v.frame[0]));
+    CHECK(v.hand[TFP_ARM_VIS_DRAWN].m < 1e-3f && rig_is_games());
+    CHECK(strstr(tfp_arm_drive_visible_arm_line(&v), "shoulder the rig's, elbow on the fixed pole, hold the node's"));
+  }
   /* round 67b: an action the game does not flag (an ammo check, a melee, a throw with put-away off, a climb, an emote): its
    * own pose has the hand far from the grip and from the gun's own IK_left: the reach lets go, eased, then writes nothing,
    * and takes the hand again once the game brings it back */

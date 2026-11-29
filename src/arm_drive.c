@@ -62,6 +62,7 @@
 #include "offhand_grip.h"
 #include "grip_fingers.h"
 #include "grip_pose.h"
+#include "grip_hold.h"
 #include "game_ik.h"
 #include "profile.h"
 #include "snapshot.h"
@@ -250,6 +251,16 @@ static struct {
     bool pose_on, has_k; /* pose_on: tfp_arm_drive_set_grip_pose gave a pose; off (the default): the node's own frame */
     TfpGripPose pose;
     TfpGraftMatrix k;
+    /* round 70, the reach with Animated arms off (tfp_arm_drive_set_reach_style): the elbow on the game's own side, the hand
+     * turned to its forearm (src/grip_hold.h), the straight thumb along the gun's forward. hold_k: this frame's change from the
+     * node's frame to the hand's natural hold (has_hold); along: the gun's forward in that hand's frame (has_along) */
+    bool natural_hold, thumb_forward, has_hold, has_along;
+    unsigned pole;           /* TFP_REACH_POLE_*: the fixed pole in node 7's frame, the game's elbow side, or down and out from the eye */
+    bool anchor_on;          /* round 70: the arm hangs from a shoulder fixed in the camera's frame (anchor_eye: right, forward, up) */
+    double anchor_eye[3];
+    TfpGraftMatrix hold_k;
+    double along[3];
+    float hold_turn, hold_tilt; /* degrees, the last frame's, for the log */
     TfpArmDriveGrip seen;
   } grip;
   /* round 42b: the gun's own IK_left, moved onto a fitted grip for the game's IK (src/game_ik.h; gik_* below) */
@@ -281,8 +292,8 @@ static struct {
    * entry to tfp_arm_drive_after_draw */
   struct {
     bool on;                 /* this draw is measured: the units below are of it */
-    uintptr_t rig, rig_worlds, grip, camera, gun;
-    uint32_t rig_ref, grip_ref, grip_node, camera_ref, gun_ref;
+    uintptr_t rig, rig_worlds, grip, camera, gun, body;
+    uint32_t rig_ref, grip_ref, grip_node, camera_ref, gun_ref, body_ref;
     bool has_written;
     float written[3];        /* rig node 13 after this mod's writes */
     float entry_m, entry_own_m; /* round 67b: this draw's game pose of rig node 13 from the grip's node and from the gun's own
@@ -1114,6 +1125,7 @@ static void grip_frame(const Units *u, const TfpGraftMatrix *body, TfpGraftLocal
     return;
   if (!d.grip.ready) tfp_offhand_reset(&d.grip.ik), d.grip.ready = true;
   const double seconds = grip_clock(u->rig, false); /* time since the last frame (grip_clock says when everything starts again) */
+  d.grip.has_hold = d.grip.has_along = false, d.grip.ik.pose_pole = d.grip.ik.has_anchor = d.grip.ik.has_pole = false; /* round 70: the reach with Animated arms off only */
   uint32_t state;
   TfpGraftMatrix target, arm[3] = {tfp_graft_local_matrix(&mixed[TFP_OG_UPPER]), tfp_graft_local_matrix(&mixed[TFP_OG_FORE]),
                                    tfp_graft_local_matrix(&mixed[TFP_OG_HAND])};
@@ -1435,6 +1447,7 @@ static void gik_frame(const Units *u, const Api *a) {
 
 /* ---- round 67: the hand that is drawn (arm_drive.h TfpArmDriveVisible), and the left arm's reach with the drive off ---- */
 enum { RIG_HAND = 13 }; /* the rig's l_hand (the map's TFP_OG_HAND, checked where the reach runs) */
+enum { RIG_ELBOW = 12 }; /* round 70: the rig's left elbow (the map's TFP_OG_FORE, checked where the reach runs) */
 static void vis_point(TfpArmDriveVisPoint *p, float m) {
   if (!isfinite(m)) return;
   if (!p->n || m < p->least_m) p->least_m = m;
@@ -1481,6 +1494,49 @@ static void vis_arms(const Units *u, uintptr_t rig_worlds) {
     d.vis.seen.arm_units++, d.vis.seen.hand_bones += e->node != UINT32_MAX;
   }
 }
+/* Round 70: the change from the grip node's frame to the hand's in force this frame: the natural hold's (the reach with
+ * Animated arms off), else a pose's (grip_try.txt), else none (the node's own frame). */
+static const TfpGraftMatrix *grip_k_now(void) {
+  if (d.grip.has_hold) return &d.grip.hold_k;
+  return d.grip.pose_on && d.grip.has_k ? &d.grip.k : NULL;
+}
+/* Round 70: the rig's left arm (nodes 7, 10, 11, 12, 13) in the camera's frame (right, forward, up) at the entry and as
+ * written, for the arm line: where the shoulder, the elbow and the hand are seen from the eye. */
+static void vis_arm(TfpArmDriveVisible *v, unsigned point) {
+  static const unsigned nodes[TFP_ARM_VIS_ARM_NODES] = {7, 10, 11, 12, 13};
+  TfpGraftMatrix camera, n;
+  if (point > TFP_ARM_VIS_WRITTEN || unit(d.vis.camera_ref) != d.vis.camera || !world_of(d.vis.camera, 0, &camera) || !tfp_graft_rigid(&camera)) return;
+  static const unsigned axis[3] = {0, 4, 8}; /* right (X), forward (Y), up (Z): the camera node's axes */
+  for (unsigned i = 0; i < TFP_ARM_VIS_ARM_NODES; ++i) {
+    if (!rd(d.vis.rig_worlds + 64 * (uintptr_t)nodes[i], &n, sizeof n) || !tfp_graft_rigid(&n)) return;
+    for (unsigned k = 0; k < 3; ++k) {
+      double at = 0;
+      for (unsigned j = 0; j < 3; ++j) at += ((double)n.values[12 + j] - camera.values[12 + j]) * camera.values[axis[k] + j];
+      v->arm[point][i][k] = (float)at;
+      if (i == 0 && point == TFP_ARM_VIS_ENTRY)
+        for (unsigned r = 0; r < 3; ++r) {
+          double along = 0;
+          for (unsigned j = 0; j < 3; ++j) along += (double)n.values[4 * r + j] * camera.values[axis[k] + j];
+          v->root_axes[r][k] = (float)along;
+        }
+    }
+  }
+  v->has_arm |= 1u << point;
+  v->joint1 = d.map.fp[1], v->joint1_parent = d.map.parent[1];
+  v->hold_turn = d.grip.has_hold ? d.grip.hold_turn : 0, v->hold_tilt = d.grip.has_hold ? d.grip.hold_tilt : 0, v->natural = d.grip.has_hold;
+  v->pole = d.grip.ik.has_pole ? TFP_REACH_POLE_EYE : d.grip.ik.pose_pole ? TFP_REACH_POLE_POSE : TFP_REACH_POLE_FIXED, v->thumb_forward = d.grip.has_along, v->anchored = d.grip.ik.has_anchor;
+  if (point == TFP_ARM_VIS_ENTRY && d.vis.body && unit(d.vis.body_ref) == d.vis.body) { /* the body's own left shoulder, for comparison */
+    uintptr_t worlds;
+    if (ptr(d.vis.body + L_UNIT_WORLDS, &worlds) && rd(worlds + 64 * (uintptr_t)d.map.body[TFP_OG_UPPER], &n, sizeof n) && tfp_graft_rigid(&n)) {
+      for (unsigned k = 0; k < 3; ++k) {
+        double at = 0;
+        for (unsigned j = 0; j < 3; ++j) at += ((double)n.values[12 + j] - camera.values[12 + j]) * camera.values[axis[k] + j];
+        v->body_shoulder[k] = (float)at;
+      }
+      v->has_body_shoulder = true;
+    }
+  }
+}
 static void vis_frame(TfpArmDriveVisible *v, unsigned i, const TfpGraftMatrix *m) {
   for (unsigned r = 0; r < 4; ++r)
     for (unsigned j = 0; j < 3; ++j) v->frame[i][3 * r + j] = m->values[4 * r + j];
@@ -1496,14 +1552,15 @@ static void vis_measure(unsigned point) {
   { /* round 68: measured against the hold the reach aims at (the node with the hand's pose), and every frame in the gun's */
     uintptr_t gun_worlds;
     TfpGraftMatrix root;
-    const bool posed = d.grip.pose_on && d.grip.has_k;
+    const TfpGraftMatrix *k_now = grip_k_now();
+    const bool posed = k_now != NULL;
     if (unit(d.vis.gun_ref) == d.vis.gun && ptr(d.vis.gun + L_UNIT_WORLDS, &gun_worlds) && rd(gun_worlds, &root, sizeof root) && tfp_graft_rigid(&root)) {
       const TfpGraftMatrix in[2] = {tfp_graft_relative(&grip, &root), tfp_graft_relative(&hand, &root)};
       if (point == TFP_ARM_VIS_ENTRY) vis_frame(v, 0, &in[0]);
       vis_frame(v, 2 + point, &in[1]);
       if (point == TFP_ARM_VIS_DRAWN) {
         TfpGraftMatrix camera, held = in[0];
-        if (posed) held = tfp_graft_product(&d.grip.k, &in[0]);
+        if (posed) held = tfp_graft_product(k_now, &in[0]);
         vis_frame(v, 1, &held);
         if (unit(d.vis.camera_ref) == d.vis.camera && world_of(d.vis.camera, 0, &camera)) {
           const TfpGraftMatrix c = tfp_graft_relative(&camera, &root);
@@ -1511,7 +1568,7 @@ static void vis_measure(unsigned point) {
         }
       }
     }
-    if (posed) grip = tfp_graft_product(&d.grip.k, &grip);
+    if (posed) grip = tfp_graft_product(k_now, &grip);
   }
   vis_point(&v->hand[point], grip_gap(hand.values + 12, grip.values + 12));
   { /* round 67b: its turn from the grip's node, so a wrong turn is measured, not inferred */
@@ -1520,6 +1577,7 @@ static void vis_measure(unsigned point) {
     vis_point(&v->hand_turn[point], degrees);
   }
   if (point == TFP_ARM_VIS_ENTRY) d.vis.entry_m = grip_gap(hand.values + 12, grip.values + 12);
+  vis_arm(v, point); /* round 70 */
   for (unsigned i = 0; i < d.vis.arm_count; ++i) { /* the first arm unit with a bone on the hand: the glove */
     if (d.vis.arm[i].node == UINT32_MAX || unit(d.vis.arm[i].ref) != d.vis.arm[i].object || !world_of(d.vis.arm[i].object, d.vis.arm[i].node, &bone)) continue;
     vis_point(&v->glove[point], grip_gap(bone.values + 12, grip.values + 12));
@@ -1553,6 +1611,7 @@ static void vis_begin(const Units *u, bool drive_on) {
   uint32_t grip_ref = 0, grip_node = 0;
   if (u->gun_away || !u->weapon || !gik_bind(u->weapon, &why) || gik_choose(u, &grip, &grip_ref, &grip_node) != 1) { v->no_grip++; return; }
   d.vis.on = true, d.vis.rig = u->rig, d.vis.rig_ref = u->rig_ref, d.vis.rig_worlds = rig_worlds, d.vis.camera = u->camera, d.vis.camera_ref = u->camera_ref;
+  d.vis.body = u->body, d.vis.body_ref = u->body_ref;
   d.vis.grip = grip, d.vis.grip_ref = grip_ref, d.vis.grip_node = grip_node, d.vis.gun = u->weapon, d.vis.gun_ref = u->weapon_ref;
   vis_measure(TFP_ARM_VIS_ENTRY);
   TfpGraftMatrix hand, own;
@@ -1594,15 +1653,69 @@ static void reach_alone(const Units *u, const Api *a) {
   for (unsigned i = 0; i < d.joints; ++i) base[i] = target[i] = current[m->fp[i]]; /* d.owned is 0: the game's own */
   TfpGraftMatrix grip, aim;
   bool have = wanted && world_of(d.vis.grip, d.vis.grip_node, &grip) && tfp_graft_rigid(&rig_now[TFP_GRAFT_RIG_ROOT]);
+  d.grip.has_hold = d.grip.has_along = false, d.grip.ik.has_anchor = d.grip.ik.has_pole = false;
   if (have) { /* round 68: the hand's pose on the grip (src/grip_pose.h), not the node's own turn */
     TfpGraftMatrix k;
     if (grip_pose_k(u->weapon, &grip, &k, NULL)) d.grip.k = k, d.grip.has_k = true;
-    const TfpGraftMatrix hold = d.grip.pose_on && d.grip.has_k ? tfp_graft_product(&d.grip.k, &grip) : grip;
+    const bool posed = d.grip.pose_on && d.grip.has_k;
+    TfpGraftMatrix hold = posed ? tfp_graft_product(&d.grip.k, &grip) : grip;
+    double elbow[3] = {rig_now[RIG_ELBOW].values[12], rig_now[RIG_ELBOW].values[13], rig_now[RIG_ELBOW].values[14]};
+    { /* round 70: the shoulder the arm hangs from, fixed in the camera's frame: the placement moves the rig's root, and with it
+       * the rig's own shoulder (34 cm right and level with the eye at round 69's placement: the arm came from the right) */
+      TfpGraftMatrix camera;
+      const TfpGraftMatrix *root = &rig_now[TFP_GRAFT_RIG_ROOT];
+      const bool seen = u->camera && world_of(u->camera, 0, &camera) && tfp_graft_rigid(&camera);
+      if (seen && d.grip.pole == TFP_REACH_POLE_EYE) { /* down and a little out as the eye sees it, in node 7's frame */
+        static const double hint[3] = {-.35, -.15, -.92};
+        double w[3];
+        for (unsigned j = 0; j < 3; ++j) w[j] = hint[0] * camera.values[j] + hint[1] * camera.values[4 + j] + hint[2] * camera.values[8 + j];
+        for (unsigned i = 0; i < 3; ++i) d.grip.ik.pole[i] = w[0] * root->values[4 * i] + w[1] * root->values[4 * i + 1] + w[2] * root->values[4 * i + 2];
+        d.grip.ik.has_pole = true;
+      }
+      if (d.grip.anchor_on && seen && tfp_graft_rigid(&rig_now[10]) && tfp_graft_rigid(&rig_now[RIG_HAND])) {
+        double w[3], rel[3];
+        for (unsigned j = 0; j < 3; ++j)
+          w[j] = camera.values[12 + j] + d.grip.anchor_eye[0] * camera.values[j] + d.grip.anchor_eye[1] * camera.values[4 + j] + d.grip.anchor_eye[2] * camera.values[8 + j];
+        for (unsigned j = 0; j < 3; ++j) rel[j] = w[j] - root->values[12 + j];
+        for (unsigned i = 0; i < 3; ++i) d.grip.ik.anchor[i] = rel[0] * root->values[4 * i] + rel[1] * root->values[4 * i + 1] + rel[2] * root->values[4 * i + 2];
+        d.grip.ik.has_anchor = true;
+        /* the elbow the reach will make from there (the hand's turn is chosen for it): the bones' lengths are the rig's */
+        double pole[3] = {0, 0, -1}, e[3];
+        if (d.grip.ik.has_pole)
+          for (unsigned j = 0; j < 3; ++j) pole[j] = d.grip.ik.pole[0] * root->values[j] + d.grip.ik.pole[1] * root->values[4 + j] + d.grip.ik.pole[2] * root->values[8 + j];
+        const double p[3] = {hold.values[12], hold.values[13], hold.values[14]};
+        double ua[3], fa[3];
+        for (unsigned j = 0; j < 3; ++j) ua[j] = rig_now[RIG_ELBOW].values[12 + j] - rig_now[10].values[12 + j], fa[j] = rig_now[RIG_HAND].values[12 + j] - rig_now[RIG_ELBOW].values[12 + j];
+        if (tfp_og_elbow_at(w, p, tfp_og_len(ua), tfp_og_len(fa), pole, e)) memcpy(elbow, e, sizeof elbow);
+      }
+    }
+    if (d.grip.natural_hold && tfp_graft_rigid(&rig_now[RIG_ELBOW])) {
+      /* round 70: the hand turned about the handle to the game's own elbow (src/grip_hold.h); the handle in the hand's frame */
+      double at[3], up[3], turn, tilt;
+      if (posed) tfp_grip_pose_in_hand(&d.grip.k, tfp_gf_handle_at, 1, at), tfp_grip_pose_in_hand(&d.grip.k, tfp_gf_handle_up, 0, up);
+      else memcpy(at, tfp_gf_handle_at, sizeof at), memcpy(up, tfp_gf_handle_up, sizeof up);
+      TfpGraftMatrix natural;
+      if (tfp_grip_hold_natural(&hold, at, up, elbow, TFP_GRIP_HOLD_TURN_DEGREES * TFP_OG_PI / 180, TFP_GRIP_HOLD_TILT_DEGREES * TFP_OG_PI / 180, &natural, &turn,
+                                &tilt)) {
+        d.grip.hold_k = tfp_graft_relative(&natural, &grip), d.grip.has_hold = tfp_graft_rigid(&d.grip.hold_k);
+        if (d.grip.has_hold) hold = natural, d.grip.hold_turn = (float)(turn * 180 / TFP_OG_PI), d.grip.hold_tilt = (float)(tilt * 180 / TFP_OG_PI);
+      }
+    }
+    if (d.grip.thumb_forward) { /* round 70: the gun's forward in the hand's frame, for the straight thumb */
+      uintptr_t gun_worlds;
+      TfpGraftMatrix root;
+      if (ptr(u->weapon + L_UNIT_WORLDS, &gun_worlds) && rd(gun_worlds, &root, sizeof root) && tfp_graft_rigid(&root)) {
+        for (unsigned j = 0; j < 3; ++j)
+          d.grip.along[j] = (double)root.values[4] * hold.values[4 * j] + (double)root.values[5] * hold.values[4 * j + 1] + (double)root.values[6] * hold.values[4 * j + 2];
+        d.grip.has_along = true;
+      }
+    }
     aim = tfp_graft_relative(&hold, &rig_now[TFP_GRAFT_RIG_ROOT]), have = tfp_graft_rigid(&aim);
   }
   TfpGraftMatrix arm[3] = {tfp_graft_local_matrix(&target[TFP_OG_UPPER]), tfp_graft_local_matrix(&target[TFP_OG_FORE]),
                            tfp_graft_local_matrix(&target[TFP_OG_HAND])};
   d.grip.ik.pinned = have; /* nothing pins the game's own hand: once held, the distance from it is not asked */
+  d.grip.ik.pose_pole = d.grip.pole == TFP_REACH_POLE_POSE; /* round 70: the elbow on the game's own side */
   const TfpOffhandResult r = tfp_offhand_step(&d.grip.ik, &arm[0], &arm[1], &arm[2], have ? &aim : NULL, have, seconds);
   tfp_graft_set_local(&target[TFP_OG_UPPER], &arm[0]), tfp_graft_set_local(&target[TFP_OG_FORE], &arm[1]), tfp_graft_set_local(&target[TFP_OG_HAND], &arm[2]);
   if (have) {
@@ -1732,6 +1845,29 @@ const char *tfp_arm_drive_visible_frames_line(const TfpArmDriveVisible *v) {
   return line;
 }
 
+const char *tfp_arm_drive_visible_arm_line(const TfpArmDriveVisible *v) {
+  static char line[690];
+  static const char *const names[TFP_ARM_VIS_ARM_NODES] = {"root 7", "shoulder 10", "node 11", "elbow 12", "hand 13"};
+  if (!(v->has_arm & 1)) return NULL;
+  const float(*r)[3] = v->root_axes;
+  size_t at = (size_t)snprintf(line, sizeof line, "root 7 axes X(%.2f %.2f %.2f) Y(%.2f %.2f %.2f) Z(%.2f %.2f %.2f); node 11 is joint 1's (parent node %u)",
+                               (double)r[0][0], (double)r[0][1], (double)r[0][2], (double)r[1][0], (double)r[1][1], (double)r[1][2], (double)r[2][0],
+                               (double)r[2][1], (double)r[2][2], (unsigned)v->joint1_parent);
+  for (unsigned p = 0; p <= TFP_ARM_VIS_WRITTEN && at < sizeof line; ++p) {
+    if (!(v->has_arm >> p & 1)) continue;
+    at += (size_t)snprintf(line + at, sizeof line - at, "; %s", p ? "written" : "entry");
+    for (unsigned i = 0; i < TFP_ARM_VIS_ARM_NODES && at < sizeof line; ++i)
+      at += (size_t)snprintf(line + at, sizeof line - at, " %s(%.3f %.3f %.3f)", names[i], (double)v->arm[p][i][0], (double)v->arm[p][i][1], (double)v->arm[p][i][2]);
+  }
+  if (v->has_body_shoulder && at < sizeof line)
+    at += (size_t)snprintf(line + at, sizeof line - at, "; the body's l_shoulder (%.3f %.3f %.3f)", (double)v->body_shoulder[0], (double)v->body_shoulder[1], (double)v->body_shoulder[2]);
+  if (at < sizeof line)
+    snprintf(line + at, sizeof line - at, "; shoulder %s, elbow %s, hold %s (turn %.0f, tilt %.0f deg), thumb %s", v->anchored ? "anchored to the eye" : "the rig's",
+             v->pole == TFP_REACH_POLE_EYE ? "down and out from the eye" : v->pole == TFP_REACH_POLE_POSE ? "on the game's side" : "on the fixed pole",
+             v->natural ? "natural" : "the node's", (double)v->hold_turn, (double)v->hold_tilt, v->thumb_forward ? "forward" : "up the handle");
+  return line;
+}
+
 /* ---- one frame (graft:662-817 graft_present, its steady action path) ---- */
 static uint32_t drive(const Units *u) {
   static TfpGraftMatrix body[TFP_GRAFT_BODY_NODES], poses[TFP_GRAFT_JOINTS];
@@ -1825,15 +1961,29 @@ static void grip_pose_fingers(void) {
   TfpGripFingers *f = &d.grip.fingers;
   if (!f->ok) return;
   const TfpGripPose *pose = &d.grip.pose;
-  if (!d.grip.pose_on || !d.grip.has_k) {
-    for (unsigned i = 0; i < TFP_GF_THUMB; ++i) f->curl[i] = tfp_gf_curl_degrees[i];
-    f->thumb_turn = TFP_GF_THUMB_TURN_DEGREES;
-    memcpy(f->handle_at, tfp_gf_handle_at, sizeof f->handle_at), memcpy(f->handle_up, tfp_gf_handle_up, sizeof f->handle_up);
-    return;
+  const TfpGraftMatrix *k = grip_k_now();
+  const bool posed = d.grip.pose_on && d.grip.has_k;
+  for (unsigned i = 0; i < TFP_GF_THUMB; ++i) f->curl[i] = posed ? pose->curl[i] : tfp_gf_curl_degrees[i];
+  f->thumb_turn = posed ? pose->thumb_turn : TFP_GF_THUMB_TURN_DEGREES;
+  if (!k) memcpy(f->handle_at, tfp_gf_handle_at, sizeof f->handle_at), memcpy(f->handle_up, tfp_gf_handle_up, sizeof f->handle_up);
+  else tfp_grip_pose_in_hand(k, tfp_gf_handle_at, 1, f->handle_at), tfp_grip_pose_in_hand(k, tfp_gf_handle_up, 0, f->handle_up);
+  memcpy(f->thumb_along, f->handle_up, sizeof f->thumb_along);
+  if (d.grip.has_along) { /* round 70: forward beside the handle; square to the handle, so it lies along its side */
+    double along[3], rise = 0;
+    memcpy(along, d.grip.along, sizeof along);
+    for (unsigned j = 0; j < 3; ++j) rise += along[j] * f->handle_up[j];
+    for (unsigned j = 0; j < 3; ++j) along[j] -= rise * f->handle_up[j];
+    const double n = tfp_og_len(along);
+    if (n > 1e-6)
+      for (unsigned j = 0; j < 3; ++j) f->thumb_along[j] = along[j] / n;
   }
-  for (unsigned i = 0; i < TFP_GF_THUMB; ++i) f->curl[i] = pose->curl[i];
-  f->thumb_turn = pose->thumb_turn;
-  tfp_grip_pose_in_hand(&d.grip.k, tfp_gf_handle_at, 1, f->handle_at), tfp_grip_pose_in_hand(&d.grip.k, tfp_gf_handle_up, 0, f->handle_up);
+}
+void tfp_arm_drive_set_reach_style(unsigned pole, bool natural_hold, bool thumb_forward) {
+  d.grip.pole = pole, d.grip.natural_hold = natural_hold, d.grip.thumb_forward = thumb_forward;
+}
+void tfp_arm_drive_set_reach_shoulder(const double *eye) {
+  d.grip.anchor_on = eye != NULL;
+  if (eye) memcpy(d.grip.anchor_eye, eye, sizeof d.grip.anchor_eye);
 }
 void tfp_arm_drive_set_grip_pose(const TfpGripPose *pose) {
   if (pose) d.grip.pose = *pose;

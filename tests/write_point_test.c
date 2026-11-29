@@ -126,12 +126,34 @@ static void test_point_without_write(void) {
   CHECK(!strcmp(seq, "R|DA"));
 }
 
+/* Round 70: the default. With Animated arms off the left hand's reach runs and writes before the render preparation, the point
+ * the screen shows; arms_draw.txt puts it back at the draw (round 69's default, where nothing written is seen) and stops the
+ * reach unless visible_hand_on.txt asks for it. Animated arms on stays at the draw (round 70's verdict: its copy of the body's
+ * arms is not shown). The experiment's lever (arm_points.txt with arm_write_point.txt) overrules them all. */
+static void test_default_choice(void) {
+  const TfpWritePointWant off = tfp_write_point_want(false, false, false, false);
+  CHECK(off.point == TFP_WRITE_POINT_PREPARE && off.reach && off.slots == 1u << (TFP_WRITE_POINT_PREPARE - 1));
+  const TfpWritePointWant on = tfp_write_point_want(true, false, false, false);
+  CHECK(on.point == TFP_WRITE_POINT_DRAW && on.slots == 1u << (TFP_WRITE_POINT_PREPARE - 1)); /* the slot stays in for a live switch */
+  /* the option is live: off again goes back to the preparation */
+  CHECK(tfp_write_point_want(false, false, false, false).point == TFP_WRITE_POINT_PREPARE);
+  const TfpWritePointWant draw = tfp_write_point_want(false, true, false, false);
+  CHECK(draw.point == TFP_WRITE_POINT_DRAW && !draw.reach && draw.slots == 0);
+  CHECK(tfp_write_point_want(true, true, false, false).point == TFP_WRITE_POINT_DRAW);
+  const TfpWritePointWant asked = tfp_write_point_want(false, true, true, false); /* arms_draw.txt with visible_hand_on.txt */
+  CHECK(asked.point == TFP_WRITE_POINT_DRAW && asked.reach && asked.slots == 0);
+  const TfpWritePointWant lever = tfp_write_point_want(false, false, false, true);
+  CHECK(lever.slots == 7u && lever.reach && lever.point == TFP_WRITE_POINTS); /* TFP_WRITE_POINTS: the lever's file chooses */
+  CHECK(tfp_write_point_want(true, true, false, true).slots == 7u);
+}
+
 int main(void) {
   test_draw_point();
   test_prepare_point();
   test_no_draw();
   test_switch();
   test_point_without_write();
+  test_default_choice();
   printf("write point: %u checks passed\n", checks);
   return 0;
 }
