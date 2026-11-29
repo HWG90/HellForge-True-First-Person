@@ -35,7 +35,7 @@ GLOVE = re.compile(r"^the glove's bone on the rig's hand from the fitted grip's 
 IK = re.compile(r"(\d+) frames still this mod's record, (\d+) rewritten by the game")
 CAMERA = re.compile(r"once drawn the hand is ([-+\d.]+) m right, ([-+\d.]+) m up, ([-+\d.]+) m forward of the grip")
 NONE = "no fitted grip node on the gun in the hands"
-HELD_M = 0.02   # the probe's own "on the grip as drawn"
+HELD_M = 0.02   # the probe's own "on the grip in the rig's matrices" (round 68: not what the screen shows)
 
 
 def _point(groups, k):

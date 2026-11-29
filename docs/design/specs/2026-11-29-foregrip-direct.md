@@ -419,3 +419,99 @@ the lines the C test prints (both parts, the three modes, no grip, windows, the 
 What decides next: if step 5's shot shows the glove on the grip, the reach can be considered for a default later, with
 the let-go's threshold checked against the step 5 actions' entry distances; if it does not, the next round changes the
 rig's IK target itself (round 67's "What the readings decide next").
+
+## Round 68 (2026-11-29): the hand's turn is not why; no write of the rig's left arm at the primary draw is drawn
+
+Branch `round68-grip-pose`, from main at 1b1fb6d. Three harness sessions (AR-23 Liberator with the real Vertical Grip,
+`levers.py loadout ... --grip`, `grip_node 8` in every one). The version is not changed.
+
+### The task, and what the run found instead
+
+The task was to turn the hand: round 67's probe had the drawn hand on the grip's node 8 (0.000 m, 0.2 degrees) and the
+user's picture had it palm up with the fingers open, so the node's frame looked like the wrong frame for a hand. To see
+the hand the Liberator was moved into the middle of the screen (a placement of 34 cm right, 25 forward, 16.5 up and 35
+degrees of yaw: the editor, live, in session 1; the same written to the user's `settings.json` for sessions 2 and 3; the
+user's files put back byte for byte afterwards), and a live lever (below) let the hand's written pose be changed once a
+second inside one session.
+
+- **Session 1** (Animated arms on). The written pose was changed three times while the gun and the camera stayed still:
+  the node's own frame; palm up (the hand's X along the gun's forward, its back down); fingers up the handle (X up the
+  handle, its back to the gun's left). Each time the probe read the rig's node 13 and the glove's bone on the new pose
+  once the draw returned (written and drawn 0.000 m, 0.0 to 0.3 degrees from the pose; the entry, the game's pose, 56.8
+  and then 117.3 degrees from it). The three pictures show the same hand in the same pose: the left glove behind
+  the vertical grip, between it and the trigger guard, fingers straight and pointing away from the camera (up on the
+  screen). That is where the game's own pose has it (projected through the camera's frame: within the error that the
+  grip's own projection shows), not where any of the three writes put it (the node's own frame would have the wrist
+  7.8 cm to the gun's left of the handle, nearer the camera than the grip).
+- **Session 2** (Animated arms on, `arms_live_keep.txt`: the written joints left in the rig to the next frame, as before
+  round 13). The same three poses, the same three identical pictures.
+- **Session 3** (Animated arms on, `arm_bend.txt`: the drive turns l_shoulder, rig node 10, 70 degrees at the primary
+  draw; `Arms: +30 frames driven` every second). The left arm on the screen is the game's, unchanged.
+
+So the user's words ("the arms look no different on or off") are exactly right: in this build nothing the arm drive or
+the alone reach writes into the first-person rig at the primary draw reaches the picture, kept to the next frame or
+not, whatever the hand's turn. Round 67's probe reads the rig's CPU matrices (the world array the drive writes and
+`World.update_unit` evaluates), and those are not what the renderer skins the arms from in that frame. No turn or finger
+rule can make a grip by this road, so this round does not change the default turn. What the screen is skinned from
+(the animation's own bone matrices, sent to the renderer before the world render the hook sits in, is the likely one;
+the placement, which the pose helper writes during the game's own update, does move the arms and the gun) is for the next round: the hand has to be posed where the
+animation is (the rig's IK target in the animation's own state, round 67's "script slot +0x270 / +0x288 on chain
+0C92A44D, game+0x823149's way"), or the bone matrices the renderer gets have to be found and written.
+
+Pictures (`~/.cache/tfp-grip68/`): `s1-node-a.png` (the first placement, hand off screen), `s1-node-b.png` (node frame),
+`s1-palmup.png`, `s1-up.png` (session 1; `cmp1.png` the three side by side), `s2-node.png`, `s2-palmup.png`, `s2-up.png`
+(session 2; `cmp2.png`), `s3-bend.png` (session 3; `cmp3.png` against `s2-node.png`). In the repository:
+`docs/design/specs/img/round68-hand-writes.jpg` (80 KB): node frame, palm up, fingers up (session 1) and the 70-degree
+shoulder bend (session 3). The session logs are `session1.log` to `session3.log` beside them.
+
+### What the frames line showed (session 1, in the gun root's frame: X right, Y forward, Z up)
+
+- The fitted grip's node 8 on the Liberator: X(0.49 0.87 0.01) Y(-0.08 0.05 -1.00) Z(-0.87 0.49 0.09) at
+  (-0.078, 0.230, -0.023): the same turn as filediver's standard_verticalgrip on the BR-14 (`tests/fp_hand_bind.h`). The
+  node's frame is what round 36b took it for (a hand on the left of the handle, fingers forward round its front, palm to
+  the right); it was never shown.
+- The game's own hand at the entry: X(0.69 0.69 0.19) Y(0.61 -0.42 -0.67) Z(-0.38 0.58 -0.72) at (-0.061, 0.099,
+  -0.058): 13 cm behind the node, 56.8 degrees from its turn. That is the hand on the screen.
+
+### What changed
+
+1. **The probe says what it measures.** The reading "on the grip as drawn (if the screen shows it off: ...)" is now
+   "on the grip in the rig's matrices once the draw returned (not what the screen shows: round 68)"
+   (`tfp_arm_drive_visible_line`; `tools/harness/hand_check.py`'s comment). The lines and their numbers are unchanged.
+2. **A frames line** (`tfp_arm_drive_visible_frames_line`, `TfpArmDriveVisible.frame`, `has_frame`): once a second with
+   the two visible-hand lines, `Grip: frames in the gun's (X right, Y forward, Z up): node X(..) Y(..) Z(..) @(..); hold
+   ...; hand entry ...; hand written ...; hand drawn ...; camera ...`, the last frame of the second, each matrix in the gun
+   root's frame. With it a picture can be checked against the pose by projection.
+3. **A pose for the hand on a grip** (`src/grip_pose.h`, not on by default): the grip frame G from the handle's axis (the
+   node's -Y) and the gun's forward (R, F, U), the hand a fixed pose in G (X, Z, the wrist's place, the finger curls, the
+   thumb's turn), `tfp_grip_pose_k` the change K from the node's frame to the hand's. `tfp_arm_drive_set_grip_pose`
+   (NULL: the node's own frame, the default and every earlier round's behaviour) applies K to the target of both
+   reaches (the drive's `grip_target`, the alone `reach_alone`) and to the probe's hold; the fingers then close to the
+   pose's curls and to the handle carried into the hand's frame (`TfpGripFingers` now carries its curls, thumb turn and
+   handle axis; `tfp_grip_fingers_find` sets them to the constants, so nothing changes without a pose). The node's own
+   frame as a pose is `TFP_GRIP_POSE_NODE`.
+4. **The lever** (feel build, a test): `grip_try.txt` beside `locked_view.json`
+   (`%LOCALAPPDATA%\Goose\HellForge\TrueFirstPerson`), read once a second: 9 to 14 numbers (X along R F U, Z along R F U,
+   the wrist from the node along R F U, then the curls of pinky ring middle index and the thumb's turn), `Test:
+   grip_try.txt: the hand's pose ...` when it changes; `node`, anything else or no file: the node's own frame. For the
+   round that finds a write the screen shows: the pose can then be tuned in one session.
+
+### Tests
+
+`tests/offhand_grip_test.c` `test_grip_pose`: on the vertical grip's node G is within 6 degrees of the gun's axes (the
+handle stands 5.4 degrees off square); `TFP_GRIP_POSE_NODE` gives K = identity within 0.1 degree and 1 mm; a pose's hand
+(X up the handle, Z made square, the wrist where the pose says); K carries the node to the hand in another frame; the
+handle point and direction carried into the hand's frame land where they were; an angled grip leaning 30 degrees leans the
+hand 30 degrees; a handle along the gun is refused; `tfp_grip_fingers_find` starts the fingers' targets at the
+constants. `tests/arm_drive_test.c` `test_visible_hand_alone`: the reworded reading, the frames line (all six frames,
+under 690 characters, the hold the node without a pose, the drawn hand on it); with a pose (fingers up the handle, the
+wrist 2 cm left) the reach turns the hand to it and the probe measures against it, still put back after every draw;
+NULL goes back to the node's own frame. `tests/test_harness_visible_hand.py` reads the reworded reading.
+
+### Only the game can show (next round)
+
+- Where the renderer's arm bone matrices come from and when they are made, and a write that reaches them (or the
+  rig's IK target in the animation's state). Until then neither Animated arms nor the reach changes the arms on screen,
+  which also means every earlier "the hand is on the grip" in the log was of matrices that were not drawn.
+- With such a write: the grip pose, tuned with `grip_try.txt` (the starting point for a vertical-grip hold: fingers
+  forward round the handle's front, `TFP_GRIP_POSE_NODE`, the node's own frame, which is a sound hold on paper).

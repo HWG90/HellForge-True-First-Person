@@ -35,6 +35,7 @@ void tfp_wire_engine_allow_arms(bool allowed); /* wire_engine.c: beyond-retail s
 #include "wire_panel.h"
 #include "mod_editor.h"
 #include "render_slot.h"
+#include "grip_pose.h"
 #include "arm_drive.h"
 #include "wire_options.h"
 #include "arm_weight.h"
@@ -955,6 +956,47 @@ static void arms_tick(void) {
       tfp_arm_drive_rest_take(&seen);
       if (seen.frames) say("Rest: %s", tfp_arm_drive_rest_line(&seen));
     }
+#ifdef TFP_FEEL
+    { /* round 68 lever (feel build, a test): grip_try.txt in the user's folder (beside locked_view.json), read once a second:
+       * 9 to 14 numbers, the hand's pose on a fitted grip (src/grip_pose.h: X along R F U, Z along R F U, the wrist from the
+       * node along R F U) then the curls (pinky ring middle index) and the thumb turn (the rest TFP_GRIP_POSE_NODE's). "node",
+       * anything else or no file: the grip node's own frame, as up to round 67. Round 68 found that no turn written here is
+       * drawn (the spec); the lever is for the round that finds a write the screen shows. */
+      static uint64_t next_try_pose;
+      static char told_pose[200] = "\x01";
+      if (now >= next_try_pose) {
+        char path[MAX_PATH + 32], text[200] = "";
+        next_try_pose = now + 1000;
+        if (user_file_path(path, sizeof path, TFP_SETTINGS_FILE, false)) {
+          char *slash = strrchr(path, '\\');
+          if (slash) {
+            strcpy(slash + 1, "grip_try.txt");
+            const size_t n = read_file(path, text, sizeof text - 1);
+            text[n] = 0;
+          }
+        }
+        if (strcmp(text, told_pose)) {
+          TfpGripPose p = TFP_GRIP_POSE_NODE;
+          double v[14];
+          int got = sscanf(text, "%lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf", &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6], &v[7], &v[8], &v[9],
+                           &v[10], &v[11], &v[12], &v[13]);
+          if (!strncmp(text, "node", 4)) tfp_arm_drive_set_grip_pose(NULL), say("Test: grip_try.txt: the hand on the grip node's own frame (as without the file)");
+          else if (got >= 9) {
+            memcpy(p.x, v, sizeof p.x), memcpy(p.z, v + 3, sizeof p.z), memcpy(p.at, v + 6, sizeof p.at);
+            for (int i = 0; i < 4 && 9 + i < got; i++) p.curl[i] = v[9 + i];
+            if (got >= 14) p.thumb_turn = v[13];
+            tfp_arm_drive_set_grip_pose(&p);
+            say("Test: grip_try.txt: the hand's pose X(%.2f %.2f %.2f) Z(%.2f %.2f %.2f) @(%.3f %.3f %.3f) curls %.0f %.0f %.0f %.0f thumb %.0f", p.x[0], p.x[1], p.x[2],
+                p.z[0], p.z[1], p.z[2], p.at[0], p.at[1], p.at[2], p.curl[0], p.curl[1], p.curl[2], p.curl[3], p.thumb_turn);
+          } else {
+            tfp_arm_drive_set_grip_pose(NULL);
+            if (told_pose[0] != 1) say("Test: grip_try.txt: gone or unread; the hand on the grip node's own frame again");
+          }
+          snprintf(told_pose, sizeof told_pose, "%s", text);
+        }
+      }
+    }
+#endif
     { /* the grip: once a second while it runs, and once whenever it lets go of the grip for another reason */
       static uint64_t next_grip;
       static uint32_t told_state = UINT32_MAX;
@@ -977,6 +1019,8 @@ static void arms_tick(void) {
           const char *seen = parts ? tfp_arm_drive_visible_line(&v, 0) : NULL, *more = parts > 1 ? tfp_arm_drive_visible_line(&v, 1) : NULL;
           if (seen) say("Grip: visible hand: %s", seen);
           if (more) say("Grip: visible hand, glove and gun: %s", more);
+          const char *frames = parts > 1 ? tfp_arm_drive_visible_frames_line(&v) : NULL; /* round 68 */
+          if (frames) say("Grip: frames in the gun's (X right, Y forward, Z up): %s", frames);
         }
         const char *units = g.frames ? tfp_arm_drive_grip_units_line(&g, true) : NULL; /* round 36: whenever the gun's units change */
         if (units) say("Grip: %s", units);
