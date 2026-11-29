@@ -844,9 +844,10 @@ static void arms_start(void) {
   if (!grip_off && game_ik_off) say("Test: game_ik_off.txt: the game's left-hand IK keeps its target on the gun's own IK_left node; a fitted grip is held "
                                     "by the mod's reach alone");
   else if (!grip_off)
-    say("Grip: on a fitted foregrip or vertical grip the game's own left-hand IK is aimed there too: the gun's own IK_left node (its "
-        "target) is moved onto the grip's node while the hand holds it, and put back when it lets go. A file game_ik_off.txt beside "
-        "the DLL leaves the game's IK on the gun's own node, to compare");
+    say("Grip: on a fitted foregrip or vertical grip the game's own left-hand IK is aimed there: the gun's own IK_left node (its "
+        "target) is moved onto the grip's node whenever the gun is in both hands, with Animated arms on or off (round 63: no longer only "
+        "once the body's hand is on a grip node), and put back for a reload the game flags, an action, a swap or the gun put away. "
+        "A file game_ik_off.txt beside the DLL leaves the game's IK on the gun's own node, to compare");
   const char *why = tfp_render_slot_contract();
   if (why) {
     snprintf(arms_refusal, sizeof arms_refusal, "%s", why);
@@ -854,6 +855,7 @@ static void arms_start(void) {
   }
   else say("Arms: render hook contract passed: the primary draw (game+0xab7ac7) calls the world renderer (exe+0x318150) through the "
            "application table's slot +0x28, which holds it; %s", arms_live || arms_bend ? "the hook goes in when the view is switched on"
+           : !grip_off && !game_ik_off ? "with Animated arms off it goes in when the view is switched on for the game's IK target on a fitted grip alone"
            : "the hook is not put in while Animated arms is off (it goes in when the option is switched on with the view on)");
 }
 /* Every tick while running. The hook is in only while the drive is switched on (Animated arms, or arm_bend.txt, and the view on);
@@ -864,6 +866,11 @@ static void arms_tick(void) {
   static TfpArmDriveStats before;
   const uint64_t now = GetTickCount64();
   const bool wanted = (arms_live || arms_bend) && wire.controller.enabled;
+  /* Round 63: with Animated arms off the game's own arms are posed by the game's IK onto the gun's IK_left, so the hook is
+   * also wanted for the IK target alone (src/arm_drive.h tfp_arm_drive_set_game_ik_alone): the grip option on, no test file
+   * against it. Nothing of the rig is written then. */
+  const bool ik_alone = !arms_live && !arms_bend && !grip_off && !game_ik_off && tfp_wire_settings_first_person_arms(&wire) && wire.controller.enabled;
+  const bool hooked = wanted || ik_alone;
   tfp_render_slot_tick();
   { /* While aiming the game's own aim pose shows (src/arm_weight.h): the copy fades out and back in 120 ms. */
     static float weight = 1; static uint64_t weighed;
@@ -889,6 +896,7 @@ static void arms_tick(void) {
     tfp_arm_drive_set_grip(!grip_off && tfp_wire_settings_first_person_arms(&wire), tfp_wire_settings_sidearm(&wire));
     tfp_pose_set_sidearm(tfp_wire_settings_sidearm(&wire)); /* round 49e: for the "Reload rest:" line only */
     tfp_arm_drive_set_game_ik(!game_ik_off); /* round 42b: the game's IK target on a fitted grip (only while the grip runs) */
+    tfp_arm_drive_set_game_ik_alone(ik_alone); /* round 63: and with the drive off */
     tfp_arm_drive_set_grip_thumb(!tfp_locked_view_foregrip_thumb_wrapped(&wire)); /* round 42b: "Foregrip thumb", Straight unless Wrapped */
   }
   { /* The resting weapon pose (src/arm_drive.h): the clock, whether this tick is a rest and in which stance, and the body's layer states.
@@ -944,7 +952,7 @@ static void arms_tick(void) {
       }
     }
   }
-  if (wanted) {
+  if (hooked) {
     if (!tfp_render_slot_installed() && now >= next_try) {
       next_try = now + 500;
       const char *why = tfp_render_slot_install();

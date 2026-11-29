@@ -16,7 +16,13 @@
  * What is done about it: while the drive holds the hand on an attachment's grip node, the gun's own IK_left node (a leaf
  * locator, no mesh) is given the attachment node's pose in the gun's frame, so the game's IK and hand pose put the hand on
  * the fitted grip. It eases there and back in tfp_gik_seconds of the distance, and the game's own record goes back exactly when the hand
- * lets go, the gun or its attachment changes, or the drive stops. */
+ * lets go, the gun or its attachment changes, or the drive stops.
+ *
+ * Round 63 (docs/design/specs/2026-11-29-foregrip-direct.md): the target no longer waits for the drive's gate to hold the
+ * body's hand on a grip node (a hand the IK had never brought there was never held: nothing moved). Whenever the gun is in
+ * both hands, no reload the game flags and no hold runs, a fitted attachment's grip node is the target (the underbarrel
+ * slot's first, else the nearest to the gun's IK_left), also with Animated arms off, where the arms shown are the game's
+ * own and this IK is all that poses the hand. */
 #ifndef TFP_GAME_IK_H
 #define TFP_GAME_IK_H
 #include "arm_graft.h"
@@ -47,13 +53,14 @@ enum {
   TFP_GIK_UNREAD,     /* the gun's or the attachment's matrices could not be read, or are not rigid */
   TFP_GIK_FAULT,      /* the engine's setter or update faulted */
   TFP_GIK_CARRIES,    /* a unit hangs on the gun's IK_left (refused: it would be dragged along, and a grip on it would run away) */
+  TFP_GIK_ACTION,     /* round 63: the game's action (its reload flag, or the drive's hold): the hand is the game's to move */
   TFP_GIK_WHYS
 };
 static inline const char *tfp_gik_why_name(uint32_t why) {
   static const char *const names[TFP_GIK_WHYS] = {
       "moved", "switched off", "the hand is not held on a grip", "the hand holds the gun's own node, where the game's IK already is",
       "the gun has no IK_left of its own", "the gun's IK_left is not a leaf node", "the gun's or the grip's matrices were not readable",
-      "an engine call faulted", "a unit hangs on the gun's IK_left"};
+      "an engine call faulted", "a unit hangs on the gun's IK_left", "the game's action (a reload it flags, or a hold)"};
   return why < TFP_GIK_WHYS ? names[why] : "?";
 }
 
