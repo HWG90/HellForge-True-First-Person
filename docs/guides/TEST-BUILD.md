@@ -13,7 +13,7 @@ final, many menu options are still in progress, and I want to hear what breaks.
      "True First Person" page.
    - `overlay-host`: NEST 0.8.3-tfp.1, the shared in-game UI the menu, the settings panel and the weapon
      placement editor draw through.
-3. Switch off any other first-person mod (First Person Controller, First Person + VR Mode, the rig trial).
+3. Switch off any other first-person mod. Two cannot run together.
    Two of them cannot run together.
 4. Start HellForge and check that all three are switched on in the mod list.
 
