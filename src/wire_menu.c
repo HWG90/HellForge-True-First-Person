@@ -81,7 +81,7 @@ static const Control CONTROLS[] = {
           "stops in full aim. The camera does not move. 0 turns it off. Default 100.")),
   ROW("weapon_cant_strength", TFP_MK_SLIDER, "Weapon cant (%)", 1, L(weapon_cant_strength), RANGE(0, 200, 5),
       TIP("The weapon tilts a little towards a sideways step and a turn, about 1 degree per metre a second of strafe and 3 degrees "
-          "for a quick turn, never past about 10. It only tilts: the weapon still points where it did. None in full aim. 0 turns it off. "
+          "for a quick turn, never past about 10 at 100 % (the slider scales it: about 19 at 200 %). It only tilts: the weapon still points where it did. None in full aim. 0 turns it off. "
           "Default 100.")),
   ROW("landing_dip_strength", TFP_MK_SLIDER, "Landing dip (%)", 1, L(landing_dip_strength), RANGE(0, 200, 5),
       TIP("After a fall or a jump down, the weapon dips a few centimetres and comes back. Harder landings dip deeper, up to a limit. "

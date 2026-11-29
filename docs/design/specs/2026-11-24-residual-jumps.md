@@ -1429,9 +1429,11 @@ eases in over 4 frames is off its course by its whole step, more than two of the
 under half as far: the rule fired once, moved the damping's point by the step, and the worst step change, the frame
 after, was bigger than main's (30 fps 9 m/s 0.175 -> 0.283 m, 30 fps 6.5 m/s 0.154 -> 0.204 m, 20 fps 9 m/s
 0.10 -> 0.29 m). How far the root is off its course in a frame, over the frame's time, is how much its speed changed;
-a body's own start, stop or turn changes it by no more than it runs (a sprint start is under 10 m/s; a turn back, up to
-twice the run, is held by the courses), a snap by far more (72-C: 0.865 m in 33.4 ms, 26 m/s). So the root alone also
-needs that over `TFP_EYE_DAMP_ROOT_ALONE_SPEED`, 15 m/s (`src/camera_damp.h`, beside `TFP_EYE_DAMP_ROOT_ALONE_COURSES`).
+a start from standing changes it by no more than the body runs (a sprint start is under 10 m/s), a snap by far more (72-C:
+0.865 m in 33.4 ms, 26 m/s). So the root alone also needs that over `TFP_EYE_DAMP_ROOT_ALONE_SPEED`, 15 m/s
+(`src/camera_damp.h`, beside `TFP_EYE_DAMP_ROOT_ALONE_COURSES`). (Corrected in round 62: this is no bound on a body's own
+change of speed, which soak 34 shows at 14.5 to 18.6 m/s in one frame, and the courses hold a turn back only when it
+comes out no faster than it went in; see Round 62, D.)
 At 144 fps nothing changes (a 9 m/s start is 0.06 m in a frame, under the 0.15 m); the cost is that a snap slower than
 15 m/s (under 0.50 m in a 33 ms frame, 0.75 m in 50 ms) is damped as before.
 `tests/camera_damp_test.c`: hard starts at 50, 33.3, 16.7 and 6.94 ms a frame, 6.5 and 9 m/s, both styles: never taken,
@@ -1498,3 +1500,301 @@ head-camera frame (`veil_head`, `head_shown`).
 2. B above.
 3. Only the game can show: that the dive down a slope no longer drops the view with the root, in both styles; and that
    the dive's launch of 52-C 23:36:03.340, now followed as the head's own, reads as the dive and not as a dip.
+
+## Round 62: the smoothing frame (tried, not shipped), and THE FULL DAMPING in a dive (tried, dropped)
+
+Branch `round62-smoothing-frame`, from main fa682c9 (round 61 merged; 0.6.0-feel.65). In the end the round changes no
+camera behaviour: the one change made (C, a dive letting THE CATCH past THE FULL DAMPING) was blocked by two checks
+and dropped (F); what is kept is the diagnoses, two corrected texts (D) and a judge of the eye shown past the head
+(E, F). From the harness runs of
+2026-11-28: the Bodycam soak `~/.cache/tfp-soak-74-C.modlog` (`~/.cache/tfp-feel65/soak-bodycam.out`) and the Stable
+matrix `~/.cache/tfp-soak-73-A.modlog` (`~/.cache/tfp-feel65/matrix.out`). Nothing was run in the game. Every figure
+over "all logs" is the 55 `~/.cache/tfp-soak-*.modlog` replayed with `tools/harness/replay.py`'s `replay(..., ["event"])`
+(THE CATCH as the helper runs it) through two header folders, frame for frame (round 61's comparison driver,
+generalised to take the flags of each side); a step change is the judge's vector measure, a float frame is one whose
+300 ms float is over `trace.FLOAT_M` (0.26 m).
+
+### A. The three flagged frames
+
+**Bodycam #51 dive-back, 03:10:28.768: "jump 0.228 m" (and 0.219 m at .835). The head's own landing under a damping at
+its limit (a change tried, C, and dropped, F: left as on main).** In the launch frame (.444 on the log's clock, written at .467) the root's heading flips 180
+degrees (-35.9 to 144.4) and THE CUT takes the frame (0.239 m carried, let out by .669); from there the root's heading
+does not move again. The head goes back and aside 0.67 m against the root over 300 ms and the eye damping's lag sits
+at its 0.10 m limit (`damp=` 0.100 in every row from .444 to .801). At .768 the head node drops 0.26 m against the
+root (0.65 -> 0.38 m above it), at .801 0.24 m more, and at .835 it stops dead: its step in the world 0.034, 0.260,
+0.242, 0.032 m. Nothing is carried (`correction=0`), the eye is the wanted eye, and the step changes by 0.228 and
+0.219 m: the head's own move, shown whole because the damping is at its limit and THE CATCH does not take a snap of a
+full damping (round 55e, THE FULL DAMPING). Not class W: the root does not turn under the view after the launch, and
+the lag the flip swung round was 0.011 m. (Before round 61, THE CUT took .768 as a cut, 0.071 m there and 0.2015 m at
+.835; round 61's EITHER rule left it to the damping: the head is off its own course by 0.226 m, under the 0.25 m bound.)
+
+**Bodycam #8 dive-swap, 03:08:06.782: "jump 0.251 m". The body's own, a whole-body lurch in a fall (left).** The body
+falls from 11.8 m (the root going down 0.36 to 0.41 m a frame, 11 to 12 m/s; the Body line says ragdoll flag 1, off
+foot 0; kind 4, no dive told). In one frame (tick 596390859.6, written at .748) root and head go 0.653 and 0.629 m (the
+root's heading 91 -> 179 degrees), and in the next they are back on the fall's course (0.408 and 0.399 m, the heading
+92). The eye is the wanted eye, nothing carried, the damping 0.001 to 0.016 m: its step changes by 0.230 and 0.251 m
+where the root's changes by 0.248 and 0.250 m. The judge (`matrix.py`, the body's lunge) pairs an eye's change with the
+root's only where the two are within half the root's (0.125 m); here they are 0.090 and 0.143 m apart (the head moved
+against the root by 0.09 m and back), so .782 is called the eye's own. It is the same kind as round 61's "left 1"
+(a body moved whole), in one frame and back the next: nothing here can tell it from a body thrown.
+
+**Stable matrix sprint FAIL, 02:48:11.032: "jump 0.104 m (body 0.101)". A low vault in the native view: the filter's
+(left).** The sprint ran into a ledge: mask 0x20 from 02:48:10.396 ("holding the native view through an action") to
+10.898, the root rising 0.32 -> 0.80 m. After the hold ended (the State edge at 10.898 opens the window, jumps looked
+for) the root slows to a stop and the rig eye stands up against it (the head node 1.15 -> 1.46 m above the root over
+300 ms); the filter takes four of those frames as jumps (10.964, 11.032, 11.065, 11.099), carries 0.04 -> 0.155 m and
+eases it out: the eye's step changes by 0.104 m where the wanted eye's changes by 0.071 m (and 0.078 against 0.052 at
+11.132). This is round 24's "low vaults held in the native view", the rig's own dip and rise halved by the filter,
+which was left then. The earlier matrices' sprints (feel46 to feel64) measured 0.000 to 0.081 m.
+
+### B. The smoothing frame (tried; not shipped)
+
+The idea: the eye damping keeps its lag against the body root in the root's axes, so a root that spins under a still
+view swings the lag round with it; keep it in a frame that does not turn with the root, and a spin under a still view
+moves nothing. Four frames were tried on scratch copies of main's headers, all through `replay_filter.c`'s "dampframe"
+(the damping run again in `tfp_damp_frame_step`'s frame from the first row where that frame is not the root's):
+
+| | frame |
+|---|---|
+| F1 | round 49's `tfp_damp_frame_step` as it is (level; turns with the root only as far as the view turns the same way; goes with a heading that jumps over 90 degrees) |
+| F2 | the same without that re-seat |
+| F3 | the world's axes |
+| F4 | the view's heading (level) |
+
+Each is compared with the same rows run again in the root's axes ("rootframe"), because running the damping again
+itself moves frames (main's headers, the log's damping against the same rows run again in the root's axes: 2,061 frames
+better and 862 worse by over 5 mm before any frame is changed).
+
+| over all logs | frames with a step change of 0.06 m or more | better / worse by over 5 mm | of those at 0.06 m or more | float frames | float worse / better by over 0.03 m |
+|---|---|---|---|---|---|
+| F1 | 3,392 -> 3,379 | 552 / 288 | 73 / 60 | 305 -> 319 | 305 / 119 |
+| F2 | 3,392 -> 3,376 | 569 / 308 | 81 / 71 | 305 -> 319 | 315 / 125 |
+| F3 | 3,388 -> 3,372 | 602 / 319 | 89 / 71 | 310 -> 320 | 315 / 111 |
+| F4 | 3,388 -> 3,375 | 769 / 980 | 88 / 74 | 310 -> 328 | 491 / 153 |
+
+THE CUT decides the same in every log (40 rows) in all four.
+
+**Class W in the damping** (the 463 head-camera rows of all logs where the damping ran and the root's heading turned by
+0.1 rad or more in a frame, not over 90 degrees, under a view that turned under 0.02 rad; the frames of the 100 ms
+after each): F1 200 frames better (5.18 m of step change in all) and 58 worse (1.28 m), at 0.06 m or more 30 better and
+29 worse; F2 201 / 56 (30 / 27); F3 232 / 69, 6.54 / 1.41 m (44 / 31); F4 233 / 70 (44 / 31). It helps there on the
+whole, but as many big frames get worse as get better.
+
+**The flagged frames.** The dive-back's 0.228 and 0.219 m are the same in every frame (the root does not turn after
+the launch; the frame is a fixed turn of the root's axes there); two frames of the dive before them are better (0.156
+-> 0.121 m, 0.093 -> 0.034 m). The dive-swap's 0.251 m is the same; its frame before, 0.230 -> 0.243 m, worse. The
+spec's own class W (Stable 211, soak 24 08:12:09.5): no frame differs in any variant. What goes round there is the
+continuity's carry (0.41 to 0.64 m, `src/camera_continuity.h`), not the damping's lag.
+
+**What gets worse** (F1 unless said): THE CATCH's get-up of 60-A 19:34:00.9 (the root turning 4 to 6 degrees a frame
+under a still view while the head rises, class W itself) float 0.077 -> 0.474 m; Bodycam 52-C 23:36:49.979 0.058 ->
+0.191 m; 71-A 23:37:06.623 (native) 0.011 -> 0.123 m; the 74-C dive + swap's float (03:08:15.630, class B of round 61)
+0.224 -> 0.296 m, and that log's float frames 2 -> 8; 74-C 03:08:06.849 0.053 -> 0.136 m. Without the re-seat (F2)
+round 49's dive-back cut is taken the wrong way round again: 29 16:16:30.805 0.089 -> 0.257 m, 28 16:03:34.943 0.091 ->
+0.231 m, 27 13:04:44.401 0.081 -> 0.214 m.
+
+So it does not help the dive-back (nothing turns there) and makes judged classes worse (THE CATCH's get-ups, the dive +
+swap's float, the change of camera at a dive-back): **not shipped**; `damp_frame_on.txt` stays a test switch, off.
+
+### C. THE FULL DAMPING in a dive (tried; dropped, F)
+
+(What was tried, 7fb755c and f9357d5; none of it is in the tree now.) `src/camera_damp.h` `tfp_eye_catch_step_dived`
+(`TFP_EYE_CATCH_DIVE`): THE CATCH is told the frame is in a dive, and
+there THE FULL DAMPING does not keep it off. `tfp_eye_catch_step_guarded` is that with no dive, to the bit.
+`src/camera_helper.c` `lock_damp_eye` gives it the binder's dive (`dive_on`, `tfp_camera_set_dive`) in both styles
+(Stable's dive already held the catch on, `forced`, so only Bodycam's dives change); `tools/harness/replay_filter.c`
+"event" gives it the row's dive (the log's `Held: ... dive=1`). Round 55e kept the catch off a full damping because of
+an emote and a melee (Bodycam 27 13:08:22.449, 29 16:20:09.050: the eye 0.45 m behind for 300 ms where the damping held
+0.10 m); those are no dives and stay as they were.
+
+(As first committed, 7fb755c; the check below changed it, and its figures are under E.) **All logs, main fa682c9
+against 7fb755c** (both with "event"): frames with a step change of 0.06 m or more 3,398 ->
+3,398; 17 frames move, all in the dive-back's landing (74-C 03:10:28.768 to 29.170): 2 better (0.228 -> 0.075 m,
+0.219 -> 0.032 m), 7 worse by over 5 mm (03:10:28.801 0.060 -> 0.087 m, the rest 0.001 to 0.016 -> 0.008 to 0.058 m:
+the catch at its bound easing the eye down); float frames 326 -> 326, none worse by 0.03 m, two better (28.902 and .935:
+0.040 -> 0.009 m); THE CUT 40 -> 40 rows. The Bodycam soaks that tell the dive are 68-C, 70-C, 72-C and 74-C: in all of
+them this landing is the only change. The older Bodycam logs do not tell the dive in their rows, so for them the
+replay cannot show it: with THE FULL DAMPING off everywhere (a bound on what a dive there could do), their dive frames
+come down (36 07:03:27.2, a dive: 0.125 and 0.171 -> 0.058 m; 52-C 23:37:00.6, a dive + swap: 0.157 and 0.170 -> 0.058
+m, its float 0.028 -> 0.076 m at 23:37:01.329; 74-C 03:08:05.714, before the dive is told: 0.177 -> 0.058 m), and what
+it makes worse is no dive (27, 29 above: float 0.10 -> 0.21 m; 70-C 23:21:34.399 and .499, whose rows say dive=0:
+0.068 -> 0.215 and 0.044 -> 0.231 m).
+
+**Tests.** `tests/camera_damp_test.c`: the logged dive-back (`tests/reference/soak-74-dive-back.h`, rows 2 to 24 told a
+dive) through the damping, the catch and the continuity: 0.228 -> 0.090 m, float 0.108 -> 0.051 m (it fails on main's
+rule: 0.228 m); a dive's landing made up (the head 2 m/s against the root for 400 ms, then 0.5 m down at 7.5 m/s and a
+dead stop, Bodycam 180 ms): 20 fps 0.292 -> 0.058 m, 30 fps 0.238 -> 0.058 m, 60 fps 0.120 -> 0.063 m, 144 fps 0.043 m
+both (under the trigger, every frame as before to the bit); the float 0.100 m both, at the end within 2 mm of the
+head; the eye at most 0.33 to 0.34 m from the head for a frame or two in the drop at 20 to 60 fps (the catch's 0.058 m
+bound), where the damping holds 0.10 m; not told, every frame `tfp_eye_catch_step`'s to the bit.
+`tests/camera_catch_helper_test.cpp`: the same landing through the helper on the fake game memory, 30 fps: 0.231 m,
+with the dive told 0.058 m, 0.003 m from the head's eye at the end, and `replay_filter.c` "event" is the helper's within
+0.07 mm.
+
+### D. The sprint and the dive-swap (not changed), and two texts
+
+The sprint's vault: not looking for jumps in the native view in a traversal, or for 600 ms after one, while the root
+moves (three variants of `tfp_traversal_detect` on scratch headers) takes the sprint's 0.104 m to 0.072 m (the wanted
+eye's own) but lets the native view's own rig jumps after vaults through: frames with a step change of 0.06 m or more
+3,398 -> 3,452 / 3,551 / 3,493, worse at 0.06 m or more 172 / 306 / 140 frames, up to 0.52 m (24 08:28:15.152 0.028 ->
+0.521 m, 25 10:13:52.479 0.025 -> 0.450 m). Not changed. The dive-swap's lurch is the body's (A): not changed.
+
+Texts. The comment of `TFP_EYE_DAMP_ROOT_ALONE_SPEED` (and round 61's sentence above) said a body's own start, stop or
+turn changes its speed by no more than it runs (under 10 m/s) and that the courses hold a turn back. Neither is so: in
+soak 34 the root's speed changes by 18.4 m/s in one head-camera frame on foot (02:17:55.002, 15.1 -> 5.0 m/s and
+turning, the head 0.29 m off its own course; held by the courses) and by 14.5 and 18.6 m/s in frames of a body thrown
+(02:23:10.327, 0.5 -> 15.0 m/s; 02:22:00.651, 0.6 -> 19.2 m/s; off foot, where nothing is damped); and the courses hold
+a stop or a turn back at the speed it came (2 v dt), not one that comes out faster (from v to -w the root is (v+w) dt
+off, more than two steps when w > v). The 15 m/s keeps out the hard start from standing; a body's own change is kept out
+by the head going with it or by the courses. Corrected; nothing changed in the rule. The weapon cant's tip said "never
+past about 10" degrees; the slider scales the limit (`TFP_CANT_LIMIT_DEG` tanh times the strength), about 19 at 200 %:
+corrected (`src/wire_menu.c`).
+
+### E. The first check: THE CATCH carried the eye past the head (NOT PAST THE HEAD tried; dropped, F)
+
+An independent check of 7fb755c (its scenario harness `fz4.c`, scenes through the root alone, the Bodycam damping, its
+shadow and THE CATCH as `lock_catch_eye` runs them) blocked it:
+
+1. **Past a stopped head.** Where the head stops dead after a fast drop, the trigger fires the frame after the stop;
+   the catch takes the damping's speed over (7 to 10 m/s, at its limit) and its bound (60 m/s^2, 0.058 m a frame) kept
+   the eye going on past the head: 0.32 m below the stopped head for 7 frames at 60 frames a second (round 62's own
+   made-up landing), 0.30 m for 9 frames (0.5 m at 7.5 m/s, the head's run ending at the drop), 0.54 m for 12 frames at
+   10 m/s. Main never goes past the head. A prone head is 0.3 to 0.4 m off the ground: the camera in the floor. No
+   judge saw it: each frame's step changed by under the step judge's 0.06 m, the float (300 ms) missed a 120 to 150 ms
+   excursion, and the round's own test asked only that the eye stay within 0.35 m of the head.
+2. **A runaway in a dive.** A root snapping alone in a dive, the head going with it over 70 ms (72-C's kind): the dive
+   let the catch past THE FULL DAMPING in the frames after the root alone, and it ran the eye away: 20 frames a second
+   0.10 -> 3.44 m from the head (float 3.1 m), 30 frames a second jittered 0.10 -> 3.0 m. THE FULL DAMPING had kept
+   the catch off there. (Main runs away too in one variant, 30 frames a second steady, 2.13 m, a catch no dive let in:
+   the trigger fires off a damping not at its limit. Left as it is; see What is left.)
+
+The fix tried in f9357d5 (`src/camera_damp.h`; dropped with the rest, F), only for a catch that a dive let past THE FULL DAMPING (`dived`: the damping was at its
+limit when it took the eye; every other catch is as before, to the bit):
+
+- **NOT PAST THE HEAD.** `went`: the head's move against the root lately (a decaying sum, `TFP_EYE_CATCH_WENT_MS`
+  100 ms; not over the root alone's frame); where it has gone more than `TFP_EYE_CATCH_WENT_M` (0.05 m), its way.
+  That way: THE APPROACH, an eye behind the head by `gap` comes no nearer in a frame than it could still stop from
+  in what is left, braking `TFP_EYE_CATCH_STEP_M` a frame (c with c (c/m+1)/2 = gap-c: c = (-3m+sqrt(9m^2+8m gap))/2),
+  so it slows as it comes up to the head instead of meeting it at speed; THE STOP, it never goes further ahead of the
+  head than it was (never from behind to ahead), and where the step would it stops there and its speed that way is
+  the head's (what it carried is dropped). THE STOP alone (tried first) took the logged landing to 0.075 m but put a
+  0.072 m frame after it (one more frame at 0.06 m or more) and the made-up landing at 20 frames a second to 0.126 m:
+  the eye met the head at speed and stopped dead. A margin past the head (1 to 5 cm) made the logged scene worse
+  (0.127 to 0.168 m), a brake that only lets the bound grow did nothing at 30 frames a second, and THE STOP for every
+  catch (not only `dived`) broke five tests of main's own catch (the Stable get-ups, the dive's launch) and took main's
+  snap at 30 frames a second from 0.532 to 0.930 m of step change: not taken.
+- **Not after THE ROOT ALONE.** For `TFP_EYE_CATCH_DIVE_ALONE_MS` (200 ms) after a frame the catch reads as the root
+  alone, a dive does not let it past THE FULL DAMPING: the frames after a snap alone are the damping's, as on main.
+  (100 ms already did it in the scenes; 200 to 300 ms the same.)
+
+**Scenes** (`tests/camera_damp_test.c` `past_run`: landings at 7.5 and 10 m/s, with the head's run ending at the stop
+or at the drop, and the snap alone; 20, 30, 60 and 144 frames a second, steady and jittered; main is
+`tfp_eye_catch_step_guarded`, every frame of it main's to the bit): told a dive, the eye is never more than 1.5 cm more
+past the head than main's (which is never past it) and in no more frames (most: 0.010 m, 10 m/s at 60 frames a second,
+0 frames over 1.5 cm; 7fb755c: 0.10 to 0.54 m for 4 to 25 frames); in a landing never 0.5 m from the head (behind it,
+above, while the head drops: 0.45 m at 10 m/s and 20 frames a second, where the head drops 0.5 m in a frame); in the
+snap never further than main's farthest (now main's own in every variant: 0.100 m, and main's 2.128 m at 30 frames a
+second); back on the head at the end. The landing's step change, main -> fixed: 20 frames a second 0.292 -> 0.066 m,
+30 frames a second 0.238 -> 0.060 m, 60 frames a second 0.120 -> 0.076 m (7fb755c 0.063 m, past the head), 144
+frames a second 0.043 m both (under the trigger); 10 m/s 0.414 -> 0.066, 0.250 -> 0.060, 0.160 -> 0.115 m. Round 62's
+own checks hold: the logged dive-back (`soak-74-dive-back.h`) 0.228 -> 0.090 m, its float 0.108 -> 0.108 m;
+`tests/camera_catch_helper_test.cpp` (the helper on the fake game memory) 0.231 -> 0.066 m (7fb755c 0.058 m).
+The check's own harness (`fz4.c`, 15 scenes x 4 rates x jitter x a NaN, told a dive against not): what it still
+flags is a lag over its 0.35 m in two 20 frames a second jittered scenes (as at 7fb755c), main's own landing and snap
+runaway (the same on both sides), and a float 0.100 -> 0.142 m in a get-up and an emote told a dive at 20 frames a
+second (no dive in the game; THE APPROACH slows the catch there; under `trace.FLOAT_M`).
+
+**All logs, main fa682c9 against f9357d5** (55 `tfp-soak-*.modlog`, "event" both, frame for frame): frames with a step
+change of 0.06 m or more 3,398 -> 3,398; float frames 326 -> 326; THE CUT 40 -> 40 rows; the root alone 1 -> 1. 17
+frames move, all in the dive-back's landing (74-C 03:10:28.768 to 29.170): 2 better (0.228 -> 0.075 m, 0.219 -> 0.047
+m), 8 worse by over 5 mm (03:10:28.801 0.060 -> 0.075 m, the rest 0.001 to 0.016 -> 0.007 to 0.058 m), the 300 ms float
+there 0.040 -> 0.081 and 0.076 m (two frames over 0.03 m worse; 7fb755c had it 0.009 m, with the eye 3.4 cm below the
+head at .935). The eye never goes below the head there now (lowest -0.001 m, main -0.007 m); at its highest it is
+0.316 m above it for a frame (.801), as at 7fb755c (0.304 m). Nothing else in any log changes.
+
+**The judge as first written** (f9357d5; F has it as it is now) (`tools/harness/trace.py` `past_head`, in `matrix.judge`: the phase fails, its note says how far and
+how long; a toggle phase only notes it): the eye ahead of the raw target (the head camera's own eye) the way the target
+has gone against the body root over `PAST_WAY_MS` (150 ms, where it went `PAST_WAY_M`, 0.10 m, or more), and having
+gone further that way than the head over the span by as much (a lag left from a head that turned back or aside is
+ahead of it by its offset alone: Stable 50-A 23:06:04.334, the damping), in frames where the continuity carries no
+more than `PAST_CARRIED_M` (0.01 m: a carry keeps the eye where the camera was, anywhere against a target that
+jumped); more than `PAST_FRAMES` (3) consecutive frames over `PAST_M` (0.05 m) is a fault. The logged eye of all 55
+logs: none (read in the world, 7 runs, the damping's lag against a falling body; against the root but by the offset
+alone, 1, 50-A's). The replays of 74-C through main, 7fb755c and f9357d5: none (7fb755c's 3.4 cm there is under it).
+`tests/test_harness_round62_past_head.py`: the check's 60 frames a second landing, recorded through main, 7fb755c and
+the fix (`tests/reference/round62-past-head.json`): 7fb755c flagged (one run, over 0.25 m, the step judge and the float
+passing), main and the fix not; the turn-aside lag, a carried correction and replay.py's rows (`new_eye`) as said.
+
+### F. The second check, and the change dropped
+
+A second independent check of f9357d5 (the same scenario harness, `fz4.c`, with the fix against main) still blocked
+it: NOT PAST THE HEAD measures past the head along the way the head went, and a pass to the side of it got through: up
+to 0.095 m sideways past the stopped head, where main is 0. The first judge did not see that either: it measured along
+the head's whole way only (down 0.5 m and aside 0.15 m, a 0.095 m pass to the side is 0.027 m of it) and asked for
+more than three frames inside its 150 ms window, which at 20 to 30 frames a second is three frames at most, so it could
+not see an overshoot there at all.
+
+**Dropped** (the owner's decision, 2026-11-29). Two checks blocked the change (the eye past a stopped head by up to
+0.54 m, then, after the fix, still 0.095 m to the side of it where main is 0), and what it gained was one logged
+Bodycam landing (74-C 03:10:28.768, 0.228 -> 0.075 m). `src/camera_damp.h`, `src/camera_helper.c`,
+`tools/harness/replay_filter.c` and the C tests are main's again (`tfp_eye_catch_step_dived`, `TFP_EYE_CATCH_DIVE`,
+NOT PAST THE HEAD, the 200 ms after THE ROOT ALONE, their tests and `tests/reference/soak-74-dive-back.h` gone); kept
+are D's two texts (the comment of `TFP_EYE_DAMP_ROOT_ALONE_SPEED`, the weapon cant's tip) and the judge, improved:
+
+**The judge** (`tools/harness/trace.py` `past_runs` / `past_head`, in `matrix.judge` as before: the phase fails, its
+note says how far, along what and how long; a toggle phase only notes it). It reads from the head's stop: a frame in
+which the raw target (the head camera's own eye) moves against the body root slower than `PAST_STILL_MPS` (1 m/s)
+after one in which it moved faster, having gone `PAST_WAY_M` (0.10 m) or more over the `PAST_WAY_MS` (150 ms) before;
+the head's way is from where it was then to where it stopped. From the stop, for `PAST_HOLD_MS` (300 ms) and while the
+head stays still, every frame is read: the time since the stop, not a count of frames in a window, so 20 and 30 frames
+a second are read as 60 is. Past the head: along the whole way and along each axis of the move (against the root, the
+world's axes) on which the head went `PAST_AXIS_M` (0.05 m) or more, the most of those; each the least of how far the
+eye is past the head that way, past where the head stopped (a head drifting back after its stop leaves a lag between
+it and the stop: Stable 50-A 23:12:38.921, 0.056 m past the head for 4 frames, not past the stop) and how much further
+the eye went that way than the head since the move began. A head still moving is not read (a lag on a curve or after a
+jump of the rig is ahead of the head along some axis by its offset alone: 67-A 11:24:06.494 to .762, 0.197 m along y
+for 9 frames with the head going on at 1.5 m/s, read as a fault by every axis without the stop). A carry over
+`PAST_CARRIED_M` (0.01 m) is not read, as before. A fault: consecutive frames over `PAST_M` (0.05 m), at least
+`PAST_FRAMES` (2) of them, shown `PAST_RUN_MS` (48 ms: 50 less a frame time's rounding) or more, from the frame before
+the run to its last (three frames at 60 frames a second, two at 20 or 30).
+
+Tests (`tests/test_harness_round62_past_head.py`, 13): the recorded 60 frames a second landing as before (7fb755c one
+run, 0.33 m, 14 frames, 233 ms; main and f9357d5's fix none); a pass to the side (0.5 m down, 0.15 m aside, the eye
+0.095 m further aside for 100 ms: flagged along y, 0.095 m; the first judge: nothing); an overshoot at 20 frames a
+second (the eye 0.20 m below the stopped head for three frames and 0.10 m for one: flagged, 4 frames, 200 ms; the first
+judge: nothing; one such frame alone: no fault); the two logged kinds above, made up (a head still moving, a head
+drifting back): nothing read; the turn-aside lag, a carried correction, replay.py's rows and `matrix.judge` as before.
+
+The logged eye of all 55 `~/.cache/tfp-soak-*.modlog`: no fault, and no frame over 0.05 m at all (12,411 stretches of
+frames read after stops). The closest: 43-user 13:38:14.170 to .407, 0.044 m along the way for 28 frames; 27
+12:55:46.474, 0.043 m for 7; 36 07:03:30.417, 0.040 m along x for 2; 31-user 20:36:09.464, 0.039 m along x for 6; 37
+10:00:22.592, 0.038 m along y for 4. The first judge's own near miss, 67-A 11:24:06.662 (0.099 m for 3 frames, one
+short of its fault), is a head still moving and not read now. How close the bounds are: with `PAST_STILL_MPS` at 1.5
+m/s two runs are faults (52-C 23:37:09.609 0.061 m along x for 3 frames, 27 12:52:57.870 0.052 m along y for 2), at 2
+m/s three (67-A 11:24:06.662 0.110 m, 67-A 11:08:55.306 0.109 m, 27 12:52:57.838 0.090 m); at 0.5 m/s none (closest
+0.042 m). And keeping a
+stop through a bounce of the head (a frame or two at speed within 0.10 m of it, as a landing bounces: 74-C's dive-back
+does, 1.4 and 2.0 m/s at 03:10:28.869 and .902, so its landing is read only to the bounce) reads one run of the logged
+eye: Bodycam 72-C 23:41:34.689, 0.148 m below the head for 9 frames after the root snapped 0.77 m up at .555 and the
+head bounced at 1.95 m/s at .757. Not kept, so that the logged eye is clean; that run may be a real excursion of the
+eye of its time and is in What is left.
+
+### What is left
+
+1. Class W where it is the continuity's carry (Stable 211, soak 24): untouched. The damping's frame helps the damping's
+   W rows on the whole but costs THE CATCH's get-ups and the dive + swap's float; a frame for the carry would have to be
+   tried in `src/camera_continuity.h` (round 10's variants failed 40 of 3,094 checks).
+2. The vault stand-up in the native view (the sprint's 0.104 m): it needs the rig's stand-up after a vault told from a
+   rig jump; looking for no jumps there lets 0.45 to 0.52 m jumps through.
+3. Whole-body lurches in a fall (74-C 03:08:06.748 and .782) and round 61's whole-body lift: the body's own; the judge
+   calls .782 the eye's own (its lunge pairing allows half the root's change).
+4. Main's own catch can still run away after a snap alone that the damping, not at its limit, lets through (the
+   check's snap at 30 frames a second steady: 2.13 m from the head, 1.9 m past it; the same before round 62): a catch
+   no dive let in; giving it NOT PAST THE HEAD cost main's tested get-ups and launches (E). Its own round.
+5. The dive-back's landing (74-C 03:10:28.768, 0.228 m and 0.219 m) stays as on main: the head's own drop shown whole
+   under a damping at its limit. A change for it must keep the eye from going past the stopped head on every axis, at
+   20 to 144 frames a second (the judge, F, sees both now).
+6. The judge reads a stop only while the head stays still, so a landing that bounces is read only up to the bounce;
+   read through bounces it finds 72-C 23:41:34.689 (0.148 m below the head for 9 frames, after a root snap): to look at
+   before the judge is widened.
+7. Only the game can show: round 61's dive + swap float (B) as before.
