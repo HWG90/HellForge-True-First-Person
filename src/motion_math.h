@@ -138,8 +138,10 @@ typedef struct TfpMotionOutput {
   TfpMotionRebase rebased;
   /* round 60 (0 / false on a reset answer and with the three strengths 0): the idle sway's weight, the cant (rad,
    * already in roll), the weapon's landing dip (m, already in dz; the camera's share is in camera_dz), the landing
-   * event of this frame and the fall's speed then (m/s) */
-  double idle_weight, cant, dip, landing_speed;
+   * event of this frame and the fall's speed then (m/s). Round 66, for the log: idle_offset the length of the idle
+   * sway's (x, y, z) added to the weapon (m, 0 with its strength 0), landing_depth the landing's kick depth (m, the
+   * landing frame only) */
+  double idle_weight, cant, dip, landing_speed, idle_offset, landing_depth;
   bool landed;
 } TfpMotionOutput;
 

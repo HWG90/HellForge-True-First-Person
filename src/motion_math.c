@@ -282,10 +282,12 @@ TfpMotionOutput tfp_motion_math_update(TfpMotionMath *m, const TfpMotionSample *
     }
   }
   static const double E = 2.7182818284590452;
+  double landing_depth = 0;
   if (landed) { /* a kick of the first lag; from (c, b, a) the dip is never further than |c| + |b| / e + |a| * 2 / e^2 */
     double depth = clamp((landing_speed - TFP_LANDING_DIP_FROM_MS) * TFP_LANDING_DIP_M_PER_MS * f[TFP_MOTION_LANDING_DIP], 0, TFP_LANDING_DIP_CAP_M);
     double room = lua_max(0, TFP_LANDING_DIP_CAP_M - fabs(fs->dip) - fabs(fs->dip_b) / E) * (E * E / 2);
     fs->dip_a = lua_max(fs->dip_a - depth * (E * E / 2), lua_min(-room, fs->dip_a));
+    landing_depth = depth;
   }
   if (fs->dip != 0 || fs->dip_b != 0 || fs->dip_a != 0) { /* three equal lags, solved exactly over the step */
     double u = TFP_LANDING_DIP_OMEGA * step, decay = exp(-u), a = fs->dip_a, b = fs->dip_b, c = fs->dip;
@@ -320,7 +322,11 @@ TfpMotionOutput tfp_motion_math_update(TfpMotionMath *m, const TfpMotionSample *
   out.shoulder_weight = m->shoulder;
   out.bob_weight = motion ? walk * m->amplitude : 0;
   out.idle_weight = fs->idle_weight; out.cant = 0; out.dip = 0; out.landed = landed; out.landing_speed = landing_speed;
-  if (fs->strength[TFP_MOTION_IDLE_SWAY] > 0) { out.dx = out.dx + idle_x; out.dy = out.dy + idle_y; out.dz = out.dz + idle_z; out.pitch = out.pitch + idle_pitch; }
+  out.idle_offset = 0; out.landing_depth = landing_depth;
+  if (fs->strength[TFP_MOTION_IDLE_SWAY] > 0) {
+    out.dx = out.dx + idle_x; out.dy = out.dy + idle_y; out.dz = out.dz + idle_z; out.pitch = out.pitch + idle_pitch;
+    out.idle_offset = sqrt(idle_x * idle_x + idle_y * idle_y + idle_z * idle_z);
+  }
   if (fs->strength[TFP_MOTION_CANT] > 0) { out.roll = out.roll + cant; out.cant = cant; }
   if (fs->dip != 0) { out.dz = out.dz + dip; out.camera_dz = out.camera_dz + camera_dip; out.dip = dip; } /* a dip under way, whatever the slider says now */
   return out;

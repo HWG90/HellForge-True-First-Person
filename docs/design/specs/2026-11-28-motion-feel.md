@@ -15,7 +15,7 @@ aim (the shoulder aim).
   none.
 - **Cant.** Roll towards a sideways move (1 deg per m/s of the eased right speed) and a turn (3 deg per 90 deg/s),
   10 * tanh(x / 10) deg, eased over 0.12 s, weighted by the stance. Roll only; added to the sprint's own roll. Sign:
-  positive roll is the top to the right; not yet checked in the game.
+  positive roll is the top to the right (derived from the code in **Log** below; the harness checks it in game).
 - The idle sway's and the cant's strengths reach the weapon eased over 0.15 s (`TFP_FEEL_EASE_S`): a slider moved from
   200 % to 0 at once rolls the weapon by under half of what the runtime's turn guard lets through in any frame.
 - **Landing detector.** No landing event exists in the mod, so the model makes one from the samples it already takes
@@ -56,3 +56,51 @@ before any judge reads it. `tests/test_harness_round60_landing_dip.py`: the 67-A
 dip labelled is judged exactly as without it, unlabelled it is seen, a labelled 0.20 m snap still fails.
 `tests/motion_feel_test.c`: the camera's dip changes its step by under half the continuity's measure, and
 `tfp_continuity_step` looking for jumps every frame carries nothing of it at 30, 60, 144 and 240 fps.
+
+## Log (round 66)
+
+Nothing of the three reached the mod log before, so no harness run could check them in game. Now (log volume
+unchanged except the event line):
+
+- **The Feel line** (once a second while the view is on, `src/wire_feel.c`) ends, after every older field in its old
+  order, with the motion binder's feel fragment (`src/wire_motion.c` `tfp_wire_motion_feel_second`):
+  `cant=-2.50 sway=0.85 dip=1.70 landings=1`.
+  - `cant=`: degrees, signed, the largest-magnitude cant the model added to the weapon's roll in that second, with its
+    sign. **Positive is the top of the weapon toward the right of the screen.**
+  - `sway=`: millimetres, the largest idle sway offset (the length of its x, y, z) that second.
+  - `dip=`: centimetres, the deepest weapon landing dip that second, as a positive depth (the dip as the weapon gets
+    it: weighted by the motion scale and the stance, so half in normal aim).
+  - `landings=`: the landings the model detected that second.
+  All four are the model's answers (`TfpMotionOutput.cant`, `idle_offset`, `dip`, `landed`), handed on through the
+  motion runtime's state (`TfpMotionRuntimeState.feel_*`, `landings`), before the runtime's weapon jump guard and the
+  ADS handoff. They are sampled once a tick, as the motion fragment's `move=` and `turn=` are.
+- **The landing event**: on the tick the runtime's landing counter moves, one line
+  `Motion: landing fall=<m/s> depth=<cm>`: the fall's (filtered) speed and the kick's depth at that landing (the
+  formula above, times the strength then; at the hip the dip's deepest equals it, since the three lags' impulse answer
+  peaks at exactly the kick). Event-triggered: once per landing, never per frame (refractory 0.35 s in the model).
+- **Reader**: `tools/harness/trace.py` `feel_rows()` and `landing_events()`; `tools/harness/feel_check.py` judges a
+  session log (`tests/test_harness_feel_check.py`).
+
+**The cant's sign, from the code and the axes the placement uses.**
+
+1. The sample (`src/locomotion.c`): the camera basis's rows are its axes, row 1 forward; `yaw = atan2(-forward.x,
+   forward.y)`, so yaw grows turning left (counter-clockwise seen from above, z up). The model's
+   `right = (wx cos yaw + wy sin yaw) / dt` is the body's speed along `(cos yaw, sin yaw)` = forward x up = camera
+   row 0, the screen's right (the basis is checked right-handed, `handed() > .95`).
+2. The model (`src/motion_math.c`): `lean = 1 deg * right_speed - 3 deg * turn_rate / (90 deg/s)`. Strafing right:
+   `right_speed > 0`, cant > 0. Turning right: yaw falls, `turn_rate < 0`, cant > 0. Strafing or turning left: < 0.
+3. The placement (`tfp_locomotion_rotation_to_parent`): `out.roll` (the cant added) is a rotation by +roll about camera
+   axis 1, the forward axis, as the quaternion `(v sin(roll/2), cos(roll/2))`. A right-handed rotation by +theta about
+   forward (y) takes up (z) toward +x (`z -> x sin theta + z cos theta`): the weapon's top goes toward camera row 0,
+   the screen's right.
+
+So strafing right gives `cant=+`, strafing left `cant=-`, a turn right `+`, a turn left `-`.
+
+**The design's intent** ("the weapon rolls towards a sideways move ... and towards a turn"): the gun leans into the
+move like banking, its top toward the side it moves to: strafing right, top to the right, `+`. **The code matches the
+intent** by the derivation above. What the derivation cannot see is the pose helper's own convention for the modifier
+quaternion it is handed (if the engine applied its inverse, the screen would show the opposite of the logged sign);
+the logged sign is the model's, so the in-game check is the user's eye on the screen in the same windows the harness
+reads (`feel_check.py --right ... --left ...`): `+` in the strafe-right window and the top of the gun visibly to the
+right.
+

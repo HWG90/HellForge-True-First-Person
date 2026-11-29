@@ -28,6 +28,14 @@ void tfp_wire_motion_frame(TfpWire *w);
  * (move / turn: the largest displacement and rotation handed to the pose in that second). Resets
  * the second's numbers. Returns the characters written (0: not bound or no room). */
 size_t tfp_wire_motion_second(TfpWire *w, char *out, size_t size);
+/* Round 66: the feel model's fragment, written at the very end of the Feel line (after every other module's):
+ *   cant=-2.50 sway=0.85 dip=1.70 landings=1
+ * cant: the largest-magnitude cant the model added to the weapon's roll in that second (deg, signed: positive is the
+ * weapon's top to the right of the screen, so strafing or turning right gives +); sway: the largest idle sway offset
+ * (mm); dip: the deepest weapon landing dip (cm, as a positive depth); landings: the landings detected. Each landing
+ * also writes one event line on its tick, `Motion: landing fall=<m/s> depth=<cm>` (the kick's depth). All are the
+ * model's answers, before the runtime's jump guard and the ADS handoff. Resets the second's numbers. */
+size_t tfp_wire_motion_feel_second(TfpWire *w, char *out, size_t size);
 /* The motion runtime, for tests and the log; NULL: not bound or not created yet. */
 const TfpMotionRuntime *tfp_wire_motion_runtime(TfpWire *w);
 
