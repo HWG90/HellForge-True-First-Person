@@ -211,63 +211,112 @@ def largest_float(rows, eye="eye"):
 
 # Round 62 check: the eye shown past the head. THE CATCH in a dive took the damping's speed over and, its step bound
 # keeping it going, carried the eye on past a head that had stopped dead: 0.32 m below the head for 7 frames at 60
-# frames a second (a prone head is 0.3 to 0.4 m off the ground: the floor). The step judge (POP_M, the soak's 0.06 m)
-# did not see it, each frame's step changing by under 0.058 m, nor the float (FLOAT_MS: 300 ms of offset where it
-# lasted 120 to 150 ms). Here: "ahead", how far the eye is from the raw target (raw_target: the head camera's own eye)
-# the way that target has gone against the body root over the last PAST_WAY_MS (where it went at least PAST_WAY_M: a
-# head still on its body has no way; against the root, as the damping and the catch work: a damping's lag behind a head
-# rising on a falling body is below the head and ahead of it in the world); a lag is behind it (negative), only a
-# carried speed puts the eye ahead. And the eye must have gone further that way than the head over the span, by as much:
-# a lag left from a move the head has turned back from is on the side the head now goes towards, ahead of it by the
-# offset alone (the damping, Stable soak 50-A 23:06:04.334: the head up and forward 0.1 m, then aside). Only frames where the continuity
-# carries no more than PAST_CARRIED_M are read: a carried correction keeps the eye where the camera was, anywhere
-# against a target that jumped, and is the step judge's and the carry's own to judge. A run of more than PAST_FRAMES
-# consecutive frames each over PAST_M ahead is a fault (a landing: the eye below the head).
+# frames a second (a prone head is 0.3 to 0.4 m off the ground: the floor); the second check found it 0.095 m to the
+# side past the stopped head. The step judge (POP_M, the soak's 0.06 m) did not see it, each frame's step changing by
+# under 0.058 m, nor the float (FLOAT_MS: 300 ms of offset where it lasted 120 to 150 ms).
+# Here the head is the raw target (raw_target: the head camera's own eye) against the body root, as the damping and
+# the catch work (a damping's lag behind a head rising on a falling body is below the head and ahead of it in the
+# world). A stop: a frame in which the head moves slower than PAST_STILL_MPS after one in which it moved faster,
+# having gone PAST_WAY_M or more over the PAST_WAY_MS before (its way: from where it was then to where it stopped).
+# From the stop, while the head stays still (a frame at PAST_STILL_MPS or more ends it: the head moves on, or again)
+# and for PAST_HOLD_MS, every frame is read (the time since the stop, not a number of frames: at 20 frames a second
+# 150 ms is three). "Ahead": how far the eye is past the head the way it went, along its whole way and along each axis
+# of that move (against the root, the world's axes) on which the head went PAST_AXIS_M or more: a pass to the side of
+# a head that went down and aside is a small part of the whole way. A lag is behind the head (negative); only a
+# carried speed puts the eye past it. And the eye must have gone further that way than the head since the move began,
+# by as much (an eye that was ahead before the move is no carried speed). Past where the head stopped, too: a head
+# drifting back after its stop (under PAST_STILL_MPS) leaves a lag between it and the stop, past the head but not past
+# the stop (Stable 50-A 23:12:38.921). A head still moving is not read: a lag on a curve or after a turn is ahead of
+# the head along some axis by its offset alone (Stable soak 50-A 23:06:04.334, the head up and forward 0.1 m and then
+# aside; 67-A 11:24:06.662, the head on at 1.5 m/s after a jump of its rig). Only frames where the continuity carries
+# no more than PAST_CARRIED_M are read: a carried correction keeps the eye where the camera was, anywhere against a
+# target that jumped, and is the step judge's and the carry's own to judge. (Keeping a stop through a bounce of the
+# head, a frame or two at speed within 0.10 m of it, reads one run of the logged eye, Bodycam 72-C 23:41:34.689: 0.148
+# m below the head for 9 frames after a root that snapped 0.77 m up at .555, the head bouncing 1.95 m/s at .757; not
+# kept, so that the logged eye of every soak is clean.) A fault: consecutive frames each over PAST_M past, at least
+# PAST_FRAMES of them, shown for PAST_RUN_MS or more (from the frame before the run to its last: three frames at 60
+# frames a second, two at 20 or 30, eight at 144).
 PAST_M = 0.05
-PAST_FRAMES = 3
+PAST_FRAMES = 2
+PAST_RUN_MS = 48.0       # 50 ms, less a frame time's rounding (16.6 ms frames)
 PAST_WAY_MS = 150.0
 PAST_WAY_M = 0.10
+PAST_AXIS_M = 0.05
+PAST_STILL_MPS = 1.0
+PAST_HOLD_MS = 300.0
 PAST_CARRIED_M = 0.01
 
 
-def past_head(rows, eye="eye", gap_ms=GAP_MS):
-    """The runs of frames (rows: frames(), or replay.py's) in which rows[i][eye] is more than PAST_M ahead of
-    raw_target() the way the target has gone over the last PAST_WAY_MS, longer than PAST_FRAMES: [{"at", "until",
-    "frames", "most"}] (the first frame's and the last frame's time, how many, the most ahead, m). A pause over `gap_ms`,
-    a frame without a target, an eye or a root, or one carrying more than PAST_CARRIED_M ("carried"; "new_carried" for
-    replay.py's "new_eye") starts the measure again."""
+def past_runs(rows, eye="eye", gap_ms=GAP_MS):
+    """Every run of consecutive frames more than PAST_M past a stopped head (see above), however short: [{"at", "until",
+    "frames", "ms", "most", "axis"}] (the first frame's and the last frame's time, how many, how long they were shown,
+    the most past in m, and where: "way" along the head's whole way, or "x", "y", "z" along that axis). past_head()
+    keeps the faults; this is for the near misses."""
     runs, run, start = [], None, 0
     carried_key = "new_carried" if eye == "new_eye" else "carried"
     targets = [raw_target(row) if row.get(eye) and row.get("root") and abs(row.get(carried_key) or 0.0) <= PAST_CARRIED_M else None for row in rows]
     against = [[t - r for t, r in zip(target, row["root"])] if target else None for target, row in zip(targets, rows)]
     def close():
-        if run and run["frames"] > PAST_FRAMES:
+        if run:
             runs.append(run)
+    stop, moving = None, False      # stop: (the stop's frame, the way's first frame, the stop's time)
     for i, row in enumerate(rows):
         broken = targets[i] is None or (i and (row["tick"] - rows[i - 1]["tick"] > gap_ms or targets[i - 1] is None))
         if broken:
-            close(); run = None; start = i
-            if targets[i] is None:
-                continue
-        first = i
-        while first > start and row["tick"] - rows[first - 1]["tick"] <= PAST_WAY_MS:
-            first -= 1
-        way = [a - b for a, b in zip(against[i], against[first])]
-        went = sum(x * x for x in way) ** 0.5
-        ahead = 0.0
-        if went >= PAST_WAY_M:
+            close(); run = None; start = i; stop = None; moving = False
+            continue
+        dt = (row["tick"] - rows[i - 1]["tick"]) / 1000.0
+        speed = sum((a - b) ** 2 for a, b in zip(against[i], against[i - 1])) ** 0.5 / dt if dt > 0 else float("inf")
+        if speed >= PAST_STILL_MPS:
+            stop, moving = None, True     # the head moves (on, or again): no stop to be past
+        else:
+            if moving and stop is None:
+                first = i
+                while first > start and row["tick"] - rows[first - 1]["tick"] <= PAST_WAY_MS:
+                    first -= 1
+                if sum((a - b) ** 2 for a, b in zip(against[i], against[first])) ** 0.5 >= PAST_WAY_M:
+                    stop = (i, first, row["tick"])
+            moving = False
+        if stop is not None and row["tick"] - stop[2] > PAST_HOLD_MS:
+            stop = None
+        ahead, where = 0.0, None
+        if stop is not None:
+            at, first = stop[0], stop[1]
+            way = [a - b for a, b in zip(against[at], against[first])]
+            went = sum(x * x for x in way) ** 0.5
             off = [e - t for e, t in zip(row[eye], targets[i])]
             travel = [(e - r) - (f - q) for e, r, f, q in zip(row[eye], row["root"], rows[first][eye], rows[first]["root"])]
-            # ahead of the head that way, and having gone further that way than the head did over the span
-            ahead = min(sum(o * w for o, w in zip(off, way)) / went, sum(x * w for x, w in zip(travel, way)) / went - went)
+            gone = [a - b for a, b in zip(against[i], against[first])]
+            stopped = [(e - r) - h for e, r, h in zip(row[eye], row["root"], against[at])]
+            # past the head that way and past where it stopped, and having gone further that way than the head did
+            # since its move began
+            ahead, where = min(sum(o * w for o, w in zip(off, way)) / went, sum(o * w for o, w in zip(stopped, way)) / went,
+                               sum((x - g) * w for x, g, w in zip(travel, gone, way)) / went), "way"
+            for k, name in enumerate("xyz"):
+                if abs(way[k]) >= PAST_AXIS_M:
+                    sign = 1.0 if way[k] > 0 else -1.0
+                    along = min(off[k] * sign, stopped[k] * sign, (travel[k] - gone[k]) * sign)
+                    if along > ahead:
+                        ahead, where = along, name
         if ahead > PAST_M:
             if run is None:
-                run = {"at": row.get("at"), "until": row.get("at"), "frames": 0, "most": 0.0}
-            run["frames"] += 1; run["until"] = row.get("at"); run["most"] = max(run["most"], ahead)
+                run = {"at": row.get("at"), "until": row.get("at"), "frames": 0, "ms": 0.0, "most": 0.0, "axis": where}
+            run["frames"] += 1; run["until"] = row.get("at"); run["ms"] += row["tick"] - rows[i - 1]["tick"]
+            if ahead > run["most"]:
+                run["most"], run["axis"] = ahead, where
         else:
             close(); run = None
     close()
     return runs
+
+
+def past_head(rows, eye="eye", gap_ms=GAP_MS):
+    """The faults of past_runs(rows) (rows: frames(), or replay.py's): runs of at least PAST_FRAMES frames shown for
+    PAST_RUN_MS or more in which rows[i][eye] is more than PAST_M ahead of raw_target() the way the target went (along
+    its whole way or one of its axes), the way kept for PAST_HOLD_MS after the target stopped. A pause over `gap_ms`,
+    a frame without a target, an eye or a root, or one carrying more than PAST_CARRIED_M ("carried"; "new_carried" for
+    replay.py's "new_eye") starts the measure again."""
+    return [run for run in past_runs(rows, eye=eye, gap_ms=gap_ms) if run["frames"] >= PAST_FRAMES and run["ms"] >= PAST_RUN_MS]
 
 
 def main(argv):

@@ -627,43 +627,6 @@ int main(int argc, char **argv) {
       CHECK(most < .02f);
       CHECK(t.ran && t.plain < 1e-3f && t.event < 1e-3f);
     }
-    // ---- Round 62: THE FULL DAMPING in a dive (Bodycam soak 74-C, 03:10:28.768, a dive backwards; tests/reference/
-    // soak-74-dive-back.h). The smooth eye on, Bodycam at 180 ms (0.10 m), 30 frames a second, the root still. The head
-    // runs 2 m/s against the root for 400 ms (the damping's lag at its limit), drops 0.5 m at 7.5 m/s and stops dead.
-    // Without the dive told the landing is the damping's at its limit (THE FULL DAMPING keeps the catch off); with the
-    // dive told (tfp_camera_set_dive, the binder's word, in Bodycam too) THE CATCH takes it: the drawn eye's step change
-    // comes down from the head's own (0.24 m) to the catch's bound, it is back on the head's eye at the end, and the
-    // replay (replay_filter.c "event", the rows' dive) is the helper's. ----
-    {
-      const double dt = 1000.0 / 30; static Run told, plain; int from = 0;
-      auto script = [&](bool dive) {
-        return [&, dive](Game &g, auto keep) {
-          g.pose(1, 2, 0, .2f, 1.45f); // the replay learns Bodycam's time constant from the log: a dip of 5 cm first
-          for (int i = 0; i < 40; ++i) { g.hip(); g.frame(dt); keep(); }
-          g.pose(1, 2, 0, .2f);
-          for (int i = 0; i < 40; ++i) { g.hip(); g.frame(dt); keep(); }
-          tfp_camera_set_dive(dive); from = (dive ? told : plain).n;
-          double ms = 0;
-          for (int i = 0; i < 36; ++i) {
-            ms += dt;
-            const double fall = ms < 400 ? 0 : ms < 400 + 500 / 7.5 ? (ms - 400) * 7.5 / 1000 : .5;
-            g.pose(1, 2, 0, .2f, 1.5f - static_cast<float>(fall)); g.s.head[0] += static_cast<float>(std::fmin(ms, 400 + 500 / 7.5) * 2 / 1000);
-            g.hip(); g.frame(dt); keep();
-          }
-          tfp_camera_set_dive(false);
-        };
-      };
-      play(plain, Setting{true, 180, true}, true, script(false));
-      play(told, Setting{true, 180, true}, true, script(true));
-      float worst_plain = 0, worst_told = 0;
-      for (int i = from + 2; i < told.n; ++i) { worst_plain = std::fmax(worst_plain, world_change(plain, i)); worst_told = std::fmax(worst_told, world_change(told, i)); }
-      std::printf("  a dive's landing under a damping at its limit (Bodycam 180 ms, 30 frames a second): the drawn eye's step change %.4f m, the dive told %.4f m; "
-                  "at the end %.4f m from the head's eye\n", static_cast<double>(worst_plain), static_cast<double>(worst_told), static_cast<double>(head_eye_off(told, told.n - 1)));
-      CHECK(worst_plain > .2f);
-      CHECK(worst_told < .07f && head_eye_off(told, told.n - 1) < .005f);
-      const Tied t = tie("a dive's landing, the dive told", Setting{true, 180, true}, script(true));
-      CHECK(t.ran && t.taken && t.plain < 1e-3f && t.event < 1e-3f);
-    }
   }
 
   std::printf("camera catch helper: %d checks, %d failed\n", checks, failed);

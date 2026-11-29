@@ -906,8 +906,10 @@ def judge(lines, toggles=False, reload=False, throw=False, mouse=False, stance=T
     passed = trace_reader.past_head(rows) if traced else []
     extra.update({"past_head": passed, "past_head_m": max([0.0] + [p["most"] for p in passed])})
     for p in passed:
-        first.append(f"the eye went on {p['most']:.3f} m past the head, the way the head had gone, for {p['frames']} frames ({p['at']} to {p['until']}): "
-                     f"over {trace_reader.PAST_M:.2f} m for more than {trace_reader.PAST_FRAMES}" + (": the phase switched the view, not counted" if toggles else ""))
+        along = "along the head's way" if p["axis"] == "way" else f"along {p['axis']}"
+        first.append(f"the eye went on {p['most']:.3f} m past the head, stopped ({along}, the way the head had gone) for {p['frames']} frames, "
+                     f"{p['ms']:.0f} ms ({p['at']} to {p['until']}): over {trace_reader.PAST_M:.2f} m for {trace_reader.PAST_FRAMES} frames and "
+                     f"{trace_reader.PAST_RUN_MS:.0f} ms or more" + (": the phase switched the view, not counted" if toggles else ""))
         if not toggles:
             ok = False
     # Round 49: the turn at a change of camera, and the veil's bound.

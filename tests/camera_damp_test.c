@@ -5,7 +5,6 @@
 #include <string.h>
 #include "reference/soak-60-standup.h"
 #include "reference/soak-67-68-follow.h"
-#include "reference/soak-74-dive-back.h"
 #include "action_select.h"
 static int checks, failed;
 #define CHECK(c) do { ++checks; if (!(c)) { ++failed; printf("FAILED line %d: %s\n", __LINE__, #c); } } while (0)
@@ -84,11 +83,10 @@ static void standup(bool level, float *change) {
 /* Round 55: a logged scene (tests/reference/soak-67-68-follow.h) through the eye damping, THE CATCH and the continuity as
  * the helper runs them (lock_damp_eye; smooth_present: whether THE CUT takes the frame, the catch, the continuity).
  * `catching` false: as built at d19fd57. `stable`: the style; `dive_from`, `dive_to`: the rows told a dive (the catch
- * held on in the Stable style); -1: none. `told` (round 62): the catch is told those rows are a dive
- * (tfp_eye_catch_step_dived: THE FULL DAMPING does not keep it off there); false: as before round 62. `change` takes, for every row from the third, how much the step of the eye
+ * held on in the Stable style); -1: none. `change` takes, for every row from the third, how much the step of the eye
  * shown changed (as a vector), less the root's own change when `beyond`; returns the largest. `held` takes the largest
  * least distance of the shown eye from the head camera's own eye (the undamped one) over 300 ms (trace.py's float). */
-static float scene(const StandupFrame *rows, int count, bool catching, bool stable, bool beyond, int dive_from, int dive_to, bool told, float *held) {
+static float scene(const StandupFrame *rows, int count, bool catching, bool stable, bool beyond, int dive_from, int dive_to, float *held) {
   static const TfpContinuityTuning tuning = TFP_CONTINUITY_DEFAULT;
   const TfpCameraStyle style = tfp_camera_style(!stable, tfp_camera_damping_ms(60));
   TfpContinuity c; memset(&c, 0, sizeof c); TfpEyeDamp d; tfp_eye_damp_reset(&d); TfpEyeCatch k; tfp_eye_catch_reset(&k);
@@ -119,9 +117,7 @@ static float scene(const StandupFrame *rows, int count, bool catching, bool stab
       const bool cut = tfp_continuity_cuts(&c, wanted, eye, r->axes, head, (uint32_t)r->source, r->looked != 0, false, tick, 250);
       float h[3], dm[3];
       for (int k2 = 0; k2 < 3; ++k2) { h[k2] = node[k2]-r->root[k2]; dm[k2] = h[k2]+lagged[k2]; }
-      const bool in_dive = i >= dive_from && i <= dive_to;
-      const int took = told ? tfp_eye_catch_step_dived(&k, h, dm, NULL, tick, 250, d.ms, d.limit, r->root, r->looked == 0, cut, stable && in_dive, in_dive, out)
-                            : tfp_eye_catch_step(&k, h, dm, tick, 250, d.ms, d.limit, r->root, r->looked == 0, cut, stable && in_dive, out);
+      const int took = tfp_eye_catch_step(&k, h, dm, tick, 250, d.ms, d.limit, r->root, r->looked == 0, cut, stable && i >= dive_from && i <= dive_to, out);
       if (took != TFP_EYE_CATCH_DAMPING) {
         float held_at[3] = {0}, node_at[3] = {0}; diverged = true;
         for (int a = 0; a < 3; ++a) for (int k2 = 0; k2 < 3; ++k2) { held_at[a] += out[k2]*r->axes[a*3+k2]; node_at[a] += h[k2]*r->axes[a*3+k2]; }
@@ -148,90 +144,6 @@ static float scene(const StandupFrame *rows, int count, bool catching, bool stab
       int first = i; while (first > 0 && at[i]-at[first-1] <= 300 && at[first]-at[first-1] <= 80) --first;
       if (at[i]-at[first] >= 300-40) { float least = off[i]; for (int j = first; j <= i; ++j) least = fminf(least, off[j]); if (least > *held) *held = least; }
     }
-  }
-  return most;
-}
-/* Round 62: a dive's landing made up, against a still root, through the Bodycam damping (180 ms, 0.10 m) and THE CATCH:
- * the head runs 2 m/s against the root for 400 ms (the damping's lag at its limit, as through a dive backwards), drops
- * 0.5 m at 7.5 m/s and stops dead, `fps` frames a second, to 1200 ms. `dive`: the catch is told a dive
- * (tfp_eye_catch_step_dived); false: tfp_eye_catch_step as before round 62. Returns the largest change of the step
- * shown (m); `lag` the farthest the eye shown is from the head, `left` how far it is at the end, `held` the float (the
- * largest least distance from the head over 300 ms, trace.py's); `same_bits`: every frame the same as without the dive
- * told, to the bit. */
-static float dive_landing(double fps, bool dive, float *lag, float *left, float *held, bool *same_bits) {
-  TfpEyeCatch k, plain; tfp_eye_catch_reset(&k); tfp_eye_catch_reset(&plain); TfpEyeDamp d, dp; tfp_eye_damp_reset(&d); tfp_eye_damp_reset(&dp);
-  float p[3][3] = {{0}}, most = 0, off[256] = {0}; double at[256] = {0}; int n = 0; *lag = 0; *left = 0; *held = 0; *same_bits = true;
-  for (double ms = 0; ms <= 1200+1e-9 && n < 256; ms += 1000/fps, ++n) {
-    float head[3] = {0, 0, 0}, damped[3], out[3], damped_p[3], out_p[3];
-    const double fall = ms < 400 ? 0 : ms < 400+500/7.5 ? (ms-400)*7.5/1000 : .5;
-    head[0] = (float)(fmin(ms, 400+500/7.5)*2/1000); head[2] = (float)-fall;
-    tfp_eye_damp_follow(&d, head, 5000+ms, 250, 180, TFP_EYE_DAMP_LAG_M, damped);
-    tfp_eye_damp_follow(&dp, head, 5000+ms, 250, 180, TFP_EYE_DAMP_LAG_M, damped_p);
-    const int took = tfp_eye_catch_step_dived(&k, head, damped, NULL, 5000+ms, 250, d.ms, d.limit, NULL, true, false, false, dive, out);
-    const int took_p = tfp_eye_catch_step(&plain, head, damped_p, 5000+ms, 250, dp.ms, dp.limit, NULL, true, false, false, out_p);
-    if (took != TFP_EYE_CATCH_DAMPING) { for (int i = 0; i < 3; ++i) { d.eye[i] = out[i]; d.behind[i] = out[i]-head[i]; } d.caught = took == TFP_EYE_CATCH_ON; }
-    if (took_p != TFP_EYE_CATCH_DAMPING) { for (int i = 0; i < 3; ++i) { dp.eye[i] = out_p[i]; dp.behind[i] = out_p[i]-head[i]; } dp.caught = took_p == TFP_EYE_CATCH_ON; }
-    *same_bits = *same_bits && took == took_p && same(out, out_p);
-    memcpy(p[0], p[1], 12); memcpy(p[1], p[2], 12); memcpy(p[2], out, 12);
-    if (n >= 2) { float sq = 0; for (int i = 0; i < 3; ++i) { const float v = p[2][i]-2*p[1][i]+p[0][i]; sq += v*v; } if (sqrtf(sq) > most) most = sqrtf(sq); }
-    if (apart(out, head) > *lag) *lag = apart(out, head);
-    *left = apart(out, head);
-    off[n] = *left; at[n] = ms;
-    int first = n; while (first > 0 && at[n]-at[first-1] <= 300) --first;
-    if (at[n]-at[first] >= 300-1000/fps) { float least = off[n]; for (int j = first; j <= n; ++j) least = fminf(least, off[j]); if (least > *held) *held = least; }
-  }
-  return most;
-}
-/* Round 62 check: THE CATCH in a dive never carries the eye past the head. A scene over 1500 ms: `kind` 0, a landing
- * (the head 2 m/s against a still root until it stops, dropping 0.5 m at `v` m/s from 400 ms and stopping dead, the
- * dive_landing scene's); 1, the same with the head's run ending where the drop starts; 2, a root that snaps alone in a
- * dive (72-C's kind: the root 1.0 m on and 0.5 m down in one frame at 400 ms, the head going with it over 70 ms, the
- * root running 2 m/s), each through the root alone (tfp_root_alone_step), the Bodycam damping (180 ms, 0.10 m), its
- * shadow and THE CATCH as lock_catch_eye runs them, `fps` frames a second (`jitter`: each frame's time 0.6 to 1.4 of
- * that, a fixed draw). `told`: the catch is told every frame is a dive (tfp_eye_catch_step_dived); false: main's
- * tfp_eye_catch_step_guarded. Returns the largest change of the step shown (world); `lag` the farthest the eye is from
- * the head, `past` the farthest it goes beyond the stopped head along the head's move (kinds 0 and 1: below it, after
- * the stop; kind 2: past it along the snap's direction), `past_frames` for how many frames it is more than 1.5 cm past,
- * `left` how far it is from the head at the end. */
-static void past_scene(int kind, double v, double ms, float *root, float *node) {
-  root[0] = root[1] = root[2] = 0; node[1] = 0;
-  if (kind == 2) {
-    const double t = ms/1000, follow = t >= .4 ? fmin((t-.4)/.07, 1) : 0;
-    root[0] = (float)(2*t+(t >= .4 ? 1.0 : 0)); root[2] = (float)(t >= .4 ? -.5 : 0);
-    node[0] = (float)(2*t+.15+follow*1.0); node[2] = (float)(1.5-follow*.5);
-    return;
-  }
-  const double d = 500/v, fall = ms < 400 ? 0 : ms < 400+d ? (ms-400)*v/1000 : .5;
-  node[0] = (float)(fmin(ms, kind == 0 ? 400+d : 400)*2/1000); node[2] = (float)(1.5-fall);
-}
-static float past_run(int kind, double v, double fps, bool jitter, bool told, float *lag, float *past, int *past_frames, float *left) {
-  TfpEyeDamp d, sh; tfp_eye_damp_reset(&d); tfp_eye_damp_reset(&sh); TfpEyeCatch k; tfp_eye_catch_reset(&k); TfpRootAlone ra; tfp_root_alone_reset(&ra);
-  float p[3][3] = {{0}}, most = 0; unsigned draw = 7; int n = 0; *lag = *past = *left = 0; *past_frames = 0;
-  const double stop = kind == 2 ? 470 : 400+500/v;
-  for (double ms = 0; ms <= 1500; ++n) {
-    float root[3], node[3], head[3], damped[3], alone[3], out[3], shift[3], w[3];
-    past_scene(kind, v, ms, root, node);
-    for (int i = 0; i < 3; ++i) head[i] = node[i]-root[i];
-    if (!d.known) tfp_root_alone_reset(&ra);
-    if (tfp_root_alone_step(&ra, root, node, 5000+ms, 250, shift)) { tfp_eye_damp_reseat(&d, shift); if (k.on) tfp_eye_damp_reseat(&sh, shift); }
-    if (!k.on) sh = d;
-    tfp_eye_damp_follow(&d, head, 5000+ms, 250, 180, TFP_EYE_DAMP_LAG_M, damped);
-    tfp_eye_damp_follow(&sh, head, 5000+ms, 250, 180, TFP_EYE_DAMP_LAG_M, alone);
-    const int took = told ? tfp_eye_catch_step_dived(&k, head, damped, alone, 5000+ms, 250, d.ms, d.limit, root, true, false, false, true, out)
-                          : tfp_eye_catch_step_guarded(&k, head, damped, alone, 5000+ms, 250, d.ms, d.limit, root, true, false, false, out);
-    if (took != TFP_EYE_CATCH_DAMPING) { for (int i = 0; i < 3; ++i) { d.eye[i] = out[i]; d.behind[i] = out[i]-head[i]; } d.caught = took == TFP_EYE_CATCH_ON; }
-    for (int i = 0; i < 3; ++i) w[i] = out[i]+root[i];
-    memcpy(p[0], p[1], 12); memcpy(p[1], p[2], 12); memcpy(p[2], w, 12);
-    if (n >= 2) { float sq = 0; for (int i = 0; i < 3; ++i) { const float c = p[2][i]-2*p[1][i]+p[0][i]; sq += c*c; } if (sqrtf(sq) > most) most = sqrtf(sq); }
-    *left = apart(out, head); if (*left > *lag) *lag = *left;
-    if (ms >= stop) { /* beyond the head along its move: down (kinds 0, 1); kind 2: +x against the root, the way the head came */
-      const float beyond = kind == 2 ? out[0]-head[0] : head[2]-out[2];
-      if (beyond > *past) *past = beyond;
-      if (beyond > .015f) ++*past_frames;
-    }
-    double dt = 1000/fps;
-    if (jitter) { draw = draw*1103515245u+12345u; dt *= 1+.4*(((draw>>8)&0xffff)/65535.0*2-1); }
-    ms += dt;
   }
   return most;
 }
@@ -1062,76 +974,18 @@ int main(void) {
       const int n_stable = (int)(sizeof standup_stable_rows/sizeof *standup_stable_rows), n_bodycam = (int)(sizeof standup_bodycam_rows/sizeof *standup_bodycam_rows);
       const int n_dive = (int)(sizeof dive_back_stable_rows/sizeof *dive_back_stable_rows);
       float held_old, held_new;
-      const float stable_old = scene(standup_stable_rows, n_stable, false, true, false, -1, -1, false, &held_old);
-      const float stable_new = scene(standup_stable_rows, n_stable, true, true, false, -1, -1, false, &held_new);
+      const float stable_old = scene(standup_stable_rows, n_stable, false, true, false, -1, -1, &held_old);
+      const float stable_new = scene(standup_stable_rows, n_stable, true, true, false, -1, -1, &held_new);
       printf("the logged get-up (Stable): the step changes by %.3f m, with THE CATCH %.3f m; held off the head's eye %.3f -> %.3f m\n", stable_old, stable_new, held_old, held_new);
       CHECK(stable_old > .15f && stable_new < .06f && held_new <= held_old+1e-3f);
-      const float bodycam_old = scene(standup_bodycam_rows, n_bodycam, false, false, false, -1, -1, false, &held_old);
-      const float bodycam_new = scene(standup_bodycam_rows, n_bodycam, true, false, false, -1, -1, false, &held_new);
+      const float bodycam_old = scene(standup_bodycam_rows, n_bodycam, false, false, false, -1, -1, &held_old);
+      const float bodycam_new = scene(standup_bodycam_rows, n_bodycam, true, false, false, -1, -1, &held_new);
       printf("the logged get-up (Bodycam): the step changes by %.3f m, with THE CATCH %.3f m; held off the head's eye %.3f -> %.3f m\n", bodycam_old, bodycam_new, held_old, held_new);
       CHECK(bodycam_old > .25f && bodycam_new < .06f && held_new <= held_old+.03f);
-      const float dive_old = scene(dive_back_stable_rows, n_dive, false, true, true, -1, -1, false, &held_old);
-      const float dive_new = scene(dive_back_stable_rows, n_dive, true, true, true, -1, -1, false, &held_new);
+      const float dive_old = scene(dive_back_stable_rows, n_dive, false, true, true, -1, -1, &held_old);
+      const float dive_new = scene(dive_back_stable_rows, n_dive, true, true, true, -1, -1, &held_new);
       printf("the logged dive backwards (Stable): beyond the root's own the step changes by %.3f m, with THE CATCH %.3f m; held %.3f -> %.3f m\n", dive_old, dive_new, held_old, held_new);
       CHECK(dive_old > .12f && dive_new < .06f && held_new <= held_old+.03f);
-    }
-    /* Round 62, THE FULL DAMPING in a dive: the Bodycam soak's dive backwards (soak-74-dive-back.h, rows 2 to 24 told a
-     * dive, as the log's "Held:" lines say) through the damping, the catch and the continuity. Without the dive told the
-     * landing is the damping's at its limit (the log's 0.228 m of step change); told, THE CATCH takes it (under 0.10 m)
-     * and the eye's float stays near the damping's (within 0.03 m). */
-    {
-      const int n = (int)(sizeof dive_back_bodycam_rows/sizeof *dive_back_bodycam_rows);
-      float held_old, held_new;
-      const float old = scene(dive_back_bodycam_rows, n, true, false, false, 2, n-1, false, &held_old);
-      const float told = scene(dive_back_bodycam_rows, n, true, false, false, 2, n-1, true, &held_new);
-      printf("the logged dive backwards (Bodycam): the step changes by %.3f m, with the dive told %.3f m; held %.3f -> %.3f m\n", old, told, held_old, held_new);
-      CHECK(old > .20f && told < .10f && held_new <= held_old+.03f);
-    }
-    /* ... and made up, at 20, 30, 60 and 144 frames a second: told a dive, the landing's step change comes down where it
-     * is over the trigger (and never grows); the eye's float (300 ms) is no more than 0.03 m over the damping's, it is
-     * never more than 0.35 m from the head (the catch's step bound in the 0.5 m drop: 0.33 to 0.34 m for a frame or two
-     * at 20 to 60 frames a second, where the damping holds 0.10 m) and is back on it (within 5 mm) by the end; at 144
-     * frames a second nothing is over the trigger and every frame is as before, to the bit. Not told, every frame is
-     * tfp_eye_catch_step's, to the bit. */
-    {
-      static const double rates[] = {20, 30, 60, 144};
-      for (unsigned r = 0; r < 4; ++r) {
-        float lag_old, left_old, lag_new, left_new, held_old, held_new; bool bits_old, bits_new;
-        const float old = dive_landing(rates[r], false, &lag_old, &left_old, &held_old, &bits_old);
-        const float told = dive_landing(rates[r], true, &lag_new, &left_new, &held_new, &bits_new);
-        printf("  a made-up dive landing, %g frames a second: the step changes by %.4f m, told a dive %.4f m; farthest from the head %.3f -> %.3f m, "
-               "float %.3f -> %.3f m, at the end %.4f m\n", rates[r], (double)old, (double)told, (double)lag_old, (double)lag_new, (double)held_old,
-               (double)held_new, (double)left_new);
-        CHECK(bits_old);
-        CHECK(told <= old+1e-5f);
-        if (old > TFP_EYE_CATCH_TRIGGER_M) CHECK(told < old-.03f);
-        CHECK(held_new <= held_old+.03f);
-        CHECK(lag_new <= .35f && left_new < .005f);
-        if (rates[r] > 100) CHECK(bits_new);
-      }
-    }
-    /* Round 62 check: THE CATCH in a dive never carries the eye past the stopped head (it took the damping's speed over
-     * and its 60 m/s^2 bound kept the eye going: 0.32 m below the head for 7 frames at 60 frames a second, 0.54 m at
-     * 10 m/s), and a root that snaps alone in a dive does not run the eye away (20 frames a second: 3.4 m). At 20, 30, 60
-     * and 144 frames a second, steady and jittered, landings at 7.5 and 10 m/s and the snap: told a dive, the eye is
-     * never more than 1.5 cm more past the head than main's (which is never past it) in any frame, and in no more frames;
-     * in a landing it is never 0.5 m from the head (behind it, above, while the head drops: 0.45 m where 10 m/s at 20
-     * frames a second drops 0.5 m in a frame); in the snap never further than main's farthest or 0.5 m (main itself runs
-     * away by 2.1 m at 30 frames a second, a catch no dive let in: not changed); and it is back on the head at the end. */
-    {
-      static const double rates[] = {20, 30, 60, 144}, speeds[] = {7.5, 10};
-      for (int kind = 0; kind < 3; ++kind) for (unsigned s = 0; s < (kind == 2 ? 1u : 2u); ++s) for (unsigned r = 0; r < 4; ++r) for (int j = 0; j < 2; ++j) {
-        float lag_m, past_m, left_m, lag_t, past_t, left_t; int frames_m, frames_t;
-        const float step_m = past_run(kind, speeds[s], rates[r], j, false, &lag_m, &past_m, &frames_m, &left_m);
-        const float step_t = past_run(kind, speeds[s], rates[r], j, true, &lag_t, &past_t, &frames_t, &left_t);
-        printf("  past the head, %s%s %g frames a second%s: step change %.3f -> %.3f m, farthest %.3f -> %.3f m, past %.3f -> %.3f m (%d -> %d frames), end %.4f m\n",
-               kind == 2 ? "a snap alone" : kind == 1 ? "a drop at " : "a landing at ", kind == 2 ? "" : (speeds[s] > 8 ? "10 m/s," : "7.5 m/s,"), rates[r],
-               j ? " jittered" : "", (double)step_m, (double)step_t, (double)lag_m, (double)lag_t, (double)past_m, (double)past_t, frames_m, frames_t, (double)left_t);
-        CHECK(past_t <= past_m+.015f);
-        CHECK(frames_t <= frames_m);
-        if (kind == 2) CHECK(lag_t <= fmaxf(lag_m+.01f, .5f)); else CHECK(lag_t < .5f);
-        CHECK(left_t < .01f);
-      }
     }
     /* The dive told from the avatar's flags (src/action_select.h): posture 0x40 (byte 10, bits 5-6) with byte 13's bit 5. */
     {

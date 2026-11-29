@@ -6,7 +6,11 @@ stopped head for 7 frames at 60 frames a second (a prone head is 0.3 to 0.4 m of
 it: each frame's step changed by under the soak's 0.06 m, and the float (300 ms) missed a 120 ms excursion. The
 scene is the check's own (tests/reference/round62-past-head.json, written from its fz4.c through the damping and THE
 CATCH of main, of the branch at 7fb755c and of the fix): the head 2 m/s against a still root for 400 ms, then 0.5 m
-down at 7.5 m/s and a dead stop, 60 frames a second.
+down at 7.5 m/s and a dead stop, 60 frames a second. The second check found what the first judge could not see: the eye
+0.095 m to the side past the stopped head (a small part of the head's whole way, down and aside) and an overshoot at
+20 to 30 frames a second (three frames, where that judge asked for more than three inside its 150 ms). The made-up
+scenes below are those two, and the two kinds of the logged eye that a judge on every axis must not take for one (a
+head still moving, 67-A 11:24:06.662; a head drifting back after its stop, Stable 50-A 23:12:38.921).
 """
 import json
 import math
@@ -43,10 +47,83 @@ def aside():
     return out
 
 
-def rows(kind, carried=0.0):
-    """Rows as trace.frames() gives them: the recorded scene (`kind` "main", "7fb755c", "fixed") or aside()."""
+def made(fps, drop_ms, head_at, eye_at, ms_long=900):
+    """A made-up scene at `fps`: head_at(ms) and eye_at(ms, head) against a still root, [ms, root, head, eye]."""
     out = []
-    for ms, root, head, eye in (aside() if kind == "aside" else SCENE[kind]):
+    for i in range(int(ms_long * fps / 1000)):
+        ms = i * 1000 / fps
+        head = head_at(ms)
+        out.append([ms, [0.0, 0.0, 0.0], head, eye_at(ms, head)])
+    return out
+
+
+def ease(ms, start, long):
+    return min(max((ms - start) / long, 0.0), 1.0)
+
+
+def sideways():
+    """The head still, then 0.5 m down and 0.15 m aside in 67 ms (7.5 m/s down) and a dead stop, 60 frames a second;
+    the eye a frame behind all the way down, and after the stop on the head's height but 0.095 m further aside than the
+    head for 100 ms (the second check's figure), then back. Along the head's whole way that is 0.027 m."""
+    drop, long = 400.0, 500 / 7.5
+    def head(ms):
+        u = ease(ms, drop, long)
+        return [0.0, 0.15 * u, 1.5 - 0.5 * u]
+    def eye(ms, at):
+        if ms < drop + long:
+            return head(ms - 1000 / 60)
+        over = 0.095 * (1.0 - ease(ms, drop + long + 100, 100))
+        return [at[0], at[1] + over, at[2]]
+    return made(60, drop, head, eye)
+
+
+def slow_landing():
+    """At 20 frames a second: the head 2 m/s forward for 400 ms, then 0.5 m down at 7.5 m/s and a dead stop (at the
+    bottom at 500 ms); the eye a frame behind, then, from the first frame the head is still (as THE CATCH's trigger
+    fires the frame after the stop), 0.20 m below it for three frames (150 ms), 0.10 m for one and back."""
+    drop, long = 400.0, 500 / 7.5
+    def head(ms):
+        return [2.0 * min(ms, drop) / 1000, 0.0, 1.5 - 0.5 * ease(ms, drop, long)]
+    def eye(ms, at):
+        stop = drop + 150   # the first frame at 20 frames a second with the head still at the bottom
+        if ms < stop:
+            return head(ms - 50)
+        n = round((ms - stop) / 50)
+        below = 0.20 if n < 3 else 0.10 if n == 3 else 0.0
+        return [at[0], at[1], at[2] - below]
+    return made(20, drop, head, eye)
+
+
+def still_moving():
+    """67-A 11:24:06.662's kind (the logged eye): the head's rig jumps 0.25 m aside and goes on at 1.5 m/s, the eye 0.2 m
+    on the far side of it for 300 ms: a head never stopped is not read."""
+    def head(ms):
+        return [0.0, 0.25 * ease(ms, 300, 34) + 1.5 * max(ms - 334, 0) / 1000, 1.5]
+    def eye(ms, at):
+        return [at[0], at[1] + (0.2 if 334 <= ms < 634 else 0.0), at[2]]
+    return made(30, 300, head, eye)
+
+
+def drifting_back():
+    """Stable 50-A 23:12:38.921's kind (the logged eye): the head 0.2 m aside in 100 ms and a stop, the eye 0.1 m behind
+    it; then the head drifts back at 0.5 m/s and the eye, still easing on, ends 0.06 m past it, but never past the stop."""
+    def head(ms):
+        return [0.0, 0.2 * ease(ms, 200, 100) - 0.5 * max(ms - 300, 0) / 1000, 1.5]
+    def eye(ms, at):
+        if ms < 300:
+            return [at[0], at[1] - 0.1 * ease(ms, 200, 100), at[2]]
+        stop_y = 0.2
+        return [at[0], min(stop_y - 0.005, at[1] + 0.06 * ease(ms, 300, 200)), at[2]]
+    return made(30, 200, head, eye)
+
+
+MADE = {"aside": aside, "sideways": sideways, "slow_landing": slow_landing, "still_moving": still_moving, "drifting_back": drifting_back}
+
+
+def rows(kind, carried=0.0):
+    """Rows as trace.frames() gives them: the recorded scene (`kind` "main", "7fb755c", "fixed") or a made-up one."""
+    out = []
+    for ms, root, head, eye in (MADE[kind]() if kind in MADE else SCENE[kind]):
         at_root = [r + a for r, a in zip(root, ROOT_AT)]
         world_eye = [e + r for e, r in zip(eye, at_root)]
         world_head = [h + r for h, r in zip(head, at_root)]
@@ -75,7 +152,7 @@ class PastHead(unittest.TestCase):
             return max(h[2] - e[2] for ms, _, h, e in SCENE[kind] if ms >= stop)
         self.assertGreater(below("7fb755c"), 0.30)   # the check's figure: 0.32 m below the stopped head
         self.assertLessEqual(below("main"), 0.0)     # main's damping never goes below it
-        self.assertLess(below("fixed"), 0.005)       # round 62's fix (NOT PAST THE HEAD)
+        self.assertLess(below("fixed"), 0.005)       # f9357d5's fix (NOT PAST THE HEAD; dropped), as recorded
 
     def test_the_eye_carried_past_a_stopped_head_is_flagged(self):
         found = trace.past_head(rows("7fb755c"))
@@ -91,6 +168,35 @@ class PastHead(unittest.TestCase):
         found = rows("aside")
         self.assertTrue(any(sum((e - t) * (e - t) for e, t in zip(r["eye"], trace.raw_target(r))) ** 0.5 > trace.PAST_M for r in found))
         self.assertEqual(trace.past_head(found), [])
+
+    def test_a_pass_to_the_side_of_the_stopped_head_is_flagged(self):
+        found = trace.past_head(rows("sideways"))
+        self.assertEqual(len(found), 1, found)
+        self.assertEqual(found[0]["axis"], "y")
+        self.assertAlmostEqual(found[0]["most"], 0.095, places=3)
+        # along the head's whole way it is a small part of that: what the first judge measured
+        self.assertLess(0.095 * 0.15 / math.hypot(0.15, 0.5), trace.PAST_M)
+
+    def test_an_overshoot_at_20_frames_a_second_is_flagged(self):
+        found = trace.past_head(rows("slow_landing"))
+        self.assertEqual(len(found), 1, found)
+        self.assertEqual(found[0]["frames"], 4)              # 0.20 m for three, 0.10 m for one
+        self.assertGreater(found[0]["most"], 0.19)
+        self.assertGreaterEqual(found[0]["ms"], trace.PAST_RUN_MS)
+        # one 20 frames a second frame alone is no fault (it is 50 ms, but one frame)
+        one = [r for r in rows("slow_landing") if r["tick"] - 1000 < 600 or r["tick"] - 1000 > 730]
+        self.assertTrue(trace.past_runs(one))
+        self.assertEqual(trace.past_head(one), [])
+
+    def test_a_head_still_moving_is_not_read(self):
+        found = rows("still_moving")
+        self.assertTrue(any(r["eye"][1] - trace.raw_target(r)[1] > 0.15 for r in found))
+        self.assertEqual(trace.past_runs(found), [])
+
+    def test_a_head_drifting_back_after_its_stop_is_not_read_past_the_stop(self):
+        found = rows("drifting_back")
+        self.assertTrue(any(r["eye"][1] - trace.raw_target(r)[1] > trace.PAST_M for r in found))
+        self.assertEqual(trace.past_runs(found), [])
 
     def test_a_carried_correction_is_not_read(self):
         self.assertEqual(trace.past_head(rows("7fb755c", carried=0.2)), [])
