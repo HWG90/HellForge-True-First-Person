@@ -162,6 +162,9 @@ static bool arms_live, arms_keep, arms_restore, arms_bend, arms_rest_trace, grip
 /* Round 42b test switch game_ik_off.txt: the gun's own IK_left (the target of the game's left-hand IK) is never moved onto a
  * fitted grip (src/game_ik.h), to compare. */
 static bool game_ik_off;
+/* Round 67 test switch visible_hand_off.txt: with Animated arms off the first-person rig's left arm is not reached onto a
+ * fitted grip (src/arm_drive.h tfp_arm_drive_set_visible_hand): round 63's behaviour, the game's IK target alone, to compare. */
+static bool visible_hand_off;
 /* Test switch depth_off.txt, read once at the start: the pose helper's zoom-depth term adds nothing on any frame, so
  * neither the rig nor its root is shifted for the optic. It is there to find out in the game whether that shift is
  * part of the unzoom gate's flipping (docs/design/specs/2026-11-23-gate-flip.md). */
@@ -838,9 +841,13 @@ static void arms_start(void) {
   if (arms_live && arms_rest_trace) say("Test: rest_trace.txt: the \"Rest:\" line of the resting weapon pose comes every tick instead of once a second");
   if (grip_off) say("Test: grip_off.txt: the left hand is not put on the weapon's grip; it stays where the body's arm puts it (as before round 23), "
                     "whatever First Person Arms says");
-  else say("Grip: the left hand of the drawn arms holds the weapon's grip node (a foregrip's or vertical grip's own node when one is fitted) "
-           "whenever the body's left hand is on it, while First Person Arms and Animated arms are on, also while aiming (on the game's own aim "
-           "pose, the left arm only); not for a handgun. A file grip_off.txt beside the DLL leaves the hand as the body puts it, to compare");
+  else say("Grip: the left hand of the drawn arms is reached onto the weapon's grip node (a foregrip's or vertical grip's own node when one is fitted): "
+           "with Animated arms on whenever the body's left hand is on a grip node, also while aiming (on the game's own aim pose, the left arm only); "
+           "with Animated arms off (round 67) on a fitted grip whenever the gun is in both hands, on the game's own arm pose; not for a handgun. "
+           "A file grip_off.txt beside the DLL leaves the hand as the body puts it, to compare");
+  if (!grip_off && visible_hand_off) say("Test: visible_hand_off.txt: with Animated arms off the left arm is not reached onto a fitted grip (round 63: the game's IK target alone)");
+  if (!grip_off) say("Grip: \"Grip: visible hand:\" once a second measures the hand that is drawn (the first-person rig's left hand and the glove's bone on it) against the "
+                     "fitted grip's node at the hook's entry, after this mod's writes and once the draw returned, and says which of those moves it");
   if (!grip_off && game_ik_off) say("Test: game_ik_off.txt: the game's left-hand IK keeps its target on the gun's own IK_left node; a fitted grip is held "
                                     "by the mod's reach alone");
   else if (!grip_off)
@@ -855,7 +862,7 @@ static void arms_start(void) {
   }
   else say("Arms: render hook contract passed: the primary draw (game+0xab7ac7) calls the world renderer (exe+0x318150) through the "
            "application table's slot +0x28, which holds it; %s", arms_live || arms_bend ? "the hook goes in when the view is switched on"
-           : !grip_off && !game_ik_off ? "with Animated arms off it goes in when the view is switched on for the game's IK target on a fitted grip alone"
+           : !grip_off && (!game_ik_off || !visible_hand_off) ? "with Animated arms off it goes in when the view is switched on, for the left arm's reach and the game's IK target on a fitted grip"
            : "the hook is not put in while Animated arms is off (it goes in when the option is switched on with the view on)");
 }
 /* Every tick while running. The hook is in only while the drive is switched on (Animated arms, or arm_bend.txt, and the view on);
@@ -869,7 +876,8 @@ static void arms_tick(void) {
   /* Round 63: with Animated arms off the game's own arms are posed by the game's IK onto the gun's IK_left, so the hook is
    * also wanted for the IK target alone (src/arm_drive.h tfp_arm_drive_set_game_ik_alone): the grip option on, no test file
    * against it. Nothing of the rig is written then. */
-  const bool ik_alone = !arms_live && !arms_bend && !grip_off && !game_ik_off && tfp_wire_settings_first_person_arms(&wire) && wire.controller.enabled;
+  const bool ik_alone = !arms_live && !arms_bend && !grip_off && (!game_ik_off || !visible_hand_off) && tfp_wire_settings_first_person_arms(&wire) &&
+                        wire.controller.enabled; /* round 67: also for the left arm's reach alone */
   const bool hooked = wanted || ik_alone;
   tfp_render_slot_tick();
   { /* While aiming the game's own aim pose shows (src/arm_weight.h): the copy fades out and back in 120 ms. */
@@ -897,6 +905,7 @@ static void arms_tick(void) {
     tfp_pose_set_sidearm(tfp_wire_settings_sidearm(&wire)); /* round 49e: for the "Reload rest:" line only */
     tfp_arm_drive_set_game_ik(!game_ik_off); /* round 42b: the game's IK target on a fitted grip (only while the grip runs) */
     tfp_arm_drive_set_game_ik_alone(ik_alone); /* round 63: and with the drive off */
+    tfp_arm_drive_set_visible_hand(!visible_hand_off); /* round 67: with the drive off, the rig's left arm reached onto a fitted grip */
     tfp_arm_drive_set_grip_thumb(!tfp_locked_view_foregrip_thumb_wrapped(&wire)); /* round 42b: "Foregrip thumb", Straight unless Wrapped */
   }
   { /* The resting weapon pose (src/arm_drive.h): the clock, whether this tick is a rest and in which stance, and the body's layer states.
@@ -942,8 +951,15 @@ static void arms_tick(void) {
         if (g.frames) say("Grip: gate: %s", tfp_arm_drive_grip_gate_line(&g)); /* round 38b: why it holds or lets go */
         const char *drawn = g.frames ? tfp_arm_drive_grip_drawn_line(&g) : NULL; /* round 36b: the hand as drawn, a line of its own */
         if (drawn) say("Grip: %s", drawn);
-        const char *ik = tfp_arm_drive_grip_ik_line(&g); /* round 42b: which path holds the hand */
-        if (ik) say("Grip: hand: %s", ik);
+        const char *ik = tfp_arm_drive_grip_ik_line(&g); /* round 42b: where the game's IK target is (the target only, round 67) */
+        if (ik) say("Grip: IK target: %s", ik);
+        { /* round 67: the hand that is drawn, measured at the hook's entry, after this mod's writes and once the draw returned */
+          TfpArmDriveVisible v;
+          tfp_arm_drive_visible_take(&v);
+          const char *seen = tfp_arm_drive_visible_line(&v, 0), *more = tfp_arm_drive_visible_line(&v, 1);
+          if (seen) say("Grip: visible hand: %s", seen);
+          if (more) say("Grip: visible hand, glove and gun: %s", more);
+        }
         const char *units = g.frames ? tfp_arm_drive_grip_units_line(&g, true) : NULL; /* round 36: whenever the gun's units change */
         if (units) say("Grip: %s", units);
         if (g.frames && g.state != told_state && g.state != TFP_ARM_GRIP_HELD && g.state != TFP_ARM_GRIP_EASING)
@@ -1195,9 +1211,10 @@ static void start(void) {
           say("%s", memo_line);
         }
 #ifdef TFP_FEEL
-        static const char *const arm_files[] = {"arms_live_keep.txt", "arms_live_restore.txt", "arm_bend.txt", "rest_trace.txt", "grip_off.txt", "game_ik_off.txt"};
-        bool *const arm_switches[] = {&arms_keep, &arms_restore, &arms_bend, &arms_rest_trace, &grip_off, &game_ik_off};
-        for (int i = 0; i < 6; i++) {
+        static const char *const arm_files[] = {"arms_live_keep.txt", "arms_live_restore.txt", "arm_bend.txt", "rest_trace.txt", "grip_off.txt", "game_ik_off.txt",
+                                                "visible_hand_off.txt"};
+        bool *const arm_switches[] = {&arms_keep, &arms_restore, &arms_bend, &arms_rest_trace, &grip_off, &game_ik_off, &visible_hand_off};
+        for (int i = 0; i < 7; i++) {
           strcpy(slash + 1, arm_files[i]);
           FILE *arm_file = fopen(parts_path, "r");
           if (arm_file) fclose(arm_file);

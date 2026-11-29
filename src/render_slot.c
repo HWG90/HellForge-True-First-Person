@@ -197,6 +197,7 @@ static __declspec(noinline) void render_thunk(void *world, void *camera, void *v
   __try {
     original(world, camera, viewport, optional4, opaque5, opaque6, opaque7, opaque8);
   } __finally {
+    if (acted) tfp_arm_drive_after_draw(); /* round 67: the probe's last point, the hand as the draw left it (reads only) */
     if (after) tfp_arm_drive_after_render();
     if (acted) depth = 0;
     InterlockedDecrement(&inflight);

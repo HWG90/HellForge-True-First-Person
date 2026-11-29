@@ -185,3 +185,138 @@ against its own `IK_left` node 15 at (-0.074, 0.132, 0.051).
 - With Animated arms off the mod writes no units line (`tfp_arm_drive_grip_units_line` needs the drive's frames), so a
   session like 06:35 cannot say which unit was fitted. A units line from `gik_choose` would have settled this round
   from the log alone; left for a mod round.
+
+## Round 67 (2026-11-29): the hand that is drawn, measured; the left arm reached onto the grip with Animated arms off
+
+Branch `round67-visible-hand`, from main at df37514. **Nothing here has run in the game.** The version is not changed.
+
+### What the user saw
+
+"still not grabbing the grip" (the third report), on main (rounds 63 and later), with Animated arms off and on. Session
+`2e2d1548f57c4bb3a7e151128d637187` said every second, Animated arms off, `Grip: hand: the game's own arms (Animated arms
+off), held by the game's IK, its target (the gun's own IK_left) moved onto the fitted grip: 94 of 94 frames ... 0.101 m
+from where the game keeps it`, and with Animated arms on `Grip: ... on the grip`, the body's hand 0.000 m from it, and `as
+drawn at the hip ... the hand 0.000 m from the grip, turned 0.0 degrees`.
+
+### Why the log said held: nothing in it measured the drawn hand
+
+- `Grip: hand: held by the game's IK` counted writes of the gun's own IK_left local. It never looked at a hand.
+- The gate and the Grip line's "the body's hand 0.000 m" are of the third-person body's `l_hand`, which was already on
+  the BR-14's vertical grip node before round 42b existed (soak 43): it takes the attachment node by its own route.
+- `as drawn at the hip` read rig node 13 straight after this mod had written node 13 onto that same pose, before the
+  draw was forwarded: 0.000 m and 0.0 degrees by construction.
+- With Animated arms off no line read the rig's hand at all. The one picture after round 63 (`~/.cache/tfp-grip64/`,
+  harness, Liberator with the real Vertical Grip, the log saying held 0.124 m all the way) has the glove by the
+  magwell, not forward on the grip: the game's own first-person arms do not follow the moved IK_left (or not this one).
+
+### Which arms are drawn (from the code, unchanged)
+
+In the native first-person view (camera kind 6, Stable and Bodycam alike, outside Bodycam's head-camera stretches) the
+arms on screen are the first-person rig `fp_cha_avatar` (`s->viewmodel`) with the armour's sleeve and glove units
+(appearance slots 6 and 7) evaluated on its world matrices; every proof (`prove`) needs the camera on the rig's eye.
+With Animated arms off their pose is entirely the game's; with it on the drive writes 42 rig joints at the primary draw
+and the reach then writes nodes 10, 12, 13; both are put back after the draw (round 13).
+
+### What the evidence decides, and what it does not
+
+- For Animated arms off the harness picture shows the game's own arm off the grip while the IK target was moved: the
+  target alone does not do it (the rig's IK follows another target, its target is reset by the gun's animation before
+  the IK reads it, or the rig has no live hip IK). Rig joint writes at the primary draw do reach the screen (feel.21's
+  bend, the arms in sprint, reload and ammo check). So the step for Animated arms off is the one the drive already
+  takes with Animated arms on: the rig's left arm reached onto the grip at the primary draw.
+- For Animated arms on that is already done, and the user still sees the hand off the grip (and saw it in the round 42
+  keep test). Either something re-poses the hand after the hook (inside the draw), or the glove follows another copy
+  of the pose, or the hand is on the grip and looks wrong (its turn, its fingers). Nothing measured so far can tell
+  these apart; the probe below can, in one session.
+
+### What changed
+
+1. **The probe** (`TfpArmDriveVisible`, `tfp_arm_drive_visible_take`, `tfp_arm_drive_visible_line`,
+   `tfp_arm_drive_after_draw`; reads only). In every primary draw of the native view of the local player's rig, both
+   modes: the fitted grip node (`gik_choose`'s, the one the game's IK target goes to), and rig node 13 and the glove's
+   bone on it (each arm unit's node linked to rig node 13, else the one named as it) against that node at three points:
+   the hook's entry (the game's pose, before any write), after this mod's writes (as the draw is forwarded), and once
+   the draw returned (`src/render_slot.c` calls `tfp_arm_drive_after_draw` in its `__finally` for every draw the hook
+   acted on, before the put-back). At the entry also the rig's hand from the gun's own IK_left where the game keeps it,
+   and whether the gun's IK_left still holds this mod's record or the game wrote it since; once drawn, the hand's
+   offset from the grip along the camera unit's right, up and forward (to set against `drive.py shot`). Every unit is
+   proven again before each point (`unit(ref) == object`). Two lines once a second:
+   `Grip: visible hand: <mode>; the rig's arms are drawn (the camera on its eye); the rig's left hand (node 13) from the
+   fitted grip's node: at the hook's entry (the game's pose) X m (least to most), after this mod's writes Y m (...), once
+   the draw returned Z m (...) (moved after the writes on N frames); reading: <one of the readings below>` and
+   `Grip: visible hand, glove and gun: the glove's bone on the rig's hand from the fitted grip's node: ... ; at the entry
+   the rig's hand is ... from the gun's own IK_left where the game keeps it; the gun's IK_left at the entry: K frames
+   still this mod's record, W rewritten by the game; once drawn the hand is ... m right, ... m up, ... m forward of the
+   grip as the camera sees it`.
+   Readings, first that applies: "the draw moves the hand after this mod's writes (an IK or pose inside it): writes at
+   the hook cannot hold it" (over half the frames more than 1 cm from where the writes left it); "the glove's bone is
+   not where the rig's hand is: the drawn glove follows another copy of the pose" (more than 1 cm); "on the grip as drawn
+   (if the screen shows it off: its turn, its fingers, or another pose drawn)" (within 2 cm all second); "off the grip,
+   nothing of this mod moved the arm: the game's pose does not follow the moved IK_left"; "off the grip as drawn on some
+   frames (easing, an action, or a reach not taken)".
+2. **The fix, Animated arms off** (`reach_alone`, `tfp_arm_drive_set_visible_hand`): on each primary draw of the alone
+   path, after `gik_frame`, the drive's own two-bone reach (`tfp_offhand_step`) runs on the game's own locals of rig
+   nodes 10, 12, 13 towards the fitted grip's node in node 7's frame (the rig's presentation root, which nothing of this
+   mod writes), and the fingers close round it by the reach's weight (`tfp_grip_fingers_close`; the straight thumb on a
+   vertical grip with the Foregrip thumb option Straight). Only the joints that differ are written, through the same
+   setter and bookkeeping as the drive, and the rig and its arm units refreshed; the gun is not touched (the socket is
+   not written, so the eye the game seats by it does not move). Put back exactly after every draw (`restore()`, the
+   render answers true). Wanted only with the grip option on, two hands, the gun on the rig, a fitted grip node, no
+   reload the game flags and no hold; eased in and out at the reach's own rate (`TFP_OG_EASE_S`, its turn limits);
+   another camera, a refusal, the option off or a gap of more than 250 ms puts everything back at once and starts the
+   reach again (`grip_clock`, shared with the drive's reach; a change between the two modes also starts it again). The
+   binding (`bind`) is made in the alone path for the map, the finger joints and the arm units; it writes nothing.
+   The hook is kept in with Animated arms off unless both `game_ik_off.txt` and the new `visible_hand_off.txt` are
+   there. `visible_hand_off.txt` beside the DLL: round 63's behaviour (the IK target alone), to compare.
+3. **Animated arms on**: unchanged; the probe says whether its reach shows.
+4. **The log's words.** `Grip: hand:` is now `Grip: IK target: Animated arms off: the game's IK target (the gun's own
+   IK_left) moved onto the fitted grip: ... (the target only: whether the drawn hand follows it is the visible hand
+   line's)`; "held by the game's IK" is gone. The Grip line's state "on the grip" is "the reach wrote the rig's hand on
+   the grip"; "as drawn at the hip" / "while aiming" are "as written at the hip" / "as written while aiming".
+
+### Tests (`tests/arm_drive_test.c`)
+
+The fake engine now evaluates the rig (its own links) and the glove (on the rig's worlds) for these tests
+(`evaluates_rig`, `evaluates_glove`), so the probe reads what a renderer would. `test_visible_hand_alone`: the gun's
+own IK_left on the rig's static hand, a vertical grip 0.126 m ahead. Round 63 alone (the reach off): nothing of the rig
+written, the drawn hand 0.126 m off at every point, the reading "the game's pose does not follow the moved IK_left",
+the IK target line without "held by". The reach on: the drawn hand on the grip in 13 frames of 16 ms, never more than
+0.03 m a frame, only nodes 10, 12, 13 and the finger joints written, the rig's locals the game's own bit for bit after
+every draw, the straight thumb, the glove's bone on the grip once drawn, the camera offset 0; a reload eases it back
+in 13 frames and then nothing is written; a hold, a handgun, another gun: the same; another camera, the grip option
+off: back at once; `game_ik_off`: the reach alone still holds it and the IK_left is the game's; a freed rig is never
+written. `test_visible_hand_probe`: a draw that puts the game's hand back after the writes reads as re-posed inside
+the draw; a glove not evaluated from the rig reads as another copy; the game rewriting the gun's IK_left each frame is
+counted; no fitted grip is one line; Animated arms on is counted as the drive's frames. Every earlier arm-drive test
+passes, with the reworded lines.
+
+### Proving it live with the harness
+
+1. `bash build.sh --feel`; `tools/harness/session.sh up` (installs `dist/true-first-person-feel` with a backup and
+   launches through the Bingus harness to a solo difficulty 1 mission). Animated arms off (the Locked view tab, or
+   `arms_off.txt` beside the DLL).
+2. `python3 tools/harness/levers.py loadout primary "AR-23 Liberator" --grip` (round 64: the result's `units` must say
+   `underbarrel/standard_verticalgrip from package ca8d89f4fb0ce5ef, grip node 8`).
+3. Stand still at the hip 5 s; `python3 tools/harness/drive.py shot ~/.cache/tfp-grip67/off-hip.png`. In the mod log
+   (`logs/sessions/<id>/mod-goose.true-first-person.log`): `Grip: visible hand: Animated arms off (... reach in force N
+   of N frames, N all the way) ... once the draw returned 0.00x m ...; reading: on the grip as drawn`, and the glove
+   line's bone within 0.02 m. The shot should show the glove on the vertical grip.
+4. `drive.py run "key r"` (reload): the visible hand line's reach frames drop and come back after it.
+5. Switch Animated arms on (the option) and repeat 3 with `on-hip.png`: the reading for the drive's reach.
+6. Compare: `visible_hand_off.txt` beside the DLL and a fresh session: the reading "off the grip, nothing of this mod
+   moved the arm", entry about 0.12 m.
+7. `tools/harness/session.sh down`.
+
+What the readings decide next: "on the grip as drawn" with a shot off the grip: the screen is not drawn from this pose
+or the hand's turn is wrong (compare the camera offset with the shot). "The draw moves the hand after this mod's
+writes": the hook is too early; the next round must change the rig's IK target itself (script slot +0x270 / +0x288 on
+chain 0C92A44D, game+0x823149's way) instead of writing joints. "The glove's bone is not where the rig's hand is": the
+glove's own locals must be written as well. `W rewritten by the game` near the frame count: the gun's animation resets
+IK_left every frame, which is why the IK target alone never showed.
+
+### Only the game can show
+
+- That the reach shows with Animated arms off (the bet: writes at the primary draw show there as in sprint and reload).
+- Why the drive's reach does not show with Animated arms on: the probe's reading.
+- How the glove looks on the grip (the reach copies the grip node's turn onto rig node 13; the round 42 keep test put
+  it there too and the user did not see a grip).

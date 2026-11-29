@@ -121,11 +121,12 @@ typedef struct Kept { /* one weapon's resting alignment in one stance, for this 
 typedef struct Part { uint32_t ref, depth; uintptr_t object, parent; } Part;   /* tree:4-7 */
 typedef struct Tree { Part units[TREE_UNITS]; unsigned count; } Tree;
 typedef struct Units {
-  uintptr_t world, body, rig, weapon, avatar_owner;
-  uint32_t body_ref, rig_ref, weapon_ref, avatar_index;
+  uintptr_t world, body, rig, weapon, avatar_owner, camera;
+  uint32_t body_ref, rig_ref, weapon_ref, avatar_index, camera_ref; /* camera: the game's camera unit on the rig's eye (round 67, the probe) */
   bool gun_away; /* only ever true in a hold: no live gun on the rig's socket (weapon may then be 0) */
 } Units;
 typedef struct Api { uint64_t set_local, update_unit; } Api;
+typedef struct VisArm { uintptr_t object; uint32_t ref, nodes, node; } VisArm; /* round 67: an arm unit and its bone on the rig's left hand (UINT32_MAX: none) */
 /* The support hand (offhand_grip.h): the grip nodes of one of the gun's units, read once per unit. GRIP_PIN_M: the body's
  * left hand is on a node (retail grip_hand.lua's 2 cm, and a centimetre for the frame it can trail by); GRIP_LEAVE_M: once
  * on it, it has left it. */
@@ -265,6 +266,21 @@ static struct {
     double cross, cross_s;   /* that slide's progress (1: on the new target) and how long it takes */
     uint64_t at;             /* the clock at the last frame (0: none) */
   } gik;
+  /* round 67: the left arm's reach with the drive off (Animated arms off; tfp_arm_drive_set_visible_hand) */
+  bool visible_hand;
+  bool reach_alone;          /* the last frame the grip's reach ran was one of the drive off (a change of mode starts the reach again) */
+  /* round 67, the probe of the hand that is drawn (tfp_arm_drive_visible_take): one primary draw at a time, from the hook's
+   * entry to tfp_arm_drive_after_draw */
+  struct {
+    bool on;                 /* this draw is measured: the units below are of it */
+    uintptr_t rig, rig_worlds, grip, camera, gun;
+    uint32_t rig_ref, grip_ref, grip_node, camera_ref, gun_ref;
+    bool has_written;
+    float written[3];        /* rig node 13 after this mod's writes */
+    VisArm arm[ARM_UNITS];   /* each arm unit's bone on the rig's left hand */
+    unsigned arm_count;
+    TfpArmDriveVisible seen;
+  } vis;
 } d;
 
 static const FpMemory *mem(void) { return &d.host.memory; }
@@ -465,6 +481,7 @@ static uint32_t prove(uintptr_t world, const TfpSnapshot *s, bool hold, Units *o
   if (!u32(context + L_CONTEXT_CAMERA_UNIT, &camera_ref) || !(camera = unit(camera_ref)) || camera == u.rig || !ptr(camera + L_UNIT_PARENT, &parent) ||
       parent != u.rig || !ptr(camera + L_UNIT_LINKS, &links) || !u32(links, &link) || link != (((uint32_t)TFP_GRAFT_RIG_EYE << 16) | 2u))
     return TFP_ARM_CAMERA;
+  u.camera = camera, u.camera_ref = camera_ref;
   *out = u;
   return TFP_ARM_NONE;
 }
@@ -887,6 +904,28 @@ static float grip_track(const float p[3], const float c[3]) {
   if (d.grip.track_count < GRIP_TRACK) d.grip.track_count++;
   return isfinite(mps) ? mps : -1;
 }
+/* Round 42b: a vertical grip is one whose node's Y (down the handle, src/grip_fingers.h) runs down the gun, against the gun
+ * root's Z, within GRIP_VERTICAL_DEGREES (the BR-14's standard vertical grip: 5 degrees). y: the node's world Y. */
+static bool grip_vertical(uintptr_t gun, const float *y) {
+  uintptr_t gun_worlds;
+  TfpGraftMatrix root;
+  return ptr(gun + L_UNIT_WORLDS, &gun_worlds) && rd(gun_worlds, &root, sizeof root) && tfp_graft_rigid(&root) &&
+         -(y[0] * root.values[8] + y[1] * root.values[9] + y[2] * root.values[10]) >= cosf(GRIP_VERTICAL_DEGREES * (float)TFP_OG_PI / 180);
+}
+/* The reach's clock: seconds since the last frame it ran; none on the first, and after a gap (another camera, a refusal: the
+ * poses since were not this mod's), another rig or a change between the drive's reach and the alone one (round 67: their arm
+ * poses differ), everything of the reach starts again. */
+static double grip_clock(uintptr_t rig, bool alone) {
+  double seconds = 0;
+  const bool other = d.grip.rig != rig || d.reach_alone != alone;
+  if (other || !d.now || !d.grip.at || d.now < d.grip.at || d.now - d.grip.at > 250) {
+    if (other || (d.grip.at && (!d.now || d.now < d.grip.at || d.now - d.grip.at > 250)))
+      tfp_offhand_reset(&d.grip.ik), grip_unlatch(), grip_track_reset(), d.grip.finger_weight = 0;
+    d.grip.rig = rig;
+  } else seconds = (double)(d.now - d.grip.at) / 1000;
+  d.grip.at = d.now, d.reach_alone = alone;
+  return seconds;
+}
 /* Which grip node the hand is to hold, and where it is as the drive draws the gun: TFP_ARM_GRIP_HELD with *out, the node
  * in the frame of the rig's presentation root (node 7) under the socket local this frame writes; else why not.
  * Two nodes are told apart (round 36). The gate: the node the body's left hand is on, which says the game pins the hand
@@ -1011,15 +1050,7 @@ static uint32_t grip_target(const Units *u, const TfpGraftMatrix *body, const Tf
     d.grip.has_rel = false;
   }
   d.grip.attachment = seen_nodes[target].unit != 0;
-  { /* round 42b: a vertical grip is one whose node's Y (down the handle, src/grip_fingers.h) runs down the gun, against the
-     * gun root's Z, within GRIP_VERTICAL_DEGREES (the BR-14's standard vertical grip: 5 degrees) */
-    uintptr_t gun_worlds;
-    TfpGraftMatrix root;
-    const float *y = seen_nodes[target].y;
-    d.grip.vertical = d.grip.attachment && ptr(tree.units[0].object + L_UNIT_WORLDS, &gun_worlds) && rd(gun_worlds, &root, sizeof root) &&
-                      tfp_graft_rigid(&root) &&
-                      -(y[0] * root.values[8] + y[1] * root.values[9] + y[2] * root.values[10]) >= cosf(GRIP_VERTICAL_DEGREES * (float)TFP_OG_PI / 180);
-  }
+  d.grip.vertical = d.grip.attachment && grip_vertical(tree.units[0].object, seen_nodes[target].y);
   d.grip.own_object = 0;
   { /* for the log: the gun's own grip node nearest the one held */
     float own_m = FLT_MAX;
@@ -1050,15 +1081,7 @@ static void grip_frame(const Units *u, const TfpGraftMatrix *body, TfpGraftLocal
       m->fp[TFP_OG_HAND] != 13 || m->parent[TFP_OG_HAND] != 12)
     return;
   if (!d.grip.ready) tfp_offhand_reset(&d.grip.ik), d.grip.ready = true;
-  /* time since the last frame: none on the first, after a gap (another camera, a refusal: the poses since were the
-   * body's) everything starts again */
-  double seconds = 0;
-  if (d.grip.rig != u->rig || !d.now || !d.grip.at || d.now < d.grip.at || d.now - d.grip.at > 250) {
-    if (d.grip.rig != u->rig || (d.grip.at && (!d.now || d.now < d.grip.at || d.now - d.grip.at > 250)))
-      tfp_offhand_reset(&d.grip.ik), grip_unlatch(), grip_track_reset(), d.grip.finger_weight = 0;
-    d.grip.rig = u->rig;
-  } else seconds = (double)(d.now - d.grip.at) / 1000;
-  d.grip.at = d.now;
+  const double seconds = grip_clock(u->rig, false); /* time since the last frame (grip_clock says when everything starts again) */
   uint32_t state;
   TfpGraftMatrix target, arm[3] = {tfp_graft_local_matrix(&mixed[TFP_OG_UPPER]), tfp_graft_local_matrix(&mixed[TFP_OG_FORE]),
                                    tfp_graft_local_matrix(&mixed[TFP_OG_HAND])};
@@ -1239,7 +1262,7 @@ static bool gik_restore(void) {
  * gun's own IK_left where the game keeps it: the hand's own place on the gun, so the shortest slide. Pump fore-ends and
  * grips on other slots are taken by the same rule when no underbarrel grip is fitted. 1: *object, *node; 0: none; -1: not read. */
 #define GIK_UNDERBARREL UINT32_C(0x7950e36e)
-static int gik_choose(const Units *u, uintptr_t *object, uint32_t *node) {
+static int gik_choose(const Units *u, uintptr_t *object, uint32_t *ref, uint32_t *node) {
   Tree tree = {0};
   uintptr_t gun_worlds;
   TfpGraftMatrix own;
@@ -1259,7 +1282,7 @@ static int gik_choose(const Units *u, uintptr_t *object, uint32_t *node) {
       const float m = grip_gap(w.values + 12, own.values + 12);
       if (found && (best_slot && !slot)) continue;
       if (found && best_slot == slot && !(m < best_m)) continue;
-      found = true, best_slot = slot, best_m = m, *object = tree.units[i].object, *node = g->node[k];
+      found = true, best_slot = slot, best_m = m, *object = tree.units[i].object, *ref = tree.units[i].ref, *node = g->node[k];
     }
   }
   return found;
@@ -1281,12 +1304,12 @@ static void gik_frame(const Units *u, const Api *a) {
   }
   uint32_t why = TFP_GIK_NONE;
   uintptr_t target_object = 0;
-  uint32_t target_node = 0;
+  uint32_t target_node = 0, target_ref = 0;
   int chosen;
   if (!d.gik.on || !d.grip.on) why = TFP_GIK_OFF;
   else if (u->gun_away || !u->weapon || d.grip.one_handed) why = TFP_GIK_NOT_HELD;
   else if (!gik_bind(u->weapon, &why)) {}
-  else if ((chosen = gik_choose(u, &target_object, &target_node)) < 0) why = TFP_GIK_UNREAD; /* also brings the units from elsewhere up to date */
+  else if ((chosen = gik_choose(u, &target_object, &target_ref, &target_node)) < 0) why = TFP_GIK_UNREAD; /* also brings the units from elsewhere up to date */
   else if (gik_carries(u->weapon, u->weapon_ref, d.gik.node)) why = TFP_GIK_CARRIES;
   else if (d.grip.action) why = TFP_GIK_ACTION;
   else if (d.on && d.grip.held && d.grip.latched && d.grip.attachment && d.grip.target_object && d.grip.target_object != u->weapon)
@@ -1377,6 +1400,225 @@ static void gik_frame(const Units *u, const Api *a) {
   seen->ik_frames++, seen->ik_full += share >= 1;
 }
 
+/* ---- round 67: the hand that is drawn (arm_drive.h TfpArmDriveVisible), and the left arm's reach with the drive off ---- */
+enum { RIG_HAND = 13 }; /* the rig's l_hand (the map's TFP_OG_HAND, checked where the reach runs) */
+static void vis_point(TfpArmDriveVisPoint *p, float m) {
+  if (!isfinite(m)) return;
+  if (!p->n || m < p->least_m) p->least_m = m;
+  if (!p->n || m > p->most_m) p->most_m = m;
+  p->m = m, p->n++;
+}
+static bool world_of(uintptr_t object, uint32_t node, TfpGraftMatrix *out) {
+  uintptr_t worlds;
+  return ptr(object + L_UNIT_WORLDS, &worlds) && rd(worlds + 64 * (uintptr_t)node, out, sizeof *out) && tfp_graft_rigid(out);
+}
+/* The arm units of the binding (bind(): the avatar's sleeve and glove slots) that hang on this rig with its world matrices as
+ * their external array, each with its bone on the rig's left hand: the node linked to rig node 13, else the one named as rig
+ * node 13 is. Looked for again only when a unit is another or has another node count. */
+static void vis_arms(const Units *u, uintptr_t rig_worlds) {
+  static uint32_t links[512], names[512];
+  VisArm old[ARM_UNITS];
+  const unsigned old_count = d.vis.arm_count;
+  memcpy(old, d.vis.arm, sizeof old);
+  uint32_t hand_name = 0;
+  uintptr_t at;
+  if (!ptr(u->rig + L_UNIT_NAMES, &at) || !u32(at + 4 * RIG_HAND, &hand_name)) hand_name = 0;
+  d.vis.arm_count = 0;
+  d.vis.seen.arm_units = d.vis.seen.hand_bones = 0;
+  for (unsigned i = 0; d.bound && i < d.arm_count; ++i) {
+    const uint32_t ref = d.arms[i];
+    const uintptr_t object = unit(ref);
+    uintptr_t parent, external;
+    uint32_t nodes;
+    if (!object || !ptr(object + L_UNIT_PARENT, &parent) || parent != u->rig || !ptr(object + L_UNIT_EXTERNAL, &external) || external != rig_worlds ||
+        !u32(object + L_UNIT_NODES, &nodes) || !nodes || nodes > 512)
+      continue;
+    VisArm *e = &d.vis.arm[d.vis.arm_count++];
+    *e = (VisArm){.object = object, .ref = ref, .nodes = nodes, .node = UINT32_MAX};
+    unsigned k = 0;
+    while (k < old_count && !(old[k].object == object && old[k].ref == ref && old[k].nodes == nodes)) ++k;
+    if (k < old_count) e->node = old[k].node;
+    else if (ptr(object + L_UNIT_LINKS, &at) && rd(at, links, nodes * sizeof *links)) {
+      for (uint32_t n = 0; n < nodes && e->node == UINT32_MAX; ++n)
+        if (links[n] == (((uint32_t)RIG_HAND << 16) | 2u)) e->node = n;
+      if (e->node == UINT32_MAX && hand_name && ptr(object + L_UNIT_NAMES, &at) && rd(at, names, nodes * sizeof *names))
+        for (uint32_t n = 0; n < nodes && e->node == UINT32_MAX; ++n)
+          if (names[n] == hand_name) e->node = n;
+    }
+    d.vis.seen.arm_units++, d.vis.seen.hand_bones += e->node != UINT32_MAX;
+  }
+}
+/* One of the three points of this draw (arm_drive.h TFP_ARM_VIS_*). Every unit is proven again first: nothing freed is read. */
+static void vis_measure(unsigned point) {
+  TfpArmDriveVisible *v = &d.vis.seen;
+  TfpGraftMatrix hand, grip, bone;
+  if (!d.vis.on) return;
+  if (unit(d.vis.rig_ref) != d.vis.rig || unit(d.vis.grip_ref) != d.vis.grip) { d.vis.on = false; return; }
+  if (!rd(d.vis.rig_worlds + 64 * RIG_HAND, &hand, sizeof hand) || !tfp_graft_rigid(&hand) || !world_of(d.vis.grip, d.vis.grip_node, &grip)) return;
+  vis_point(&v->hand[point], grip_gap(hand.values + 12, grip.values + 12));
+  for (unsigned i = 0; i < d.vis.arm_count; ++i) { /* the first arm unit with a bone on the hand: the glove */
+    if (d.vis.arm[i].node == UINT32_MAX || unit(d.vis.arm[i].ref) != d.vis.arm[i].object || !world_of(d.vis.arm[i].object, d.vis.arm[i].node, &bone)) continue;
+    vis_point(&v->glove[point], grip_gap(bone.values + 12, grip.values + 12));
+    if (point == TFP_ARM_VIS_DRAWN) v->glove_off_m = fmaxf(v->glove_off_m, grip_gap(bone.values + 12, hand.values + 12));
+    break;
+  }
+  if (point == TFP_ARM_VIS_WRITTEN) memcpy(d.vis.written, hand.values + 12, sizeof d.vis.written), d.vis.has_written = true;
+  if (point != TFP_ARM_VIS_DRAWN) return;
+  if (d.vis.has_written && grip_gap(hand.values + 12, d.vis.written) > .01f) v->reposed++;
+  TfpGraftMatrix camera;
+  if (unit(d.vis.camera_ref) == d.vis.camera && world_of(d.vis.camera, 0, &camera)) {
+    float off[3];
+    for (unsigned k = 0; k < 3; ++k) off[k] = hand.values[12 + k] - grip.values[12 + k];
+    static const unsigned axis[3] = {0, 8, 4}; /* right (X), up (Z), forward (Y): the camera node's axes */
+    for (unsigned k = 0; k < 3; ++k)
+      v->camera[k] = off[0] * camera.values[axis[k]] + off[1] * camera.values[axis[k] + 1] + off[2] * camera.values[axis[k] + 2];
+    v->has_camera = true;
+  }
+}
+/* The hook's entry, before any write of this mod: which grip node is the fitted one (gik_choose: the one the game's IK target
+ * goes to), and the first point. */
+static void vis_begin(const Units *u, bool drive_on) {
+  TfpArmDriveVisible *v = &d.vis.seen;
+  uintptr_t rig_worlds, gun_worlds;
+  uint32_t why;
+  d.vis.on = false, d.vis.has_written = false, d.vis.grip = 0;
+  v->frames++, v->drive_frames += drive_on, v->reach_on = d.visible_hand;
+  if (!ptr(u->rig + L_UNIT_WORLDS, &rig_worlds)) return;
+  vis_arms(u, rig_worlds);
+  uintptr_t grip = 0;
+  uint32_t grip_ref = 0, grip_node = 0;
+  if (u->gun_away || !u->weapon || !gik_bind(u->weapon, &why) || gik_choose(u, &grip, &grip_ref, &grip_node) != 1) { v->no_grip++; return; }
+  d.vis.on = true, d.vis.rig = u->rig, d.vis.rig_ref = u->rig_ref, d.vis.rig_worlds = rig_worlds, d.vis.camera = u->camera, d.vis.camera_ref = u->camera_ref;
+  d.vis.grip = grip, d.vis.grip_ref = grip_ref, d.vis.grip_node = grip_node, d.vis.gun = u->weapon, d.vis.gun_ref = u->weapon_ref;
+  vis_measure(TFP_ARM_VIS_ENTRY);
+  TfpGraftMatrix hand, own;
+  if (rd(rig_worlds + 64 * RIG_HAND, &hand, sizeof hand) && tfp_graft_rigid(&hand) && ptr(u->weapon + L_UNIT_WORLDS, &gun_worlds) &&
+      grip_node_world(u->weapon, gun_worlds, d.gik.node, &own) && tfp_graft_rigid(&own))
+    vis_point(&v->own, grip_gap(hand.values + 12, own.values + 12));
+  uintptr_t locals;
+  TfpGraftLocal now;
+  if (d.gik.owned && d.gik.object == u->weapon && d.gik.ref == u->weapon_ref && ptr(u->weapon + L_UNIT_LOCALS, &locals) &&
+      rd(locals + 64 * (uintptr_t)d.gik.own_node, &now, sizeof now)) {
+    if (memcmp(&now, &d.gik.applied, 48)) v->ik_rewritten++;
+    else v->ik_kept++;
+  }
+}
+/* One frame with the drive off: the left arm (nodes 10, 12, 13) of the game's own pose reached onto the fitted grip's node in
+ * node 7's frame (the rig's presentation root, which nothing of this mod writes), the fingers closed round it; written as the
+ * drive writes (the game's record kept for restore() after the draw); only joints that differ. */
+static void reach_alone(const Units *u, const Api *a) {
+  static TfpGraftLocal current[TFP_GRAFT_RIG_NODES], base[TFP_GRAFT_JOINTS], target[TFP_GRAFT_JOINTS];
+  static TfpGraftMatrix rig_now[TFP_GRAFT_RIG_NODES];
+  const TfpGraft *m = &d.map;
+  TfpArmDriveVisible *v = &d.vis.seen;
+  uintptr_t locals, rig_worlds;
+  if (!d.bound || d.bound_bend || d.owned || m->fp[TFP_OG_UPPER] != 10 || m->parent[TFP_OG_UPPER] != TFP_GRAFT_RIG_ROOT || m->fp[TFP_OG_FORE] != 12 ||
+      m->parent[TFP_OG_FORE] != 10 || m->fp[TFP_OG_HAND] != RIG_HAND || m->parent[TFP_OG_HAND] != 12)
+    return;
+  if (!d.grip.ready) tfp_offhand_reset(&d.grip.ik), d.grip.ready = true;
+  const double seconds = grip_clock(u->rig, true);
+  const bool wanted = d.visible_hand && d.grip.on && !d.grip.one_handed && !u->gun_away && u->weapon && !d.grip.action && d.vis.on && d.vis.gun == u->weapon;
+  if (!wanted && !d.grip.ik.active && !(d.grip.ik.weight > 0) && !(d.grip.finger_weight > 0)) return;
+  if (!ptr(u->rig + L_UNIT_LOCALS, &locals) || locals != d.locals || !ptr(u->rig + L_UNIT_WORLDS, &rig_worlds) || !rd(locals, current, sizeof current) ||
+      !rd(rig_worlds, rig_now, sizeof rig_now))
+    return;
+  for (unsigned i = 0; i < d.joints; ++i) base[i] = target[i] = current[m->fp[i]]; /* d.owned is 0: the game's own */
+  TfpGraftMatrix grip, aim;
+  bool have = wanted && world_of(d.vis.grip, d.vis.grip_node, &grip) && tfp_graft_rigid(&rig_now[TFP_GRAFT_RIG_ROOT]);
+  if (have) aim = tfp_graft_relative(&grip, &rig_now[TFP_GRAFT_RIG_ROOT]), have = tfp_graft_rigid(&aim);
+  TfpGraftMatrix arm[3] = {tfp_graft_local_matrix(&target[TFP_OG_UPPER]), tfp_graft_local_matrix(&target[TFP_OG_FORE]),
+                           tfp_graft_local_matrix(&target[TFP_OG_HAND])};
+  d.grip.ik.pinned = have; /* nothing pins the game's own hand: once held, the distance from it is not asked */
+  const TfpOffhandResult r = tfp_offhand_step(&d.grip.ik, &arm[0], &arm[1], &arm[2], have ? &aim : NULL, have, seconds);
+  tfp_graft_set_local(&target[TFP_OG_UPPER], &arm[0]), tfp_graft_set_local(&target[TFP_OG_FORE], &arm[1]), tfp_graft_set_local(&target[TFP_OG_HAND], &arm[2]);
+  if (have) {
+    d.grip.finger_weight = r.weight, d.grip.vertical = grip_vertical(u->weapon, grip.values + 4);
+    d.grip.thumb = d.grip.thumb_straight && d.grip.vertical ? TFP_GF_THUMB_STRAIGHT : TFP_GF_THUMB_WRAPPED; /* kept while it eases out */
+  } else d.grip.finger_weight = fmax(0, d.grip.finger_weight - seconds / TFP_OG_EASE_S);
+  tfp_grip_fingers_close(&d.grip.fingers, target, d.grip.finger_weight, d.grip.thumb);
+  d.grip.seen.vertical = have && d.grip.vertical, d.grip.seen.thumb_straight += d.grip.finger_weight > 0 && d.grip.thumb == TFP_GF_THUMB_STRAIGHT;
+  v->reach_frames += r.weight > 0, v->reach_held += r.reason == TFP_OG_HELD;
+  bool changed = false;
+  for (unsigned i = 0; i < d.joints; ++i) {
+    const unsigned node = m->fp[i];
+    if (!memcmp(&current[node], &target[i], 48)) continue;
+    if (!changed) {
+      d.attachments.count = 0; /* the socket is not written: the gun is not this mod's to refresh */
+      d.own_world = u->world, d.own_rig = u->rig, d.own_locals = locals, d.own_worlds = rig_worlds, d.own_ref = u->rig_ref;
+      memcpy(d.own_arms, d.arms, sizeof d.own_arms), d.own_arm_count = d.arm_count;
+    }
+    d.original[i] = base[i], d.applied[i] = target[i], d.own_node[i] = node, d.owned |= UINT64_C(1) << i;
+    changed = true;
+    if (!d.host.set_local(d.host.user, a->set_local, u->rig_ref, node, &target[i])) return; /* what is written goes back after the draw */
+    d.stats.joints++;
+  }
+  if (changed && update(a, u->world, u->rig_ref)) refresh_arms(a, u->world, u->rig, rig_worlds, d.arms, d.arm_count);
+}
+void tfp_arm_drive_after_draw(void) {
+  if (!d.has_host || !d.vis.on) return;
+  vis_measure(TFP_ARM_VIS_DRAWN);
+  d.vis.on = false;
+}
+void tfp_arm_drive_set_visible_hand(bool on) { d.visible_hand = on; }
+void tfp_arm_drive_visible_take(TfpArmDriveVisible *out) {
+  *out = d.vis.seen;
+  memset(&d.vis.seen, 0, sizeof d.vis.seen);
+}
+static void vis_part(char *out, size_t size, const char *what, const TfpArmDriveVisPoint p[TFP_ARM_VIS_POINTS]) {
+  static const char *const when[TFP_ARM_VIS_POINTS] = {"at the hook's entry (the game's pose)", "after this mod's writes", "once the draw returned"};
+  size_t at = (size_t)snprintf(out, size, "%s from the fitted grip's node:", what);
+  for (unsigned k = 0; k < TFP_ARM_VIS_POINTS && at < size; ++k) {
+    if (!p[k].n) at += (size_t)snprintf(out + at, size - at, "%s %s not measured", k ? "," : "", when[k]);
+    else at += (size_t)snprintf(out + at, size - at, "%s %s %.3f m (%.3f to %.3f)", k ? "," : "", when[k], (double)p[k].m, (double)p[k].least_m, (double)p[k].most_m);
+  }
+}
+/* Two lines (say() cuts at 700): part 0 what is drawn, where the rig's hand is and the reading; part 1 the glove, the gun's
+ * own IK_left and the camera's view of it. */
+const char *tfp_arm_drive_visible_line(const TfpArmDriveVisible *v, unsigned part) {
+  static char line[2][672];
+  char mode[160], points[330];
+  if (!v->frames || part > 1) return NULL;
+  const bool none = v->no_grip >= v->frames;
+  if (part == 1) {
+    if (none) return NULL;
+    char own[104], camera[112] = "", glove[290];
+    if (v->glove[TFP_ARM_VIS_ENTRY].n || v->glove[TFP_ARM_VIS_DRAWN].n) {
+      vis_part(glove, sizeof glove, "the glove's bone on the rig's hand", v->glove);
+      const size_t at = strlen(glove);
+      if (at < sizeof glove) snprintf(glove + at, sizeof glove - at, ", %.3f m from the rig's hand at most", (double)v->glove_off_m);
+    } else snprintf(glove, sizeof glove, "no glove bone on the rig's hand found (%u arm units on the rig)", (unsigned)v->arm_units);
+    if (v->own.n) snprintf(own, sizeof own, "%.3f m (%.3f to %.3f) from the gun's own IK_left where the game keeps it", (double)v->own.m, (double)v->own.least_m, (double)v->own.most_m);
+    else snprintf(own, sizeof own, "not measured against the gun's own IK_left");
+    if (v->has_camera)
+      snprintf(camera, sizeof camera, "; once drawn the hand is %+.3f m right, %+.3f m up, %+.3f m forward of the grip as the camera sees it", (double)v->camera[0],
+               (double)v->camera[1], (double)v->camera[2]);
+    snprintf(line[1], sizeof line[1], "%s; at the entry the rig's hand is %s; the gun's IK_left at the entry: %u frames still this mod's record, %u rewritten by the game%s",
+             glove, own, (unsigned)v->ik_kept, (unsigned)v->ik_rewritten, camera);
+    return line[1];
+  }
+  if (v->drive_frames) snprintf(mode, sizeof mode, "Animated arms on (the mod's copy of the body's arms, its reach on the grip) %u of %u frames", (unsigned)v->drive_frames, (unsigned)v->frames);
+  else if (v->reach_on)
+    snprintf(mode, sizeof mode, "Animated arms off (the game's own arm pose; the mod's left-arm reach in force %u of %u frames, %u all the way)", (unsigned)v->reach_frames,
+             (unsigned)v->frames, (unsigned)v->reach_held);
+  else snprintf(mode, sizeof mode, "Animated arms off (the game's own arm pose; the mod's left-arm reach switched off)");
+  if (none) {
+    snprintf(line[0], sizeof line[0], "%s; the first-person rig's arms are drawn (the camera on its eye); no fitted grip node on the gun in the hands: nothing to measure", mode);
+    return line[0];
+  }
+  vis_part(points, sizeof points, "the rig's left hand (node 13)", v->hand);
+  const char *reading;
+  const TfpArmDriveVisPoint *drawn = &v->hand[TFP_ARM_VIS_DRAWN], *gdrawn = &v->glove[TFP_ARM_VIS_DRAWN], *written = &v->hand[TFP_ARM_VIS_WRITTEN];
+  if (!drawn->n) reading = "the draw's return was not measured";
+  else if (2 * v->reposed > drawn->n) reading = "the draw moves the hand after this mod's writes (an IK or pose inside it): writes at the hook cannot hold it";
+  else if (gdrawn->n && v->glove_off_m > .01f) reading = "the glove's bone is not where the rig's hand is: the drawn glove follows another copy of the pose";
+  else if (drawn->most_m <= .02f && (!gdrawn->n || gdrawn->most_m <= .02f)) reading = "on the grip as drawn (if the screen shows it off: its turn, its fingers, or another pose drawn)";
+  else if (written->n && written->most_m > .02f && !v->drive_frames && !v->reach_frames) reading = "off the grip, nothing of this mod moved the arm: the game's pose does not follow the moved IK_left";
+  else reading = "off the grip as drawn on some frames (easing, an action, or a reach not taken)";
+  snprintf(line[0], sizeof line[0], "%s; the rig's arms are drawn (the camera on its eye); %s (moved after the writes on %u frames); reading: %s", mode, points,
+           (unsigned)v->reposed, reading);
+  return line[0];
+}
+
 /* ---- one frame (graft:662-817 graft_present, its steady action path) ---- */
 static uint32_t drive(const Units *u) {
   static TfpGraftMatrix body[TFP_GRAFT_BODY_NODES], poses[TFP_GRAFT_JOINTS];
@@ -1390,6 +1632,7 @@ static uint32_t drive(const Units *u) {
     if (!restore()) return TFP_ARM_RESTORE;
   }
   if ((!d.bound || !same_units(u, &d.units) || d.bound_bend != d.bend) && !bind(u)) return TFP_ARM_BIND;
+  if (!d.bend) vis_begin(u, true); /* round 67: the probe's first point, before any write */
   if (!ptr(u->rig + L_UNIT_LOCALS, &locals) || locals != d.locals || !ptr(u->rig + L_UNIT_WORLDS, &rig_worlds) || !rd(locals, current, sizeof current) ||
       (!d.bend && !body_matrices(u->body, body)))
     return TFP_ARM_READ;
@@ -1445,6 +1688,7 @@ static uint32_t drive(const Units *u) {
     int weapon = u->gun_away ? 1 : update_weapon(&a, u->world, &tree);
     if (weapon <= 0) return weapon ? TFP_ARM_FAULT : TFP_ARM_TREE;
   }
+  vis_measure(TFP_ARM_VIS_WRITTEN); /* round 67: the probe's second point, as the draw is forwarded */
   if (!d.bend) grip_drawn(rig_worlds); /* nothing written: the hand as the game evaluated it (round 36b) */
   return TFP_ARM_NONE;
 }
@@ -1502,7 +1746,7 @@ const char *tfp_arm_drive_grip_state_name(uint32_t state) {
   static const char *const names[TFP_ARM_GRIPS] = {
       "switched off", "a handgun: held in one hand", "aiming: the game's own aim pose holds the gun", "no gun on the rig",
       "no grip node on the gun's units", "the gun's units could not be read in the socket's frame", ("the body's left hand is on no grip (a reload, "
-      "or not with the gun: the gate says why)"), "on the grip", "easing", "the grip is out of the arm's reach or too far from the drawn hand",
+      "or not with the gun: the gate says why)"), "the reach wrote the rig's hand on the grip", "easing", "the grip is out of the arm's reach or too far from the drawn hand",
       "the arm's pose was not usable"};
   return state < TFP_ARM_GRIPS ? names[state] : "?";
 }
@@ -1547,7 +1791,9 @@ const char *tfp_arm_drive_grip_drawn_line(const TfpArmDriveGrip *g) {
   static char line[690];
   char hip[340], aim[340];
   if (!g->drawn) return NULL;
-  drawn_part(hip, sizeof hip, "as drawn at the hip", &g->hip), drawn_part(aim, sizeof aim, "while aiming", &g->aim);
+  /* round 67: read back straight after this mod's own write, before the draw is forwarded: not the hand the screen shows
+   * (the "visible hand" lines are) */
+  drawn_part(hip, sizeof hip, "as written at the hip", &g->hip), drawn_part(aim, sizeof aim, "as written while aiming", &g->aim);
   snprintf(line, sizeof line, "%s; %s", hip, aim);
   return line;
 }
@@ -1557,14 +1803,17 @@ const char *tfp_arm_drive_grip_ik_line(const TfpArmDriveGrip *g) {
   const bool alone = !g->frames;
   const unsigned frames = alone ? g->ik_alone : g->frames;
   if (!frames) return NULL;
-  const char *who = alone ? "the game's own arms (Animated arms off)" : "the mod's reach alone";
-  if (!g->ik_on) snprintf(line, sizeof line, "%s; the game's IK target is not moved (switched off)", who);
+  /* round 67: this line is of the target only. It never said where the drawn hand is, and "held by the game's IK" claimed
+   * what nothing had measured (the "visible hand" lines measure it) */
+  const char *who = alone ? "Animated arms off" : "Animated arms on";
+  if (!g->ik_on) snprintf(line, sizeof line, "%s: the game's IK target is not moved (switched off)", who);
   else if (g->ik_frames)
-    snprintf(line, sizeof line, "%sheld by the game's IK, its target (the gun's own IK_left) moved onto the fitted grip: %u of %u frames (%u all the way), "
-             "%.3f m from where the game keeps it, now %.2f of the way; %u writes, %u put back", alone ? "the game's own arms (Animated arms off), " : "",
-             (unsigned)g->ik_frames, frames, (unsigned)g->ik_full, (double)g->ik_m, (double)g->ik_share, (unsigned)g->ik_writes, (unsigned)g->ik_restores);
+    snprintf(line, sizeof line, "%s: the game's IK target (the gun's own IK_left) moved onto the fitted grip: %u of %u frames (%u all the way), "
+             "%.3f m from where the game keeps it, now %.2f of the way; %u writes, %u put back (the target only: whether the drawn hand follows it is "
+             "the visible hand line's)", who, (unsigned)g->ik_frames, frames, (unsigned)g->ik_full, (double)g->ik_m, (double)g->ik_share,
+             (unsigned)g->ik_writes, (unsigned)g->ik_restores);
   else
-    snprintf(line, sizeof line, "%s; the game's IK target stays on the gun's own IK_left: %s; %u writes, %u put back", who,
+    snprintf(line, sizeof line, "%s: the game's IK target stays on the gun's own IK_left: %s; %u writes, %u put back", who,
              tfp_gik_why_name(g->ik_why), (unsigned)g->ik_writes, (unsigned)g->ik_restores);
   const size_t used = strlen(line);
   if (g->thumb_straight) snprintf(line + used, sizeof line - used, "; a vertical grip, the thumb straight along it: %u frames", (unsigned)g->thumb_straight);
@@ -1623,24 +1872,31 @@ void tfp_arm_drive_rest_take(TfpArmDriveRest *out) {
 static void refused(uint32_t reason) { d.stats.refused++, d.stats.reason = reason; }
 
 /* Round 63: a primary draw with the drive off and the game's IK target alone on (Animated arms off): the same proof of the
- * local player's rig, gun and camera, the same action flags, then only gik_frame; nothing of the rig is written (what
- * the drive had written before it was switched off goes back first). false: not proven (everything goes back). */
+ * local player's rig, gun and camera, the same action flags, then gik_frame (what the drive had written before it was
+ * switched off goes back first). Round 67: then the left arm's reach onto the fitted grip (reach_alone; only nodes 10, 12,
+ * 13 and the fingers, put back after the draw), and the probe's first two points. The binding (bind) is made for the map and
+ * the arm units even when nothing is written. false: not proven (everything goes back). */
 static bool gik_alone_frame(uint64_t world) {
   static TfpSnapshot s;
   Units u;
   Api a;
-  if (!d.gik.on || !d.grip.on || !tfp_snapshot(mem(), TFP_SNAPSHOT_FULL, &s, NULL, 0) || s.camera_kind != 6) return false;
+  if (!(d.gik.on || d.visible_hand) || !d.grip.on || !tfp_snapshot(mem(), TFP_SNAPSHOT_FULL, &s, NULL, 0) || s.camera_kind != 6) return false;
   d.grip.action = d.hold || s.reloading;
   if (prove((uintptr_t)world, &s, lenient(), &u) != TFP_ARM_NONE || !api(&a)) return false;
   if (d.owned) {
     d.bound = false;
     if (!restore()) return false;
   }
+  if (d.bend || ((!d.bound || !same_units(&u, &d.units) || d.bound_bend) && !bind(&u))) d.bound = false; /* no map: the reach does not run */
+  vis_begin(&u, false);
   d.grip.seen.ik_alone++;
   gik_frame(&u, &a);
+  reach_alone(&u, &a);
+  vis_measure(TFP_ARM_VIS_WRITTEN);
   return true;
 }
 bool tfp_arm_drive_render(uint64_t world, bool game_thread) {
+  d.vis.on = false; /* the probe measures only a draw it began (vis_begin) */
   if (!d.has_host || (!d.on && !d.gik.alone && !d.owned && !d.gik.owned)) return false;
   if (!game_thread) {
     if (d.on) refused(TFP_ARM_THREAD);
@@ -1685,11 +1941,13 @@ bool tfp_arm_drive_render(uint64_t world, bool game_thread) {
       d.stats.draw.mode = d.hold || u.gun_away ? TFP_ARM_DRAW_HOLD : d.restore_after ? TFP_ARM_DRAW_PUT_BACK : TFP_ARM_DRAW_KEPT;
       return (d.restore_after || d.hold || u.gun_away) && d.owned != 0;
     }
+    d.vis.on = false;
     if (native_view) refused(reason);
     else d.stats.idle++;
     d.stats.draw.sock_m = 0; /* not driven: no socket was written, so the Trace row's sock= reads 0 with arms=0 */
-  } else if (d.gik.alone && gik_alone_frame(world)) return false;
+  } else if (d.gik.alone && gik_alone_frame(world)) return d.owned != 0; /* round 67: the reach's joints go back after the draw */
   /* Not driven: nothing of the binding is kept, and what is written goes back to the game's values. */
+  d.vis.on = false;
   d.bound = false;
   restore();
   gik_restore(); /* round 42b: the gun's IK_left too, at once */

@@ -377,6 +377,53 @@ const char *tfp_arm_drive_grip_drawn_line(const TfpArmDriveGrip *grip);
 const char *tfp_arm_drive_grip_ik_line(const TfpArmDriveGrip *grip);
 const char *tfp_arm_drive_grip_state_name(uint32_t state);
 
+/* Round 67 (docs/design/specs/2026-11-29-foregrip-direct.md "Round 67"): the user saw the left hand off a fitted grip with
+ * Animated arms off and on while every Grip line said it was held, because every one of those numbers was of something
+ * this mod set itself (the gun's IK_left, the rig's node 13 read back straight after its own write) or of the third-person
+ * body. The probe below measures the hand that is drawn: the first-person rig's left hand (node 13) and the glove's bone on
+ * it, against the fitted grip's node, at three points of the same primary draw: the hook's entry (the pose the game made,
+ * before any write of this mod), after this mod's writes (the moment the draw is forwarded), and once the draw has
+ * returned (tfp_arm_drive_after_draw: whatever ran inside it). Reads only; once a second in the log. */
+typedef struct TfpArmDriveVisPoint {
+  uint32_t n;                     /* frames measured at this point */
+  float m, least_m, most_m;       /* the distance in the last of them, the least and the most */
+} TfpArmDriveVisPoint;
+enum { TFP_ARM_VIS_ENTRY = 0, TFP_ARM_VIS_WRITTEN, TFP_ARM_VIS_DRAWN, TFP_ARM_VIS_POINTS };
+typedef struct TfpArmDriveVisible {
+  uint32_t frames;                /* primary draws in the native view of the local player's rig (the camera on its eye) */
+  uint32_t drive_frames;          /* of them with Animated arms on (the mod's arm copy) */
+  uint32_t no_grip;               /* of them with no fitted grip node to measure against */
+  bool reach_on;                  /* Animated arms off: the mod's left-arm reach is switched on (tfp_arm_drive_set_visible_hand) */
+  uint32_t reach_frames, reach_held; /* Animated arms off: frames the mod's left-arm reach was in force; of them at full weight */
+  uint32_t arm_units, hand_bones; /* last frame: glove and sleeve units on the rig; of them with a bone on the rig's left hand */
+  TfpArmDriveVisPoint hand[TFP_ARM_VIS_POINTS];  /* rig node 13 from the fitted grip's node */
+  TfpArmDriveVisPoint glove[TFP_ARM_VIS_POINTS]; /* the glove's bone on the left hand from the grip's node */
+  float glove_off_m;              /* the most of that bone from rig node 13 once the draw returned */
+  TfpArmDriveVisPoint own;        /* at the entry: rig node 13 from the gun's own IK_left where the game keeps it */
+  uint32_t ik_kept, ik_rewritten; /* at the entry with the gun's IK_left moved by this mod: its record still this mod's, or the
+                                   * game's since (its own animation writes it every frame) */
+  uint32_t reposed;               /* frames rig node 13 was more than 1 cm from where this mod's writes left it, once the draw returned */
+  bool has_camera;
+  float camera[3];                /* the hand less the grip along the camera's right, up and forward, once the draw returned, last frame */
+} TfpArmDriveVisible;
+void tfp_arm_drive_visible_take(TfpArmDriveVisible *out);
+/* part 0: "Grip: visible hand: Animated arms off (...); the rig's arms are drawn (the camera on its eye); the rig's left hand
+ * (node 13) from the fitted grip's node: at the hook's entry (the game's pose) 0.124 m (...), after this mod's writes 0.000 m
+ * (...), once the draw returned 0.000 m (...) (moved after the writes on 0 frames); reading: ..."; part 1: the glove's bone at
+ * the same points, the rig's hand from the gun's own IK_left at the entry, whether the game rewrote the IK_left, and the
+ * hand's offset from the grip along the camera's axes. Static buffers; NULL: nothing for that part. */
+const char *tfp_arm_drive_visible_line(const TfpArmDriveVisible *v, unsigned part);
+/* After the primary draw has returned (src/render_slot.c, before tfp_arm_drive_after_render, on every draw the hook acted on):
+ * the probe's third point. Reads only. */
+void tfp_arm_drive_after_draw(void);
+/* Round 67: with the drive off (Animated arms off, the alone path of tfp_arm_drive_set_game_ik_alone) the left arm of the
+ * first-person rig (nodes 10, 12, 13) is reached onto the fitted grip's node by the drive's own two-bone reach, on the
+ * game's own pose of it, the fingers closed round the grip (the straight thumb on a vertical one), eased in and out; let go
+ * for a reload the game flags, a hold, a handgun, the gun away, another camera; written at the primary draw and put back
+ * exactly after it (nothing else of the rig: the socket and the eye stay the game's). Off at the start; the binder turns it
+ * on unless visible_hand_off.txt is beside the DLL. */
+void tfp_arm_drive_set_visible_hand(bool on);
+
 void tfp_arm_drive_stats(TfpArmDriveStats *out);
 /* The log's words for an alignment taken or replaced: "aligned (weapon 472, at rest for 363 ms, layers 75:68:36,
  * confirmed, moved 0.213 m / 12.4 degrees from the one in use, eased); standing". A static buffer: game thread only. */
