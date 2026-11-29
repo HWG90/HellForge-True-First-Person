@@ -18,7 +18,9 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-enum { TFP_WRITE_POINT_DRAW = 0, TFP_WRITE_POINT_ANIM, TFP_WRITE_POINT_SCENE, TFP_WRITE_POINT_PREPARE, TFP_WRITE_POINTS };
+/* Round 73: END, after the main update's last engine call (WorldAPI +0x30 on the main world, game+0xab7646): after the
+ * first-person rig's update (0x127a420) and before the Lua render callback and the render preparation. A lever only. */
+enum { TFP_WRITE_POINT_DRAW = 0, TFP_WRITE_POINT_ANIM, TFP_WRITE_POINT_SCENE, TFP_WRITE_POINT_PREPARE, TFP_WRITE_POINT_END, TFP_WRITE_POINTS };
 
 /* The drive, as the hook calls it. render: true when values were written that must go back (after_render). */
 typedef struct TfpWritePointOps {
@@ -43,23 +45,26 @@ typedef struct TfpWritePointDraw { bool acted, after, missed; } TfpWritePointDra
 
 static inline const char *tfp_write_point_name(unsigned point) {
   return point == TFP_WRITE_POINT_ANIM ? "after update_animations" : point == TFP_WRITE_POINT_SCENE ? "before update_scene"
-       : point == TFP_WRITE_POINT_PREPARE ? "before the render preparation" : "at the primary draw";
+       : point == TFP_WRITE_POINT_PREPARE ? "before the render preparation" : point == TFP_WRITE_POINT_END ? "after the main update's end"
+       : "at the primary draw";
 }
 /* Round 70: what the hook is to do, from the switches. animated: the Animated arms option (live); arms_draw: the file
  * arms_draw.txt beside the DLL (round 69's point, the draw, for Animated arms off too); visible_hand: the file
  * visible_hand_on.txt; lever: arm_points.txt (round 69's experiment: every earlier slot in, arm_write_point.txt chooses).
- *   - Animated arms off: the left hand's reach on a fitted grip runs (reach), written before the render preparation, the point
- *     the screen shows (rounds 69 and 70). arms_draw.txt: at the draw, and the reach only with visible_hand_on.txt.
- *   - Animated arms on: the drive's copy of the body's arms is written at the draw, where it is not shown, as before round 70
- *     (round 70: at the preparation it was shown and was not usable: the spec). The preparation's slot stays in, so the option
- *     can be switched off live.
+ *   - Round 73: by default the left hand's reach is off again (Animated arms off is round 63's: the game's IK target alone,
+ *     at the draw, no extra slot). Why: on a busy machine up to half the drawn frames show the game's own arm instead (rounds
+ *     71 and 72: a race with the game's own work that no write point of this mod wins yet), so the hand flickers.
+ *   - visible_hand_on.txt: round 70's reach with Animated arms off, written before the render preparation, the point the screen
+ *     shows (rounds 69 and 70). With arms_draw.txt too: at the draw (not shown).
+ *   - Animated arms on: the drive's copy of the body's arms is written at the draw, where it is not shown, as before round 70.
+ *     With the reach asked for the preparation's slot stays in, so the option can be switched off live.
  * point: TFP_WRITE_POINTS when the lever's file chooses. slots: the earlier slots wanted (bit point - 1). */
 typedef struct TfpWritePointWant { unsigned point, slots; bool reach; } TfpWritePointWant;
 #define TFP_WRITE_POINT_ANIMATED TFP_WRITE_POINT_DRAW /* Animated arms on: round 70's verdict */
 static inline TfpWritePointWant tfp_write_point_want(bool animated, bool arms_draw, bool visible_hand, bool lever) {
-  TfpWritePointWant w = {TFP_WRITE_POINT_DRAW, 0, visible_hand || !arms_draw};
-  if (lever) w.point = TFP_WRITE_POINTS, w.slots = 7u;
-  else if (!arms_draw) w.point = animated ? TFP_WRITE_POINT_ANIMATED : TFP_WRITE_POINT_PREPARE, w.slots = 1u << (TFP_WRITE_POINT_PREPARE - 1);
+  TfpWritePointWant w = {TFP_WRITE_POINT_DRAW, 0, visible_hand};
+  if (lever) w.point = TFP_WRITE_POINTS, w.slots = (1u << (TFP_WRITE_POINTS - 1)) - 1, w.reach = visible_hand || !arms_draw;
+  else if (visible_hand && !arms_draw) w.point = animated ? TFP_WRITE_POINT_ANIMATED : TFP_WRITE_POINT_PREPARE, w.slots = 1u << (TFP_WRITE_POINT_PREPARE - 1);
   return w;
 }
 /* Between frames (the tick). A write left pending by the old point is not this frame's: it goes back at the next draw or write. */

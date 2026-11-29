@@ -170,7 +170,7 @@ static bool arms_live, arms_keep, arms_restore, arms_bend, arms_rest_trace, grip
  *   arm_points.txt: three earlier points' slots go in (update_animations, update_scene, the render preparation), and
  *     arm_write_point.txt beside locked_view.json (draw, anim, scene, prepare), read once a second, chooses one: the
  *     experiment that found the point. */
-static bool arm_points, arms_prepare = true, arms_draw, arms_prepare_file;
+static bool arm_points, arms_prepare, arms_draw, arms_prepare_file; /* round 73: arms_prepare only with visible_hand_on.txt (the reach off by default) */
 /* Round 42b test switch game_ik_off.txt: the gun's own IK_left (the target of the game's left-hand IK) is never moved onto a
  * fitted grip (src/game_ik.h), to compare. */
 static bool game_ik_off;
@@ -178,7 +178,7 @@ static bool game_ik_off;
  * grip (src/arm_drive.h tfp_arm_drive_set_visible_hand). Without it Animated arms off is round 63's: the game's IK target alone,
  * nothing of the rig written. A test only until the game shows the reach (round 67's check: it may not show, as the same
  * writes do not with Animated arms on). */
-static bool visible_hand_on, visible_hand_file; /* round 70: on by default (src/write_point.h); _file: the file itself is here */
+static bool visible_hand_on, visible_hand_file; /* round 70: on by default; round 73: off again, the file switches it on (src/write_point.h); _file: the file itself is here */
 /* Test switch depth_off.txt, read once at the start: the pose helper's zoom-depth term adds nothing on any frame, so
  * neither the rig nor its root is shifted for the optic. It is there to find out in the game whether that shift is
  * part of the unzoom gate's flipping (docs/design/specs/2026-11-23-gate-flip.md). */
@@ -849,7 +849,7 @@ static void arms_start(void) {
     if (want.point < TFP_WRITE_POINTS) tfp_render_slot_set_point(want.point), tfp_arm_drive_set_early_point(want.point != TFP_WRITE_POINT_DRAW);
   }
   if (arms_prepare && !arm_points)
-    say("Arms: with Animated arms off the left arm is reached onto a fitted grip before the primary world's render preparation (application table +0x30, "
+    say("Test: visible_hand_on.txt (round 73: off by default): with Animated arms off the left arm is reached onto a fitted grip before the primary world's render preparation (application table +0x30, "
         "exe+0x318090, called at game+0xab76e8), the point the screen shows (rounds 69 and 70), from a shoulder fixed in the camera's frame, the hand "
         "turned to its forearm; the game's values go back once the draw has returned. Animated arms on writes at the primary draw, as before (not shown). "
         "A file arms_draw.txt beside the DLL keeps the draw for both and no reach%s", arms_prepare_file ? "; arms_prepare.txt is here and changes nothing" : "");
@@ -857,9 +857,9 @@ static void arms_start(void) {
     say("Test: arms_draw.txt: the arm drive writes at the primary draw with Animated arms off too (not shown, as before round 70); the left arm's reach %s",
         visible_hand_on ? "runs there (visible_hand_on.txt)" : "is off");
   if (arm_points)
-    say("Test: arm_points.txt: three earlier write points go in with the render hook (update_animations WorldAPI +0x3f0, update_scene WorldAPI +0x420, "
-        "the render preparation application +0x30); arm_write_point.txt beside locked_view.json (draw, anim, scene or prepare), read once a second, "
-        "chooses where the arm drive writes; the game's values go back after the primary draw at every point");
+    say("Test: arm_points.txt: four earlier write points go in with the render hook (update_animations WorldAPI +0x3f0, update_scene WorldAPI +0x420, "
+        "the main update's end WorldAPI +0x30, the render preparation application +0x30); arm_write_point.txt beside locked_view.json (draw, anim, scene, "
+        "end or prepare), read once a second, chooses where the arm drive writes; the game's values go back after the primary draw at every point");
   if (arms_bend) say("Test: arm_bend.txt: while the native first-person view is shown, the first-person rig's l_shoulder (node 10) is turned "
                      "70 degrees about its own Z at the primary draw; the body is ignored");
   else if (arms_live) say("Arms: on: the body's arm animation is written onto the first-person arm rig at the primary draw while the "
@@ -871,7 +871,9 @@ static void arms_start(void) {
         arms_prepare ? "before the render preparation" : "at the primary draw",
         game_ik_off ? "the gun's IK_left stays the game's (game_ik_off.txt)" : "the gun's IK_left (the game's IK target) is moved onto the grip as well");
   else
-    say("Arms: off: the first-person rig's arms are the game's own pose and nothing of the rig is written; %s",
+    say("Arms: off: the first-person rig's arms are the game's own pose and nothing of the rig is written; %s. Round 73: the left arm's reach onto a "
+        "fitted grip is off by default again (on a busy machine up to half the drawn frames showed the game's own arm instead); a file "
+        "visible_hand_on.txt beside the DLL switches it on, before the render preparation (round 70)",
         game_ik_off ? "the gun's IK_left stays the game's too (game_ik_off.txt)"
                     : "on a fitted grip only the gun's IK_left (the game's IK target) is moved onto the grip (round 63)");
   /* Said whether or not Animated arms is on now: the option is live, and the files are read once. */
@@ -1016,7 +1018,8 @@ static void arms_tick(void) {
           }
         }
         const unsigned want = !strncmp(text, "anim", 4) ? TFP_WRITE_POINT_ANIM : !strncmp(text, "scene", 5) ? TFP_WRITE_POINT_SCENE
-                            : !strncmp(text, "prepare", 7) ? TFP_WRITE_POINT_PREPARE : TFP_WRITE_POINT_DRAW;
+                            : !strncmp(text, "prepare", 7) ? TFP_WRITE_POINT_PREPARE : !strncmp(text, "end", 3) ? TFP_WRITE_POINT_END
+                            : TFP_WRITE_POINT_DRAW;
         if ((int)want != told_point) {
           tfp_render_slot_set_point(want);
           tfp_arm_drive_set_early_point(want != TFP_WRITE_POINT_DRAW);
@@ -1054,6 +1057,14 @@ static void arms_tick(void) {
           tfp_arm_drive_set_reach_shoulder(rig_shoulder ? NULL : eye);
           const bool keep = strstr(text, "put_back=next") ? true : strstr(text, "put_back=draw") ? false : TFP_REACH_KEEP;
           tfp_arm_drive_set_reach_keep(keep);
+          const bool tree = !strstr(text, "tree=off"); /* round 73: the gun's units brought up to date after this mod's writes */
+          tfp_arm_drive_set_tree_refresh(tree);
+          unsigned wait = 0; /* round 73: a wait before the write at the render preparation (a test of the flicker's race) */
+          const char *wait_at = strstr(text, "wait_us=");
+          if (wait_at) sscanf(wait_at + 8, "%u", &wait);
+          tfp_render_slot_set_wait_us(wait);
+          say("Test: reach_try.txt: the gun's units %s; %u us waited before the write at the render preparation",
+              tree ? "brought up to date after this mod's writes (round 73)" : "not brought up to date (tree=off, as up to round 72)", wait);
           say("Test: reach_try.txt: the reach's writes go back %s", keep ? "before the next write (kept past the draw: round 71)" : "after the draw");
           say("Test: reach_try.txt: the shoulder %s", rig_shoulder ? "the rig's own" : "anchored to the eye");
           if (!rig_shoulder) say("Test: reach_try.txt: the shoulder at %.3f right, %.3f forward, %.3f up of the eye", eye[0], eye[1], eye[2]);
@@ -1130,6 +1141,8 @@ static void arms_tick(void) {
           if (frames) say("Grip: frames in the gun's (X right, Y forward, Z up): %s", frames);
           const char *arm = parts > 1 ? tfp_arm_drive_visible_arm_line(&v) : NULL; /* round 70 */
           if (arm) say("Grip: arm in the camera's (right, forward, up): %s", arm);
+          const char *drift = tfp_arm_drive_visible_float_line(&v); /* round 73 */
+          if (drift) say("Grip: float: %s", drift);
         }
         const char *units = g.frames ? tfp_arm_drive_grip_units_line(&g, true) : NULL; /* round 36: whenever the gun's units change */
         if (units) say("Grip: %s", units);
@@ -1144,7 +1157,7 @@ static void arms_tick(void) {
       next_try = now + 500;
       const char *why = tfp_render_slot_install();
       if (!why) say("Arms: render hook in (application table +0x28, was the world renderer exe+0x318150)%s",
-                    arm_points ? "; with it update_animations (WorldAPI +0x3f0), update_scene (+0x420) and the render preparation (application +0x30): arm_points.txt"
+                    arm_points ? "; with it update_animations (WorldAPI +0x3f0), update_scene (+0x420), the main update's end (+0x30) and the render preparation (application +0x30): arm_points.txt"
                     : arms_prepare ? "; with it the render preparation (application table +0x30, was exe+0x318090), where the reach with Animated arms off writes" : "");
       else if (strcmp(why, arms_refusal)) { /* one line per reason, not one per try */
         snprintf(arms_refusal, sizeof arms_refusal, "%s", why);
@@ -1407,7 +1420,7 @@ static void start(void) {
           if (arm_file) fclose(arm_file);
           *arm_switches[i] = arm_file != NULL;
         }
-        { /* round 70: the reach and the preparation's slot by default (src/write_point.h tfp_write_point_want) */
+        { /* round 70: the reach and the preparation's slot by default; round 73: only with visible_hand_on.txt (src/write_point.h tfp_write_point_want) */
           visible_hand_file = visible_hand_on;
           const TfpWritePointWant want = tfp_write_point_want(false, arms_draw, visible_hand_on, arm_points);
           visible_hand_on = want.reach, arms_prepare = !arm_points && want.slots != 0;
