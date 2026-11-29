@@ -199,6 +199,53 @@ static void skin_patch_frame(void) {
     else InterlockedIncrement(&skin_unmatched);
   }
 }
+/* Round 81 (lever skin=all): the put-back's own messages (World.update_unit after the draw: the game's pose, appended into the next
+ * frame's pool, src/skin_patch.h) refilled with the reach's matrices as the draw had them. skin_keep_frame (game thread, after
+ * skin_patch_frame) copies the reach's meshes' world arrays; skin_after_put_back (game thread, once the put-back has run) refills
+ * the game thread's messages recorded since the draw returned from those copies. */
+enum { SKIN_KEEP_NODES = 256 };
+static struct { uint64_t worlds; uint32_t nodes; uint8_t m[SKIN_KEEP_NODES * 64]; } skin_kept[SKIN_GRAPHS];
+static bool skin_all;
+static volatile LONG skin_after_patched, skin_after_left;
+static void skin_keep_frame(void) {
+  for (int i = 0; i < SKIN_GRAPHS; i++) skin_kept[i].worlds = 0;
+  if (!skin_all || !skin_hooked || !InterlockedCompareExchange(&skin_on, 0, 0)) return;
+  const LONG64 frame = InterlockedCompareExchange64(&skin_frame, 0, 0);
+  const LONG last = InterlockedCompareExchange(&skin_next, 0, 0);
+  int kept = 0;
+  for (LONG k = 0; k < SKIN_RECORDS && kept < SKIN_GRAPHS; k++) {
+    SkinRecord *r = &skin_records[(last - 1 - k) & (SKIN_RECORDS - 1)];
+    if (!InterlockedCompareExchange64(&r->node, 0, 0) || r->frame != frame || !r->graph) continue;
+    const uint8_t *graph = (const uint8_t *)(uintptr_t)r->graph;
+    const uint32_t nodes = *(const volatile uint32_t *)(graph + TFP_SKIN_GRAPH_NODES);
+    const uint64_t worlds = *(const volatile uint64_t *)(graph + TFP_SKIN_GRAPH_WORLDS);
+    if (worlds != (uint64_t)r->worlds || !nodes || nodes > SKIN_KEEP_NODES) continue;
+    bool have = false;
+    for (int j = 0; j < kept && !have; j++) have = skin_kept[j].worlds == worlds;
+    if (have) continue;
+    memcpy(skin_kept[kept].m, (const void *)(uintptr_t)worlds, (size_t)nodes * 64);
+    skin_kept[kept].nodes = nodes, skin_kept[kept].worlds = worlds, kept++;
+  }
+}
+static void skin_after_put_back(void) {
+  if (!skin_all || !skin_hooked) return;
+  const LONG64 frame = InterlockedCompareExchange64(&skin_frame, 0, 0); /* the draw's return started it: the next pool's */
+  const LONG last = InterlockedCompareExchange(&skin_next, 0, 0);
+  for (LONG k = 0; k < SKIN_RECORDS; k++) {
+    SkinRecord *r = &skin_records[(last - 1 - k) & (SKIN_RECORDS - 1)];
+    const LONG64 node = InterlockedCompareExchange64(&r->node, 0, 0);
+    if (!node || r->frame != frame || !r->game) continue;
+    int j = 0;
+    while (j < SKIN_GRAPHS && skin_kept[j].worlds != (uint64_t)r->worlds) j++;
+    if (j < SKIN_GRAPHS && skin_kept[j].worlds && tfp_skin_refill((uint8_t *)(uintptr_t)node, skin_kept[j].m, skin_kept[j].nodes))
+      InterlockedIncrement(&skin_after_patched);
+    else InterlockedIncrement(&skin_after_left);
+  }
+}
+void tfp_render_slot_set_skin_all(bool on) { skin_all = on; }
+void tfp_render_slot_skin_after_counts(uint64_t *patched, uint64_t *left) {
+  *patched = (uint64_t)InterlockedExchange(&skin_after_patched, 0), *left = (uint64_t)InterlockedExchange(&skin_after_left, 0);
+}
 const char *tfp_render_slot_skin_sample(void) { return skin_sample; }
 void tfp_render_slot_set_skin_meshes(const uint64_t *worlds, unsigned n) {
   for (unsigned i = 0; i < SKIN_GRAPHS; i++) InterlockedExchange64(&skin_worlds[i], i < n ? (LONG64)worlds[i] : 0);
@@ -238,7 +285,7 @@ static bool ops_render(void *user, uint64_t world) {
   QueryPerformanceCounter(&t0);
   tfp_copy_watch_point(TFP_CW_WRITE);
   const bool after = tfp_arm_drive_render(world, true);
-  if (after) skin_patch_frame(); /* round 74: the game's messages of the reach's meshes carry the reach too */
+  if (after) skin_patch_frame(), skin_keep_frame(); /* round 74: the game's messages of the reach's meshes carry the reach too */
   QueryPerformanceCounter(&t1);
   const LONG64 spent = t1.QuadPart - t0.QuadPart; /* what the arm drive costs this frame, for the Arms line */
   cost_total += spent, cost_count++;
@@ -246,7 +293,7 @@ static bool ops_render(void *user, uint64_t world) {
   return after;
 }
 static void ops_after_draw(void *user) { (void)user; tfp_arm_drive_after_draw(); }
-static void ops_after_render(void *user) { (void)user; tfp_arm_drive_after_render(); tfp_copy_watch_point(TFP_CW_PUT_BACK); }
+static void ops_after_render(void *user) { (void)user; tfp_arm_drive_after_render(); skin_after_put_back(); tfp_copy_watch_point(TFP_CW_PUT_BACK); }
 static bool ops_keep(void *user) { (void)user; return tfp_arm_drive_keep_written(); }
 static const TfpWritePointOps drive_ops = {ops_render, ops_after_draw, ops_after_render, NULL, ops_keep};
 

@@ -1041,9 +1041,13 @@ static void arms_tick(void) {
         uint64_t worker, game, patched, unmatched;
         next_skin = now + 1000;
         tfp_render_slot_skin_counts(&worker, &game, &patched, &unmatched);
+        uint64_t after_patched, after_left;
+        tfp_render_slot_skin_after_counts(&after_patched, &after_left);
         if (worker || game || patched || unmatched)
-          say("Skin: %u meshes; messages recorded: %llu by the workers, %llu by the game thread; %llu of the game's refilled with the reach's matrices, %llu left; %s",
-              n, (unsigned long long)worker, (unsigned long long)game, (unsigned long long)patched, (unsigned long long)unmatched, tfp_render_slot_skin_sample());
+          say("Skin: %u meshes; messages recorded: %llu by the workers, %llu by the game thread; %llu of the game's refilled with the reach's matrices, %llu left; "
+              "after the draw %llu refilled, %llu left; %s",
+              n, (unsigned long long)worker, (unsigned long long)game, (unsigned long long)patched, (unsigned long long)unmatched,
+              (unsigned long long)after_patched, (unsigned long long)after_left, tfp_render_slot_skin_sample());
       }
     }
     { /* round 74 probe (feel build, a test): copy_watch.txt in the user's folder (beside locked_view.json), read once a second;
@@ -1118,7 +1122,12 @@ static void arms_tick(void) {
           const char *wait_at = strstr(text, "wait_us=");
           if (wait_at) sscanf(wait_at + 8, "%u", &wait);
           tfp_render_slot_set_wait_us(wait);
-          skin_try = strstr(text, "skin=on") != NULL; /* round 74: the game's skin messages of the reach's meshes given the reach */
+          skin_try = strstr(text, "skin=on") != NULL || strstr(text, "skin=all") != NULL; /* round 74: the game's skin messages of the reach's meshes given the reach */
+          tfp_render_slot_set_skin_all(strstr(text, "skin=all") != NULL); /* round 81: the put-back's messages too */
+          const bool quiet = strstr(text, "put_back=locals") ? true : strstr(text, "put_back=update") ? false : TFP_REACH_QUIET;
+          tfp_arm_drive_set_reach_quiet(quiet); /* round 81 */
+          say("Test: reach_try.txt: the reach's put-back after the draw %s; the put-back's skin messages %s", quiet ? "writes the records only (put_back=locals; round 81)" : "writes the records and updates the rig and its arm units",
+              strstr(text, "skin=all") ? "refilled with the reach's matrices (skin=all; round 81)" : "left as the game made them");
           say("Test: reach_try.txt: the game's skin messages of the reach's meshes %s", skin_try ? "are refilled from the reach's meshes' own world matrices after its refresh (skin=on; round 75)" : "are left as the game made them");
           say("Test: reach_try.txt: the gun's units %s; %u us waited before the write at the render preparation",
               tree ? "brought up to date after this mod's writes (round 73)" : "not brought up to date (tree=off, as up to round 72)", wait);

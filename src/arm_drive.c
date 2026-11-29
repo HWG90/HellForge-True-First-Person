@@ -288,6 +288,7 @@ static struct {
   bool visible_hand;
   bool reach_alone;          /* the last frame the grip's reach ran was one of the drive off (a change of mode starts the reach again) */
   bool own_reach;            /* round 67b: what this mod holds in the rig now is the alone reach's (its put-back counts apart) */
+  bool reach_quiet;          /* round 81: the alone reach's put-back after the draw writes the records only (tfp_arm_drive_set_reach_quiet) */
   bool reach_keep;           /* round 71: the alone reach's writes stay in the rig past the draw, put back before the next write
                               * (tfp_arm_drive_set_reach_keep, src/write_point.h keep) */
   uint64_t reach_kept;       /* round 71: draws whose reach was kept past them (for the log) */
@@ -544,8 +545,9 @@ static bool generation_retired(uint32_t ref) {
          ptr(registry + 0xa0, &generations) && rd(generations + index, &generation, 1) && generation != (uint8_t)(ref >> 22);
 }
 /* true: no joint holds a value of this mod any more. false: could not be done now; everything is kept
- * for the next try. */
-static bool restore(void) {
+ * for the next try. evaluate false (round 81, the quiet put-back of the alone reach after the draw): the records only, no
+ * World.update_unit of the rig, its arm units or the gun; the game's own next evaluation brings the worlds back. */
+static bool restore_with(bool evaluate) {
   if (!d.owned) return true;
   if (!generation_retired(d.own_ref)) {
     uintptr_t locals, world, worlds;
@@ -562,15 +564,18 @@ static bool restore(void) {
       if (!d.host.set_local(d.host.user, a.set_local, d.own_ref, d.own_node[i], &game)) return false;
       d.stats.joints++;
     }
-    if (!update(&a, world, d.own_ref) || !refresh_arms(&a, world, d.own_rig, worlds, d.own_arms, d.own_arm_count)) return false;
-    /* The evaluated gun and optic in the same frame. A gun already returned to the body belongs to its new parent. */
-    if (update_weapon(&a, world, &d.attachments) < 0) return false;
+    if (evaluate) {
+      if (!update(&a, world, d.own_ref) || !refresh_arms(&a, world, d.own_rig, worlds, d.own_arms, d.own_arm_count)) return false;
+      /* The evaluated gun and optic in the same frame. A gun already returned to the body belongs to its new parent. */
+      if (update_weapon(&a, world, &d.attachments) < 0) return false;
+    }
     if (d.own_reach) d.stats.reach_restores++;
     else d.stats.restores++;
   }
   d.owned = 0, d.attachments.count = 0, d.own_reach = false;
   return true;
 }
+static bool restore(void) { return restore_with(true); }
 
 /* ---- proofs ---- */
 /* hold false: the proof as it always was. hold true (arm_drive.h): the gun's own conditions do not refuse;
@@ -2139,6 +2144,7 @@ void tfp_arm_drive_set_reach_style(unsigned pole, bool natural_hold, bool thumb_
   d.grip.pole = pole, d.grip.natural_hold = natural_hold, d.grip.thumb_forward = thumb_forward;
 }
 void tfp_arm_drive_set_reach_keep(bool keep) { d.reach_keep = keep; }
+void tfp_arm_drive_set_reach_quiet(bool quiet) { d.reach_quiet = quiet; }
 void tfp_arm_drive_set_tree_refresh(bool on) { d.tree_off = !on; }
 /* Round 74 (src/copy_watch.h, a test): the addresses of the drawn left hand's translation, 8 bytes each: the glove unit's bone
  * on the rig's hand (first, when found) and the rig's hand node (rig node 13), both in their units' world arrays; game thread,
@@ -2441,7 +2447,9 @@ bool tfp_arm_drive_render(uint64_t world, bool game_thread) {
   return false;
 }
 void tfp_arm_drive_after_render(void) {
-  if (d.has_host && d.owned) restore();
+  /* round 81: the alone reach's own put-back after the draw, quiet when asked: World.update_unit of the rig and its arm units
+   * queues one skin message per mesh with the game's pose into the next frame's pool (src/skin_patch.h) */
+  if (d.has_host && d.owned) restore_with(!(d.reach_quiet && d.own_reach));
 }
 bool tfp_arm_drive_release(void) {
   if (!d.has_host || (!d.owned && !d.gik.owned)) return true;

@@ -65,6 +65,10 @@ void tfp_render_slot_set_skin_meshes(const uint64_t *worlds, unsigned n);
 void tfp_render_slot_skin_counts(uint64_t *worker, uint64_t *game, uint64_t *patched, uint64_t *unmatched);
 /* Round 75: the last frame's comparison of a worker message with the game thread's (empty: none yet). */
 const char *tfp_render_slot_skin_sample(void);
+/* Round 81 (reach_try.txt skin=all): the put-back's own messages (after the draw, into the next frame's pool) refilled with the
+ * reach's matrices as drawn; the counts since the last call (refilled, left). */
+void tfp_render_slot_set_skin_all(bool on);
+void tfp_render_slot_skin_after_counts(uint64_t *patched, uint64_t *left);
 void tfp_render_slot_want_rig(bool on);
 bool tfp_render_slot_rig_hooked(void);
 #endif
