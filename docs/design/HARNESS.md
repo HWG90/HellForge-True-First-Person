@@ -313,7 +313,7 @@ memory and call the game's own functions, as the user's other mods do.
 |---|---|---|
 | `where` | works | entity 471 (the mod's own `Ids: avatar=0x1d7`), resource `4d1c334d294dfa97`, position equal to `Unit.world_position(body, 1)`, the carried entities and the hand |
 | `teleport X Y [Z]`, `ahead M` | works | `{"from": [8.63, 0.15, 12.08], "to": [8.63, 6.15, 12.38], "after": [8.63, 6.15, 12.38], "moved": true}`; more moves in both sessions |
-| `loadout primary\|secondary\|support NAME [--grip] [--with=ATTACHMENT]` | works, the pieces untextured | AR-23 Liberator with a Vertical Grip (`lo-liberator.json`: entity 546 in the hand, the displaced one removed; the mod's `Weapon: key=64ce3d03c0118296 name="AR-23 Liberator"`), BR-14 Adjudicator with the grip (seen under the handguard, `adjudicator-grip-under-exosuit.jpg`), R-4 Hyena, LAS-58 Talon, MG-206 (`lo-hmg.json`) |
+| `loadout primary\|secondary\|support NAME [--grip] [--with=ATTACHMENT]` | works, the pieces untextured; round 64: a named attachment was a one-node stand-in until its unit was loaded first | AR-23 Liberator with a Vertical Grip (`lo-liberator.json`: entity 546 in the hand, the displaced one removed; the mod's `Weapon: key=64ce3d03c0118296 name="AR-23 Liberator"`), BR-14 Adjudicator with the grip (seen under the handguard, `adjudicator-grip-under-exosuit.jpg`), R-4 Hyena, LAS-58 Talon, MG-206 (`lo-hmg.json`) |
 | `stratagems [NAME ...]` | works in memory; the thrown ball seen, the delivery not | four types added as slots 5 to 8 (`stratagems.json`); `undo 3` put three earlier writes back |
 | `spawn item NAME` | works; picking it up not shown | MG-43 as entity 555, `{"settled": 2, "zone1": {"category": 3, "handle": 150}}` (the ground pick-up open) |
 | `spawn exosuit` | works; cannot be entered | EXO-45 as entity 574, vehicle index 0, health 1800, facing the diver (`exosuit-spawned.jpg`) |
@@ -333,7 +333,9 @@ What each one does:
   The body keeps the height it is given until it moves: Z left out keeps the height.
 - **loadout**: load the weapon's package, spawn the entity at the diver with the game's default customization (the
   default builder's ten records, the named items put in their slots), the game's equip into slot 1, 2 or 3, the
-  weapon controller's selection, then the displaced entity's removal. The inventory's own select alone is undone
+  weapon controller's selection, then the displaced entity's removal. Since round 64 each named attachment's unit is
+  made resident before the spawn (`attachment_units.json`, below "Customization pieces"); the result's `units` says
+  which package did it and the unit's grip node. The inventory's own select alone is undone
   within 2 s: the controller in the avatar's simulation block (AvatarManager + 0x53E170 - 0x4A8 + 0x1238 index: +0 the
   entity, +0x14 the slot wanted) puts its slot back.
 - **stratagems**: each name becomes a new slot after the last (a copy of slot 1 with the type and unlimited uses, then
@@ -347,7 +349,25 @@ What each one does:
 - **Customization pieces draw magenta.** Every lever-equipped weapon shows untextured pieces (the Liberator's magazine
   and grip in `foregrip-liberator.jpg`, the Adjudicator's grip, the holstered Talon). The weapon's package is resident,
   the pieces' materials are not: the mission loads only the loadout's own. The records' ids (+8, +0x10, +0x20) are not
-  packages HellForge will load. Shapes and nodes are right, so the grip can be tested; a capture is not a beauty shot.
+  packages HellForge will load. A capture is not a beauty shot.
+- **Customization pieces (round 64): a named attachment was a one-node stand-in until its unit is loaded.** The note
+  above said the shapes and nodes were right; for the defaults they are, for a named attachment they were not. In the
+  lever run of 2026-11-27 (`runs/20261127-192952-mods-hellforge`, Animated arms on) the mod's units line for the
+  lever's Liberator says `[4] on [0] node 11 (7950e36e) ..., 1 nodes, no grip node`, and for the lever's BR-14
+  `[4] on [0] node 14 (7950e36e) ..., 1 nodes, no grip node`, where the user's own BR-14 in the same session says
+  `14 nodes, grip node 8` (the flashlight vertical grip: 14 nodes, IK_left node 8 in the game data) and the Liberators
+  of the 2026-11-25 runs `14 nodes, grip node 8`. The item the lever fits, Vertical Grip `f9df21c8e52cac95`, is the
+  name hash of `standard_verticalgrip.unit`: 13 nodes, IK_left node 8 (filediver over HellForge's game folder,
+  build 25480438). Its packages (`64f56a84b883af7d`, `ca8d89f4fb0ce5ef`, `fc5b6bff0db90aab`) are not the Liberator's
+  (`dbd9381f9ea9788f`), and a spawn from the levers loads only the weapon's: the game fits a one-node unit in its place.
+  The game's own loadout loads the attachment's package (the SDK: "The game finds the package of a vanilla
+  attachment's unit"); the levers now do it themselves. `attachment_units.json` (made by `attachment_units_gen.py`
+  from filediver's unit listing, the bind-pose dumper of round 36 and HellForge's `mappings/references.json`) lists
+  every attachment unit with its nodes, IK_left and packages; `loadout` tries the packages HellForge loads first, then
+  the others (one the game holds counts), and refuses when none is resident, unless `--stand-in`. Of the grips only
+  the standard vertical grip has a package HellForge loads (the SG-8P Punisher Plasma's loadout package); the
+  flashlight, advanced and 45-degree grips can be fitted only where the game already holds their package (a loadout
+  that carries them). Not run in the game yet: whether the grip then draws textured, and the units line.
 - **A spawned exosuit shows no enter prompt** and E does nothing, from its front and its back, standing (session 1:
   `exosuit-no-prompt.jpg`; its interaction zone 0 reads open, category 19, settled 1; opening it again changes
   nothing). No call that seats the diver was found (Tank Seat Kit's seat transaction moves between seats only).
@@ -371,8 +391,8 @@ One run on main (0488cda, feel build, session 3efa0b55):
 | Phase | Levers | Camera | Lines |
 |---|---|---|---|
 | prone-melee | none | pass, 268 frames, jump 0.054 m | `Motion: action=prone` |
-| foregrip-liberator | AR-23 Liberator in the hand with Vertical Grip (in place of the default) | pass, 342 frames, jump 0.020 m | `Weapon: ... name="AR-23 Liberator"`; Grip: 0 |
-| foregrip-adjudicator | BR-14 Adjudicator in the hand with Vertical Grip (a slot with no default) | pass, 361 frames, jump 0.015 m | `Weapon: ... name="BR-14 Adjudicator"`; `Reload: eye held through the reload (would have slid 0.106 m)`; Grip: 0 |
+| foregrip-liberator | AR-23 Liberator in the hand with Vertical Grip (in place of the default) | pass, 342 frames, jump 0.020 m | `Weapon: ... name="AR-23 Liberator"`; Grip: 0 (round 64: the grip was a one-node stand-in, no grip node) |
+| foregrip-adjudicator | BR-14 Adjudicator in the hand with Vertical Grip (a slot with no default) | pass, 361 frames, jump 0.015 m | `Weapon: ... name="BR-14 Adjudicator"`; `Reload: eye held through the reload (would have slid 0.106 m)`; Grip: 0 (round 64: the same stand-in) |
 | support-weapon | MG-206 in the hand | pass, 392 frames, jump 0.016 m | Weapon: 0, Grip: 0 |
 | stratagem-throw | MG-206 added as slot 5 | pass, 269 frames, jump 0.024 m, veil 0.252 m not counted, float 0.090 m | `State: left the native view` and back |
 | exosuit-seat | EXO-45 slot added, code played, none came; one spawned | FAIL: never seated | Seat: 0 |

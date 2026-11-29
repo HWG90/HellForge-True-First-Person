@@ -111,7 +111,9 @@ def summary(report):
         return report["refused"]
     if "name" in report:
         hand = "in the hand" if report.get("in_hand") else "equipped"
-        return f"{report['name']} {hand} as entity {report['entity']}" + (f" with {', '.join(report['attachments'])}" if report.get("attachments") else "")
+        units = "".join(f"; {u['unit'] or u['id']} " + (f"from package {u['package']}" if u.get("package") else "a stand-in")
+                        + (f", grip node {u['grip_node']}" if u.get("grip_node") is not None else "") for u in report.get("units") or [])
+        return f"{report['name']} {hand} as entity {report['entity']}" + (f" with {', '.join(report['attachments'])}" if report.get("attachments") else "") + units
     if "exosuit" in report:
         return f"exosuit {report['exosuit']['entity']} {report['how']}; the diver at its front ({'moved' if report['teleport']['moved'] else 'not moved'})"
     if "stratagems" in report:

@@ -109,3 +109,79 @@ and Bodycam on.
   binding from the game's data and code; its live acceptance was with the drive on).
 - Whether the hand's turn on the grip looks right with the game's fingers (no curl with Animated arms off).
 - Whether any unflagged action (an ammo check, a melee) shows the target's place while the hand is off the gun.
+
+## Round 64 (2026-11-29): a fitted grip with no grip node on the harness's Liberator
+
+Branch `round64-grip-nodes`, from main at b2d07ef. **The mod is not changed**; the harness lever is.
+
+### What the harness showed
+
+`~/.cache/tfp-grip63/`: the lever fitted `Vertical Grip (slot 1, f9df21c8e52cac95, in place of the default)` to an
+AR-23 Liberator (`loadout.out`), and from 06:35:24 every `Grip: hand:` line of `session.log` says "the game's IK target
+stays on the gun's own IK_left: the hand holds the gun's own node, where the game's IK already is" (`TFP_GIK_GUN_OWN`:
+`gik_choose` found no attachment unit with a node named 67C94E4B). The user's own BR-14 Adjudicator in the same session
+(06:35:16 to 06:35:20) was held on its grip, 0.101 m from the gun's own node. Animated arms was off, and with the drive
+off the units line is not written, so that session cannot say what the grip unit was.
+
+### Diagnosis: the lever built a one-node stand-in; the grip itself has the node
+
+- **The grip asset has the node.** `f9df21c8e52cac95` is the name hash of
+  `content/fac_helldivers/equipment/attachment/underbarrel/standard_verticalgrip.unit` (filediver's listing of
+  HellForge's game folder, build 25480438). The bind-pose dumper of round 36 run on that data: 13 nodes, `IK_left`
+  (67C94E4B) node 8 at (+0.0779, -0.0146, +0.0587). The same name and hash as every other gun and grip; no other
+  hash, no sub-unit. The arm drive's own comment (`src/arm_drive.h`, "13 nodes, grip node 8") is this unit.
+- **The unit the game fitted did not.** The lever run of 2026-11-27 (`runs/20261127-192952-mods-hellforge`, Animated
+  arms on, so the units line is there) has, for the lever's Liberator, `[4] on [0] node 11 (7950e36e)
+  0000000000000000, 1 nodes, no grip node`, and for the lever's BR-14 the same at node 14: **one node**. The user's own
+  BR-14 in that session: `14 nodes, grip node 8`; the Liberators of the runs of 2026-11-25: `14 nodes, grip node 8`
+  (the flashlight vertical grip: 14 nodes, IK_left node 8). Node 11 of the Liberator (`assault_rifle.unit`, 43 nodes)
+  is its `attach_underbarrel` (7950E36E), so the stand-in sits on the right slot; the defaults beside it (magazine 18
+  nodes and so on) are their full units.
+- **Why.** The lever loads the weapon's package (`dbd9381f9ea9788f`) and spawns with the customization list. The
+  standard vertical grip's unit is in other packages (`64f56a84b883af7d`, `ca8d89f4fb0ce5ef`, `fc5b6bff0db90aab`), which
+  nothing loaded; the game's own loadout loads them ("The game finds the package of a vanilla attachment's unit",
+  HellForge SDK content.md). A unit not resident is fitted as a one-node unit. The magenta of the lever's pieces is a
+  separate matter (materials, HARNESS.md).
+- So a real foregrip does not lack the node: every vertical grip of the game carries it (below), and the user's game
+  loads them. No fallback node is needed, and none is added: a guessed hand place on a stand-in would be wrong on the
+  real unit.
+
+### Which attachment units carry IK_left (build 25480438, `tools/harness/attachment_units.json`)
+
+| Unit | Nodes | IK_left | On the Liberator: from its own IK_left | Packages (HellForge loads) |
+|---|---|---|---|---|
+| `underbarrel/standard_verticalgrip` (`f9df21c8e52cac95`, the lever's "Vertical Grip") | 13 | 8 | 0.124 m | 3 (`ca8d89f4fb0ce5ef`, the SG-8P's) |
+| `underbarrel/flashlight_verticalgrip` (`9549ff64ba3fd5a1`) | 14 | 8 | 0.136 m | 1 (none) |
+| `underbarrel/advanced_verticalgrip` (`177863efec0c9807`) | 17 | 11 | 0.100 m | 1 (none) |
+| `underbarrel/45degree_verticalgrip` (`ce5a33e0063824f1`) | 16 | 10 | 0.084 m | 1 (none) |
+| ten units filediver has no name for (11 to 40 nodes: the 11- to 14-node ones likely angled grips or fore-ends, the larger ones guns; not identified) | | 6, 8, 11 or 12 | | 3 of them |
+
+No magazine, muzzle, optic, bayonet, flashlight or laser unit carries it (138 attachment units read). The distances
+are the bind poses on the Liberator's `attach_underbarrel` (0, 0.245, 0.035; turned 180 degrees about the long axis),
+against its own `IK_left` node 15 at (-0.074, 0.132, 0.051).
+
+### What changed (the lever)
+
+- `tools/harness/attachment_units_gen.py` makes `attachment_units.json`: every attachment unit and every unnamed unit
+  with IK_left, its nodes, IK_left, packages, and which of them HellForge's `load_package` takes
+  (`mappings/references.json`).
+- `levers.py loadout`: the customization is read first (`K.customization` also returns the named items' ids), each
+  named attachment's unit is made resident through the packages holding it (HellForge's first, then those the game may
+  already hold), then the spawn. None resident: refused, "the game would fit a one-node stand-in with no grip node",
+  unless `--stand-in`. The result's `units` gives the unit, its nodes, grip node and package; the phase summary says
+  it.
+- Tests (`tests/test_harness_levers.py`): the order (customization, the grip's package, spawn), the refusal with
+  nothing spawned and each package tried in order, `--stand-in`, a package the game holds, no attachment named, a
+  unit the table lacks, and the table's grip nodes. They fail on the old lever and with the package step removed.
+
+### What is left
+
+- In the game: `levers.py loadout primary "AR-23 Liberator" --grip` should now say `units: ... package
+  ca8d89f4fb0ce5ef, grip node 8`, and with Animated arms on the units line `13 nodes, grip node 8`; with it off the
+  `Grip: hand:` line should say held by the game's IK, about 0.12 m from where the game keeps it. Whether HellForge
+  loads `ca8d89f4fb0ce5ef` mid-mission and whether the grip then draws textured are not known.
+- The flashlight, advanced and 45-degree grips cannot be fitted by the lever unless the game already holds their
+  package (no package HellForge knows holds them).
+- With Animated arms off the mod writes no units line (`tfp_arm_drive_grip_units_line` needs the drive's frames), so a
+  session like 06:35 cannot say which unit was fitted. A units line from `gik_choose` would have settled this round
+  from the log alone; left for a mod round.
