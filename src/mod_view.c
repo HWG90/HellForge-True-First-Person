@@ -181,6 +181,8 @@ static bool game_ik_off;
  * nothing of the rig written. A test only until the game shows the reach (round 67's check: it may not show, as the same
  * writes do not with Animated arms on). */
 static bool visible_hand_on, visible_hand_file; /* round 70: on by default; round 73: off again, the file switches it on (src/write_point.h); _file: the file itself is here */
+static bool visible_hand_off;                    /* round 81: on by default again (TFP_REACH_ON_BY_DEFAULT); the file visible_hand_off.txt switches it off */
+static bool skin_default;                        /* round 81: the early refill of the workers' skin messages (src/write_point.h want.early) */
 /* Test switch depth_off.txt, read once at the start: the pose helper's zoom-depth term adds nothing on any frame, so
  * neither the rig nor its root is shifted for the optic. It is there to find out in the game whether that shift is
  * part of the unzoom gate's flipping (docs/design/specs/2026-11-23-gate-flip.md). */
@@ -838,6 +840,12 @@ static void option_smooth(void *user, bool on) {
 /* ---- the arm drive (src/arm_drive.c, src/render_slot.c) ----------------------------------------------
  * Start-up: the switches, and whether the render hook's contract holds (reads only). */
 static void arms_start(void) {
+#ifndef TFP_FEEL
+  { /* round 81: the reach before the render preparation by default (the feel build reads its test files instead) */
+    const TfpWritePointWant want = tfp_write_point_want(false, false, tfp_write_point_reach_asked(false, false), false);
+    visible_hand_on = want.reach, arms_prepare = want.slots != 0;
+  }
+#endif
   tfp_render_slot_setup(hf);
   tfp_arm_drive_set_bend(arms_bend);
   tfp_arm_drive_set_reach_style(TFP_REACH_POLE, TFP_REACH_NATURAL_HOLD, TFP_REACH_THUMB_FORWARD); /* round 70 */
@@ -849,13 +857,20 @@ static void arms_start(void) {
     const TfpWritePointWant want = tfp_write_point_want(arms_live || arms_bend, arms_draw, visible_hand_on, arm_points);
     tfp_render_slot_want_points(want.slots);
     tfp_render_slot_set_mod(owner), tfp_render_slot_want_rig(want.rig), tfp_render_slot_want_skin(want.skin); /* round 74 */
+    /* round 81: the early refill and the quiet put-back with the reach (the lever's reach_try.txt chooses for itself); the
+     * render side's apply probe only with the lever */
+    skin_default = want.early, tfp_render_slot_set_skin_early(want.early), tfp_render_slot_want_apply(arm_points);
+    tfp_arm_drive_set_reach_quiet(arm_points ? TFP_REACH_QUIET : want.early);
     if (want.point < TFP_WRITE_POINTS) tfp_render_slot_set_point(want.point), tfp_arm_drive_set_early_point(want.point != TFP_WRITE_POINT_DRAW);
   }
   if (arms_prepare && !arm_points)
-    say("Test: visible_hand_on.txt (round 73: off by default): with Animated arms off the left arm is reached onto a fitted grip before the primary world's render preparation (application table +0x30, "
+    say("%s: with Animated arms off the left arm is reached onto a fitted grip before the primary world's render preparation (application table +0x30, "
         "exe+0x318090, called at game+0xab76e8), the point the screen shows (rounds 69 and 70), from a shoulder fixed in the camera's frame, the hand "
-        "turned to its forearm; the game's values go back once the draw has returned. Animated arms on writes at the primary draw, as before (not shown). "
-        "A file arms_draw.txt beside the DLL keeps the draw for both and no reach%s", arms_prepare_file ? "; arms_prepare.txt is here and changes nothing" : "");
+        "turned to its forearm; the game's records go back once the draw has returned, evaluated by the game's next update. The drawn arm is the game's "
+        "skin messages: the render side takes the workers' messages before the preparation, so those of the rig and its arm units are refilled as "
+        "they are copied (a code hook on exe+0x4f20b0, in for the session) from the last frame's reach on the rig's node 7 (round 81). Animated arms on "
+        "writes at the primary draw, as before (not shown). A file visible_hand_off.txt beside the DLL switches the reach off; arms_draw.txt keeps the "
+        "draw for both and no reach%s", visible_hand_file ? "Test: visible_hand_on.txt" : "Arms", arms_prepare_file ? "; arms_prepare.txt is here and changes nothing" : "");
   else if (arms_draw && !arm_points)
     say("Test: arms_draw.txt: the arm drive writes at the primary draw with Animated arms off too (not shown, as before round 70); the left arm's reach %s",
         visible_hand_on ? "runs there (visible_hand_on.txt)" : "is off");
@@ -874,11 +889,11 @@ static void arms_start(void) {
         arms_prepare ? "before the render preparation" : "at the primary draw",
         game_ik_off ? "the gun's IK_left stays the game's (game_ik_off.txt)" : "the gun's IK_left (the game's IK target) is moved onto the grip as well");
   else
-    say("Arms: off: the first-person rig's arms are the game's own pose and nothing of the rig is written; %s. Round 73: the left arm's reach onto a "
-        "fitted grip is off by default again (on a busy machine up to half the drawn frames showed the game's own arm instead); a file "
-        "visible_hand_on.txt beside the DLL switches it on, before the render preparation (round 70)",
+    say("Arms: off: the first-person rig's arms are the game's own pose and nothing of the rig is written; %s. The left arm's reach onto a "
+        "fitted grip is %s",
         game_ik_off ? "the gun's IK_left stays the game's too (game_ik_off.txt)"
-                    : "on a fitted grip only the gun's IK_left (the game's IK target) is moved onto the grip (round 63)");
+                    : "on a fitted grip only the gun's IK_left (the game's IK target) is moved onto the grip (round 63)",
+        visible_hand_off ? "switched off by visible_hand_off.txt (on by default since round 81)" : "not asked for (arms_draw.txt)");
   /* Said whether or not Animated arms is on now: the option is live, and the files are read once. */
   if (tfp_arm_drive_put_back(arms_keep, arms_restore))
     say("Arms: the rig's own joint values are put back after every primary draw, so the game always finds its own weapon socket (it seats the "
@@ -896,7 +911,7 @@ static void arms_start(void) {
            "with Animated arms off %s; not for a handgun. A file grip_off.txt beside the DLL leaves the hand as the body puts it, to compare",
            visible_hand_on ? "(visible_hand_on.txt) on a fitted grip whenever the gun is in both hands and the game's own hand is within 0.25 m of the grip "
                              "or the gun's IK_left, on the game's own arm pose"
-                           : "only the game's IK target is moved (below); a file visible_hand_on.txt beside the DLL reaches the rig's left arm onto a fitted grip (a test)");
+                           : "only the game's IK target is moved (below): the rig's left arm is not reached (visible_hand_off.txt or arms_draw.txt)");
   if (!grip_off && visible_hand_on)
     say("%s: with Animated arms off the rig's left arm is reached onto a fitted grip %s, let go for a reload, "
         "a hold, a handgun and whenever the game's own hand is more than 0.25 m from both the grip and the gun's IK_left (an action it does not flag)",
@@ -970,7 +985,7 @@ static void arms_tick(void) {
     tfp_pose_set_sidearm(tfp_wire_settings_sidearm(&wire)); /* round 49e: for the "Reload rest:" line only */
     tfp_arm_drive_set_game_ik(!game_ik_off); /* round 42b: the game's IK target on a fitted grip (only while the grip runs) */
     tfp_arm_drive_set_game_ik_alone(ik_alone); /* round 63: and with the drive off */
-    tfp_arm_drive_set_visible_hand(visible_hand_on); /* round 67b: with the drive off, the rig's left arm reached onto a fitted grip: a test file only */
+    tfp_arm_drive_set_visible_hand(visible_hand_on); /* round 67b: with the drive off, the rig's left arm reached onto a fitted grip (round 81: by default) */
     tfp_arm_drive_set_grip_thumb(!tfp_locked_view_foregrip_thumb_wrapped(&wire)); /* round 42b: "Foregrip thumb", Straight unless Wrapped */
   }
   { /* The resting weapon pose (src/arm_drive.h): the clock, whether this tick is a rest and in which stance, and the body's layer states.
@@ -1005,6 +1020,12 @@ static void arms_tick(void) {
       tfp_arm_drive_rest_take(&seen);
       if (seen.frames) say("Rest: %s", tfp_arm_drive_rest_line(&seen));
     }
+    if (skin_default) { /* round 81: the reach's meshes for the early refill of the workers' skin messages, every tick (the feel build's
+                         * block below does the same with its levers) */
+      uint64_t worlds[8];
+      const unsigned n = tfp_render_slot_skin_hooked() ? tfp_arm_drive_skin_worlds(worlds, 8) : 0;
+      tfp_render_slot_set_skin_meshes(worlds, n);
+    }
 #ifdef TFP_FEEL
     if (arm_points) { /* round 69 lever (feel build, a test): arm_write_point.txt beside locked_view.json, read once a second */
       static uint64_t next_point;
@@ -1034,7 +1055,7 @@ static void arms_tick(void) {
     }
     { /* round 74 (feel build, a test): the reach's meshes for the skin messages (reach_try.txt skin=on), every tick */
       uint64_t worlds[8];
-      const unsigned n = skin_try && tfp_render_slot_skin_hooked() ? tfp_arm_drive_skin_worlds(worlds, 8) : 0;
+      const unsigned n = (skin_try || skin_default) && tfp_render_slot_skin_hooked() ? tfp_arm_drive_skin_worlds(worlds, 8) : 0;
       tfp_render_slot_set_skin_meshes(worlds, n);
       static uint64_t next_skin;
       if (tfp_render_slot_skin_hooked() && now >= next_skin) {
@@ -1134,15 +1155,21 @@ static void arms_tick(void) {
           const char *wait_at = strstr(text, "wait_us=");
           if (wait_at) sscanf(wait_at + 8, "%u", &wait);
           tfp_render_slot_set_wait_us(wait);
+          /* round 74: the game's skin messages of the reach's meshes given the reach; round 81: skin=on (and skin=all) refill them at the
+           * write (late: the render side has mostly taken them), skin=early as they are copied (the default with the reach; no skin=
+           * word keeps the default) */
           skin_try = strstr(text, "skin=on") != NULL || strstr(text, "skin=all") != NULL || strstr(text, "skin=early") != NULL;
-          tfp_render_slot_set_skin_early(strstr(text, "skin=early") != NULL); /* round 81: refilled as the workers copy */ /* round 74: the game's skin messages of the reach's meshes given the reach */
+          const bool late = strstr(text, "skin=on") != NULL || strstr(text, "skin=all") != NULL;
+          const bool early = strstr(text, "skin=early") != NULL || (!strstr(text, "skin=") && skin_default);
+          tfp_render_slot_set_skin_late(late), tfp_render_slot_set_skin_early(early);
           tfp_render_slot_set_skin_all(strstr(text, "skin=all") != NULL); /* round 81: the put-back's messages too */
           tfp_render_slot_set_apply_probe(strstr(text, "probe=apply") != NULL); /* round 81: the render side's queues read before applying */
-          const bool quiet = strstr(text, "put_back=locals") ? true : strstr(text, "put_back=update") ? false : TFP_REACH_QUIET;
+          const bool quiet = strstr(text, "put_back=locals") ? true : strstr(text, "put_back=update") ? false : arm_points ? TFP_REACH_QUIET : skin_default;
           tfp_arm_drive_set_reach_quiet(quiet); /* round 81 */
           say("Test: reach_try.txt: the reach's put-back after the draw %s; the put-back's skin messages %s", quiet ? "writes the records only (put_back=locals; round 81)" : "writes the records and updates the rig and its arm units",
               strstr(text, "skin=all") ? "refilled with the reach's matrices (skin=all; round 81)" : "left as the game made them");
-          say("Test: reach_try.txt: the game's skin messages of the reach's meshes %s", skin_try ? "are refilled from the reach's meshes' own world matrices after its refresh (skin=on; round 75)" : "are left as the game made them");
+          say("Test: reach_try.txt: the workers' skin messages of the reach's meshes %s%s", early ? "are refilled as they are copied, from the last frame's reach on the rig's node 7 (round 81)" : "are left as the game copied them",
+              late ? "; at the write they are refilled from the reach's meshes' own world matrices (skin=on; round 75)" : "");
           say("Test: reach_try.txt: the gun's units %s; %u us waited before the write at the render preparation",
               tree ? "brought up to date after this mod's writes (round 73)" : "not brought up to date (tree=off, as up to round 72)", wait);
           say("Test: reach_try.txt: the reach's writes go back %s", keep ? "before the next write (kept past the draw: round 71)" : "after the draw");
@@ -1491,18 +1518,19 @@ static void start(void) {
         }
 #ifdef TFP_FEEL
         static const char *const arm_files[] = {"arms_live_keep.txt", "arms_live_restore.txt", "arm_bend.txt", "rest_trace.txt", "grip_off.txt", "game_ik_off.txt",
-                                                "visible_hand_on.txt", "arm_points.txt", "arms_prepare.txt", "arms_draw.txt"};
+                                                "visible_hand_on.txt", "arm_points.txt", "arms_prepare.txt", "arms_draw.txt", "visible_hand_off.txt"};
         bool *const arm_switches[] = {&arms_keep, &arms_restore, &arms_bend, &arms_rest_trace, &grip_off, &game_ik_off, &visible_hand_on, &arm_points,
-                                      &arms_prepare_file, &arms_draw};
-        for (int i = 0; i < 10; i++) {
+                                      &arms_prepare_file, &arms_draw, &visible_hand_off};
+        for (int i = 0; i < 11; i++) {
           strcpy(slash + 1, arm_files[i]);
           FILE *arm_file = fopen(parts_path, "r");
           if (arm_file) fclose(arm_file);
           *arm_switches[i] = arm_file != NULL;
         }
-        { /* round 70: the reach and the preparation's slot by default; round 73: only with visible_hand_on.txt (src/write_point.h tfp_write_point_want) */
+        { /* round 70: the reach and the preparation's slot by default; round 73: only with visible_hand_on.txt; round 81: by default
+           * again, visible_hand_off.txt stops it (src/write_point.h tfp_write_point_want, tfp_write_point_reach_asked) */
           visible_hand_file = visible_hand_on;
-          const TfpWritePointWant want = tfp_write_point_want(false, arms_draw, visible_hand_on, arm_points);
+          const TfpWritePointWant want = tfp_write_point_want(false, arms_draw, tfp_write_point_reach_asked(visible_hand_on, visible_hand_off), arm_points);
           visible_hand_on = want.reach, arms_prepare = !arm_points && want.slots != 0;
         }
         strcpy(slash + 1, "depth_off.txt");
@@ -2364,6 +2392,8 @@ __declspec(dllexport) int hellforge_mod_unload(const HfApi *api, HfMod *mod, uin
     /* round 74: HellForge's unhook of game+0x127a420 left the function's entry broken in the game (the next call jumped to
      * 0x1a408c0 and faulted, session 1): the rig hook, once placed, is never taken out, so this build stays for the session */
     if (tfp_render_slot_rig_hooked()) why = "the hook of the first-person rig's update (game+0x127a420, arm_points.txt) stays for the session";
+    /* round 81: the skin matrix copy's hook runs on the job workers and is never taken out either (the reach's early refill) */
+    else if (tfp_render_slot_skin_hooked()) why = "the hook of the skin matrix copy (exe+0x4f20b0, the left arm's reach) stays for the session; the change applies at the next start";
     for (int waited = 0; !why && !tfp_render_slot_idle(); waited++) {
       if (waited >= 2000) { why = "a world render did not leave this mod's render hook within 2 seconds"; break; }
       Sleep(1);

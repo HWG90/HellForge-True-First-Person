@@ -135,8 +135,27 @@ static void test_point_without_write(void) {
  * reach unless visible_hand_on.txt asks for it. Animated arms on stays at the draw (round 70's verdict: its copy of the body's
  * arms is not shown). The experiment's lever (arm_points.txt with arm_write_point.txt) overrules them all. */
 static void test_default_choice(void) {
-  /* round 73: the reach is off by default again (it flickers on a busy machine and its gun floated: the spec's round 73):
-   * Animated arms off is round 63's, the game's IK target alone at the draw, no extra slot */
+  /* round 81: the reach is on by default again, with the early refill: the skin messages' hook goes in with the preparation's
+   * slot whenever the reach runs there (the workers' messages are refilled as they are copied, src/skin_patch.h), never the
+   * render side's apply probe; visible_hand_off.txt switches the reach off (round 63's Animated arms off), visible_hand_on.txt
+   * is no longer needed and still asks for it */
+  CHECK(TFP_REACH_ON_BY_DEFAULT);
+  CHECK(tfp_write_point_reach_asked(false, false) && tfp_write_point_reach_asked(true, false) && !tfp_write_point_reach_asked(false, true));
+  CHECK(tfp_write_point_reach_asked(true, true)); /* both files: the one that asks wins */
+  {
+    const TfpWritePointWant def = tfp_write_point_want(false, false, tfp_write_point_reach_asked(false, false), false);
+    CHECK(def.point == TFP_WRITE_POINT_PREPARE && def.reach && def.slots == 1u << (TFP_WRITE_POINT_PREPARE - 1) && def.skin && def.early && !def.rig);
+    const TfpWritePointWant animated = tfp_write_point_want(true, false, true, false);
+    CHECK(animated.point == TFP_WRITE_POINT_DRAW && animated.skin && animated.early); /* in for a live switch of the option */
+    const TfpWritePointWant off_file = tfp_write_point_want(false, false, tfp_write_point_reach_asked(false, true), false);
+    CHECK(off_file.point == TFP_WRITE_POINT_DRAW && !off_file.reach && !off_file.skin && !off_file.early && !off_file.slots);
+    const TfpWritePointWant at_draw = tfp_write_point_want(false, true, true, false); /* arms_draw.txt: at the draw, nothing shown, no refill */
+    CHECK(!at_draw.skin && !at_draw.early);
+    const TfpWritePointWant levers = tfp_write_point_want(false, false, true, true);
+    CHECK(levers.skin && !levers.early); /* the lever: reach_try.txt chooses */
+  }
+  /* round 73: the reach not asked for (round 73's default; round 81: visible_hand_off.txt): Animated arms off is round 63's,
+   * the game's IK target alone at the draw, no extra slot */
   const TfpWritePointWant off = tfp_write_point_want(false, false, false, false);
   CHECK(off.point == TFP_WRITE_POINT_DRAW && !off.reach && off.slots == 0);
   const TfpWritePointWant on = tfp_write_point_want(true, false, false, false);
@@ -156,7 +175,7 @@ static void test_default_choice(void) {
   const TfpWritePointWant lever = tfp_write_point_want(false, false, false, true);
   CHECK(lever.slots == 15u && lever.reach && lever.point == TFP_WRITE_POINTS);
   CHECK(lever.rig && !off.rig && !reach.rig && !draw.rig); /* round 74: the rig hook only with the lever */
-  CHECK(lever.skin && !off.skin && !reach.skin && !reach_on.skin && !draw.skin); /* round 74: the skin messages' hook only with the lever */
+  CHECK(lever.skin && !off.skin && reach.skin && reach_on.skin && !draw.skin); /* round 74: only with the lever; round 81: with the reach before the preparation */
   CHECK(!strcmp(tfp_write_point_name(TFP_WRITE_POINT_RIG), "after the first-person rig's update"));
   CHECK(tfp_write_point_want(true, true, false, true).slots == 15u && !tfp_write_point_want(true, true, false, true).reach);
   CHECK(!strcmp(tfp_write_point_name(TFP_WRITE_POINT_END), "after the main update's end"));

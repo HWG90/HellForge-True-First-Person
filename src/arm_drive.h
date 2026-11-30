@@ -498,7 +498,7 @@ uint64_t tfp_arm_drive_kept_take(void);
 /* Round 70: the defaults (the feel build's reach_try.txt changes them live, a test) */
 #define TFP_REACH_POLE TFP_REACH_POLE_EYE
 #define TFP_REACH_NATURAL_HOLD true
-#define TFP_REACH_QUIET false /* round 81: the put-back after the draw evaluates unless reach_try.txt says put_back=locals */
+#define TFP_REACH_QUIET false /* round 81: the lever's default (arm_points.txt): reach_try.txt put_back=locals; the default build's reach is quiet (src/write_point.h want.early) */
 #define TFP_REACH_KEEP false /* round 71: put back after the draw unless reach_try.txt says put_back=next */
 #define TFP_REACH_THUMB_FORWARD true
 /* After the primary draw has returned (src/render_slot.c, before tfp_arm_drive_after_render, on every draw the hook acted on):

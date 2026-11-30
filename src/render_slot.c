@@ -231,8 +231,10 @@ static void skin_probe_frame(uint64_t world, bool at_return) {
 void tfp_render_slot_skin_probe(uint64_t out[5]) {
   for (int i = 0; i < 5; i++) out[i] = (uint64_t)InterlockedExchange(&skin_probe[i], 0);
 }
+static bool skin_late; /* round 81: the refill at the write (skin=on, skin=all), a lever only */
+void tfp_render_slot_set_skin_late(bool on) { skin_late = on; }
 static void skin_patch_frame(void) {
-  if (!skin_hooked || !InterlockedCompareExchange(&skin_on, 0, 0)) return;
+  if (!skin_late || !skin_hooked || !InterlockedCompareExchange(&skin_on, 0, 0)) return;
   const LONG64 frame = InterlockedCompareExchange64(&skin_frame, 0, 0);
   const LONG last = InterlockedCompareExchange(&skin_next, 0, 0);
   bool sampled = false;
@@ -316,7 +318,7 @@ void tfp_render_slot_set_skin_all(bool on) { skin_all = on; }
  * (exe+0x4f20b0, skin_records). Reads only, inside __try; it calls nothing. Forwarded as it came. */
 typedef uint64_t (*ApplyQueue)(void *, void *, void *, void *, void *);
 static void *apply_original;
-static bool apply_hooked;
+static bool apply_hooked, apply_wanted;
 enum { AP_MESSAGES, AP_REACH, AP_NEAR, AP_OTHER, AP_OTHER_LAST, AP_UNKNOWN, AP_OTHER_UNKNOWN, AP_QUEUES, AP_FAULTS, AP_PARALLEL, AP_COUNT };
 static volatile LONG apply_counts[AP_COUNT];
 static char apply_sample[200];
@@ -419,6 +421,7 @@ static const char *apply_install(void) {
   apply_hooked = true;
   return NULL;
 }
+void tfp_render_slot_want_apply(bool on) { apply_wanted = on; }
 void tfp_render_slot_set_apply_probe(bool on) { InterlockedExchange(&apply_armed, on && apply_hooked); }
 const char *tfp_render_slot_apply_line(void) {
   static char line[600];
@@ -526,7 +529,7 @@ static bool ops_render(void *user, uint64_t world) {
   early_take_game(); /* round 81: the reach's meshes as the game left them */
   const bool after = tfp_arm_drive_render(world, true);
   if (after) early_publish();
-  if (after && skin_hooked && InterlockedCompareExchange(&skin_on, 0, 0)) skin_probe_frame(world, false); /* round 81, before the refill */
+  if (after && apply_wanted && skin_hooked && InterlockedCompareExchange(&skin_on, 0, 0)) skin_probe_frame(world, false); /* round 81 (lever), before the refill */
   if (after) skin_patch_frame(), skin_keep_frame(); /* round 74: the game's messages of the reach's meshes carry the reach too */
   QueryPerformanceCounter(&t1);
   const LONG64 spent = t1.QuadPart - t0.QuadPart; /* what the arm drive costs this frame, for the Arms line */
@@ -700,7 +703,7 @@ const char *tfp_render_slot_install(void) {
     if (extra) return extra;
     if (rig_wanted && (extra = rig_install())) return extra;
     if (skin_wanted && (extra = skin_install())) return extra;
-    if (skin_wanted && (extra = apply_install())) return extra; /* round 81 */
+    if (apply_wanted && (extra = apply_install())) return extra; /* round 81: the lever only */
     tfp_write_point_reset(&wp, tfp_render_slot_point());
     InterlockedExchange(&armed, 1);
     return NULL;
@@ -714,7 +717,7 @@ const char *tfp_render_slot_install(void) {
   const char *extra = extras_install();
   if (!extra && rig_wanted) extra = rig_install(); /* round 74 */
   if (!extra && skin_wanted) extra = skin_install();
-  if (!extra && skin_wanted) extra = apply_install(); /* round 81 */
+  if (!extra && apply_wanted) extra = apply_install(); /* round 81: the lever only */
   if (extra) { /* all or none: the draw's slot comes out again */
     extras_restore();
     tfp_render_slot_restore();
@@ -784,7 +787,7 @@ static __declspec(noinline) void render_thunk(void *world, void *camera, void *v
   } __finally {
     /* round 67: the probe's last point, the hand as the draw left it (reads only); then the game's values go back */
     if (acted) stamp(4), tfp_copy_watch_point(TFP_CW_DRAW_RETURN);
-    if (acted && skin_hooked && InterlockedCompareExchange(&skin_on, 0, 0)) skin_probe_frame(0, true); /* round 81 */
+    if (acted && apply_wanted && skin_hooked && InterlockedCompareExchange(&skin_on, 0, 0)) skin_probe_frame(0, true); /* round 81 (lever) */
     if (from == tfp_win_game() + B_GAME_PRIMARY_RETURN) InterlockedIncrement64(&skin_frame); /* round 74: the next frame's messages */
     tfp_write_point_draw_end(&wp, &drawn, &drive_ops);
     if (acted) depth = 0;

@@ -76,10 +76,12 @@ void tfp_render_slot_skin_probe(uint64_t out[5]);
 /* Round 81 apply probe (reach_try.txt probe=apply; the hook goes in with the skin hook): the render side's queue applier read
  * before each queue is applied; the line since the last call (NULL: nothing seen). */
 void tfp_render_slot_set_apply_probe(bool on);
+void tfp_render_slot_want_apply(bool on); /* before the render hook goes in: the probe's hook (the lever only) */
 /* Round 81 (reach_try.txt skin=early): the workers' messages of the reach's meshes refilled as the copy appends them, from the
  * last frame's reach relative to the rig's node 7 (src/skin_patch.h tfp_skin_early_keep / _refill); the counts since the last
  * call: refilled, left (no kept frame matched), nodes kept at the writes. */
 void tfp_render_slot_set_skin_early(bool on);
+void tfp_render_slot_set_skin_late(bool on); /* round 81: the round 75 refill at the write (skin=on / skin=all), a lever only */
 void tfp_render_slot_skin_early_counts(uint64_t *patched, uint64_t *left, uint64_t *kept);
 const char *tfp_render_slot_apply_line(void);
 void tfp_render_slot_want_rig(bool on);
