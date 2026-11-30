@@ -1288,7 +1288,74 @@ now goes in with the preparation's slot and, like the rig hook, stays for the se
 ### Only the game can show
 
 - The early refill with Animated arms off at the user's own placement and with other guns with a fitted grip (measured with
-  the Liberator moved into view only), and over a long play (the cost on the job workers is a compare per copy and about 30
-  matrix products a frame; not measured).
+  the Liberator moved into view only), and over a long play (the cost on the job workers: measured in round 81's check,
+  below).
 - The 250 ms gap's restart is the reach's own rule since round 67; a hitch that long shows the game's arm for a frame and
   eases back in. Whether that is worth changing is the user's call.
+
+## Round 81's check (2026-11-30): round 81 only with Animated arms off; the hook's cost measured; both settings live
+
+The check blocked round 81's default on two counts: the new default also put in the skin copy hook (exe+0x4f20b0) and
+refilled the drive's output with **Animated arms on** (the user's configuration, `animated_arms` true), untested, and the
+hook's cost on the job workers was not measured.
+
+### What changed (tests first)
+
+- `src/write_point.h`: `tfp_write_point_want` gives Animated arms on main's frame (the drive at the draw, no preparation
+  slot, no skin hook, no early refill); the reach with Animated arms off alone wants the preparation's slot, the hook, the
+  early refill and the quiet put-back. `tfp_write_point_sync` (what goes in or out this tick) and `tfp_write_point_live`
+  (what runs with what is in: an earlier point whose slot is not in yet writes at the draw and the reach waits; the early
+  refill only with the hook in) follow the live option. The hook never comes out once in (it then only forwards: no meshes,
+  no refill). `tests/write_point_test.c` covers both settings and the switch either way.
+- `src/mod_view.c`: the tick applies that every frame (`reach_now`, the early and quiet levers over the default);
+  `reach_try.txt` `skin_hook=out` (feel build) keeps the hook out for the comparison.
+- `src/hook_cost.h` (`tests/hook_cost_test.c`): rdtsc accumulators per thread in the detour and around the copy; the Cost
+  line gains `skin copy hook: N calls on T worker threads, X us in the detour on the workers (us a frame, ns a call,
+  largest); calls on the game thread; the copy itself` and `frames: N timed, mean, largest, over 50 ms`.
+
+### The sessions (main merged, round 78b in; the Liberator with a vertical grip moved into view; `light` preset, 30 fps cap)
+
+- **Session 1** (Animated arms off, `skin_hook=out` then removed live): the cost, normal and under 8 busy loops. The
+  desktop's agent host was killed at 05:26 (an unclean exit of the whole tool host, not the game: the game's heartbeat ran
+  to 05:26:10 with 0 errors); restored afterwards byte for byte.
+- **Session 2** (Animated arms **on**, no test file): `Option: Animated arms: on`; `Arms: render hook in` with **no**
+  preparation slot and **no** skin hook (hooks.tsv and the modloader's log have no exe+0x4f20b0); every Cost line `skin
+  copy hook: not in`; no `Skin: early` line; the drive at the draw, the hand on the vertical grip in every capture (idle 49,
+  strafe/turn 15, reload 20; `docs/design/specs/img/round81-check.jpg`, top), the reload's let-go and re-take as main.
+  Tick 305 us mean.
+- **Session 3** (Animated arms off, `arms_off.txt`): the cost again (30 s each), then alternating blocks of 50 under 8
+  busy loops, the default (`D`) against round 75's refill (`skin=on`, `L`, the known-bad reference), classified and every
+  sheet looked at: **D 0 / 227**, L 115 / 280 (41%), no capture within 0.228 of the boundary. `Skin: early` 135-150 of
+  150 messages refilled a second, 0 left. A reload lets go (in force 2 and 4 of 30) and takes the grip again (30 of 30, 7
+  then 30 all the way) (`round81-check.jpg`, bottom). Spectacle timed out under the busy loops in the first three blocks
+  (one capture worker afterwards); the counts are the captures that were taken.
+
+### The cost (Cost line, one line a second, per phase)
+
+| phase | frame mean / worst | tick mean | hook on the workers | per frame | per call | game thread | the copy itself |
+|---|---|---|---|---|---|---|---|
+| s1 hook out, normal | 33.39 / 41.1 ms | 357 us | - | - | - | - | - |
+| s1 hook out, 8 loops | 33.41 / 41.8 ms | 505 us | - | - | - | - | - |
+| s1 hook in, normal | 33.47 / 40.6 ms | 595 us | 395 us/s, 3840 calls/s on 14 threads | 13.2 us | 103 ns | 105 us/s | 1431 us/s |
+| s1 hook in, 8 loops (9 s) | 33.46 / 43.4 ms | 665 us | 313 us/s | 10.4 us | 81 ns | 24 us/s | 1182 us/s |
+| s3 hook out, normal | 33.47 / 42.2 ms | 527 us | - | - | - | - | - |
+| s3 hook out, 8 loops | 33.44 / 53.3 ms | 614 us | - | - | - | - | - |
+| s3 hook in, normal | 33.44 / 43.8 ms | 536 us | 451 us/s, 3759 calls/s | 15.0 us | 119 ns | 50 us/s | 1842 us/s |
+| s3 hook in, 8 loops | 33.47 / 83.0 ms | 555 us | 484 us/s, 4274 calls/s | 16.1 us | 113 ns | 75 us/s | 2186 us/s |
+| s3 blocks, 8 loops + captures (698 s) | 33.6-33.7 ms | 1008-1166 us | 320-347 us/s | 10.7-11.6 us | 71-76 ns | 107-114 us/s | 2016-2159 us/s |
+| s2 Animated arms on | 33.41 / 100.4 ms | 305 us | not in | - | - | - | - |
+
+The hook costs about 0.3-0.5 ms of worker time a second spread over 14 threads (11-16 us a frame, about 0.1 us a call):
+about 0.04% of one core, against the copy itself (the game's work) of 1.4-2.8 ms a second. Frame times did not move with
+the hook in or out (33.4-33.5 ms means either way: the light preset caps at 30 fps, so a cost under the cap's slack cannot
+show in the mean); the worst frames under load (53-760 ms) came with Spectacle's captures and the busy loops, with or
+without the hook. The largest single detour calls under load (0.6-4.6 ms) are a worker preempted inside the detour by the
+busy loops (the mean per call stays under 0.12 us). The tick's mean varies 305-1166 us between phases with the load and
+the captures, not with the hook (s3: 527 out, 536 in).
+
+### Only the game can show
+
+- An uncapped frame rate's comparison (the `FPS=` lever of `session.sh`): not run, to keep the flicker counts comparable
+  with round 81's.
+- Switching Animated arms in the menu mid-mission: covered by the tests (`tfp_write_point_sync` / `_live` both ways), not
+  played (each session used one setting from the start).
