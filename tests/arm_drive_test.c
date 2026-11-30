@@ -6,6 +6,7 @@
  *   arm_drive_test FIXTURE */
 #include "fake_native.h"
 #include "arm_drive.h"
+#include "piece_drop.h"
 #include "arm_weight.h"
 #include "offhand_grip.h"
 #include "grip_fingers.h"
@@ -4398,6 +4399,113 @@ static void test_shake_trace(void) {
   CHECK(!tfp_arm_drive_render(WORLD, true) && tfp_arm_drive_shake_take(got, 8) == 0);
 }
 
+/* Round 80b (src/piece_drop.h): the undergarment's arm piece (layer 1, slot 7) has nodes on the rig's chest nodes (the names of
+ * the game's rig nodes 59 and 60): with a drop asked for they are written lower along the eye's down and kept so; written
+ * again only when the game put its own record back (a weapon drawn); the game's records go back when the drop ends and when
+ * the view is left. Another layer's piece on the same nodes, and the piece's node on an arm node, are not touched. */
+static TfpGraftLocal piece_local(uint32_t unit, uint32_t node) {
+  TfpGraftLocal now;
+  CHECK(read_fake(&f, locals_of(unit) + node * 64, &now, 64));
+  return now;
+}
+static int local_cmp(uint32_t unit, uint32_t node, const TfpGraftLocal *want, size_t n) {
+  const TfpGraftLocal now = piece_local(unit, node);
+  return memcmp(&now, want, n);
+}
+static void test_piece_drop(void) {
+  enum { PIECE = 905, OUTER = 906 };
+  fresh();
+  n32(names_of(RIG) + 59 * 4, 0x37ef0820), n32(names_of(RIG) + 60 * 4, 0xb2bcd839);
+  make_unit(PIECE, 3, object_of(RIG), (11u << 16) | 2);
+  n32(links_of(PIECE) + 4, (59u << 16) | 2), n32(links_of(PIECE) + 8, (60u << 16) | 2);
+  make_unit(OUTER, 3, object_of(RIG), (11u << 16) | 2);
+  n32(links_of(OUTER) + 4, (59u << 16) | 2), n32(links_of(OUTER) + 8, (60u << 16) | 2);
+  { uint32_t s[30] = {0};
+    s[6] = SLEEVE, s[7] = OUTER, s[16] = UINT32_MAX, s[17] = PIECE;
+    put(AVATAR + 0x546a70 + 0xdc, s, sizeof s); }
+  const float m = .07f;
+  float delta[3];
+  { const float *z = rig_world[TFP_GRAFT_RIG_EYE].values + 8;
+    const double len = sqrt((double)z[0] * z[0] + (double)z[1] * z[1] + (double)z[2] * z[2]);
+    for (int j = 0; j < 3; j++) delta[j] = (float)(-m * z[j] / len); }
+  TfpGraftLocal want[2];
+  for (int k = 0; k < 2; k++) {
+    want[k] = REST;
+    CHECK(tfp_piece_drop_local(rig_world[59 + k].values, REST.position, delta, want[k].position));
+    double moved[3] = {0, 0, 0}; /* the world move it gives: the eye's down, m long */
+    for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) moved[i] += (double)(want[k].position[j] - REST.position[j]) * rig_world[59 + k].values[4 * j + i];
+    for (int i = 0; i < 3; i++) CHECK(fabs(moved[i] - delta[i]) < 1e-5);
+  }
+  #define PIECE_LOCAL(unit, node) piece_local(unit, node)
+  tfp_arm_drive_set(true, false, 1);
+  tfp_arm_drive_set_piece_drop(m, 0, 0);
+  CHECK(!tfp_arm_drive_render(WORLD, true));
+  for (int k = 0; k < 2; k++) CHECK(!local_cmp(PIECE, 1 + k, &want[k], 48));
+  CHECK(!local_cmp(PIECE, 0, &REST, 64));                                   /* on an arm node: the game's */
+  for (int k = 0; k < 3; k++) CHECK(!local_cmp(OUTER, k, &REST, 64));      /* the armour layer: the game's */
+  bool updated = false;
+  for (unsigned c = 0; c < call_count; c++) updated |= calls[c].update && calls[c].unit == PIECE;
+  CHECK(updated);
+  TfpArmPieceDrop c;
+  tfp_arm_drive_piece_drop_counts(&c);
+  CHECK(c.held == 2 && c.nodes == 2 && c.writes == 1 && c.frames == 1 && !c.refused && !c.restored);
+  /* held: not written again */
+  forget_calls();
+  CHECK(!tfp_arm_drive_render(WORLD, true));
+  for (unsigned k = 0; k < call_count; k++) CHECK(calls[k].unit != PIECE);
+  tfp_arm_drive_piece_drop_counts(&c);
+  CHECK(c.held == 2 && !c.nodes && !c.writes && c.frames == 1);
+  /* the game puts its own record back on one node (a weapon drawn; here another, so the game's record is new) */
+  TfpGraftLocal game = REST;
+  game.position[0] = .01f;
+  put(locals_of(PIECE) + 64, &game, 64);
+  forget_calls();
+  CHECK(!tfp_arm_drive_render(WORLD, true));
+  TfpGraftLocal again = game;
+  CHECK(tfp_piece_drop_local(rig_world[59].values, game.position, delta, again.position));
+  CHECK(!local_cmp(PIECE, 1, &again, 48) && !local_cmp(PIECE, 2, &want[1], 48));
+  tfp_arm_drive_piece_drop_counts(&c);
+  CHECK(c.nodes == 1 && c.writes == 1);
+  CHECK(tfp_arm_drive_held() != NULL || stats().owned); /* something of this mod is in the game */
+  /* the drop ends (aiming, a narrow field of view): the game's records back, its newest one included */
+  tfp_arm_drive_set_piece_drop(0, 0, 0);
+  CHECK(!tfp_arm_drive_render(WORLD, true));
+  CHECK(!local_cmp(PIECE, 1, &game, 64) && !local_cmp(PIECE, 2, &REST, 64));
+  tfp_arm_drive_piece_drop_counts(&c);
+  CHECK(c.restored == 2 && !c.held);
+  /* again, then the native view is left: given back on that draw */
+  tfp_arm_drive_set_piece_drop(m, 0, 0);
+  CHECK(!tfp_arm_drive_render(WORLD, true));
+  CHECK(!local_cmp(PIECE, 2, &want[1], 48));
+  request(4);
+  CHECK(!tfp_arm_drive_render(WORLD, true));
+  CHECK(!local_cmp(PIECE, 1, &game, 64) && !local_cmp(PIECE, 2, &REST, 64));
+  /* a record the game changed meanwhile is the game's: not written over on the way out */
+  request(6);
+  CHECK(!tfp_arm_drive_render(WORLD, true));
+  TfpGraftLocal newer = REST;
+  newer.position[2] = .02f;
+  put(locals_of(PIECE) + 128, &newer, 64);
+  tfp_arm_drive_set(false, false, 1);
+  CHECK(tfp_arm_drive_release());
+  CHECK(!local_cmp(PIECE, 2, &newer, 64) && !local_cmp(PIECE, 1, &game, 64));
+  CHECK(!tfp_arm_drive_held());
+  /* the lever's own choice: rig node 11 by index, the armour layer's piece (bit 1 of the bound units: layer 0 slot 7) */
+  fresh();
+  make_unit(PIECE, 3, object_of(RIG), (11u << 16) | 2);
+  make_unit(OUTER, 3, object_of(RIG), (11u << 16) | 2);
+  { uint32_t s[30] = {0};
+    s[6] = SLEEVE, s[7] = OUTER, s[17] = PIECE;
+    put(AVATAR + 0x546a70 + 0xdc, s, sizeof s); }
+  tfp_arm_drive_set(true, false, 1);
+  tfp_arm_drive_set_piece_drop(m, UINT64_C(1) << 11, 1u << 1);
+  CHECK(!tfp_arm_drive_render(WORLD, true));
+  CHECK(local_cmp(OUTER, 0, &REST, 48) && !local_cmp(PIECE, 0, &REST, 64));
+  tfp_arm_drive_set(false, false, 1);
+  CHECK(tfp_arm_drive_release() && !local_cmp(OUTER, 0, &REST, 64));
+  #undef PIECE_LOCAL
+}
+
 int main(int argc, char **argv) {
   if (argc != 2 && argc != 3) { fprintf(stderr, "usage: arm_drive_test FIXTURE [EVERY-FRAME-FIXTURE]\n"); return 2; }
   load(argv[1]);
@@ -4454,6 +4562,7 @@ int main(int argc, char **argv) {
   test_visible_hand_alone();
   test_visible_hand_probe();
   test_gun_kept_together();
+  test_piece_drop();
   test_private_arms();
   if (argc == 3) test_rest_recorded(argv[2]);
   printf("arm drive: %u checks passed\n", checks);

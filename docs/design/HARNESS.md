@@ -318,7 +318,8 @@ memory and call the game's own functions, as the user's other mods do.
 | `spawn item NAME` | works; picking it up not shown | MG-43 as entity 555, `{"settled": 2, "zone1": {"category": 3, "handle": 150}}` (the ground pick-up open) |
 | `spawn exosuit` | works; cannot be entered | EXO-45 as entity 574, vehicle index 0, health 1800, facing the diver (`exosuit-spawned.jpg`) |
 | `attachments WEAPON`, `vehicles`, `names WORDS` | work | 234 customization items by name; the exosuit with its position and facing |
-| `armor`, `loadout grenade`, `spawn beacon`, `enter` | not built | each refuses with its reason (`levers.NOT_BUILT`) |
+| `armor NAME\|KIT`, `armor restore`, `armor` | works, for the running mission only (round 80b) | SR-18 Roadblock put on and taken off again in every session of round 80b (session 3 first refused with SAVED, then applied) (`~/.cache/tfp-r80b/s*-armor.json`, `s*-restore.json`): applied within the wait, the testament save and the backend profile the same bytes and times before and after every change, and the account's loadout the same at the end ([2026-11-29-armor-shoulders.md](specs/2026-11-29-armor-shoulders.md)) |
+| `loadout grenade`, `spawn beacon`, `enter` | not built | each refuses with its reason (`levers.NOT_BUILT`) |
 
 What each one does:
 
@@ -378,7 +379,17 @@ What each one does:
 - **Packages HellForge does not know** are refused: the P-2 Peacemaker's and the P-19 Redeemer's (`loadout secondary
   peacemaker`: "neither a package HellForge's catalogue names nor one of the mods' own"). A package the game already
   holds for the mission counts as loaded.
-- **armor, grenade, beacon, enter** are not built: no call was proven (`levers.NOT_BUILT` says what is missing).
+- **armor** (round 80b): the game's own SetArmorKit (pinned whole in `levers_sites.json`; it writes the customization
+  record's pending armour kit and queues the replicated field, nothing else) on the local Helldiver's record, found
+  through the player entity of slot 0; the game's customization frame then loads the kit and dresses the body. Solo
+  missions only. It refuses a kit that is not an armour of the game's kit list, a record it cannot prove is slot 0's, a
+  helmet or cape that changed with it, and any change while the account's files (the newest profile's
+  `cloud/testament_new.sav` and its backend `profile.json`) were written in the last 20 s (the game writes the save a few
+  seconds into the mission: session 3 of round 80b caught that save and the lever said SAVED and stopped). Around each
+  change it compares both files' size, time and SHA-256 and raises if any differ. The loadout the account keeps is the
+  armoury's (the save and the backend), which this never reaches; `armor restore` puts the first kit back before the
+  game quits. The kit names: `armor_kits.json` (`armor_kits_gen.py`).
+- **grenade, beacon, enter** are not built: no call was proven (`levers.NOT_BUILT` says what is missing).
 - **A support weapon into an empty support slot** (round 78; the harness mission drops with none) leaves the game in a
   weapon swap that never ends (`Hold: mask=00000002`, nothing in the hands; later swaps and loadouts stay stuck).
   `loadout primary "MG-43 Machine Gun"` (any support weapon's name, into the occupied primary slot) works: the MG-43

@@ -579,6 +579,80 @@ function K.add_stratagem(kind)
     return count + 1, true
 end
 
+-- The armour of the running mission (round 80b). The CustomizationManager (sdk hellforge_globals.h) keeps one record
+-- per player avatar: a map of entities to indexes at +0x930 ({buckets, capacity, empty, multiplier}), each index's
+-- descriptor at +0x948 + 8 i, its pending kits at +0xA7C + 0x40 i and its applied ones at +0x96C + 0x44 i (+4 helmet,
+-- +8 cape, +0xC armour). The kit list: rows at +0, their count at +8 (a row: the kit id at +0, its kind at +0x28: 0
+-- armour, 1 helmet, 2 cape). The game's own SetArmorKit (pinned whole in the sites table: it writes the record's
+-- pending armour and queues the replicated field 0xB7D3A2EC, nothing else) changes the pending kit; the game's
+-- customization frame applies it once the kit's package is in, and the body is dressed from the applied record. The
+-- account is never written: the loadout the account keeps is the armoury's (testament save, backend profile), which
+-- this does not reach; levers.py proves that against the save files around every change.
+local CUST_MAP, CUST_DESC, CUST_PENDING, CUST_APPLIED = 0x930, 0x948, 0xA7C, 0x96C
+-- The records are keyed by the player entity, not the avatar: PlayerManager's map at +0xD0 ({buckets, capacity,
+-- empty, multiplier}) gives each player entity its slot, and the slot's network id (+0x3A8 + 0x20 slot) is the
+-- avatar's (the game's own avatar-of-player, game+0x606630). Slot 0 is this machine's (K.avatar proves it).
+local function customization_record(e)
+    local m = K.global('CUSTOMIZATIONS')
+    local players = K.global('PLAYER')
+    local count = u32(m + 0x8E8) or 0
+    if count < 1 or count > 4 then refuse('the customization records do not look right (' .. count .. ' in use)') end
+    local found
+    for i = 0, 3 do
+        local d = ptr(m + CUST_DESC + i * 8)
+        local player = d and u32(d + 8)
+        if player and K.hashmap(players + 0xD0, player) == 0 and K.hashmap(m + CUST_MAP, player) == i then
+            if found then refuse('two customization records are slot 0\'s') end
+            found = { index = i, player = player }
+        end
+    end
+    if not found then refuse('the Helldiver has no customization record (no player entity of slot 0)') end
+    return m, found.index, found.player
+end
+local function kits(m, at)
+    local raw = read(m + at, 16) or refuse('the customization record is unreadable')
+    return { helmet = word(raw, 4), cape = word(raw, 8), armor = word(raw, 12) }
+end
+function K.kit_row(kit)
+    local m = K.global('CUSTOMIZATIONS')
+    local rows, n = ptr(m), u32(m + 8) or 0
+    if not rows or n < 1 or n > 4096 then refuse('the kit list does not look right (' .. n .. ' rows)') end
+    local raw = read(rows, n * 8) or refuse('the kit list is unreadable')
+    for r = 0, n - 1 do
+        local row = word(raw, r * 8) + word(raw, r * 8 + 4) * 4294967296
+        if u32(row) == kit then return { kind = u32(row + 0x28), row = string.format('0x%X', row), package = ptr(row + 0x20) and string.format('0x%X', ptr(row + 0x20)) or nil } end
+    end
+    return nil, n
+end
+function K.armor_state()
+    K.need_mission()
+    local e = K.avatar()
+    local m, i, player = customization_record(e)
+    local out = { entity = e, player = player, index = i, pending = kits(m + CUST_PENDING + i * 0x40, 0), applied = kits(m + CUST_APPLIED + i * 0x44, 0) }
+    out.first = K.armor_first and K.armor_first.entity == e and K.armor_first.kit or nil
+    return out
+end
+-- Sets the pending armour kit of the local Helldiver (solo, in a mission): the kit must be in the game's kit list as
+-- an armour; the kit worn first is kept (K.armor_first) so `restore` can put it back.
+function K.armor(kit)
+    K.need_mission(); K.need_solo()
+    local e = K.avatar()
+    if type(kit) ~= 'number' or kit < 1 or kit > 0xFFFFFFFE then refuse('a kit is a 32-bit id') end
+    local row, n = K.kit_row(kit)
+    if not row then refuse(string.format('kit %08x is not in the game\'s kit list (%d rows)', kit, n)) end
+    if row.kind ~= 0 then refuse(string.format('kit %08x is not an armour (kind %d)', kit, row.kind)) end
+    local m, i, player = customization_record(e)
+    local before = kits(m + CUST_PENDING + i * 0x40, 0)
+    local applied = kits(m + CUST_APPLIED + i * 0x44, 0)
+    if not K.armor_first or K.armor_first.entity ~= e then K.armor_first = { entity = e, kit = applied.armor } end
+    K.native('SET_ARMOR_KIT', 'void (*)(void *, uint32_t, uint32_t)')(ffi.cast('void *', m), player, kit)
+    local after = kits(m + CUST_PENDING + i * 0x40, 0)
+    if after.armor ~= kit then refuse(string.format('the game did not take kit %08x (pending %08x)', kit, after.armor)) end
+    if after.helmet ~= before.helmet or after.cape ~= before.cape then refuse('the helmet or the cape changed with the armour') end
+    say(string.format('armour of the Helldiver %d (player %d): pending %08x -> %08x (applied %08x, first %08x)', e, player, before.armor, kit, applied.armor, K.armor_first.kit))
+    return { entity = e, player = player, index = i, from = before.armor, to = kit, applied = applied.armor, first = K.armor_first.kit, package = row.package }
+end
+
 -- The vehicles of this machine's world (VehicleManager's entity map): {entity, resource, x, y, z, facing_x, facing_y}.
 function K.vehicles()
     local v = K.global('VEHICLES')

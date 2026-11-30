@@ -1,0 +1,2066 @@
+{
+ "build": "25480438",
+ "kinds": [
+  "armour",
+  "helmet",
+  "cape"
+ ],
+ "kits": {
+  "01c2a674": {
+   "kind": 0,
+   "name": "AD-26 Bleeding Edge",
+   "package": "1dafd22cfccc02b8"
+  },
+  "020a57a8": {
+   "kind": 1,
+   "name": null,
+   "package": "ee8dcc850d7a793b"
+  },
+  "03f9d46b": {
+   "kind": 2,
+   "name": null,
+   "package": "e09f82ae6debeae5"
+  },
+  "0542e6f1": {
+   "kind": 1,
+   "name": null,
+   "package": "f85a77eace8afa7a"
+  },
+  "056848e9": {
+   "kind": 1,
+   "name": "FS-55 Devastator",
+   "package": "13f9269d08e52cf2"
+  },
+  "05720b46": {
+   "kind": 1,
+   "name": "UF-84 Doubt Killer",
+   "package": "292b09dac80ce1de"
+  },
+  "05e56ee5": {
+   "kind": 0,
+   "name": "SR-24 Street Scout",
+   "package": "082f22454170efd6"
+  },
+  "06b9be43": {
+   "kind": 2,
+   "name": null,
+   "package": "507f6c287affd8bc"
+  },
+  "06ce8d18": {
+   "kind": 2,
+   "name": null,
+   "package": "4278337eb066849e"
+  },
+  "06d37083": {
+   "kind": 2,
+   "name": null,
+   "package": "acb713baebf37d9c"
+  },
+  "076d9aad": {
+   "kind": 0,
+   "name": "FS-05 Marksman",
+   "package": "31d06451a09679f1"
+  },
+  "085838c1": {
+   "kind": 1,
+   "name": "DP-53 Savior of the Free",
+   "package": "0121fd0e8370a1dc"
+  },
+  "08cbb74b": {
+   "kind": 2,
+   "name": null,
+   "package": "f7ddd187e625c82d"
+  },
+  "099116e7": {
+   "kind": 2,
+   "name": null,
+   "package": "5250019e4856399f"
+  },
+  "09b08ec4": {
+   "kind": 0,
+   "name": "BP-32 Jackboot",
+   "package": "1bb362e77179996f"
+  },
+  "0a18c237": {
+   "kind": 0,
+   "name": "AD-49 Apollonian",
+   "package": "74bc9cf98d65b1bf"
+  },
+  "0ade6719": {
+   "kind": 0,
+   "name": "DS-191 Scorpion",
+   "package": "b60eaad684926425"
+  },
+  "0b5cd386": {
+   "kind": 0,
+   "name": "CW-36 Winter Warrior",
+   "package": "7b19ad7f21d347b4"
+  },
+  "0b66fc55": {
+   "kind": 1,
+   "name": "TG-8 Sharpshooter",
+   "package": "bf06d78a228c3904"
+  },
+  "0b84e99d": {
+   "kind": 2,
+   "name": null,
+   "package": "48b5c01fd8f2ac64"
+  },
+  "0beb97bc": {
+   "kind": 2,
+   "name": null,
+   "package": "b912f1f4f3214e87"
+  },
+  "0c0af708": {
+   "kind": 1,
+   "name": "FS-05 Marksman",
+   "package": "52b63b45c7a6dbac"
+  },
+  "0e3b10bf": {
+   "kind": 1,
+   "name": "UF-50 Bloodhound",
+   "package": "15dcd137ebe874ed"
+  },
+  "0f41a67e": {
+   "kind": 1,
+   "name": "FS-05 Marksman",
+   "package": "e4a1da534bac818e"
+  },
+  "0fb65a0e": {
+   "kind": 1,
+   "name": null,
+   "package": "7ae5a2f32d6f24f1"
+  },
+  "100a5dcd": {
+   "kind": 0,
+   "name": "AF-91 Field Chemist",
+   "package": "62c6fbc5cd90448d"
+  },
+  "10707d29": {
+   "kind": 1,
+   "name": "B-01 Tactical",
+   "package": "3ee85c0f44ad92cc"
+  },
+  "10fd9607": {
+   "kind": 2,
+   "name": null,
+   "package": "8ca53afa7fb23710"
+  },
+  "110b2608": {
+   "kind": 2,
+   "name": null,
+   "package": "db868fbad274f20d"
+  },
+  "115d8156": {
+   "kind": 2,
+   "name": null,
+   "package": "0a499a5c1d48cb41"
+  },
+  "1264718e": {
+   "kind": 2,
+   "name": null,
+   "package": "08de8206783720c9"
+  },
+  "126f9cb6": {
+   "kind": 1,
+   "name": null,
+   "package": "155c93418f2c6a72"
+  },
+  "12832e96": {
+   "kind": 1,
+   "name": null,
+   "package": "88b7d737b6e62cc0"
+  },
+  "1348e7c7": {
+   "kind": 0,
+   "name": null,
+   "package": "2114ebf84a977c4c"
+  },
+  "135c4274": {
+   "kind": 0,
+   "name": null,
+   "package": "681a512c5a5c0de7"
+  },
+  "1369b95b": {
+   "kind": 0,
+   "name": "B-01 Tactical",
+   "package": "6e4c490cf89b5a3c"
+  },
+  "14209e3a": {
+   "kind": 0,
+   "name": "SC-37 Legionnaire",
+   "package": "dd3c12b413651958"
+  },
+  "144c1d6f": {
+   "kind": 2,
+   "name": null,
+   "package": "7127cddfcadac799"
+  },
+  "14712621": {
+   "kind": 2,
+   "name": null,
+   "package": "98e2e89ddabe4d41"
+  },
+  "1674440a": {
+   "kind": 2,
+   "name": null,
+   "package": "5eecb73e7b1ec91e"
+  },
+  "16e1b9d3": {
+   "kind": 0,
+   "name": "A-9 Helljumper",
+   "package": "1d6dc4216e7ce52d"
+  },
+  "16eeb860": {
+   "kind": 0,
+   "name": "GS-17 Frontier Marshal",
+   "package": "14fe2734dcb8d1ed"
+  },
+  "175295c9": {
+   "kind": 2,
+   "name": null,
+   "package": "b51016078dfdafc1"
+  },
+  "1805a245": {
+   "kind": 1,
+   "name": "BP-77 Grand Juror",
+   "package": "3e345b62ed9e3f46"
+  },
+  "1a0297e0": {
+   "kind": 2,
+   "name": null,
+   "package": "57fd78ec1eb92f4f"
+  },
+  "1af6ba63": {
+   "kind": 2,
+   "name": null,
+   "package": "b3a2dc455eda9736"
+  },
+  "1b03e942": {
+   "kind": 2,
+   "name": null,
+   "package": "b790226862e5907f"
+  },
+  "1b2fde48": {
+   "kind": 1,
+   "name": "PH-9 Predator",
+   "package": "f0daae91a2027fd7"
+  },
+  "1b3bd8a1": {
+   "kind": 2,
+   "name": null,
+   "package": "c1214d1c6238c29a"
+  },
+  "1b8329ab": {
+   "kind": 0,
+   "name": "KDM-73 Dragoon",
+   "package": "d937c4ae5e9f3221"
+  },
+  "1b99d742": {
+   "kind": 2,
+   "name": null,
+   "package": "afac01a32ebc55ba"
+  },
+  "1c089a28": {
+   "kind": 0,
+   "name": "TR-40 Gold Eagle",
+   "package": "4574fd34bddba5c4"
+  },
+  "1c6c05fa": {
+   "kind": 0,
+   "name": "CM-09 Bonesnapper",
+   "package": "2d25ef67b7d87ea3"
+  },
+  "1d0e3431": {
+   "kind": 0,
+   "name": "B-01 Tactical",
+   "package": "e102d5fe68e16e5f"
+  },
+  "1d20d6ee": {
+   "kind": 0,
+   "name": "B-08 Light Gunner",
+   "package": "dfa7c28c3b490a8c"
+  },
+  "1d60fc90": {
+   "kind": 0,
+   "name": "SC-30 Trailblazer Scout",
+   "package": "e54eaa26d836a2bf"
+  },
+  "1e28f118": {
+   "kind": 0,
+   "name": "KDM-763 Pacesetter",
+   "package": "19d6f65fa6f101c6"
+  },
+  "1e9444f9": {
+   "kind": 1,
+   "name": "FS-23 Battle Master",
+   "package": "98da89d0d5132867"
+  },
+  "1f9bfa78": {
+   "kind": 0,
+   "name": "FS-37 Ravager",
+   "package": "267fcb7e9e312e33"
+  },
+  "1fe1655f": {
+   "kind": 2,
+   "name": null,
+   "package": "5ac72fb29f5c0737"
+  },
+  "203f720c": {
+   "kind": 1,
+   "name": "CM-14 Physician",
+   "package": "1bf281b613081b05"
+  },
+  "20a85cc1": {
+   "kind": 0,
+   "name": "FS-38 Eradicator",
+   "package": "813da450b8029cb2"
+  },
+  "212df664": {
+   "kind": 1,
+   "name": "EX-16 Prototype 16",
+   "package": "3a169e8ac4b9c62e"
+  },
+  "2180eb8d": {
+   "kind": 1,
+   "name": "B-01 Tactical",
+   "package": "bbaf861ceb582ef6"
+  },
+  "223a3b4b": {
+   "kind": 0,
+   "name": "I-44 Salamander",
+   "package": "1683ee92e6aec3eb"
+  },
+  "22b66e27": {
+   "kind": 2,
+   "name": null,
+   "package": "28144646f3715e9d"
+  },
+  "22ecc10e": {
+   "kind": 2,
+   "name": null,
+   "package": "99db4af09ae521bf"
+  },
+  "23d0e15c": {
+   "kind": 0,
+   "name": "PH-56 Jaguar",
+   "package": "d8cd425483086455"
+  },
+  "242702a5": {
+   "kind": 0,
+   "name": "CPH-26 COMMANDANT",
+   "package": "81bf25bbdd4624c1"
+  },
+  "24e3d6ba": {
+   "kind": 0,
+   "name": "EX-03 Prototype 3",
+   "package": "5e86a6b2862f92cf"
+  },
+  "24e765ba": {
+   "kind": 1,
+   "name": "AD-11 Livewire",
+   "package": "be54826ac0d5f4db"
+  },
+  "24fdb2c0": {
+   "kind": 1,
+   "name": "GS-66 Lawmaker",
+   "package": "a6065ffb410d5e1c"
+  },
+  "250fd6c1": {
+   "kind": 0,
+   "name": "B-01 Tactical",
+   "package": "bf2208ff6eac2f43"
+  },
+  "2521d401": {
+   "kind": 0,
+   "name": "UF-84 Doubt Killer",
+   "package": "91033cfaaad4ad18"
+  },
+  "261c4a52": {
+   "kind": 1,
+   "name": "B-01 Tactical",
+   "package": "fd109bfeeed36726"
+  },
+  "26bf31fe": {
+   "kind": 0,
+   "name": "CE-74 Breaker",
+   "package": "8ade54353acbe39d"
+  },
+  "26d572a4": {
+   "kind": 0,
+   "name": "FS-23 Battle Master",
+   "package": "9102938b4b2aef9d"
+  },
+  "289884f4": {
+   "kind": 1,
+   "name": "AC-2 Obedient",
+   "package": "080f2f101b1fb6f6"
+  },
+  "2bcc4463": {
+   "kind": 2,
+   "name": null,
+   "package": "c1594d627b42962d"
+  },
+  "2cd5cfb0": {
+   "kind": 2,
+   "name": null,
+   "package": "9b09c29b50048fbc"
+  },
+  "2d1dd830": {
+   "kind": 0,
+   "name": "I-09 Heatseeker",
+   "package": "b6f3029666a39fe8"
+  },
+  "2d61f0f9": {
+   "kind": 1,
+   "name": null,
+   "package": "5fdb046d58a7c28b"
+  },
+  "2e15716b": {
+   "kind": 1,
+   "name": "FS-61 Dreadnought",
+   "package": "c720eb21745daa53"
+  },
+  "2e706db8": {
+   "kind": 0,
+   "name": "O-2 Heavy Operator",
+   "package": "5fec3757445c4e16"
+  },
+  "2f51d8dc": {
+   "kind": 1,
+   "name": "TR-117 Alpha Commander",
+   "package": "7c3496a468bf0028"
+  },
+  "2f748b84": {
+   "kind": 1,
+   "name": "AF-02 Haz-Master",
+   "package": "be1fbdaa4b77e86b"
+  },
+  "30d1157a": {
+   "kind": 2,
+   "name": null,
+   "package": "d0b7a123e50f7d36"
+  },
+  "30e54b57": {
+   "kind": 0,
+   "name": "RE-2310 Honorary Guard",
+   "package": "d923906f8b815987"
+  },
+  "32451e35": {
+   "kind": 2,
+   "name": null,
+   "package": "2c1d2e2106bea32b"
+  },
+  "3313a0ec": {
+   "kind": 1,
+   "name": "TR-62 Knight",
+   "package": "fe98ed69982d30b3"
+  },
+  "33929caa": {
+   "kind": 2,
+   "name": null,
+   "package": "58dbd3805dc9d389"
+  },
+  "3412f5e4": {
+   "kind": 0,
+   "name": "BFM-77 REFORMER",
+   "package": "0c206dbe38b89339"
+  },
+  "35e8934f": {
+   "kind": 1,
+   "name": "TR-7 Ambassador of the Brand",
+   "package": "a0ce7d80e81fc62e"
+  },
+  "36456057": {
+   "kind": 1,
+   "name": "FS-05 Marksman",
+   "package": "8008eb7a0eccbcc1"
+  },
+  "37442029": {
+   "kind": 1,
+   "name": null,
+   "package": "a67993f7af5594d8"
+  },
+  "37c61642": {
+   "kind": 1,
+   "name": "BFM-220 Ironclad",
+   "package": "9fcde56b5a3667f2"
+  },
+  "38068beb": {
+   "kind": 2,
+   "name": null,
+   "package": "08b56bdc6e6a5656"
+  },
+  "38aa207d": {
+   "kind": 0,
+   "name": "CM-14 Physician",
+   "package": "b0db7f4f0a11debd"
+  },
+  "38b05b83": {
+   "kind": 1,
+   "name": "FS-34 Exterminator",
+   "package": "40cecc6f5af56654"
+  },
+  "391bc756": {
+   "kind": 2,
+   "name": null,
+   "package": "de32b3958137b795"
+  },
+  "3a28a2e7": {
+   "kind": 2,
+   "name": null,
+   "package": "cb1f8f8aa3ccb1e0"
+  },
+  "3b5af7c7": {
+   "kind": 1,
+   "name": "BP-20 Correct Officer",
+   "package": "44c466a6cf09718b"
+  },
+  "3bf70de7": {
+   "kind": 2,
+   "name": null,
+   "package": "6b5a0c1b9914834f"
+  },
+  "3c3ebaf0": {
+   "kind": 0,
+   "name": "SA-32 Dynamo",
+   "package": "d1421b2988398f0a"
+  },
+  "3d7e4ac7": {
+   "kind": 2,
+   "name": null,
+   "package": "1ff9ac94b5d8c7cd"
+  },
+  "3f1bec1a": {
+   "kind": 0,
+   "name": "DP-00 Tactical",
+   "package": "3d8cf2088ed56091"
+  },
+  "407ab98a": {
+   "kind": 0,
+   "name": "GS-11 Democracy's Deputy",
+   "package": "2351919ff531f494"
+  },
+  "40a7d694": {
+   "kind": 1,
+   "name": "B-01 Tactical",
+   "package": "e0491eb4fb357d2a"
+  },
+  "40c6635c": {
+   "kind": 0,
+   "name": "BP-20 Correct Officer",
+   "package": "e4e41c5f9c3848f0"
+  },
+  "4100af4b": {
+   "kind": 2,
+   "name": null,
+   "package": "6a1ceba3a8c5bebb"
+  },
+  "41211c7f": {
+   "kind": 1,
+   "name": "B-24 Enforcer",
+   "package": "bb58aea9beba9e0e"
+  },
+  "41dd184d": {
+   "kind": 1,
+   "name": null,
+   "package": "3cf26a29a0012282"
+  },
+  "4260b28c": {
+   "kind": 2,
+   "name": null,
+   "package": "2b289c082ed7cace"
+  },
+  "42f33241": {
+   "kind": 2,
+   "name": null,
+   "package": "3ccdbf5337ae6c81"
+  },
+  "43265392": {
+   "kind": 2,
+   "name": null,
+   "package": "1f30fa35a3db9042"
+  },
+  "4452e375": {
+   "kind": 1,
+   "name": "FS-05 Marksman",
+   "package": "0e220545432c3676"
+  },
+  "4470f6ff": {
+   "kind": 2,
+   "name": null,
+   "package": "7113f81b941cee72"
+  },
+  "44d93620": {
+   "kind": 1,
+   "name": null,
+   "package": "0d7bc50b425c1daa"
+  },
+  "457526d1": {
+   "kind": 2,
+   "name": null,
+   "package": "2b66c54f65b07181"
+  },
+  "45d80a38": {
+   "kind": 1,
+   "name": "B-01 Tactical",
+   "package": "3b143cc283b7f707"
+  },
+  "4657cfb3": {
+   "kind": 2,
+   "name": null,
+   "package": "0fe88d9b08f6fe80"
+  },
+  "47bcec20": {
+   "kind": 1,
+   "name": null,
+   "package": "b977f9d5411386d0"
+  },
+  "48226e8f": {
+   "kind": 1,
+   "name": "B-08 Light Gunner",
+   "package": "7805dbf6f83b09ba"
+  },
+  "4a545f06": {
+   "kind": 0,
+   "name": "DS-42 Federation's Blade",
+   "package": "541fbc971b1aef62"
+  },
+  "4db09ca4": {
+   "kind": 1,
+   "name": "CM-09 Bonesnapper",
+   "package": "5dc26abb2113cda5"
+  },
+  "4dcec343": {
+   "kind": 2,
+   "name": null,
+   "package": "83b33ab726e039d5"
+  },
+  "4dd749c6": {
+   "kind": 0,
+   "name": "RS-100 SANCTIONER",
+   "package": "1e2ba3712fa1b030"
+  },
+  "4e0785ae": {
+   "kind": 1,
+   "name": "CE-64 Grenadier",
+   "package": "92c0b2ea0ab6f69e"
+  },
+  "4e8f9f4f": {
+   "kind": 1,
+   "name": "SA-04 Combat Technician",
+   "package": "7f49d834a7764207"
+  },
+  "4f079d05": {
+   "kind": 2,
+   "name": null,
+   "package": "e60cceadd539b1d2"
+  },
+  "4f6ccd6c": {
+   "kind": 1,
+   "name": "B-01 Tactical",
+   "package": "8978807640a47498"
+  },
+  "4f7fb2bd": {
+   "kind": 0,
+   "name": "B-01 Tactical",
+   "package": "562a45e9bc984eb9"
+  },
+  "5096bce9": {
+   "kind": 0,
+   "name": "SR-64 Cinderblock",
+   "package": "b186eae3f2b61509"
+  },
+  "52045a9b": {
+   "kind": 1,
+   "name": null,
+   "package": "1523cd5b1924c862"
+  },
+  "52791e64": {
+   "kind": 1,
+   "name": "DS-10 Big Game Hunter",
+   "package": "4b92ff9a0256159f"
+  },
+  "529efe65": {
+   "kind": 1,
+   "name": "FS-05 Marksman",
+   "package": "453c6def93940335"
+  },
+  "52f858a8": {
+   "kind": 2,
+   "name": null,
+   "package": "a50f4822153fea59"
+  },
+  "537e8e45": {
+   "kind": 0,
+   "name": "FS-61 Dreadnought",
+   "package": "68ac37dae3b424c1"
+  },
+  "53b64bf8": {
+   "kind": 2,
+   "name": null,
+   "package": "b40859ee5a6aa5b3"
+  },
+  "542c752e": {
+   "kind": 1,
+   "name": "IE-3 Martyr",
+   "package": "fea0e08cff101f8e"
+  },
+  "55d5144b": {
+   "kind": 2,
+   "name": null,
+   "package": "e70365dfeb8a1178"
+  },
+  "55fd699b": {
+   "kind": 0,
+   "name": "AC-2 Obedient",
+   "package": "460f2faee22f5850"
+  },
+  "5642fa1a": {
+   "kind": 1,
+   "name": "FS-11 Executioner",
+   "package": "ff2a9db5dfe875d3"
+  },
+  "5662c173": {
+   "kind": 0,
+   "name": "I-102 Draconaught",
+   "package": "57cebd7e5f985d45"
+  },
+  "57a7f31d": {
+   "kind": 1,
+   "name": "PH-202 Twigsnapper",
+   "package": "0c7ecd8156d49fe9"
+  },
+  "584ab37b": {
+   "kind": 1,
+   "name": "DP-00 Tactical",
+   "package": "eb3914f15e4151ff"
+  },
+  "58716e11": {
+   "kind": 1,
+   "name": "RS-67 Null Cipher",
+   "package": "b0db976d98b02a95"
+  },
+  "58d5cd85": {
+   "kind": 1,
+   "name": "GS-11 Democracy's Deputy",
+   "package": "dbe6c57c7e3b8747"
+  },
+  "58dbdacd": {
+   "kind": 0,
+   "name": "FS-05 Marksman",
+   "package": "ccac0a57aca3ae92"
+  },
+  "5a17d6d6": {
+   "kind": 0,
+   "name": "CE-07 Demolition Specialist",
+   "package": "ffcad1f7ff9888d7"
+  },
+  "5a32915a": {
+   "kind": 2,
+   "name": null,
+   "package": "476ad64c8b719fe3"
+  },
+  "5aaf5d66": {
+   "kind": 1,
+   "name": "SC-30 Trailblazer Scout",
+   "package": "e08b7a38aa847b58"
+  },
+  "5bb4bbb0": {
+   "kind": 0,
+   "name": "SC-34 Infiltrator",
+   "package": "0bb13de574d4acce"
+  },
+  "5c1a87d2": {
+   "kind": 1,
+   "name": null,
+   "package": "89f78c9443bffe9c"
+  },
+  "5c3087d2": {
+   "kind": 1,
+   "name": "DP-40 Hero of the Federation",
+   "package": "9d538582c1cd96b8"
+  },
+  "5cc09255": {
+   "kind": 0,
+   "name": "AF-50 Noxious Ranger",
+   "package": "86a9bdfc23c01517"
+  },
+  "5d0d8002": {
+   "kind": 0,
+   "name": "TG-8 Sharpshooter",
+   "package": "1434ec7cf0edf1bc"
+  },
+  "5eb11243": {
+   "kind": 2,
+   "name": null,
+   "package": "61c29419f57085c2"
+  },
+  "5f075dc5": {
+   "kind": 0,
+   "name": "CPG-48 SAPPER",
+   "package": "e7449208a97fa22e"
+  },
+  "5facabb9": {
+   "kind": 1,
+   "name": "SC-37 Legionnaire",
+   "package": "0a03573534303d12"
+  },
+  "61b31723": {
+   "kind": 0,
+   "name": "B-01 Tactical",
+   "package": "58e4bd4b2278d15c"
+  },
+  "6351a9aa": {
+   "kind": 0,
+   "name": "B-01 Tactical",
+   "package": "6cd3d55c05d4eac1"
+  },
+  "63aa42c5": {
+   "kind": 1,
+   "name": "CW-4 Arctic Ranger",
+   "package": "5f6dbf7fbbccccdd"
+  },
+  "63dcdd68": {
+   "kind": 2,
+   "name": null,
+   "package": "1bbf9f0733a65169"
+  },
+  "6478678e": {
+   "kind": 1,
+   "name": null,
+   "package": "e2a2e33407398d9e"
+  },
+  "64d8ba07": {
+   "kind": 2,
+   "name": null,
+   "package": "fd679c4070acb043"
+  },
+  "651133dd": {
+   "kind": 2,
+   "name": null,
+   "package": "0a3d272f15e23240"
+  },
+  "65c07df2": {
+   "kind": 1,
+   "name": "CE-07 Demolition Specialist",
+   "package": "fdd3d3e677e5a3f4"
+  },
+  "674671a0": {
+   "kind": 0,
+   "name": "CE-64 Grenadier",
+   "package": "f1175472a3f1469a"
+  },
+  "677bee02": {
+   "kind": 1,
+   "name": "RE-1861 Parade Commander",
+   "package": "2fb07d7a9b9252aa"
+  },
+  "6809ad22": {
+   "kind": 1,
+   "name": "RE-2310 Honorary Guard",
+   "package": "b4d15b145b3f7677"
+  },
+  "68aa2d85": {
+   "kind": 1,
+   "name": null,
+   "package": "770f67630b1b3292"
+  },
+  "69b2ec39": {
+   "kind": 1,
+   "name": "B-01 Tactical",
+   "package": "e5fe990d7d56cd2e"
+  },
+  "69bc2d4a": {
+   "kind": 0,
+   "name": "CW-22 Kodiak",
+   "package": "1d9e8acfc3ee3ace"
+  },
+  "6ab440fa": {
+   "kind": 2,
+   "name": null,
+   "package": "a4f50a8335c3c51b"
+  },
+  "6b619174": {
+   "kind": 0,
+   "name": null,
+   "package": "62c6fbc5cd90448d"
+  },
+  "6d30f386": {
+   "kind": 0,
+   "name": "B-01 Tactical",
+   "package": "519cc1ec2eb56e1d"
+  },
+  "6d9b8e21": {
+   "kind": 2,
+   "name": null,
+   "package": "6adcfaf574f098c3"
+  },
+  "6e72f493": {
+   "kind": 2,
+   "name": null,
+   "package": "4ad2c0e1eb4b7913"
+  },
+  "708451e9": {
+   "kind": 0,
+   "name": "B-01 Tactical",
+   "package": "d184206b2e0a0168"
+  },
+  "71644fc9": {
+   "kind": 2,
+   "name": null,
+   "package": "fa5a9d6c8b6df7da"
+  },
+  "71e406e4": {
+   "kind": 1,
+   "name": "KDM-763 Pacesetter",
+   "package": "f1ab0e94450ff1f6"
+  },
+  "724501be": {
+   "kind": 2,
+   "name": null,
+   "package": "3dc98fd33ed81773"
+  },
+  "72492837": {
+   "kind": 2,
+   "name": null,
+   "package": "25839eed0400603b"
+  },
+  "72b472a7": {
+   "kind": 0,
+   "name": "PH-9 Predator",
+   "package": "40faf112f20318ea"
+  },
+  "732693a1": {
+   "kind": 0,
+   "name": null,
+   "package": "fda9b1496320364e"
+  },
+  "7346edc6": {
+   "kind": 0,
+   "name": "TR-62 Knight",
+   "package": "08241ba732c97a9d"
+  },
+  "735a0c0b": {
+   "kind": 1,
+   "name": "SR-64 Cinderblock",
+   "package": "84fd7aab7cf6f62d"
+  },
+  "73893816": {
+   "kind": 1,
+   "name": "I-102 Draconaught",
+   "package": "e9f6ef51d693fdd5"
+  },
+  "7451baa3": {
+   "kind": 1,
+   "name": null,
+   "package": "782350ebeb6de6d8"
+  },
+  "756159e4": {
+   "kind": 0,
+   "name": "SC-30 Trailblazer Scout",
+   "package": "e72aef006e329793"
+  },
+  "7757d8e8": {
+   "kind": 2,
+   "name": null,
+   "package": "8e9a5756930aeedd"
+  },
+  "77947add": {
+   "kind": 0,
+   "name": "FS-11 Executioner",
+   "package": "24abba68248f7adf"
+  },
+  "77ae3af0": {
+   "kind": 2,
+   "name": null,
+   "package": "bffaa839dd99602c"
+  },
+  "782087b2": {
+   "kind": 1,
+   "name": null,
+   "package": "0845a15bbb31dcc6"
+  },
+  "7870337b": {
+   "kind": 2,
+   "name": null,
+   "package": "286b4afce516e5dd"
+  },
+  "790c1b61": {
+   "kind": 1,
+   "name": "SA-8 Ram",
+   "package": "a72abfe9616771df"
+  },
+  "7934ed8b": {
+   "kind": 1,
+   "name": "FS-37 Ravager",
+   "package": "67baff6f1c9a2775"
+  },
+  "79a037c0": {
+   "kind": 2,
+   "name": null,
+   "package": "6f587e524618248d"
+  },
+  "7a07031f": {
+   "kind": 0,
+   "name": "CM-10 Clinician",
+   "package": "784acdd4158a9a42"
+  },
+  "7b6406da": {
+   "kind": 1,
+   "name": "FS-05 Marksman",
+   "package": "c0dc0a7c8fc55214"
+  },
+  "7c59469b": {
+   "kind": 1,
+   "name": "CW-9 White Wolf",
+   "package": "70335c90463d4368"
+  },
+  "7d1003d0": {
+   "kind": 2,
+   "name": null,
+   "package": "408e77319773715c"
+  },
+  "7d96d0c6": {
+   "kind": 0,
+   "name": "CM-09 Bonesnapper",
+   "package": "cbfe5ddf73d50785"
+  },
+  "7edf6505": {
+   "kind": 0,
+   "name": "CE-27 Ground Breaker",
+   "package": "a88115eeba44ec4e"
+  },
+  "7eee690b": {
+   "kind": 2,
+   "name": null,
+   "package": "cbc0d073efb47b2e"
+  },
+  "7fa29b61": {
+   "kind": 1,
+   "name": "SC-30 Trailblazer Scout",
+   "package": "ac3d44f70c5fa23b"
+  },
+  "7fa97f66": {
+   "kind": 1,
+   "name": "BP-32 Jackboot",
+   "package": "2a7c626239a5d6b4"
+  },
+  "803276ce": {
+   "kind": 0,
+   "name": "B-24 Enforcer",
+   "package": "33cecc4e485ea3c4"
+  },
+  "8166c1cc": {
+   "kind": 1,
+   "name": "SC-15 Drone Master",
+   "package": "19888141475bf282"
+  },
+  "843df174": {
+   "kind": 1,
+   "name": "B-01 Tactical",
+   "package": "9a37b0e0df207c60"
+  },
+  "8507bb35": {
+   "kind": 1,
+   "name": null,
+   "package": "cceca27fd7bc742e"
+  },
+  "86ca918c": {
+   "kind": 2,
+   "name": null,
+   "package": "a129aa656628c85a"
+  },
+  "89b1b9e3": {
+   "kind": 1,
+   "name": "CE-101 Guerilla Gorilla",
+   "package": "c0b7d29585edde5a"
+  },
+  "8a1d4c1c": {
+   "kind": 2,
+   "name": null,
+   "package": "c4094551db0870ee"
+  },
+  "8a5ec750": {
+   "kind": 2,
+   "name": null,
+   "package": "fbb7a18a2e7a4355"
+  },
+  "8a957897": {
+   "kind": 0,
+   "name": "TR-7 Ambassador of the Brand",
+   "package": "7dc940635e3dd573"
+  },
+  "8abccc54": {
+   "kind": 1,
+   "name": "EX-03 Prototype 3",
+   "package": "18e40c54da8c54bf"
+  },
+  "8af14536": {
+   "kind": 1,
+   "name": "IE-12 Righteous",
+   "package": "a2f4121316ccdffc"
+  },
+  "8b9ed77d": {
+   "kind": 0,
+   "name": "B-24 Enforcer",
+   "package": "788df19150915809"
+  },
+  "8bd85dd2": {
+   "kind": 0,
+   "name": "FS-34 Exterminator",
+   "package": "558b259b94d2d1c2"
+  },
+  "8c6ae37c": {
+   "kind": 0,
+   "name": "BFM-16 TANKER",
+   "package": "5717aeb23774a749"
+  },
+  "8c6b78e3": {
+   "kind": 1,
+   "name": null,
+   "package": "75a21fc49f80fb9c"
+  },
+  "8c83c789": {
+   "kind": 0,
+   "name": "I-92 Fire Fighter",
+   "package": "8710c8ba1e22b42c"
+  },
+  "8cd3973b": {
+   "kind": 1,
+   "name": "SA-12 Servo-Assisted",
+   "package": "3196ede0c925ba83"
+  },
+  "8ce73dae": {
+   "kind": 1,
+   "name": "B-01 Tactical",
+   "package": "202af54b4fe5dd85"
+  },
+  "8d06ea5a": {
+   "kind": 1,
+   "name": "O-3 Free Spirit",
+   "package": "a2999407862595df"
+  },
+  "91d773c8": {
+   "kind": 1,
+   "name": null,
+   "package": "e9f7da425997f38b"
+  },
+  "92762946": {
+   "kind": 2,
+   "name": null,
+   "package": "d20526b16b630778"
+  },
+  "930dc02f": {
+   "kind": 1,
+   "name": "IE-57 Hell-Bent",
+   "package": "37882724fe5a136e"
+  },
+  "93ad3833": {
+   "kind": 1,
+   "name": "SR-24 Street Scout",
+   "package": "b68f33f2cdd058da"
+  },
+  "940716d6": {
+   "kind": 0,
+   "name": "TR-9 Cavalier of Democracy",
+   "package": "c04df62c527e2761"
+  },
+  "9488c3db": {
+   "kind": 2,
+   "name": null,
+   "package": "4420916dc066f8e2"
+  },
+  "95903adf": {
+   "kind": 0,
+   "name": "CM-17 Butcher",
+   "package": "d7e0e8a6c8ab0e2c"
+  },
+  "95ac1cfd": {
+   "kind": 1,
+   "name": "B-16 Battle-Scarred Veteran",
+   "package": "687636554fbf6a46"
+  },
+  "97cf0a8a": {
+   "kind": 0,
+   "name": "CE-81 Juggernaut",
+   "package": "88ccc33c4cca4d20"
+  },
+  "97d7668f": {
+   "kind": 1,
+   "name": "CE-67 Titan",
+   "package": "ed5d869cda68286e"
+  },
+  "98e86082": {
+   "kind": 0,
+   "name": "RS-6 Fiend Destroyer",
+   "package": "da1948db72db5343"
+  },
+  "9a42a639": {
+   "kind": 2,
+   "name": null,
+   "package": "96018f36679804a6"
+  },
+  "9a864667": {
+   "kind": 2,
+   "name": null,
+   "package": "8d2964df259aca23"
+  },
+  "9ad6358e": {
+   "kind": 1,
+   "name": "AF-52 Lockdown",
+   "package": "884fde6481f699e3"
+  },
+  "9b5bc520": {
+   "kind": 1,
+   "name": null,
+   "package": "4214b099ad2458bd"
+  },
+  "9bc153c0": {
+   "kind": 0,
+   "name": null,
+   "package": "c72998936b1d88a2"
+  },
+  "9c0bbe91": {
+   "kind": 0,
+   "name": "CPR-80 Bulwark",
+   "package": "07a2056e7a5f313f"
+  },
+  "9cc5cc35": {
+   "kind": 2,
+   "name": null,
+   "package": "7caea0a631afeb5f"
+  },
+  "9ce65da7": {
+   "kind": 2,
+   "name": null,
+   "package": "c6c807ca146f6c9a"
+  },
+  "9dbd09d7": {
+   "kind": 2,
+   "name": null,
+   "package": "3a48feed7d3ea992"
+  },
+  "9e29ea2f": {
+   "kind": 2,
+   "name": null,
+   "package": "ff46cca8b18f1236"
+  },
+  "9e987d5e": {
+   "kind": 1,
+   "name": "SA-7 Headfirst",
+   "package": "719e9e75f790d580"
+  },
+  "9f212504": {
+   "kind": 0,
+   "name": null,
+   "package": "5b38ab7e20b4a1f1"
+  },
+  "9f3f8a17": {
+   "kind": 1,
+   "name": "A-9 Helljumper",
+   "package": "a856edff49cfdd95"
+  },
+  "9f73133e": {
+   "kind": 0,
+   "name": "TR-117 Alpha Commander",
+   "package": "5e9a360985f0a6e0"
+  },
+  "9fa96490": {
+   "kind": 0,
+   "name": "IE-12 Righteous",
+   "package": "d0de7721e4a47990"
+  },
+  "9fb9d7b0": {
+   "kind": 2,
+   "name": null,
+   "package": "141c4246482cd9de"
+  },
+  "a2f4f328": {
+   "kind": 1,
+   "name": null,
+   "package": "adabc9debb6e2bfc"
+  },
+  "a3a7e93d": {
+   "kind": 1,
+   "name": "SA-25 Steel Trooper",
+   "package": "fd1028aaaa651c2f"
+  },
+  "a45385cd": {
+   "kind": 0,
+   "name": "TG-122 Demo-Trooper",
+   "package": "bbbb8499544b83ef"
+  },
+  "a5574ac2": {
+   "kind": 1,
+   "name": "CPR-80 Bulwark",
+   "package": "51a7562176a8ac19"
+  },
+  "a574d33d": {
+   "kind": 0,
+   "name": null,
+   "package": "0fecb336be1d287b"
+  },
+  "a57e78ba": {
+   "kind": 1,
+   "name": null,
+   "package": "c926637abbe0eaf1"
+  },
+  "a5a700cb": {
+   "kind": 2,
+   "name": null,
+   "package": "4b3085719366f5f2"
+  },
+  "a67010e7": {
+   "kind": 1,
+   "name": "CM-17 Butcher",
+   "package": "22bb11d902251d11"
+  },
+  "a7945016": {
+   "kind": 2,
+   "name": null,
+   "package": "c90bfd2f73908de7"
+  },
+  "a8bf0ccb": {
+   "kind": 1,
+   "name": "RE-824 Bearer of the Standard",
+   "package": "94b8a07a98780017"
+  },
+  "a9a71fe7": {
+   "kind": 0,
+   "name": "DP-8 Mountain-Scaled",
+   "package": "d2fde496226be96f"
+  },
+  "aa32b384": {
+   "kind": 0,
+   "name": "EX-16 Prototype 16",
+   "package": "f1973d347198bd6f"
+  },
+  "ab29952a": {
+   "kind": 2,
+   "name": null,
+   "package": "d0b4a33f3ffabc9a"
+  },
+  "ac0adecd": {
+   "kind": 0,
+   "name": "B-24 Enforcer",
+   "package": "1866f762c49358ea"
+  },
+  "ac4235b3": {
+   "kind": 0,
+   "name": "AC-1 Dutiful",
+   "package": "25fa0f1d426ad6bd"
+  },
+  "ac5d49f9": {
+   "kind": 1,
+   "name": "CE-27 Ground Breaker",
+   "package": "38a82f5be66c5b36"
+  },
+  "acef36f7": {
+   "kind": 2,
+   "name": null,
+   "package": "2bc53c2f42ffbbb5"
+  },
+  "ae5978b1": {
+   "kind": 0,
+   "name": "KDM-500 OUTRIDER",
+   "package": "476488a5861d15e0"
+  },
+  "ae8f7b4c": {
+   "kind": 1,
+   "name": "AC-1 Dutiful",
+   "package": "424fed21023b620d"
+  },
+  "aed67d10": {
+   "kind": 0,
+   "name": "RS-89 SHADOW PARAGON",
+   "package": "85d392768bf6a259"
+  },
+  "affb955b": {
+   "kind": 1,
+   "name": "CE-35 Trench Engineer",
+   "package": "b72f72e3863c1611"
+  },
+  "b028b970": {
+   "kind": 0,
+   "name": "IE-3 Martyr",
+   "package": "4dad43d7cc148a49"
+  },
+  "b08e0939": {
+   "kind": 0,
+   "name": "B-16 Battle-Scarred Veteran",
+   "package": "08e906980c632592"
+  },
+  "b18b6c66": {
+   "kind": 1,
+   "name": "CM-10 Clinician",
+   "package": "fcb56daa66137cb6"
+  },
+  "b19d6c0a": {
+   "kind": 1,
+   "name": "DP-8 Mountain-Scaled",
+   "package": "59d238094a164c88"
+  },
+  "b1d021ff": {
+   "kind": 1,
+   "name": "I-09 Heatseeker",
+   "package": "98d52b64727d362b"
+  },
+  "b3550d20": {
+   "kind": 0,
+   "name": "UF-50 Bloodhound",
+   "package": "871290e9d5703851"
+  },
+  "b3deb5d9": {
+   "kind": 0,
+   "name": "CW-9 White Wolf",
+   "package": "78c4f1839dea282d"
+  },
+  "b4027b70": {
+   "kind": 1,
+   "name": "B-01 Tactical",
+   "package": "f4880623d32bafa9"
+  },
+  "b407147e": {
+   "kind": 1,
+   "name": "A-35 Recon",
+   "package": "1a2fc86abd27bf5b"
+  },
+  "b46ba4f4": {
+   "kind": 2,
+   "name": null,
+   "package": "ab5053cd9f74be7d"
+  },
+  "b482b460": {
+   "kind": 0,
+   "name": "GS-66 Lawmaker",
+   "package": "00cf0ef7df912a6e"
+  },
+  "b513fd54": {
+   "kind": 0,
+   "name": "DP-40 Hero of the Federation",
+   "package": "1beb230363aaf427"
+  },
+  "b545a9bf": {
+   "kind": 2,
+   "name": null,
+   "package": "825303ad56357f0b"
+  },
+  "b638f3c4": {
+   "kind": 1,
+   "name": "B-01 Tactical",
+   "package": "cd08c722235e75cc"
+  },
+  "b64637ab": {
+   "kind": 2,
+   "name": null,
+   "package": "25777f36524b9ab8"
+  },
+  "b661572a": {
+   "kind": 0,
+   "name": "UF-16 Inspector",
+   "package": "19b5a68e61d7a9d7"
+  },
+  "b69df10d": {
+   "kind": 0,
+   "name": "SA-8 Ram",
+   "package": "14060e113e41f4ab"
+  },
+  "b6a2f46a": {
+   "kind": 1,
+   "name": null,
+   "package": "304313b88483ef47"
+  },
+  "b75bd5b9": {
+   "kind": 2,
+   "name": null,
+   "package": "a751b4cd139b0eb3"
+  },
+  "b92e1781": {
+   "kind": 0,
+   "name": "CW-4 Arctic Ranger",
+   "package": "d451ab9c17f64b19"
+  },
+  "ba9e281b": {
+   "kind": 2,
+   "name": null,
+   "package": "91b82c8f3aa19bf7"
+  },
+  "bc5cf836": {
+   "kind": 0,
+   "name": "O-44 BONDED PILOT",
+   "package": "50038ca035821a74"
+  },
+  "bca406f6": {
+   "kind": 2,
+   "name": null,
+   "package": "d5edf126c87d4652"
+  },
+  "bd177f77": {
+   "kind": 1,
+   "name": "RS-6 Fiend Destroyer",
+   "package": "42d4df4c690e6491"
+  },
+  "bd1e5e84": {
+   "kind": 1,
+   "name": "CM-21 Trench Paramedic",
+   "package": "fadecbde1e20ad47"
+  },
+  "bd961a7c": {
+   "kind": 2,
+   "name": null,
+   "package": "0c18afd4a45f68fe"
+  },
+  "bed85953": {
+   "kind": 2,
+   "name": null,
+   "package": "3d67179b98272cc7"
+  },
+  "c1105fbc": {
+   "kind": 2,
+   "name": null,
+   "package": "d7f47935d8aaafd6"
+  },
+  "c1611ac9": {
+   "kind": 1,
+   "name": "TG-122 Demo-Trooper",
+   "package": "8517a93d6e19a56e"
+  },
+  "c24b74f5": {
+   "kind": 2,
+   "name": null,
+   "package": "a580d70e1ef5860b"
+  },
+  "c25abb74": {
+   "kind": 1,
+   "name": "CM-09 Bonesnapper",
+   "package": "5828025300024f4f"
+  },
+  "c2a2375f": {
+   "kind": 0,
+   "name": null,
+   "package": "d5f85cb5efb44cd2"
+  },
+  "c60c706d": {
+   "kind": 0,
+   "name": "DS-10 Big Game Hunter",
+   "package": "aaebfbedc571fd7a"
+  },
+  "c71dbba4": {
+   "kind": 0,
+   "name": "RE-1861 Parade Commander",
+   "package": "39fe1f0308f4514a"
+  },
+  "c7a5782f": {
+   "kind": 0,
+   "name": "SA-7 Headfirst",
+   "package": "d895f447d332c331"
+  },
+  "c83b625e": {
+   "kind": 2,
+   "name": null,
+   "package": "ef7f60f60ac910a0"
+  },
+  "c9d2ad39": {
+   "kind": 0,
+   "name": "SA-04 Combat Technician",
+   "package": "5def9553433fceda"
+  },
+  "ca092176": {
+   "kind": 0,
+   "name": "RS-67 Null Cipher",
+   "package": "18e9f450ff227f68"
+  },
+  "cb7e9736": {
+   "kind": 0,
+   "name": "B-22 Model Citizen",
+   "package": "1120577ed1e095f8"
+  },
+  "cd3d20dc": {
+   "kind": 1,
+   "name": "CW-36 Winter Warrior",
+   "package": "9cfd4019e0902fa8"
+  },
+  "d05754cd": {
+   "kind": 1,
+   "name": null,
+   "package": "804e40c3115e9650"
+  },
+  "d0ce5bc7": {
+   "kind": 1,
+   "name": "I-44 Salamander",
+   "package": "71aa8c9bf9a0aef0"
+  },
+  "d11da85b": {
+   "kind": 1,
+   "name": "B-27 Fortified Commando",
+   "package": "49076aae3fe24987"
+  },
+  "d1a64ac3": {
+   "kind": 1,
+   "name": "EX-00 Prototype X",
+   "package": "bf02ab023a9248f3"
+  },
+  "d1c109de": {
+   "kind": 2,
+   "name": null,
+   "package": "0e881874a5c4b6f5"
+  },
+  "d270fccc": {
+   "kind": 1,
+   "name": "UF-16 Inspector",
+   "package": "fb025c06b0408e5f"
+  },
+  "d2a83ca7": {
+   "kind": 1,
+   "name": null,
+   "package": "1cd676e91f90d21d"
+  },
+  "d2c578e1": {
+   "kind": 0,
+   "name": "B-27 Fortified Commando",
+   "package": "824aa91040dadba8"
+  },
+  "d3461392": {
+   "kind": 0,
+   "name": "FS-55 Devastator",
+   "package": "1308bf1fbd277eb2"
+  },
+  "d3e885ce": {
+   "kind": 2,
+   "name": null,
+   "package": "4a45ba0bf67fa055"
+  },
+  "d45f0974": {
+   "kind": 2,
+   "name": null,
+   "package": "5271f63cc59292dd"
+  },
+  "d52bb413": {
+   "kind": 0,
+   "name": "CM-21 Trench Paramedic",
+   "package": "41203170aae394c0"
+  },
+  "d59566d5": {
+   "kind": 0,
+   "name": "B-01 Tactical",
+   "package": "b4603645991ffd36"
+  },
+  "d63ffdd3": {
+   "kind": 0,
+   "name": "SR-18 Roadblock",
+   "package": "1a204afc2362648b"
+  },
+  "d6768531": {
+   "kind": 2,
+   "name": null,
+   "package": "71da7b69dd726112"
+  },
+  "d79370cb": {
+   "kind": 2,
+   "name": null,
+   "package": "9f3df936e668e0de"
+  },
+  "d7b2fd5d": {
+   "kind": 0,
+   "name": "EX-00 Prototype X",
+   "package": "2b6d645c35bce4ea"
+  },
+  "d879973a": {
+   "kind": 0,
+   "name": "A-35 Recon",
+   "package": "f32d3723bfe55d2f"
+  },
+  "d915a671": {
+   "kind": 1,
+   "name": "FS-05 Marksman",
+   "package": "e9809fc724be99c6"
+  },
+  "da64ee0d": {
+   "kind": 1,
+   "name": "FS-38 Eradicator",
+   "package": "0290d8011fce62ef"
+  },
+  "da8bbeaa": {
+   "kind": 1,
+   "name": "SC-34 Infiltrator",
+   "package": "984f49b3c0542aa3"
+  },
+  "da9ebb65": {
+   "kind": 2,
+   "name": null,
+   "package": "0ce24f92185e307b"
+  },
+  "dae4a744": {
+   "kind": 0,
+   "name": "SA-25 Steel Trooper",
+   "package": "aade1a73a16b5fb5"
+  },
+  "db7db6aa": {
+   "kind": 1,
+   "name": null,
+   "package": "aee084ead49d7542"
+  },
+  "dbc21a99": {
+   "kind": 0,
+   "name": "RS-40 Beast of Prey",
+   "package": "27d61c15acfeaa0e"
+  },
+  "dbf9ca34": {
+   "kind": 2,
+   "name": null,
+   "package": "69fe01efbf8eab01"
+  },
+  "dc7304b9": {
+   "kind": 1,
+   "name": "SR-18 Roadblock",
+   "package": "c7b0eaff041030c2"
+  },
+  "dcce533f": {
+   "kind": 1,
+   "name": "AD-26 Bleeding Edge",
+   "package": "7cfc63f636fa5132"
+  },
+  "de575ea9": {
+   "kind": 1,
+   "name": "AF-50 Noxious Ranger",
+   "package": "a0a51b7b380c6d1a"
+  },
+  "de631a28": {
+   "kind": 0,
+   "name": "PH-202 Twigsnapper",
+   "package": "aac562a77d283684"
+  },
+  "dee800a8": {
+   "kind": 0,
+   "name": "CE-101 Guerilla Gorilla",
+   "package": "726edbdd8808874b"
+  },
+  "df5f7ccb": {
+   "kind": 1,
+   "name": "AF-91 Field Chemist",
+   "package": "21a24072a79aeba8"
+  },
+  "df8e4ada": {
+   "kind": 1,
+   "name": "B-01 Tactical",
+   "package": "8313c9a556b8ee85"
+  },
+  "e1ca6837": {
+   "kind": 1,
+   "name": "O-2 Heavy Operator",
+   "package": "5e40404d846b2b00"
+  },
+  "e1d53693": {
+   "kind": 0,
+   "name": "IE-57 Hell-Bent",
+   "package": "0a15a5b5d8695e47"
+  },
+  "e207c84a": {
+   "kind": 1,
+   "name": "B-01 Tactical",
+   "package": "3cd03a1159968eb5"
+  },
+  "e3aaa79d": {
+   "kind": 0,
+   "name": "DP-11 Champion of the People",
+   "package": "bb8d9bee0012e672"
+  },
+  "e3cfd2fb": {
+   "kind": 2,
+   "name": null,
+   "package": "43e3bc7654999794"
+  },
+  "e406ced0": {
+   "kind": 1,
+   "name": null,
+   "package": "bb23cba9b7524c91"
+  },
+  "e417ae7b": {
+   "kind": 1,
+   "name": "FS-05 Marksman",
+   "package": "8676515e7b30ed3d"
+  },
+  "e4c12748": {
+   "kind": 2,
+   "name": null,
+   "package": "b0ae954c0b978553"
+  },
+  "e4e2b61b": {
+   "kind": 1,
+   "name": "RS-20 Constrictor",
+   "package": "2c5f7890ce9b75b6"
+  },
+  "e67e5867": {
+   "kind": 2,
+   "name": null,
+   "package": "1720abf7d928e062"
+  },
+  "e7619545": {
+   "kind": 2,
+   "name": null,
+   "package": "8f8a8bfb29880fa1"
+  },
+  "e7dfe0a7": {
+   "kind": 2,
+   "name": null,
+   "package": "8e6ca1460e9f4d65"
+  },
+  "e8072038": {
+   "kind": 2,
+   "name": null,
+   "package": "e6d7558d4924f9bc"
+  },
+  "e9add047": {
+   "kind": 0,
+   "name": "AF-02 Haz-Master",
+   "package": "c67938d0bbe8dcce"
+  },
+  "ebb26e73": {
+   "kind": 2,
+   "name": null,
+   "package": "69bb18da9fcee907"
+  },
+  "ec4638af": {
+   "kind": 0,
+   "name": "RS-20 Constrictor",
+   "package": "6d07f1a7176ae5d0"
+  },
+  "ec49526f": {
+   "kind": 1,
+   "name": "B-22 Model Citizen",
+   "package": "d1a39b5edac646aa"
+  },
+  "ec5c680e": {
+   "kind": 2,
+   "name": null,
+   "package": "cb1371e1db59285f"
+  },
+  "ecabadbf": {
+   "kind": 0,
+   "name": "FS-05 Marksman",
+   "package": "8670598c1f4462dc"
+  },
+  "ed2350ca": {
+   "kind": 1,
+   "name": "RS-40 Beast of Prey",
+   "package": "afecffb25e09988d"
+  },
+  "ede9d6b7": {
+   "kind": 1,
+   "name": null,
+   "package": "16bf8d02fa2801b8"
+  },
+  "ee2e3efa": {
+   "kind": 1,
+   "name": "DS-42 Federation's Blade",
+   "package": "9852e5e0b70a7441"
+  },
+  "ee2e8ce0": {
+   "kind": 1,
+   "name": "CE-74 Breaker",
+   "package": "80f8e300f67850e9"
+  },
+  "ee7019ed": {
+   "kind": 1,
+   "name": "B-01 Tactical",
+   "package": "27d27e14b4e66f50"
+  },
+  "ee755525": {
+   "kind": 2,
+   "name": null,
+   "package": "8accb02655b5fcef"
+  },
+  "eeb4c2de": {
+   "kind": 1,
+   "name": "TR-9 Cavalier of Democracy",
+   "package": "7cec1f264535f3c8"
+  },
+  "ef4fa522": {
+   "kind": 2,
+   "name": null,
+   "package": "7de5c34a83e4e9a9"
+  },
+  "ef6d2ad3": {
+   "kind": 1,
+   "name": "DP-11 Champion of the People",
+   "package": "a45cfd81d5ea873b"
+  },
+  "f024288e": {
+   "kind": 2,
+   "name": null,
+   "package": "7d2167bff3ebc3d5"
+  },
+  "f06ad8d7": {
+   "kind": 1,
+   "name": "PH-56 Jaguar",
+   "package": "5c82005edd85558c"
+  },
+  "f2b7d3f5": {
+   "kind": 0,
+   "name": "SA-12 Servo-Assisted",
+   "package": "1de000bcfe445daf"
+  },
+  "f2dcc254": {
+   "kind": 1,
+   "name": "DS-191 Scorpion",
+   "package": "dbfd326577ba126f"
+  },
+  "f34064ac": {
+   "kind": 0,
+   "name": "CE-67 Titan",
+   "package": "8079db396fbfd31c"
+  },
+  "f35eca5b": {
+   "kind": 2,
+   "name": null,
+   "package": "61f85b8c1bf97b03"
+  },
+  "f3bcf18e": {
+   "kind": 1,
+   "name": "SA-32 Dynamo",
+   "package": "e4e4639f4365ca4e"
+  },
+  "f4598295": {
+   "kind": 0,
+   "name": "BP-77 Grand Juror",
+   "package": "5fb542484cb2c2a5"
+  },
+  "f509b363": {
+   "kind": 2,
+   "name": null,
+   "package": "5f65e89249fb978a"
+  },
+  "f511b688": {
+   "kind": 2,
+   "name": null,
+   "package": "ac84e68a6b9d1389"
+  },
+  "f523f265": {
+   "kind": 2,
+   "name": null,
+   "package": "db5a3b672b9d3dd1"
+  },
+  "f57d61ce": {
+   "kind": 0,
+   "name": "SC-15 Drone Master",
+   "package": "63a534dd4757fe92"
+  },
+  "f5cb7633": {
+   "kind": 1,
+   "name": "KDM-73 Dragoon",
+   "package": "88be7bc44053c400"
+  },
+  "f5dd3c6f": {
+   "kind": 2,
+   "name": null,
+   "package": "47c136bfceca8c87"
+  },
+  "f625724c": {
+   "kind": 2,
+   "name": null,
+   "package": "a597d2b8cee749e4"
+  },
+  "f6303500": {
+   "kind": 0,
+   "name": "AF-52 Lockdown",
+   "package": "b2d7f35cb2ab24ce"
+  },
+  "f646f083": {
+   "kind": 1,
+   "name": "GS-17 Frontier Marshal",
+   "package": "213bbf4edad25223"
+  },
+  "f6ae9439": {
+   "kind": 1,
+   "name": null,
+   "package": "3fc1a4041b22131e"
+  },
+  "f7e6f127": {
+   "kind": 0,
+   "name": "O-3 Free Spirit",
+   "package": "f9ced2d898787705"
+  },
+  "f89e3f1e": {
+   "kind": 2,
+   "name": null,
+   "package": "f1480d96f784fef2"
+  },
+  "f8b8cf9b": {
+   "kind": 0,
+   "name": "BFM-220 Ironclad",
+   "package": "5ad0c7bf483d382a"
+  },
+  "f8c6437f": {
+   "kind": 1,
+   "name": "AD-49 Apollonian",
+   "package": "c5e272869f1386b6"
+  },
+  "f8ea01ad": {
+   "kind": 2,
+   "name": null,
+   "package": "11a35cf5481b8b04"
+  },
+  "f8fadb6c": {
+   "kind": 0,
+   "name": "AD-11 Livewire",
+   "package": "89395c2f8ce3d8a0"
+  },
+  "f9d912a7": {
+   "kind": 1,
+   "name": "TR-40 Gold Eagle",
+   "package": "c19663a7f34f88fc"
+  },
+  "fb4b1254": {
+   "kind": 0,
+   "name": "CE-35 Trench Engineer",
+   "package": "4ceb3d4e31097c68"
+  },
+  "fc920ae4": {
+   "kind": 2,
+   "name": null,
+   "package": "c4eab7529ea10122"
+  },
+  "fcde237a": {
+   "kind": 1,
+   "name": "CE-81 Juggernaut",
+   "package": "8230afe78d703e38"
+  },
+  "fd428984": {
+   "kind": 1,
+   "name": "I-92 Fire Fighter",
+   "package": "9e9d2e828d1146d0"
+  },
+  "fd456de0": {
+   "kind": 0,
+   "name": "DP-53 Savior of the Free",
+   "package": "5e0dba19a567fb99"
+  },
+  "fdb93622": {
+   "kind": 1,
+   "name": null,
+   "package": "d4fb7d61ad409841"
+  },
+  "fdbf4741": {
+   "kind": 1,
+   "name": "B-01 Tactical",
+   "package": "32a6a7761c70c19b"
+  },
+  "fde8f657": {
+   "kind": 0,
+   "name": "RE-824 Bearer of the Standard",
+   "package": "f50c7fd427839c47"
+  },
+  "fe3437e9": {
+   "kind": 1,
+   "name": null,
+   "package": "1a9e30964b6b9812"
+  },
+  "ff46327a": {
+   "kind": 2,
+   "name": null,
+   "package": "026f37e8ba4c848e"
+  }
+ },
+ "source": "HD2 Transmog Foundation CatalogData (HellForge 0.5 staging)"
+}
