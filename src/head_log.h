@@ -23,6 +23,12 @@
  * unavailable, 09.783 active again: about 200 ms in which the helmet, torso and shoulders could be drawn round the
  * eye); not proven to show.
  *
+ * Round 76: ticks the module went on only because the camera holds this body's eye in its head camera (a swap's or a
+ * throw's hold or release; TfpHeadWatch.held): retail's gates would have stopped it there and given every row back,
+ * the helmet, collar and shoulders drawn round the eye for the rest of the stretch (DigsBeard's clip of 0.7.0). The
+ * first tick of each such stretch is a line, and every line after the first ends "kept through the held eye on N ticks
+ * (M stretches)".
+ *
  * The binder fills a TfpHeadTick after every update and writes the text where tfp_head_log_step says so. */
 #ifndef TFP_HEAD_LOG_H
 #define TFP_HEAD_LOG_H
@@ -48,6 +54,7 @@ typedef struct TfpHeadTick {
   bool veil_second;     /* the veil opens at the tick that sees the leave (veil_second.txt), not at the first head-camera frame */
   uint64_t veil_under, veil_far; /* round 26: frames with the head below the view (moved less or not at all), and frames not moved because the move was over TFP_CAMERA_VEIL_MOST */
   double now_ms;        /* round 24: the tick's time (ms); 0: not known, and nothing is timed */
+  bool held;            /* round 76: the update went on only through the held eye (TfpHeadWatch.held) */
 } TfpHeadTick;
 typedef struct TfpHeadLog {
   bool known, was_view, was_active;
@@ -55,6 +62,8 @@ typedef struct TfpHeadLog {
   uint64_t veil_behind;
   uint64_t again_ticks, again_meshes, off_ticks;   /* since the start: ticks with meshes drawn again, those meshes, ticks of the view without hiding */
   double off_since;     /* round 24: when the view went on without hiding (ms; 0: it has hiding, or no clock) */
+  bool was_held;                        /* round 76: the last tick was kept by the held eye */
+  uint64_t held_ticks, held_stretches;  /* round 76: since the start */
 } TfpHeadLog;
 
 /* One tick. true: `text` holds a line to write (cut to `size`). */
@@ -62,6 +71,9 @@ static inline bool tfp_head_log_step(TfpHeadLog *g, const TfpHeadTick *t, char *
   if (!t->bound) return false;
   if (t->on_again) { g->again_ticks++; g->again_meshes += t->on_again; }
   if (t->view && !t->active) g->off_ticks++;
+  const bool held_begins = t->held && !g->was_held; /* round 76 */
+  if (t->held) { g->held_ticks++; if (held_begins) g->held_stretches++; }
+  g->was_held = t->held;
   double let_go = 0; /* round 24: how long hiding was let go with the view on, on the tick it is back */
   if (t->now_ms > 0) {
     const bool off = t->view && !t->active;
@@ -73,7 +85,7 @@ static inline bool tfp_head_log_step(TfpHeadLog *g, const TfpHeadTick *t, char *
   /* A steady tick reads no row: it says nothing about what is left drawn, and what was left stands. */
   const unsigned left = t->full || !t->active ? t->left_on : g->left_on;
   const bool worth = t->on_again || (t->put_back && t->put_back != g->put_back) || left != g->left_on || t->head != was_head || t->torso != was_torso || t->shoulders != was_shoulders || t->backpack != was_backpack
-    || (g->known && t->active != g->was_active && (t->view || g->was_view)) || t->veil_behind != g->veil_behind;
+    || (g->known && t->active != g->was_active && (t->view || g->was_view)) || t->veil_behind != g->veil_behind || held_begins;
   g->known = true; g->was_view = t->view; g->was_active = t->active;
   g->head = t->head; g->torso = t->torso; g->shoulders = t->shoulders; g->backpack = t->backpack; g->left_on = left; g->put_back = t->put_back; g->veil_behind = t->veil_behind;
   if (!worth || !size) return false;
@@ -93,7 +105,9 @@ static inline bool tfp_head_log_step(TfpHeadLog *g, const TfpHeadTick *t, char *
              (unsigned long long)t->veil_far);
     used = strlen(text);
   }
-  if (let_go > 0 && used+1 < size) snprintf(text+used, size-used, "; hiding was let go for %.0f ms with the view on", let_go);
+  if (let_go > 0 && used+1 < size) { snprintf(text+used, size-used, "; hiding was let go for %.0f ms with the view on", let_go); used = strlen(text); }
+  if (g->held_ticks && used+1 < size)
+    snprintf(text+used, size-used, "; kept through the held eye on %llu ticks (%llu stretches)", (unsigned long long)g->held_ticks, (unsigned long long)g->held_stretches);
   return true;
 }
 #endif

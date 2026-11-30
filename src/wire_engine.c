@@ -1796,6 +1796,7 @@ bool tfp_wire_engine_head_tick(const TfpWire *w, TfpHeadTick *out) {
   out->full = seen.full, out->camera_rows = (unsigned)seen.camera_rows, out->on_new = (unsigned)seen.on_new, out->on_again = (unsigned)seen.on_again;
   out->on_again_head = (unsigned)seen.on_again_head, out->on_still = (unsigned)seen.on_still, out->turned_off = (unsigned)seen.turned_off;
   out->left_on = (unsigned)seen.left_on, out->put_back = (unsigned)seen.put_back;
+  out->held = seen.held; /* round 76 */
   return true;
 }
 int tfp_wire_engine_head_hidden(const TfpWire *w) {

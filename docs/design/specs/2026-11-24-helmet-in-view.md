@@ -666,3 +666,98 @@ with `soak.py` still prints 0.434 m for step 159 on this build: the clamp is in 
   head camera's eye, so the eye let out from near the sight may see the top of the helmet for a frame or two.
 - A bolt-pistol aim-fire (soak step 159's command line) in a Stable soak: the Trace rows' `veil=` on the kept frame
   should be the clamp, about 0.38 m, and the shown step 0.04 m.
+
+## Round 76: the body drawn for a whole swap on 0.7.0 (DigsBeard), and the held eye keeps head hiding
+
+### The report
+
+DigsBeard's clip of 0.7.0 (shooting range, 60 frames a second, camera style unknown;
+`~/.config/Claude/side-session-notes/local_e54a9003-.../digsbeard-scope/clip.mp4`, frames `helmet-swap-*.png`). At
+the rifle-to-pistol swap (0:19.68-0:20.03, about 22 frames) and the pistol-to-rifle swap (0:30.97-0:31.42, about
+28 frames) the armour is drawn round the eye. Looked at frame by frame: first a large dark shell fills the right half
+(6 frames at 30.98-31.08, the inside of the helmet or a shoulder piece seen from within), then thin rims, straps and
+fins across the top of the view and collar pieces below it until the incoming weapon is up. Those are the edges of
+the helmet, collar and shoulder meshes seen from an eye inside them: the camera is inside the body and the body is
+drawn. No gun is in the hands in those frames, so they are the head-camera stretch of the swap.
+
+The stretch's length on this build is 0.33 s rifle-to-pistol and 0.43 s pistol-to-rifle (22 swaps of
+`~/.cache/tfp-verify71/session5.log`: "hold ended" to "entered the native view"): 20 and 26 frames at 60 a second.
+That is the clip's 22 and 28. **The body was drawn for the whole stretch, not for the one frame the veil covers.**
+
+### What that means in the code
+
+The veil (round 14) covers the one frame the game draws the body in at a leave of the native view, because head
+visibility switches the body off again on the next tick. A body drawn for the whole stretch is head visibility not
+hiding for the whole stretch: it stopped, gave every row back, and took the eye's clearance with it (the veil and
+THE PUSH of `src/camera_clear.h` both need head hiding active), so the eye stayed at the outgoing weapon's native eye,
+inside the head. That is the picture in the clip: everything of the body, seen from within.
+
+Head visibility stops on any tick where retail's gates (`src/head_visibility.c` `available`, `first_person`) fail
+in camera kind 4: the snapshot is not safe and carries neither a swap's mask 2 nor the vault's 0x20, or the fallback
+lease, the action state's owner or the on-foot answer cannot be had. During a swap's head-camera stretch the
+snapshot is never safe (`Drop: kind=4 safe=0 ... blocked=1 mask=00000002`); only mask 2 keeps it. A mask 0 tick
+inside the stretch, or an action state that cannot be read, ends it.
+
+### Not reproduced here, and no regressing commit
+
+Four harness sessions on main (d00468d, 0.7.0 plus rounds 66-74) and on this round's build, every one with the user's
+own armour, in a difficulty 1 mission (not the shooting range), HellForge 0.5.0-beta:
+
+| Session | Build | Style | Frame cap | Swap keys | Leaves | Re-hidden within one tick | Ticks without hiding | Captures looked at | Body in a capture |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | main | Bodycam | 30 | rifle-pistol 64 | 62 | 62 | 0 | 16 timed + 9 burst | 0 |
+| 2 | main | Bodycam | 90 | rifle-pistol 16, support 12 | 17 | 17 | 0 | 16 + 12 | 0 |
+| 3 | round 76 (first cut) | Stable | 60 | rifle-pistol 16, support 8 | 17 | 17 | 0 | 16 + 8 | 0 |
+| 4 | round 76 | Bodycam | 60 | rifle-pistol 16, rifle/pistol-Stalwart 12 | 28 | 28 | 0 | 16 + 12 | 0 |
+
+(`~/.cache/tfp-helmet76/s1-tfp.log` to `s4-tfp.log`; the contact sheets `s*-sheet.png` there; captures of the game
+window only, one timed capture per swap 0.35 to 0.8 s after the key; about half of them fall in the head-camera
+stretch, with no gun in the hands.) The support
+lever (`levers.py loadout support`) puts a weapon in the slot the hands cannot draw: after key 3 the view stayed in the
+head camera with nothing in the hands (sessions 2 and 3, the body hidden throughout); session 4 picked a Stalwart up
+from the ground instead (`levers.py spawn item`), and those swaps ran.
+
+On this machine head hiding never let go in a swap at 30, 60 or 90 frames a second, in either style, and no capture
+shows the body. The frame rate (the harness's light preset caps it at 30; the tester ran 60) is not it. So no commit
+since feel.51 is shown to have regressed it: the veil and the push are in place and work as round 14 and round 44
+say, and the gates are retail's, unchanged since the C translation. What differs on the tester's side cannot be read
+from here: the shooting range, the weapons, the HellForge build (the clip's corner reads "HD2Runtime 0.50.1"; the
+harness runs 0.5.0-beta), other mods. Their mod log's `Head:` lines say which gate failed (below).
+
+### What changed (beyond retail)
+
+- **The held eye keeps head hiding** (`src/head_visibility.c` `held_head`, used by `available` and `first_person`).
+  While the camera holds this snapshot's body's eye at the native view's in its head camera (a swap's or a throw's
+  hold, or its release: `TfpHeadIo.eye_held`, which is `tfp_camera_lock_eye_held_body`, the lock's own proof made in
+  the frame it presented, round 44), a kind 4 snapshot that is not seated counts as available and first person
+  whatever the game's flags say this tick, as a seat does (round 38). Retail's answer is asked first; the held eye
+  decides only where it says no, so on the harness's swaps nothing changes (session 4: 0 ticks kept that way). The
+  veil and the push stay armed with it, so the eye keeps its clearance too. Another camera's view, a seat, the native
+  view's kind and a body that is not the held one are as before.
+- **The `Head:` line says it**: `TfpHeadWatch.held` (the update went on only through the held eye), and the line ends
+  `; kept through the held eye on N ticks (M stretches)` once there was one; the first tick of each such stretch is a
+  line by itself (`src/head_log.h`). In a tester's log a number there is the hole this round closes; `view on without
+  hiding on N ticks` rising and `hiding was let go for N ms` (round 24) are it still open somewhere else.
+- **The soak reads the `Head:` lines** (it did not): `tools/harness/trace.py` `head_summary` / `head_text`, one line
+  in `soak.py`'s summary: lines, re-shows hidden within a tick, leaves, ticks without hiding, the most meshes left
+  drawn, frames left behind the head, let-go times, held-eye ticks; `BAD` when hiding was let go, meshes were left
+  drawn or a frame was left behind the head.
+
+Tests: `tests/head_visibility_test.c` `held_eye_cases` (in `tests/run-vectors-head-visibility.sh`; written first, 7
+of its checks failed on main): the hole (a kind 4 tick not safe, no swap mask, no fallback lease: retail stops and
+gives the rows back), the same tick with the eye held (kept, nothing restored, counted), the eye held while retail
+passes (not counted), the action state unreadable as well, a seat's frame, another camera, kind 0, the hold over;
+the 32154 retail operations still replay unchanged. `tests/head_log_test.c` (the words and when a line is due) and
+`tests/test_harness_head_summary.py`.
+
+Session 3 ran a first cut that asked the held eye before retail's `first_person`, so its count (386 ticks in 17
+stretches) is every held-eye tick, not ticks retail would have stopped in; the shipped order asks retail first
+(session 4: none).
+
+### What only the tester's game can show
+
+- Their mod log of a session with swaps on 0.7.0: the `Head:` lines between "hold ended" and "entered the native
+  view". `kind=4 idle` (or `unavailable`) with `gave back N` says retail's gates stopped it (this round's case);
+  `active` with `left drawn N` says retail's 0.25 s rule left re-shown meshes drawn (not this round's case); no line
+  at all with the body in the picture says the pass bits are not what decides their frame (reading 5 of round 13).
+- This build on their setup: the body gone from the stretch, and `kept through the held eye` on their lines.

@@ -387,14 +387,26 @@ static bool seated_head(TfpHead *h) { return h->io->seated_head && h->io->seated
  * of the glide with the eye still up to 3 m away in the cockpit). The answer is the camera helper's own, published
  * only while it shows a seat or the glide out of one (tfp_camera_lock_seat_body), so it stands for first person. */
 static bool in_seat(TfpHead *h, const TfpVisSnapshot *s) { return s && h->io->seat && h->io->seat(h->io->user, s); }
+/* Beyond retail, round 76 (docs/design/specs/2026-11-24-helmet-in-view.md "Round 76"): the camera holds this
+ * snapshot's body's eye at the native view's in its head camera (a swap's or a throw's hold, or its release;
+ * TfpHeadIo.eye_held, the lock's own proof made in the frame it presented). Through that stretch the head camera is
+ * first person whatever the game's flags say this tick, as a seat is: retail's gates (a safe or swap snapshot, the
+ * fallback lease, the action state's owner, on foot) are read every tick, and one of them failing mid-swap gave every
+ * row back, drawing the helmet, collar and shoulders round an eye that sits inside the head. Kind 4, not seated. */
+static bool held_head(TfpHead *h, const TfpVisSnapshot *s) {
+  if (!s || s->camera_kind != 4 || s->seated || !h->io->eye_held || !h->io->eye_held(h->io->user, s)) return false;
+  h->watch.held = true;
+  return true;
+}
 static bool available(TfpHead *h, const TfpVisSnapshot *s) {   /* :284-291 */
   if (!s || !s->player_identity.present || s->player_identity.len == 0) return false;
   if (pinned_ready(h, s)) return true;
   if (in_seat(h, s)) return true;   /* beyond retail, round 38 */
   if ((s->camera_kind == 4 || s->camera_kind == 6) && !s->seated && (s->safe || s->weapon_transition || s->head_camera_transition)) return true;
+  if (held_head(h, s)) return true;   /* beyond retail, round 76 */
   return s->camera_kind == 4 && s->seated && seated_head(h);
 }
-static bool first_person(TfpHead *h, const TfpVisSnapshot *s) {   /* :292-303 */
+static bool retail_first_person(TfpHead *h, const TfpVisSnapshot *s) {   /* :292-303 */
   TfpHeadActionState state;
   if (pinned_ready(h, s)) return true;
   if (s->camera_kind == 6) return true;
@@ -404,6 +416,12 @@ static bool first_person(TfpHead *h, const TfpVisSnapshot *s) {   /* :292-303 */
   if (!h->io->action_state || !h->io->action_state(h->io->user, s, &state)) return false;
   if (!(tfp_vis_identity_equal(&state.owner, &s->player_identity) && state.body == s->body)) return false;
   return h->io->on_foot && h->io->on_foot(h->io->user, s, &state) == 1;
+}
+/* Beyond retail, round 76: retail's answer first; the held eye only where it says no (or available() already needed
+ * it), so TfpHeadWatch.held counts the ticks retail would have stopped in. */
+static bool first_person(TfpHead *h, const TfpVisSnapshot *s) {
+  if (h->watch.held) return true;
+  return retail_first_person(h, s) || held_head(h, s);
 }
 static void report(TfpHead *h, TfpHeadPhase phase, const char *reason) {   /* :73-77 */
   char text[TFP_VIS_TEXT];
