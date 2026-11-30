@@ -12,7 +12,11 @@ backend and nothing the account owns changes: every lever acts on the running mi
   levers.py loadout SLOT NAME [--grip]    primary | secondary | support: a weapon into the hands' slot, by name
                                           (--with=ATTACHMENT; each one's unit is loaded first, --stand-in: go on
                                           when it cannot be, the game then fits a one-node stand-in)
-  levers.py armor NAME                    (not built: see HARNESS.md)
+  levers.py armor NAME|KIT [--wait=S]     the armour of the running mission only (solo): the game's SetArmorKit, then
+                                          its own customization frame dresses the body; the account is proven
+                                          unwritten (the testament save and the backend profile, before and after)
+  levers.py armor restore                 the armour worn before the first change
+  levers.py armor                         what is pending and applied
   levers.py stratagems [NAME NAME ...]    the equipped stratagems; with names, each is added as a new slot
   levers.py spawn item NAME [METRES]      a pick-up on the ground ahead
   levers.py spawn exosuit [NAME]          an exosuit ahead
@@ -43,6 +47,9 @@ HARNESS = Path(os.environ.get("HD2H_DIR", Path.home() / "hellforge-research/tool
 SDK = Path(os.environ.get("HF_SDK", Path.home() / ".local/share/hellforge-prefix/pfx/drive_c/users/steamuser/Documents/HellForge/app/sdk"))
 SITES_FILE = HERE / "levers_sites.json"
 UNITS_FILE = HERE / "attachment_units.json"   # attachment_units_gen.py: each attachment unit's packages and grip node
+KITS_FILE = HERE / "armor_kits.json"          # armor_kits_gen.py: build 25480438's kits by name (id, package, kind)
+SAVE_QUIET_S = 20.0                           # the armour lever waits this long after the game wrote the account's files
+HF_DIR = Path(os.environ.get("HF_DIR", Path.home() / ".local/share/hellforge-prefix/pfx/drive_c/users/steamuser/Documents/HellForge"))
 KERNEL_FILE = HERE / "levers.lua"
 VERSION = "1"
 
@@ -258,6 +265,62 @@ def _listed(value):
     if isinstance(value, dict):
         return [value[k] for k in sorted(value, key=lambda k: int(k))] if value else []
     return list(value or [])
+
+
+# ------------------------------------------------------------------------------------------ the account --
+def armor_kits(path=KITS_FILE):
+    return json.loads(Path(path).read_text())["kits"]
+
+
+def kit_of(wanted, kits, kind=0):
+    """An armour kit by name (the exact name, else the shortest holding every word) or by its 8 hex digits.
+    Returns (id, name, package). A name several kits share is refused with their ids."""
+    if re.fullmatch(r"(0x)?[0-9a-fA-F]{8}", wanted):
+        key = wanted.lower()[-8:]
+        row = kits.get(key) or _refuse("kit %s is not in armor_kits.json" % key)
+        if row["kind"] != kind: _refuse("kit %s is a %s" % (key, ("armour", "helmet", "cape")[row["kind"]]))
+        return int(key, 16), row["name"], row["package"]
+    by_name = {}
+    for key, row in kits.items():
+        if row["kind"] == kind and row["name"]:
+            by_name.setdefault(row["name"], []).append(key)
+    name, keys = pick(by_name, wanted, "armour")
+    if len(keys) > 1:
+        _refuse('%d armour kits are called "%s": %s (give the id)' % (len(keys), name, ", ".join(sorted(keys))))
+    return int(keys[0], 16), name, kits[keys[0]]["package"]
+
+
+def account_files(hf=None):
+    """The files that keep the account's loadout: the game's testament save (the loadout the armoury chose, the
+    armour, helmet and cape kits among it) of the newest profile, and that profile's backend profile.json."""
+    hf = Path(hf or HF_DIR)
+    saves = sorted(hf.glob("userdata/profiles/*/cloud/testament_new.sav"), key=lambda p: p.stat().st_mtime)
+    if not saves:
+        _refuse("no testament save under %s: nothing to prove the account against" % hf)
+    profile = saves[-1].parents[1].name
+    backend = hf / "profiles" / profile / "profile.json"
+    if not backend.is_file():
+        _refuse("no backend profile %s: nothing to prove the account against" % backend)
+    return [saves[-1], backend]
+
+
+def witness(files, kits=None):
+    """Each file's size, modification time and SHA-256, and the armour, helmet and cape kits the save names."""
+    import hashlib
+    out = []
+    for path in files:
+        data = Path(path).read_bytes()
+        row = {"path": str(path), "size": len(data), "mtime_ns": Path(path).stat().st_mtime_ns, "sha256": hashlib.sha256(data).hexdigest()}
+        if kits is not None and path.name.endswith(".sav"):
+            row["kits"] = sorted({"%08x" % int.from_bytes(data[o:o + 4], "little") for o in range(len(data) - 3)
+                                  if "%08x" % int.from_bytes(data[o:o + 4], "little") in kits})
+        out.append(row)
+    return out
+
+
+def unchanged(before, after):
+    keys = ("path", "size", "mtime_ns", "sha256")
+    return [b["path"] for b, a in zip(before, after) if any(b[k] != a[k] for k in keys)]
 
 
 class Levers:
@@ -476,6 +539,61 @@ class Levers:
         found["name"] = full
         return found
 
+    def armor(self, wanted=None, wait=20.0, files=None):
+        """The armour of the running mission (round 80b). Refuses without the account's files to prove against;
+        loads the kit's package (HellForge's checked load, or the game's own hold), has the game's SetArmorKit set the
+        pending kit, waits for the game's customization frame to apply it, then proves the account files unchanged
+        (size, time, bytes). `wanted` None: the state; "restore": the kit worn before the first change."""
+        if wanted is None:
+            return self.game.lua("return K.armor_state()")
+        kits = self.kits_table()
+        files = list(files) if files is not None else account_files()
+        young = time.time() - max(Path(f).stat().st_mtime for f in files)
+        if young < SAVE_QUIET_S:
+            # session 3: the game writes its testament save a few seconds into the mission (and again when it quits); a
+            # change made then cannot be told apart from it, so the lever waits for the save to be older
+            _refuse("the account files were written %.0f s ago (the game's mission-start save): ask again in %.0f s"
+                    % (young, SAVE_QUIET_S - young))
+        before = witness(files, kits)
+        if wanted == "restore":
+            state = self.game.lua("return K.armor_state()")
+            if not state.get("first"):
+                return {"restored": False, "why": "the armour was not changed in this game", "state": state}
+            kit = state["first"]
+            name, package = (kits.get("%08x" % kit) or {}).get("name"), (kits.get("%08x" % kit) or {}).get("package")
+        else:
+            kit, name, package = kit_of(wanted, kits)
+        result = {"kit": "%08x" % kit, "name": name, "package": package, "account_before": before}
+        if package:
+            try:
+                self.load(package)
+                result["package_loaded"] = True
+            except LeverError as error:
+                result["package_loaded"] = str(error)          # the game's own frame may still load it
+        result["set"] = self.game.lua("return K.armor(%d)" % kit)
+        end = time.monotonic() + wait
+        while True:
+            state = self.game.lua("return K.armor_state()")
+            if state["applied"]["armor"] == kit or time.monotonic() > end:
+                break
+            self.sleep(0.5)
+        result["state"] = state
+        result["applied"] = state["applied"]["armor"] == kit
+        self.sleep(1.0)                                        # a save the change caused would land by now
+        after = witness(files, kits)
+        result["account_after"] = after
+        changed = unchanged(before, after)
+        result["account_unchanged"] = not changed
+        if changed:
+            raise LeverError("SAVED: the account files changed around the armour change: %s (kits before %s, after %s)"
+                             % (", ".join(changed), before[0].get("kits"), after[0].get("kits")))
+        return result
+
+    def kits_table(self):
+        if getattr(self, "_kits", None) is None:
+            self._kits = armor_kits()
+        return self._kits
+
     def undo(self, count=None):
         done, left = self.game.lua("local d,l=K.undo(%s) return {d,l}" % ("nil" if count is None else int(count)))
         return {"undone": done, "left": left}
@@ -486,7 +604,6 @@ def _refuse(text):
 
 
 NOT_BUILT = {
-    "armor": "armor is the customization manager's, set when the Helldiver is made: no in-mission call was found",
     "grenade": "the throwable is a count in the inventory, not an entity in a slot: no call was proven for it",
     "beacon": "ActivateStratagemBeacon takes four arguments nobody has reviewed: equip the stratagem (levers.py "
               "stratagems) and throw it with the keys, or spawn what it delivers (spawn item / spawn exosuit)",
@@ -516,6 +633,10 @@ def main(argv):
             words = [a for a in rest[1:] if not a.startswith("--")]
             if rest[0] in NOT_BUILT: _refuse(NOT_BUILT[rest[0]])
             out = levers.loadout(rest[0], " ".join(words), grips, take="--keep-hand" not in rest, stand_in="--stand-in" in rest)
+        elif command == "armor":
+            waits = [float(a.split("=", 1)[1]) for a in rest if a.startswith("--wait=")]
+            words = " ".join(a for a in rest if not a.startswith("--"))
+            out = levers.armor(words or None, *waits[:1])
         elif command in NOT_BUILT:
             _refuse(NOT_BUILT[command])
         elif command == "stratagems":

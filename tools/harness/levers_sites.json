@@ -11,6 +11,15 @@
    "rva": 2662198,
    "size": 7
   },
+  "CUSTOMIZATIONS": {
+   "at": 3,
+   "kind": "rip",
+   "minus": 0,
+   "module": "game.dll",
+   "pattern": "488b0d????????83fe10498bd20f43f74533c9",
+   "rva": 5094665,
+   "size": 7
+  },
   "DEFAULTS": {
    "kind": "start",
    "module": "game.dll",
@@ -208,6 +217,12 @@
    "module": "game.dll",
    "pattern": "488bc444894018535541554881ec800000003b15????????",
    "rva": 10136144
+  },
+  "SET_ARMOR_KIT": {
+   "kind": "start",
+   "module": "game.dll",
+   "pattern": "40574883ec203b15????????488bf90f8425010000448b99380900004533c948895c2430458bd18b99400900000fafda4c89742448458d73ff4585db0f84ee00000048896c24388ba93c0900004889742440488bb1300900000f1f8000000000418bc6418d0c1a4823c88b04ce488d0cce3bc574113bc2741541ffc2453bd372dfe9????????3bc20f85980000008b410483f8ff0f848c0000008bf08be848c1e6064439843e880a0000747a4c8b1d????????418bc9418b530885d27468498b1b448bd14a8b04d34439007408ffc13bca72eeeb09493bc1752585d274484d8b034b8b04c881382317b361740a41ffc1443bca72eceb2f4885c0742a448b004489843e880a0000baeca2d3b7488b84ef480900004c8d87880a00004c03c68b4810e8????????488b742440488b6c2438488b5c24304c8b7424484883c4205fc3",
+   "rva": 8872112
   },
   "SET_VELOCITY": {
    "kind": "start",

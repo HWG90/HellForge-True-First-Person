@@ -49,11 +49,17 @@ FUNCTIONS = {
     'SELECT': 0x9AAA50,              # spawner: select an inventory slot
     'SET_VELOCITY': 0x4A7550,        # sdk: SetVelocity(NULL, entity, velocity)
     'PLAYER_SELECT': 0xA93E90,       # spawner: the player's weapon controller takes a slot
+    'SET_ARMOR_KIT': 0x8760B0,       # sdk: SetArmorKit(customizations, entity, kit), pinned whole (WHOLE)
 }
+# functions whose whole body is the pattern (to its ret): what they do is part of a lever's proof, not only where
+# they start. SetArmorKit writes the pending kit of one record and queues the replicated field, nothing else
+# (round 80b: the armour lever's "nothing is saved").
+WHOLE = {'SET_ARMOR_KIT': 0x140}
 # name -> RVA of a global (a pointer cell) in build 25480438, from the SDK's hellforge_globals.h
 GLOBALS = {
     'MOTION': 0x3326558, 'WIELDER': 0x3326420, 'AVATARS': 0x3326D20, 'VEHICLES': 0x3326668,
     'HEALTH': 0x3326688, 'WIELDABLES': 0x3326730,
+    'CUSTOMIZATIONS': 0x33264F8,     # sdk: CustomizationManager (the armour kits, the players' customization records)
 }
 
 def regex(pattern):
@@ -73,7 +79,7 @@ def main():
     def masked(rva, least):
         """The instructions from rva covering at least `least` bytes, displacements and branch targets wildcarded."""
         out, size = [], 0
-        for ins in md.disasm(image[rva:rva + 96], rva):
+        for ins in md.disasm(image[rva:rva + max(96, least + 16)], rva):
             b = ['%02x' % x for x in ins.bytes]
             if ins.disp_size == 4 and (ins.modrm & 0xC7) == 0x05:            # rip-relative
                 for i in range(ins.disp_offset, ins.disp_offset + 4): b[i] = '??'
@@ -87,7 +93,7 @@ def main():
         if row[1] != 'start': site.update(at=row[3], size=row[4], minus=row[5])
         keep(row[0], site)
     for name, rva in FUNCTIONS.items():
-        for least in (24, 32, 40, 56):
+        for least in ((WHOLE[name],) if name in WHOLE else (24, 32, 40, 56)):
             p = masked(rva, least)
             if len(list(regex(p).finditer(image))) == 1: break
         keep(name, {'kind': 'start', 'pattern': p})

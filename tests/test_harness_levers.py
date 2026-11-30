@@ -9,6 +9,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -24,7 +25,8 @@ KNOWN = {"SPAWN": 0xFD9710, "ENTITY_OF_NETWORK": 0xFD9BA0, "ENTITY_DESCRIPTOR": 
          "WIELDER": 0x3326420, "UNITS": 0x3326508, "LOADOUTS": 0x347CE50, "NET": 0x347CEF0, "PACKAGES": 0x347CEB0,
          "GAME_STATE": 0x3326340, "GAME_MODE": 0x33266A0, "EVENTS": 0x3326D68, "WORLD_RECORDS": 0xF32F18,
          "STATE_VALUE": 0xAC21C, "LOADOUT_COUNT": 0x2D200, "EQUIP": 0x9AE030, "SELECT": 0x9AAA50, "PLAYER_SELECT": 0xA93E90,
-         "REMOVE": 0xFDC310, "ZONE_SET": 0x978610, "DEFAULTS": 0x74B1B0, "PACKAGE_OF": 0x4F5680}
+         "REMOVE": 0xFDC310, "ZONE_SET": 0x978610, "DEFAULTS": 0x74B1B0, "PACKAGE_OF": 0x4F5680,
+         "SET_ARMOR_KIT": 0x8760B0, "CUSTOMIZATIONS": 0x33264F8}
 HEADER = """
 #define HF_ITEM_AR23_LIBERATOR 0xAA035309u               /* AR-23 Liberator */
 #define HF_ITEM_MG206_HEAVY_MACHINE_GUN 0x1FC9CA61u      /* MG-206 Heavy Machine Gun */
@@ -129,10 +131,11 @@ class Body(unittest.TestCase):
 class FakeGame:
     """Stands in for levers.Game: answers the kernel calls the levers make and keeps their order."""
 
-    def __init__(self, bodies_ok=True, refused=()):
+    def __init__(self, bodies_ok=True, refused=(), on_set=None):
         self.calls, self.hand, self.entity, self.slots, self.bodies_ok = [], 474, 500, [124, 33], bodies_ok
         self.pos = [1.0, 2.0, 3.0]
         self.refused = set(refused)                    # packages K.load refuses
+        self.armor, self.first, self.on_set = 0x61B31723, None, on_set
 
     def lua(self, body, timeout=40):
         self.calls.append(body)
@@ -166,6 +169,14 @@ class FakeGame:
             return "resident"
         if body.startswith("return K.add_stratagem("):
             self.slots.append(int(body.split("(")[1].rstrip(")"))); return len(self.slots)
+        if body.startswith("return K.armor_state()"):
+            return {"entity": 77, "index": 0, "pending": {"armor": self.armor}, "applied": {"armor": self.armor}, "first": self.first}
+        if body.startswith("return K.armor("):
+            kit = int(body.split("(")[1].rstrip(")"))
+            self.first = self.first or self.armor
+            old, self.armor = self.armor, kit
+            if self.on_set: self.on_set()
+            return {"entity": 77, "from": old, "to": kit, "applied": old, "first": self.first}
         if body.startswith("return K.stratagems()"):
             return [{"slot": i + 1, "type": t, "uses": 0xFFFFFFFF} for i, t in enumerate(self.slots)]
         raise AssertionError("unexpected kernel call: " + body)
@@ -263,10 +274,75 @@ class Work(unittest.TestCase):
         self.assertTrue(any(c.startswith("return K.load(") for c in game.calls[:game.calls.index("return K.add_stratagem(27)")]))
 
     def test_not_built_levers_say_why(self):
-        for word in ("armor", "grenade", "beacon", "enter"):
+        for word in ("grenade", "beacon", "enter"):
             self.assertGreater(len(levers.NOT_BUILT[word]), 40)
-        self.assertEqual(levers.main(["levers.py", "armor", "x"]), 1)
+        self.assertNotIn("armor", levers.NOT_BUILT)                                           # round 80b: built
         self.assertEqual(levers.main(["levers.py", "spawn", "beacon", "x"]), 1)
+
+    def account(self, folder):
+        hf = Path(folder)
+        save = hf / "userdata/profiles/devnew/cloud/testament_new.sav"
+        save.parent.mkdir(parents=True)
+        save.write_bytes(b"\0" * 81 + bytes.fromhex("524a1c26b9d55bb72317b361") + b"\0" * 40)   # helmet, cape, B-01 armour
+        backend = hf / "profiles/devnew/profile.json"
+        backend.parent.mkdir(parents=True)
+        backend.write_text('{"customization": {}}')
+        old = time.time() - 60
+        for f in (save, backend): os.utime(f, (old, old))
+        return levers.account_files(hf)
+
+    def test_armor_sets_waits_and_proves_the_account(self):
+        """Round 80b: the armour of the running mission only. The kit's package first, the game's SetArmorKit, the
+        game's own frame applies it; the account's files (testament save, backend profile) unchanged around it."""
+        with tempfile.TemporaryDirectory() as folder:
+            files = self.account(folder)
+            game = FakeGame()
+            result = self.tool(game).armor("roadblock", files=files)
+            self.assertEqual((result["kit"], result["name"], result["package"]), ("d63ffdd3", "SR-18 Roadblock", "1a204afc2362648b"))
+            load = game.calls.index('return K.load("1a204afc2362648b")')
+            self.assertLess(load, game.calls.index("return K.armor(%d)" % 0xD63FFDD3))
+            self.assertTrue(result["applied"]); self.assertTrue(result["account_unchanged"])
+            self.assertEqual(result["account_before"][0]["kits"], ["261c4a52", "61b31723", "b75bd5b9"])
+            restored = self.tool(game).armor("restore", files=files)
+            self.assertEqual(restored["kit"], "61b31723"); self.assertTrue(restored["applied"])
+            self.assertEqual(game.armor, 0x61B31723)
+            # a save written while the armour changed: a loud refusal, never "nothing saved"
+            game = FakeGame(on_set=lambda: files[0].write_bytes(files[0].read_bytes() + b"x"))
+            with self.assertRaises(levers.LeverError) as said:
+                self.tool(game).armor("roadblock", files=files)
+            self.assertIn("SAVED", str(said.exception))
+            # the game's own mission-start save a moment ago: refused before anything is called (session 3)
+            game = FakeGame()
+            with self.assertRaises(levers.LeverError) as said:
+                self.tool(game).armor("roadblock", files=files)
+            self.assertIn("mission-start save", str(said.exception))
+            self.assertFalse(any(c.startswith("return K.armor(") for c in game.calls))
+
+    def test_armor_refuses_without_the_account_or_a_clear_kit(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with self.assertRaises(levers.LeverError):
+                levers.account_files(Path(folder))                                          # nothing to prove against
+        kits = levers.armor_kits()
+        self.assertEqual(levers.kit_of("SR-18 Roadblock", kits), (0xD63FFDD3, "SR-18 Roadblock", "1a204afc2362648b"))
+        self.assertEqual(levers.kit_of("d63ffdd3", kits)[0], 0xD63FFDD3)
+        with self.assertRaises(levers.LeverError):
+            levers.kit_of("dc7304b9", kits)                                                   # the Roadblock helmet
+        with self.assertRaises(levers.LeverError) as said:
+            levers.kit_of("B-01 Tactical", kits)                                              # several kits share it
+        self.assertIn("61b31723", str(said.exception))
+        counts = [sum(1 for k in kits.values() if k["kind"] == c) for c in (0, 1, 2)]
+        self.assertEqual(counts, [135, 158, 118])
+
+    def test_armor_kernel(self):
+        kernel = levers.KERNEL_FILE.read_text()
+        self.assertIn("K.native('SET_ARMOR_KIT', 'void (*)(void *, uint32_t, uint32_t)')", kernel)
+        self.assertIn("if row.kind ~= 0 then refuse(", kernel)
+        body = kernel[kernel.index("function K.armor(kit)"):]
+        self.assertLess(body.index("K.need_solo()"), body.index("SET_ARMOR_KIT"))
+        self.assertNotIn("K.write(", body[:body.index("\nend\n")])                          # the game's call only
+        site = levers.load_sites()["SET_ARMOR_KIT"]
+        self.assertEqual(len(site["pattern"]) // 2, 0x140)                                    # pinned to its ret
+        self.assertTrue(site["pattern"].endswith("5fc3"))
 
 
 class Phases(unittest.TestCase):
