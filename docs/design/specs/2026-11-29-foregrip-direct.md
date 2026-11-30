@@ -1203,7 +1203,7 @@ Read statically from the saved live image (`~/.cache/tfp-flicker72/exe-live.bin`
   only when there is none (exe+0x1b30b7..0x1b3104).
 - **A pool is handed over** by exe+0x108780: when it holds anything a new pool is acquired (exe+0x1e6050) and the old one is
   posted to the render thread as a 0x58-byte command (exe+0x108922..0x1089d7; threaded rendering, render manager +0x1480), or
-  recycled at once (exe+0x1e6220 -> exe+0x53e630). The render preparation calls it (exe+0x318090 -> exe+0x10813e); it has 30
+  recycled at once (exe+0x1e6220 -> exe+0x53e630). The render preparation calls it (exe+0x318090, the call at exe+0x31813e); it has 30
   other callers.
 - **The render thread applies a pool with parallel jobs.** Its handler (exe+0x108e80..0x10908e) calls exe+0x1e9540, which
   adds a job (exe+0x1e9500 -> exe+0x1e84a0) for every queue of kind 3 or 4 and kicks them all through the job system
