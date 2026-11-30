@@ -2023,6 +2023,14 @@ const char *tfp_arm_drive_visible_arm_line(const TfpArmDriveVisible *v) {
 }
 
 /* ---- one frame (graft:662-817 graft_present, its steady action path) ---- */
+/* ---- round 78b: the body's weapon socket, each driven frame (arm_drive.h tfp_arm_drive_body_socket) ---- */
+static struct { float at[3]; uint64_t now; uint32_t frame; } body_sock;
+bool tfp_arm_drive_body_socket(float out[3], uint64_t *now, uint32_t *frame) {
+  if (!body_sock.frame) return false;
+  for (unsigned k = 0; k < 3; ++k) out[k] = body_sock.at[k];
+  *now = body_sock.now, *frame = body_sock.frame;
+  return true;
+}
 /* ---- round 78: the shake trace (arm_drive.h tfp_arm_drive_shake_take) ---- */
 enum { SHAKE_RING = 512 };
 static struct { void (*kick)(float out[3]); bool on, fire, has_eye; uint32_t frame; unsigned head, count; TfpGraftMatrix eye; TfpArmShake ring[SHAKE_RING]; } shake;
@@ -2107,10 +2115,12 @@ static uint32_t drive(const Units *u) {
       along += world * forward[k];
     }
     d.stats.draw.sock_m = isfinite(along) ? along : 0;
-    if (shake.on) { /* round 78 */
+    { /* round 78b: the body's weapon socket in the anchor frame, for the kicks of its recoil (tfp_arm_drive_body_socket) */
       const TfpGraftMatrix anchor = tfp_graft_anchor(&d.map, body);
       const TfpGraftMatrix source = tfp_graft_relative(&body[d.map.body[socket]], &anchor);
-      shake_sample(rig_now, &source, &target[socket], &base[socket]);
+      for (unsigned k = 0; k < 3; ++k) body_sock.at[k] = source.values[12 + k];
+      body_sock.now = d.now, ++body_sock.frame;
+      if (shake.on) shake_sample(rig_now, &source, &target[socket], &base[socket]); /* round 78 */
     }
   }
   Tree tree = {0};
@@ -2552,7 +2562,7 @@ const char *tfp_arm_drive_reason_name(uint32_t reason) {
       "pose not readable", "pose not rigid", "weapon units", "engine call faulted", "game values not put back yet"};
   return reason < TFP_ARM_REASONS ? names[reason] : "?";
 }
-void tfp_arm_drive_reset_for_tests(void) { memset(&d, 0, sizeof d), memset(&shake, 0, sizeof shake), grip_units_last[0] = 0; }
+void tfp_arm_drive_reset_for_tests(void) { memset(&d, 0, sizeof d), memset(&shake, 0, sizeof shake), memset(&body_sock, 0, sizeof body_sock), grip_units_last[0] = 0; }
 
 /* ---- the hold's log line (arm_drive.h); reads only ---- */
 void tfp_arm_drive_probe(uint32_t gun, TfpArmDriveProbe *out) {

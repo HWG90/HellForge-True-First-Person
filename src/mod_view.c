@@ -992,13 +992,26 @@ static void arms_tick(void) {
     aiming = tfp_arm_aiming(active, active && (aim_motion->state.action == TFP_ACT_AIM || aim_motion->state.action == TFP_ACT_ADS), holding,
                             flags_read, flags_aim, wanted && aiming);
     /* Round 78: sustained fire hides the copy as aiming does (src/arm_weight.h tfp_arm_fire_step): the body's recoil shook the
-     * arms at the hip. The left mouse button, as the rest's gate reads it (the game's key bindings are not read). */
+     * arms at the hip. The left mouse button, as the rest's gate reads it (the game's key bindings are not read). Round 78b:
+     * automatic fire only, told by the kicks of the body's recoil (tfp_arm_kick_step) on the drive's newest frame. */
     static TfpArmFire fire;
-    const bool sustained = tfp_arm_fire_step(&fire, tfp_win_focused() && tfp_win_key_down(VK_LBUTTON), weighed ? (float)(now - weighed) : 0) && !shake_fire_off;
+    static TfpArmKick kick;
+    static uint64_t kick_at;
+    static uint32_t kick_frame;
+    bool kicked = false;
+    { float socket[3]; uint64_t at; uint32_t frame;
+      if (tfp_arm_drive_body_socket(socket, &at, &frame) && frame != kick_frame) {
+        kicked = tfp_arm_kick_step(&kick, socket, kick_at && at > kick_at ? (float)(at - kick_at) : 0);
+        if (at > kick_at || !kick_at) kick_at = at;
+        kick_frame = frame;
+      } }
+    const bool sustained = tfp_arm_fire_step(&fire, tfp_win_focused() && tfp_win_key_down(VK_LBUTTON), kicked, weighed ? (float)(now - weighed) : 0) && !shake_fire_off;
     static bool told_sustained;
-    if (wanted && sustained != told_sustained)
-      say(sustained ? "Arms: sustained fire (the fire button held %.0f ms): the copy gives way to the game's own pose and its recoil"
-                    : "Arms: sustained fire over (%.0f ms after the button was let go): the copy comes back", (double)(sustained ? TFP_ARM_FIRE_HOLD_MS : TFP_ARM_FIRE_LINGER_MS));
+    if (wanted && sustained != told_sustained) {
+      if (sustained) say("Arms: sustained fire (automatic: %d kicks of the body's recoil %.0f ms or more into the hold, the fire button held %.0f ms): "
+                         "the copy gives way to the game's own pose and its recoil", fire.late_kicks, (double)TFP_ARM_FIRE_SETTLE_MS, (double)fire.held_ms);
+      else say("Arms: sustained fire over (%.0f ms after the button was let go): the copy comes back", (double)TFP_ARM_FIRE_LINGER_MS);
+    }
     told_sustained = wanted && sustained;
     const bool hidden = tfp_arm_hidden(aiming, sustained);
     static bool was_wanted;
