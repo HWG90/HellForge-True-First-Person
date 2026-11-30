@@ -3854,6 +3854,53 @@ static void test_visible_hand_alone(void) {
     CHECK(!memcmp(v.frame[0], v.frame[1], sizeof v.frame[0])); /* no pose: the hold is the node */
     CHECK(vis_rows_degrees(v.frame[4], v.frame[1]) < .5 && vis_gap(v.frame[4], v.frame[1]) < 1e-3);
   }
+  /* round 81: the quiet put-back (tfp_arm_drive_set_reach_quiet): after the draw the game's own records go back bit for bit, but
+   * nothing is evaluated (no World.update_unit of the rig or its arm units: in the game that update queues one more skin
+   * message per mesh, with the game's pose, into the pool of the next frame, which the renderer may apply after the reach's).
+   * The worlds keep the reach until the game's own next evaluation (game_pose here); the next frame reaches as before. Every
+   * other put-back (a let-go, a refusal, the release) still evaluates. */
+  {
+    tfp_arm_drive_set_reach_quiet(true);
+    const uint64_t restores = stats().reach_restores;
+    TfpGraftMatrix reach_hand;
+    for (int i = 0; i < 20; i++) {
+      game_pose(); /* the game's frame: its records and its evaluation */
+      tfp_arm_drive_set_rest(t += 16, TFP_ARM_REST_NONE, 0);
+      CHECK(tfp_arm_drive_render(WORLD, true));
+      note_drawn();
+      CHECK(drawn_m < 1e-3f);
+      CHECK(read_fake(&f, worlds_of(RIG) + 13 * 64, &reach_hand, 64));
+      tfp_arm_drive_after_draw();
+      forget_calls();
+      tfp_arm_drive_after_render();
+      CHECK(rig_is_games() && !stats().owned && sets > 0 && !updates); /* the records the game's again, nothing evaluated */
+      for (unsigned c = 0; c < call_count; c++) CHECK(!calls[c].update && calls[c].unit == RIG && allowed[calls[c].node]);
+      TfpGraftMatrix after;
+      CHECK(read_fake(&f, worlds_of(RIG) + 13 * 64, &after, 64) && !memcmp(&after, &reach_hand, sizeof after)); /* not evaluated */
+    }
+    CHECK(stats().reach_restores == restores + 20);
+    v = vis_take();
+    CHECK(v.reach_frames == 20 && v.hand[TFP_ARM_VIS_DRAWN].m < 1e-3f && v.hand[TFP_ARM_VIS_DRAWN].n == 20);
+    /* the release with the reach in the rig: evaluated, quiet or not */
+    game_pose();
+    tfp_arm_drive_set_rest(t += 16, TFP_ARM_REST_NONE, 0);
+    CHECK(tfp_arm_drive_render(WORLD, true));
+    forget_calls();
+    CHECK(tfp_arm_drive_release() && rig_is_games() && !stats().owned && updates >= 2);
+    /* off again: the put-back after the draw evaluates (round 67) */
+    tfp_arm_drive_set_reach_quiet(false);
+    game_pose();
+    tfp_arm_drive_set_rest(t += 16, TFP_ARM_REST_NONE, 0);
+    CHECK(tfp_arm_drive_render(WORLD, true));
+    tfp_arm_drive_after_draw();
+    forget_calls();
+    tfp_arm_drive_after_render();
+    CHECK(rig_is_games() && !stats().owned && updates >= 2 && calls[sets].unit == RIG && calls[sets].update);
+    for (int i = 0; i < 20; i++) vis_draw(t += 16, note_drawn);
+    v = vis_take();
+    CHECK(v.hand[TFP_ARM_VIS_DRAWN].m < 1e-3f);
+    printf("arm drive: visible hand: the quiet put-back: the game's records back after 20 draws, nothing evaluated after them\n");
+  }
   /* round 68: a pose for the hand on the grip (src/grip_pose.h; the feel build's grip_try.txt lever): fingers up the handle,
    * the back of the hand to the gun's left, the wrist 2 cm left of the node. The reach turns the hand to it (eased, as
    * every reach), the probe measures against it, the fingers close round the handle carried into the hand's frame; NULL

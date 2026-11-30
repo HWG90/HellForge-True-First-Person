@@ -113,12 +113,49 @@ static void words(void) {
   CHECK(tfp_private_arms_word(NULL) == 0);
 }
 
+/* Merge of rounds 81 and 82 (tfp_private_arms_skin_plan): the private arms, while shown, replace the early refill for the arms
+ * they draw; otherwise round 81's refill is unchanged, and round 82's count-only records only without the reach's meshes. */
+static void skin_plan(void) {
+  TfpPrivateSkinPlan p;
+  /* private arms off (round 81 alone): the reach's meshes with the early refill as it is (on with Animated arms off, off with it on) */
+  p = tfp_private_arms_skin_plan(true, true, false, false, false);
+  CHECK(p.meshes == TFP_PRIVATE_SKIN_REACH && p.early && p.patch);
+  p = tfp_private_arms_skin_plan(true, false, false, false, false);
+  CHECK(p.meshes == TFP_PRIVATE_SKIN_REACH && !p.early && p.patch);
+  p = tfp_private_arms_skin_plan(false, false, false, false, false); /* Animated arms on: no meshes, the hook only forwards */
+  CHECK(p.meshes == TFP_PRIVATE_SKIN_NONE && !p.early);
+  /* both on, the private arms shown: they replace the refill (the game's rig is hidden); their own messages counted only */
+  p = tfp_private_arms_skin_plan(true, true, true, true, true);
+  CHECK(p.meshes == TFP_PRIVATE_SKIN_PRIVATE && !p.early && !p.patch);
+  p = tfp_private_arms_skin_plan(false, false, true, true, true);
+  CHECK(p.meshes == TFP_PRIVATE_SKIN_PRIVATE && !p.early && !p.patch);
+  /* both on, the private arms spawned but not shown (the gate let go: the game's rig drawn): round 81's refill of the game's rig */
+  p = tfp_private_arms_skin_plan(true, true, true, false, true);
+  CHECK(p.meshes == TFP_PRIVATE_SKIN_REACH && p.early && p.patch);
+  /* shown but its world array not readable (dead this frame): never the private unit's, round 81 as without it */
+  p = tfp_private_arms_skin_plan(true, true, true, true, false);
+  CHECK(p.meshes == TFP_PRIVATE_SKIN_REACH && p.early && p.patch);
+  /* round 82 as merged on main: no reach meshes wanted, a spawned unit's messages counted, never refilled */
+  p = tfp_private_arms_skin_plan(false, false, true, false, true);
+  CHECK(p.meshes == TFP_PRIVATE_SKIN_PRIVATE && !p.early && !p.patch);
+  p = tfp_private_arms_skin_plan(false, true, true, false, false);
+  CHECK(p.meshes == TFP_PRIVATE_SKIN_NONE);
+  /* the early refill never runs on the private unit's meshes, whatever the inputs */
+  for (unsigned m = 0; m < 32; ++m) {
+    p = tfp_private_arms_skin_plan(m & 1, m & 2, m & 4, m & 8, m & 16);
+    CHECK(p.meshes != TFP_PRIVATE_SKIN_PRIVATE || (!p.early && !p.patch));
+    CHECK(!p.early || (m & 2));                  /* never switched on by the private arms */
+    CHECK(p.meshes != TFP_PRIVATE_SKIN_REACH || (m & 1));
+  }
+}
+
 int main(void) {
   copies_the_worlds();
   refuses_what_it_cannot_copy();
   gap();
   lifecycle();
   words();
+  skin_plan();
   printf("private_arms_test: %u checks\n", checks);
   return 0;
 }

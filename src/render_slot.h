@@ -67,6 +67,34 @@ void tfp_render_slot_set_skin_patch(bool on);
 void tfp_render_slot_skin_counts(uint64_t *worker, uint64_t *game, uint64_t *patched, uint64_t *unmatched);
 /* Round 75: the last frame's comparison of a worker message with the game thread's (empty: none yet). */
 const char *tfp_render_slot_skin_sample(void);
+/* Round 81 (reach_try.txt skin=all): the put-back's own messages (after the draw, into the next frame's pool) refilled with the
+ * reach's matrices as drawn; the counts since the last call (refilled, left). */
+void tfp_render_slot_set_skin_all(bool on);
+void tfp_render_slot_skin_after_counts(uint64_t *patched, uint64_t *left);
+/* Round 81 probe (with the skin records): of this frame's workers' messages, since the last call: [0] in the world's current
+ * pool when the reach is written, [1] in another (an earlier) pool, [2] their queue already read by the render side then, [3]
+ * read once the draw has returned, [4] a queue not readable. */
+void tfp_render_slot_skin_probe(uint64_t out[5]);
+/* Round 81 apply probe (reach_try.txt probe=apply; the hook goes in with the skin hook): the render side's queue applier read
+ * before each queue is applied; the line since the last call (NULL: nothing seen). */
+void tfp_render_slot_set_apply_probe(bool on);
+void tfp_render_slot_want_apply(bool on); /* before the render hook goes in: the probe's hook (the lever only) */
+/* Round 81 (reach_try.txt skin=early): the workers' messages of the reach's meshes refilled as the copy appends them, from the
+ * last frame's reach relative to the rig's node 7 (src/skin_patch.h tfp_skin_early_keep / _refill); the counts since the last
+ * call: refilled, left (no kept frame matched), nodes kept at the writes. */
+void tfp_render_slot_set_skin_early(bool on);
+void tfp_render_slot_set_skin_late(bool on); /* round 81: the round 75 refill at the write (skin=on / skin=all), a lever only */
+void tfp_render_slot_skin_early_counts(uint64_t *patched, uint64_t *left, uint64_t *kept);
+const char *tfp_render_slot_apply_line(void);
+/* Round 81's check (src/write_point.h tfp_write_point_sync; game thread, between frames): the extra slots wanted from now on
+ * (a mask as tfp_render_slot_want_points) and whether the skin hook is; while the render hook is in, slots go in and out and
+ * the skin hook goes in at once (it never comes out). NULL, or why something did not go in. points_in: the slots in now. */
+const char *tfp_render_slot_sync(unsigned mask, bool skin);
+unsigned tfp_render_slot_points_in(void);
+/* Round 81's check (src/hook_cost.h), the Cost line's parts for the second since the last call (tick): the skin copy hook's
+ * time on the workers and the game thread (frames: the primary draws of that second), and the frame times. */
+void tfp_render_slot_hook_cost_line(char *out, size_t size, uint64_t frames);
+void tfp_render_slot_frame_line(char *out, size_t size);
 void tfp_render_slot_want_rig(bool on);
 bool tfp_render_slot_rig_hooked(void);
 #endif

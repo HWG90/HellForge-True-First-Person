@@ -89,4 +89,22 @@ static inline bool tfp_private_arms_shown(bool native_view, bool view_held, bool
 static inline bool tfp_private_arms_hide_mesh(uint32_t name_hash) { return name_hash == TFP_PRIVATE_ARMS_PAD_L || name_hash == TFP_PRIVATE_ARMS_PAD_R; }
 /* The test file's text: absent, empty or starting with "off": off; anything else on. */
 static inline bool tfp_private_arms_word(const char *text) { return text && text[0] && strncmp(text, "off", 3) != 0; }
+/* Merge of rounds 81 and 82: which meshes the skin copy hook records this tick, and whether round 81's early refill (and round
+ * 75's late refill at the write) runs on them. reach: the reach's meshes are wanted (round 81's default with Animated arms off,
+ * or the reach_try.txt lever); early: the early refill as round 81 has it now; spawned / shown: the private unit exists / is
+ * drawn with the game's rig and its arm units hidden in the camera's pass; private_worlds: its world array is readable.
+ * Precedence: the private arms, while shown, replace the refill for the arms they draw: the game's rig and its arm units are
+ * not drawn, so nothing of theirs is refilled, and the private unit's own messages (the game thread's, after this mod's
+ * World.update_unit, already the reach) are only counted, never refilled; the early refill is off for that tick (its kept
+ * frame is then stale and is not applied when it comes back on). Not shown (the gate let go, or private_arms.txt off), round
+ * 81's refill of the game's rig is as it is without the private arms; a spawned unit's messages are counted only when the reach's
+ * meshes are not wanted (round 82 as merged). */
+enum { TFP_PRIVATE_SKIN_NONE = 0, TFP_PRIVATE_SKIN_REACH, TFP_PRIVATE_SKIN_PRIVATE };
+typedef struct TfpPrivateSkinPlan { unsigned meshes; bool early, patch; } TfpPrivateSkinPlan;
+static inline TfpPrivateSkinPlan tfp_private_arms_skin_plan(bool reach, bool early, bool spawned, bool shown, bool private_worlds) {
+  if (spawned && shown && private_worlds) return (TfpPrivateSkinPlan){TFP_PRIVATE_SKIN_PRIVATE, false, false};
+  if (reach) return (TfpPrivateSkinPlan){TFP_PRIVATE_SKIN_REACH, early, true};
+  if (spawned && private_worlds) return (TfpPrivateSkinPlan){TFP_PRIVATE_SKIN_PRIVATE, false, false};
+  return (TfpPrivateSkinPlan){TFP_PRIVATE_SKIN_NONE, early, true};
+}
 #endif

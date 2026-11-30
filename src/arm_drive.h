@@ -474,6 +474,12 @@ void tfp_arm_drive_set_reach_shoulder(const double *eye);
  * the next write (src/write_point.h keep) instead of at once: the left arm only, which the game's update does not read.
  * tfp_arm_drive_keep_written answers the write point once a draw has returned (game thread); _kept_take: how many since. */
 void tfp_arm_drive_set_reach_keep(bool keep);
+/* Round 81: with quiet the alone reach's put-back right after the primary draw (Animated arms off) writes the game's records
+ * back bit for bit but evaluates nothing (no World.update_unit of the rig, its arm units or the gun): in the game that update
+ * queues a skin message per mesh with the game's pose into the next frame's message pool, which the render side may apply
+ * after the reach's (docs/design/specs/2026-11-29-foregrip-direct.md, "Round 81"). The worlds keep the reach until the
+ * game's own evaluation of the next frame. Every other put-back (a let-go, a refusal, the release, put_back=next) evaluates. */
+void tfp_arm_drive_set_reach_quiet(bool quiet);
 /* Round 73: after this mod's writes in a frame (the gun's IK_left, the reach, the drive), every unit of the gun not where its
  * parent puts it is updated, parents first, so the gun's attachments and the hand stay on the gun (the user's "float"). Off
  * (the feel build's reach_try.txt tree=off): as up to round 72. On by default. */
@@ -513,6 +519,7 @@ unsigned tfp_arm_drive_private_source(uint32_t *rig, unsigned *camera_kind, uint
 /* Round 70: the defaults (the feel build's reach_try.txt changes them live, a test) */
 #define TFP_REACH_POLE TFP_REACH_POLE_EYE
 #define TFP_REACH_NATURAL_HOLD true
+#define TFP_REACH_QUIET false /* round 81: the lever's default (arm_points.txt): reach_try.txt put_back=locals; the default build's reach is quiet (src/write_point.h want.early) */
 #define TFP_REACH_KEEP false /* round 71: put back after the draw unless reach_try.txt says put_back=next */
 #define TFP_REACH_THUMB_FORWARD true
 /* After the primary draw has returned (src/render_slot.c, before tfp_arm_drive_after_render, on every draw the hook acted on):
