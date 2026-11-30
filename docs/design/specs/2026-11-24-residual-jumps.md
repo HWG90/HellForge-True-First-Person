@@ -2042,3 +2042,42 @@ remaining settle interval and helps verify whether an additive correction
 can return to baseline without a late lurch.
 [Bounded replay](/home/goose/.cache/tfp-swap-handoff.5HMTVrtP/uphill-bounded-offset.log) ·
 [Trace tails](/home/goose/.cache/tfp-swap-handoff.5HMTVrtP/uphill-tail.log)
+
+### Full recovery in the city railing test
+
+The long trace ran in Stable with the stock Liberator at 90° on build
+25480438. The run recorded eight traversal exits and 1.47–1.57 seconds
+of recovery per exit. The tall climb gained 2.24 m before release.
+One low-vault landing produced a 0.165 m timing-adjusted change of eye
+step. Its root dropped 0.204 m and immediately rebounded, distinct from
+the sustained uphill cases.
+
+Two low vaults had the sustained uphill gait used by the earlier replay.
+The first started rising from the railing into rubble at `18:30:10.378`,
+and a second crossing qualified at `18:30:50.341`. The compiled baseline
+matched the live height to within 0.14 mm. Applying the already-selected
+bounded correction to these newly recorded inputs gave these results:
+
+| Crossing | Peak vertical lag, baseline → trial | Peak change of eye step, baseline → trial |
+| --- | ---: | ---: |
+| First | 378.5 → 192.9 mm | 95.6 → 94.5 mm |
+| Repeat | 221.8 → 116.4 mm | 74.6 → 74.8 mm |
+
+Both replays measured more than 1.06 seconds from uphill qualification.
+By 750 ms the remaining trial offset was within 0.002 mm of baseline.
+The largest trial offset during recovery was 186 mm. A runtime candidate
+must carry that offset smoothly into an interrupted state, such as a
+weapon draw or aim, and account for multiple camera calls in a render
+frame. The recovery correction ran offline; the live DLL recorded the
+long trace with the existing camera filter.
+
+This run used planet 114, region tag 3, mission 185. The qualifying
+approach started at approximately `(-3.84, -9.60, 0.10)` facing 184°.
+The input held forward, waited 0.59 s, held climb for 0.27 s, waited
+0.30 s, held climb for 0.27 s, and released forward after 0.62 s.
+The route yielded two sustained rises in three attempts; use the
+recorded controller mask and pose to qualify each crossing.
+
+[Live trace](/home/goose/.cache/tfp-vault-full.QYPjE80k/full-vault-trace.log) ·
+[Traversal releases](/home/goose/.cache/tfp-vault-full.QYPjE80k/vaults.json) ·
+[Offline comparison](/home/goose/.cache/tfp-vault-full.QYPjE80k/recovery-comparison.json)
