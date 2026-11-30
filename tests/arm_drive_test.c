@@ -4661,9 +4661,10 @@ static void test_planted_carry(void) {
   put(locals_of(RIG) + 64 * 13, &left, 64);
   CHECK(planted_draw(1240).left_plant == 0);
   const TfpArmHands still_drawing = planted_draw(1400);
-  CHECK(still_drawing.left_plant == 0 && still_drawing.right_plant == 1);
+  CHECK(still_drawing.left_plant == 0 && still_drawing.right_plant > .5f && still_drawing.right_plant < .6f);
   planted_draw(1500);
-  const TfpArmHands idle = planted_draw(1620);
+  planted_draw(1620);
+  const TfpArmHands idle = planted_draw(1720);
   CHECK(idle.left_plant == 1 && idle.right_plant == 1);
   tfp_arm_drive_set_planted(true, TFP_ARM_REST_STAND, false);
 
@@ -4672,7 +4673,7 @@ static void test_planted_carry(void) {
   left.position[1] += .016f;
   put(locals_of(RIG) + 64 * TFP_GRAFT_RIG_SOCKET, &receiver, 64);
   put(locals_of(RIG) + 64 * 13, &left, 64);
-  const TfpArmHands walk = planted_draw(1660);
+  const TfpArmHands walk = planted_draw(1760);
   CHECK(walk.left_plant == 1 && walk.right_plant == 1);
   CHECK(hand_trace_gap(idle.receiver, walk.receiver) > .02f);
   CHECK(hand_trace_gap(idle.left_wrist, walk.left_wrist) < 1e-4f);
@@ -4680,28 +4681,30 @@ static void test_planted_carry(void) {
 
   left.position[1] += .18f;
   put(locals_of(RIG) + 64 * 13, &left, 64);
-  const TfpArmHands reach = planted_draw(1780);
+  const TfpArmHands reach = planted_draw(1880);
   CHECK(reach.left_plant == 0 && reach.right_plant == 1);
   CHECK(hand_trace_gap(walk.left_wrist, reach.left_wrist) > .15f);
   CHECK(hand_trace_gap(walk.right_wrist, reach.right_wrist) < 1e-4f);
   put(locals_of(RIG) + 64 * TFP_GRAFT_RIG_SOCKET, &game_locals[TFP_GRAFT_RIG_SOCKET], 64);
   reload_flag(true);
   tfp_arm_drive_set_planted(true, TFP_ARM_REST_NONE, false);
-  const TfpArmHands reload = planted_draw(1900);
+  const TfpArmHands reload = planted_draw(2000);
   CHECK(reload.left_plant == 0 && reload.right_plant == 1);
   CHECK(hand_trace_gap(idle.right_wrist, reload.right_wrist) < 1e-4f);
 
   TfpGraftLocal trigger = game_locals[34];
   trigger.position[1] += .05f;
   put(locals_of(RIG) + 64 * 34, &trigger, 64);
-  CHECK(planted_draw(1940).right_plant < 1);
+  CHECK(planted_draw(2040).right_plant < 1);
   put(locals_of(RIG) + 64 * 34, &game_locals[34], 64);
-  CHECK(planted_draw(2060).right_plant == 0);
+  CHECK(planted_draw(2160).right_plant == 0);
   reload_flag(false);
   tfp_arm_drive_set_planted(true, TFP_ARM_REST_STAND, true);
-  CHECK(planted_draw(2180).right_plant == 1);
+  const float returning = planted_draw(2280).right_plant;
+  CHECK(returning > .39f && returning < .41f);
+  CHECK(planted_draw(2460).right_plant == 1);
   tfp_arm_drive_set_hold(true);
-  CHECK(planted_draw(2300).right_plant == 0);
+  CHECK(planted_draw(2580).right_plant == 0);
   tfp_arm_drive_set_hand_trace(false);
 }
 

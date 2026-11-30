@@ -2463,6 +2463,8 @@ static unsigned plant_side(unsigned joint) {
   return node >= RIG_RIGHT_SHOULDER;
 }
 
+static const float PLANT_RETURN_MS = 300.f;
+
 /* Capture the game's held pose. The two shoulder roots are kept in the
  * weapon socket's frame and everything below them keeps its own local pose.
  * Because the weapon still uses the game's socket, the hands follow recoil,
@@ -2533,7 +2535,9 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
     const bool keep_trigger = reloading && !action && side == 1 && d.plant.arm[side].share == 1 &&
                               within(wrist, &d.plant.arm[side].wrist, .020f, 12.f);
     const bool keep = (ready && near) || keep_trigger;
-    d.plant.arm[side].share = tfp_arm_weight_step(d.plant.arm[side].share, !keep, elapsed);
+    /* Yield quickly for the action. Give the elbow time to settle back into carry, especially after ADS. */
+    const float step_ms = keep ? elapsed * (TFP_ARM_WEIGHT_MS / PLANT_RETURN_MS) : elapsed;
+    d.plant.arm[side].share = tfp_arm_weight_step(d.plant.arm[side].share, !keep, step_ms);
   }
   for (unsigned i = 0; i < socket_joint; ++i) {
     const unsigned parent = d.map.parent[i];

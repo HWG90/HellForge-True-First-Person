@@ -1608,3 +1608,36 @@ and broader weapon coverage are still pending.
 [Stock movement comparison](/home/goose/.cache/tfp-carry-capture.LVGLStbk/stock-primary-carry-comparison.mp4) ·
 [Adjudicator reload footage](/home/goose/.cache/tfp-carry-capture.LVGLStbk/plant-reload-aim-1.mp4) ·
 [Reload measurements](/home/goose/.cache/tfp-carry-capture.LVGLStbk/reload-intervals.json)
+
+#### Support elbow after ADS
+
+Mission 20 ran the 120° Bodycam action replay with the Adjudicator
+and Senator in the harness profile. The Adjudicator had a fitted
+grip. Crouch and prone movement retained carry after each stance
+change. Sprint, dive and full ADS yielded to the game. During the
+crouched ADS exit, the support elbow moved up to 51.42 mm in one
+frame relative to the receiver as it returned to carry. The trigger
+wrist stayed fixed relative to the receiver. The attempted ammo
+check opened the weapon wheel. The melee input produced no recorded
+arm action and remains unverified.
+
+The planted pose now returns over 300 ms. Release still uses 120 ms
+so the game's action can move the arm promptly. Mission 23 repeated
+the crouched ADS input at the same field of view and with the same
+loadout in a separate location. In the first 400 ms after aim exit,
+the largest support-elbow step was 33.88 mm and the support-wrist
+step fell from 14.02 to 11.86 mm. The receiver's largest step was
+about 64 mm in both passes. Both arms were fully planted 300 ms
+after exit in the revised pass. The revised grenade replay also
+returned both arms to carry. The dive input in mission 23 did not
+produce a confirmed dive.
+
+The opt-in pre-draw armor fix was enabled in these tests. Its watch
+reported zero visible body meshes across 15 sampled draws after a
+throw and four swaps in mission 20, and across three sampled draws
+after a throw in mission 23.
+
+[ADS exit comparison](/home/goose/.cache/tfp-arm-return.FpiIXmyK/ads-arm-return-comparison.mp4) ·
+[ADS return measurements](/home/goose/.cache/tfp-arm-return.FpiIXmyK/ads-return-comparison.json) ·
+[Action matrix](/home/goose/.cache/tfp-regular-action-matrix.PWLFhsS9/action-summary.json) ·
+[Grenade and swap render checks](/home/goose/.cache/tfp-regular-action-matrix.PWLFhsS9/render-draw-summary.json)
