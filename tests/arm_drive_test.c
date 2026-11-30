@@ -3790,18 +3790,20 @@ static bool rig_is_games(void) {
   return !memcmp(now, game_locals, sizeof now);
 }
 /* the gun's own IK_left (gun node 2) on the rig's own static left hand, as in the game (round 38), and a vertical grip
- * fitted `ahead` of it; the rig and the glove evaluated by the fake engine */
+ * fitted `ahead` of it when supplied; the rig and the glove evaluated by the fake engine */
 static void visible_world(const float *ahead, bool vertical) {
-  float own[3], fitted[3];
+  float own[3];
   const TfpGraftMatrix hand = body_now[body_left_hand()];
-  for (unsigned i = 0; i < 3; i++) own[i] = rig_world[13].values[12 + i] - hand.values[12 + i], fitted[i] = own[i] + ahead[i];
+  for (unsigned i = 0; i < 3; i++) own[i] = rig_world[13].values[12 + i] - hand.values[12 + i];
   fresh();
   grip_resources();
   grip_world(&rig_world[TFP_GRAFT_RIG_SOCKET], own, NULL);
   gik_gun();
-  fit_grip(fitted);
-  grip_node_vertical(vertical);
-  { /* the vertical node's turn, placed back where fit_grip put it */
+  if (ahead) { /* the vertical node's turn, placed back where fit_grip put it */
+    float fitted[3];
+    for (unsigned i = 0; i < 3; i++) fitted[i] = own[i] + ahead[i];
+    fit_grip(fitted);
+    grip_node_vertical(vertical);
     TfpGraftMatrix node;
     CHECK(read_fake(&f, worlds_of(FOREGRIP) + 64, &node, 64));
     for (unsigned i = 0; i < 3; i++) node.values[12 + i] = hand.values[12 + i] + fitted[i];
@@ -3887,6 +3889,51 @@ static void test_animated_foregrip_uses_native_hand(void) {
   for (int i = 0; i < 35; ++i) vis_draw(now += 16, note_drawn);
   tfp_arm_drive_grip_take(&grip);
   CHECK(grip.gate == TFP_ARM_GATE_RIG_ON && grip.state == TFP_ARM_GRIP_HELD && drawn_m < 1e-3f);
+}
+static void test_animated_stock_grip_uses_native_hand(void) {
+  visible_world(NULL, false);
+  evaluate_all(CAMERA);
+  TfpGraftMatrix camera, shoulder_world;
+  CHECK(read_fake(&f, worlds_of(CAMERA), &camera, sizeof camera));
+  CHECK(read_fake(&f, worlds_of(RIG) + 64 * 10, &shoulder_world, sizeof shoulder_world));
+  const TfpGraftMatrix shoulder_in_camera = tfp_graft_relative(&shoulder_world, &camera);
+  const double anchor[3] = {shoulder_in_camera.values[12], shoulder_in_camera.values[13], shoulder_in_camera.values[14]};
+  tfp_arm_drive_set(true, true, 1);
+  tfp_arm_drive_set_grip(true, false);
+  tfp_arm_drive_set_anchor(true, true, anchor, NULL);
+  uint64_t now = 1000;
+  TfpArmDriveGrip grip;
+  for (int i = 0; i < 35; ++i) vis_draw(now += 16, NULL);
+  tfp_arm_drive_grip_take(&grip);
+  CHECK(grip.nodes == 1 && !grip.attachment && grip.gate == TFP_ARM_GATE_RIG_ON);
+
+  /* Only the third-person arm swings away. The barrel and native wrist stay put. */
+  const unsigned left = body_left_hand();
+  TfpGraftMatrix swung = body_now[left];
+  swung.values[12] += .50f;
+  put(worlds_of(BODY) + 64 * left, &swung, sizeof swung);
+  for (int i = 0; i < 20; ++i) vis_draw(now += 16, NULL);
+  tfp_arm_drive_grip_take(&grip);
+  CHECK(grip.gate == TFP_ARM_GATE_RIG_ON && grip.state == TFP_ARM_GRIP_HELD);
+  CHECK(grip.let_fast == 0 && grip.let_far == 0 && grip.held == 20);
+
+  reload_flag(true);
+  vis_draw(now += 16, NULL);
+  tfp_arm_drive_grip_take(&grip);
+  CHECK(grip.gate == TFP_ARM_GATE_ACTION && grip.let_action == 1);
+  reload_flag(false);
+  for (int i = 0; i < 35; ++i) vis_draw(now += 16, NULL);
+  tfp_arm_drive_grip_take(&grip);
+  CHECK(grip.gate == TFP_ARM_GATE_RIG_ON && grip.state == TFP_ARM_GRIP_HELD);
+
+  /* The same stock weapon can also release for a native, unflagged action. */
+  const TfpGraftLocal shoulder = game_locals[10];
+  game_locals[10] = tfp_graft_bend_z(shoulder, 70);
+  game_pose();
+  vis_draw(now += 16, NULL);
+  tfp_arm_drive_grip_take(&grip);
+  CHECK(grip.gate == TFP_ARM_GATE_RIG_AWAY && grip.state == TFP_ARM_GRIP_FREE && grip.let_far == 1);
+  game_locals[10] = shoulder;
 }
 static void test_visible_hand_alone(void) {
   float ahead[3];
@@ -4763,6 +4810,7 @@ int main(int argc, char **argv) {
   test_game_ik_foregrip_direct();
   test_game_ik_foregrip_choice();
   test_animated_foregrip_uses_native_hand();
+  test_animated_stock_grip_uses_native_hand();
   test_visible_hand_alone();
   test_visible_hand_probe();
   test_gun_kept_together();
