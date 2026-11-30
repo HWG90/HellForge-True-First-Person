@@ -138,7 +138,7 @@ static TfpWritePoint wp;             /* game thread: src/write_point.h */
 static bool game_thread_now(void);
 static HfMod *hf_mod;
 enum { SKIN_RECORDS = 128, SKIN_GRAPHS = 8 };
-typedef struct SkinRecord { volatile LONG64 node, worlds, frame, graph; volatile LONG game; } SkinRecord; /* graph: round 75 (the node count) */
+typedef struct SkinRecord { volatile LONG64 node, worlds, frame, graph, queue; volatile LONG game; } SkinRecord; /* queue: round 81 */ /* graph: round 75 (the node count) */
 static SkinRecord skin_records[SKIN_RECORDS];
 static volatile LONG skin_next;
 static volatile LONG64 skin_frame = 1;            /* this frame's number: the primary draw's return starts the next */
@@ -150,6 +150,37 @@ static volatile LONG skin_patched, skin_unmatched, skin_seen_worker, skin_seen_g
 static char skin_text[200];
 static char skin_sample[160]; /* round 75: one worker message against the game thread's of the same mesh, for the Skin: line */
 typedef void (*SkinCopy)(void *, void *, const int32_t *, uint32_t);
+/* ---- round 81: the early refill (reach_try.txt skin=early; src/skin_patch.h tfp_skin_early_keep / _refill) ----
+ * At the write (game thread) the reach's meshes' worlds are taken before it (the game's) and after it (the reach's) and kept as
+ * the moved nodes relative to the rig's node 7 (early_buf, by frame); on the next frame each worker message of those meshes is
+ * refilled from them in the detour, right after the copy appended it, on the rig's node 7 as the worker finds it. */
+enum { EARLY_NODES = 256 };
+typedef struct EarlyFrame { volatile LONG64 frame; uint64_t rig_worlds; struct { uint64_t worlds; TfpSkinEarly e; } mesh[8]; } EarlyFrame;
+static EarlyFrame early_buf[2];
+static uint8_t early_game[8][EARLY_NODES * 64];
+static uint64_t early_game_worlds[8];
+static uint32_t early_game_nodes[8];
+static TfpGraftMatrix early_game_root;
+static uint64_t early_rig;
+static bool early_on;
+static volatile LONG early_patched, early_left, early_kept_nodes;
+static volatile LONG64 *skin_frame_ref(void);
+static void early_refill(uint8_t *node, uint64_t worlds) {
+  const LONG64 now = *skin_frame_ref();
+  const EarlyFrame *b = &early_buf[(now - 1) & 1];
+  if (InterlockedCompareExchange64((volatile LONG64 *)&b->frame, 0, 0) != now - 1) return;
+  for (int i = 0; i < 8; i++) {
+    if (b->mesh[i].worlds != worlds) continue;
+    TfpGraftMatrix root;
+    uint32_t n = 0;
+    __try { /* the worker's own message and the rig's live worlds; a fault leaves the game's message as it is */
+      memcpy(&root, (const void *)(uintptr_t)(b->rig_worlds + 64 * (uint64_t)TFP_GRAFT_RIG_ROOT), 64);
+      n = tfp_skin_early_refill(node, &b->mesh[i].e, &root);
+    } __except (EXCEPTION_EXECUTE_HANDLER) { n = 0; }
+    InterlockedIncrement(n ? &early_patched : &early_left);
+    return;
+  }
+}
 static void skin_detour(void *queue, void *graph, const int32_t *indices, uint32_t count) {
   ((SkinCopy)(uintptr_t)skin_original)(queue, graph, indices, count);
   if (!InterlockedCompareExchange(&skin_on, 0, 0) || !queue || !graph || !count) return;
@@ -162,14 +193,44 @@ static void skin_detour(void *queue, void *graph, const int32_t *indices, uint32
   const LONG i = (InterlockedIncrement(&skin_next) - 1) & (SKIN_RECORDS - 1);
   const LONG game = game_thread_now();
   InterlockedExchange64(&skin_records[i].node, 0);
+  skin_records[i].queue = (LONG64)(uintptr_t)queue;
   skin_records[i].worlds = worlds, skin_records[i].graph = (LONG64)(uintptr_t)graph, skin_records[i].frame = InterlockedCompareExchange64(&skin_frame, 0, 0), skin_records[i].game = game;
   InterlockedExchange64(&skin_records[i].node, (LONG64)(uintptr_t)node);
   InterlockedIncrement(game ? &skin_seen_game : &skin_seen_worker);
+  if (early_on && !game) early_refill(node, (uint64_t)worlds); /* round 81 */
 }
 /* Game thread, after the reach's refresh: every worker message of this frame for a reach mesh is refilled from the mesh's own
  * world matrices, which now hold the reach (round 75, tfp_skin_refill: round 74 copied the game thread's message of the same
  * mesh over it, but the two never carry the same nodes, so nothing was ever patched). The first such message of the frame is
  * also compared with the game thread's newest of the same mesh, for the log. */
+/* Round 81 probe: where the workers' messages of this frame are when the reach is written (before the render preparation hands
+ * the pool over) and once the draw has returned: in the world's current pool or an earlier one, read by the render side yet
+ * (src/skin_patch.h tfp_skin_queue_in_pool / _read). Reads only, through tfp_win_read. */
+static volatile LONG skin_probe[5]; /* in the current pool, in another, read at the write, read at the draw's return, not readable */
+static bool skin_queue_was_read(uint64_t queue) {
+  uint8_t q[0x20];
+  if (!tfp_win_read(queue, q, sizeof q)) return InterlockedIncrement(&skin_probe[4]), false;
+  uint64_t at;
+  memcpy(&at, q + TFP_SKIN_QUEUE_READ, 8);
+  return at != queue + TFP_SKIN_QUEUE_SENTINEL;
+}
+static void skin_probe_frame(uint64_t world, bool at_return) {
+  uint8_t pool[TFP_SKIN_POOL_CHUNKS + 16 * 8];
+  uint64_t scene = 0, at = 0;
+  const bool have_pool = !at_return && world && tfp_win_read(world + TFP_SKIN_WORLD_SCENE, &scene, 8) && scene &&
+                         tfp_win_read(scene + TFP_SKIN_SCENE_POOL, &at, 8) && at && tfp_win_read(at, pool, sizeof pool);
+  const LONG64 frame = InterlockedCompareExchange64(&skin_frame, 0, 0);
+  const LONG last = InterlockedCompareExchange(&skin_next, 0, 0);
+  for (LONG k = 0; k < SKIN_RECORDS; k++) {
+    SkinRecord *r = &skin_records[(last - 1 - k) & (SKIN_RECORDS - 1)];
+    if (!InterlockedCompareExchange64(&r->node, 0, 0) || r->frame != frame || r->game || !r->queue) continue;
+    if (have_pool) InterlockedIncrement(&skin_probe[tfp_skin_queue_in_pool(pool, (const uint8_t *)(uintptr_t)r->queue) ? 0 : 1]);
+    if (skin_queue_was_read((uint64_t)r->queue)) InterlockedIncrement(&skin_probe[at_return ? 3 : 2]);
+  }
+}
+void tfp_render_slot_skin_probe(uint64_t out[5]) {
+  for (int i = 0; i < 5; i++) out[i] = (uint64_t)InterlockedExchange(&skin_probe[i], 0);
+}
 static void skin_patch_frame(void) {
   if (!skin_hooked || !InterlockedCompareExchange(&skin_on, 0, 0)) return;
   const LONG64 frame = InterlockedCompareExchange64(&skin_frame, 0, 0);
@@ -203,13 +264,17 @@ static void skin_patch_frame(void) {
  * frame's pool, src/skin_patch.h) refilled with the reach's matrices as the draw had them. skin_keep_frame (game thread, after
  * skin_patch_frame) copies the reach's meshes' world arrays; skin_after_put_back (game thread, once the put-back has run) refills
  * the game thread's messages recorded since the draw returned from those copies. */
-enum { SKIN_KEEP_NODES = 256 };
-static struct { uint64_t worlds; uint32_t nodes; uint8_t m[SKIN_KEEP_NODES * 64]; } skin_kept[SKIN_GRAPHS];
+enum { SKIN_KEEP_NODES = 256, SKIN_KEEP_FRAMES = 4 };
+typedef struct SkinKept { volatile uint64_t worlds; volatile uint32_t nodes, id; uint8_t m[SKIN_KEEP_NODES * 64]; } SkinKept;
+static SkinKept skin_ring[SKIN_KEEP_FRAMES][SKIN_GRAPHS]; /* round 81: the reach's matrices of the last frames (the apply probe) */
+static SkinKept *skin_kept = skin_ring[0];                /* this frame's */
 static bool skin_all;
+static volatile LONG apply_armed;
 static volatile LONG skin_after_patched, skin_after_left;
 static void skin_keep_frame(void) {
+  if ((!skin_all && !InterlockedCompareExchange(&apply_armed, 0, 0)) || !skin_hooked || !InterlockedCompareExchange(&skin_on, 0, 0)) return;
+  skin_kept = skin_ring[InterlockedCompareExchange64(&skin_frame, 0, 0) % SKIN_KEEP_FRAMES];
   for (int i = 0; i < SKIN_GRAPHS; i++) skin_kept[i].worlds = 0;
-  if (!skin_all || !skin_hooked || !InterlockedCompareExchange(&skin_on, 0, 0)) return;
   const LONG64 frame = InterlockedCompareExchange64(&skin_frame, 0, 0);
   const LONG last = InterlockedCompareExchange(&skin_next, 0, 0);
   int kept = 0;
@@ -224,7 +289,7 @@ static void skin_keep_frame(void) {
     for (int j = 0; j < kept && !have; j++) have = skin_kept[j].worlds == worlds;
     if (have) continue;
     memcpy(skin_kept[kept].m, (const void *)(uintptr_t)worlds, (size_t)nodes * 64);
-    skin_kept[kept].nodes = nodes, skin_kept[kept].worlds = worlds, kept++;
+    skin_kept[kept].nodes = nodes, skin_kept[kept].id = *(const volatile uint32_t *)(graph + 4), skin_kept[kept].worlds = worlds, kept++;
   }
 }
 static void skin_after_put_back(void) {
@@ -243,8 +308,182 @@ static void skin_after_put_back(void) {
   }
 }
 void tfp_render_slot_set_skin_all(bool on) { skin_all = on; }
+/* ---- round 81: the apply probe (src/skin_patch.h TFP_SKIN_APPLY_PIN) ----
+ * A HellForge hook on the render side's queue applier (exe+0x1e84a0); while armed (reach_try.txt probe=apply) it reads, before
+ * forwarding, every message of the queue still to be applied, and for each type-2 message of one of the reach's meshes (by the
+ * scene graph's id) says whether its matrices are the reach's as written in one of the last four frames (skin_ring), whether
+ * a message of the same mesh that is the reach's follows it in the same queue, and whether it was appended by the hooked copy
+ * (exe+0x4f20b0, skin_records). Reads only, inside __try; it calls nothing. Forwarded as it came. */
+typedef uint64_t (*ApplyQueue)(void *, void *, void *, void *, void *);
+static void *apply_original;
+static bool apply_hooked;
+enum { AP_MESSAGES, AP_REACH, AP_NEAR, AP_OTHER, AP_OTHER_LAST, AP_UNKNOWN, AP_OTHER_UNKNOWN, AP_QUEUES, AP_FAULTS, AP_PARALLEL, AP_COUNT };
+static volatile LONG apply_counts[AP_COUNT];
+static char apply_sample[200];
+static volatile LONG apply_sampled;
+static int apply_mesh(uint32_t id) {
+  for (int i = 0; i < SKIN_GRAPHS; i++)
+    if (skin_kept[i].worlds && skin_kept[i].id == id) return i;
+  return -1;
+}
+/* the smallest largest difference of the message's matrices from the reach's of the same mesh in the kept frames */
+static float apply_off(uint32_t id, const TfpSkinMessage *m) {
+  float best = 1e30f;
+  for (int f = 0; f < SKIN_KEEP_FRAMES; f++)
+    for (int g = 0; g < SKIN_GRAPHS; g++) {
+      const SkinKept *k = &skin_ring[f][g];
+      if (!k->worlds || k->id != id) continue;
+      float worst = 0;
+      for (uint32_t i = 0; i < m->count && worst < best; i++) {
+        const uint32_t node = m->indices[i];
+        if (node >= k->nodes) continue;
+        for (unsigned r = 0; r < 3; r++)
+          for (unsigned c = 0; c < 4; c++) {
+            float a, b;
+            memcpy(&a, m->matrices + (size_t)i * TFP_SKIN_MATRIX + 4 * (r * 4 + c), 4), memcpy(&b, k->m + (size_t)node * 64 + 4 * (c * 4 + r), 4);
+            const float d = a > b ? a - b : b - a;
+            if (d > worst) worst = d;
+          }
+      }
+      if (worst < best) best = worst;
+    }
+  return best;
+}
+static bool apply_known(const uint8_t *node) {
+  for (int k = 0; k < SKIN_RECORDS; k++)
+    if ((const uint8_t *)(uintptr_t)skin_records[k].node == node) return true;
+  return false;
+}
+static void apply_scan(const uint8_t *queue) {
+  enum { SEEN = 32 };
+  struct { uint32_t id; bool reach, known; unsigned at; float off; } seen[SEEN];
+  unsigned n = 0, at = 0, kind = 0;
+  __try {
+    kind = *(const volatile uint32_t *)(queue + 0x28);
+    const uint8_t *p = *(const uint8_t *const volatile *)(queue + TFP_SKIN_QUEUE_READ);
+    while (p && (p = *(const uint8_t *const volatile *)p) != NULL && at < 200000) {
+      at++;
+      const uint16_t poff = *(const volatile uint16_t *)(p + 0xe);
+      const uint8_t *payload = p + poff;
+      if (*(const volatile uint32_t *)payload != TFP_SKIN_TYPE) continue;
+      const uint32_t id = *(const volatile uint32_t *)(payload + 4);
+      if (apply_mesh(id) < 0 || n >= SEEN) continue;
+      TfpSkinMessage m;
+      if (!tfp_skin_message((uint8_t *)(uintptr_t)p, &m)) continue;
+      const float off = apply_off(id, &m);
+      seen[n].id = id, seen[n].off = off, seen[n].reach = off < 1e-4f, seen[n].known = apply_known(p), seen[n].at = at, n++;
+    }
+  } __except (EXCEPTION_EXECUTE_HANDLER) { InterlockedIncrement(&apply_counts[AP_FAULTS]); return; }
+  if (!n) return;
+  InterlockedIncrement(&apply_counts[AP_QUEUES]);
+  if (kind == 3 || kind == 4) InterlockedIncrement(&apply_counts[AP_PARALLEL]);
+  for (unsigned i = 0; i < n; i++) {
+    InterlockedIncrement(&apply_counts[AP_MESSAGES]);
+    if (!seen[i].known) InterlockedIncrement(&apply_counts[AP_UNKNOWN]);
+    if (seen[i].reach) { InterlockedIncrement(&apply_counts[AP_REACH]); continue; }
+    if (seen[i].off < .01f) { InterlockedIncrement(&apply_counts[AP_NEAR]); continue; } /* round 81: within 1 cm of a reach (the early refill) */
+    InterlockedIncrement(&apply_counts[AP_OTHER]);
+    if (!seen[i].known) InterlockedIncrement(&apply_counts[AP_OTHER_UNKNOWN]);
+    bool later = false;
+    for (unsigned j = i + 1; j < n && !later; j++) later = seen[j].id == seen[i].id && seen[j].reach;
+    if (later) continue;
+    InterlockedIncrement(&apply_counts[AP_OTHER_LAST]);
+    if (!InterlockedCompareExchange(&apply_sampled, 1, 0))
+      snprintf(apply_sample, sizeof apply_sample, "one: mesh %08x, queue kind %u, message %u of the queue, %s, %.4f off the nearest reach",
+               seen[i].id, kind, seen[i].at, seen[i].known ? "from the hooked copy" : "not from the hooked copy", (double)seen[i].off);
+  }
+}
+static uint64_t apply_detour(void *scene, void *queue, void *a, void *b, void *c) {
+  if (queue && InterlockedCompareExchange(&apply_armed, 0, 0)) apply_scan((const uint8_t *)queue);
+  return ((ApplyQueue)(uintptr_t)apply_original)(scene, queue, a, b, c);
+}
+static const char *apply_install(void) {
+  static const struct { const char *name; bool exe; uint32_t rva; const char *hex; } pin = TFP_SKIN_APPLY_PIN;
+  uint8_t code[64], live[TFP_SKIN_LIVE];
+  if (apply_hooked) return NULL;
+  if (!hf || !hf_mod || !hf->hook || !hf->read_code) return "HellForge's hook is not available";
+  const uint64_t exe = tfp_win_exe(), at = exe + pin.rva;
+  const unsigned n = (unsigned)strlen(pin.hex) / 2;
+  if (!exe || n > sizeof code || hf->read_code((uintptr_t)at, code, n) != 0 || hf->read((uintptr_t)at, live, sizeof live) != 0)
+    return "the render side's queue applier (exe+0x1e84a0) could not be read";
+  for (unsigned i = 0; i < n; i++) {
+    unsigned byte = 0;
+    sscanf(pin.hex + 2 * i, "%2x", &byte);
+    if (code[i] != (uint8_t)byte) return "the render side's queue applier (exe+0x1e84a0) differs from build 25480438's";
+  }
+  if (memcmp(code, live, sizeof live)) return "the render side's queue applier (exe+0x1e84a0) is hooked by another mod";
+  if (!tfp_win_executable(at)) return "the render side's queue applier (exe+0x1e84a0) is not executable code";
+  void *original = NULL;
+  if (hf->hook(hf_mod, (uintptr_t)at, (void *)apply_detour, &original) != 0 || !original) return "HellForge refused the hook of the render side's queue applier (exe+0x1e84a0)";
+  apply_original = original;
+  apply_hooked = true;
+  return NULL;
+}
+void tfp_render_slot_set_apply_probe(bool on) { InterlockedExchange(&apply_armed, on && apply_hooked); }
+const char *tfp_render_slot_apply_line(void) {
+  static char line[600];
+  LONG v[AP_COUNT];
+  for (int i = 0; i < AP_COUNT; i++) v[i] = InterlockedExchange(&apply_counts[i], 0);
+  if (!v[AP_MESSAGES] && !v[AP_FAULTS]) return NULL;
+  snprintf(line, sizeof line, "%ld messages of the reach's meshes read by the render side before applying, in %ld queues (%ld of kind 3/4, applied as parallel jobs): "
+           "%ld the reach's, %ld within 0.01 of one, %ld not (%ld of them last of their mesh in their queue; %ld not from the hooked copy); %ld of all not from the hooked copy; "
+           "%ld faults%s%s", (long)v[AP_MESSAGES], (long)v[AP_QUEUES], (long)v[AP_PARALLEL], (long)v[AP_REACH], (long)v[AP_NEAR], (long)v[AP_OTHER], (long)v[AP_OTHER_LAST],
+           (long)v[AP_OTHER_UNKNOWN], (long)v[AP_UNKNOWN], (long)v[AP_FAULTS], InterlockedExchange(&apply_sampled, 0) ? "; " : "", apply_sample);
+  return line;
+}
 void tfp_render_slot_skin_after_counts(uint64_t *patched, uint64_t *left) {
   *patched = (uint64_t)InterlockedExchange(&skin_after_patched, 0), *left = (uint64_t)InterlockedExchange(&skin_after_left, 0);
+}
+static volatile LONG64 *skin_frame_ref(void) { return &skin_frame; }
+/* the reach's meshes' worlds as the game left them (before the write), with their node counts from this frame's records */
+static void early_take_game(void) {
+  early_rig = 0;
+  for (int i = 0; i < 8; i++) early_game_worlds[i] = 0;
+  if (!early_on || !skin_hooked || !InterlockedCompareExchange(&skin_on, 0, 0)) return;
+  const LONG64 frame = InterlockedCompareExchange64(&skin_frame, 0, 0);
+  const LONG last = InterlockedCompareExchange(&skin_next, 0, 0);
+  const uint64_t rig = (uint64_t)InterlockedCompareExchange64(&skin_worlds[0], 0, 0);
+  if (!rig || !tfp_win_read(rig + 64 * (uint64_t)TFP_GRAFT_RIG_ROOT, &early_game_root, 64)) return;
+  for (int g = 0; g < SKIN_GRAPHS && g < 8; g++) {
+    const uint64_t worlds = (uint64_t)InterlockedCompareExchange64(&skin_worlds[g], 0, 0);
+    if (!worlds) continue;
+    for (LONG k = 0; k < SKIN_RECORDS; k++) {
+      SkinRecord *r = &skin_records[(last - 1 - k) & (SKIN_RECORDS - 1)];
+      if (!InterlockedCompareExchange64(&r->node, 0, 0) || r->frame != frame || (uint64_t)r->worlds != worlds || !r->graph) continue;
+      uint32_t nodes = 0;
+      if (!tfp_win_read((uint64_t)r->graph + TFP_SKIN_GRAPH_NODES, &nodes, 4) || !nodes || nodes > EARLY_NODES ||
+          !tfp_win_read(worlds, early_game[g], (size_t)nodes * 64))
+        break;
+      early_game_nodes[g] = nodes, early_game_worlds[g] = worlds;
+      break;
+    }
+  }
+  early_rig = rig;
+}
+/* after the write: the moved nodes relative to node 7 kept for the next frame's workers */
+static void early_publish(void) {
+  if (!early_on || !early_rig) return;
+  const LONG64 frame = InterlockedCompareExchange64(&skin_frame, 0, 0);
+  EarlyFrame *b = &early_buf[frame & 1];
+  static uint8_t reach[EARLY_NODES * 64];
+  TfpGraftMatrix root;
+  InterlockedExchange64(&b->frame, 0);
+  if (!tfp_win_read(early_rig + 64 * (uint64_t)TFP_GRAFT_RIG_ROOT, &root, 64)) return;
+  LONG kept = 0;
+  for (int g = 0; g < 8; g++) {
+    b->mesh[g].worlds = 0;
+    if (!early_game_worlds[g] || !tfp_win_read(early_game_worlds[g], reach, (size_t)early_game_nodes[g] * 64)) continue;
+    const uint32_t moved = tfp_skin_early_keep(&b->mesh[g].e, early_game[g], reach, early_game_nodes[g], &early_game_root, &root);
+    if (moved) b->mesh[g].worlds = early_game_worlds[g], kept += (LONG)moved;
+  }
+  b->rig_worlds = early_rig;
+  InterlockedExchangeAdd(&early_kept_nodes, kept);
+  InterlockedExchange64(&b->frame, frame);
+}
+void tfp_render_slot_set_skin_early(bool on) { early_on = on; }
+void tfp_render_slot_skin_early_counts(uint64_t *patched, uint64_t *left, uint64_t *kept) {
+  *patched = (uint64_t)InterlockedExchange(&early_patched, 0), *left = (uint64_t)InterlockedExchange(&early_left, 0);
+  *kept = (uint64_t)InterlockedExchange(&early_kept_nodes, 0);
 }
 const char *tfp_render_slot_skin_sample(void) { return skin_sample; }
 void tfp_render_slot_set_skin_meshes(const uint64_t *worlds, unsigned n) {
@@ -284,7 +523,10 @@ static bool ops_render(void *user, uint64_t world) {
   LARGE_INTEGER t0, t1;
   QueryPerformanceCounter(&t0);
   tfp_copy_watch_point(TFP_CW_WRITE);
+  early_take_game(); /* round 81: the reach's meshes as the game left them */
   const bool after = tfp_arm_drive_render(world, true);
+  if (after) early_publish();
+  if (after && skin_hooked && InterlockedCompareExchange(&skin_on, 0, 0)) skin_probe_frame(world, false); /* round 81, before the refill */
   if (after) skin_patch_frame(), skin_keep_frame(); /* round 74: the game's messages of the reach's meshes carry the reach too */
   QueryPerformanceCounter(&t1);
   const LONG64 spent = t1.QuadPart - t0.QuadPart; /* what the arm drive costs this frame, for the Arms line */
@@ -458,6 +700,7 @@ const char *tfp_render_slot_install(void) {
     if (extra) return extra;
     if (rig_wanted && (extra = rig_install())) return extra;
     if (skin_wanted && (extra = skin_install())) return extra;
+    if (skin_wanted && (extra = apply_install())) return extra; /* round 81 */
     tfp_write_point_reset(&wp, tfp_render_slot_point());
     InterlockedExchange(&armed, 1);
     return NULL;
@@ -471,6 +714,7 @@ const char *tfp_render_slot_install(void) {
   const char *extra = extras_install();
   if (!extra && rig_wanted) extra = rig_install(); /* round 74 */
   if (!extra && skin_wanted) extra = skin_install();
+  if (!extra && skin_wanted) extra = apply_install(); /* round 81 */
   if (extra) { /* all or none: the draw's slot comes out again */
     extras_restore();
     tfp_render_slot_restore();
@@ -540,6 +784,7 @@ static __declspec(noinline) void render_thunk(void *world, void *camera, void *v
   } __finally {
     /* round 67: the probe's last point, the hand as the draw left it (reads only); then the game's values go back */
     if (acted) stamp(4), tfp_copy_watch_point(TFP_CW_DRAW_RETURN);
+    if (acted && skin_hooked && InterlockedCompareExchange(&skin_on, 0, 0)) skin_probe_frame(0, true); /* round 81 */
     if (from == tfp_win_game() + B_GAME_PRIMARY_RETURN) InterlockedIncrement64(&skin_frame); /* round 74: the next frame's messages */
     tfp_write_point_draw_end(&wp, &drawn, &drive_ops);
     if (acted) depth = 0;

@@ -1041,8 +1041,20 @@ static void arms_tick(void) {
         uint64_t worker, game, patched, unmatched;
         next_skin = now + 1000;
         tfp_render_slot_skin_counts(&worker, &game, &patched, &unmatched);
-        uint64_t after_patched, after_left;
+        uint64_t after_patched, after_left, probe[5];
         tfp_render_slot_skin_after_counts(&after_patched, &after_left);
+        tfp_render_slot_skin_probe(probe);
+        uint64_t early[3];
+        tfp_render_slot_skin_early_counts(&early[0], &early[1], &early[2]);
+        if (early[0] || early[1] || early[2])
+          say("Skin: early: %llu workers' messages refilled as they were copied, from the last frame's reach on the rig's node 7 as found; %llu left; %llu nodes kept at the writes",
+              (unsigned long long)early[0], (unsigned long long)early[1], (unsigned long long)early[2]);
+        const char *applied = tfp_render_slot_apply_line();
+        if (applied) say("Skin: applied: %s", applied);
+        if (probe[0] || probe[1] || probe[2] || probe[3] || probe[4])
+          say("Skin: pools: the workers' messages at the write %llu in the world's current pool, %llu in an earlier one, %llu already read by the render side; "
+              "%llu read once the draw returned; %llu queues not readable", (unsigned long long)probe[0], (unsigned long long)probe[1],
+              (unsigned long long)probe[2], (unsigned long long)probe[3], (unsigned long long)probe[4]);
         if (worker || game || patched || unmatched)
           say("Skin: %u meshes; messages recorded: %llu by the workers, %llu by the game thread; %llu of the game's refilled with the reach's matrices, %llu left; "
               "after the draw %llu refilled, %llu left; %s",
@@ -1122,8 +1134,10 @@ static void arms_tick(void) {
           const char *wait_at = strstr(text, "wait_us=");
           if (wait_at) sscanf(wait_at + 8, "%u", &wait);
           tfp_render_slot_set_wait_us(wait);
-          skin_try = strstr(text, "skin=on") != NULL || strstr(text, "skin=all") != NULL; /* round 74: the game's skin messages of the reach's meshes given the reach */
+          skin_try = strstr(text, "skin=on") != NULL || strstr(text, "skin=all") != NULL || strstr(text, "skin=early") != NULL;
+          tfp_render_slot_set_skin_early(strstr(text, "skin=early") != NULL); /* round 81: refilled as the workers copy */ /* round 74: the game's skin messages of the reach's meshes given the reach */
           tfp_render_slot_set_skin_all(strstr(text, "skin=all") != NULL); /* round 81: the put-back's messages too */
+          tfp_render_slot_set_apply_probe(strstr(text, "probe=apply") != NULL); /* round 81: the render side's queues read before applying */
           const bool quiet = strstr(text, "put_back=locals") ? true : strstr(text, "put_back=update") ? false : TFP_REACH_QUIET;
           tfp_arm_drive_set_reach_quiet(quiet); /* round 81 */
           say("Test: reach_try.txt: the reach's put-back after the draw %s; the put-back's skin messages %s", quiet ? "writes the records only (put_back=locals; round 81)" : "writes the records and updates the rig and its arm units",
