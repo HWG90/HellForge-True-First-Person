@@ -44,6 +44,7 @@ import aim
 import dive
 import drive
 import matrix
+import trace
 
 SKIP = {"toggle-off-on", "toggle-fast", "ragdoll", "death", "idle", "aim-scope-zoom"}   # the zoom needs a scoped rifle
 # What is left pressed or changed by a phase and has to be undone before the next (a crouch that is left on).
@@ -277,6 +278,7 @@ def main(argv):
     print("  the whole log: " + counted(j["pops"]))
     print("  " + aim_summary(aims, lines))
     print("  " + dive_summary(dives))
+    print("  " + trace.head_text(trace.head_summary(lines)))   # round 76: head hiding through the run
     if skipped:
         print("  " + unplayed_summary(skipped))
     for row in bad:

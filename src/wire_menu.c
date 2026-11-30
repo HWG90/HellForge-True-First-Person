@@ -98,6 +98,11 @@ static const Control CONTROLS[] = {
   ROW("fov_aim_degrees", TFP_MK_SLIDER, "Aim field of view (degrees)", 2, L(fov_aim_degrees), RANGE(20, 90, 1), .aim_chosen_only = true,
       TIP("The field of view in full aim when Aim field of view is A chosen value. Smaller is more zoom. Default 50."),
       .note = "Used when Aim field of view is A chosen value."),
+  /* round 77 (src/fov_lock.h tfp_fov_optic_magnifies) */
+  ROW("optic_zoom", TFP_MK_TOGGLE, "Scopes: the game's zoom", 2, L(optic_zoom),
+      TIP("In full aim through a magnifying scope, show the game's own zoom, whatever Aim field of view says, so the scope fills the view "
+          "as in the game. Sights that do not magnify, and every view outside full aim, keep your field of view. Off: Aim field of view "
+          "decides for scopes too. Default on.")),
   ROW("ads_sight_cm", TFP_MK_SLIDER, "Sight distance in aim (cm)", 2, L(ads_sight_cm), RANGE(0, 30, 1),
       TIP("How close full aim brings the sight to your eye. The weapon is moved toward you until its sight is this far away; a sight that "
           "is already closer is left where it is. 0 keeps the game's own distance (the default). Fine-tune one weapon with the placement "

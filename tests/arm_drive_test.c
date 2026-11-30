@@ -4282,10 +4282,48 @@ static void test_game_ik_maths(void) {
   CHECK(!strcmp(tfp_gik_why_name(TFP_GIK_GUN_OWN), "the hand holds the gun's own node, where the game's IK already is") && !strcmp(tfp_gik_why_name(99), "?"));
 }
 
+/* Round 78: the shake trace (tfp_arm_drive_shake_take). Off (the default): driven frames leave nothing and change nothing.
+ * On: one sample per driven frame, read-only (the same joints written as with it off), with the weight and fire flag the
+ * tick gave, the drawn socket in the rig's eye's frame equal to the socket the drive wrote, and the game's own socket. */
+static void kick_stub(float out[3]) { out[0] = 1, out[1] = 2, out[2] = 3; }
+static void test_shake_trace(void) {
+  TfpArmShake got[8];
+  TfpGraftLocal off[TFP_GRAFT_RIG_NODES], on[TFP_GRAFT_RIG_NODES];
+  fresh();
+  tfp_arm_drive_set(true, false, 1);
+  CHECK(!tfp_arm_drive_render(WORLD, true) && stats().frames == 1);
+  CHECK(tfp_arm_drive_shake_take(got, 8) == 0);
+  rig_locals(off);
+  fresh();
+  tfp_arm_drive_set_shake_trace(true, kick_stub);
+  tfp_arm_drive_set_fire(true);
+  tfp_arm_drive_set(true, false, .5f);
+  CHECK(!tfp_arm_drive_render(WORLD, true) && stats().frames == 1);
+  CHECK(tfp_arm_drive_shake_take(got, 8) == 1 && tfp_arm_drive_shake_take(got + 1, 7) == 0);
+  CHECK(got[0].fire && got[0].weight == .5f && got[0].frame >= 1 && got[0].eye_turn == 0 && got[0].kick[0] == 1 && got[0].kick[2] == 3);
+  { /* the drawn socket: the socket local the drive wrote, through the rig's root, in the eye's frame */
+    TfpGraftLocal now[TFP_GRAFT_RIG_NODES];
+    rig_locals(now);
+    const TfpGraftMatrix local = tfp_graft_local_matrix(&now[TFP_GRAFT_RIG_SOCKET]), own_local = tfp_graft_local_matrix(&game_locals[TFP_GRAFT_RIG_SOCKET]);
+    const TfpGraftMatrix world = tfp_graft_product(&local, &rig_world[TFP_GRAFT_RIG_ROOT]), own_world = tfp_graft_product(&own_local, &rig_world[TFP_GRAFT_RIG_ROOT]);
+    const TfpGraftMatrix eye = tfp_graft_relative(&world, &rig_world[TFP_GRAFT_RIG_EYE]), own = tfp_graft_relative(&own_world, &rig_world[TFP_GRAFT_RIG_EYE]);
+    for (unsigned i = 0; i < 3; ++i) CHECK(fabsf(got[0].drawn[i] - eye.values[12 + i]) < 1e-4f && fabsf(got[0].own[i] - own.values[12 + i]) < 1e-4f);
+  }
+  tfp_arm_drive_set(true, false, 1);
+  tfp_arm_drive_set_fire(false);
+  CHECK(!tfp_arm_drive_render(WORLD, true));
+  CHECK(tfp_arm_drive_shake_take(got, 8) == 1 && !got[0].fire && got[0].weight == 1);
+  rig_locals(on);
+  CHECK(!memcmp(on, off, sizeof on)); /* read-only: the joints are those of the frame without the trace */
+  tfp_arm_drive_set_shake_trace(false, NULL);
+  CHECK(!tfp_arm_drive_render(WORLD, true) && tfp_arm_drive_shake_take(got, 8) == 0);
+}
+
 int main(int argc, char **argv) {
   if (argc != 2 && argc != 3) { fprintf(stderr, "usage: arm_drive_test FIXTURE [EVERY-FRAME-FIXTURE]\n"); return 2; }
   load(argv[1]);
   test_off_and_idle();
+  test_shake_trace();
   test_leave_native_view();
   test_put_back_keeps_game_writes();
   test_drive();

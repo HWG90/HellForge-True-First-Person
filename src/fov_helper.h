@@ -123,6 +123,12 @@ void tfp_fov_set_lock(float radians, bool zoom_when_aiming, double now_ms);
  * TFP_FOV_AIM_LOCKED the locked value, or a chosen value in radians, which holds with the lock off (`radians` 0) too.
  * tfp_fov_set_lock(r, zoom, t) is tfp_fov_set_lock_aim(r, zoom ? TFP_FOV_AIM_ZOOM : TFP_FOV_AIM_LOCKED, t). */
 void tfp_fov_set_lock_aim(float radians, float aim, double now_ms);
+/* Round 77 (src/fov_lock.h tfp_fov_optic_magnifies): "Scopes: the game's zoom". On: in full aim a magnifying optic
+ * shows the game's zoom whatever `aim` above says (the locked view or a chosen value); off (the start): `aim` decides.
+ * tfp_fov_optic_zoom_shown: the last hooked frame did take the game's zoom for a magnifying optic where `aim` said
+ * otherwise (the "Aim:" line names it). */
+void tfp_fov_set_optic_zoom(bool on);
+bool tfp_fov_optic_zoom_shown(void);
 /* Round 42, "Aim-in time" (locked_view.json ads_transition_ms; not in retail): the shared clock's ADS_ENTER time in ms. The
  * shared phase already carries it into the lens handoff; with 0, the frames it does not reach are in aim at once too:
  * the handoff's own blend into full aim (config reserved, 180) is not begun, and the lock (src/fov_lock.h

@@ -710,13 +710,31 @@ static void aim_count(bool fresh, float applied, float shown, bool corrected) {
   ++a->frames;
 }
 static bool lock_recent(double at, double tick) { return at > 0 && tick >= at && tick - at <= TFP_FOV_LOCK_STALE_MS; }
+/* Round 77 (src/fov_lock.h tfp_fov_optic_magnifies): "Scopes: the game's zoom". Off until the binder hands the option
+ * (tfp_fov_set_optic_zoom), so the helper starts as before. The hooked call decides it for the frame from the lens the
+ * pose helper noted before it (lock_frame_optic); the forwarded call that follows keeps that answer. optic_shown: the
+ * last hooked frame took the game's zoom where the setting said otherwise (the "Aim:" line). */
+static volatile uint32_t optic_zoom_on, lock_frame_optic, optic_shown;
+void tfp_fov_set_optic_zoom(bool on) { optic_zoom_on = on ? 1u : 0u; }
+bool tfp_fov_optic_zoom_shown(void) { return optic_shown != 0; }
 static float lock_field(void *camera, float native, float applied, bool aiming, bool decides) {
   const float wanted = lock_radians;
   if ((uint64_t)(uintptr_t)camera != atomic_load_explicit(&lock_camera, memory_order_relaxed)) {
-    tfp_fov_lock_reset(&lock_state); lock_shown = 0; lock_frame_open = 0; lock_frame_at = lock_tail_at = 0; return applied;
+    tfp_fov_lock_reset(&lock_state); lock_shown = 0; lock_frame_open = 0; lock_frame_at = lock_tail_at = 0; lock_frame_optic = 0; optic_shown = 0; return applied;
   }
   lock_seen_native = native; /* the armed camera's only: the "Aim:" line's game field of view (review N3) */
-  const float aim_field = lock_aim;
+  const float set_field = lock_aim;
+  /* Round 77: a magnifying optic in full aim takes the game's zoom where the setting would show the locked view or a
+   * chosen value (with neither the lock nor a chosen value nothing here changes the game's value anyway). */
+  if (decides) {
+    bool optic = false;
+    if (aiming && optic_zoom_on && set_field != TFP_FOV_AIM_ZOOM && (wanted > 0 || set_field > 0)) {
+      const float third = policy.source_degrees > 0 ? policy.source_degrees*RAD_PER_DEG : 0;
+      optic = tfp_fov_optic_magnifies(&aim_lens, third, lock_tick());
+    }
+    lock_frame_optic = optic ? 1u : 0u; optic_shown = lock_frame_optic;
+  }
+  const float aim_field = tfp_fov_aim_for_optic(set_field, true, lock_frame_optic != 0);
   /* A chosen field of view in aim holds with the lock off too: this frame's aim, or the hooked call's, decides. */
   const bool chosen_aim = aim_field > 0 && (decides ? aiming : lock_frame_aim != 0);
   /* Round 20c: the "Aim:" line counts every hooked frame of full aim, the lock on or off (src/aim_log.h). With neither
@@ -1031,7 +1049,7 @@ void tfp_fov_reset_for_tests(void) {
   policy_init(&policy);
   lock_radians = 0; lock_seen_native = 0; lock_shown = 0; lock_aim = TFP_FOV_AIM_ZOOM; lock_clock = 0; tfp_fov_lock_reset(&lock_state);
   lock_frame_at = 0; lock_tail_at = 0; lock_frame_value = 0; lock_frame_applied = 0; lock_tail_native = 0; lock_frame_open = 0; lock_frame_aim = 0;
-  tfp_aim_lens_reset(&aim_lens); memset(&aim_second, 0, sizeof aim_second); aim_gate_known = false; aim_gate_last = false; aim_shown_last = 0; aim_call_at = 0; aim_watch = 0; aim_steady = 0;
+  tfp_aim_lens_reset(&aim_lens); memset(&aim_second, 0, sizeof aim_second); aim_gate_known = false; aim_gate_last = false; aim_shown_last = 0; aim_call_at = 0; aim_watch = 0; aim_steady = 0; optic_zoom_on = 0; lock_frame_optic = 0; optic_shown = 0;
   atomic_store(&lock_camera, 0); atomic_store(&lock_applied, 0);
   pair_game = 0; pair_shown = 0; pair_tail = 0; atomic_store(&pair_calls, 0);
   display_cache.native = 0; display_cache.applied = 0; display_cache.degrees = 0;

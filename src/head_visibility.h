@@ -127,7 +127,10 @@ typedef struct TfpHead TfpHead;
  * read on every call, so the pointers they hold may change. */
 TfpHead *tfp_head_new(const TfpHeadIo *io, const TfpEngineIface *engine, TfpModelShadow *models, const TfpHeadBuild *build);
 void tfp_head_free(TfpHead *h);
-void tfp_head_set_parts(unsigned parts);   /* beyond retail: bit 0 head, 1 torso, 2 shoulders; 7 = retail */
+/* Beyond retail: bit 0 head, 1 torso, 2 shoulders, 3 (round 80) the cape slot (appearance slot 1, which carries the
+ * heavy armours' shoulder mantle and collar), as the shoulders: camera pass only, never in full body, optional (a
+ * renderer another slot, the backpack or a kept limb names is left drawn). 7 = retail; 15 the default. */
+void tfp_head_set_parts(unsigned parts);
 /* Each returns Lua's first result and puts the second in `why` (absent: nil; may be NULL). */
 bool tfp_head_update(TfpHead *h, TfpVisText *why);     /* head:update(controller) */
 bool tfp_head_stop(TfpHead *h, TfpVisText *why);
@@ -159,8 +162,11 @@ TfpHeadHandle tfp_head_sdk_handle(const TfpHead *h, size_t index);
  *   left_on       still drawn when the update ended (an outside change this module leaves alone until the view,
  *                 the weapon or the aim changes: retail's rule)
  *   put_back      rows the call gave back because it ended in a stop (the view is not one it hides in, or a check failed)
- *   full          the update took the full observation path */
-typedef struct TfpHeadWatch { double camera_rows, on_new, on_again, on_again_head, on_still, turned_off, left_on, put_back; bool full; } TfpHeadWatch;
+ *   full          the update took the full observation path
+ *   held          round 76: the update went on only because the camera holds this body's eye in its head camera
+ *                 (TfpHeadIo.eye_held): retail's gates (a safe or swap snapshot, the fallback lease, the action
+ *                 state's owner, on foot) would have stopped it and given every row back */
+typedef struct TfpHeadWatch { double camera_rows, on_new, on_again, on_again_head, on_still, turned_off, left_on, put_back; bool full, held; } TfpHeadWatch;
 void tfp_head_watch(const TfpHead *h, TfpHeadWatch *out);
 
 /* For tests and diagnostics: the state the Lua keeps in upvalues. */

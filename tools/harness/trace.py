@@ -355,6 +355,62 @@ def landing_events(lines):
             for m in (LANDING.match(line) for line in lines) if m]
 
 
+# Round 76: the "Head:" lines (src/head_log.h). The counters are running totals, so the last line holds them; the
+# per-line parts are what was left drawn and how long hiding was let go. A soak is bad for the head when hiding was let
+# go with the view on, meshes were left drawn, or a frame was left behind the head (docs/design/specs/
+# 2026-11-24-helmet-in-view.md "Round 76"). "kept through the held eye" is the round 76 rule at work: not bad, but
+# where it shows, retail's gates would have drawn the body round the eye.
+HEAD_LINE = re.compile(r"^(\d+:\d+:\d+(?:\.\d+)?) Head: kind=(\d+) (\w+):")
+HEAD_FIELDS = {
+    "again_ticks": re.compile(r"so far drawn again on (\d+) ticks"),
+    "off_ticks": re.compile(r"view on without hiding on (\d+) ticks"),
+    "leaves": re.compile(r"veil: (\d+) leaves"),
+    "behind": re.compile(r"left behind the head on (\d+)"),
+}
+HEAD_LEFT = re.compile(r"left drawn (\d+)")
+HEAD_LET_GO = re.compile(r"hiding was let go for (\d+) ms")
+HEAD_HELD = re.compile(r"kept through the held eye on (\d+) ticks \((\d+) stretches\)")
+
+
+def head_summary(lines):
+    """The Head: lines of `lines`: {lines, again_ticks, off_ticks, leaves, behind (the last line's totals), left_on (the
+    most meshes one line left drawn), let_go (each let-go's ms), held_ticks, held_stretches, bad}."""
+    s = {"lines": 0, "again_ticks": 0, "off_ticks": 0, "leaves": 0, "behind": 0, "left_on": 0, "let_go": [],
+         "held_ticks": 0, "held_stretches": 0}
+    for line in lines:
+        if not HEAD_LINE.match(line):
+            continue
+        s["lines"] += 1
+        for key, pattern in HEAD_FIELDS.items():
+            m = pattern.search(line)
+            if m:
+                s[key] = int(m[1])
+        m = HEAD_LEFT.search(line)
+        if m:
+            s["left_on"] = max(s["left_on"], int(m[1]))
+        m = HEAD_LET_GO.search(line)
+        if m:
+            s["let_go"].append(float(m[1]))
+        m = HEAD_HELD.search(line)
+        if m:
+            s["held_ticks"], s["held_stretches"] = int(m[1]), int(m[2])
+    s["bad"] = bool(s["off_ticks"] or s["left_on"] or s["behind"] or s["let_go"])
+    return s
+
+
+def head_text(s):
+    if not s["lines"]:
+        return "Head: no Head: lines (head visibility not bound, or a build before round 13)"
+    text = (f"Head: {'BAD ' if s['bad'] else 'ok '}{s['lines']} lines; head hidden again within a tick at {s['again_ticks']} "
+            f"re-shows ({s['leaves']} leaves of the native view); view on without hiding on {s['off_ticks']} ticks; "
+            f"left drawn at most {s['left_on']}; left behind the head on {s['behind']} frames")
+    if s["let_go"]:
+        text += f"; let go {len(s['let_go'])} times (longest {max(s['let_go']):.0f} ms)"
+    if s["held_ticks"]:
+        text += f"; kept through the held eye on {s['held_ticks']} ticks ({s['held_stretches']} stretches)"
+    return text
+
+
 def main(argv):
     log = Path(argv[1]) if len(argv) > 1 else newest()
     pops = total = 0

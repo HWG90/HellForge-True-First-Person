@@ -2629,6 +2629,12 @@ void tfp_camera_trace_draw(float sock_m, uint32_t arms) {
   if (trace.head) { TraceFrame *frame = &trace.frames[(trace.head-1) % TRACE_RING]; frame->sock = sock_m == sock_m ? sock_m : 0; frame->arms = arms; }
   policy_release();
 }
+void tfp_camera_last_kick(float out[3]) {
+  TfpQ q = lock_last_kick;
+  if (q.w < 0) q.x = -q.x, q.y = -q.y, q.z = -q.z, q.w = -q.w;
+  const float sine = sqrtf(q.x*q.x+q.y*q.y+q.z*q.z), scale = sine > 1e-7f ? 2*atan2f(sine, q.w)/sine*57.29578f : 0;
+  out[0] = q.x*scale, out[1] = q.y*scale, out[2] = q.z*scale;
+}
 void tfp_camera_lock_stats(TfpCameraLockStats *out) {
   if (!out) return;
   out->frames = atomic_load(&lock_frames); out->foreign_frames = atomic_load(&lock_foreign_frames); out->last_kind = atomic_load(&lock_last_kind);

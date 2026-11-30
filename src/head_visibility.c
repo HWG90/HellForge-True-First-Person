@@ -22,10 +22,11 @@
 #define NONE 4294967295.0
 
 typedef bool (*Setter)(void *user, TfpEngineUnit unit, int mesh_index, bool visible, const char *pass_name, TfpEngineError *error);
-/* Beyond retail: which of retail's parts may be hidden (bit PART_HEAD = 1, PART_TORSO = 2, PART_SHOULDER = 4).
- * 7 is retail. Set once before the view is first used. */
-static unsigned tfp_head_parts = 7;
-void tfp_head_set_parts(unsigned parts) { tfp_head_parts = parts & 7u; }
+/* Beyond retail: which of retail's parts may be hidden (bit PART_HEAD = 1, PART_TORSO = 2, PART_SHOULDER = 4), and
+ * (round 80) the cape slot (8). 7 is retail; 15 the default. Set once before the view is first used. */
+#define PARTS_CAPE 8u
+static unsigned tfp_head_parts = 15;
+void tfp_head_set_parts(unsigned parts) { tfp_head_parts = parts & 15u; }
 typedef enum Part { PART_HEAD, PART_TORSO, PART_SHOULDER, PART_BACKPACK, PART_BODY, PART_MODEL, PART_LIMB, PART_COCKPIT, PART_GEAR } Part;
 static const char *const PART_NAMES[] = {"head", "torso", "shoulder", "backpack", "body", "model", "limb", "cockpit", "gear"};
 typedef struct Selected { int slot; Part part; } Selected;
@@ -51,6 +52,9 @@ static const uint8_t RIG_RESOURCE[8] = {237, 139, 160, 60, 73, 77, 207, 208};   
 typedef struct Pad { const char *name; double hash, node; } Pad;
 static const Pad RIG_PADS[] = {{"g_l_shoulderpad", 0x44E19D12, 57}, {"g_r_shoulderpad", 0xCB0E1712, 58}};   /* :13 */
 
+enum { CAPE_NONE, CAPE_TAKEN, CAPE_OFF, CAPE_RIG, CAPE_PACK, CAPE_NAMED, CAPE_KEPT };
+#define CAPE_REPORTS 48
+
 /* ---- objects ---- */
 typedef enum Kind { K_NMAP, K_SMAP, K_LAYOUT, K_SPEC, K_ROW, K_OBSERVED, K_STEADY, K_SHAPE, K_BLOB } Kind;
 typedef struct Obj { struct Obj *next; uint8_t kind, mark; } Obj;
@@ -74,6 +78,7 @@ typedef struct Spec {
   double seat_parent;   /* a seat's clothing: the body or the first-person rig it hangs on (a limb can be on either);
                          * gear (round 43): the unit object it was found under */
   bool gear;            /* beyond retail, round 43: a unit hung on the body (directly or deeper), found in a seat */
+  bool cape;            /* beyond retail, round 80: the cape slot's renderer on foot (optional: never a failed check) */
   TfpVisIdentity backpack;
   double model_parent;
   TfpModelOwner model_owner;
@@ -94,6 +99,7 @@ typedef struct Row {
   Part part;
   bool body_only, rig, has_backpack, shadow_suppressed, shadow_only, has_model_owner, has_model_parent, has_last, restoring_default;
   bool seat, cockpit, gear;   /* beyond retail, rounds 38 and 43: as the Spec's */
+  bool cape;                  /* beyond retail, round 80: as the Spec's */
   double seat_parent;
   const Pad *rig_pad;
   TfpModelOwner model_owner;
@@ -160,6 +166,10 @@ struct TfpHead {
   /* Beyond retail, round 43: the last seat walk, said after the update that made it when `gear_say` (the first walk of
    * a seat entry, or the set changed); `gear_reports` counts the reports of this seat entry. */
   GearSeen gear_seen[GEAR_MAX]; int gear_seen_n, gear_reports; bool gear_say; char gear_walk[96];
+  /* Beyond retail, round 80: the cape slot of each layer at the last rebuild on foot, and why it was or was not taken
+   * (CAPE_*); said when that changes (at most CAPE_REPORTS lines a run). */
+  double cape_ref[3]; int cape_why[3]; bool cape_seen; char cape_said[256]; int cape_reports;
+  int slots_reports; double slots_kind;   /* round 80: the dumps of every slot's meshes (slots_report) */
   bool seat;                             /* the last update's answer of io->seat */
   char *model_shadow_error; size_t model_shadow_error_len;
   /* upvalues */
@@ -387,14 +397,26 @@ static bool seated_head(TfpHead *h) { return h->io->seated_head && h->io->seated
  * of the glide with the eye still up to 3 m away in the cockpit). The answer is the camera helper's own, published
  * only while it shows a seat or the glide out of one (tfp_camera_lock_seat_body), so it stands for first person. */
 static bool in_seat(TfpHead *h, const TfpVisSnapshot *s) { return s && h->io->seat && h->io->seat(h->io->user, s); }
+/* Beyond retail, round 76 (docs/design/specs/2026-11-24-helmet-in-view.md "Round 76"): the camera holds this
+ * snapshot's body's eye at the native view's in its head camera (a swap's or a throw's hold, or its release;
+ * TfpHeadIo.eye_held, the lock's own proof made in the frame it presented). Through that stretch the head camera is
+ * first person whatever the game's flags say this tick, as a seat is: retail's gates (a safe or swap snapshot, the
+ * fallback lease, the action state's owner, on foot) are read every tick, and one of them failing mid-swap gave every
+ * row back, drawing the helmet, collar and shoulders round an eye that sits inside the head. Kind 4, not seated. */
+static bool held_head(TfpHead *h, const TfpVisSnapshot *s) {
+  if (!s || s->camera_kind != 4 || s->seated || !h->io->eye_held || !h->io->eye_held(h->io->user, s)) return false;
+  h->watch.held = true;
+  return true;
+}
 static bool available(TfpHead *h, const TfpVisSnapshot *s) {   /* :284-291 */
   if (!s || !s->player_identity.present || s->player_identity.len == 0) return false;
   if (pinned_ready(h, s)) return true;
   if (in_seat(h, s)) return true;   /* beyond retail, round 38 */
   if ((s->camera_kind == 4 || s->camera_kind == 6) && !s->seated && (s->safe || s->weapon_transition || s->head_camera_transition)) return true;
+  if (held_head(h, s)) return true;   /* beyond retail, round 76 */
   return s->camera_kind == 4 && s->seated && seated_head(h);
 }
-static bool first_person(TfpHead *h, const TfpVisSnapshot *s) {   /* :292-303 */
+static bool retail_first_person(TfpHead *h, const TfpVisSnapshot *s) {   /* :292-303 */
   TfpHeadActionState state;
   if (pinned_ready(h, s)) return true;
   if (s->camera_kind == 6) return true;
@@ -404,6 +426,12 @@ static bool first_person(TfpHead *h, const TfpVisSnapshot *s) {   /* :292-303 */
   if (!h->io->action_state || !h->io->action_state(h->io->user, s, &state)) return false;
   if (!(tfp_vis_identity_equal(&state.owner, &s->player_identity) && state.body == s->body)) return false;
   return h->io->on_foot && h->io->on_foot(h->io->user, s, &state) == 1;
+}
+/* Beyond retail, round 76: retail's answer first; the held eye only where it says no (or available() already needed
+ * it), so TfpHeadWatch.held counts the ticks retail would have stopped in. */
+static bool first_person(TfpHead *h, const TfpVisSnapshot *s) {
+  if (h->watch.held) return true;
+  return retail_first_person(h, s) || held_head(h, s);
 }
 static void report(TfpHead *h, TfpHeadPhase phase, const char *reason) {   /* :73-77 */
   char text[TFP_VIS_TEXT];
@@ -832,6 +860,7 @@ static void collect(TfpHead *h, void *arg) {
         && existing->shadow_suppressed == shadow_suppressed && existing->shadow_only == shadow_only
         && existing->has_model_parent == spec->has_model_parent && (!spec->has_model_parent || existing->model_parent == spec->model_parent)
         && existing->seat == spec->seat && existing->cockpit == spec->cockpit && existing->seat_parent == seat_parent && existing->gear == spec->gear
+        && existing->cape == spec->cape
         ? existing : NULL;
       if (!row) {
         row = new_obj(h, K_ROW, sizeof *row);
@@ -840,7 +869,7 @@ static void collect(TfpHead *h, void *arg) {
         row->owner = s->player_identity;
       }
       memcpy(row->offsets, spec->offsets, sizeof row->offsets); row->offset_count = spec->offset_count;
-      row->part = spec->part; row->body_only = spec->body_only; row->rig = spec->rig; row->seat = spec->seat; row->cockpit = spec->cockpit; row->seat_parent = seat_parent; row->gear = spec->gear;
+      row->part = spec->part; row->body_only = spec->body_only; row->rig = spec->rig; row->seat = spec->seat; row->cockpit = spec->cockpit; row->seat_parent = seat_parent; row->gear = spec->gear; row->cape = spec->cape;
       row->has_backpack = spec->has_backpack; row->backpack = spec->backpack;
       row->rig_pad = pad;
       row->shadow_suppressed = shadow_suppressed;
@@ -855,6 +884,85 @@ static void collect(TfpHead *h, void *arg) {
     row->current = mask(h, row);
   }
   q->layout = layout; q->changed = changed;
+}
+
+/* Beyond retail, round 80, for the log only: every appearance slot's renderer, what it hangs on and the pass masks of
+ * its meshes (bit 0 the camera's, bit 1 the shadow's), and the first-person rig's own meshes: what is drawn round the
+ * eye with an armour the harness cannot put on (heavy collars). Reads only; at most SLOTS_REPORTS a run, once for each
+ * camera kind change after a cape line. */
+#define SLOTS_REPORTS 6
+typedef struct SlotsProbe { const TfpVisSnapshot *s; double body; const uint8_t *appearance; } SlotsProbe;
+static void slots_probe(TfpHead *h, void *arg) {
+  const SlotsProbe *q = arg;
+  Registry context = registry(h);
+  double rig = 0, object;
+  uint8_t header[32];
+  if (q->s->has_viewmodel && q->s->viewmodel > 0 && q->s->viewmodel < NONE && q->s->viewmodel == floor(q->s->viewmodel)
+      && !unit(h, true, q->s->viewmodel, false, 0, &context, &rig, header)) rig = 0;
+  char line[400];
+  static const char *const NAMES[] = {"helmet", "cape", "torso", "hips", "left leg", "right leg", "left arm", "right arm", "left shoulder", "right shoulder"};
+  for (int layer = 0; layer <= 2; layer++) for (int slot = 0; slot < 10; slot++) {
+    const double ref = integer(q->appearance, (size_t)(layer * 40 + slot * 4));
+    if (ref == 0 || ref == NONE) continue;
+    if (!unit(h, true, ref, false, 0, &context, &object, header)) continue;
+    const double parent = ptr(h, object + 0x1D0), count = u32(h, object + 0xC8), array = ptr(h, object + 0xD0);
+    size_t at = (size_t)snprintf(line, sizeof line, "FPV head visibility: slots (kind %.0f): layer %d slot %d (%s) %#llx on the %s, %.0f meshes:",
+                                 q->s->camera_kind, layer, slot, NAMES[slot], (unsigned long long)ref,
+                                 parent == q->body ? "body" : rig && parent == rig ? "rig" : "other", count);
+    for (double i = 0; i < count && i < 24 && at + 6 < sizeof line; i++)
+      at += (size_t)snprintf(line + at, sizeof line - at, " %.0f", byte_at(h, ptr(h, array + i * 16) + 0xDC));
+    h->io->log(h->io->user, line);
+  }
+  if (rig) {
+    const double count = u32(h, rig + 0xC8), array = ptr(h, rig + 0xD0);
+    size_t at = (size_t)snprintf(line, sizeof line, "FPV head visibility: slots (kind %.0f): the rig %#llx, %.0f meshes:", q->s->camera_kind,
+                                 (unsigned long long)q->s->viewmodel, count);
+    for (double i = 0; i < count && i < 24 && at + 6 < sizeof line; i++)
+      at += (size_t)snprintf(line + at, sizeof line - at, " %.0f", byte_at(h, ptr(h, array + i * 16) + 0xDC));
+    h->io->log(h->io->user, line);
+  }
+}
+static void slots_report(TfpHead *h, const TfpVisSnapshot *s) {
+  if (!h->io->log || !h->observed || !(tfp_head_parts & PARTS_CAPE) || h->slots_reports >= SLOTS_REPORTS || s->camera_kind == h->slots_kind) return;
+  h->slots_kind = s->camera_kind; h->slots_reports += 1;
+  SlotsProbe q = {s, h->observed->body, h->observed->appearance};
+  TfpVisText keep = h->error;
+  if (!protect(h, slots_probe, &q)) h->io->log(h->io->user, "FPV head visibility: slots: not read");
+  h->error = keep;
+}
+
+/* Beyond retail, round 80: one line when the cape slot's answer changes. */
+static bool cape_report(TfpHead *h) {
+  if (!h->cape_seen || !h->io->log || !(tfp_head_parts & PARTS_CAPE) || h->cape_reports >= CAPE_REPORTS) return false;
+  static const char *const WHY[] = {"none", "hidden", "left drawn: the cape option is off or full body", "left drawn: the body or the rig",
+                                    "left drawn: the backpack", "left drawn: another slot names it", "left drawn: a kept limb shares it"};
+  char text[256];
+  size_t at = 0;
+  for (int layer = 0; layer <= 2; layer++) {
+    double rows = 0, drawn = 0;
+    char masks[48] = "";
+    size_t m = 0;
+    for (size_t r = 0; h->cape_why[layer] == CAPE_TAKEN && r < h->owned->n; r++) {
+      const Row *row = (const Row *)h->owned->e[r].obj;
+      if (row->ref == h->cape_ref[layer] && !row->seat) { rows += 1; drawn += has(row->current, 1); }
+    }
+    /* the masks of all its meshes as last read (owned or not), for the log */
+    const NEntry *spec_entry = h->cape_why[layer] == CAPE_TAKEN && h->observed ? nget(h->observed->refs, h->cape_ref[layer]) : NULL;
+    const SMap *spec_rows = spec_entry ? ((const Spec *)spec_entry->obj)->rows : NULL;
+    for (size_t r = 0; spec_rows && r < spec_rows->n && m + 5 < sizeof masks; r++)
+      m += (size_t)snprintf(masks + m, sizeof masks - m, "%s%.0f", r ? "/" : "", ((const Row *)spec_rows->e[r].obj)->current);
+    if (h->cape_why[layer] == CAPE_NONE) at += (size_t)snprintf(text + at, sizeof text - at, "%slayer %d none", layer ? "; " : "", layer);
+    else at += (size_t)snprintf(text + at, sizeof text - at, "%slayer %d %#llx %s (%.0f rows owned, %.0f drawn%s%s)", layer ? "; " : "", layer,
+                                (unsigned long long)h->cape_ref[layer], WHY[h->cape_why[layer]], rows, drawn, m ? ", masks " : "", masks);
+    if (at >= sizeof text) at = sizeof text - 1;
+  }
+  if (!strcmp(text, h->cape_said)) return false;
+  memcpy(h->cape_said, text, sizeof text);
+  char line[320];
+  snprintf(line, sizeof line, "FPV head visibility: cape slot: %s", text);
+  h->io->log(h->io->user, line);
+  h->cape_reports += 1;
+  return true;
 }
 
 /* ---- inventory (:373-385) ---- */
@@ -1205,6 +1313,40 @@ static void resolve(TfpHead *h, void *arg) {
       Spec *spec = (Spec *)entry->obj;
       if (spec->offset_count < 8) spec->offsets[spec->offset_count++] = 0xDC + offset;
     }
+    /* Beyond retail, round 80: the cape slot (1). Every armour names a cape-slot piece of its own (the game data of
+     * build 25480438: content/fac_helldivers/capes/medium_cape or shock_trooper_cape), and the heavy ones' is a mantle
+     * over both shoulders and the collar, which retail never read: it stood in the view at the hip and filled it
+     * whenever the eye passed behind the head (swaps, pick-ups). It goes as the shoulders go (camera pass, shadow
+     * kept). A renderer another slot or the backpack already names, or that a kept limb shares, is left drawn. */
+    h->cape_seen = true;
+    for (int layer = 0; layer <= 2; layer++) {
+      const int offset = layer * 40 + 1 * 4;
+      const double ref = integer(appearance, (size_t)offset);
+      h->cape_ref[layer] = ref; h->cape_why[layer] = CAPE_NONE;
+      if (ref == 0 || ref == NONE) continue;
+      h->cape_why[layer] = CAPE_OFF;
+      if (!(tfp_head_parts & PARTS_CAPE) || full_body) continue;
+      h->cape_why[layer] = CAPE_RIG;
+      if (ref == s->body || (s->has_viewmodel && ref == s->viewmodel)) continue;
+      h->cape_why[layer] = CAPE_PACK;
+      if (has_backpack && ref == backpack.ref) continue;
+      h->cape_why[layer] = CAPE_NAMED;
+      NEntry *entry = nget(refs, ref);
+      if (entry && !((Spec *)entry->obj)->cape) continue;
+      bool shared = false;
+      for (int kl = 0; kl <= 2; kl++) for (int i = 0; i < kept_count; i++)
+        shared = shared || integer(appearance, (size_t)(kl * 40 + kept_slots[i] * 4)) == ref;
+      h->cape_why[layer] = CAPE_KEPT;
+      if (shared) continue;
+      h->cape_why[layer] = CAPE_TAKEN;
+      if (!entry) {
+        Spec *spec = new_spec(h, PART_SHOULDER);
+        spec->cape = true;
+        entry = nset(refs, ref); entry->obj = &spec->o;
+      }
+      Spec *spec = (Spec *)entry->obj;
+      if (spec->offset_count < 8) spec->offsets[spec->offset_count++] = 0xDC + offset;
+    }
     /* Never hide a combined renderer which also contains a kept limb. */
     for (int layer = 0; layer <= 2; layer++) for (int i = 0; i < kept_count; i++) {
       double ref = integer(appearance, (size_t)(layer * 40 + kept_slots[i] * 4));
@@ -1255,7 +1397,7 @@ static void resolve(TfpHead *h, void *arg) {
     if (!held || !held->flag || handle_ref(h, held->raw) != refs->e[i].key) {
       missing = true;
       const Spec *spec = (const Spec *)refs->e[i].obj;
-      required_missing = required_missing || !(spec->rig || spec->cockpit || spec->gear);
+      required_missing = required_missing || !(spec->rig || spec->cockpit || spec->gear || spec->cape);
     }
   }
   /* No public Unit-created event exists here. Enumerate only on a missing
@@ -1290,7 +1432,7 @@ static void resolve(TfpHead *h, void *arg) {
   for (size_t i = 0; i < refs->n; i++) {
     Spec *spec = (Spec *)refs->e[i].obj;
     Collect c = {refs->e[i].key, spec, s, &context, body, header, world_native, base, unchanged, NULL, false};
-    if (spec->rig || spec->cockpit || spec->gear) {   /* beyond retail: the exosuit and the gear are optional too */
+    if (spec->rig || spec->cockpit || spec->gear || spec->cape) {   /* beyond retail: the exosuit, the gear and the cape are optional too */
       /* The FPV rig may be absent during a weapon gap, or use an
        * unsupported armor layout. It is optional; verified body and
        * clothing passes keep working independently of its metadata. */
@@ -1376,6 +1518,11 @@ static bool new_epoch(TfpHead *h, const TfpVisSnapshot *s) {
   return changed;
 }
 static bool native_reset(TfpHead *h, Row *row, double current, const Pass *pass) {   /* :555-563 */
+  /* Beyond retail, round 80: the game shows the cape slot's meshes again at the head camera's first tick and again at
+   * its second (session 2 of round 80: every swap and pick-up); retail's one reset per pass and epoch left them drawn
+   * through the rest of the head camera. The cape's camera pass is the game's to show whenever, and this module's to
+   * take back whenever, while the view is first person: never a foreign change. Its shadow pass keeps retail's rule. */
+  if (row->cape && pass->mask == 1) return true;
   if (!h->has_epoch || (current != 0 && current != 1 && current != 254 && current != 255)) return false;
   double now = h->io->clock(h->io->user);
   if (now < h->epoch.started || now - h->epoch.started > .25) return false;
@@ -1695,6 +1842,7 @@ static bool update(TfpHead *h, TfpVisText *why) {
   if (!protect(h, apply, &a)) return unavailable(h, why);
   count_owned(h); report(h, TFP_HEAD_ACTIVE, NULL);
   if (h->gear_say && h->seat) gear_report(h);   /* beyond retail, round 43 */
+  if (!h->seat && cape_report(h)) slots_report(h, &s);   /* beyond retail, round 80 */
   if (!protect(h, retain_steady, &a)) h->steady = NULL;
   return true;
 }
