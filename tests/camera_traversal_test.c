@@ -1,6 +1,8 @@
 /* src/camera_traversal.h (round 24): what the continuity and the eye damping are told in a clamber or a vault. */
 #include "camera_traversal.h"
+#include "camera_continuity.h"
 #include <stdio.h>
+#include "reference/hard-vault-landings.h"
 static int checks, failed;
 #define CHECK(c) do { ++checks; if (!(c)) { ++failed; printf("FAILED line %d: %s\n", __LINE__, #c); } } while (0)
 
@@ -109,7 +111,39 @@ static void hard_landing(double ms) {
   CHECK(!tfp_vault_recovery_step(&motion, true, 0, root, eye, tick, 250));
 }
 
+static void recorded_landing(const LandingFrame *frames, unsigned count, double released, bool continued) {
+  const TfpContinuityTuning tuning = TFP_CONTINUITY_DEFAULT;
+  TfpContinuity base = {0}, candidate = {0};
+  TfpVaultRecovery recovery = {0};
+  float base_peak = 0, candidate_peak = 0;
+  unsigned recovered = 0;
+  for (unsigned i = 0; i < count; ++i) {
+    const LandingFrame *frame = &frames[i];
+    float relative[3] = {0}, before[3], after[3];
+    for (unsigned a = 0; a < 3; ++a) for (unsigned k = 0; k < 3; ++k)
+      relative[a] += (frame->eye[k]-frame->root[k])*frame->axes[a*3+k];
+    const bool reduced = tfp_vault_recovery_step(&recovery, true, frame->mask, frame->root, frame->eye, frame->ms, 250);
+    base.vault_recovery = reduced && !recovery.landing_recovery;
+    candidate.vault_recovery = reduced;
+    const float original = tfp_continuity_step_in(&base, relative, frame->eye, frame->axes, TFP_CONTINUITY_SOURCE_NATIVE,
+                                                frame->detect, false, frame->ms, 250, &tuning, before);
+    const float changed = tfp_continuity_step_in(&candidate, relative, frame->eye, frame->axes, TFP_CONTINUITY_SOURCE_NATIVE,
+                                               frame->detect, false, frame->ms, 250, &tuning, after);
+    if (frame->ms >= released) {
+      base_peak = fmaxf(base_peak, original);
+      candidate_peak = fmaxf(candidate_peak, changed);
+      if (recovery.landing_recovery) ++recovered;
+      if (!continued) CHECK(memcmp(before, after, sizeof before) == 0);
+    }
+  }
+  CHECK((recovered > 0) == continued);
+  if (continued) CHECK(base_peak > .23f && candidate_peak < .14f);
+  else CHECK(base_peak > .15f && candidate_peak == base_peak);
+}
+
 int main(void) {
+  recorded_landing(continued_descent, sizeof continued_descent/sizeof continued_descent[0], 1934.733, true);
+  recorded_landing(rebound, sizeof rebound/sizeof rebound[0], 1968.817, false);
   /* the bit: a low vault 0x20, a high clamber 0x22; a swap 2, a stim 0x40, nothing 0 are not */
   CHECK(tfp_traversal(0x20) && tfp_traversal(0x22) && !tfp_traversal(0) && !tfp_traversal(2) && !tfp_traversal(0x40));
   /* the window opens again on a change of mask, not into, out of or within a traversal */
