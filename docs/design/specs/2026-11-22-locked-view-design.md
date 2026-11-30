@@ -68,7 +68,9 @@ hidden passes tuned per action.
 Round 78 (2026-11-29, [2026-11-29-mg-shake.md](2026-11-29-mg-shake.md)): the copy also gives way to the game's own
 pose under sustained fire (the fire button held 150 ms, back 250 ms after it is let go), as it does while aiming: the
 body's own recoil under a machine gun's fire swung the copied arms and gun 15 to 20 mm and 2 to 3 degrees from frame
-to frame at the hip.
+to frame at the hip. Round 78b: only under automatic fire, told by the kicks of the body's own recoil
+(two of them 250 ms or more into the hold, no more than 400 ms apart); a held shot of a semi-automatic, a burst, a
+charge, a beam, the flamethrower and a throw keep the copy as before.
 
 ### 5. Putting the weapon away
 
