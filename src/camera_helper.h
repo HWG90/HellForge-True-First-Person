@@ -433,7 +433,8 @@ enum { TFP_CAMERA_TRACE_LOOKED = 1,  /* jumps within the camera were looked for 
        TFP_CAMERA_TRACE_DAMPED = 256, /* the eye damping ran in this frame (src/camera_damp.h); without it a `damp` that is not nothing is a lag being let go */
        TFP_CAMERA_TRACE_SELF = 512,  /* the presented eye changed its step by TFP_TRACE_SELF_M or more in this frame: the helper opened a window itself, or kept one open (src/trace_edges.h) */
        TFP_CAMERA_TRACE_CUT = 1024,  /* round 19: the head camera's pose cut was taken up as a change of camera (THE CUT, src/camera_continuity.h) */
-       TFP_CAMERA_TRACE_SETTLE = 2048 /* round 24: THE SETTLE held the eye in this frame, or began or ended (src/camera_continuity.h) */ };
+       TFP_CAMERA_TRACE_SETTLE = 2048, /* round 24: THE SETTLE held the eye in this frame, or began or ended (src/camera_continuity.h) */
+       TFP_CAMERA_TRACE_VAULT = 4096 /* a jump correction was reduced in native low-vault recovery */ };
 /* damp: what the eye damping added to the true eye of this frame, in the world (wanted - damp is the eye the head
  * camera would have had without it); zeros where it added nothing. view: which way the view pointed, a unit vector
  * in the world (the head camera's forward; in a native frame the forward axis of the rig eye the camera hangs on);

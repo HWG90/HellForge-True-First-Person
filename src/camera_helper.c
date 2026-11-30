@@ -315,6 +315,7 @@ static _Atomic uint64_t orphan_frames, orphan_refused;
 static struct { bool known; uint32_t mask, kind, weapon, key; double until; } smooth_watch;
 /* Round 24 (src/camera_traversal.h): the body root's motion, for the head-camera frames of a clamber. Policy lock. */
 static TfpRootMotion smooth_root; static TfpTraversalWatch damp_climb;
+static TfpVaultRecovery vault_recovery;
 /* Round 24, THE SETTLE (tfp_camera_settle_arm): set by the binder, taken by the next frame; settle_armed_at: when (the
  * helper's clock; 0: not armed). Policy lock. */
 #define SETTLE_ARM_MS 2000.0
@@ -1153,14 +1154,18 @@ static void lock_body_shown(Policy *p, uint32_t kind, const float *head, double 
 
 /* ---- beyond retail: continuity of the presented eye, and the trace (lock frames only) ---- */
 static void smooth_forget(void) { tfp_continuity_reset(&smooth); memset(&alternation, 0, sizeof alternation); trace.last_known = false; trace_self.known = 0; eye_watch_known = false; eye_unsettled_until = 0;
-  memset(&smooth_watch, 0, sizeof smooth_watch); memset(&smooth_root, 0, sizeof smooth_root); memset(&damp_climb, 0, sizeof damp_climb); settle_armed_at = 0; }
+  memset(&smooth_watch, 0, sizeof smooth_watch); memset(&smooth_root, 0, sizeof smooth_root); memset(&damp_climb, 0, sizeof damp_climb);
+  memset(&vault_recovery, 0, sizeof vault_recovery); settle_armed_at = 0; }
 /* True: jumps are looked for in this native frame. Called once for every frame presented under the lock. */
-static bool smooth_detect(const Policy *p, uint32_t kind, uint32_t source, const float *root, double tick) {
+static bool smooth_detect(const Policy *p, uint32_t kind, uint32_t source, const float *root, const float *eye, double tick) {
   const bool said = atomic_exchange_explicit(&smooth_event, 0, memory_order_relaxed) != 0;
+  const bool weapon_changed = smooth_watch.known && (p->current_weapon != smooth_watch.weapon || p->weapon_key != smooth_watch.key);
+  const bool vault_view = source == SMOOTH_NATIVE && kind == 6 && !p->full_ads && !p->lock_down && !weapon_changed;
+  smooth.vault_recovery = tfp_vault_recovery_step(&vault_recovery, vault_view, p->control_mask, root, eye, tick, p->c.max_gap_ms);
   /* Round 24: a change of mask into, out of or within a clamber's or a vault's (bit 0x20) opens nothing by itself
    * (src/camera_traversal.h: a clamber's 0 -> 0x22 -> 0x20 kept the window open through the whole climb). */
-  if (said || (smooth_watch.known && (tfp_traversal_mask_rearms(smooth_watch.mask, p->control_mask) || kind != smooth_watch.kind
-      || p->current_weapon != smooth_watch.weapon || p->weapon_key != smooth_watch.key))) smooth_watch.until = tick+SMOOTH_EVENT_MS;
+  if (said || weapon_changed || (smooth_watch.known && (tfp_traversal_mask_rearms(smooth_watch.mask, p->control_mask) || kind != smooth_watch.kind)))
+    smooth_watch.until = tick+SMOOTH_EVENT_MS;
   smooth_watch.known = true; smooth_watch.mask = p->control_mask; smooth_watch.kind = kind; smooth_watch.weapon = p->current_weapon; smooth_watch.key = p->weapon_key;
   /* The head camera too (seen in the game 2026-11-22: 0.15 m in one frame inside a swap, when the held eye lets go
    * or starts for the incoming weapon's remembered eye). */
@@ -1192,7 +1197,7 @@ static bool smooth_present(Policy *p, uint32_t kind, uint32_t source, const floa
      * never sets the ragdoll flag, the head still within 3 m; a throw's first frames): taken for a re-seated rig, it
      * left the eye behind the head for up to half a second. On foot the head-frame jump of a swap is still taken up,
      * and native frames are as before. smooth_detect is called first: it keeps the watch on every frame. */
-    const bool detect = smooth_detect(p, kind, source, root, tick) && !p->lock_down && !(source == SMOOTH_HEAD && p->lock_off_foot);
+    const bool detect = smooth_detect(p, kind, source, root, wanted, tick) && !p->lock_down && !(source == SMOOTH_HEAD && p->lock_off_foot);
     const uint64_t jumps = smooth.jumps, edges = smooth.edges, reseats = smooth.reseats, restarts = smooth.restarts, cuts = smooth.cuts; const bool began = !smooth.known;
     looked = detect;
     /* THE CUT (round 19, camera_continuity.h): in a head-camera frame of a body on foot the filter is also given the
@@ -1244,7 +1249,8 @@ static bool smooth_present(Policy *p, uint32_t kind, uint32_t source, const floa
     what = (detect ? TFP_CAMERA_TRACE_LOOKED : 0u) | (smooth.jumps != jumps ? TFP_CAMERA_TRACE_JUMP : 0u) | (smooth.edges != edges ? TFP_CAMERA_TRACE_EDGE : 0u)
         | (smooth.reseats != reseats ? TFP_CAMERA_TRACE_ROOT : 0u) | (smooth.restarts != restarts ? TFP_CAMERA_TRACE_RESTART : 0u)
         | (began ? TFP_CAMERA_TRACE_START : 0u) | (p->full_ads ? TFP_CAMERA_TRACE_QUIET : 0u) | (smooth.cuts != cuts ? TFP_CAMERA_TRACE_CUT : 0u)
-        | (smooth.settling || smooth.settles != settles ? TFP_CAMERA_TRACE_SETTLE : 0u);
+        | (smooth.settling || smooth.settles != settles ? TFP_CAMERA_TRACE_SETTLE : 0u)
+        | (smooth.vault_recovery && smooth.jumps != jumps ? TFP_CAMERA_TRACE_VAULT : 0u);
   }
   else if (source == SMOOTH_HEAD && node && catch_frame.ready && (catch_moved = lock_catch_eye(p, root, root_basis, node, tick, false, false, caught))) {
     memset(wanted_relative, 0, sizeof wanted_relative); /* the continuity off: the catch alone */

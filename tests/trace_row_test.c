@@ -17,7 +17,7 @@ static TfpCameraTraceRow wide(float far, bool edge, bool every) {
   for (int i = 0; i < 9; ++i) r.axes[i] = every ? -0.577350f : logged_axes[i];
   r.what = TFP_CAMERA_TRACE_LOOKED | TFP_CAMERA_TRACE_EDGE | TFP_CAMERA_TRACE_ROOT | TFP_CAMERA_TRACE_DAMPED;
   if (every) r.what |= TFP_CAMERA_TRACE_JUMP | TFP_CAMERA_TRACE_RESTART | TFP_CAMERA_TRACE_START | TFP_CAMERA_TRACE_CUT | TFP_CAMERA_TRACE_SETTLE | TFP_CAMERA_TRACE_QUIET |
-                       TFP_CAMERA_TRACE_OFF_FOOT | TFP_CAMERA_TRACE_SELF;
+                       TFP_CAMERA_TRACE_OFF_FOOT | TFP_CAMERA_TRACE_SELF | TFP_CAMERA_TRACE_VAULT;
   r.tick = every ? 4294967295.999 : 492434490.083; r.sock = every ? -0.12345f : 0; r.arms = 3; r.veil_head[0] = r.veil_head[1] = -0.1234f;
   r.head_shown[0] = r.head_shown[1] = -0.1234f; r.head_known = true; r.clear = every ? -0.1234f : 0.0451f;
   r.hold_known = true; r.dive = true; r.turn_carry = 119.99f;
@@ -41,6 +41,7 @@ int main(void) {
           !strstr(line, "hold=") && !strstr(line, "dive="));
     CHECK(said > 0 && said < TFP_TRACE_ROW_MOST && (size_t)said == strlen(turn));
     if (every) {
+      CHECK(strstr(line, "+vault quiet=") != NULL);
       if (edge) CHECK(!strncmp(turn, "Turn: t=-1999.9 tick=4294967295.999 kind=4 turn_carry=119.99 turn_edge=119.99 game_turn=(-0.5774 -0.5774 -0.5774) game_cam=(", 124) &&
                       !strcmp(turn + said - 15, " heading=-135.0"));
       else CHECK(!strcmp(turn, "Turn: t=-1999.9 tick=4294967295.999 kind=4 turn_carry=119.99")); /* a frame of the ease: no probe */

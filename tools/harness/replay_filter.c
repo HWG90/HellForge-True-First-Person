@@ -195,6 +195,9 @@ static bool level_view(const Row *row, float *h) {
 #ifdef RULES
 /* The helper's decisions around the filter (camera_helper.c smooth_detect, lock_damp_eye, smooth_present), made again. */
 typedef struct Rules { TfpRootMotion root; TfpTraversalWatch climb; TfpEyeDamp damp; bool diverged, synced; float bodycam_ms; int settled_arm;
+#ifdef TFP_CONTINUITY_VAULT_GAIN
+  TfpVaultRecovery vault;
+#endif
 #ifdef TFP_DAMP_FRAME
   TfpDampFrame frame;
 #endif
@@ -220,6 +223,9 @@ static void follow_reset(Rules *r) {
 #endif
 }
 static void rules_stretch(Rules *r) { memset(&r->root, 0, sizeof r->root); memset(&r->climb, 0, sizeof r->climb); tfp_eye_damp_reset(&r->damp); frame_reset(r); follow_reset(r); r->diverged = r->synced = false;
+#ifdef TFP_CONTINUITY_VAULT_GAIN
+  memset(&r->vault, 0, sizeof r->vault);
+#endif
 #ifdef TFP_EYE_DAMP_ROOT_ALONE
   tfp_root_alone_reset(&r->root_alone);
 #endif
@@ -231,6 +237,10 @@ static void rules_apply(Rules *r, TfpContinuity *c, Row *row, const float *basis
   bool catching = false, c_forced = false; float c_ms = 0, c_lag = 0, c_raw[3], c_offset[3], c_frame[9], c_rel[3];
 #endif
   const bool known = row->mask >= 0; const uint32_t mask = known ? (uint32_t)row->mask : 0u;
+#ifdef TFP_CONTINUITY_VAULT_GAIN
+  const bool vault_view = known && row->source == 2 && row->kind == 6 && !row->quiet;
+  c->vault_recovery = tfp_vault_recovery_step(&r->vault, vault_view, mask, row->root, row->wanted, row->tick, 250);
+#endif
   /* the eye damping: in a head-camera frame other than the native view's (the helper's head-camera branch) */
   const bool climbing = known && tfp_traversal_recent(&r->climb, mask, row->tick, 250);
   if (row->damped >= 0 && row->source == 1 && row->kind != 6) {

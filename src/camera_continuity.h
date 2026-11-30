@@ -272,6 +272,7 @@ typedef struct TfpContinuityTuning { float pop_m, pop_accel, ease_accel, min_ms,
 #define TFP_CONTINUITY_SOURCE_NATIVE 2u /* ... and for the native view (SMOOTH_NATIVE; the repeated native argument is given as it) */
 #define TFP_CONTINUITY_AIM_ENTRY_SPEED 1.8f /* ... the presented eye's fastest on that curve (m/s): 0.06 m in a frame of 33 ms */
 #define TFP_CONTINUITY_SPEED_FRAMES 4u /* the frames looked at for the speed believed when a run's time is over */
+#define TFP_CONTINUITY_VAULT_GAIN .35f  /* fraction of a new jump correction during verified low-vault recovery */
 #define TFP_CONTINUITY_CUT_M .25f      /* THE CUT: the head's move against the root in one frame, at least */
 #define TFP_CONTINUITY_CUT_ACCEL 150.0f /* ... or this (m/s^2) times the frame's time squared, whichever is more */
 #define TFP_CONTINUITY_CUT_REST 1.0f   /* ... from a head that went slower than this (m/s) against the root the frame before */
@@ -313,6 +314,7 @@ typedef struct TfpContinuity {
   bool rest_end;                         /* the curve is a cut's: it ends with no acceleration either (tfp_continuity_curve) */
   bool aim_entry;                        /* THE AIM ENTRY: the curve is an entry's into full aim; the 80 ms of full aim do not shorten it */
   bool quiet;                            /* ... last frame was in full aim */
+  bool vault_recovery;                   /* supplied by the caller for this frame (camera_traversal.h) */
   uint64_t cuts;                         /* frames taken up as a cut */
   float largest;                         /* the largest correction carried since the reader last cleared it */
   bool settle_ok;                        /* round 24, set by the caller before each frame: THE SETTLE may begin or go on in it */
@@ -722,7 +724,8 @@ static inline float tfp_continuity_step_cut(TfpContinuity *c, const float *wante
       const float fast = tfp_continuity_length(c->speed)*c->left, slower = fmaxf(fast-t->pop_accel*dt, fminf(fast, measure/dt));
       if (fast > 0 && isfinite(fast)) c->left *= slower/fast;
     } else c->left = 1;
-    for (unsigned i = 0; i < 3; ++i) { next[i] = value[i]-difference[i]-(1-c->left)*expected[i]; from_speed[i] = speed[i]; }
+    const float jump_gain = jump && c->vault_recovery ? TFP_CONTINUITY_VAULT_GAIN : 1.0f;
+    for (unsigned i = 0; i < 3; ++i) { next[i] = value[i]-jump_gain*difference[i]-(1-c->left)*expected[i]; from_speed[i] = speed[i]; }
     float length = tfp_continuity_length(next);
     if (length > t->max_m) { for (unsigned i = 0; i < 3; ++i) next[i] *= t->max_m/length; length = t->max_m; }
     if (believe) {

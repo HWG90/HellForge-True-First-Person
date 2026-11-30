@@ -1888,3 +1888,48 @@ frames a second was not run for it, there being nothing to ship. So the camera i
    four frames) and the root's re-seats without a step change of 0.06 m: a rule in `src/camera_continuity.h` for jumps
    taken inside a running let-out (they begin the curve again from its value and speed), to be tried on its own.
 3. Only the game can show whether the dive's held eye at rig height, 0.10 m in front of the head, reads well.
+
+## Round 86 low-vault recovery
+
+On build 25480438, difficulty 1 Automaton city operations give the harness low obstacles it can reach. Planet 114,
+mission 185, region tag 3 gave two mask `0x20` holds with the native view in Bodycam at 90° and about 30 fps.
+The session was `2191354c98c5400bbbc1cd4a58b95294` on the integrated `5124184` DLL. The sprint through street
+rubble ended its hold at `12:38:28.551`. The concrete barrier by the wrecked car ended its hold at `12:40:04.869`.
+For the car, face the barrier, hold forward for 350 ms, press Space while holding forward and continue for 2.1 s.
+Confirm the hold from the log. The earlier region-tag-1 shoreline run produced only sprint and idle entries.
+
+After a rising low vault, the native rig's horizontal step closely matches the prior frame's body-root step. The
+filter can carry too much of the rig's modest vertical recovery as the eye follows that path. The test branch gives
+new jump corrections 35% weight while it sees that relationship, for up to 340 ms after the observed low-vault
+hold. Source or weapon change, full aim, loss of the continuous frame history, sharp rig movement and rapid body
+descent end that treatment. The ordinary jump detector stays active. `taken=jump+vault` identifies frames that
+took a counted correction at reduced weight.
+
+| Recorded frame | Game's wanted eye step change | Integrated filter | Candidate replay |
+| --- | ---: | ---: | ---: |
+| Stable soak 73-A at `02:48:11.032` | 0.071 m | 0.104 m | 0.077 m |
+| Bodycam street rubble at `12:38:28.683` | 0.055 m | 0.102 m | 0.072 m |
+| Bodycam street rubble at `12:38:28.918` | 0.173 m | 0.080 m | 0.081 m |
+| Bodycam car barrier at `12:40:05.234` | 0.172 m | 0.169 m | 0.167 m |
+
+The compiled comparison covered 239,825 trace rows from 49 logs with usable root axes, including the city
+baseline. Of step changes reaching 0.06 m in either run, 12 improved and zero worsened by more than 0.005 m.
+Peak carry after the hold went from 0.155 to 0.060 m in soak 73-A, 0.145 to 0.095 m at the street rubble, and
+0.157 to 0.056 m at the car barrier. The two older large rig jumps in soaks 24 and 25 were identical. Skipping
+correction entirely and shifting the measurement root both made other recorded vaults visibly worse in replay.
+
+The candidate was then loaded into the same operation type, session `17de6ce55f914f5e9e7bfe8e408e9ef9`, still
+Bodycam at 90° and about 30 fps. A running vault ending at `12:47:23.709` had an abrupt native eye movement and
+received the integrated filter's full correction. A concrete ledge vault ending at `12:47:43.641` counted three
+reduced corrections. On that exact game input the logged eye matched the candidate replay to trace precision and
+peak carry was 0.077 m. The integrated filter replay carried 0.139 m. The largest change in the eye's step after
+the hold was 0.069 m in both versions. The immediate first correction went from a 0.035 m step change in the
+integrated replay to 0.006 m in the live trace. Rifle-pistol-rifle swaps and sprint also retained the camera lock.
+
+Stable at the same FOV and frame rate was tested in session `f2bb1bd8ba9b4f90b86642197e40fbda`. Two running
+vaults ended their holds at `12:51:54.800` and `12:51:56.770`. The first used full corrections and its peak carry
+matched the integrated replay at 0.247 m. The second took three reduced corrections and matched the candidate
+replay to trace precision. Its peak carry fell from 0.141 m in the integrated replay to 0.055 m live. The largest
+step change after the hold went from 0.075 m to 0.067 m. The first affected frame went from 0.075 m to 0.052 m.
+The rifle also fired and reloaded after traversal. Both live candidate sessions used DLL SHA-256
+`292dd5e16b5930e8ed20ef4960caea10806cece3b064878ddf8f6d4c3e6e6c8c`.

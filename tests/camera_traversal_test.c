@@ -3,6 +3,66 @@
 #include <stdio.h>
 static int checks, failed;
 #define CHECK(c) do { ++checks; if (!(c)) { ++failed; printf("FAILED line %d: %s\n", __LINE__, #c); } } while (0)
+
+static void vault_recovery(double frame_ms) {
+  const float step = (float)(frame_ms/1000.0);
+  TfpVaultRecovery motion = {0};
+  double tick = 1000;
+  float root[3] = {0}, eye[3] = {0, 0, 1.5f};
+  CHECK(!tfp_vault_recovery_step(&motion, true, 0, root, eye, tick, 250));
+  const double vault_end = tick+240;
+  while (tick < vault_end) {
+    tick += frame_ms;
+    eye[0] = root[0];
+    root[0] += step;
+    root[2] += 2*step;
+    eye[2] += 2*step;
+    CHECK(!tfp_vault_recovery_step(&motion, true, 0x20, root, eye, tick, 250));
+  }
+
+  tick += frame_ms;
+  eye[0] = root[0];
+  root[0] += step;
+  eye[2] += 2*step;
+  CHECK(tfp_vault_recovery_step(&motion, true, 0, root, eye, tick, 250));
+
+  TfpVaultRecovery trial = motion;
+  tick += frame_ms;
+  eye[0] = root[0];
+  root[0] += step;
+  eye[2] += 2*step;
+  CHECK(!tfp_vault_recovery_step(&trial, false, 0, root, eye, tick, 250)); /* camera or aim changed */
+  trial = motion;
+  CHECK(!tfp_vault_recovery_step(&trial, true, 2, root, eye, tick, 250)); /* another action took over */
+  trial = motion;
+  CHECK(!tfp_vault_recovery_step(&trial, true, 0, root, eye, tick+120, 250)); /* no continuous frames */
+
+  trial = motion;
+  eye[2] += .4f;
+  CHECK(!tfp_vault_recovery_step(&trial, true, 0, root, eye, tick, 250)); /* a rig jump still receives full correction */
+  eye[2] -= .4f;
+  trial = motion;
+  eye[0] += .08f;
+  CHECK(!tfp_vault_recovery_step(&trial, true, 0, root, eye, tick, 250)); /* eye left the horizontal path */
+  eye[0] -= .08f;
+  trial = motion;
+  root[2] -= .4f;
+  CHECK(!tfp_vault_recovery_step(&trial, true, 0, root, eye, tick, 250)); /* the root fell */
+  root[2] += .4f;
+  CHECK(tfp_vault_recovery_step(&motion, true, 0, root, eye, tick, 250));
+  CHECK(!trial.rising_vault);
+
+  const double recover_until = motion.last_vault+TFP_VAULT_RECOVERY_MS;
+  do {
+    tick += frame_ms;
+    eye[0] = root[0];
+    root[0] += step;
+    eye[2] += 2*step;
+    CHECK(tfp_vault_recovery_step(&motion, true, 0, root, eye, tick, 250) == (tick <= recover_until));
+    CHECK(!tfp_vault_recovery_step(&trial, true, 0, root, eye, tick, 250));
+  } while (tick <= recover_until);
+}
+
 int main(void) {
   /* the bit: a low vault 0x20, a high clamber 0x22; a swap 2, a stim 0x40, nothing 0 are not */
   CHECK(tfp_traversal(0x20) && tfp_traversal(0x22) && !tfp_traversal(0) && !tfp_traversal(2) && !tfp_traversal(0x40));
@@ -12,6 +72,7 @@ int main(void) {
   /* the root's motion, at 8, 16.7, 33.3 and 50 ms a frame: 6 m/s is moving; it lingers 300 ms after it stops; 0.3 m/s is not */
   static const float times[] = {8, 16.7f, 33.3f, 50};
   for (unsigned d = 0; d < 4; ++d) {
+    vault_recovery(times[d]);
     TfpRootMotion m = {0}; double tick = 1000; float z = 0; bool moving = false;
     for (int i = 0; i < 10; ++i, tick += times[d]) { const float root[3] = {0, 0, z}; moving = tfp_root_motion_step(&m, root, tick, 250); }
     CHECK(!moving);

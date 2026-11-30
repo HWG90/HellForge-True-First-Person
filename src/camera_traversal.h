@@ -72,4 +72,73 @@ static inline bool tfp_traversal_recent(TfpTraversalWatch *w, uint32_t mask, dou
 /* The head camera's eye damping runs in this frame: on foot as the helper says, and no traversal now or of late
  * (`climbing`: tfp_traversal_recent). */
 static inline bool tfp_traversal_damps(bool on_foot, bool climbing) { return on_foot && !climbing; }
+
+#define TFP_VAULT_RECOVERY_MS 340.0
+#define TFP_VAULT_MIN_DURATION_MS 120.0
+#define TFP_VAULT_MIN_RISE_M .20f
+#define TFP_VAULT_HORIZONTAL_ERROR_M_S .30f
+#define TFP_VAULT_EYE_ACCEL_M_S2 55.0f
+#define TFP_VAULT_EYE_SPEED_M_S 6.0f
+#define TFP_VAULT_ROOT_DESCENT_M_S 4.0f
+
+typedef struct TfpVaultRecovery {
+  bool known, stepped, rising_vault;
+  uint32_t mask;
+  double tick, began, last_vault;
+  float low_z, root[3], eye[3], root_step[2], eye_vertical_speed;
+} TfpVaultRecovery;
+
+/* In a native low vault, the rig's horizontal step closely follows the body's preceding step. A mild vertical
+ * stand-up already on that course needs less correction. End this classification for the rest of the vault on a
+ * break in that relationship, a hard vertical change, or a fall. The caller leaves the ordinary jump detector on. */
+static inline bool tfp_vault_recovery_step(TfpVaultRecovery *v, bool native_hip, uint32_t mask,
+                                         const float *root, const float *eye, double tick, uint32_t max_gap_ms) {
+  if (!native_hip || (mask != 0 && mask != TFP_TRAVERSAL_BIT) || !isfinite(tick) ||
+      !isfinite(root[0]) || !isfinite(root[1]) || !isfinite(root[2]) ||
+      !isfinite(eye[0]) || !isfinite(eye[1]) || !isfinite(eye[2])) {
+    v->known = false;
+    return false;
+  }
+
+  const double elapsed = tick-v->tick;
+  const bool adjacent = v->known && elapsed >= 4.0 && elapsed <= 90.0 && elapsed <= max_gap_ms;
+  const float dt = (float)(elapsed/1000.0);
+  const bool vault = mask == TFP_TRAVERSAL_BIT;
+  if (!adjacent) {
+    v->rising_vault = false;
+    v->stepped = false;
+  }
+  if (vault) {
+    if (!adjacent || v->mask != TFP_TRAVERSAL_BIT) {
+      v->began = adjacent ? v->tick : tick;
+      v->low_z = adjacent ? fminf(root[2], v->root[2]) : root[2];
+    }
+    v->last_vault = tick;
+    v->low_z = fminf(v->low_z, root[2]);
+    v->rising_vault = tick-v->began >= TFP_VAULT_MIN_DURATION_MS && root[2]-v->low_z >= TFP_VAULT_MIN_RISE_M;
+  }
+
+  if (adjacent) {
+    const float vertical_speed = (eye[2]-v->eye[2])/dt;
+    if (!vault && v->rising_vault) {
+      const float dx = eye[0]-v->eye[0], dy = eye[1]-v->eye[1];
+      const float err_x = dx-v->root_step[0], err_y = dy-v->root_step[1];
+      const float tolerance = TFP_VAULT_HORIZONTAL_ERROR_M_S*dt;
+      const float travel = TFP_VAULT_EYE_SPEED_M_S*dt, dz = eye[2]-v->eye[2];
+      v->rising_vault = v->stepped && tick-v->last_vault <= TFP_VAULT_RECOVERY_MS &&
+          root[2]-v->root[2] >= -TFP_VAULT_ROOT_DESCENT_M_S*dt &&
+          err_x*err_x+err_y*err_y <= tolerance*tolerance && dx*dx+dy*dy+dz*dz <= travel*travel &&
+          fabsf(vertical_speed-v->eye_vertical_speed) <= TFP_VAULT_EYE_ACCEL_M_S2*dt;
+    }
+    v->root_step[0] = root[0]-v->root[0];
+    v->root_step[1] = root[1]-v->root[1];
+    v->eye_vertical_speed = vertical_speed;
+    v->stepped = true;
+  }
+  v->known = true;
+  v->tick = tick;
+  v->mask = mask;
+  for (unsigned i = 0; i < 3; ++i) { v->root[i] = root[i]; v->eye[i] = eye[i]; }
+  return !vault && v->rising_vault;
+}
 #endif
