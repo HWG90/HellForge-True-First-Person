@@ -4711,10 +4711,63 @@ static void test_planted_carry(void) {
   tfp_arm_drive_set_hand_trace(false);
 }
 
+static void test_planted_melee(void) {
+  fresh();
+  evaluate_all(CAMERA);
+  evaluates_rig = evaluates_tree = true;
+  tfp_arm_drive_set_hand_trace(true);
+  tfp_arm_drive_set_planted(true, TFP_ARM_REST_STAND, true);
+  tfp_arm_drive_set_plant_melee(true);
+  tfp_arm_drive_set(true, true, 1);
+  for (uint64_t t = 1000; t < 1840; t += 40) planted_draw(t);
+  const TfpArmHands rest = planted_draw(1840);
+  CHECK(rest.left_plant == 1 && rest.right_plant == 1 && !rest.melee);
+
+  enum { TORSO = 28, SOCKET = 84 };
+  TfpGraftMatrix torso = body_now[TORSO], weapon = body_now[SOCKET];
+  torso.values[12] += .40f;
+  weapon.values[12] += .40f;
+  put(worlds_of(BODY) + 64 * TORSO, &torso, sizeof torso);
+  put(worlds_of(BODY) + 64 * SOCKET, &weapon, sizeof weapon);
+  CHECK(!planted_draw(1880).melee); /* a whole-body move */
+
+  const TfpGraftMatrix turn = {.values = {0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, .40f, 0, 0, 1}};
+  const TfpGraftMatrix strike = tfp_graft_product(&turn, &weapon);
+  put(worlds_of(BODY) + 64 * SOCKET, &strike, sizeof strike);
+  const TfpArmHands swung = planted_draw(1920);
+  CHECK(swung.melee && hand_trace_gap(rest.receiver, swung.receiver) > .02f);
+  CHECK(hand_trace_gap(rest.left_wrist, swung.left_wrist) < 1e-4f);
+  CHECK(hand_trace_gap(rest.right_wrist, swung.right_wrist) < 1e-4f);
+  CHECK(rig_is_games());
+  const TfpArmHands repeated_tick = planted_draw(1920);
+  CHECK(repeated_tick.melee && hand_trace_gap(swung.receiver, repeated_tick.receiver) < 1e-4f);
+
+  put(worlds_of(BODY) + 64 * SOCKET, &weapon, sizeof weapon);
+  for (uint64_t t = 1960; t <= 2360; t += 40) planted_draw(t);
+  const TfpArmHands back = planted_draw(2400);
+  CHECK(!back.melee && hand_trace_gap(rest.receiver, back.receiver) < 1e-4f);
+  TfpGraftLocal broken = game_locals[10];
+  for (unsigned k = 0; k < 3; ++k) broken.basis[k] *= 2;
+  put(locals_of(RIG) + 64 * 10, &broken, sizeof broken);
+  put(worlds_of(BODY) + 64 * SOCKET, &strike, sizeof strike);
+  evaluate_all(RIG);
+  evaluate_all(GUN);
+  tfp_arm_drive_set_rest(2440, TFP_ARM_REST_STAND, 0);
+  const TfpArmDriveStats before = stats();
+  CHECK(!tfp_arm_drive_render(WORLD, true));
+  CHECK(stats().frames == before.frames + 1 && stats().joints == before.joints);
+  tfp_arm_drive_set_plant_melee(false);
+  tfp_arm_drive_set_hand_trace(false);
+}
+
 static void test_planted_fitted_grip(void) {
   float ahead[3];
   forward_of_socket(.12f, -.04f, ahead);
   visible_world(ahead, true);
+  tree_records(GUN, worlds_of(RIG), TFP_GRAFT_RIG_SOCKET, 4);
+  tree_records(FOREGRIP, worlds_of(GUN), 1, 2);
+  tree_records(OPTIC, worlds_of(GUN), 1, 2);
+  evaluates_tree = cascades_rig = true;
   evaluate_all(CAMERA);
   CHECK(vis_grip_m() > .1f);
   tfp_arm_drive_set(true, true, 1);
@@ -4734,10 +4787,24 @@ static void test_planted_fitted_grip(void) {
   CHECK(fitted.hand[TFP_ARM_VIS_DRAWN].m < 1e-3f && rig_is_games());
   TfpArmHands trace[32];
   while (tfp_arm_drive_hand_take(trace, 32)) {}
+  tfp_arm_drive_set_plant_melee(true);
+  const TfpArmHands held = planted_draw(2800);
+  CHECK(held.right_plant == 1 && !held.melee);
+  tfp_arm_drive_set_grip_thumb(true); /* the fitting stays solved while the cached support pose is invalidated */
+  const TfpGraftMatrix turn = {.values = {0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, .40f, 0, 0, 1}};
+  const TfpGraftMatrix strike = tfp_graft_product(&turn, &body_now[84]);
+  put(worlds_of(BODY) + 64 * 84, &strike, sizeof strike);
+  const TfpArmHands swung = planted_draw(2840);
+  CHECK(swung.left_plant == 0 && swung.right_plant == 1 && swung.melee);
+  CHECK(hand_trace_gap(held.right_wrist, swung.right_wrist) < 1e-4f);
+  const TfpArmDriveVisible carried = vis_take();
+  CHECK(carried.hand[TFP_ARM_VIS_WRITTEN].m < 1e-3f);
+  tfp_arm_drive_set_plant_melee(false);
+  put(worlds_of(BODY) + 64 * 84, &body_now[84], sizeof body_now[84]);
   tfp_arm_drive_set_grip(false, false);
-  const TfpArmHands first = planted_draw(2800);
+  const TfpArmHands first = planted_draw(2880);
   CHECK(first.left_plant == 0 && first.right_plant == 1);
-  for (uint64_t now = 2816; now < 3600; now += 16) planted_draw(now);
+  for (uint64_t now = 2896; now < 3680; now += 16) planted_draw(now);
   const TfpArmDriveVisible released = vis_take();
   CHECK(released.hand[TFP_ARM_VIS_WRITTEN].m > .10f && rig_is_games());
   tfp_arm_drive_set_hand_trace(false);
@@ -4915,6 +4982,7 @@ int main(int argc, char **argv) {
   test_shake_trace();
   test_hand_trace();
   test_planted_carry();
+  test_planted_melee();
   test_planted_fitted_grip();
   test_leave_native_view();
   test_put_back_keeps_game_writes();

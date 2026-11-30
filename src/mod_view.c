@@ -1483,7 +1483,7 @@ static void arms_tick(void) {
             at += snprintf(line + at, sizeof line - (size_t)at, " %s=%.4f,%.4f,%.4f/%.2f,%.2f,%.2f", names[p],
                            (double)pose[0], (double)pose[1], (double)pose[2], (double)pose[3], (double)pose[4], (double)pose[5]);
           }
-          say("%s", line);
+          say("%s melee=%d", line, sample->melee);
         }
     }
 #endif
@@ -2127,6 +2127,13 @@ static void start(void) {
         }
         tfp_arm_drive_set_hand_trace(hand_trace);
         if (hand_trace) say("Test: hand_trace.txt: both wrists and elbows relative to the receiver, receiver relative to the camera, at entry and after the arm drive's writes");
+        strcpy(slash + 1, "plant_melee.txt");
+        FILE *plant_melee = fopen(parts_path, "r");
+        if (plant_melee) {
+          fclose(plant_melee);
+          tfp_arm_drive_set_plant_melee(true);
+          say("Test: plant_melee.txt: carry the torso-relative melee motion into the planted weapon and hands for the draw");
+        }
         { /* round 85: Animated arms on before the preparation (src/write_point.h tfp_write_point_animated_asked) */
           strcpy(slash + 1, "animated_prepare_on.txt");
           FILE *f = fopen(parts_path, "r");

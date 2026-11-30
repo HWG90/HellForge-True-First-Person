@@ -1700,3 +1700,51 @@ weapons still need checks. The added trace performs no pose writes.
 
 [Torso-relative measurements](/home/goose/.cache/tfp-torso-gesture.pV37bLKp/torso-witness.json) ·
 [Measured action episodes](/home/goose/.cache/tfp-torso-gesture.pV37bLKp/witness-separation.json)
+
+#### Planted melee swing
+
+The feel build can test the swing with `plant_melee.txt` beside
+the DLL. During planted hip carry, the driver takes the weapon
+socket's change relative to the torso. A fast step combined with
+distance and turn from the settled hold starts the swing. The
+driver filters a reduced copy of that delta, limits translation
+to 110 mm and carries the resolved shoulder roots together with
+the weapon socket. The receiver, glove and attachments follow
+the same draw-time transform. The game's animation and camera can
+read their original joints after the draw. The driver keeps the
+filtered delta through repeated timestamps and refuses invalid
+root or socket matrices before applying the swing.
+
+Mission 15 recorded eight Adjudicator strikes while standing,
+turning or crouching and three standing Senator strikes at 90°.
+All played and kept both wrists fixed relative to the receiver at
+trace precision. The turn-and-strafe and fire-and-reload controls
+had zero swing draws. Mission 454 recorded three MG-43 strikes
+at 120° after a normal support pickup. Both wrists stayed on the
+weapon. The wide movement, ADS and MG-43 burst controls had no
+swing draws.
+
+The first wide run's fitted Adjudicator held its left hand on the
+attachment at trace precision while its cached support pose had
+zero weight. Requiring both cached poses prevented the three
+strikes from playing. The revised gate also accepts the existing
+fitted-grip solve when that solve has reached the live attachment.
+The fixture verifies a swing with the support cache invalidated
+and the solved hand still on the grip.
+
+[Rifle and revolver footage](/home/goose/.cache/tfp-melee-swing.iYVadRnb/melee-demonstration.mp4) ·
+[MG-43 at 120°](/home/goose/.cache/tfp-melee-wide-support.B89jaslF/support-wide-melee.mp4) ·
+[90° movement and melee trace](/home/goose/.cache/tfp-melee-swing.iYVadRnb/melee-summary.json) ·
+[Initial 120° trace](/home/goose/.cache/tfp-melee-wide-support.B89jaslF/melee-summary.json)
+
+Mission 11 used the revised gate on the same fitted Adjudicator at
+120° Bodycam. The left cached pose stayed at zero weight, and the
+drawn glove remained on the attachment at trace precision. Three
+input strikes produced three swings, each returning to carry. The
+receiver moved up to 109 mm and turned up to 22° in this run.
+The movement and ADS controls produced zero swing draws across
+350 paired samples. The trial remains opt-in for broader weapon,
+placement and frame-rate coverage.
+
+[Fitted Adjudicator at 120°](/home/goose/.cache/tfp-melee-fitted-wide.ilwml7Xj/rifle-wide-melee.mp4) ·
+[Fitted-grip replay trace](/home/goose/.cache/tfp-melee-fitted-wide.ilwml7Xj/melee-summary.json)

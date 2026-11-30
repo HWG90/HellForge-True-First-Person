@@ -136,6 +136,11 @@ typedef struct Units {
   uint32_t body_ref, rig_ref, weapon_ref, avatar_index, camera_ref; /* camera: the game's camera unit on the rig's eye (round 67, the probe) */
   bool gun_away; /* only ever true in a hold: no live gun on the rig's socket (weapon may then be 0) */
 } Units;
+typedef struct PlantMelee {
+  uint64_t sampled, quiet_since, began;
+  TfpGraftMatrix previous, rest, delta;
+  bool written;
+} PlantMelee;
 typedef struct Api { uint64_t set_local, update_unit; } Api;
 typedef struct VisArm { uintptr_t object; uint32_t ref, nodes, node; } VisArm; /* round 67: an arm unit and its bone on the rig's left hand (UINT32_MAX: none) */
 /* The support hand (offhand_grip.h): the grip nodes of one of the gun's units, read once per unit. GRIP_PIN_M: the body's
@@ -357,7 +362,9 @@ static struct {
       TfpGraftMatrix candidate, wrist;
     } arm[2];
     TfpGraftMatrix locals[TFP_GRAFT_JOINTS - 1];
+    PlantMelee melee;
   } plant;
+  bool plant_melee_on;
   struct { uintptr_t rig, glove; uint32_t rig_ref, glove_ref, glove_node; unsigned arms; uintptr_t arm[ARM_UNITS]; uint32_t arm_ref[ARM_UNITS]; } watch; /* round 74: the last draw's reach units (src/copy_watch.h, src/skin_patch.h) */
 } d;
 
@@ -2308,6 +2315,7 @@ static void hand_sample(const Units *u, bool written) {
   TfpArmHands sample = {.now = d.now, .frame = d.stats.draw.count, .weapon = u->weapon_ref,
                        .animated = d.on, .written = written, .weight = d.on && !d.plant.on ? d.weight : 0,
                        .planted = d.on && d.plant.on, .left_plant = d.plant.arm[0].share, .right_plant = d.plant.arm[1].share};
+  sample.melee = written && sample.planted && d.plant.melee.written;
   const TfpGraftMatrix in_view = tfp_graft_relative(&receiver, &camera);
   shake_vector(&in_view, sample.receiver);
   static const uint32_t nodes[] = {RIG_ELBOW, RIG_HAND, RIG_RIGHT_ELBOW, RIG_RIGHT_HAND};
@@ -2479,6 +2487,10 @@ void tfp_arm_drive_set_planted(bool on, unsigned stance, bool learn) {
   if (d.plant.on && !on) memset(&d.plant, 0, sizeof d.plant);
   d.plant.on = on, d.plant.stance = stance, d.plant.learn = learn;
 }
+void tfp_arm_drive_set_plant_melee(bool on) {
+  if (!on) memset(&d.plant.melee, 0, sizeof d.plant.melee);
+  d.plant_melee_on = on;
+}
 
 static unsigned plant_side(unsigned joint) {
   const unsigned node = joint < 40 ? d.map.fp[joint] : d.map.parent[joint];
@@ -2499,6 +2511,7 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
       (d.plant.stance && d.plant.stance != d.plant.planted_stance)) {
     d.plant.at = 0;
     memset(d.plant.arm, 0, sizeof d.plant.arm);
+    memset(&d.plant.melee, 0, sizeof d.plant.melee);
     d.plant.units = *u, d.plant.planted_stance = d.plant.stance;
   }
   const float elapsed = d.plant.at && d.now > d.plant.at ? (float)(d.now - d.plant.at) : 0;
@@ -2573,6 +2586,71 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
   }
 }
 
+/* The body shows the swing even when the first-person rig holds still. Carry
+ * its weapon-space delta over at reduced scale and move the already solved
+ * hold with the socket. Writing only for the draw keeps the game's eye on its
+ * usual socket and keeps both wrists attached to the weapon. */
+static bool plant_melee(const Units *u, bool action, bool reloading, TfpGraftLocal *target) {
+  static const TfpGraftMatrix identity = {.values = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}};
+  PlantMelee *melee = &d.plant.melee;
+  const unsigned joint = TFP_GRAFT_JOINTS - 1;
+  const bool support_on_grip = d.vis.on && d.vis.gun == u->weapon && d.grip.ik.pinned && d.grip.ik.weight >= .95;
+  TfpGraftMatrix torso, weapon;
+  if (!d.body_torso || action || reloading || u->gun_away || !d.plant.stance || !d.now ||
+      (d.plant.arm[0].share < .95f && !support_on_grip) || d.plant.arm[1].share < .95f ||
+      !world_of(u->body, d.body_torso, &torso) || !world_of(u->body, d.map.body[joint], &weapon) ||
+      !tfp_graft_rigid(&torso) || !tfp_graft_rigid(&weapon)) {
+    melee->sampled = 0;
+    return false;
+  }
+  const TfpGraftMatrix sample = tfp_graft_relative(&weapon, &torso);
+  const uint64_t elapsed = d.now > melee->sampled ? d.now - melee->sampled : 0;
+  if (!melee->sampled || d.now < melee->sampled || elapsed > 80) {
+    *melee = (PlantMelee){.sampled = d.now, .previous = sample, .rest = sample, .delta = identity};
+    return false;
+  }
+  if (elapsed) {
+    float step, distance, angle;
+    apart(&sample, &melee->previous, &step, &angle);
+    apart(&sample, &melee->rest, &distance, &angle);
+    melee->sampled = d.now, melee->previous = sample;
+    const float speed = step * 1000.f / (float)elapsed;
+    if (melee->began && (distance < .10f || d.now - melee->began > 850)) melee->began = 0;
+    if (!melee->began && speed >= 4.5f && distance > .14f && angle > 18.f) melee->began = d.now;
+    if (!melee->began && speed < .3f) {
+      if (!melee->quiet_since) melee->quiet_since = d.now;
+      if (d.now - melee->quiet_since >= 240) melee->rest = sample;
+    } else melee->quiet_since = 0;
+    TfpGraftMatrix desired = identity;
+    if (melee->began) {
+      const TfpGraftMatrix swing = tfp_graft_relative(&sample, &melee->rest);
+      if (!mix(&identity, &swing, .28f, &desired)) return false;
+      const float travel = sqrtf(desired.values[12] * desired.values[12] + desired.values[13] * desired.values[13] + desired.values[14] * desired.values[14]);
+      if (travel > .11f)
+        for (unsigned k = 12; k < 15; ++k) desired.values[k] *= .11f / travel;
+    }
+    if (!mix(&melee->delta, &desired, 1.f - expf(-(float)elapsed / 55.f), &melee->delta)) return false;
+  }
+  if (within(&melee->delta, &identity, .001f, .4f)) return false;
+  const TfpGraftMatrix socket = tfp_graft_local_matrix(&target[joint]);
+  if (!tfp_graft_rigid(&socket)) return false;
+  const TfpGraftMatrix moved = tfp_graft_product(&melee->delta, &socket);
+  if (!tfp_graft_rigid(&moved)) return false;
+  const unsigned roots[2] = {joint_of(10), joint_of(RIG_RIGHT_SHOULDER)};
+  TfpGraftMatrix carried[2];
+  for (unsigned side = 0; side < 2; ++side) {
+    const unsigned i = roots[side];
+    const TfpGraftMatrix root = tfp_graft_local_matrix(&target[i]);
+    if (d.map.parent[i] != TFP_GRAFT_RIG_ROOT || !tfp_graft_rigid(&root)) return false;
+    const TfpGraftMatrix relative = tfp_graft_relative(&root, &socket);
+    carried[side] = tfp_graft_product(&relative, &moved);
+    if (!tfp_graft_rigid(&carried[side])) return false;
+  }
+  for (unsigned side = 0; side < 2; ++side) tfp_graft_set_local(&target[roots[side]], &carried[side]);
+  tfp_graft_set_local(&target[joint], &moved);
+  return true;
+}
+
 static uint32_t drive(const Units *u, bool action, bool reloading) {
   static TfpGraftMatrix body[TFP_GRAFT_BODY_NODES], poses[TFP_GRAFT_JOINTS];
   static TfpGraftLocal current[TFP_GRAFT_RIG_NODES], base[TFP_GRAFT_JOINTS], target[TFP_GRAFT_JOINTS];
@@ -2622,6 +2700,7 @@ static uint32_t drive(const Units *u, bool action, bool reloading) {
       pose = fitted;
     }
     plant_pose(u, action, reloading, pose, target);
+    if (d.plant_melee_on) d.plant.melee.written = plant_melee(u, action, reloading, target);
   } else {
     if (!align(u, body, base)) return TFP_ARM_POSE;
     if (!tfp_graft_pose(&d.map, body, poses)) return TFP_ARM_POSE;
@@ -3094,8 +3173,9 @@ bool tfp_arm_drive_render(uint64_t world, bool game_thread) {
        * comes from was retired; the soaks of 2026-11-22 to -24 ran every hold on it, and round 13's on every frame.)
        * The same in a frame whose gun is away while only ready: that is an action's first drawn frame, before the
        * tick that makes the controller hold. */
-      d.stats.draw.mode = d.hold || u.gun_away ? TFP_ARM_DRAW_HOLD : d.restore_after ? TFP_ARM_DRAW_PUT_BACK : TFP_ARM_DRAW_KEPT;
-      return (d.restore_after || d.hold || u.gun_away) && d.owned != 0;
+      const bool put_back = d.restore_after || d.plant.melee.written;
+      d.stats.draw.mode = d.hold || u.gun_away ? TFP_ARM_DRAW_HOLD : put_back ? TFP_ARM_DRAW_PUT_BACK : TFP_ARM_DRAW_KEPT;
+      return (put_back || d.hold || u.gun_away) && d.owned != 0;
     }
     d.vis.on = false;
     if (native_view) refused(reason);

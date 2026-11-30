@@ -575,13 +575,14 @@ unsigned tfp_arm_drive_shake_take(TfpArmShake *out, unsigned max);
 typedef struct TfpArmHands {
   uint64_t now, frame;
   uint32_t weapon;
-  bool animated, written, planted;
+  bool animated, written, planted, melee;
   float weight, left_plant, right_plant;
   float receiver[6], left_elbow[6], left_wrist[6], right_elbow[6], right_wrist[6];
 } TfpArmHands;
 void tfp_arm_drive_set_hand_trace(bool on);
 unsigned tfp_arm_drive_hand_take(TfpArmHands *out, unsigned max);
 void tfp_arm_drive_set_planted(bool on, unsigned stance, bool learn);
+void tfp_arm_drive_set_plant_melee(bool on);
 void tfp_arm_drive_stats(TfpArmDriveStats *out);
 /* Round 85 (docs/design/specs/2026-11-29-foregrip-direct.md "Round 85"; src/arm_anchor.h): the drive's copy of the body's arms
  * (Animated arms on) hung from shoulders fixed in the camera's frame. on: each arm's hand keeps the copy's pose in node 7's frame,
