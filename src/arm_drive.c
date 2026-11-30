@@ -58,6 +58,7 @@
  * into its controller) and called the engine's setter and World update from there in the accepted
  * versions; it called the same setters from the tick as well (graft_release from native_hip_trial.h).
  * src/render_slot.c passes that condition in as `game_thread`; without it nothing is read or written. */
+#include "piece_drop.h"
 #include "arm_drive.h"
 #include "offhand_grip.h"
 #include "grip_fingers.h"
@@ -96,7 +97,8 @@
 #define L_UNIT_RESOURCE    0x358
 #define L_CONTEXT_CAMERA_UNIT 8   /* src/backend.c:158 */
 
-enum { TREE_UNITS = 32, ARM_UNITS = 6, BEND_DEGREES = 70 };
+enum { TREE_UNITS = 32, ARM_UNITS = 6, BEND_DEGREES = 70, DROP_NODES = 16 };
+typedef struct DropNode { uint32_t ref, node; uintptr_t object; TfpGraftLocal game, written; } DropNode; /* round 80b */
 /* The resting weapon pose (arm_drive.h tfp_arm_drive_set_rest). A measurement: at rest for REST_MS (graft:269, the
  * retired resting hip's 350 ms) with both hands within STILL_* and the same layer states; one per stretch of
  * stillness. Kept: when the next one agrees within STILL_*, or, with nothing kept, when the stretch lasts LONG_MS. A
@@ -177,6 +179,14 @@ static struct {
   uintptr_t locals;
   uint32_t arms[ARM_UNITS];
   unsigned arm_count;
+  uint8_t arm_layer[ARM_UNITS], arm_slot[ARM_UNITS]; /* round 80b: each arm unit's appearance layer and slot (6, 7) */
+  /* Round 80b (src/piece_drop.h): the arm pieces' nodes on the rig's upper body lowered for the draw. m: metres (0: off);
+   * sockets: the rig nodes (bit n); pieces: which arm units (bit i of `arms`; 0: by tfp_piece_drop_takes_piece). */
+  struct {
+    float m; uint64_t sockets; unsigned pieces;
+    DropNode held[DROP_NODES]; unsigned count;  /* what is written now, and the game's record under it */
+    uint64_t nodes, frames, writes, refused, restored;
+  } drop;
   /* what is written in the game now (graft.owned, .original, .applied, .attachments): its own record of
    * the unit, so it can be put back after the binding is gone */
   uint64_t owned;
@@ -438,6 +448,90 @@ static bool refresh_arms(const Api *a, uintptr_t world, uintptr_t rig, uintptr_t
   return true;
 }
 
+/* Round 80b (src/piece_drop.h): the chosen pieces' nodes hung on the chosen rig nodes kept d.drop.m lower along the eye's
+ * down. The record written stays (the piece is drawn as the game evaluates it later in the frame); it is written again only
+ * when the game changed it (a weapon drawn writes the game's back), and the game's own goes back with drop_release. Only
+ * pieces hung on this rig with its world array, as refresh_arms. false: an engine call faulted. */
+static bool drop_release(const Api *given) {
+  Api own;
+  const Api *a = given;
+  bool ok = true;
+  unsigned left = 0;
+  for (unsigned k = 0; k < d.drop.count; ++k) {
+    DropNode *e = &d.drop.held[k];
+    uintptr_t locals;
+    TfpGraftLocal now;
+    if (unit(e->ref) != e->object || !ptr(e->object + L_UNIT_LOCALS, &locals) || !rd(locals + 64 * (uintptr_t)e->node, &now, sizeof now)) continue; /* gone */
+    if (memcmp(&now, &e->written, 48)) continue; /* the game's again */
+    if (!a && !api(&own)) { d.drop.held[left++] = *e, ok = false; continue; }
+    if (!a) a = &own;
+    if (!d.host.set_local(d.host.user, a->set_local, e->ref, e->node, &e->game)) { d.drop.held[left++] = *e, ok = false; continue; }
+    d.drop.restored++;
+  }
+  d.drop.count = left;
+  return ok;
+}
+static bool drop_pieces(const Api *a, uintptr_t world, uintptr_t rig, uintptr_t rig_worlds) {
+  if (!(d.drop.m > 0)) return drop_release(a);
+  static uint32_t graph[512], rig_names[512];
+  uint32_t rig_nodes;
+  uintptr_t names_at;
+  TfpGraftMatrix eye;
+  if (!u32(rig + L_UNIT_NODES, &rig_nodes) || !rig_nodes || rig_nodes > 512 || !ptr(rig + L_UNIT_NAMES, &names_at) ||
+      !rd(names_at, rig_names, rig_nodes * sizeof *rig_names) || TFP_GRAFT_RIG_EYE >= rig_nodes ||
+      !rd(rig_worlds + 64 * (uintptr_t)TFP_GRAFT_RIG_EYE, &eye, sizeof eye)) {
+    d.drop.refused++;
+    return true;
+  }
+  float delta[3];
+  { /* the eye's down, d.drop.m long */
+    const double up = sqrt((double)eye.values[8] * eye.values[8] + (double)eye.values[9] * eye.values[9] + (double)eye.values[10] * eye.values[10]);
+    if (!(up > 1e-6) || !isfinite(up)) { d.drop.refused++; return true; }
+    for (unsigned j = 0; j < 3; ++j) delta[j] = (float)(-d.drop.m * eye.values[8 + j] / up);
+  }
+  bool any = false;
+  for (unsigned p = 0; p < d.arm_count; ++p) {
+    if (d.drop.pieces ? !((d.drop.pieces >> p) & 1) : !tfp_piece_drop_takes_piece(d.arm_layer[p], d.arm_slot[p])) continue;
+    uintptr_t object = unit(d.arms[p]), external, parent, unit_world, links, locals;
+    uint32_t nodes;
+    if (!object || !ptr(object + L_UNIT_PARENT, &parent) || parent != rig || !ptr(object + L_UNIT_WORLD, &unit_world) || unit_world != world ||
+        !ptr(object + L_UNIT_EXTERNAL, &external) || external != rig_worlds || !u32(object + L_UNIT_NODES, &nodes) || !nodes || nodes > 512 ||
+        !ptr(object + L_UNIT_LINKS, &links) || !ptr(object + L_UNIT_LOCALS, &locals) || !rd(links, graph, nodes * sizeof *graph)) {
+      d.drop.refused++;
+      continue;
+    }
+    bool wrote = false;
+    for (unsigned i = 0; i < nodes; ++i) {
+      const unsigned socket = graph[i] >> 16;
+      if ((uint16_t)graph[i] != 2 || socket >= rig_nodes) continue;
+      if (d.drop.sockets ? !(socket < 64 && ((d.drop.sockets >> socket) & 1)) : !tfp_piece_drop_takes_name(rig_names[socket])) continue;
+      TfpGraftMatrix at;
+      TfpGraftLocal now;
+      if (!rd(rig_worlds + 64 * (uintptr_t)socket, &at, sizeof at) || !rd(locals + 64 * (uintptr_t)i, &now, sizeof now)) continue;
+      unsigned k = 0;
+      while (k < d.drop.count && !(d.drop.held[k].ref == d.arms[p] && d.drop.held[k].object == object && d.drop.held[k].node == i)) ++k;
+      if (k == d.drop.count) {
+        if (d.drop.count == DROP_NODES) { d.drop.refused++; continue; }
+        d.drop.count++;
+        d.drop.held[k] = (DropNode){.ref = d.arms[p], .object = object, .node = i, .game = now, .written = now};
+      } else if (memcmp(&now, &d.drop.held[k].written, 48)) d.drop.held[k].game = now; /* the game wrote its own again */
+      DropNode *e = &d.drop.held[k];
+      TfpGraftLocal lower = e->game;
+      if (!tfp_piece_drop_local(at.values, e->game.position, delta, lower.position)) continue;
+      /* the same drop as written: kept (the eye's axes turn with the rig, so a small change of the delta is not chased) */
+      if (!memcmp(&now, &e->written, 48) && fabsf(lower.position[0] - e->written.position[0]) + fabsf(lower.position[1] - e->written.position[1]) +
+                                                   fabsf(lower.position[2] - e->written.position[2]) < .002f)
+        continue;
+      if (!d.host.set_local(d.host.user, a->set_local, e->ref, i, &lower)) return false;
+      e->written = lower, wrote = true, d.drop.nodes++;
+    }
+    if (wrote && !update(a, world, d.arms[p])) return false;
+    any |= wrote;
+  }
+  d.drop.frames += d.drop.count > 0, d.drop.writes += any;
+  return true;
+}
+
 /* ---- round 73: the gun's units kept together (the float, docs/design/specs/2026-11-29-foregrip-direct.md "Round 73") ---- */
 /* How far a mounted part's root (each node of it hung on its parent's array) is from where its parent's node and its own local
  * record put it: metres, and degrees between the axes with their scale taken out. false: not mounted as expected. */
@@ -661,7 +755,7 @@ static bool bind(const Units *u) {
       if (!ref || ref == UINT32_MAX) continue;
       unsigned i = 0;
       while (i < d.arm_count && d.arms[i] != ref) ++i;
-      if (i == d.arm_count) d.arms[d.arm_count++] = ref;
+      if (i == d.arm_count) d.arm_layer[d.arm_count] = (uint8_t)group, d.arm_slot[d.arm_count] = (uint8_t)side, d.arms[d.arm_count++] = ref;
     }
   d.units = *u, d.locals = locals, d.bound_bend = d.bend, d.aligned = false, d.bound = true;
   d.stats.binds++;
@@ -2137,6 +2231,7 @@ static uint32_t drive(const Units *u) {
     if (weapon <= 0) return weapon ? TFP_ARM_FAULT : TFP_ARM_TREE;
   }
   if (!d.bend && !changed && d.gun_updated && keep_gun_together(u, &a) < 0) return TFP_ARM_FAULT; /* round 73: gik_frame's update of the gun when no joint changed */
+  if (!d.bend && !drop_pieces(&a, u->world, u->rig, rig_worlds)) return TFP_ARM_FAULT; /* round 80b */
   vis_measure(TFP_ARM_VIS_WRITTEN); /* round 67: the probe's second point, as the draw is forwarded */
   vis_float(TFP_ARM_VIS_WRITTEN);
   if (!d.bend) grip_drawn(rig_worlds); /* nothing written: the hand as the game evaluated it (round 36b) */
@@ -2183,6 +2278,18 @@ void tfp_arm_drive_set_reach_style(unsigned pole, bool natural_hold, bool thumb_
 }
 void tfp_arm_drive_set_reach_keep(bool keep) { d.reach_keep = keep; }
 void tfp_arm_drive_set_tree_refresh(bool on) { d.tree_off = !on; }
+void tfp_arm_drive_set_piece_drop(float metres, uint64_t sockets, unsigned pieces) {
+  d.drop.m = isfinite(metres) && metres > 0 ? (metres > .3f ? .3f : metres) : 0, d.drop.sockets = sockets, d.drop.pieces = pieces;
+}
+void tfp_arm_drive_piece_drop_counts(TfpArmPieceDrop *out) {
+  *out = (TfpArmPieceDrop){d.drop.frames, d.drop.writes, d.drop.nodes, d.drop.refused, d.drop.restored, d.drop.count};
+  d.drop.frames = d.drop.writes = d.drop.nodes = d.drop.refused = d.drop.restored = 0;
+}
+unsigned tfp_arm_drive_arm_units(uint32_t *refs, uint8_t *layers, uint8_t *slots, unsigned max) {
+  unsigned n = 0;
+  for (; d.bound && n < d.arm_count && n < max; ++n) refs[n] = d.arms[n], layers[n] = d.arm_layer[n], slots[n] = d.arm_slot[n];
+  return n;
+}
 /* Round 74 (src/copy_watch.h, a test): the addresses of the drawn left hand's translation, 8 bytes each: the glove unit's bone
  * on the rig's hand (first, when found) and the rig's hand node (rig node 13), both in their units' world arrays; game thread,
  * every unit proven first. The count (0: the reach's units are not known). */
@@ -2427,7 +2534,7 @@ static bool gik_alone_frame(uint64_t world) {
 }
 bool tfp_arm_drive_render(uint64_t world, bool game_thread) {
   d.vis.on = d.vis.tree_on = false; /* the probe measures only a draw it began (vis_begin) */
-  if (!d.has_host || (!d.on && !d.gik.alone && !d.owned && !d.gik.owned)) return false;
+  if (!d.has_host || (!d.on && !d.gik.alone && !d.owned && !d.gik.owned && !d.drop.count)) return false;
   if (!game_thread) {
     if (d.on) refused(TFP_ARM_THREAD);
     return false;
@@ -2481,19 +2588,21 @@ bool tfp_arm_drive_render(uint64_t world, bool game_thread) {
   d.bound = false;
   restore();
   gik_restore(); /* round 42b: the gun's IK_left too, at once */
+  drop_release(NULL); /* round 80b: the pieces' own records */
   return false;
 }
 void tfp_arm_drive_after_render(void) {
   if (d.has_host && d.owned) restore();
 }
 bool tfp_arm_drive_release(void) {
-  if (!d.has_host || (!d.owned && !d.gik.owned)) return true;
+  if (!d.has_host || (!d.owned && !d.gik.owned && !d.drop.count)) return true;
   d.bound = false;
-  const bool rig = restore(), gun = gik_restore();
-  return rig && gun;
+  const bool rig = restore(), gun = gik_restore(), pieces = drop_release(NULL);
+  return rig && gun && pieces;
 }
 const char *tfp_arm_drive_held(void) {
   if (d.owned) return "the arm drive has not put the first-person rig's own joint poses back";
+  if (d.drop.count) return "the arm drive has not put the arm pieces' own collar records back";
   return d.gik.owned ? "the arm drive has not put the gun's own IK_left node back" : NULL;
 }
 void tfp_arm_drive_stats(TfpArmDriveStats *out) {

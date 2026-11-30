@@ -478,6 +478,16 @@ void tfp_arm_drive_set_reach_keep(bool keep);
  * parent puts it is updated, parents first, so the gun's attachments and the hand stay on the gun (the user's "float"). Off
  * (the feel build's reach_try.txt tree=off): as up to round 72. On by default. */
 void tfp_arm_drive_set_tree_refresh(bool on);
+/* Round 80b (src/piece_drop.h): the arm pieces' collar nodes kept `metres` lower along the eye's down while the drive drives
+ * (0: the game's records back). sockets: 0 the rig nodes tfp_piece_drop_takes_name names, else bit n for rig node n (a
+ * test); pieces: 0 the undergarment layer's (tfp_piece_drop_takes_piece), else bit i of the bound arm units (a test). */
+void tfp_arm_drive_set_piece_drop(float metres, uint64_t sockets, unsigned pieces);
+/* Since the last call: driven draws with a node held lower, draws that wrote, records written, pieces refused, records given
+ * back; held: records held lower now. */
+typedef struct TfpArmPieceDrop { uint64_t frames, writes, nodes, refused, restored, held; } TfpArmPieceDrop;
+void tfp_arm_drive_piece_drop_counts(TfpArmPieceDrop *out);
+/* Round 80b: the bound arm units (appearance layer, slot), for the log; the count. */
+unsigned tfp_arm_drive_arm_units(uint32_t *refs, uint8_t *layers, uint8_t *slots, unsigned max);
 /* Round 73: "the gun's N units from where their parents put them: at the hook's entry M m / D deg (most M m / D deg), after this
  * mod's writes ..., once the draw returned ...; brought up to date on F frames (U units)". NULL: nothing measured. */
 const char *tfp_arm_drive_visible_float_line(const TfpArmDriveVisible *v);

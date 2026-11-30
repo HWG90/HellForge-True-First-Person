@@ -125,9 +125,85 @@ slots (kind 6): the rig, 5 meshes: 253 253 253 252 252
 
 Every piece is one mesh per level of detail (5; the cape 4): no piece has a separate shoulder or collar mesh.
 
+## Round 80b: the Roadblock, the armour lever and the block at the hip (2026-11-30)
+
+### The armour lever
+
+`tools/harness/levers.py armor NAME|KIT` changes the armour of the running mission only (docs/design/HARNESS.md "armor"): the
+game's own SetArmorKit on the local Helldiver's customization record, then the game's customization frame dresses the
+body. It never touches the backend or the armoury's loadout; it refuses while the account's files (the testament save,
+the backend `profile.json`) are younger than 20 s, and around every change it compares both files' size, time and
+SHA-256 and raises `SAVED` if any differ (session 3 caught the game's mission-start save that way and stopped). Every
+session put the SR-18 Roadblock on (`d63ffdd3`) and `armor restore` put the B-01 Tactical back; after the last restore
+the save's loadout bytes, the backend's customization and inventory sections and every user file were as before.
+
+### Five sessions (feel build, FOV 120 via `locked_view.json`, the user's file put back after each)
+
+1. Bodycam. The block is there with the Roadblock and a handgun at the hip (`~/.cache/tfp-r80b/s1-pistol-a.png`), not with
+   the rifle. Mesh by mesh with the engine's own mesh setter (camera pass off, put back after each capture): the block
+   goes with **layer 1 slot 7** (the undergarment's right arm piece on the rig, `0x4000f8`) and with nothing else
+   (`s1-bis-sheet*.png`: I took it away, J, H and the legs, hips, torso, rig and the other arm pieces did not); hiding
+   the piece also takes the sleeve round the gun's hand. Every piece is one mesh per level of detail: nothing smaller to
+   hide (option 1, per-region masks: the engine's Lua has `Unit.set_visibility` groups of whole meshes only; no call to
+   the material masks of filediver's `visibility_mask.go` is known).
+2. The near clip at the hip 0 to 60 cm (`s2-pistol-near-sheet*.png`): the block stays at every value; the
+   gun is cut at 50 and 60 cm. Option 2 does not do it (the block is not near the eye).
+3. and 4. The rig lowered (it carries the eye: the block stays where it is on screen), then the copy's shoulder joints
+   lowered 0 to 18 cm (`s4-drop-sheet.png`: nothing moved at all, not even the arm: the drive's writes there were not what
+   is drawn). Session 2 was also overrun by round 82's restore (both collisions are in `COLLISION-NOTE-READ-ME.txt`);
+   from session 5 on the flock on `~/.cache/tfp-harness.lock` was held from the prep to the restore.
+5. Stable (style switched to Bodycam and back live with `shake_try.txt`), FOV 120, the field of view 90 shown live with a
+   new lever (`piece_drop_try.txt fov=90`). The piece's nodes and their links (`~/.cache/tfp-r80b/links.lua`,
+   `s5-links-*.json`): the Roadblock's right sleeve (layer 1 slot 7, 38 nodes) has two **collar nodes, 8 and 9, linked
+   to the rig's nodes 59 and 60** (names `37ef0820`, `b2bcd839`): two chest nodes 15 and 13 cm left of the eye and 19 cm
+   under it, axes the eye's, which the first-person animation does not move. The Roadblock's left sleeves (slot 6, both
+   layers) hang one node on 59, 24 cm under the eye; its armour-layer right sleeve has 59 and 60 as well. Then:
+   - a record changed at the draw and put back at once (the first form of the fix, `drop_pieces` with a restore): nothing
+     moved, with the skin messages refilled or not (`s5-sheet-a.png`, `s5-sheet-b.png`);
+   - the same record **left written** (the engine's own setter, exe+0x1fcad0, from the harness): nodes 8 and 9 15 cm
+     down along their z (the eye's up) take the block away, the arm and the gun stay (`s5-sheet-c.png`); so do rig nodes
+     59 and 60. Steps (`s5-sheet-d.png`): 3 cm leaves a sliver, **5 cm takes it away**, 7 and 10 the same;
+   - at 90 degrees (the user's own) there is no block at all, with or without the drop; Bodycam at 120 has it and 7 cm
+     takes it away; the rifle at the hip has none (`s5-sheet-e.png`);
+   - a weapon swap writes the game's record back (read after a swap: 0, the drop gone; 3, 6 and 9 s without input: still
+     written), and the block was back on the pistol after it (`s5-swap-detail.png`, left). The fix therefore keeps it;
+   - 4 swaps and an MG-43 pick-up with the 7 cm written (`s5-swaps-sheet-s.png`, `s5-pickup-sheet-s.png`); in the head
+     camera of a swap at 120 a large dark shoulder piece fills the right third (`s5-swap-detail.png`, right): the
+     hand-over's eye behind the head (round 76/80's half, pre-existing, seen before at 90 as the "smooth grey round
+     piece").
+
+Before and after, FOV 120: `~/.cache/tfp-r80b/s5-before-after.png` (Stable before / 7 cm, Bodycam before / 7 cm, 90
+degrees before / 7 cm).
+
+### The fix (option 3: the arm pieces' upper part shifted down at a wide field of view)
+
+`src/piece_drop.h`, `src/arm_drive.c` `drop_pieces`/`drop_release`, `src/mod_view.c`: while the arm drive drives (Animated
+arms) and the lock's field of view is over 90 degrees, not aiming, the undergarment layer's arm pieces' nodes hung on the
+two chest nodes (by name) are kept `tfp_piece_drop_m(fov)` lower along the eye's down: 0 up to 90 degrees, 7 cm at 120,
+in proportion to tan(f/2) - 1 between. The node's local record (its position in the chest node's axes) is written through
+the engine's setter and left; each driven draw compares the record with the one written and writes again only when the
+game put its own back (a swap; no event tells of it); the game's record (its newest) goes back when the drop ends (aim,
+a narrower view), when the view is left, and on release (`tfp_arm_drive_held` names it until then). The sleeve along
+the arm, the hand, the gun, the rig, the camera and the armour layer are not touched. Log: `Arms: wide view: ...`.
+
+Tests: `tests/piece_drop_test.c` (`run-piece-drop.sh`: the local change gives exactly the world delta through a turned,
+tilted, scaled node; folded or NaN refused; the amount by field of view; which pieces and which rig node names) and
+`tests/arm_drive_test.c` `test_piece_drop` (written on the first draw and the piece evaluated; held without writing;
+written again after the game's own record; the game's newest back when the drop ends, when the view is left; a record the
+game changed is not written over on release; the other layer and the arm node untouched; the lever's index choice).
+Written before the code; `test_piece_drop` fails with the call taken out.
+
+**Not run in the game in this form**: the five sessions were used; the captures above were made with the engine's setter
+called from the harness on the same record with the same value and direction (local z, which is the eye's down there),
+and the swap reset was seen there. The build's own path (the drive writing at its draw on the game thread, the compare
+and rewrite after a swap, the give-back on aim and on leaving the view) is proven by the tests only. The next session
+should look at a Roadblock pistol at FOV 120 through swaps and aim with the `Arms: wide view` lines.
+
 ## What is left
 
-- **The dark block at the hip (20.4-37 s) is not proven to be the cape.** In the native view, where the hip is, the game
+- **The dark block at the hip** (round 80b, above: the undergarment sleeve's collar on the rig's chest nodes, fixed by
+  lowering it at wide fields of view; not yet run in the game in the build's own form). Round 80 wrote: the block is not
+  proven to be the cape. In the native view, where the hip is, the game
   hides the cape itself (masks 2 then 0) and the shoulders (8, 9) are hidden; what it draws round the eye is the rig and
   the arm pieces (slots 6 and 7, both layers, hung on the rig). The block is most likely the top of the Roadblock's left
   arm piece (its sleeve's quilted shoulder; the left arm hangs in the one-handed pistol pose, reach off). That cannot be
@@ -138,5 +214,8 @@ Every piece is one mesh per level of detail (5; the cape 4): no piece has a sepa
 - In session 4's head cameras a smooth grey round piece was seen at the right edge in two frames (f0047, f0068 of
   `s4-swaps`); the log has nothing of the hidden set drawn there, so it is something kept (an arm piece on the rig, from
   an eye behind the head). Pre-existing (session 2 has a similar piece, f0009).
-- The Stable camera style was not run: the style is read from the menu at start and the four sessions were used.
-- The SR-18 Roadblock itself was never in a session (no armour lever).
+- Stable was run in round 80b (session 5): the block the same as in Bodycam.
+- The Roadblock was in every session of round 80b (the armour lever).
+- At FOV 120 the head camera of a swap shows a large dark shoulder piece on the right (round 80b session 5): the
+  hand-over's eye behind the head (round 76's half); not touched here.
+- Other heavy armours were not tried: the rule takes any undergarment arm piece's nodes on the two chest nodes.

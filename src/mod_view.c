@@ -51,6 +51,7 @@ void tfp_wire_engine_allow_arms(bool allowed); /* wire_engine.c: beyond-retail s
 #define TFP_VIEW_VERSION "0.6.0-view.1"
 #endif
 #include "camera_damp.h"
+#include "piece_drop.h"
 #ifdef TFP_FEEL
 #include "aim_log.h"
 #include "near_helper.h"
@@ -815,6 +816,56 @@ static void hold_start(void) { /* after tfp_wire_init and tfp_wire_options_start
  * The toggle key (U): on, the render hook goes in (retried every 500 ms, refusals said once); off, the drive is switched off,
  * the game's joint values are put back here on the game thread, and only then the hook comes out. */
 static bool arms_option; /* round 78: the option's own answer, under shake_try.txt's arms= (feel build) */
+/* Round 80b (src/piece_drop.h): the arm pieces' collar nodes lowered at a wide field of view. The feel build's lever,
+ * piece_drop_try.txt in the user's folder (read once a second), replaces the rule for the comparison: drop=CM (0: none),
+ * sockets=all or N,N,... (rig nodes), pieces=N,N,... (the bound arm units, 0 based; none given: the rule's), fov=DEGREES
+ * (the shown field of view instead of the user's). */
+static int piece_try_mm = -1, piece_try_fov;
+static uint64_t piece_try_sockets;
+static unsigned piece_try_pieces;
+static double shown_fov_degrees(void) {
+  return piece_try_fov > 0 ? piece_try_fov : tfp_locked_view_fov_degrees(&wire);
+}
+#ifdef TFP_FEEL
+static void piece_try_poll(uint64_t now) {
+  static uint64_t next;
+  static char told[160] = "";
+  if (now < next) return;
+  next = now + 1000;
+  char path[MAX_PATH + 32] = "", text[160] = "";
+  if (!user_file_path(path, sizeof path, TFP_SETTINGS_FILE, false)) return;
+  char *slash = strrchr(path, '\\');
+  if (!slash) return;
+  strcpy(slash + 1, "piece_drop_try.txt");
+  const size_t n = read_file(path, text, sizeof text - 1);
+  text[n < sizeof text ? n : sizeof text - 1] = 0;
+  for (char *c = text; *c; ++c) if (*c == '\r' || *c == '\n') *c = ' ';
+  const char *d = strstr(text, "drop="), *s = strstr(text, "sockets="), *p = strstr(text, "pieces="), *f = strstr(text, "fov=");
+  piece_try_mm = d ? (int)(atof(d + 5) * 10 + .5) : -1;
+  if (piece_try_mm > 300) piece_try_mm = 300;
+  piece_try_fov = f ? atoi(f + 4) : 0;
+  if (piece_try_fov && (piece_try_fov < 50 || piece_try_fov > 120)) piece_try_fov = 0;
+  piece_try_sockets = 0, piece_try_pieces = 0;
+  if (s) {
+    if (!strncmp(s + 8, "all", 3)) piece_try_sockets = ~UINT64_C(0);
+    else for (const char *c = s + 8; *c && *c != ' ';) {
+      const long v = strtol(c, (char **)&c, 10);
+      if (v >= 0 && v < 64) piece_try_sockets |= UINT64_C(1) << v;
+      if (*c == ',') ++c; else break;
+    }
+  }
+  if (p) for (const char *c = p + 7; *c && *c != ' ';) {
+    const long v = strtol(c, (char **)&c, 10);
+    if (v >= 0 && v < 16) piece_try_pieces |= 1u << v;
+    if (*c == ',') ++c; else break;
+  }
+  if (strcmp(text, told)) {
+    snprintf(told, sizeof told, "%s", text);
+    say("Test: piece_drop_try.txt: \"%s\" (drop %.1f cm, -0.1: the rule's; sockets %016llx; pieces %x, 0: the rule's; field of view %d, 0: the user's)",
+        text, piece_try_mm / 10.0, (unsigned long long)piece_try_sockets, piece_try_pieces, piece_try_fov);
+  }
+}
+#endif
 static bool shake_fire_off; /* round 78 lever (shake_try.txt fire=off): sustained fire does not hide the copy (the build before round 78) */
 static int shake_style = -1, shake_arms = -1; /* round 78 lever (shake_try.txt): -1 the user's, 0 off / Stable, 1 on / Bodycam */
 static void option_arms(void *user, bool on) { (void)user; arms_option = on; arms_live = shake_arms >= 0 ? shake_arms == 1 : on; }
@@ -958,6 +1009,7 @@ static void arms_tick(void) {
   const uint64_t now = GetTickCount64();
 #ifdef TFP_FEEL
   shake_try_poll(now);
+  piece_try_poll(now);
 #endif
   const bool wanted = (arms_live || arms_bend) && wire.controller.enabled;
   /* Round 63: with Animated arms off the game's own arms are posed by the game's IK onto the gun's IK_left, so the hook is
@@ -991,6 +1043,39 @@ static void arms_tick(void) {
     }
     aiming = tfp_arm_aiming(active, active && (aim_motion->state.action == TFP_ACT_AIM || aim_motion->state.action == TFP_ACT_ADS), holding,
                             flags_read, flags_aim, wanted && aiming);
+    { /* Round 80b (src/piece_drop.h): at the hip, with the lock's field of view over 90 degrees, the undergarment's arm pieces'
+       * collar nodes lower; not while aiming (the eye is forward at the sight) */
+      const double fov = tfp_locked_view_fov_lock(&wire) ? shown_fov_degrees() : 0;
+      const bool lever = piece_try_mm >= 0;
+      const float m = aiming ? 0 : lever ? (float)piece_try_mm / 1000 : (float)tfp_piece_drop_m(fov);
+      const uint64_t sockets = lever ? piece_try_sockets : 0; /* 0: the rig nodes by name (tfp_piece_drop_takes_name) */
+      tfp_arm_drive_set_piece_drop(m, sockets, lever ? piece_try_pieces : 0);
+      static float told_m = -1;
+      static uint64_t told_sockets;
+      if (wanted && (m != told_m || sockets != told_sockets)) {
+        told_m = m, told_sockets = sockets;
+        uint32_t refs[8];
+        uint8_t layers[8], slots[8];
+        const unsigned units = tfp_arm_drive_arm_units(refs, layers, slots, 8);
+        char list[200] = "";
+        for (unsigned i = 0; i < units; ++i) {
+          const size_t at = strlen(list);
+          snprintf(list + at, sizeof list - at, "%s%u: 0x%x layer %u slot %u", i ? ", " : "", i, refs[i], layers[i], slots[i]);
+        }
+        say("Arms: wide view: the arm pieces' collar nodes (rig nodes %016llx, 0: by name) %.1f cm lower (field of view %.0f degrees%s%s); arm units %s",
+            (unsigned long long)sockets, m * 100.0, fov, aiming ? ", aiming: none" : "", lever ? ", piece_drop_try.txt" : "", units ? list : "not bound");
+      }
+      static uint64_t next_count;
+      if (wanted && now >= next_count) {
+        next_count = now + 1000;
+        TfpArmPieceDrop c;
+        tfp_arm_drive_piece_drop_counts(&c);
+        if (c.writes || c.refused || c.restored)
+          say("Arms: wide view: %llu draws with collar nodes held lower (%llu held now), %llu written on %llu draws (the game had put its own back), "
+              "%llu given back, %llu pieces refused", (unsigned long long)c.frames, (unsigned long long)c.held, (unsigned long long)c.nodes,
+              (unsigned long long)c.writes, (unsigned long long)c.restored, (unsigned long long)c.refused);
+      }
+    }
     /* Round 78: sustained fire hides the copy as aiming does (src/arm_weight.h tfp_arm_fire_step): the body's recoil shook the
      * arms at the hip. The left mouse button, as the rest's gate reads it (the game's key bindings are not read). */
     static TfpArmFire fire;
@@ -1819,7 +1904,7 @@ static void fov_lock_tick(void) { /* every tick: the field of view is locked whi
   const bool view = shown_at && now - shown_at < 250 && lock_wanted, shown = view && tfp_locked_view_fov_lock(&wire);
   /* "Aim field of view" (round 20): a chosen value holds in full aim with the lock off too, while the view is shown */
   const float aim = tfp_locked_view_aim_field(&wire);
-  tfp_fov_set_lock_aim(shown ? (float)(tfp_locked_view_fov_degrees(&wire)*3.14159265358979/180) : 0, view || !(aim > 0) ? aim : TFP_FOV_AIM_ZOOM, (double)now);
+  tfp_fov_set_lock_aim(shown ? (float)(shown_fov_degrees()*3.14159265358979/180) : 0, view || !(aim > 0) ? aim : TFP_FOV_AIM_ZOOM, (double)now);
   tfp_fov_set_optic_zoom(tfp_locked_view_optic_zoom(&wire)); /* round 77: "Scopes: the game's zoom" (src/fov_lock.h) */
 }
 static void lock_note(void) { /* once a second while the view is on: frames by camera, frames missed, the largest kick */
