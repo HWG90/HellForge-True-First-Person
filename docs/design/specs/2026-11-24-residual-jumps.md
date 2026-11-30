@@ -2443,3 +2443,35 @@ and check the trace at the handoff. The trial remains opt-in.
 [Second slope trial traces](/home/goose/.cache/tfp-raised-geometry.1iWj5E1e/relief-summary.json) ·
 [Revised Stable trial and standing turn traces](/home/goose/.cache/tfp-raised-near.ofzQIe7W/relief-summary.json) ·
 [Fast-turn frame samples](/home/goose/.cache/tfp-raised-long.4iEq433e/wide-bodycam-pan-during-draw-relief-frames.jpg)
+
+#### Bodycam replay with stance verified
+
+The replay required a measured 120° first-person view and fresh
+`Feel` samples reporting `action=prone` before and after each clip.
+The native head and root from the trace independently confirm the
+stance at each handoff. The game reported the expected equipped
+weapon after every switch between the MG-43 and the fitted Liberator.
+
+| MG-43 to Liberator | First steps | Turns across the handoff |
+| --- | ---: | ---: |
+| Bodycam, started at −12° pitch | 65 and 43 mm | −34° and +46° |
+| Bodycam, started at −26° pitch | 156 and 18 mm | −21° and +45° |
+| Bodycam, no mouse input during draw | 4 and 0 mm | +12° and +18° |
+
+At the 156 mm handoff the outgoing eye was about 295 mm above the
+head and 6–9 mm ahead of it for much of the holster. At this pitch
+the head camera needs the full 100 mm of forward clearance. The
+previous gate started the approach when the turn put the eye behind
+the head, about 68 ms before the handoff. The final native argument
+carried 20 mm in the same game frame as the head-camera argument.
+The previous presented frame still had zero lead.
+
+The next candidate admits a raised eye up to the full clearance
+plane and lets the existing 45 mm deficit check decide whether to
+advance. A helper case uses the measured 295 mm height and 6 mm
+of forward placement. It starts the approach and preserves the
+full head clearance. The updated gate still needs a live replay.
+
+[Stance-verified trace](/home/goose/.cache/tfp-bodycam-prone.rA8ycIfs/confirmed-summary.json) ·
+[Bodycam fast turns](/home/goose/.cache/tfp-bodycam-prone.rA8ycIfs/wide-bodycam-pan-during-draw.mp4) ·
+[Steep Bodycam turns](/home/goose/.cache/tfp-bodycam-prone.rA8ycIfs/wide-bodycam-steep-pan-during-draw.mp4)

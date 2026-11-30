@@ -90,9 +90,10 @@ static inline float tfp_clear_projected_ahead(float drop, float pitch, float ver
   return fminf(TFP_CAMERA_CLEAR_M, fmaxf(-.24f, floor));
 }
 
-/* The raised held eye of a draw, with the head still close to the body. */
+/* A raised draw can need clearance even with the eye already ahead of the head.
+ * The approach's deficit check uses the clearance plane for the current view. */
 static inline bool tfp_clear_raised_draw(float drop, float ahead) {
-  return drop >= .28f && drop <= .60f && ahead < 0 && ahead >= -TFP_CAMERA_CLEAR_FAR_M;
+  return drop >= .28f && drop <= .60f && ahead < TFP_CAMERA_CLEAR_M && ahead >= -TFP_CAMERA_CLEAR_FAR_M;
 }
 
 /* THE FLOOR. `meant`: how far in front of the head the push meant the eye to be (the eye the frame was built on,

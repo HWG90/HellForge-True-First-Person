@@ -205,6 +205,7 @@ int main() {
                     RaisedDraw{TFP_CAMERA_VEIL_FOV_MOST, false, false, -.467f, .430f, -.19f},
                     RaisedDraw{TFP_CAMERA_VEIL_FOV_MOST, true, false, -.467f, .410f, -.13f, .215f},
                     RaisedDraw{TFP_CAMERA_VEIL_FOV_MOST, true, false, -.467f, .442f, -.11f, .195f},
+                    RaisedDraw{TFP_CAMERA_VEIL_FOV_MOST, true, false, -.48f, .295f, .006f, .080f},
                     RaisedDraw{TFP_CAMERA_VEIL_FOV_MOST, true, false, -.17f, .295f, -.30f}}) {
     fresh(true, true, false, 0, draw.bodycam);
     tfp_camera_set_veil(true);
