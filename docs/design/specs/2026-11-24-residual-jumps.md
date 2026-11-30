@@ -2547,3 +2547,43 @@ half second after the handoff. The trial remains opt-in.
 [Stance-verified measurements](/home/goose/.cache/tfp-surplus-release.ntFY7nKG/confirmed-summary.json) ·
 [Release and head clearance](/home/goose/.cache/tfp-surplus-release.ntFY7nKG/release-clearance.json) ·
 [Fast-turn footage](/home/goose/.cache/tfp-surplus-release.ntFY7nKG/wide-bodycam-deep-pan-during-draw.mp4)
+
+#### Standing Bodycam approach
+
+The previously rejected prone capture contained a valid standing
+repro. The head was about 1.54 m above the body root and the outgoing
+eye was 153–159 mm above the head, too low for the raised approach.
+The existing ordinary approach applied in Stable. The two standing
+Bodycam turns therefore reached the first head-camera frame with
+the full 212–255 mm still to move.
+
+The Bodycam trial now allows an approach up to 235 mm for a proven
+on-foot hip draw with a known FOV and an eye near head height. It
+uses the full 100 mm head clearance and carries forward any surplus
+on the continuity curve. The controlled Bodycam fixture at this
+height retains the 100 mm floor and changes the first step from
+254 to 19 mm. The helper, turn, throw-eye and smooth suites passed.
+
+Mission 150 verified the fitted Liberator and MG-43 at 120° Bodycam.
+The stance receipts report standing idle around every switch and
+the head is 1.51–1.54 m above the root at the six measured returns.
+
+| MG-43 to Liberator | First steps | Turns across the handoff |
+| --- | ---: | ---: |
+| Bodycam, started at −12° pitch | 35 and 33 mm | −39° and +40° |
+| Bodycam, started at −26° pitch | 43 and 25 mm | −36° and +43° |
+| Bodycam, no mouse input during draw | 4.0 and 2.6 mm | +1° and +2° |
+
+The 79 sampled head-camera frames with a known floor met their
+clearance. The largest change of step after the fast turns was
+50 mm. The outgoing weapon remains visible through the holster.
+The standing footage still shows armor flashing at the right edge
+during a handoff. The earlier standing capture shows the same
+flash. At the two −12° returns the visibility log found 29 body
+meshes redrawn at the following tick, five tagged as head meshes.
+The camera approach addresses translation and the visibility update
+still needs to cover that draw. The trial remains opt-in.
+
+[Standing trace](/home/goose/.cache/tfp-standing-clearance.uChjDxnO/confirmed-summary.json) ·
+[Standing head clearance](/home/goose/.cache/tfp-standing-clearance.uChjDxnO/release-clearance.json) ·
+[Standing fast-turn footage](/home/goose/.cache/tfp-standing-clearance.uChjDxnO/wide-bodycam-standing-pan-during-draw.mp4)

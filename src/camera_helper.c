@@ -1269,10 +1269,11 @@ static bool smooth_present(Policy *p, uint32_t kind, uint32_t source, const floa
       for (unsigned axis = 0; axis < 3; ++axis) smooth.wanted[axis] += veil_shown_moved[axis];
     }
     veil_shown_on = false;
-    /* The raised approach moves the native eye after continuity. Start the head
+    /* The experimental approach moves the native eye after continuity. Start the head
      * camera from that position so a turn can release surplus clearance gradually. */
     if (carry_clear_lead && head_given && smooth.known && smooth.placed && smooth.source == SMOOTH_NATIVE
-        && tick > smooth.tick && tick-smooth.tick <= p->c.max_gap_ms && swap_clear_lead.extended && swap_clear_lead.offset > 0) {
+        && tick > smooth.tick && tick-smooth.tick <= p->c.max_gap_ms
+        && swap_clear_lead.ceiling > TFP_CAMERA_STABLE_LEAD_M && swap_clear_lead.offset > 0) {
       for (unsigned axis = 0; axis < 3; ++axis) {
         const float *previous_axis = smooth.basis+axis*3;
         smooth.wanted[axis] += swap_clear_lead.offset*(previous_axis[0]*swap_clear_lead.heading[0]+previous_axis[1]*swap_clear_lead.heading[1]);
@@ -1298,24 +1299,25 @@ static bool smooth_present(Policy *p, uint32_t kind, uint32_t source, const floa
     if (atomic_load_explicit(&swap_clear_lead_on, memory_order_relaxed)) {
       if (kind == 6 && source == SMOOTH_NATIVE) {
         float shift[2];
-        bool eligible = clear && clear->eligible && clear->heading_known;
-        bool raised = false;
-        float deficit = 0;
-        if (eligible) {
+        float cap = 0, deficit = 0;
+        if (clear && clear->eligible && clear->heading_known) {
           const float drop = shown[2]-clear->head[2], ahead = tfp_clear_ahead(shown, clear->head, clear->heading);
-          eligible = fabsf(drop) <= .26f && atomic_load_explicit(&lock_bodycam, memory_order_relaxed) == 0;
+          const bool bodycam = atomic_load_explicit(&lock_bodycam, memory_order_relaxed) != 0;
+          const bool experiment = atomic_load_explicit(&swap_clear_project_on, memory_order_relaxed)
+              && atomic_load_explicit(&veil_fov, memory_order_relaxed) != 0;
           deficit = TFP_CAMERA_CLEAR_M-ahead;
-          if (!eligible && atomic_load_explicit(&swap_clear_project_on, memory_order_relaxed)
-              && atomic_load_explicit(&veil_fov, memory_order_relaxed) != 0 && tfp_clear_raised_draw(drop, ahead)) {
-            const float floor = projected_swap_ahead(drop, clear->pitch);
-            /* A steep look can still start toward the full clearance
-             * while the weapon owns the native view. */
-            raised = eligible = true;
-            deficit = fminf(TFP_CAMERA_RAISED_LEAD_M, floor-ahead);
+          if (fabsf(drop) <= .26f) {
+            if (!bodycam) {
+              cap = TFP_CAMERA_STABLE_LEAD_M;
+              if (deficit > .255f) deficit = 0;
+            } else if (experiment && ahead >= -TFP_CAMERA_CLEAR_FAR_M) cap = TFP_CAMERA_BODYCAM_LEAD_M;
+          } else if (experiment && tfp_clear_raised_draw(drop, ahead)) {
+            cap = TFP_CAMERA_RAISED_LEAD_M;
+            deficit = projected_swap_ahead(drop, clear->pitch)-ahead;
           }
         }
         swap_lead = tfp_clear_lead_step(&swap_clear_lead, tick, p->c.max_gap_ms,
-                                      clear && clear->heading_known ? clear->heading : NULL, eligible, raised, deficit, shift);
+                                      clear && clear->heading_known ? clear->heading : NULL, cap, deficit, shift);
         if (swap_lead > 0) {
           shown[0] += shift[0];
           shown[1] += shift[1];

@@ -193,6 +193,34 @@ int main() {
     }
     g.end();
   }
+  for (bool experiment : {false, true}) {
+    fresh(true, true, false, 0, true);
+    tfp_camera_set_veil(true);
+    tfp_camera_set_clear(true);
+    tfp_camera_set_swap_clear_lead(true);
+    tfp_camera_set_swap_clear_project(experiment);
+    tfp_camera_set_veil_fov(TFP_CAMERA_VEIL_FOV_MOST);
+    Game g;
+    g.pose(0, 0, 0, 0);
+    g.look(0, 0);
+    g.hip();
+    g.begin();
+    g.eye[1] = -.164f;
+    g.eye[2] = .125f;
+    standing(g, 12, 33.3, true);
+    const float before = ahead_of_head(g);
+    standing(g, 10, 33.3, true, 2);
+    const float advance = ahead_of_head(g)-before;
+    if (experiment) CHECK(advance > .225f && advance < .236f);
+    else CHECK(std::fabs(advance) < .001f);
+    g.hip(2);
+    g.frame(33.3);
+    CHECK(std::fabs(ahead_of_head(g)-TFP_CAMERA_VEIL_CLEAR) < .002f);
+    if (experiment) CHECK(g.world_step < .030f);
+    else CHECK(g.world_step > .24f);
+    std::printf("  ordinary Bodycam draw (%s): advance %.3f m, handoff %.3f m\n", experiment ? "trial" : "ordinary", advance, g.world_step);
+    g.end();
+  }
   struct RaisedDraw {
     float fov;
     bool bodycam, cancel;
