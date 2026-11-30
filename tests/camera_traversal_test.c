@@ -144,6 +144,7 @@ static void recorded_landing(const LandingFrame *frames, unsigned count, double 
 int main(void) {
   recorded_landing(continued_descent, sizeof continued_descent/sizeof continued_descent[0], 1934.733, true);
   recorded_landing(rebound, sizeof rebound/sizeof rebound[0], 1968.817, false);
+  recorded_landing(uphill_vault, sizeof uphill_vault/sizeof uphill_vault[0], 1633.077, false);
   /* the bit: a low vault 0x20, a high clamber 0x22; a swap 2, a stim 0x40, nothing 0 are not */
   CHECK(tfp_traversal(0x20) && tfp_traversal(0x22) && !tfp_traversal(0) && !tfp_traversal(2) && !tfp_traversal(0x40));
   /* the window opens again on a change of mask, not into, out of or within a traversal */
