@@ -462,12 +462,13 @@ typedef struct TfpCameraTraceRow { float ms; uint32_t kind, source; float eye[3]
    * frame (m), with hold_known. dive: the binder said the body is in a dive (tfp_camera_set_dive). */
   float hold[3]; bool hold_known, dive;
   float uphill_m; bool uphill_prime, uphill_start, uphill_pursuit;
-  float swap_head[3], swap_lead; bool swap_head_known, swap_aimed;
+  float swap_head[3], swap_lead, swap_floor; bool swap_head_known, swap_aimed, swap_projected;
 } TfpCameraTraceRow;
 /* Diagnostic recording length. Leaves the eye and continuity policy alone. */
 void tfp_camera_set_trace_long(bool on);
 void tfp_camera_set_trace_swap_clear(bool on);
 void tfp_camera_set_swap_clear_lead(bool on);
+void tfp_camera_set_swap_clear_project(bool on);
 void tfp_camera_set_uphill(bool on);
 void tfp_camera_trace_edge(void);
 /* The arm drive's figures of the last primary draw, for the newest frame presented. The draw comes after the frame's

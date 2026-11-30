@@ -700,6 +700,8 @@ static void trace_note(void) {
           r->tick, (double)r->swap_head[0], (double)r->swap_head[1], (double)r->swap_head[2], r->swap_aimed);
     if (r->swap_lead > 0)
       say("Swap lead: tick=%.3f shift=%.5f", r->tick, (double)r->swap_lead);
+    if (r->swap_projected)
+      say("Swap floor: tick=%.3f ahead=%.5f", r->tick, (double)r->swap_floor);
   }
 }
 #endif
@@ -1985,6 +1987,13 @@ static void start(void) {
           fclose(swap_lead_file);
           tfp_camera_set_swap_clear_lead(true);
           say("Test: swap_clear_lead_on.txt: approach head clearance during native hip draws in Stable");
+        }
+        strcpy(slash + 1, "swap_clear_project_on.txt");
+        FILE *swap_project_file = fopen(parts_path, "r");
+        if (swap_project_file) {
+          fclose(swap_project_file);
+          tfp_camera_set_swap_clear_project(true);
+          say("Test: swap_clear_project_on.txt: project head clearance for raised hip draws in Stable");
         }
         strcpy(slash + 1, "vault_uphill_on.txt");
         FILE *uphill_file = fopen(parts_path, "r");

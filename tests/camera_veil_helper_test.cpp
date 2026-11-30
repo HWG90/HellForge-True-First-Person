@@ -193,6 +193,35 @@ int main() {
     }
     g.end();
   }
+  for (bool known_fov : {false, true}) {
+    fresh(true, true, false, 0, false);
+    tfp_camera_set_veil(true);
+    tfp_camera_set_clear(true);
+    tfp_camera_set_swap_clear_lead(true);
+    tfp_camera_set_swap_clear_project(true);
+    if (known_fov) tfp_camera_set_veil_fov(1.5707963f);
+    Game g;
+    g.pose(0, 0, 0, 0);
+    g.look(0, 0);
+    g.hip();
+    g.begin();
+    g.eye[1] = -.314f;
+    g.eye[2] = .393f;
+    standing(g, 12, 33.3, true);
+    standing(g, 10, 33.3, true, 2);
+    const float prepared = ahead_of_head(g);
+    CHECK(known_fov ? prepared > -.145f && prepared < -.13f : prepared < -.30f);
+    g.hip(2);
+    g.frame(33.3);
+    if (known_fov) {
+      CHECK(ahead_of_head(g) > -.11f && ahead_of_head(g) < -.095f);
+      CHECK(ahead_of_head(g)-prepared < .05f);
+      tfp_camera_veil_tick(true);
+      g.frame(33.3);
+      CHECK(ahead_of_head(g) < -.09f);
+    } else CHECK(std::fabs(ahead_of_head(g)-TFP_CAMERA_VEIL_CLEAR) < .002f);
+    g.end();
+  }
   // ---- 1. Not armed (the view off or head visibility not active): the frame is as before, the held eye 0.22 m behind the head. ----
   {
     Game g; leave(g, true, false, -.22f, &first);

@@ -61,12 +61,12 @@ static inline float tfp_clear_ahead(const float *eye, const float *head, const f
  * eye at TFP_CAMERA_CLEAR_M: the eye shown is the larger of the eye and the clearance, which moves no more than the
  * eye or the head does. Before that (a run that began outside the veil, or off foot) it moves by at most
  * TFP_CAMERA_CLEAR_STEP_M a frame. */
-static inline float tfp_clear_step(TfpClear *c, TfpClearMode mode, float ahead, bool whole) {
+static inline float tfp_clear_step(TfpClear *c, TfpClearMode mode, float ahead, bool whole, float clearance) {
   if (mode == TFP_CLEAR_OFF || mode == TFP_CLEAR_DOWN || !isfinite(c->push)) { *c = (TfpClear){0}; return 0; }
   float target = 0;
   if (mode == TFP_CLEAR_ON && isfinite(ahead)) {
     if (!c->run) { c->run = true; c->far = ahead < -TFP_CAMERA_CLEAR_FAR_M; c->caught = false; }
-    if (!c->far) target = fmaxf(0, TFP_CAMERA_CLEAR_M-ahead);
+    if (!c->far) target = fmaxf(0, clearance-ahead);
     if (whole) c->caught = true;
   } else c->run = c->far = c->caught = false; /* off foot: the next run on foot is judged again where it starts */
   if (c->caught) c->push = target;
@@ -76,6 +76,23 @@ static inline float tfp_clear_step(TfpClear *c, TfpClearMode mode, float ahead, 
   }
   if (!(c->push > 1e-6f)) c->push = 0;
   return c->push;
+}
+
+/* Use the forward clearance of the existing veil's head box, enlarged by 20 mm along the view.
+ * Return the minimum position ahead of the head at the current eye height. */
+static inline float tfp_clear_projected_ahead(float drop, float pitch, float vertical_fov, float head_radius, float spare) {
+  if (!isfinite(drop) || !isfinite(pitch) || !(vertical_fov > 0) || !(vertical_fov < 2.f) || drop <= head_radius)
+    return TFP_CAMERA_CLEAR_M;
+  const float edge = pitch-vertical_fov*.5f-spare;
+  if (!(edge > -1.55f && edge < -.05f)) return TFP_CAMERA_CLEAR_M;
+  const float floor = TFP_CAMERA_CLEAR_M+.025f-(drop-head_radius)/tanf(-edge);
+  return fminf(TFP_CAMERA_CLEAR_M, fmaxf(-.24f, floor));
+}
+
+/* The raised held eye of a draw. Keep the full clearance on ordinary draws and very distant heads. */
+static inline bool tfp_clear_raised_draw(float drop, float ahead, float floor) {
+  return drop >= .30f && drop <= .60f && ahead < -.22f && ahead >= -TFP_CAMERA_CLEAR_FAR_M
+      && floor <= TFP_CAMERA_CLEAR_M-.04f;
 }
 
 /* THE FLOOR. `meant`: how far in front of the head the push meant the eye to be (the eye the frame was built on,

@@ -316,6 +316,8 @@ static _Atomic uint64_t veil_clamped;
 static TfpClear clear_state; static _Atomic uint32_t clear_on;
 static TfpClearLead swap_clear_lead;
 static atomic_bool swap_clear_lead_on;
+static atomic_bool swap_clear_project_on;
+static bool clear_project_run;
 static _Atomic uint64_t clear_floored; static _Atomic uint32_t clear_largest;
 static _Atomic uint32_t eye_held_body; static _Atomic uint64_t eye_held_at;
 static _Atomic uint64_t orphan_frames, orphan_refused;
@@ -337,7 +339,7 @@ typedef struct TraceFrame { double tick; uint32_t kind, source; float eye[3], wa
   float turn_carry, turn_edge, game_turn[3], game_cam[3]; bool game_cam_known; /* round 49 */
   float hold[3]; bool hold_known, dive; /* round 49 */
   float uphill_m; bool uphill_prime, uphill_start, uphill_pursuit;
-  float swap_head[3], swap_lead; bool swap_head_known, swap_aimed; } TraceFrame;
+  float swap_head[3], swap_lead, swap_floor; bool swap_head_known, swap_aimed, swap_projected; } TraceFrame;
 /* Round 24, the log only: the native view's parent (the rig eye's axis rows) in the frame being presented, for the
  * direction shown (lock_rotation: the argument there is parent-local). trace_parent_tick: whose frame; policy lock. */
 static float trace_parent[9]; static double trace_parent_tick = -1;
@@ -1196,9 +1198,14 @@ static bool smooth_detect(const Policy *p, uint32_t kind, uint32_t source, const
  * smoothing left it, before the eye damping), in the world; NULL in every other frame. True: `shown` differs from
  * `wanted` and is what to present. Always records the frame for the trace. */
 typedef struct NativeClearSample {
-  float head[3], heading[3];
+  float head[3], heading[3], pitch;
   bool head_known, heading_known, eligible;
 } NativeClearSample;
+
+static float projected_swap_ahead(float drop, float pitch) {
+  const float vertical_fov = bits_float(atomic_load_explicit(&veil_fov, memory_order_relaxed));
+  return tfp_clear_projected_ahead(drop, pitch, vertical_fov, TFP_CAMERA_VEIL_HEAD_M, TFP_CAMERA_VEIL_FOV_SPARE);
+}
 
 static bool smooth_present(Policy *p, uint32_t kind, uint32_t source, const float *root, const float *root_basis, const float *given, const float *node,
                            double tick, float *shown, const NativeClearSample *clear) {
@@ -1282,8 +1289,18 @@ static bool smooth_present(Policy *p, uint32_t kind, uint32_t source, const floa
     if (atomic_load_explicit(&swap_clear_lead_on, memory_order_relaxed)) {
       if (kind == 6 && source == SMOOTH_NATIVE) {
         float shift[2];
-        const bool eligible = clear && clear->eligible && clear->heading_known && fabsf(shown[2]-clear->head[2]) <= .26f;
-        const float deficit = eligible ? TFP_CAMERA_CLEAR_M-tfp_clear_ahead(shown, clear->head, clear->heading) : 0;
+        bool eligible = clear && clear->eligible && clear->heading_known;
+        float deficit = 0;
+        if (eligible) {
+          const float drop = shown[2]-clear->head[2], ahead = tfp_clear_ahead(shown, clear->head, clear->heading);
+          eligible = fabsf(drop) <= .26f;
+          deficit = TFP_CAMERA_CLEAR_M-ahead;
+          if (!eligible && atomic_load_explicit(&swap_clear_project_on, memory_order_relaxed)) {
+            const float floor = projected_swap_ahead(drop, clear->pitch);
+            eligible = tfp_clear_raised_draw(drop, ahead, floor);
+            if (eligible) deficit = fminf(.255f, floor-ahead);
+          }
+        }
         swap_lead = tfp_clear_lead_step(&swap_clear_lead, tick, p->c.max_gap_ms,
                                       clear && clear->heading_known ? clear->heading : NULL, eligible, deficit, shift);
         if (swap_lead > 0) {
@@ -1328,6 +1345,7 @@ static bool smooth_present(Policy *p, uint32_t kind, uint32_t source, const floa
     row->swap_head_known = clear && clear->head_known;
     if (row->swap_head_known) { memcpy(row->swap_head, clear->head, sizeof row->swap_head); row->swap_aimed = p->full_ads || p->shoulder; }
     row->swap_lead = swap_lead;
+    row->swap_projected = false;
     memset(row->turn, 0, sizeof row->turn); /* lock_rotation says it, after the rotation is final (round 24) */
     row->turn_carry = row->turn_edge = 0; memset(row->game_turn, 0, sizeof row->game_turn); memset(row->game_cam, 0, sizeof row->game_cam); row->game_cam_known = false; /* and these (round 49) */
     memset(row->hold, 0, sizeof row->hold); row->hold_known = false; /* the head camera's branch says it */
@@ -1477,7 +1495,7 @@ static bool native_swap_head(Policy *p, const float root[16], float head[3]) {
   return true;
 }
 
-static bool native_swap_heading(Policy *p, const float *native, const float *parent, double tick, float heading[3]) {
+static bool native_swap_heading(Policy *p, const float *native, const float *parent, double tick, float heading[3], float *pitch) {
   TfpQ local, world;
   if (!read((uint64_t)(uintptr_t)native + L_ARGUMENT_ROTATION, &local, 16) || !tfp_q_valid(local)) return false;
   local = tfp_q_normalised(local);
@@ -1486,6 +1504,7 @@ static bool native_swap_heading(Policy *p, const float *native, const float *par
   tfp_turn_forward(parent, tfp_turn_apply(local, carry), heading);
   const float length = hypotf(heading[0], heading[1]);
   if (!(length >= .05f)) return false;
+  *pitch = atan2f(heading[2], length);
   heading[0] /= length;
   heading[1] /= length;
   heading[2] = 0;
@@ -1519,7 +1538,7 @@ static bool smooth_native(Policy *p, const NativeSample *sample, const float *gi
     if (p->control_mask == 2 && (probe || eligible)) clear.head_known = native_swap_head(p, root, clear.head);
     clear.eligible = eligible && clear.head_known && on_foot(p);
     if (test_lead && (swap_clear_lead.offset > 0 || clear.eligible))
-      clear.heading_known = native_swap_heading(p, native, parent_basis, tick, clear.heading);
+      clear.heading_known = native_swap_heading(p, native, parent_basis, tick, clear.heading, &clear.pitch);
   }
   if (!smooth_present(p, kind, source, root + 12, root_basis, wanted, NULL, tick, shown, &clear)) return false;
   float moved[3] = {0};
@@ -1582,7 +1601,7 @@ static void veil_forget(void) {
   atomic_store_explicit(&veil_ticks, 0, memory_order_relaxed); atomic_store_explicit(&veil_pending, 0, memory_order_relaxed);
   veil_out_on = false; veil_in_on = false; veil_in_frames = 0; veil_eye_known = false; veil_carry_on = false;
   veil_shown_on = false; /* round 55 */
-  clear_state = (TfpClear){0}; /* round 44 */
+  clear_state = (TfpClear){0}; clear_project_run = false; /* round 44 */
 }
 /* Round 32: a kept leave's frame (veil_same_frame_leave) whose eye is more than tfp_camera_veil_let_in(1) from the eye
  * the game was last handed (`seen`, at `seen_tick`; the native frame of full aim of the same game frame) is clamped
@@ -2219,7 +2238,17 @@ void tfp_camera_setter_from(uint64_t caller, void *camera, uint32_t unit, const 
             if (policy.lock_now && kind == 4 && !held_view && atomic_load_explicit(&veil_armed, memory_order_relaxed) && atomic_load_explicit(&clear_on, memory_order_relaxed)) {
               const TfpClearMode mode = policy.lock_down ? TFP_CLEAR_DOWN : policy.lock_off_foot ? TFP_CLEAR_LET_GO : TFP_CLEAR_ON;
               const float ahead = tfp_clear_ahead(adjusted, head, horizontal);
-              const float push = tfp_clear_step(&clear_state, mode, ahead, veil_frame && !veil_kept && !veil_in_on);
+              if (mode != TFP_CLEAR_ON) clear_project_run = false;
+              float clearance = TFP_CAMERA_CLEAR_M;
+              if (mode == TFP_CLEAR_ON && (clear_project_run || (from_native && eye_held && policy.control_mask == 2
+                  && !policy.full_ads && !policy.shoulder && atomic_load_explicit(&swap_clear_project_on, memory_order_relaxed)
+                  && atomic_load_explicit(&lock_bodycam, memory_order_relaxed) == 0))) {
+                const float drop = adjusted[2]-head[2];
+                const float floor = projected_swap_ahead(drop, atan2f(forward[2], hypotf(forward[0], forward[1])));
+                if (from_native) clear_project_run = tfp_clear_raised_draw(drop, ahead, floor);
+                if (clear_project_run) clearance = floor;
+              }
+              const float push = tfp_clear_step(&clear_state, mode, ahead, veil_frame && !veil_kept && !veil_in_on, clearance);
               clear_ran = true;
               if (mode == TFP_CLEAR_ON && clear_state.run && !clear_state.far) clear_meant = ahead+push; else clear_meant = -INFINITY;
               if (push > 0) {
@@ -2292,6 +2321,10 @@ void tfp_camera_setter_from(uint64_t caller, void *camera, uint32_t unit, const 
                * carry, the eye shown is as far in front of the head as the push meant; so the let-out ends at the larger
                * of the held eye and the head plus the clearance. Not in a kept leave's frames (their caps hold there). */
               if (clear_ran && isfinite(clear_meant) && !veil_kept && !veil_in_on && !veil_carry_on) {
+                if (clear_project_run && clear_state.caught) {
+                  const float floor = projected_swap_ahead(adjusted[2]-head[2], atan2f(forward[2], hypotf(forward[0], forward[1])));
+                  clear_meant = fmaxf(clear_meant, floor);
+                }
                 const float move = tfp_clear_floor(adjusted, head, horizontal, clear_meant);
                 if (move > 0) {
                   atomic_fetch_add_explicit(&clear_floored, 1, memory_order_relaxed);
@@ -2329,6 +2362,8 @@ void tfp_camera_setter_from(uint64_t caller, void *camera, uint32_t unit, const 
                   if (policy.lock_now && kind == 4) {
                     row->head_shown[0] = -tfp_clear_ahead(adjusted, head, horizontal); row->head_shown[1] = head[2]-adjusted[2]; row->head_known = true;
                     row->clear = clear_ran ? clear_state.push : 0;
+                    row->swap_projected = clear_ran && clear_project_run && isfinite(clear_meant);
+                    row->swap_floor = clear_meant;
                   }
                 }
               }
@@ -2354,7 +2389,7 @@ void tfp_camera_setter_from(uint64_t caller, void *camera, uint32_t unit, const 
     }
   }
   if (diagnostics_changed && !eye_damped) { tfp_eye_damp_reset(&lock_eye_damp); tfp_eye_catch_reset(&lock_eye_catch); tfp_eye_damp_reset(&lock_eye_alone); } /* any other frame of this camera: the damping starts again */
-  if (diagnostics_changed && !clear_ran) clear_state = (TfpClear){0}; /* round 44: any other frame drops the push */
+  if (diagnostics_changed && !clear_ran) { clear_state = (TfpClear){0}; clear_project_run = false; }
   /* Round 38: a seat left on a frame that is not the head camera's has no glide back; any frame the lock did not show
    * is no start for a glide; without the lock nothing of a seat is kept. */
   if (diagnostics_changed) {
@@ -2695,6 +2730,7 @@ void tfp_camera_alternation_stats(TfpCameraAlternationStats *out) {
 void tfp_camera_set_trace_long(bool on) { atomic_store_explicit(&trace_long, on, memory_order_relaxed); }
 void tfp_camera_set_trace_swap_clear(bool on) { atomic_store_explicit(&trace_swap_clear, on, memory_order_relaxed); }
 void tfp_camera_set_swap_clear_lead(bool on) { atomic_store_explicit(&swap_clear_lead_on, on, memory_order_relaxed); }
+void tfp_camera_set_swap_clear_project(bool on) { atomic_store_explicit(&swap_clear_project_on, on, memory_order_relaxed); }
 void tfp_camera_set_uphill(bool on) { atomic_store_explicit(&uphill_on, on, memory_order_relaxed); }
 void tfp_camera_trace_edge(void) {
   if (!atomic_load(&trace_on) || !host.lock_exclusive || !host.now) return;
@@ -2725,6 +2761,8 @@ uint32_t tfp_camera_trace_read(TfpCameraTraceRow *rows, uint32_t capacity) {
     memcpy(row->head_shown, frame->head_shown, 8); row->head_known = frame->head_known; row->clear = frame->clear;
     row->swap_head_known = frame->swap_head_known;
     row->swap_lead = frame->swap_lead;
+    row->swap_projected = frame->swap_projected;
+    if (row->swap_projected) row->swap_floor = frame->swap_floor;
     if (row->swap_head_known) { memcpy(row->swap_head, frame->swap_head, sizeof row->swap_head); row->swap_aimed = frame->swap_aimed; }
     row->turn_carry = frame->turn_carry; row->turn_edge = frame->turn_edge; memcpy(row->game_turn, frame->game_turn, 12); memcpy(row->game_cam, frame->game_cam, 12); row->game_cam_known = frame->game_cam_known;
     memcpy(row->hold, frame->hold, 12); row->hold_known = frame->hold_known; row->dive = frame->dive;
@@ -2800,6 +2838,7 @@ const char *tfp_camera_why_text(uint32_t why) {
 void tfp_camera_reset_for_tests(void) {
   atomic_store(&lock_on, 0); atomic_store(&smooth_on, 0); atomic_store(&trace_on, 0); atomic_store(&trace_long, false); atomic_store(&uphill_on, false);
   atomic_store(&trace_swap_clear, false); atomic_store(&swap_clear_lead_on, false); tfp_clear_lead_reset(&swap_clear_lead);
+  atomic_store(&swap_clear_project_on, false); clear_project_run = false;
   atomic_store(&orphan_on, 0); atomic_store(&orphan_behind, 0); atomic_store(&orphan_frames, 0); atomic_store(&orphan_refused, 0);
   atomic_store(&veil_armed, 0); atomic_store(&veil_open, 0); atomic_store(&veil_ticks, 0); atomic_store(&veil_last_kind, 0); atomic_store(&veil_largest, 0);
   atomic_store(&veil_leaves, 0); atomic_store(&veil_frames, 0); atomic_store(&veil_moved, 0); atomic_store(&veil_behind, 0);
