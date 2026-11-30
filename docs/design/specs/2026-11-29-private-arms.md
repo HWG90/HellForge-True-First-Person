@@ -88,8 +88,21 @@ shoulders in any (as in round 76, the tester's case does not reproduce here). Bu
 stretch below, showed the **game's armoured arm**: with the first gate (camera kind 6 only) the hiding let go in the swap's
 head-camera stretch and in a sprint, where the game still draws its rig. Session 2 gates on the view's lease and hold too.
 
+Session 2 (the user's own placement, not moved; the second gate: kind 6, or the view's lease or hold): a burst of 63 over 6 swaps
+and 2 sprints. The private arms let go only four times, 0.33-0.44 s each, in the first four swaps' head-camera stretches; the
+captures in those stretches show empty hands and nothing of the game's arm, the helmet or the shoulders (`sheet-sw3z.png`). In the
+later swaps and both sprints they stayed shown throughout (one tick's let-go at a sprint's start). No helmet or shoulders in any
+capture. The skin line again read 0 worker messages for the private unit in all 75 seconds; the readback stayed within 3
+micrometres; no errors.
+
+So (b) is not fixed by the private rig: what shows at a swap in the tester's report is the body (rounds 76, 80), which this does
+not touch. The private rig only has to avoid making it worse, which the second gate does here.
+
 ### What breaks or changes
 
+- **The user's armour at the hip** (session 2): with the stock unit the bare arm's base mesh (undergarment with its gauntlet panel,
+  elbow pads) looks close to some armours' sleeves in a dark scene; session 1's lighter scene shows plainly that it is grey-white.
+  Session 2's hip comparison is not used: the unit was spawned in the same tick its "off" capture was taken.
 - **The look**: bare arms. The stock unit draws the base undergarment and elbow pads, untextured grey-white: no armour sleeves,
   gloves or gauntlets, no player tone, no Match Your Colors, no wounds. Making it look right is Codex's garment cook (a private
   garment unit per armour, re-cooked for every new armour and game update, mostly never checked on screen) or linking the
@@ -103,3 +116,38 @@ head-camera stretch and in a sprint, where the game still draws its rig. Session
   mean with it on (the drive's reach included) in session 1.
 - **Not done**: the mod stopping mid-session leaves the unit and the hidden meshes as they are (no put-back off the game thread);
   the third-person body is untouched; the gun is the game's (its own two messages, round 73's keep-together, are unchanged).
+
+## Sessions and the user's files
+
+Two harness sessions (5 allowed). The game was started only after no game process had run for 3 minutes and the KWin active
+window had not changed for 60 s. Focus was checked before every input and capture and never taken. Some captures under the
+busy loops timed out in Spectacle.
+
+Session 2's first launch attempt (23:33) collided with round 80b's: 80b's game had started within the same second, so this
+round's `session.sh up` refused, and this round's restore then ran over 80b's freshly installed files. 80b's build and mod-list
+edit were put back at once, and the main session was told. The second attempt (23:41) started 4 s after an `up` of 80b's, so
+this round's backup held 80b's DLL and this round's test files. After the session, the user's real originals were put back from
+`~/.cache/tfp-fire78b/backup`, the same bytes as the clean backups of rounds 76, 78, 80b and 81, and verified byte for byte
+(`~/.cache/tfp-arms82/now-true.sha`). Every test file is gone.
+
+## Recommendation
+
+**Pursue, as the reach's carrier, not yet as the default.** It removes the flicker at its cause: one skin message a frame for
+the drawn arm. 0 of 124 captures against 70% under the same load, 0 worker messages in 619 seconds, readback within 8
+micrometres. It does not touch (a) or (b); those are the body's (rounds 76 and 80). Before it can be the default:
+
+1. **The armour on the arms** (the big cost). Two options. One: link the avatar's own sleeve, glove and gauntlet units to the
+   private unit instead of the rig (`World.link_unit` node to node, as the sleeves hang on the rig today), and measure again,
+   because their messages then come from the link's evaluation. Two: Codex's per-armour garment cook, which has to be
+   re-cooked for every armour and game update. The first is about a round with a session. The second is open-ended. Player
+   tone, Match Your Colors and wounds come with option one and are lost with option two.
+2. **Visibility edges**: switched by the tick, so up to one frame late at each change. Move it into the render hook (the same
+   gate per frame), with the game's own rig visibility read there if the game hides the rig at the unit level.
+3. **Stopping**: put the hidden meshes back and destroy the unit when the mod stops or the view turns off mid-frame.
+4. **The gun**: still drawn from the game's rig. Its two messages (round 73's keep-together) did not show here (the hand stayed
+   on the grip in strafes and turns), but under load the gun alone could still alternate by a frame of motion. Measure it with
+   the same loaded A/B while moving.
+5. Then the default: Animated arms off with the reach on the private unit, the game's rig never written. The reach's put-back
+   and the round 13 put-back of the eye go away, because nothing of the game's rig is written any more.
+
+Cost to the default: about 3 rounds (1, 2+3, 4 with a check of the default), plus the armour question's answer from the user.
