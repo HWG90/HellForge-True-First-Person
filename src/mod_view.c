@@ -1071,7 +1071,8 @@ static void private_arms_tick(uint64_t now) {
   }
   if (!pa.spawned) return;
   TfpArmPrivateStats st;
-  const bool show = tfp_private_arms_shown(kind == 6, pa_alive(pa.ref), (tfp_arm_drive_private_take(&st), st.followed));
+  tfp_arm_drive_private_take(&st);
+  const bool show = tfp_private_arms_shown(kind == 6, wire.log.has_lease || wire.controller.holding, pa_alive(pa.ref), st.followed);
   uint32_t units[9];
   unsigned count = 0;
   if (show) {

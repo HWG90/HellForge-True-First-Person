@@ -1,5 +1,5 @@
 /* Round 82: the private arms, a prototype behind a test file (private_arms.txt beside locked_view.json, read once a second;
- * docs/design/specs/2026-11-30-private-arms.md). Pure; the game halves are src/arm_drive.c (tfp_arm_drive_private_frame, at
+ * docs/design/specs/2026-11-29-private-arms.md). Pure; the game halves are src/arm_drive.c (tfp_arm_drive_private_frame, at
  * the arm drive's write point) and src/mod_view.c (the tick: spawn, hide, destroy, through the engine's Lua).
  *
  * The flicker of rounds 71-75 is two copies of the drawn arm's skin per frame: the game's, made by update_scene's workers
@@ -80,9 +80,11 @@ static inline unsigned tfp_private_arms_step(bool want, bool follow, bool have, 
   if (have && alive) return TFP_PRIVATE_ARMS_KEEP;
   return follow ? TFP_PRIVATE_ARMS_SPAWN : TFP_PRIVATE_ARMS_KEEP;
 }
-/* The private unit is drawn (and the game's rig hidden) only in the native first-person view (camera kind 6), with the
- * private unit alive and posed from the rig on the last frame. */
-static inline bool tfp_private_arms_shown(bool native_view, bool alive, bool followed) { return native_view && alive && followed; }
+/* The private unit is drawn (and the game's rig hidden) in the native first-person view (camera kind 6), and (session 1: the
+ * game draws its rig in a swap's head-camera stretch and in a sprint too, so gating on kind 6 alone showed the game's armoured
+ * arms there) while this mod's view holds a lease or an action hold, whatever the camera kind; with the private unit alive and
+ * posed from the rig on the last frame. It is the game's rig's own pose, so it is drawn wherever the game's rig would be. */
+static inline bool tfp_private_arms_shown(bool native_view, bool view_held, bool alive, bool followed) { return (native_view || view_held) && alive && followed; }
 /* The private unit's own meshes that are hidden in every pass: the two shoulder pads (the head module hides the rig's). */
 static inline bool tfp_private_arms_hide_mesh(uint32_t name_hash) { return name_hash == TFP_PRIVATE_ARMS_PAD_L || name_hash == TFP_PRIVATE_ARMS_PAD_R; }
 /* The test file's text: absent, empty or starting with "off": off; anything else on. */

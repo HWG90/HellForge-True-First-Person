@@ -101,8 +101,10 @@ static void lifecycle(void) {
   CHECK(tfp_private_arms_step(true, false, false, false) == TFP_PRIVATE_ARMS_KEEP);
   CHECK(tfp_private_arms_step(true, false, true, true) == TFP_PRIVATE_ARMS_KEEP);
   /* shown only in the native first-person view with the rig followed this frame */
-  CHECK(tfp_private_arms_shown(true, true, true) && !tfp_private_arms_shown(true, false, true) && !tfp_private_arms_shown(false, true, true) &&
-        !tfp_private_arms_shown(true, true, false));
+  CHECK(tfp_private_arms_shown(true, false, true, true) && !tfp_private_arms_shown(true, false, false, true) && !tfp_private_arms_shown(false, false, true, true) &&
+        !tfp_private_arms_shown(true, false, true, false));
+  /* round 82 session 1: a swap's head camera or a sprint (another camera kind) while the view holds its lease or a hold: shown */
+  CHECK(tfp_private_arms_shown(false, true, true, true) && !tfp_private_arms_shown(false, true, false, true) && !tfp_private_arms_shown(false, true, true, false));
   /* the private unit's meshes: the two shoulder pads hidden (round 80's armour shoulders stay the body's question) */
   CHECK(tfp_private_arms_hide_mesh(TFP_PRIVATE_ARMS_PAD_L) && tfp_private_arms_hide_mesh(TFP_PRIVATE_ARMS_PAD_R) && !tfp_private_arms_hide_mesh(0x12345678));
 }
