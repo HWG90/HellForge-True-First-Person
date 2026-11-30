@@ -4630,6 +4630,65 @@ static void test_hand_trace(void) {
   tfp_arm_drive_set_hand_trace(false);
 }
 
+static TfpArmHands planted_draw(uint64_t at) {
+  evaluate_all(RIG);
+  evaluate_all(GUN);
+  tfp_arm_drive_set_rest(at, TFP_ARM_REST_STAND, 0);
+  const bool put_back = tfp_arm_drive_render(WORLD, true);
+  TfpArmHands rows[2];
+  CHECK(tfp_arm_drive_hand_take(rows, 2) == 2 && rows[1].written && rows[1].planted);
+  if (put_back) tfp_arm_drive_after_render();
+  return rows[1];
+}
+
+static float hand_trace_gap(const float a[6], const float b[6]) {
+  const float dx = a[0] - b[0], dy = a[1] - b[1], dz = a[2] - b[2];
+  return sqrtf(dx * dx + dy * dy + dz * dz);
+}
+
+static void test_planted_carry(void) {
+  fresh();
+  evaluate_all(CAMERA);
+  evaluates_rig = evaluates_tree = true;
+  tfp_arm_drive_set_hand_trace(true);
+  tfp_arm_drive_set_planted(true, TFP_ARM_REST_STAND, true);
+  tfp_arm_drive_set(true, true, 1);
+  CHECK(planted_draw(1000).right_plant == 0);
+  CHECK(planted_draw(1080).left_plant == 0);
+  planted_draw(1160);
+  TfpGraftLocal left = game_locals[13];
+  left.position[1] += .013f;
+  put(locals_of(RIG) + 64 * 13, &left, 64);
+  CHECK(planted_draw(1240).left_plant == 0);
+  const TfpArmHands still_drawing = planted_draw(1400);
+  CHECK(still_drawing.left_plant == 0 && still_drawing.right_plant == 1);
+  planted_draw(1500);
+  const TfpArmHands idle = planted_draw(1620);
+  CHECK(idle.left_plant == 1 && idle.right_plant == 1);
+  tfp_arm_drive_set_planted(true, TFP_ARM_REST_STAND, false);
+
+  TfpGraftLocal receiver = game_locals[TFP_GRAFT_RIG_SOCKET];
+  receiver.position[0] += .029f;
+  left.position[1] += .016f;
+  put(locals_of(RIG) + 64 * TFP_GRAFT_RIG_SOCKET, &receiver, 64);
+  put(locals_of(RIG) + 64 * 13, &left, 64);
+  const TfpArmHands walk = planted_draw(1660);
+  CHECK(walk.left_plant == 1 && walk.right_plant == 1);
+  CHECK(hand_trace_gap(idle.receiver, walk.receiver) > .02f);
+  CHECK(hand_trace_gap(idle.left_wrist, walk.left_wrist) < 1e-4f);
+  CHECK(hand_trace_gap(idle.right_wrist, walk.right_wrist) < 1e-4f);
+
+  left.position[1] += .18f;
+  put(locals_of(RIG) + 64 * 13, &left, 64);
+  const TfpArmHands reach = planted_draw(1780);
+  CHECK(reach.left_plant == 0 && reach.right_plant == 1);
+  CHECK(hand_trace_gap(walk.left_wrist, reach.left_wrist) > .15f);
+  CHECK(hand_trace_gap(walk.right_wrist, reach.right_wrist) < 1e-4f);
+  tfp_arm_drive_set_hold(true);
+  CHECK(planted_draw(1900).right_plant == 0);
+  tfp_arm_drive_set_hand_trace(false);
+}
+
 /* Round 80b (src/piece_drop.h): the undergarment's arm piece (layer 1, slot 7) has nodes on the rig's chest nodes (the names of
  * the game's rig nodes 59 and 60): with a drop asked for they are written lower along the eye's down and kept so; written
  * again only when the game put its own record back (a weapon drawn); the game's records go back when the drop ends and when
@@ -4801,6 +4860,7 @@ int main(int argc, char **argv) {
   test_off_and_idle();
   test_shake_trace();
   test_hand_trace();
+  test_planted_carry();
   test_leave_native_view();
   test_put_back_keeps_game_writes();
   test_drive();

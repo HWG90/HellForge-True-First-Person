@@ -1467,3 +1467,46 @@ uncommanded releases in those windows. Reload registered one action release,
 dropped the magazine from the linked parts, and reacquired the grip afterward.
 [Before replay](/home/goose/.cache/tfp-private-strafe-ab.0yz4xgjx/summary.json) ·
 [Fixed replay](/home/goose/.cache/tfp-stock-native-grip.opteth4t/summary.json)
+
+### Planted first-person carry pose
+
+The player described both hands jittering during ordinary movement and
+asked to hold the arms in their carry pose until an action needs them.
+A 30-second capture of player-controlled movement showed the stock
+Liberator through turns, strafes, and a reload at 90° in Stable. Wrist
+and elbow coverage varied with framing. The gun and its attachments
+stayed aligned in the live attachment trace.
+
+`hand_trace.txt` beside the feel DLL records both wrists and elbows
+relative to the receiver and the receiver relative to the camera, at
+entry and after the arm drive writes. `plant=on` in the feel build's
+`shake_try.txt` selects the experimental carry pose while Animated Arms
+is on. The pose uses the game's first-person shoulder roots in weapon
+space and preserves the other arm joints in their local spaces. It
+keeps the game's current weapon socket, so recoil and weapon sway carry
+the hands along. A native action or an arm moving off its last hold
+fades the affected pose back to the game's current animation. A
+different weapon or stance clears the old hold.
+
+The first live trace, on mission 503, verified all three Liberator
+strafe and turn passes with the same inputs. The table reports maximum
+movement between adjacent frames relative to the receiver at the arm
+drive's write point.
+
+| Liberator pass | Left elbow | Left wrist | Right elbow | Right wrist |
+| --- | ---: | ---: | ---: | ---: |
+| Copied arms A | 33.13 mm | 8.70 mm | 29.45 mm | 0.33 mm |
+| Planted carry, 233 frames | 0.00 mm | 0.00 mm | 0.00 mm | 0.00 mm |
+| Copied arms C | 30.86 mm | 8.20 mm | 30.38 mm | 0.33 mm |
+
+Receiver motion remained visible. Reload and shoulder aim each
+released the carry pose and returned both arms to full weight. The
+first Senator and MG-43 passes held the right wrist and elbow but
+never planted the left. The follow-up learns each arm independently
+after its native wrist remains within 6 mm and 6° of the candidate
+for 260 ms in a ready stance. This lets the trigger hand settle while
+the offhand is still completing its draw.
+
+[Player's footage](/home/goose/.cache/tfp-prone-clear.GgolrJJv/user-two-hand-repro.mp4) ·
+[First Liberator comparison](/home/goose/.cache/tfp-planted-carry.cALUfdsD/liberator-carry-comparison.mp4) ·
+[First live trace summary](/home/goose/.cache/tfp-planted-carry.cALUfdsD/comparison-summary.json)

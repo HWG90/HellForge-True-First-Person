@@ -894,6 +894,7 @@ static void piece_try_poll(uint64_t now) {
 }
 #endif
 static bool shake_fire_off; /* round 78 lever (shake_try.txt fire=off): sustained fire does not hide the copy (the build before round 78) */
+static bool shake_plant; /* shake_try.txt plant=on: plant the carry pose on the game's weapon socket */
 static int shake_style = -1, shake_arms = -1; /* round 78 lever (shake_try.txt): -1 the user's, 0 off / Stable, 1 on / Bodycam */
 static void option_arms(void *user, bool on) { (void)user; arms_option = on; arms_live = shake_arms >= 0 ? shake_arms == 1 : on; }
 #ifdef TFP_FEEL
@@ -915,6 +916,7 @@ static void shake_try_poll(uint64_t now) {
   shake_style = strstr(text, "style=bodycam") ? 1 : strstr(text, "style=stable") ? 0 : -1;
   shake_arms = strstr(text, "arms=on") ? 1 : strstr(text, "arms=off") ? 0 : -1;
   shake_fire_off = strstr(text, "fire=off") != NULL;
+  shake_plant = strstr(text, "plant=on") != NULL;
   arms_live = shake_arms >= 0 ? shake_arms == 1 : arms_option;
   for (char *c = text; *c; ++c) if (*c == '\r' || *c == '\n') *c = ' ';
   if (strcmp(text, told)) { snprintf(told, sizeof told, "%s", text); say("Test: shake_try.txt: \"%s\" (style %d, arms %d; -1: the user's; sustained fire hides the copy: %s)", text, shake_style, shake_arms, shake_fire_off ? "no" : "yes"); }
@@ -1399,6 +1401,7 @@ static void arms_tick(void) {
     const unsigned rest = tfp_arm_drive_rest_of(&sample, &key, &why);
 #ifdef TFP_FEEL
     tfp_arm_drive_set_fire(sample.fire);
+    tfp_arm_drive_set_planted(shake_plant && arms_live, sample.stance, rest != TFP_ARM_REST_NONE);
     if (shake_trace) { /* round 78: the drawn weapon against the eye, every driven frame since the last tick */
       static bool told_shake;
       if (!told_shake) told_shake = true, tfp_arm_drive_set_shake_trace(true, tfp_camera_last_kick),
@@ -1423,9 +1426,10 @@ static void arms_tick(void) {
           static const char *const names[] = {"receiver", "left_elbow", "left_wrist", "right_elbow", "right_wrist"};
           const float *const poses[] = {sample->receiver, sample->left_elbow, sample->left_wrist, sample->right_elbow, sample->right_wrist};
           char line[512];
-          int at = snprintf(line, sizeof line, "Hands: frame=%llu tick=%llu weapon=%u animated=%d weight=%.2f point=%s",
+          int at = snprintf(line, sizeof line, "Hands: frame=%llu tick=%llu weapon=%u animated=%d weight=%.2f point=%s plant=%d share=%.2f,%.2f",
                             (unsigned long long)sample->frame, (unsigned long long)sample->now, sample->weapon,
-                            sample->animated, (double)sample->weight, sample->written ? "written" : "entry");
+                            sample->animated, (double)sample->weight, sample->written ? "written" : "entry", sample->planted,
+                            (double)sample->left_plant, (double)sample->right_plant);
           for (unsigned p = 0; p < sizeof names / sizeof *names && at >= 0 && (size_t)at < sizeof line; ++p) {
             const float *pose = poses[p];
             at += snprintf(line + at, sizeof line - (size_t)at, " %s=%.4f,%.4f,%.4f/%.2f,%.2f,%.2f", names[p],
