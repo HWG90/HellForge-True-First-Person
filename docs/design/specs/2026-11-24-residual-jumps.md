@@ -1994,3 +1994,19 @@ recovery on the repeated vertical relationship. One 0.010 m step change then bec
 and speed limits reduced carry while still adding a local jolt. The climb experiments stayed offline.
 The harness exited cleanly and the installed DLL and user camera settings were restored byte-for-byte.
 [Stable replay](/home/goose/.cache/tfp-round87-stable.HgYGnR/replay-compare.txt)
+
+The revised DLL also ran in Bodycam with the stock Liberator at 90° and about 30 fps in session
+`ebd9b17cd5d84e0c8768cd27ef5326db`. After the street railing vault released its mask at `14:29:07.504`,
+the body root dropped 0.247 m in one update and continued down. The live trace used three landing adjustments
+and matched the revised replay to trace precision over this qualifying event. Round 86 on the same recorded
+input carried 0.270 m. The revised DLL carried 0.123 m. The recovery step change at `14:29:07.670` fell
+from 0.074 m to 0.040 m. The initial peak step change remained 0.212 m. The earlier concrete-barrier vault
+used the existing low-vault path. Its replay had a larger fit error, so the comparison above uses only
+the railing vault. The Liberator and Senator both returned to the native view after swaps.
+[Bodycam replay](/home/goose/.cache/tfp-round87-bodycam.zWB650/replay-compare.txt)
+
+An offline acceleration-limited response reduced the largest uphill step change from 0.089 m to 0.064 m
+and the largest vertical error from 0.289 m to 0.139 m in the one recorded uphill input. The scratch model
+used a fixed activation frame from that recording. It needs a runtime gate and validation across other
+vaults before consideration for the installed build.
+[Uphill prototype output](/home/goose/.cache/tfp-uphill-ramp.fwGNfP/controller-out.txt)
