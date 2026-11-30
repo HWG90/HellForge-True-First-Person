@@ -2009,6 +2009,9 @@ static void start(void) {
   tfp_wire_init(&wire, &memory, &platform, &helpers);
   wire.mouse_source = tfp_win_mouse_source;
   tfp_camera_set_clear(true); /* round 44: the head camera's eye kept in front of the head (src/camera_clear.h); clear_off.txt below */
+#ifdef TFP_FEEL
+  tfp_arm_drive_set_plant_melee(true);
+#endif
   {
     /* Test switch: a file "head_parts.txt" beside the DLL holding one hex digit 1-f (bit 0 head, 1 torso, 2 shoulders,
      * 3 the cape slot, round 80; f is the default, 7 retail). */
@@ -2127,12 +2130,12 @@ static void start(void) {
         }
         tfp_arm_drive_set_hand_trace(hand_trace);
         if (hand_trace) say("Test: hand_trace.txt: both wrists and elbows relative to the receiver, receiver relative to the camera, at entry and after the arm drive's writes");
-        strcpy(slash + 1, "plant_melee.txt");
-        FILE *plant_melee = fopen(parts_path, "r");
-        if (plant_melee) {
-          fclose(plant_melee);
-          tfp_arm_drive_set_plant_melee(true);
-          say("Test: plant_melee.txt: carry the torso-relative melee motion into the planted weapon and hands for the draw");
+        strcpy(slash + 1, "plant_melee_off.txt");
+        FILE *melee_off = fopen(parts_path, "r");
+        if (melee_off) {
+          fclose(melee_off);
+          tfp_arm_drive_set_plant_melee(false);
+          say("Test: plant_melee_off.txt: the planted hold stays on the game's weapon socket during melee");
         }
         { /* round 85: Animated arms on before the preparation (src/write_point.h tfp_write_point_animated_asked) */
           strcpy(slash + 1, "animated_prepare_on.txt");

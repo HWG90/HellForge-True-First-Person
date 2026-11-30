@@ -1763,3 +1763,32 @@ to full carry weight afterward.
 [60 FPS Liberator melee](/home/goose/.cache/tfp-briefing-fps.ytWDOp75/rifle-wide-melee.mp4) ·
 [60 FPS Liberator reload](/home/goose/.cache/tfp-briefing-fps.ytWDOp75/rifle-reload.mp4) ·
 [Melee trace](/home/goose/.cache/tfp-briefing-fps.ytWDOp75/melee-summary.json)
+
+#### Melee as the feel-build default
+
+The feel build enables the action-gated melee swing on the regular
+first-person rig during planted carry. `plant_melee_off.txt` beside
+the DLL restores the previous melee behavior for comparison.
+
+Mission 20 used the native briefing loadout with the SG-8 Punisher
+and P-2 Peacemaker. The replay drew both weapons on the regular rig
+in Stable at 120° hip FOV. All seven phases averaged 59.8 FPS. The
+Punisher played three standing and two turning strikes, and the
+Peacemaker played all three standing strikes. Both wrists stayed
+fixed relative to the receiver during the strikes at trace precision.
+Strafing, turning, ADS, a shot and single-shell reload, and sprinting
+into a dive produced zero swing draws across 1,555 paired samples.
+The reload freed the support hand while the trigger hand stayed on
+the grip, then returned both hands to full carry weight. At the
+fastest release frame the support wrist moved 110 mm relative to the
+receiver after the arm drive wrote the pose, compared with 86 mm in
+the trace at entry. Compare the visible handoff against a native-only
+reload before adjusting its timing. Repeated shell insertions and
+more weapon and armour combinations still need gameplay checks.
+
+[Punisher turning melee](/home/goose/.cache/tfp-melee-stable-default.Z2AhXg0Y/rifle-turn-melee.mp4) ·
+[Punisher movement](/home/goose/.cache/tfp-melee-stable-default.Z2AhXg0Y/rifle-wide-movement.mp4) ·
+[Punisher reload](/home/goose/.cache/tfp-melee-stable-default.Z2AhXg0Y/rifle-reload.mp4) ·
+[Peacemaker melee](/home/goose/.cache/tfp-melee-stable-default.Z2AhXg0Y/sidearm-melee.mp4) ·
+[Melee trace](/home/goose/.cache/tfp-melee-stable-default.Z2AhXg0Y/melee-summary.json) ·
+[Action trace](/home/goose/.cache/tfp-melee-stable-default.Z2AhXg0Y/action-summary.json)
