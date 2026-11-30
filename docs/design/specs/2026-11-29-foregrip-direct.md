@@ -1359,3 +1359,24 @@ the captures, not with the hook (s3: 527 out, 536 in).
   with round 81's.
 - Switching Animated arms in the menu mid-mission: covered by the tests (`tfp_write_point_sync` / `_live` both ways), not
   played (each session used one setting from the start).
+
+## Merge with round 82 (2026-11-30): the private arms and the early refill together
+
+Main took round 82's private arms (`private_arms.txt`, feel build only, off by default; `docs/design/specs/2026-11-29-private-arms.md`)
+while round 81 was being checked. Both now build together; nothing changes for either alone:
+
+- **Round 81's defaults are as checked.** Animated arms off: the reach before the render preparation, the early refill, the
+  quiet put-back, the copy hook in only then. Animated arms on: main's frame (no preparation slot, no hook, no refill). The
+  every-build skin block in `arms_tick` is the branch's, unchanged.
+- **The render hook** (`src/render_slot.c` `ops_render`): round 81's `early_take_game`, the drive, then round 82's
+  `tfp_arm_drive_private_frame` (the private unit posed from the rig as the drive left it), then round 81's `early_publish`,
+  probe, late patch and keep. The private frame changes nothing of the rig, so the publish sees the same worlds either way.
+- **Both on: who wins** (`src/private_arms.h` `tfp_private_arms_skin_plan`, feel build's skin block). While the private arms are
+  shown, the game's rig and its arm units are hidden in the camera's pass, so they replace the refill for the arms they draw:
+  the hook records only the private unit's messages (counted, never refilled: `tfp_render_slot_set_skin_patch` gates the late
+  patch and the put-back keep too), and the early refill is off for that tick (its kept frame is then a frame old and is not
+  applied when it comes back). When the gate lets go (a swap's head camera) or the file goes off, the game's rig is drawn
+  again and round 81's refill of it is back on the next tick. A spawned but hidden unit's messages are counted only when the
+  reach's meshes are not wanted, as on main. The early refill is never switched on by the private arms and never runs on the
+  private unit's meshes (`tests/private_arms_test.c` `skin_plan`, every input).
+- Not played: both on together in the game.

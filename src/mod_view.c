@@ -37,6 +37,7 @@ void tfp_wire_engine_allow_arms(bool allowed); /* wire_engine.c: beyond-retail s
 #include "render_slot.h"
 #include "write_point.h"
 #include "copy_watch.h"
+#include "private_arms.h" /* round 82 */
 #include "grip_pose.h"
 #include "arm_drive.h"
 #include "wire_options.h"
@@ -971,6 +972,186 @@ static void arms_start(void) {
 }
 /* Every tick while running. The hook is in only while the drive is switched on (Animated arms, or arm_bend.txt, and the view on);
  * when it goes off the game's joint values are put back first, here on the game thread, then the hook comes out. */
+#ifdef TFP_FEEL
+/* ---- round 82: the private arms (src/private_arms.h), a prototype behind private_arms.txt ----------------------------
+ * private_arms.txt beside locked_view.json, read once a second (text "off" or no file: off). On, the tick spawns one unit of
+ * the first-person rig's own resource in the main world (World.spawn_unit; its animation state machine off, its shoulder
+ * pads hidden, its shadow off), the render hook poses it from the rig every frame after the drive (tfp_arm_drive_private_frame),
+ * and while that holds in the native first-person view the game's rig and its arm units are hidden in the camera's pass
+ * ("default"; their shadows stay) and the private unit is shown. Off: everything put back, the unit destroyed. All on the
+ * game thread through the engine's Lua; Unit handles as World.units makes them (reference * 4 + 1). */
+#define PA_HIDDEN 64
+typedef struct PaHidden { uint32_t ref; int mesh; } PaHidden;
+static struct {
+  bool want, spawned, shown;
+  uint32_t ref;
+  PaHidden hidden[PA_HIDDEN];
+  unsigned hidden_count;
+  uint64_t spawns, destroys, rehides, hide_calls, errors;
+  char error[200];
+} pa;
+static uintptr_t pa_handle(uint32_t ref) { return (uintptr_t)ref * 4 + 1; }
+static void pa_fail(const char *what) {
+  pa.errors++;
+  if (pa.errors <= 20) say("Private arms: %s failed: %s", what, eng_error());
+}
+static bool pa_alive(uint32_t ref) {
+  int alive = 0;
+  return ref && eng_call("Unit.alive", "l>b", pa_handle(ref), &alive) && alive;
+}
+static int pa_meshes(uint32_t ref) {
+  double n = 0;
+  if (!eng_call("Unit.num_meshes", "l>n", pa_handle(ref), &n) || n < 0 || n > 256) return -1;
+  return (int)n;
+}
+static bool pa_mesh_visible(uint32_t ref, int index, bool *visible) {
+  EngRef mesh = 0;
+  int v = 0;
+  bool ok = eng_call("Unit.mesh", "ln>r", pa_handle(ref), (double)index, &mesh) && mesh && eng_call("Mesh.visibility", "r>b", mesh, &v);
+  eng_unref(&mesh);
+  if (ok) *visible = v != 0;
+  return ok;
+}
+static bool pa_set_mesh(uint32_t ref, int index, bool visible, const char *pass) {
+  pa.hide_calls++;
+  return pass ? eng_call("Unit.set_mesh_visibility", "lnbs", pa_handle(ref), (double)index, visible ? 1 : 0, pass)
+              : eng_call("Unit.set_mesh_visibility", "lnb", pa_handle(ref), (double)index, visible ? 1 : 0);
+}
+/* The game's units back to what they were (only the meshes this hid, and only those still alive). */
+static void pa_unhide(const uint32_t *keep, unsigned keep_count) {
+  unsigned w = 0;
+  for (unsigned i = 0; i < pa.hidden_count; ++i) {
+    bool kept = false;
+    for (unsigned k = 0; k < keep_count && !kept; ++k) kept = keep[k] == pa.hidden[i].ref;
+    if (kept) { pa.hidden[w++] = pa.hidden[i]; continue; }
+    if (pa_alive(pa.hidden[i].ref) && !pa_set_mesh(pa.hidden[i].ref, pa.hidden[i].mesh, true, "default")) pa_fail("Unit.set_mesh_visibility (put back)");
+  }
+  pa.hidden_count = w;
+}
+/* One unit's meshes out of the camera's pass; a mesh this hid that reads visible again (the game showed it) is hidden again. */
+static void pa_hide(uint32_t ref) {
+  const int n = pa_meshes(ref);
+  for (int index = 1; index <= n; ++index) {
+    bool visible = false, known = false;
+    if (!pa_mesh_visible(ref, index, &visible)) { pa_fail("Mesh.visibility"); return; }
+    for (unsigned i = 0; i < pa.hidden_count && !known; ++i) known = pa.hidden[i].ref == ref && pa.hidden[i].mesh == index;
+    if (!visible) continue; /* hidden already: by the game, the head module (the rig's shoulder pads) or this */
+    if (!pa_set_mesh(ref, index, false, "default")) { pa_fail("Unit.set_mesh_visibility (hide)"); return; }
+    if (known) pa.rehides++;
+    else if (pa.hidden_count < PA_HIDDEN) pa.hidden[pa.hidden_count++] = (PaHidden){ref, index};
+  }
+}
+static void pa_spawn(void) {
+  EngRef world = 0, unit = 0;
+  static const float origin[3] = {0, 0, 0}, turn[4] = {0, 0, 0, 1};
+  if (!eng_call("Application.main_world", ">r", &world) || !world) { pa_fail("Application.main_world"); return; }
+  const bool made = eng_call("World.spawn_unit", "ruvq>r", world, (uint64_t)TFP_PRIVATE_ARMS_RESOURCE, origin, turn, &unit) && unit;
+  eng_unref(&world);
+  if (!made) { pa_fail("World.spawn_unit"); eng_unref(&unit); return; }
+  const uintptr_t handle = eng_pointer(unit);
+  eng_unref(&unit);
+  if ((handle & 3) != 1 || (handle >> 2) >= UINT32_MAX) { say("Private arms: World.spawn_unit gave a handle %#llx that is not a Unit's", (unsigned long long)handle); pa.errors++; return; }
+  pa.ref = (uint32_t)(handle >> 2), pa.spawned = true, pa.spawns++;
+  int has = 0;
+  const bool asked = eng_call("Unit.has_animation_state_machine", "l>b", pa_handle(pa.ref), &has);
+  const bool off = asked && has && eng_call("Unit.disable_animation_state_machine", "l", pa_handle(pa.ref));
+  if (asked && has && !off) pa_fail("Unit.disable_animation_state_machine");
+  const int n = pa_meshes(pa.ref);
+  unsigned pads = 0;
+  for (int index = 1; index <= n; ++index) {
+    EngRef mesh = 0;
+    double name = 0;
+    if (eng_call("Unit.mesh", "ln>r", pa_handle(pa.ref), (double)index, &mesh) && mesh && eng_call("Mesh.name", "r>n", mesh, &name) &&
+        tfp_private_arms_hide_mesh((uint32_t)fmod(name, 4294967296.0)))
+      pads += pa_set_mesh(pa.ref, index, false, NULL);
+    eng_unref(&mesh);
+    if (!pa_set_mesh(pa.ref, index, false, "shadow_caster")) pa_fail("Unit.set_mesh_visibility (shadow)");
+  }
+  if (!eng_call("Unit.set_unit_visibility", "lb", pa_handle(pa.ref), 0)) pa_fail("Unit.set_unit_visibility");
+  pa.shown = false;
+  tfp_arm_drive_set_private(pa.ref);
+  say("Private arms: spawned unit %u (%#llx, the first-person rig's resource) in the main world: animation state machine %s, %d meshes, "
+      "%u shoulder pads hidden, shadows off", pa.ref, (unsigned long long)TFP_PRIVATE_ARMS_RESOURCE,
+      !asked ? "not asked (failed)" : !has ? "none" : off ? "switched off" : "still on", n, pads);
+}
+static void pa_destroy(bool alive) {
+  tfp_arm_drive_set_private(0);
+  pa_unhide(NULL, 0);
+  if (alive) {
+    EngRef world = 0;
+    if (!eng_call("Application.main_world", ">r", &world) || !world || !eng_call("World.destroy_unit", "rl", world, pa_handle(pa.ref))) pa_fail("World.destroy_unit");
+    eng_unref(&world);
+  }
+  say("Private arms: unit %u %s", pa.ref, alive ? "destroyed" : "gone with its world");
+  pa.ref = 0, pa.spawned = pa.shown = false, pa.destroys++;
+}
+static void private_arms_tick(uint64_t now) {
+  static uint64_t next_read, next_line;
+  static char told[16] = "\x01";
+  if (now >= next_read) {
+    char path[MAX_PATH + 32], text[16] = "";
+    next_read = now + 1000;
+    if (user_file_path(path, sizeof path, TFP_SETTINGS_FILE, false)) {
+      char *slash = strrchr(path, '\\');
+      if (slash) {
+        strcpy(slash + 1, "private_arms.txt");
+        const size_t n = read_file(path, text, sizeof text - 1);
+        text[n] = 0;
+      }
+    }
+    if (strcmp(text, told)) {
+      snprintf(told, sizeof told, "%s", text);
+      pa.want = tfp_private_arms_word(text);
+      if (pa.want || pa.spawned) say("Test: private_arms.txt: the private arms %s", pa.want ? "on" : "off");
+    }
+  }
+  if (!pa.want && !pa.spawned) return;
+  if (!eng_ready()) return;
+  uint32_t rig = 0, arms[8];
+  unsigned kind = 0;
+  const unsigned arm_count = tfp_arm_drive_private_source(&rig, &kind, arms, 8);
+  const bool alive = pa.spawned && pa_alive(pa.ref);
+  switch (tfp_private_arms_step(pa.want && wire.controller.enabled, rig != 0, pa.spawned, alive)) {
+  case TFP_PRIVATE_ARMS_SPAWN: if (pa.spawned) pa_destroy(false); pa_spawn(); break;
+  case TFP_PRIVATE_ARMS_DESTROY: pa_destroy(true); return;
+  case TFP_PRIVATE_ARMS_FORGET: pa_destroy(false); return;
+  default: break;
+  }
+  if (!pa.spawned) return;
+  TfpArmPrivateStats st;
+  tfp_arm_drive_private_take(&st);
+  const bool show = tfp_private_arms_shown(kind == 6, wire.log.has_lease || wire.controller.holding, pa_alive(pa.ref), st.followed);
+  uint32_t units[9];
+  unsigned count = 0;
+  if (show) {
+    units[count++] = rig;
+    for (unsigned i = 0; i < arm_count; ++i) units[count++] = arms[i];
+  }
+  pa_unhide(units, count); /* what is no longer the rig's or an arm unit of it (or everything, not shown) */
+  for (unsigned i = 0; i < count; ++i) pa_hide(units[i]);
+  if (show != pa.shown) {
+    if (!eng_call("Unit.set_unit_visibility", "lb", pa_handle(pa.ref), show ? 1 : 0)) pa_fail("Unit.set_unit_visibility");
+    else pa.shown = show, say("Private arms: %s", show ? "shown; the game's rig and its arm units hidden in the camera's pass" : "hidden; the game's rig and arm units put back");
+  }
+  static TfpArmPrivateStats sum;
+  sum.calls += st.calls, sum.frames += st.frames, sum.written += st.written, sum.native += st.native, sum.no_rig += st.no_rig, sum.dead += st.dead,
+  sum.other_world += st.other_world, sum.bind += st.bind, sum.refused += st.refused, sum.faults += st.faults;
+  if (st.gap_m > sum.gap_m) sum.gap_m = st.gap_m;
+  if (st.gap_degrees > sum.gap_degrees) sum.gap_degrees = st.gap_degrees;
+  if (now >= next_line) {
+    next_line = now + 1000;
+    say("Private arms: unit %u, %s; %llu of %llu calls posed it (%llu in the native view), %llu records set; readback at most %.6f m / %.3f deg "
+        "from the rig's; not posed: no rig %llu, dead %llu, another world %llu, not the rig's twin %llu, refused %llu, faulted %llu; %u game meshes hidden "
+        "(%llu hidden again after the game showed them), %u arm units, %llu visibility calls; %llu spawns, %llu errors",
+        pa.ref, pa.shown ? "shown" : "hidden", (unsigned long long)sum.frames, (unsigned long long)sum.calls, (unsigned long long)sum.native,
+        (unsigned long long)sum.written, (double)sum.gap_m, (double)sum.gap_degrees, (unsigned long long)sum.no_rig, (unsigned long long)sum.dead,
+        (unsigned long long)sum.other_world, (unsigned long long)sum.bind, (unsigned long long)sum.refused, (unsigned long long)sum.faults,
+        pa.hidden_count, (unsigned long long)pa.rehides, arm_count, (unsigned long long)pa.hide_calls, (unsigned long long)pa.spawns, (unsigned long long)pa.errors);
+    memset(&sum, 0, sizeof sum);
+    pa.rehides = pa.hide_calls = 0;
+  }
+}
+#endif
 static void arms_tick(void) {
   static uint64_t next_try, next_note;
   static bool hook_fired_told;
@@ -1159,7 +1340,19 @@ static void arms_tick(void) {
     }
     { /* round 74 (feel build, a test): the reach's meshes for the skin messages (reach_try.txt skin=on), every tick */
       uint64_t worlds[8];
-      const unsigned n = (skin_try || skin_default) && tfp_render_slot_skin_hooked() ? tfp_arm_drive_skin_worlds(worlds, 8) : 0;
+      /* merge of rounds 81 and 82 (src/private_arms.h tfp_private_arms_skin_plan): the private arms, while shown, replace the
+       * early refill for the arms they draw (the game's rig and its arm units are hidden): their own messages are counted, not
+       * refilled, and the early refill is off that tick; not shown, round 81's refill of the game's rig as without them */
+      const bool early_now = early_lever >= 0 ? early_lever == 1 : skin_default;
+      const uint64_t private_worlds = pa.spawned && tfp_render_slot_skin_hooked() ? tfp_arm_drive_private_worlds() : 0;
+      TfpPrivateSkinPlan plan = tfp_private_arms_skin_plan(skin_try || skin_default, early_now, pa.spawned, pa.shown, private_worlds != 0);
+      unsigned n = 0;
+      if (plan.meshes == TFP_PRIVATE_SKIN_REACH && tfp_render_slot_skin_hooked()) n = tfp_arm_drive_skin_worlds(worlds, 8);
+      else if (plan.meshes == TFP_PRIVATE_SKIN_PRIVATE) worlds[0] = private_worlds, n = 1; /* round 82: the private arms' messages, counted only */
+      if (!n && plan.meshes == TFP_PRIVATE_SKIN_REACH && private_worlds) /* round 82 as merged: no reach meshes known, the private arms' counted */
+        worlds[0] = private_worlds, n = 1, plan = (TfpPrivateSkinPlan){TFP_PRIVATE_SKIN_PRIVATE, false, false};
+      tfp_render_slot_set_skin_patch(plan.patch);
+      tfp_render_slot_set_skin_early(plan.early); /* without the private arms the same as the tick above set (early_now) */
       tfp_render_slot_set_skin_meshes(worlds, n);
       static uint64_t next_skin;
       if (tfp_render_slot_skin_hooked() && now >= next_skin) {
@@ -1224,6 +1417,7 @@ static void arms_tick(void) {
         }
       }
     }
+    private_arms_tick(now); /* round 82 (a test): the private arms */
     { /* round 70 lever (feel build, a test): reach_try.txt in the user's folder (beside locked_view.json), read once a second:
        * words "pole=hint|pose", "hold=node|natural", "thumb=up|forward" set the reach's style with Animated arms off
        * (tfp_arm_drive_set_reach_style); a word left out, or no file: the default */

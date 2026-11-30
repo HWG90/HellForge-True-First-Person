@@ -251,8 +251,10 @@ void tfp_render_slot_skin_probe(uint64_t out[5]) {
 }
 static bool skin_late; /* round 81: the refill at the write (skin=on, skin=all), a lever only */
 void tfp_render_slot_set_skin_late(bool on) { skin_late = on; }
+static volatile LONG skin_patch_on = 1; /* round 82: off while the meshes are only recorded (the private arms' messages counted) */
+void tfp_render_slot_set_skin_patch(bool on) { InterlockedExchange(&skin_patch_on, on ? 1 : 0); }
 static void skin_patch_frame(void) {
-  if (!skin_late || !skin_hooked || !InterlockedCompareExchange(&skin_on, 0, 0)) return;
+  if (!skin_late || !skin_hooked || !InterlockedCompareExchange(&skin_on, 0, 0) || !InterlockedCompareExchange(&skin_patch_on, 0, 0)) return;
   const LONG64 frame = InterlockedCompareExchange64(&skin_frame, 0, 0);
   const LONG last = InterlockedCompareExchange(&skin_next, 0, 0);
   bool sampled = false;
@@ -295,6 +297,7 @@ static void skin_keep_frame(void) {
   if ((!skin_all && !InterlockedCompareExchange(&apply_armed, 0, 0)) || !skin_hooked || !InterlockedCompareExchange(&skin_on, 0, 0)) return;
   skin_kept = skin_ring[InterlockedCompareExchange64(&skin_frame, 0, 0) % SKIN_KEEP_FRAMES];
   for (int i = 0; i < SKIN_GRAPHS; i++) skin_kept[i].worlds = 0;
+  if (!InterlockedCompareExchange(&skin_patch_on, 0, 0)) return; /* merge of rounds 81 and 82: the private arms' messages are counted, never refilled */
   const LONG64 frame = InterlockedCompareExchange64(&skin_frame, 0, 0);
   const LONG last = InterlockedCompareExchange(&skin_next, 0, 0);
   int kept = 0;
@@ -546,6 +549,7 @@ static bool ops_render(void *user, uint64_t world) {
   tfp_copy_watch_point(TFP_CW_WRITE);
   early_take_game(); /* round 81: the reach's meshes as the game left them */
   const bool after = tfp_arm_drive_render(world, true);
+  tfp_arm_drive_private_frame(world); /* round 82: the private arms (src/private_arms.h) posed from the rig, after the drive; nothing without one */
   if (after) early_publish();
   if (after && apply_wanted && skin_hooked && InterlockedCompareExchange(&skin_on, 0, 0)) skin_probe_frame(world, false); /* round 81 (lever), before the refill */
   if (after) skin_patch_frame(), skin_keep_frame(); /* round 74: the game's messages of the reach's meshes carry the reach too */

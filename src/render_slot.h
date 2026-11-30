@@ -62,6 +62,8 @@ void tfp_render_slot_set_mod(HfMod *mod);
 void tfp_render_slot_want_skin(bool on);
 bool tfp_render_slot_skin_hooked(void);
 void tfp_render_slot_set_skin_meshes(const uint64_t *worlds, unsigned n);
+/* Round 82: the recorded meshes' worker messages are refilled (round 75's patch) only while this is on (the default). */
+void tfp_render_slot_set_skin_patch(bool on);
 void tfp_render_slot_skin_counts(uint64_t *worker, uint64_t *game, uint64_t *patched, uint64_t *unmatched);
 /* Round 75: the last frame's comparison of a worker message with the game thread's (empty: none yet). */
 const char *tfp_render_slot_skin_sample(void);

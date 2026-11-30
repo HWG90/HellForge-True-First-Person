@@ -42,6 +42,7 @@ static struct
     void (*pushinteger)(lua_State*, lua_Integer);
     void (*pushboolean)(lua_State*, int);
     void (*pushstring)(lua_State*, const char*);
+    void (*pushlightuserdata)(lua_State*, void*); /* round 82: optional (the 'l' argument) */
     void (*pushcclosure)(lua_State*, lua_CFunction, int);
     int (*pushthread)(lua_State*);
     void (*rawget)(lua_State*, int);
@@ -277,6 +278,7 @@ static bool ResolveApi(HMODULE lua)
     RESOLVE(createtable, "lua_createtable");
     RESOLVE(rawseti, "lua_rawseti");
 #undef RESOLVE
+    { FARPROC symbol = GetProcAddress(lua, "lua_pushlightuserdata"); memcpy(&L_.pushlightuserdata, &symbol, sizeof symbol); } /* round 82: optional */
     return true;
 }
 
@@ -524,6 +526,9 @@ static bool CallV(lua_State* L, const char* what, const char* sig, int prepushed
         case 'q': if (!PushQuaternion(L, va_arg(args, const float*))) { L_.settop(L, base - 1); return false; } break;
         case 'u': if (!PushIdString(L, va_arg(args, uint64_t))) { L_.settop(L, base - 1); return false; } break;
         case 'N': L_.pushnil(L); break;
+        case 'l': /* round 82: a light userdata (a Unit handle as World.units makes them: the unit's reference * 4 + 1) */
+            if (!L_.pushlightuserdata) { Fail("%s: lua_pushlightuserdata unavailable", what); L_.settop(L, base - 1); return false; }
+            L_.pushlightuserdata(L, (void*)va_arg(args, uintptr_t)); break;
         case 'p': /* a property path: the one-string array {s} RenderDataComponent takes */
         {
             const char* key = va_arg(args, const char*);
