@@ -1246,11 +1246,14 @@ static bool smooth_present(Policy *p, uint32_t kind, uint32_t source, const floa
     if (correction > 1e-6f && tfp_finite3(relative)) for (unsigned component = 0; component < 3; ++component) { shown[component] = root[component];
       for (unsigned axis = 0; axis < 3; ++axis) shown[component] += relative[axis]*root_basis[axis*3+component]; }
     else correction = 0;
+    correction = tfp_vault_landing_present(&vault_recovery, wanted, shown, correction);
+    const bool landing = vault_recovery.landing_offset[0] || vault_recovery.landing_offset[1] ||
+                         (vault_recovery.landing_recovery && smooth.jumps != jumps);
     what = (detect ? TFP_CAMERA_TRACE_LOOKED : 0u) | (smooth.jumps != jumps ? TFP_CAMERA_TRACE_JUMP : 0u) | (smooth.edges != edges ? TFP_CAMERA_TRACE_EDGE : 0u)
         | (smooth.reseats != reseats ? TFP_CAMERA_TRACE_ROOT : 0u) | (smooth.restarts != restarts ? TFP_CAMERA_TRACE_RESTART : 0u)
         | (began ? TFP_CAMERA_TRACE_START : 0u) | (p->full_ads ? TFP_CAMERA_TRACE_QUIET : 0u) | (smooth.cuts != cuts ? TFP_CAMERA_TRACE_CUT : 0u)
         | (smooth.settling || smooth.settles != settles ? TFP_CAMERA_TRACE_SETTLE : 0u)
-        | (smooth.vault_recovery && smooth.jumps != jumps ? TFP_CAMERA_TRACE_VAULT : 0u);
+        | (landing ? TFP_CAMERA_TRACE_LANDING : smooth.vault_recovery && smooth.jumps != jumps ? TFP_CAMERA_TRACE_VAULT : 0u);
   }
   else if (source == SMOOTH_HEAD && node && catch_frame.ready && (catch_moved = lock_catch_eye(p, root, root_basis, node, tick, false, false, caught))) {
     memset(wanted_relative, 0, sizeof wanted_relative); /* the continuity off: the catch alone */

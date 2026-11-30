@@ -25,7 +25,8 @@ static inline int tfp_trace_row_text(char *out, size_t size, const TfpCameraTrac
   snprintf(taken, sizeof taken, "%s%s%s%s%s%s%s%s", r->what & TFP_CAMERA_TRACE_JUMP ? "+jump" : "", r->what & TFP_CAMERA_TRACE_EDGE ? "+edge" : "",
            r->what & TFP_CAMERA_TRACE_ROOT ? "+root" : "", r->what & TFP_CAMERA_TRACE_RESTART ? "+restart" : "",
            r->what & TFP_CAMERA_TRACE_START ? "+start" : "", r->what & TFP_CAMERA_TRACE_CUT ? "+cut" : "",
-           r->what & TFP_CAMERA_TRACE_SETTLE ? "+settle" : "", r->what & TFP_CAMERA_TRACE_VAULT ? "+vault" : "");
+           r->what & TFP_CAMERA_TRACE_SETTLE ? "+settle" : "", r->what & TFP_CAMERA_TRACE_LANDING ? "+land" :
+           r->what & TFP_CAMERA_TRACE_VAULT ? "+vault" : "");
   char veil[64] = "0";
   if (r->veil[0] != 0 || r->veil[1] != 0 || r->veil[2] != 0)
     snprintf(veil, sizeof veil, "(%.5f %.5f %.5f)", (double)r->veil[0], (double)r->veil[1], (double)r->veil[2]);

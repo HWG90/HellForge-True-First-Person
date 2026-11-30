@@ -427,7 +427,10 @@ int main(int argc, char **argv) {
 #ifdef RULES
       if (!fit) rules_apply(&rules, &c, &given, axes+n*9);
 #endif
-      const float carried = present(&c, &given, axes+n*9, shown);
+      float carried = present(&c, &given, axes+n*9, shown);
+#if defined(RULES) && defined(TFP_VAULT_LANDING_DROP_M)
+      if (!fit) carried = tfp_vault_landing_present(&rules.vault, given.wanted, shown, carried);
+#endif
 #ifdef FLOOR
       float level[2]; /* round 44's FLOOR, after the filter as in the helper: the filter's own state is not touched */
       if (floor_on && !fit && given.source == 1 && given.kind == 4 && given.given && !given.off_foot && !given.quiet && level_view(&given, level))

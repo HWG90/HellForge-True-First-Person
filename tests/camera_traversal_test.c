@@ -63,6 +63,44 @@ static void vault_recovery(double frame_ms) {
   } while (tick <= recover_until);
 }
 
+static void hard_landing(double ms) {
+  const float stride = (float)(3.0*ms/1000.0);
+  double tick = 1000;
+  TfpVaultRecovery motion = {0};
+  float root[3] = {0}, eye[3] = {0, 0, 1.5f};
+  tfp_vault_recovery_step(&motion, true, 0, root, eye, tick, 250);
+  while (tick < 1240) {
+    eye[0] = root[0]; root[0] += stride; root[2] += .04f; eye[2] += .04f;
+    tick += ms;
+    CHECK(!tfp_vault_recovery_step(&motion, true, 0x20, root, eye, tick, 250));
+  }
+
+  eye[0] = root[0]; root[2] -= .24f;
+  tick += ms;
+  CHECK(!tfp_vault_recovery_step(&motion, true, 0, root, eye, tick, 250));
+  const float nudge = .20f*stride;
+  CHECK(!motion.landing_recovery && fabsf(motion.landing_offset[0]+nudge) < .0001f);
+  float shown[3] = {eye[0], eye[1], eye[2]};
+  CHECK(fabsf(tfp_vault_landing_present(&motion, eye, shown, 0)-nudge) < .0001f);
+  CHECK(fabsf(shown[0]-(eye[0]-nudge)) < .0001f && shown[1] == eye[1] && shown[2] == eye[2]);
+
+  eye[2] -= .18f;
+  tick += ms;
+  CHECK(!tfp_vault_recovery_step(&motion, true, 0, root, eye, tick, 250));
+  for (unsigned i = 0; i < 7; ++i) {
+    eye[2] -= .01f;
+    tick += ms;
+    const double age = tick-motion.landed;
+    CHECK(tfp_vault_recovery_step(&motion, true, 0, root, eye, tick, 250) == (i > 0 && age >= 45 && age <= TFP_VAULT_RECOVERY_MS));
+  }
+  eye[0] += .18f; /* the eye left the body's horizontal course */
+  tick += ms;
+  CHECK(!tfp_vault_recovery_step(&motion, true, 0, root, eye, tick, 250));
+  eye[0] = root[0];
+  tick += ms;
+  CHECK(!tfp_vault_recovery_step(&motion, true, 0, root, eye, tick, 250));
+}
+
 int main(void) {
   /* the bit: a low vault 0x20, a high clamber 0x22; a swap 2, a stim 0x40, nothing 0 are not */
   CHECK(tfp_traversal(0x20) && tfp_traversal(0x22) && !tfp_traversal(0) && !tfp_traversal(2) && !tfp_traversal(0x40));
@@ -73,6 +111,7 @@ int main(void) {
   static const float times[] = {8, 16.7f, 33.3f, 50};
   for (unsigned d = 0; d < 4; ++d) {
     vault_recovery(times[d]);
+    hard_landing(times[d]);
     TfpRootMotion m = {0}; double tick = 1000; float z = 0; bool moving = false;
     for (int i = 0; i < 10; ++i, tick += times[d]) { const float root[3] = {0, 0, z}; moving = tfp_root_motion_step(&m, root, tick, 250); }
     CHECK(!moving);

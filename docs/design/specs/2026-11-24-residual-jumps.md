@@ -1933,3 +1933,29 @@ replay to trace precision. Its peak carry fell from 0.141 m in the integrated re
 step change after the hold went from 0.075 m to 0.067 m. The first affected frame went from 0.075 m to 0.052 m.
 The rifle also fired and reloaded after traversal. Both live candidate sessions used DLL SHA-256
 `292dd5e16b5930e8ed20ef4960caea10806cece3b064878ddf8f6d4c3e6e6c8c`.
+
+## Round 87 hard landings after vaults
+
+The first Stable vault from round 86 had two different changes. The root dropped 0.229 m at `12:51:54.834`.
+The native eye followed one frame later, with a 0.199 m change in its step. The integrated filter reduced that
+to 0.111 m, mostly a forward stop. As the body started moving again at `12:51:54.967`, a second 0.111 m change
+started a run of corrections that raised the eye up to 0.247 m above the rig target while the body was settling.
+
+The candidate uses the root's current horizontal step as a preview only after the rig has followed the preceding
+root step for at least 60 ms and a large downward root movement follows a native vault. It adds a bounded
+horizontal correction of up to 0.034 m for up to 220 ms and backs out that correction if the paths separate. It
+retains the first vertical impact and uses the reduced correction from round 86 once the rig's vertical motion
+and the body's descent have eased. The native source, action mask and weapon checks still apply. Trace rows
+with a landing adjustment use `taken=land` or an added `+land` alongside the existing reasons.
+
+On the recorded hard landing, the same input produced peak step changes of 0.111 m on the integrated filter and
+0.056 m in the candidate. Peak offset fell from 0.247 m to 0.123 m. The following ordinary vault matched round 86.
+The compiled replay covered 240,302 rows from 51 logs with usable axes. Six rows improved by more than 0.005 m
+among step changes that reached 0.06 m in either run. No rows in that group worsened by more than 0.005 m. The
+large rig jumps in soaks 24 and 25 kept the same peak step changes. Applying the prediction before the continuity
+filter, or using a stronger initial blend, introduced other large step changes and was dropped.
+
+The candidate loaded in Stable at 90° and about 30 fps in session `fcfb951b362a495880e1b7592c90263e`. Two
+native vaults were confirmed from the action mask. The first reproduced the previous low-vault correction to
+trace precision on the tested input. Neither had the downward root step required to exercise the new landing
+path. The test DLL and camera settings were restored byte for byte afterwards.

@@ -62,6 +62,8 @@ int main(void) {
                         " looked=0 taken=- quiet=0 tick=0.000 off_foot=0 damped=0 damp=(0.00000 0.00000 0.00000) view=(0.00000 0.00000 0.00000) sock=0.00000 arms=0"
                         " eye_edge=0 veil=0 turn=(0.0000 0.0000 0.0000) veil_head=0 head_shown=0 clear=0.0000"));
     CHECK(tfp_trace_turn_text(turn, sizeof turn, &r) == 0 && tfp_trace_held_text(held, sizeof held, &r) == 0 && held[0] == 0);
+    r.what = TFP_CAMERA_TRACE_LANDING | TFP_CAMERA_TRACE_VAULT;
+    CHECK(tfp_trace_row_text(line, sizeof line, &r, 0, false) > 0 && strstr(line, "taken=land quiet=") != NULL);
     r.dive = true; r.kind = 6; r.tick = 12.5; r.ms = 3;
     CHECK(tfp_trace_held_text(held, sizeof held, &r) > 0 && !strcmp(held, "Held: t=3.0 tick=12.500 kind=6 dive=1"));
     r.dive = false; r.hold_known = true; r.hold[1] = .25f;
