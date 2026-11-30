@@ -874,7 +874,7 @@ static bool cape_cases(void) {
   tfp_head_result(head, &r);
   CCHECK(r.phase == TFP_HEAD_ACTIVE && r.hidden_shoulders == r0.hidden_shoulders + 3 && r.hidden_head == r0.hidden_head);
   CCHECK(unit_masks(&cape, 254) && unit_writes(&cape) == 3);
-  CCHECK(logged("FPV head visibility: cape slot: layer 0 ") && logged(" hidden (3 rows owned, 0 drawn)"));
+  CCHECK(logged("FPV head visibility: cape slot: layer 0 ") && logged(" hidden (3 rows owned, 0 drawn, masks 254/254/254)"));
   if (getenv("CAPE_LOG")) fprintf(stderr, "cape: the log was: %s\n", vf_ev.vis.data ? vf_ev.vis.data : "");
   /* held: nothing written again */
   const double writes = r.writes;
@@ -907,17 +907,37 @@ static bool cape_cases(void) {
   CCHECK(seat_step("Vs_safe=1 Vfallback=1 Vtick=104575 !update", false));
   tfp_head_result(head, &r); CCHECK(r.phase == TFP_HEAD_ACTIVE && unit_masks(&cape, 254));
 
+  /* 3c. The hand-over seen in the game (round 80 session 2, every swap and pick-up): the native view (kind 6), then
+   * the head camera; the game shows the cape at the head camera's first tick and again at its second. Retail's rule
+   * takes one such native reset per pass and epoch and leaves the second drawn until the next epoch (the cape stood
+   * in the view through the swap's head camera, 0.1 to 0.4 s); the cape's rows take every one. */
+  CCHECK(seat_step("Vs_kind=6 Vtick=104577 !update", false));
+  for (int i = 0; i < cape.meshes; i++) vf_poke_byte(cape.mesh[i] + 0xDC, 254);   /* the native view hides it itself */
+  CCHECK(seat_step("Vs_kind=6 Vtick=104580 !update", false));
+  for (int i = 0; i < cape.meshes; i++) vf_poke_byte(cape.mesh[i] + 0xDC, 255);   /* the head camera's first tick */
+  CCHECK(seat_step_why("Vs_kind=4 Vtick=104600 !update", &why) && !why.present);
+  tfp_head_result(head, &r); CCHECK(r.phase == TFP_HEAD_ACTIVE && unit_masks(&cape, 254));
+  for (int i = 0; i < cape.meshes; i++) vf_poke_byte(cape.mesh[i] + 0xDC, 255);   /* and its second */
+  CCHECK(seat_step_why("Vs_kind=4 Vtick=104633 !update", &why) && !why.present);
+  tfp_head_result(head, &r); CCHECK(r.phase == TFP_HEAD_ACTIVE && unit_masks(&cape, 254));
+  /* later in the same head camera (past retail's 0.25 s window): hidden again all the same */
+  for (int i = 0; i < cape.meshes; i++) vf_poke_byte(cape.mesh[i] + 0xDC, 255);
+  CCHECK(seat_step_why("Vs_kind=4 Vtick=104950 !update", &why) && !why.present);
+  tfp_head_result(head, &r); CCHECK(r.phase == TFP_HEAD_ACTIVE && unit_masks(&cape, 254));
+  CCHECK(seat_step("Vs_kind=4 Vtick=104960 !update", false));
+  tfp_head_result(head, &r); CCHECK(unit_masks(&cape, 254) && unit_writes(&cape) == 0);
+
   /* 4. The cape option off (parts 7, retail): given back. */
   tfp_head_set_parts(7);
-  poke32(slot1, 0); CCHECK(seat_step("Vtick=104580 !update", false));   /* an appearance change rebuilds the set */
+  poke32(slot1, 0); CCHECK(seat_step("Vtick=105580 !update", false));   /* an appearance change rebuilds the set */
   poke32(slot1, (uint32_t)cape.ref);
-  CCHECK(seat_step_why("Vtick=104600 !update", &why) && !why.present);
+  CCHECK(seat_step_why("Vtick=105600 !update", &why) && !why.present);
   tfp_head_result(head, &r); CCHECK(r.phase == TFP_HEAD_ACTIVE && r.hidden_shoulders == r0.hidden_shoulders && unit_masks(&cape, 255));
   tfp_head_set_parts(15);
 
   /* 5. The cape renderer is also the hips' (a kept limb): left drawn, no check fails, the rest stays hidden. */
   poke32(slot3, (uint32_t)cape.ref);
-  CCHECK(seat_step_why("Vtick=104620 !update", &why) && !why.present);
+  CCHECK(seat_step_why("Vtick=105620 !update", &why) && !why.present);
   tfp_head_result(head, &r);
   CCHECK(r.phase == TFP_HEAD_ACTIVE && r.hidden_head == r0.hidden_head && r.hidden_shoulders == r0.hidden_shoulders && unit_masks(&cape, 255));
   CCHECK(logged("left drawn: a kept limb shares it"));
@@ -925,27 +945,27 @@ static bool cape_cases(void) {
   poke32(slot3, slot3_was);
 
   /* 6. The cape renderer hung somewhere other than the body: optional, left drawn, the rest stays hidden. */
-  CCHECK(seat_step("Vtick=104640 !update", false));
+  CCHECK(seat_step("Vtick=105640 !update", false));
   tfp_head_result(head, &r); CCHECK(unit_masks(&cape, 254));
   unhang(body, cape.object); poke64(cape.object + 0x1D0, (uint64_t)(GEAR_BASE + 0x500000));
-  poke32(slot1, 0); CCHECK(seat_step("Vtick=104660 !update", false));
+  poke32(slot1, 0); CCHECK(seat_step("Vtick=105660 !update", false));
   poke32(slot1, (uint32_t)cape.ref);
-  CCHECK(seat_step_why("Vtick=104680 !update", &why) && !why.present);
+  CCHECK(seat_step_why("Vtick=105680 !update", &why) && !why.present);
   tfp_head_result(head, &r);
   CCHECK(r.phase == TFP_HEAD_ACTIVE && r.hidden_head == r0.hidden_head && r.hidden_shoulders == r0.hidden_shoulders && unit_masks(&cape, 255));
   if (why.present) fprintf(stderr, "cape: not on the body: %s\n", why.text);
   hang(body, cape.object, 3);
 
   /* 7. Full body (the game's own full-body first person): the cape is left to it, like the shoulders. */
-  poke32(slot1, 0); CCHECK(seat_step("Vtick=104700 !update", false));
+  poke32(slot1, 0); CCHECK(seat_step("Vtick=105700 !update", false));
   poke32(slot1, (uint32_t)cape.ref);
-  CCHECK(seat_step("Vfull_body=1 Vtick=104720 !update", false));
+  CCHECK(seat_step("Vfull_body=1 Vtick=105720 !update", false));
   tfp_head_result(head, &r); CCHECK(unit_masks(&cape, 255));
-  CCHECK(seat_step("Vfull_body=0 Vtick=104740 !update", false));
+  CCHECK(seat_step("Vfull_body=0 Vtick=105740 !update", false));
   tfp_head_result(head, &r); CCHECK(r.phase == TFP_HEAD_ACTIVE && unit_masks(&cape, 254));
 
   /* 8. A stop: everything back as it was. */
-  CCHECK(seat_step("Vtick=104760", true));
+  CCHECK(seat_step("Vtick=105760", true));
   tfp_head_result(head, &r); CCHECK(r.phase == TFP_HEAD_IDLE && r.hidden == 0 && unit_masks(&cape, 255) && tfp_head_is_clean(head));
   poke32(slot1, slot1_was);
   tfp_head_set_parts(15);

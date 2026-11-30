@@ -53,7 +53,7 @@ typedef struct Pad { const char *name; double hash, node; } Pad;
 static const Pad RIG_PADS[] = {{"g_l_shoulderpad", 0x44E19D12, 57}, {"g_r_shoulderpad", 0xCB0E1712, 58}};   /* :13 */
 
 enum { CAPE_NONE, CAPE_TAKEN, CAPE_OFF, CAPE_RIG, CAPE_PACK, CAPE_NAMED, CAPE_KEPT };
-#define CAPE_REPORTS 24
+#define CAPE_REPORTS 48
 
 /* ---- objects ---- */
 typedef enum Kind { K_NMAP, K_SMAP, K_LAYOUT, K_SPEC, K_ROW, K_OBSERVED, K_STEADY, K_SHAPE, K_BLOB } Kind;
@@ -99,6 +99,7 @@ typedef struct Row {
   Part part;
   bool body_only, rig, has_backpack, shadow_suppressed, shadow_only, has_model_owner, has_model_parent, has_last, restoring_default;
   bool seat, cockpit, gear;   /* beyond retail, rounds 38 and 43: as the Spec's */
+  bool cape;                  /* beyond retail, round 80: as the Spec's */
   double seat_parent;
   const Pad *rig_pad;
   TfpModelOwner model_owner;
@@ -168,6 +169,7 @@ struct TfpHead {
   /* Beyond retail, round 80: the cape slot of each layer at the last rebuild on foot, and why it was or was not taken
    * (CAPE_*); said when that changes (at most CAPE_REPORTS lines a run). */
   double cape_ref[3]; int cape_why[3]; bool cape_seen; char cape_said[256]; int cape_reports;
+  int slots_reports; double slots_kind;   /* round 80: the dumps of every slot's meshes (slots_report) */
   bool seat;                             /* the last update's answer of io->seat */
   char *model_shadow_error; size_t model_shadow_error_len;
   /* upvalues */
@@ -858,6 +860,7 @@ static void collect(TfpHead *h, void *arg) {
         && existing->shadow_suppressed == shadow_suppressed && existing->shadow_only == shadow_only
         && existing->has_model_parent == spec->has_model_parent && (!spec->has_model_parent || existing->model_parent == spec->model_parent)
         && existing->seat == spec->seat && existing->cockpit == spec->cockpit && existing->seat_parent == seat_parent && existing->gear == spec->gear
+        && existing->cape == spec->cape
         ? existing : NULL;
       if (!row) {
         row = new_obj(h, K_ROW, sizeof *row);
@@ -866,7 +869,7 @@ static void collect(TfpHead *h, void *arg) {
         row->owner = s->player_identity;
       }
       memcpy(row->offsets, spec->offsets, sizeof row->offsets); row->offset_count = spec->offset_count;
-      row->part = spec->part; row->body_only = spec->body_only; row->rig = spec->rig; row->seat = spec->seat; row->cockpit = spec->cockpit; row->seat_parent = seat_parent; row->gear = spec->gear;
+      row->part = spec->part; row->body_only = spec->body_only; row->rig = spec->rig; row->seat = spec->seat; row->cockpit = spec->cockpit; row->seat_parent = seat_parent; row->gear = spec->gear; row->cape = spec->cape;
       row->has_backpack = spec->has_backpack; row->backpack = spec->backpack;
       row->rig_pad = pad;
       row->shadow_suppressed = shadow_suppressed;
@@ -883,30 +886,83 @@ static void collect(TfpHead *h, void *arg) {
   q->layout = layout; q->changed = changed;
 }
 
+/* Beyond retail, round 80, for the log only: every appearance slot's renderer, what it hangs on and the pass masks of
+ * its meshes (bit 0 the camera's, bit 1 the shadow's), and the first-person rig's own meshes: what is drawn round the
+ * eye with an armour the harness cannot put on (heavy collars). Reads only; at most SLOTS_REPORTS a run, once for each
+ * camera kind change after a cape line. */
+#define SLOTS_REPORTS 6
+typedef struct SlotsProbe { const TfpVisSnapshot *s; double body; const uint8_t *appearance; } SlotsProbe;
+static void slots_probe(TfpHead *h, void *arg) {
+  const SlotsProbe *q = arg;
+  Registry context = registry(h);
+  double rig = 0, object;
+  uint8_t header[32];
+  if (q->s->has_viewmodel && q->s->viewmodel > 0 && q->s->viewmodel < NONE && q->s->viewmodel == floor(q->s->viewmodel)
+      && !unit(h, true, q->s->viewmodel, false, 0, &context, &rig, header)) rig = 0;
+  char line[400];
+  static const char *const NAMES[] = {"helmet", "cape", "torso", "hips", "left leg", "right leg", "left arm", "right arm", "left shoulder", "right shoulder"};
+  for (int layer = 0; layer <= 2; layer++) for (int slot = 0; slot < 10; slot++) {
+    const double ref = integer(q->appearance, (size_t)(layer * 40 + slot * 4));
+    if (ref == 0 || ref == NONE) continue;
+    if (!unit(h, true, ref, false, 0, &context, &object, header)) continue;
+    const double parent = ptr(h, object + 0x1D0), count = u32(h, object + 0xC8), array = ptr(h, object + 0xD0);
+    size_t at = (size_t)snprintf(line, sizeof line, "FPV head visibility: slots (kind %.0f): layer %d slot %d (%s) %#llx on the %s, %.0f meshes:",
+                                 q->s->camera_kind, layer, slot, NAMES[slot], (unsigned long long)ref,
+                                 parent == q->body ? "body" : rig && parent == rig ? "rig" : "other", count);
+    for (double i = 0; i < count && i < 24 && at + 6 < sizeof line; i++)
+      at += (size_t)snprintf(line + at, sizeof line - at, " %.0f", byte_at(h, ptr(h, array + i * 16) + 0xDC));
+    h->io->log(h->io->user, line);
+  }
+  if (rig) {
+    const double count = u32(h, rig + 0xC8), array = ptr(h, rig + 0xD0);
+    size_t at = (size_t)snprintf(line, sizeof line, "FPV head visibility: slots (kind %.0f): the rig %#llx, %.0f meshes:", q->s->camera_kind,
+                                 (unsigned long long)q->s->viewmodel, count);
+    for (double i = 0; i < count && i < 24 && at + 6 < sizeof line; i++)
+      at += (size_t)snprintf(line + at, sizeof line - at, " %.0f", byte_at(h, ptr(h, array + i * 16) + 0xDC));
+    h->io->log(h->io->user, line);
+  }
+}
+static void slots_report(TfpHead *h, const TfpVisSnapshot *s) {
+  if (!h->io->log || !h->observed || !(tfp_head_parts & PARTS_CAPE) || h->slots_reports >= SLOTS_REPORTS || s->camera_kind == h->slots_kind) return;
+  h->slots_kind = s->camera_kind; h->slots_reports += 1;
+  SlotsProbe q = {s, h->observed->body, h->observed->appearance};
+  TfpVisText keep = h->error;
+  if (!protect(h, slots_probe, &q)) h->io->log(h->io->user, "FPV head visibility: slots: not read");
+  h->error = keep;
+}
+
 /* Beyond retail, round 80: one line when the cape slot's answer changes. */
-static void cape_report(TfpHead *h) {
-  if (!h->cape_seen || !h->io->log || !(tfp_head_parts & PARTS_CAPE) || h->cape_reports >= CAPE_REPORTS) return;
+static bool cape_report(TfpHead *h) {
+  if (!h->cape_seen || !h->io->log || !(tfp_head_parts & PARTS_CAPE) || h->cape_reports >= CAPE_REPORTS) return false;
   static const char *const WHY[] = {"none", "hidden", "left drawn: the cape option is off or full body", "left drawn: the body or the rig",
                                     "left drawn: the backpack", "left drawn: another slot names it", "left drawn: a kept limb shares it"};
   char text[256];
   size_t at = 0;
   for (int layer = 0; layer <= 2; layer++) {
     double rows = 0, drawn = 0;
+    char masks[48] = "";
+    size_t m = 0;
     for (size_t r = 0; h->cape_why[layer] == CAPE_TAKEN && r < h->owned->n; r++) {
       const Row *row = (const Row *)h->owned->e[r].obj;
       if (row->ref == h->cape_ref[layer] && !row->seat) { rows += 1; drawn += has(row->current, 1); }
     }
+    /* the masks of all its meshes as last read (owned or not), for the log */
+    const NEntry *spec_entry = h->cape_why[layer] == CAPE_TAKEN && h->observed ? nget(h->observed->refs, h->cape_ref[layer]) : NULL;
+    const SMap *spec_rows = spec_entry ? ((const Spec *)spec_entry->obj)->rows : NULL;
+    for (size_t r = 0; spec_rows && r < spec_rows->n && m + 5 < sizeof masks; r++)
+      m += (size_t)snprintf(masks + m, sizeof masks - m, "%s%.0f", r ? "/" : "", ((const Row *)spec_rows->e[r].obj)->current);
     if (h->cape_why[layer] == CAPE_NONE) at += (size_t)snprintf(text + at, sizeof text - at, "%slayer %d none", layer ? "; " : "", layer);
-    else at += (size_t)snprintf(text + at, sizeof text - at, "%slayer %d %#llx %s (%.0f rows owned, %.0f drawn)", layer ? "; " : "", layer,
-                                (unsigned long long)h->cape_ref[layer], WHY[h->cape_why[layer]], rows, drawn);
+    else at += (size_t)snprintf(text + at, sizeof text - at, "%slayer %d %#llx %s (%.0f rows owned, %.0f drawn%s%s)", layer ? "; " : "", layer,
+                                (unsigned long long)h->cape_ref[layer], WHY[h->cape_why[layer]], rows, drawn, m ? ", masks " : "", masks);
     if (at >= sizeof text) at = sizeof text - 1;
   }
-  if (!strcmp(text, h->cape_said)) return;
+  if (!strcmp(text, h->cape_said)) return false;
   memcpy(h->cape_said, text, sizeof text);
   char line[320];
   snprintf(line, sizeof line, "FPV head visibility: cape slot: %s", text);
   h->io->log(h->io->user, line);
   h->cape_reports += 1;
+  return true;
 }
 
 /* ---- inventory (:373-385) ---- */
@@ -1462,6 +1518,11 @@ static bool new_epoch(TfpHead *h, const TfpVisSnapshot *s) {
   return changed;
 }
 static bool native_reset(TfpHead *h, Row *row, double current, const Pass *pass) {   /* :555-563 */
+  /* Beyond retail, round 80: the game shows the cape slot's meshes again at the head camera's first tick and again at
+   * its second (session 2 of round 80: every swap and pick-up); retail's one reset per pass and epoch left them drawn
+   * through the rest of the head camera. The cape's camera pass is the game's to show whenever, and this module's to
+   * take back whenever, while the view is first person: never a foreign change. Its shadow pass keeps retail's rule. */
+  if (row->cape && pass->mask == 1) return true;
   if (!h->has_epoch || (current != 0 && current != 1 && current != 254 && current != 255)) return false;
   double now = h->io->clock(h->io->user);
   if (now < h->epoch.started || now - h->epoch.started > .25) return false;
@@ -1781,7 +1842,7 @@ static bool update(TfpHead *h, TfpVisText *why) {
   if (!protect(h, apply, &a)) return unavailable(h, why);
   count_owned(h); report(h, TFP_HEAD_ACTIVE, NULL);
   if (h->gear_say && h->seat) gear_report(h);   /* beyond retail, round 43 */
-  if (!h->seat) cape_report(h);                   /* beyond retail, round 80 */
+  if (!h->seat && cape_report(h)) slots_report(h, &s);   /* beyond retail, round 80 */
   if (!protect(h, retain_steady, &a)) h->steady = NULL;
   return true;
 }
