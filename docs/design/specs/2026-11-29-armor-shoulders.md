@@ -219,3 +219,33 @@ should look at a Roadblock pistol at FOV 120 through swaps and aim with the `Arm
 - At FOV 120 the head camera of a swap shows a large dark shoulder piece on the right (round 80b session 5): the
   hand-over's eye behind the head (round 76's half); not touched here.
 - Other heavy armours were not tried: the rule takes any undergarment arm piece's nodes on the two chest nodes.
+
+## Round 83's live check (2026-11-30): the build's own path, FOV 120
+
+Sessions 2 and 3 of round 83 (`~/.cache/tfp-r83`), FOV 120 (`fov.sh`, put back after), Animated arms on, uncapped. The
+SR-18 Roadblock by the armour lever (`s2-armor.json`, `s3-armor.json`: account unchanged; `armor restore` before the
+end each time, the save and the backend profile the same as before the session).
+
+- At the hip with the P-4 Senator: `Arms: wide view: the arm pieces' collar nodes ... 7.0 cm lower (field of view 120
+  degrees)` and `3 held now`; the block is gone. The lever's `drop=0` live gives it back on the same frame of view and the
+  rule takes it away again (`s2-dropcmp.png`).
+- Swaps: three Adjudicator/Senator swaps, each `3 written on 1 draws (the game had put its own back)`, no block after any
+  (`s2-swaps-aim.png`).
+- Aim: `0.0 cm lower (field of view 120 degrees, aiming: none)`, `3 given back`; the block is there while aiming and gone
+  again after (`s2-aim-pair.png`).
+- FOV 90 (`piece_drop_try.txt fov=90`): `0.0 cm lower`, `3 given back`, no block with or without the drop (`s2-f90-pair.png`).
+- **Found and fixed (round 83)**: an armour change under the same binding (the lever mid-mission; the ship's armoury with
+  the view on would do the same) left the bound arm list naming the old pieces until the next rebind (a weapon swap): every draw refused both pieces (`294
+  pieces refused` a second) and their records were never given back. `src/arm_drive.c` now reads the avatar's arm rows on
+  every driven draw (`arm_rows`, shared with the bind); a change gives the old pieces' collar records back (those the
+  game freed are forgotten), takes the new ones and says `Arms: the body was re-dressed under the same rig`
+  (`tests/arm_drive_test.c` `test_piece_drop_redress`, written first and failing on main). In the game (session 3) the
+  line came at the change (`Arms: the body was re-dressed under the same rig 1 time(s)`, 09:06:05), but nothing was
+  given back: the next line says `0 held now ... 0 given back, 216 pieces refused`. The game had freed the old pieces,
+  so their records were dropped as gone (forgotten), not written back. And the refusals went on: about 300 pieces a
+  second (`308`, `300`, `310` ...) until the weapon swap at 09:06:22, because the game hangs the new arm pieces on the
+  rig only at the next swap (until then no arm is drawn at all and the drop refuses them). After the swap `3 written`,
+  `0 refused` and no block (`s3-redress-sheet.png`). Back to the B-01 the same (09:06:41: re-dressed, `0 given back`,
+  284 to 296 refused a second until the swap). So the fix ends the stale arm list at the change, and the pieces are
+  held again at the swap as before; what it does not do is stop the refusals in between, which are the game's (no
+  pieces on the rig yet).

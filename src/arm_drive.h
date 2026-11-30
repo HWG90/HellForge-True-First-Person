@@ -49,7 +49,8 @@ enum { TFP_ARM_REST_NONE = 0, TFP_ARM_REST_STAND, TFP_ARM_REST_CROUCH, TFP_ARM_R
 enum {
   TFP_ARM_RETAKE_NONE = 0,
   TFP_ARM_RETAKE_AIM,   /* taken while the copy was hidden or fading: the player aiming */
-  TFP_ARM_RETAKE_ACTION /* taken in a hold or with the gun away: the middle of an action */
+  TFP_ARM_RETAKE_ACTION, /* taken in a hold or with the gun away: the middle of an action */
+  TFP_ARM_RETAKE_DRAW    /* round 84: taken on a draw's first frame (a new binding), or the old gun's (another gun): once the draw is over */
 };
 typedef struct TfpArmDriveAlign {
   uint64_t count;
@@ -82,6 +83,7 @@ typedef struct TfpArmDriveStats {
   uint64_t joints;   /* joint records written through the engine's setter (a record already as wanted is not written) */
   uint64_t pieces;   /* sleeve, glove and weapon units refreshed after the rig */
   uint64_t binds;    /* times the joint map was bound to a body and a rig */
+  uint64_t redressed; /* round 83: times the bound body's arm pieces changed under the same binding (an armour change) */
   uint64_t refused;  /* primary renders while switched on, in the native view, that were not driven */
   uint64_t idle;     /* primary renders while switched on with another camera kind than 6 */
   uint64_t restores; /* times the game's own values were put back */

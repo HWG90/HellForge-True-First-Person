@@ -315,7 +315,7 @@ memory and call the game's own functions, as the user's other mods do.
 | `teleport X Y [Z]`, `ahead M` | works | `{"from": [8.63, 0.15, 12.08], "to": [8.63, 6.15, 12.38], "after": [8.63, 6.15, 12.38], "moved": true}`; more moves in both sessions |
 | `loadout primary\|secondary\|support NAME [--grip] [--with=ATTACHMENT]` | works, the pieces untextured; round 64: a named attachment was a one-node stand-in until its unit was loaded first | AR-23 Liberator with a Vertical Grip (`lo-liberator.json`: entity 546 in the hand, the displaced one removed; the mod's `Weapon: key=64ce3d03c0118296 name="AR-23 Liberator"`), BR-14 Adjudicator with the grip (seen under the handguard, `adjudicator-grip-under-exosuit.jpg`), R-4 Hyena, LAS-58 Talon, MG-206 (`lo-hmg.json`) |
 | `stratagems [NAME ...]` | works in memory; the thrown ball seen, the delivery not | four types added as slots 5 to 8 (`stratagems.json`); `undo 3` put three earlier writes back |
-| `spawn item NAME` | works; picking it up not shown | MG-43 as entity 555, `{"settled": 2, "zone1": {"category": 3, "handle": 150}}` (the ground pick-up open) |
+| `spawn item NAME` | works; picked up with `hold e 0.8` looking at it (round 84, twice) | MG-43 as entity 555, `{"settled": 2, "zone1": {"category": 3, "handle": 150}}` (the ground pick-up open) |
 | `spawn exosuit` | works; cannot be entered | EXO-45 as entity 574, vehicle index 0, health 1800, facing the diver (`exosuit-spawned.jpg`) |
 | `attachments WEAPON`, `vehicles`, `names WORDS` | work | 234 customization items by name; the exosuit with its position and facing |
 | `armor NAME\|KIT`, `armor restore`, `armor` | works, for the running mission only (round 80b) | SR-18 Roadblock put on and taken off again in every session of round 80b (session 3 first refused with SAVED, then applied) (`~/.cache/tfp-r80b/s*-armor.json`, `s*-restore.json`): applied within the wait, the testament save and the backend profile the same bytes and times before and after every change, and the account's loadout the same at the end ([2026-11-29-armor-shoulders.md](specs/2026-11-29-armor-shoulders.md)) |
@@ -394,6 +394,13 @@ What each one does:
   weapon swap that never ends (`Hold: mask=00000002`, nothing in the hands; later swaps and loadouts stay stuck).
   `loadout primary "MG-43 Machine Gun"` (any support weapon's name, into the occupied primary slot) works: the MG-43
   and MG-206 were held and fired normally ([2026-11-29-mg-shake.md](specs/2026-11-29-mg-shake.md)).
+  But the game never hangs a support weapon in the primary slot on the first-person rig: from about 0.5 s after its
+  draw the gun is on the body (`Hold: ... gun_parent=body`, `Grip: ... no gun on the rig`), with Animated arms on or
+  off; the game's own arms hold nothing (round 84, `~/.cache/tfp-r84/s2-lever-mg-armsoff.png`). The arm drive then runs
+  with the gun away: no rest is measured and the copy keeps its first frame's alignment (0.5 to 0.6 m off the game's
+  socket at the hip, round 83 session 1). Good for timing the fire (the detection reads the body's socket), not for how
+  the copy or the gun looks. For that, put the support weapon on the ground (`spawn item NAME 1.0`, then `run "look 0
+  300; hold e 0.8"`: picked up and drawn in round 84, twice) or take it from the mission's own loadout.
 - A mistake of mine to keep out of the kernel: three position copies found by a memory scan were Lua strings my own
   reads had made, and one write went into a freed one. The kernel writes only to addresses it derived from a manager,
   or (the body) proved against one in the same frame.

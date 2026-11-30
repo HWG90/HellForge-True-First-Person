@@ -1681,6 +1681,9 @@ static void arms_tick(void) {
         (unsigned long long)(s.frames - before.frames), (unsigned long long)(s.joints - before.joints), (unsigned long long)(s.pieces - before.pieces),
         (unsigned long long)s.binds, (unsigned long long)(s.refused - before.refused),
         s.refused != before.refused ? tfp_arm_drive_reason_name(s.reason) : "none", (unsigned long long)(s.idle - before.idle), (unsigned)s.owned);
+    if (s.redressed != before.redressed) /* round 83 */
+      say("Arms: the body was re-dressed under the same rig %llu time(s): its arm pieces read again (the collar drop's records of the old ones given back)",
+          (unsigned long long)(s.redressed - before.redressed));
     before = s;
   }
   /* Round 28: every second, whatever the arm stats did (they were the only trigger up to 0.6.0-feel.59, so seconds with
