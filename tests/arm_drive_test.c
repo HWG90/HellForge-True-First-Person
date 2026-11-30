@@ -3842,6 +3842,52 @@ static float vis_gap(const float *a, const float *b) {
   const float d[3] = {a[9] - b[9], a[10] - b[10], a[11] - b[11]};
   return sqrtf(vis_dot(d, d));
 }
+static void test_animated_foregrip_uses_native_hand(void) {
+  float ahead[3];
+  forward_of_socket(.12f, -.04f, ahead);
+  visible_world(ahead, true);
+  evaluate_all(CAMERA);
+  TfpGraftMatrix camera, shoulder_world;
+  CHECK(read_fake(&f, worlds_of(CAMERA), &camera, sizeof camera));
+  CHECK(read_fake(&f, worlds_of(RIG) + 64 * 10, &shoulder_world, sizeof shoulder_world));
+  const TfpGraftMatrix shoulder_in_camera = tfp_graft_relative(&shoulder_world, &camera);
+  const double anchor[3] = {shoulder_in_camera.values[12], shoulder_in_camera.values[13], shoulder_in_camera.values[14]};
+  tfp_arm_drive_set(true, true, 1);
+  tfp_arm_drive_set_grip(true, false);
+  tfp_arm_drive_set_anchor(true, true, anchor, NULL);
+  uint64_t now = 1000;
+  TfpArmDriveGrip grip;
+
+  /* Third-person movement can swing its hand away while the native view is still carrying the weapon. */
+  const unsigned left = body_left_hand();
+  TfpGraftMatrix swung = body_now[left];
+  swung.values[12] += .75f;
+  put(worlds_of(BODY) + 64 * left, &swung, sizeof swung);
+  for (int i = 0; i < 35; ++i) vis_draw(now += 16, note_drawn);
+  tfp_arm_drive_grip_take(&grip);
+  CHECK(grip.gate == TFP_ARM_GATE_RIG_ON && grip.attachment && grip.body_m > .4f);
+  CHECK(grip.state == TFP_ARM_GRIP_HELD && drawn_m < 1e-3f && rig_is_games());
+
+  /* A native reach away from the grip and IK target can release it even without an action flag. */
+  const TfpGraftLocal shoulder = game_locals[10];
+  game_locals[10] = tfp_graft_bend_z(shoulder, 70);
+  game_pose();
+  for (int i = 0; i < 35; ++i) vis_draw(now += 16, NULL);
+  tfp_arm_drive_grip_take(&grip);
+  CHECK(grip.gate == TFP_ARM_GATE_RIG_AWAY && grip.state == TFP_ARM_GRIP_FREE && grip.let_far == 1);
+
+  /* Reload takes precedence even when the native hand is still near the grip. */
+  game_locals[10] = shoulder;
+  game_pose();
+  reload_flag(true);
+  vis_draw(now += 16, NULL);
+  tfp_arm_drive_grip_take(&grip);
+  CHECK(grip.gate == TFP_ARM_GATE_ACTION);
+  reload_flag(false);
+  for (int i = 0; i < 35; ++i) vis_draw(now += 16, note_drawn);
+  tfp_arm_drive_grip_take(&grip);
+  CHECK(grip.gate == TFP_ARM_GATE_RIG_ON && grip.state == TFP_ARM_GRIP_HELD && drawn_m < 1e-3f);
+}
 static void test_visible_hand_alone(void) {
   float ahead[3];
   forward_of_socket(.12f, -.04f, ahead); /* the standard vertical grip: 0.12 m forward and down from the gun's own node */
@@ -4716,6 +4762,7 @@ int main(int argc, char **argv) {
   test_game_ik_follow();
   test_game_ik_foregrip_direct();
   test_game_ik_foregrip_choice();
+  test_animated_foregrip_uses_native_hand();
   test_visible_hand_alone();
   test_visible_hand_probe();
   test_gun_kept_together();

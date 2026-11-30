@@ -298,6 +298,8 @@ enum {
   TFP_ARM_GATE_FAR,         /* not held: beyond the take radius (once held, the leave radius) */
   TFP_ARM_GATE_FAST,        /* let go this frame: moved fast against the gun (a reload's pull, a melee) */
   TFP_ARM_GATE_ACTION,      /* not held: the game's action (its reload flag, or the drive's hold through a throw or stratagem) */
+  TFP_ARM_GATE_RIG_ON,      /* held: the unmodified first-person hand is by the fitted grip or own IK target */
+  TFP_ARM_GATE_RIG_AWAY,    /* not held: the unmodified first-person hand is away from both */
   TFP_ARM_GATES
 };
 /* One of the gun's units as the grip search saw it (round 36). */

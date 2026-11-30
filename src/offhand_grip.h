@@ -81,6 +81,7 @@ typedef struct TfpOffhand {
   double body[3][3][3];   /* the drive's local rotations last frame */
   bool pinned;            /* set by the caller each frame: the body's own hand is on the target (the game pins it there);
                            * once held, the drawn hand's distance from the target is then not asked (round 36b) */
+  bool track_target;      /* follow a confirmed first-person grip directly once the hand is fully planted */
   bool pose_pole;         /* set by the caller each frame (round 70): the elbow bends to the side the given pose has it on (the
                            * game's own elbow, for the reach with Animated arms off), not to the fixed pole */
   bool has_anchor;        /* set by the caller each frame (round 70): the arm hangs from `anchor` (node 7's frame), not from the
@@ -389,16 +390,26 @@ static inline TfpOffhandResult tfp_offhand_step(TfpOffhand *s, TfpGraftMatrix *u
   s->has_body = true, out.body_degrees = (float)(body * 180 / TFP_OG_PI);
   unsigned reason = TFP_OG_EASING;
   bool usable = target != NULL;
+  const bool track = wanted && s->track_target && s->pinned && s->reaching && s->eased >= 1 && limit > 0;
   TfpOgFrame T = {0};
   if (usable) {
     T = tfp_og_frame(target);
     double ts[3], th[3];
     tfp_og_sub(T.p, S0, ts), tfp_og_sub(T.p, H, th);
-    out.reach_share = (float)(tfp_og_len(ts) / (a + b));
+    const double length = a + b, reach = (s->reaching ? TFP_OG_REACH_KEEP : TFP_OG_REACH) * length;
+    double span = tfp_og_len(ts);
+    /* During a turn the camera and weapon can move apart. Move the planted shoulder just far enough to keep the
+     * solve in range, with a bounded allowance beyond the ordinary shoulder motion. Bone lengths stay the same. */
+    if (track && s->has_anchor && span > reach && span - reach <= TFP_OG_SHOULDER * length) {
+      for (unsigned i = 0; i < 3; ++i) S0[i] += ts[i] * (1 - reach / span);
+      span = reach;
+    }
+    out.reach_share = (float)(span / length);
     if (!(s->reaching && s->pinned) && tfp_og_len(th) > (s->reaching ? TFP_OG_SHIFT_KEEP_M : TFP_OG_SHIFT_M)) usable = false, reason = TFP_OG_TOO_FAR;
-    else if (tfp_og_len(ts) > (s->reaching ? TFP_OG_REACH_KEEP : TFP_OG_REACH) * (a + b)) usable = false, reason = TFP_OG_OUT_OF_REACH;
+    else if (span > reach) usable = false, reason = TFP_OG_OUT_OF_REACH;
   } else if (wanted) reason = TFP_OG_NO_TARGET;
   const bool going = wanted && usable;
+  const bool follow = track && going;
   if (usable) tfp_og_full(s, L, S0, S, E, a, b, &T, TFP_OG_TWIST_DPS * seconds * (TFP_OG_PI / 180));
   /* the full reach as corrections of the drive's rotations; how far the furthest joint is from the drive's */
   double full_c[3][3][3], most_c = 0;
@@ -445,7 +456,7 @@ static inline TfpOffhandResult tfp_offhand_step(TfpOffhand *s, TfpGraftMatrix *u
       if (s->active) memcpy(from, s->o[j], sizeof from);
       else memcpy(from, L[j].r, sizeof from);
       tfp_og_rmul(want[j], L[j].r, to);
-      const double moved = tfp_og_towards(from, to, limit, next[j], &held);
+      const double moved = tfp_og_towards(from, to, follow ? TFP_OG_PI : limit, next[j], &held);
       if (held) tfp_og_rmul_t(next[j], L[j].r, s->c[j]), cut = true;
       else memcpy(s->c[j], want[j], sizeof want[j]);
       if (moved > most) most = moved;
@@ -456,11 +467,12 @@ static inline TfpOffhandResult tfp_offhand_step(TfpOffhand *s, TfpGraftMatrix *u
     double d[3];
     tfp_og_sub(want_shift, s->shift, d);
     const double gap = tfp_og_len(d), may = TFP_OG_SHOULDER_MPS * seconds;
-    if (gap > may) {
+    if (!follow && gap > may) {
       for (unsigned i = 0; i < 3; ++i) s->shift[i] += d[i] * (may / gap);
       cut = true;
     } else memcpy(s->shift, want_shift, sizeof want_shift);
   }
+  if (follow) out.limit_degrees = 180;
   if (s->shift[0] != 0 || s->shift[1] != 0 || s->shift[2] != 0) any = true;
   out.step_degrees = (float)(most * 180 / TFP_OG_PI), out.weight = (float)w, out.cut = cut;
   s->active = any;

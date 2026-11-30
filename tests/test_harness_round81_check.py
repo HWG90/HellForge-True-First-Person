@@ -11,16 +11,17 @@ SRC = Path(__file__).resolve().parents[1] / "src"
 class Wiring(unittest.TestCase):
     def test_tick_follows_animated_arms(self):
         view = (SRC / "mod_view.c").read_text()
-        block = view[view.index("if (!arm_points) { /* round 70: the option is live"):]
+        tick = view[view.index("static void arms_tick(void) {"):]
+        block = tick[tick.index("if (!arm_points) {"):]
         block = block[:block.index("} else reach_now = visible_hand_on;")]
-        self.assertIn("tfp_write_point_want(animated, arms_draw, visible_hand_on, false)", block)
+        self.assertIn("tfp_write_point_want_animated(animated, arms_draw, visible_hand_on, false, prepare_animated)", block)
         self.assertIn("tfp_write_point_sync(", block)
         self.assertIn("tfp_render_slot_sync(want.slots, want.skin)", block)
         self.assertIn("tfp_write_point_live(", block)
         self.assertIn("tfp_render_slot_set_skin_early(early_lever >= 0 ? early_lever == 1 : live.early)", block)
         self.assertIn("tfp_arm_drive_set_reach_quiet(quiet_lever >= 0 ? quiet_lever == 1 : live.early)", block)
         self.assertIn("tfp_arm_drive_set_visible_hand(reach_now)", view)
-        # no meshes for the hook without the early refill: it only forwards with Animated arms on
+        # The startup path supplies meshes when the selected mode enables the early refill.
         self.assertIn("skin_default && tfp_render_slot_skin_hooked() ? tfp_arm_drive_skin_worlds(worlds, 8) : 0", view)
 
     def test_detour_times_every_call(self):

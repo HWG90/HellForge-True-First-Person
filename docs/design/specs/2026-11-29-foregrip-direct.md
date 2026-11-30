@@ -1401,3 +1401,46 @@ each session after a steady minute of the active window; the user's TFP files pu
   (`reach_try.txt skin=on`) in the same place 10 / 45, every one of them the game's sleeve when looked at
   (`s1-Lref-sheet.png`, `s1-strafe-sheet.png`, `s1-still-sheet.png`). A reload let go (the magazine change) and took the
   grip again (`s1-reload-sheet.png`).
+
+## Round 85 shows Animated arms before render preparation (2026-11-30)
+
+With Animated arms on, the body’s arm pose is copied before render preparation. The same skin refill that holds the
+foregrip in round 81 supplies the copied pose to the renderer. Each arm hangs from a shoulder in the camera’s frame.
+The weapon socket keeps the game’s pose, and the copy is aligned to that socket before the shoulder solve. Animated
+arms off still uses the round 81 foregrip reach. `animated_prepare_off.txt` beside the DLL selects the previous write
+point for Animated arms on.
+
+Claude’s loaded capture tests used a Liberator with a vertical grip. With the early refill enabled, none of 200 captures
+at 90° FOV or 150 captures at 120° showed the game’s pose. With that refill disabled, 26 of 100 and 12 of 50 captures
+showed the game’s pose, respectively (`~/.cache/tfp-r85/s2-class.txt` and `s3-class.txt`). These captures predate the
+view guard.
+
+During the first default-build test, the copied left forearm crossed the centre of the screen when the diver braced
+against a crate (`s4-wall.png`). The guard now starts blending each copied arm toward its game pose when the copied
+hand rises to 28° below the centre line. The target is fully blended at 18° below centre, with up to 150 ms to fade
+between the two poses. The guard first ran in `c0440f1`, in the 90° session interrupted by Claude’s usage limit. That run captured a walk
+against a wall with the weapon and sleeve below the centre of the screen (`s5-def-walk-0.png`).
+
+### Turning and strafing with a fitted foregrip
+
+The 120° retest of `c0440f1` reproduced the user’s detachment report. During a strafe the glove reached 0.746 m from
+the grip while the gun and its attachments stayed aligned. The gate released when the third-person arm swung away or
+too fast. The original first-person hand stayed about 0.14 m from the fitted grip throughout the same strafe.
+
+When the animated copy keeps the game’s weapon socket, the fitted-grip gate now uses the unmodified first-person
+hand and the same distance check as the reach used with Animated arms off. A reload or held action takes precedence.
+The hand releases when it moves away from both the fitted grip and the gun’s own IK target, including unflagged
+actions. The native check applies only when the same fitted grip is verified on the current gun. The body-hand gate
+still handles weapons without a verified fitted grip and the alternate path that writes the copied socket.
+
+The BR-14 replay kept the gate latched through turns and strafes. Sharp turns still separated the hand from the grip
+by as much as 0.159 m because the shoulder could fall outside the normal reach and the solver limited the hand’s
+motion per frame. Once the hand has settled on a verified grip, it now follows the grip’s position and rotation every
+frame. The shoulder can move a bounded extra distance toward the grip to keep the solve in range without changing
+bone lengths. Taking and releasing the grip still ease through the existing blend.
+
+The final 120° Bodycam replay used the player’s BR-14 Adjudicator with its fitted grip. The log recorded 961 of 961
+held frames across the turn, strafe and walk test window, with 0.000 m maximum glove separation at log precision and
+zero releases. The test included sharp yaw reversals and pitch changes. Afterward the reload released the hand and
+the grip was retaken, including through shoulder aim. The test session exited cleanly and its temporary settings were
+restored byte for byte. Logs and captures are in `~/.cache/tfp-r85/codex-takeover.95tA63/`.

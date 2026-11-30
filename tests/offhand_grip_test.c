@@ -83,6 +83,39 @@ static TfpOffhandResult run(TfpOffhand *s, Arm *out, const TfpGraftMatrix *targe
   return r;
 }
 
+static void test_planted_hand_follows_turn(void) {
+  const double rotation[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
+  const double length = UPPER + LOWER;
+  TfpOffhand s;
+  tfp_offhand_reset(&s);
+  s.track_target = s.pinned = s.has_anchor = true;
+  memcpy(s.anchor, SHOULDER, sizeof s.anchor);
+  double p[3];
+  around(.45, .15, 0, p);
+  TfpGraftMatrix target = target_at(p, rotation);
+  Arm arm;
+  CHECK(run(&s, &arm, &target, true, 1 / 60.0, 1).reason == TFP_OG_EASING);
+  CHECK(run(&s, &arm, &target, true, 1 / 60.0, 60).reason == TFP_OG_HELD);
+
+  around(length * 1.29, -.8, .18, p);
+  target = target_at(p, rotation);
+  TfpOffhandResult planted = run(&s, &arm, &target, true, 1 / 60.0, 1);
+  World pose = world(&arm);
+  CHECK(planted.reason == TFP_OG_HELD && !planted.cut && gap(pose.h.p, p) < 3e-5);
+  CHECK(fabs(gap(pose.f.p, pose.u.p) - UPPER) < 3e-5 && fabs(gap(pose.h.p, pose.f.p) - LOWER) < 3e-5);
+
+  const TfpOffhandResult release = run(&s, &arm, NULL, false, 1 / 60.0, 1);
+  CHECK(release.weight > 0 && release.weight < 1 && release.limit_degrees < 30);
+  CHECK(run(&s, &arm, NULL, false, 1 / 60.0, 60).reason == TFP_OG_IDLE);
+
+  around(.45, .15, 0, p);
+  target = target_at(p, rotation);
+  CHECK(run(&s, &arm, &target, true, 1 / 60.0, 60).reason == TFP_OG_HELD);
+  around(length * 1.5, .15, 0, p);
+  target = target_at(p, rotation);
+  CHECK(run(&s, &arm, &target, true, 1 / 60.0, 1).reason == TFP_OG_OUT_OF_REACH);
+}
+
 /* Targets in reach: the hand ends exactly on them, turned as they are; shoulder and bone lengths stay. */
 static void test_reach(void) {
   const Arm base = model();
@@ -1205,6 +1238,7 @@ int main(void) {
   test_logged_reach_edge();
   test_logged_ease();
   test_held_body_moves();
+  test_planted_hand_follows_turn();
   test_shoulder_speed();
   test_reach();
   test_stretch();

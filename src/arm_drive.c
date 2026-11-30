@@ -1214,6 +1214,10 @@ static double grip_clock(uintptr_t rig, bool alone) {
   d.grip.at = d.now, d.reach_alone = alone;
   return seconds;
 }
+static bool native_hand_with_gun(void) {
+  return d.vis.entry_m <= TFP_ARM_VIS_LET_GO_M || d.vis.entry_own_m <= TFP_ARM_VIS_LET_GO_M;
+}
+
 /* Which grip node the hand is to hold, and where it is as the drive draws the gun: TFP_ARM_GRIP_HELD with *out, the node
  * in the frame of the rig's presentation root (node 7) under the socket local this frame writes; else why not.
  * Two nodes are told apart (round 36). The gate: the node the body's left hand is on, which says the game pins the hand
@@ -1233,8 +1237,12 @@ static uint32_t grip_target(const Units *u, const TfpGraftMatrix *body, const Tf
   mounted_elsewhere(u, &tree);
   seen->tree_units = tree.count;
   const float *hand = body[d.map.body[TFP_OG_HAND]].values + 12;
-  int best = -1, kept = -1;
+  int best = -1, kept = -1, fitted = -1;
   float best_m = FLT_MAX, kept_m = FLT_MAX;
+  /* With the game's socket retained, use the unmodified first-person hand to tell whether it left a fitted grip.
+   * The third-person hand can swing away during a turn or strafe even while the game keeps its first-person hand on the gun. */
+  const bool native_gate = d.anim.has_left && d.anim.socket_game && d.vis.on && d.vis.gun == u->weapon &&
+                           (isfinite(d.vis.entry_m) || isfinite(d.vis.entry_own_m));
   struct { unsigned unit; uint32_t node; float at[3], y[3]; } seen_nodes[TREE_UNITS * GRIP_PER_UNIT];
   unsigned count = 0;
   TfpGraftMatrix ref_w = {.values = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}}; /* the first grip node found: the frame the gate tracks the body's hand in */
@@ -1257,6 +1265,8 @@ static uint32_t grip_target(const Units *u, const TfpGraftMatrix *body, const Tf
       seen_nodes[count].unit = i, seen_nodes[count].node = g->node[k];
       memcpy(seen_nodes[count].at, w.values + 12, sizeof seen_nodes[count].at), memcpy(seen_nodes[count].y, w.values + 4, sizeof seen_nodes[count].y);
       if (!count) ref_w = w, ref_object = tree.units[i].object;
+      if (i && native_gate && tree.units[i].object == d.vis.grip && tree.units[i].ref == d.vis.grip_ref && g->node[k] == d.vis.grip_node)
+        fitted = (int)count;
       float m = grip_gap(w.values + 12, hand);
       const bool in_use = d.grip.latched && tree.units[i].object == d.grip.object && tree.units[i].ref == d.grip.ref && g->node[k] == d.grip.node;
       if (in_use && d.grip.has_last) m = fminf(m, grip_gap(d.grip.last, hand));
@@ -1284,6 +1294,10 @@ static uint32_t grip_target(const Units *u, const TfpGraftMatrix *body, const Tf
   bool hold = false;
   uint32_t gate;
   if (d.grip.action) gate = TFP_ARM_GATE_ACTION;
+  else if (fitted >= 0) {
+    hold = native_hand_with_gun();
+    gate = hold ? TFP_ARM_GATE_RIG_ON : TFP_ARM_GATE_RIG_AWAY;
+  }
   else if (was_held && on_node) hold = true, gate = TFP_ARM_GATE_ON_NODE; /* the game pins it: kept however it moves */
   else if (was_held && near_m > GRIP_LEAVE_M) gate = TFP_ARM_GATE_FAR;
   else if (was_held && fast) gate = TFP_ARM_GATE_FAST;
@@ -1296,11 +1310,13 @@ static uint32_t grip_target(const Units *u, const TfpGraftMatrix *body, const Tf
   else hold = true, gate = TFP_ARM_GATE_WITH_GUN;
   seen->gate = gate, seen->gun_mps = mps;
   if (hold && !was_held) seen->taken++;
-  if (!hold && was_held) seen->let_far += gate == TFP_ARM_GATE_FAR, seen->let_fast += gate == TFP_ARM_GATE_FAST, seen->let_action += gate == TFP_ARM_GATE_ACTION;
+  if (!hold && was_held)
+    seen->let_far += gate == TFP_ARM_GATE_FAR || gate == TFP_ARM_GATE_RIG_AWAY, seen->let_fast += gate == TFP_ARM_GATE_FAST,
+    seen->let_action += gate == TFP_ARM_GATE_ACTION;
   if (!hold) { grip_unlatch(); seen->body_m = near_m; return TFP_ARM_GRIP_FREE; }
   if (mps > seen->most_held_mps) seen->most_held_mps = mps;
   /* where the hand rests on this gun: followed while held and steady */
-  if (steady) {
+  if (steady && fitted < 0) {
     if (!d.grip.has_rest) memcpy(d.grip.rest, local, sizeof local), d.grip.has_rest = true;
     else if (previous_at && d.now > previous_at) {
       const float a = (float)(1 - exp(-(double)(d.now - previous_at) / 1000 / GRIP_REST_S));
@@ -1311,7 +1327,8 @@ static uint32_t grip_target(const Units *u, const TfpGraftMatrix *body, const Tf
    * (retail grip_hand.lua: a foregrip's node 0.0 mm from the hand, the gun's own 17 cm from it) */
   int use = kept;
   float use_m = kept_m;
-  if (use < 0 || (best_m <= GRIP_PIN_M && kept_m > GRIP_PIN_M) || kept_m > GRIP_LEAVE_M) use = best, use_m = best_m;
+  if (fitted >= 0) use = fitted, use_m = grip_gap(seen_nodes[fitted].at, hand);
+  else if (use < 0 || (best_m <= GRIP_PIN_M && kept_m > GRIP_PIN_M) || kept_m > GRIP_LEAVE_M) use = best, use_m = best_m;
   const Part *part = &tree.units[seen_nodes[use].unit];
   if (use != kept) {
     grip_unlatch();
@@ -1407,6 +1424,7 @@ static void grip_frame(const Units *u, const TfpGraftMatrix *body, TfpGraftLocal
   d.grip.measure = false;
   if (wanted || d.grip.ik.active || d.grip.ik.weight > 0) {
     d.grip.ik.pinned = wanted && d.grip.pinned; /* walking: the drawn hand swings off a grip the body's hand stays on (round 36b) */
+    d.grip.ik.track_target = seen->gate == TFP_ARM_GATE_RIG_ON;
     r = tfp_offhand_step(&d.grip.ik, &arm[0], &arm[1], &arm[2], wanted ? &target : NULL, wanted, seconds);
     /* the three locals as the reach left them (untouched ones come back bit for bit) */
     tfp_graft_set_local(&mixed[TFP_OG_UPPER], &arm[0]), tfp_graft_set_local(&mixed[TFP_OG_FORE], &arm[1]), tfp_graft_set_local(&mixed[TFP_OG_HAND], &arm[2]);
@@ -1936,7 +1954,7 @@ static void reach_alone(const Units *u, const Api *a) {
   /* round 67b: the game has the hand elsewhere (an action it does not flag: an ammo check, a melee, a throw or stim with
    * put-away off, a climb, an emote): its own pose at the hook's entry is far from the grip and from the gun's own IK_left
    * (not measured: far). Eased out like any other let-go; taken again once the game brings the hand back. */
-  if (wanted && !(d.vis.entry_m <= TFP_ARM_VIS_LET_GO_M) && !(d.vis.entry_own_m <= TFP_ARM_VIS_LET_GO_M)) wanted = false, v->let_go++;
+  if (wanted && !native_hand_with_gun()) wanted = false, v->let_go++;
   if (!wanted && !d.grip.ik.active && !(d.grip.ik.weight > 0) && !(d.grip.finger_weight > 0)) return;
   /* round 73: the gun's units where the rig now puts them before the grip is read: the game's own evaluation of them can be from
    * before the rig last moved, and the reach's update of the rig brings the gun along but not its attachments (the float) */
@@ -2662,6 +2680,8 @@ static void gate_part(char *out, size_t size, const TfpArmDriveGrip *g) {
   case TFP_ARM_GATE_FAR: at = snprintf(out, size, "not held, the body's hand %.3f m from the nearest grip node (%s)", m, mps); break;
   case TFP_ARM_GATE_FAST: at = snprintf(out, size, "let go, the body's hand moving fast against the gun (%.3f m, %s)", m, mps); break;
   case TFP_ARM_GATE_ACTION: at = snprintf(out, size, "not held, the game's action (a reload it flags, or a hold)"); break;
+  case TFP_ARM_GATE_RIG_ON: at = snprintf(out, size, "held, the first-person hand is with the gun (body hand %.3f m from the fitted grip)", m); break;
+  case TFP_ARM_GATE_RIG_AWAY: at = snprintf(out, size, "not held, the first-person hand moved away from the grip and IK target"); break;
   default: at = snprintf(out, size, "not asked"); break;
   }
   if (at > 0 && (size_t)at < size)
