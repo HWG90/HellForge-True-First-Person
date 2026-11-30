@@ -2300,3 +2300,27 @@ trial. The experiment stays opt-in.
 
 [Projection results](/home/goose/.cache/tfp-prone-clear.GgolrJJv/projection-results.json) ·
 [Open-ground game frames](/home/goose/.cache/tfp-prone-clear.GgolrJJv/open-liberator-level-contact.png)
+
+#### 120° prone draw with planted arms
+
+Mission 28 reproduced the long camera move at a measured 120° hip
+FOV and about 7° of downward pitch with the planted carry test
+active. The native lead and projected clearance were off. The
+same alternating AR-23 Liberator and MG-43 swaps reached their
+expected weapons in Stable and Bodycam. The table shows the
+first head-camera eye step after each native holster.
+
+| Direction | Stable | Bodycam |
+| --- | ---: | ---: |
+| Liberator to MG-43 | 121, 118 mm | 115, 116 mm |
+| MG-43 to Liberator | 403, 402 mm | 389, 394 mm |
+
+The four longer handoffs began 367–368 ms after the controller
+logged the native hold. The camera trace attributes the step to
+the clearance at the native-to-head edge. The frame samples show
+the outgoing MG-43, then the terrain and foliage shift as the
+head-camera frame begins. This is a remaining camera discontinuity
+even with the arm pose held steady during normal movement.
+
+[120° handoff measurements](/home/goose/.cache/tfp-planted-wide.ZvefVHHf/wide-handoffs.json) ·
+[Frames around the longest handoffs](/home/goose/.cache/tfp-planted-wide.ZvefVHHf/wide-prone-return-frames.jpg)

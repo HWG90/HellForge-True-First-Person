@@ -1546,3 +1546,31 @@ additional weapons and action sequences are checked.
 [Fitted Liberator comparison](/home/goose/.cache/tfp-planted-grip.DWgVCHgb/fitted-liberator-carry-comparison.mp4) ·
 [Receiver-relative trace](/home/goose/.cache/tfp-planted-grip.DWgVCHgb/comparison-summary.json) ·
 [Grip-target trace](/home/goose/.cache/tfp-planted-grip.DWgVCHgb/fitted-grip-summary.json)
+
+#### 120° stance and movement replay
+
+Mission 28 ran with the same fitted-reach candidate, a measured 120°
+hip FOV, and a real Vertical Grip on the Liberator. One sequence
+covered standing strafes and turns, crouch strafes and turns, going
+prone, a prone turn, and rising. The game reported each intended
+stance in all three Liberator passes. A fourth pass drew the
+Senator on the first-person rig and used the same Bodycam sequence.
+
+| Pass | Peak elbow step relative to the weapon, stance sequence | Peak wrist step |
+| --- | ---: | ---: |
+| Fitted Liberator, Stable, copied arms | 28.53 mm | 6.57 mm |
+| Fitted Liberator, Stable, planted | 1.99 mm | 0.41 mm |
+| Fitted Liberator, Bodycam, planted | 5.19 mm | 2.04 mm |
+| Senator, Bodycam, planted | 0.10 mm | 0.00 mm |
+
+Both arms held full weight in all sampled settled-stance windows
+of the planted passes. The fitted left hand stayed within 5 mm
+of the posed grip target in Stable and within 6 mm in Bodycam
+in the complete one-second grip samples. The native reload, aim,
+and sprint paths each resumed the hold afterward. The frame
+samples kept the weapon and visible sleeves in view during the
+stance checks. This pass used the harness's current armour.
+
+[120° Liberator comparison](/home/goose/.cache/tfp-planted-wide.ZvefVHHf/wide-liberator-comparison.mp4) ·
+[Stance and motion logs](/home/goose/.cache/tfp-planted-wide.ZvefVHHf/wide-summary.json) ·
+[120° Bodycam Senator frames](/home/goose/.cache/tfp-planted-wide.ZvefVHHf/wide-bodycam-senator-frames.jpg)
