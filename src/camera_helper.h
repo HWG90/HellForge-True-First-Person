@@ -156,6 +156,8 @@ typedef struct TfpCameraLockStats { uint64_t frames, foreign_frames, missed; uin
   uint32_t missed_why, off_foot, ragdoll; float head_distance, missed_apart; } TfpCameraLockStats;
 /* Counts since the start; the peak is the largest kick since the last call. */
 void tfp_camera_lock_stats(TfpCameraLockStats *out);
+/* Round 78 (the shake trace): the kick applied to the last frame's view, as a rotation vector in the view's frame, degrees. */
+void tfp_camera_last_kick(float out[3]);
 /* Which proof of the head camera refused a frame (beside the error number, which retail shares between several). */
 enum {
   TFP_CAMERA_WHY_NONE = 0,

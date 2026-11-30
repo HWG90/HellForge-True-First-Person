@@ -527,6 +527,25 @@ void tfp_arm_drive_after_draw(void);
  * turns it on only when visible_hand_on.txt is beside the DLL. Off, nothing of it runs (round 63's Animated arms off). */
 void tfp_arm_drive_set_visible_hand(bool on);
 
+/* Round 78: a trace of the drawn weapon, one sample per driven frame, for the shake under sustained fire (the feel build's
+ * shake_trace.txt; docs/design/specs/2026-11-29-mg-shake.md). Reads only what the drive already read. In the rig's eye's
+ * frame (node 50, the game's camera): drawn: the socket (node 8) as this mod writes it, own: the game's own socket,
+ * position (m) then rotation vector (degrees); root: the rig's root (node 7) position; body: the body's socket in the
+ * drive's anchor frame (its own movement); eye_turn: the eye's turn in the world since the last sample (degrees). */
+typedef struct TfpArmShake {
+  uint64_t now;
+  uint32_t frame;
+  float weight;
+  bool fire;
+  float drawn[6], own[6], root[3], body[6], eye_turn, kick[3]; /* kick: the camera's, through the trace's callback */
+} TfpArmShake;
+/* Round 78b: the third-person body's weapon socket (node 8's body counterpart) in the drive's anchor frame, metres, as the
+ * last driven frame read it, with that frame's clock (the tick's, ms) and a count of driven frames that took one; false
+ * before the first. For the kicks of the body's recoil that tell automatic fire (src/arm_weight.h tfp_arm_kick_step). */
+bool tfp_arm_drive_body_socket(float out[3], uint64_t *now, uint32_t *frame);
+void tfp_arm_drive_set_fire(bool down);
+void tfp_arm_drive_set_shake_trace(bool on, void (*kick)(float out[3]));
+unsigned tfp_arm_drive_shake_take(TfpArmShake *out, unsigned max);
 void tfp_arm_drive_stats(TfpArmDriveStats *out);
 /* The log's words for an alignment taken or replaced: "aligned (weapon 472, at rest for 363 ms, layers 75:68:36,
  * confirmed, moved 0.213 m / 12.4 degrees from the one in use, eased); standing". A static buffer: game thread only. */

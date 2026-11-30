@@ -78,8 +78,10 @@ capture (`sheet-mv1-hand.png`); the gun is still drawn from the game's rig's mes
 
 At the hip, standing still, the grey armour surface at the right edge of the view (x 1220-1355, y 170-420 of the capture) is
 the same with the private arms on and off (`img/round82-private-arms-onoff.jpg`: left off, right on; the game's rig and its four
-arm units hidden in the right one). So the piece in view is not the first-person rig's undergarment or sleeves: it is drawn by
-the body (round 80's cape slot, `shock_trooper_cape`, is the candidate), which a private rig does nothing about.
+arm units hidden in the right one). So the piece in view is not the first-person rig's undergarment or sleeves, nor the four
+arm units bound to it. Round 80 (merged) found it is not the cape slot either: the game hides the cape itself in its first-person
+view. What draws it is still open (another body piece, or an arm piece this test did not hide); a private rig alone does nothing
+about it.
 
 ### (b) Helmet and shoulders at swaps: not seen; the prototype's own gap
 
