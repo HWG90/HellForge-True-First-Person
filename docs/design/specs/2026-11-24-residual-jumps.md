@@ -2081,3 +2081,45 @@ recorded controller mask and pose to qualify each crossing.
 [Live trace](/home/goose/.cache/tfp-vault-full.QYPjE80k/full-vault-trace.log) ·
 [Traversal releases](/home/goose/.cache/tfp-vault-full.QYPjE80k/vaults.json) ·
 [Offline comparison](/home/goose/.cache/tfp-vault-full.QYPjE80k/recovery-comparison.json)
+
+### Stable uphill recovery in the live controller
+
+The trial uses `vault_uphill_on.txt` with Stable and camera continuity
+enabled. It qualifies a sustained low vault from the action mask and
+requires upward root motion and a predominantly vertical eye catch-up
+after release. It applies a world-Z offset after the continuity filter.
+The filter's baseline history sees no additive offset. An interrupted
+recovery targets zero while retaining its offset and velocity. Setter
+calls within 4 ms reuse the prior offset. The test switch defaults off.
+The compiled replay matches the two offline comparisons above within
+0.2 mm and rejects the separate drop-and-rebound case.
+
+A new instance of mission 185 placed the railing elsewhere. The crossing
+that qualified ran from approximately `(-3.574, -15.204, 0.10)` at 39°
+with the stock AR-23 Liberator at 90°. The input held forward, waited
+0.65 s, then held climb three times for 0.25 s with 0.23 s gaps. Forward
+stayed down for 0.69 s after the final climb press ended.
+
+| Live crossing | Peak vertical lag, baseline → trial | Peak change of eye step, baseline → trial |
+| --- | ---: | ---: |
+| Uninterrupted | 197.2 → 104.9 mm | 168.9 → 169.6 mm |
+| Early draw into the P-4 Senator | 172.6 → 116.1 mm | 149.1 → 149.1 mm |
+| Early raise into Liberator full aim | 167.5 → 115.6 mm | 116.9 → 117.7 mm |
+
+The live baseline in the table is the logged presented eye with the
+additive offset removed. The early draw stopped pursuit 134 ms after
+qualification with 81 mm still carried. The offset fell below 1 mm at
+367 ms. The first head-camera frame carried 0.01 mm at 469 ms, and the
+Senator then appeared in hand. The aim raise stopped pursuit at 166 ms
+with 93 mm carried. The offset fell below 1 mm at 367 ms and was zero
+at the first traced full-aim frame at 600 ms.
+
+The largest remaining change in the uninterrupted crossing was an
+upward 169 mm timing-adjusted change one frame after qualification. At
+that frame the native wanted eye accelerated upward while the root was
+decelerating. This trial reduced lag through follow-through. The
+catch-up frame still needs a smoother trajectory.
+
+[Compiled replay](/home/goose/.cache/tfp-uphill-live.oOhTrexO/compiled-replay.log) ·
+[Live comparison](/home/goose/.cache/tfp-uphill-live.oOhTrexO/ads-early-events.jsonl) ·
+[Live trace](/home/goose/.cache/tfp-uphill-live.oOhTrexO/candidate-live.log)
