@@ -2,8 +2,102 @@
 #include "arm_weight.h"
 #include "arm_fire_fixture.h"
 #include <stdio.h>
+#include <string.h>
 static int checks, failed;
 #define CHECK(c) do { ++checks; if (!(c)) { ++failed; printf("FAILED line %d: %s\n", __LINE__, #c); } } while (0)
+/* Round 78c: the rule must not depend on the frame rate. Round 78b's (a kick = the socket at 0.6 m/s after under 0.3) was
+ * fitted at 30 and 60 frames a second and failed below about 55: a coarse frame holds the recoil's kick and part of its
+ * return, and its mean speed falls under the threshold. The replay: each recorded hold resampled at 20 to 144 frames a
+ * second, the socket interpolated between the recorded frames, the frame times varying as the recorded ones do (the
+ * Stalwart trace's 11 to 22 ms at 60 fps, scaled: real frames are not evenly spaced, and evenly spaced ones lock onto a
+ * gun's cadence, e.g. the MG-206's 100 ms at exactly 20 fps), from four starting phases of the first frame. */
+static const float replay_jitter[] = {16,17,17,16,17,18,16,16,17,16,17,18,16,17,17,16,15,17,17,18,17,16,17,17,16,17,16,18,16,17,18,16,17,16,
+                                      16,16,18,16,18,16,17,17,16,17,18,15,17,17,17,16,18,16,17,17,17,17,17,17,15,16,21,17,19,17,11,22,14,16,
+                                      18,18,16,19,17};
+#define REPLAY_JITTER_N (int)(sizeof replay_jitter / sizeof replay_jitter[0])
+static const int replay_fps[] = {20, 30, 45, 60, 90, 144};
+#define REPLAY_FPS_N (int)(sizeof replay_fps / sizeof replay_fps[0])
+/* The latest an automatic hold may be told, per rate: 700 ms from 45 fps up. Below that the frames cannot always show it
+ * sooner. At 20 fps a frame (50 ms) is about the Stalwart's shot interval (60 to 80 ms): the frames alias its recoil into a
+ * slower swing of 10 to 13 mm, as large as the Scythe beam's sway, for up to a second in some phases (the turns of the
+ * Stalwart, MG-206 and Liberator then come later: up to 1.3 s). At 30 fps only the Stalwart under load (a 47 fps trace,
+ * so twice sampled) is later than 700 ms: 730. */
+static const double replay_limit_ms[] = {1300, 750, 700, 700, 700, 700};
+/* One replay: the held ms at the first sustained frame, or -1. */
+static double replay_hold(const TfpFireHold *h, int fps, int phase_quarter) {
+  double times[2048];
+  if (h->count > 2048 || h->count < 2) return -2;
+  double mean = 0;
+  for (int j = 0; j < REPLAY_JITTER_N; ++j) mean += replay_jitter[j];
+  mean /= REPLAY_JITTER_N;
+  times[0] = 0;
+  for (unsigned k = 1; k < h->count; ++k) times[k] = times[k - 1] + h->frames[k].dt_ms;
+  const double dt = 1000.0 / fps, phase = phase_quarter / 4.0, down_at = times[1], end = times[h->count - 1];
+  TfpArmKick kick = {0};
+  TfpArmFire fire = {0};
+  { const float at[3] = {h->frames[0].x / 1000, h->frames[0].y / 1000, h->frames[0].z / 1000};
+    tfp_arm_kick_step(&kick, at, 0); tfp_arm_fire_step(&fire, false, false, 0); }
+  double t = down_at - dt * (1 - phase), last = 0, held = -1;
+  if (t <= 0) t += dt;
+  unsigned seg = 0;
+  for (int n = phase_quarter * 7; t <= end + 1e-6; ++n) {
+    while (seg + 2 < h->count && times[seg + 1] < t) ++seg;
+    const TfpFireFrame *a = &h->frames[seg], *b = &h->frames[seg + 1];
+    const double u = times[seg + 1] > times[seg] ? (t - times[seg]) / (times[seg + 1] - times[seg]) : 0;
+    const double uu = u < 0 ? 0 : u > 1 ? 1 : u;
+    const float at[3] = {(float)((a->x + (b->x - a->x) * uu) / 1000), (float)((a->y + (b->y - a->y) * uu) / 1000), (float)((a->z + (b->z - a->z) * uu) / 1000)};
+    const float step = (float)(t - last);
+    const bool down = t >= down_at - 1e-6, kicked = tfp_arm_kick_step(&kick, at, step);
+    if (down) held = held < 0 ? 0 : held + step;
+    if (tfp_arm_fire_step(&fire, down, kicked, step) && down) return held;
+    last = t;
+    t += dt * replay_jitter[n % REPLAY_JITTER_N] / mean;
+  }
+  return -1;
+}
+/* The replay over every hold, rate and phase; the table per weapon and rate (earliest to latest sustained, ms into the
+ * hold; "never"). Every automatic hold (Stalwart, MG-206, MG-43, Liberator) sustained from 250 ms to replay_limit_ms at
+ * every rate; no other hold (one shot held, a burst, a charge, the Quasar, a beam, the flamethrower, a throw, a last round)
+ * ever. */
+static void fire_replay(void) {
+  const char *weapons[] = {"stalwart", "hmg", "mg43", "liberator", "diligence", "penetrator", "railgun", "quasar", "scythe", "flamethrower", "stratagem", "lastround"};
+  static double at[sizeof fire_holds / sizeof fire_holds[0]][REPLAY_FPS_N][4];
+  for (unsigned i = 0; i < sizeof fire_holds / sizeof fire_holds[0]; ++i)
+    for (int r = 0; r < REPLAY_FPS_N; ++r)
+      for (int q = 0; q < 4; ++q) {
+        const TfpFireHold *h = &fire_holds[i];
+        const double t = at[i][r][q] = replay_hold(h, replay_fps[r], q);
+        const bool ok = h->automatic ? t >= TFP_ARM_FIRE_SETTLE_MS && t <= replay_limit_ms[r] : t < 0;
+        CHECK(ok);
+        if (!ok) printf("  replay: %s at %d fps, phase %d/4: sustained at %.0f ms\n", h->name, replay_fps[r], q, t);
+      }
+  printf("  replay, ms into the hold the fire is sustained (earliest-latest over the holds and phases; +Nx: N never):\n  %-13s", "");
+  for (int r = 0; r < REPLAY_FPS_N; ++r) printf(" %8d fps", replay_fps[r]);
+  printf("\n");
+  for (unsigned w = 0; w < sizeof weapons / sizeof weapons[0]; ++w) {
+    const size_t len = strlen(weapons[w]);
+    int holds = 0;
+    for (unsigned i = 0; i < sizeof fire_holds / sizeof fire_holds[0]; ++i) holds += !strncmp(fire_holds[i].name, weapons[w], len) && fire_holds[i].name[len] == '_';
+    printf("  %-13s", weapons[w]);
+    for (int r = 0; r < REPLAY_FPS_N; ++r) {
+      double lo = 1e9, hi = -1; int never = 0, runs = 0;
+      for (unsigned i = 0; i < sizeof fire_holds / sizeof fire_holds[0]; ++i) {
+        if (strncmp(fire_holds[i].name, weapons[w], len) || fire_holds[i].name[len] != '_') continue;
+        for (int q = 0; q < 4; ++q) {
+          const double t = at[i][r][q];
+          ++runs;
+          if (t < 0) ++never; else { if (t < lo) lo = t; if (t > hi) hi = t; }
+        }
+      }
+      char cell[40];
+      if (never == runs) snprintf(cell, sizeof cell, "never");
+      else if (never) snprintf(cell, sizeof cell, "%.0f-%.0f+%dx", lo, hi, never);
+      else snprintf(cell, sizeof cell, "%.0f-%.0f", lo, hi);
+      printf(" %12s", cell);
+    }
+    printf("   (%d holds)\n", holds);
+  }
+}
 int main(void) {
   float w = 1;
   /* Not aiming: stays 1. */
@@ -49,8 +143,8 @@ int main(void) {
      * third-person body's own recoil (tfp_arm_kick_step), not by how long the button is held. Round 78's rule (the button
      * held 150 ms) also hid the copy for one held shot of a semi-automatic, a burst, a charge, a beam and a throw: the gun
      * then glided from the copy's pose to the game's and back for nothing (round 78b session 1). */
-    /* The recorded holds (tests/arm_fire_fixture.h): every automatic one sustained within 650 ms of the button going down,
-     * none of the others ever. */
+    /* The recorded holds (tests/arm_fire_fixture.h) at the rate they were recorded, and replayed at other rates
+     * (fire_replay below): every automatic one sustained 250 to 700 ms into the hold, none of the others ever. */
     for (unsigned i = 0; i < sizeof fire_holds / sizeof fire_holds[0]; ++i) {
       const TfpFireHold *h = &fire_holds[i];
       TfpArmKick kick = {0};
@@ -63,14 +157,17 @@ int main(void) {
         if (k > 1) held += f->dt_ms;
         if (tfp_arm_fire_step(&fire, down, kicked, f->dt_ms) && sustained_at < 0) sustained_at = held;
       }
-      const bool ok = h->automatic ? sustained_at >= TFP_ARM_FIRE_SETTLE_MS && sustained_at <= 650 : sustained_at < 0;
+      const bool ok = h->automatic ? sustained_at >= TFP_ARM_FIRE_SETTLE_MS && sustained_at <= 700 : sustained_at < 0;
       CHECK(ok);
       if (!ok) printf("  %s (%s): sustained at %.0f ms\n", h->name, h->what, (double)sustained_at);
     }
-    for (int fps = 30; fps <= 144; fps += 114 - 30 + 30) { /* 30 and 144 frames a second: the same timings */
+    fire_replay();
+    static const int rates[] = {20, 30, 60, 144};
+    for (unsigned r = 0; r < sizeof rates / sizeof rates[0]; ++r) { /* 20 to 144 frames a second: the same timings */
+      const int fps = rates[r];
       const float dt = 1000.0f / (float)fps;
-      /* A recoil sampled at this rate: every 200 ms the socket kicks 50 mm back in 30 ms (1.7 m/s) and comes back in 170 ms
-       * (0.29 m/s), so that a kick split evenly over two frames of 33 ms still reads above TFP_ARM_KICK_SPEED. */
+      /* A recoil sampled at this rate: every 200 ms the socket kicks 50 mm back in 30 ms and comes back in 170 ms: two
+       * turns of its path a shot (tfp_arm_kick_step), whether a frame sees the kick's top or not. */
 #define RECOIL(t) (fmodf((t), 200.0f) < 30 ? fmodf((t), 200.0f) / 30 * 0.05f : 0.05f * (1 - (fmodf((t), 200.0f) - 30) / 170))
       TfpArmFire fire = {0};
       TfpArmKick kick = {0};
@@ -91,11 +188,13 @@ int main(void) {
       /* A burst (three kicks 100 ms apart from the button going down), then the button held: never sustained. */
       fire = (TfpArmFire){0};
       for (t = 0; t < 1000; t += dt) CHECK(!tfp_arm_fire_step(&fire, true, fmodf(t, 100) < dt && t < 300, dt));
-      /* Two late kicks farther apart than TFP_ARM_FIRE_KICK_GAP_MS: not automatic fire either. */
+      /* Two late kicks (one shot's kick and return), and a third farther than TFP_ARM_FIRE_KICK_GAP_MS after them: not
+       * automatic fire either. */
       fire = (TfpArmFire){0};
-      for (t = 0; t < 2000; t += dt) CHECK(!tfp_arm_fire_step(&fire, true, (t >= 400 && t < 400 + dt) || (t >= 900 && t < 900 + dt), dt));
+      for (t = 0; t < 2000; t += dt)
+        CHECK(!tfp_arm_fire_step(&fire, true, (t >= 400 && t < 400 + dt) || (t >= 700 && t < 700 + dt) || (t >= 1200 && t < 1200 + dt), dt));
       for (t = 0; t < 500; t += dt) tfp_arm_fire_step(&fire, false, false, dt);
-      /* Automatic fire (the recoil above through tfp_arm_kick_step): sustained at the second kick from TFP_ARM_FIRE_SETTLE_MS
+      /* Automatic fire (the recoil above through tfp_arm_kick_step): sustained at the third turn from TFP_ARM_FIRE_SETTLE_MS
        * on, the copy gone TFP_ARM_WEIGHT_MS after that. */
       fire = (TfpArmFire){0}, kick = (TfpArmKick){0}, weight = 1;
       float sustained_at = -1, hidden_at = -1;
@@ -111,9 +210,10 @@ int main(void) {
         if (weight == 0 && hidden_at < 0) hidden_at = t;
         if (hidden_at >= 0) CHECK(weight == 0 && s); /* steady for the rest of the burst */
       }
-      CHECK(kicks >= 15 && kicks <= 16); /* one kick per shot at both rates (the 16th at 3000 ms) */
-      if (kicks < 15 || kicks > 16) printf("  %d fps: %d kicks\n", fps, kicks);
-      CHECK(sustained_at >= TFP_ARM_FIRE_SETTLE_MS && sustained_at <= TFP_ARM_FIRE_SETTLE_MS + 2 * 200 + 2 * dt);
+      CHECK(kicks >= 28 && kicks <= 31); /* two turns per shot at every rate */
+      if (kicks < 28 || kicks > 31) printf("  %d fps: %d turns\n", fps, kicks);
+      CHECK(sustained_at >= TFP_ARM_FIRE_SETTLE_MS && sustained_at <= TFP_ARM_FIRE_SETTLE_MS + 250 + 2 * dt);
+      if (!(sustained_at <= TFP_ARM_FIRE_SETTLE_MS + 250 + 2 * dt)) printf("  %d fps: sustained at %.0f ms\n", fps, (double)sustained_at);
       CHECK(hidden_at > 0 && hidden_at <= sustained_at + TFP_ARM_WEIGHT_MS + 2 * dt);
       /* Released: still hidden while the body's last recoil settles, then back in 120 ms. */
       float back_at = -1;
@@ -128,7 +228,7 @@ int main(void) {
        * burst's first 250 ms, before its own kicks could say so again. */
       fire = (TfpArmFire){0}, weight = 1;
       for (int burst = 0; burst < 4; ++burst) {
-        for (t = 0; t < 600; t += dt) weight = tfp_arm_weight_step(weight, tfp_arm_fire_step(&fire, true, fmodf(t, 100) < dt, dt), dt);
+        for (t = 0; t < 600; t += dt) weight = tfp_arm_weight_step(weight, tfp_arm_fire_step(&fire, true, fmodf(t, 50) < dt, dt), dt);
         CHECK(weight == 0);
         for (t = 0; t < 150; t += dt) { weight = tfp_arm_weight_step(weight, tfp_arm_fire_step(&fire, false, false, dt), dt); CHECK(weight == 0); }
       }
@@ -143,17 +243,33 @@ int main(void) {
       CHECK(!tfp_arm_fire_step(&fire, true, true, 1.0f / 0.0f));
 #undef RECOIL
     }
-    { /* tfp_arm_kick_step: a kick is the socket's speed reaching TFP_ARM_KICK_SPEED after it fell below half of it. */
+    { /* tfp_arm_kick_step (round 78c): a kick is a turn of the socket's path: TFP_ARM_KICK_TURN_M (11 mm) or more away from
+       * the last turn, then TFP_ARM_KICK_TURN_M back from the farthest point it reached. Positions only: the time between
+       * them does not count. */
       TfpArmKick k = {0};
-      const float a[3] = {0, 0, 0}, b[3] = {0, 0.010f, 0}, c[3] = {0, 0.020f, 0}, c2[3] = {0, 0.0201f, 0}, bad[3] = {0.0f / 0.0f, 0, 0};
+      const float a[3] = {0, 0, 0}, b[3] = {0, 0.012f, 0}, c[3] = {0, 0.020f, 0}, d[3] = {0, 0.008f, 0}, e[3] = {0, 0.015f, 0},
+                  f[3] = {0, 0.025f, 0}, bad[3] = {0.0f / 0.0f, 0, 0};
       CHECK(!tfp_arm_kick_step(&k, a, 16)); /* the first sample: nothing to compare */
-      CHECK(tfp_arm_kick_step(&k, b, 16)); /* 10 mm in 16 ms: 0.63 m/s */
-      CHECK(!tfp_arm_kick_step(&k, c, 16)); /* still fast: the same kick */
-      CHECK(!tfp_arm_kick_step(&k, a, 0)); /* no time: no sample (the next one is measured from c) */
-      CHECK(!tfp_arm_kick_step(&k, c2, 16)); /* slow: armed again */
-      CHECK(tfp_arm_kick_step(&k, a, 16)); /* and a kick */
+      CHECK(!tfp_arm_kick_step(&k, b, 16) && !tfp_arm_kick_step(&k, c, 16)); /* going away: no turn however fast */
+      CHECK(!tfp_arm_kick_step(&k, a, 0)); /* no time: no sample (the way back is measured from c, not a) */
+      CHECK(tfp_arm_kick_step(&k, d, 16)); /* 12 mm back from c, after 20 mm out: c was a turn */
+      CHECK(!tfp_arm_kick_step(&k, e, 16)); /* 7 mm back towards c: not yet */
+      CHECK(tfp_arm_kick_step(&k, f, 5000)); /* 17 mm past d after 12 mm out to it: d was a turn, the long frame or not */
       CHECK(!tfp_arm_kick_step(&k, bad, 16) && !tfp_arm_kick_step(&k, a, 16)); /* not a number: starts over */
-      CHECK(!tfp_arm_kick_step(&k, c, 5000)); /* a hitch: 20 mm over 5 s is not a kick */
+      /* A sway of 10 mm each way (under TFP_ARM_KICK_TURN_M) never turns, at any rate. */
+      for (int i = 0; i < 200; ++i) { const float s[3] = {0.010f * (float)(i % 2), 0, 0}; CHECK(!tfp_arm_kick_step(&k, s, 16)); }
+      /* The same path seen by fewer frames: a 30 mm kick out and back read as two turns in 2 frames or in 12. */
+      for (int frames = 2; frames <= 12; frames += 10) {
+        TfpArmKick m = {0};
+        int turns = 0;
+        tfp_arm_kick_step(&m, a, 16);
+        for (int cycle = 0; cycle < 3; ++cycle)
+          for (int i = 1; i <= frames; ++i) {
+            const float u = (float)i / (float)frames, y = u <= 0.5f ? u * 2 * 0.030f : (1 - u) * 2 * 0.030f, s[3] = {0, y, 0};
+            turns += tfp_arm_kick_step(&m, s, 16);
+          }
+        CHECK(turns >= 5 && turns <= 6);
+      }
     }
     /* The weight's target with both: aiming or sustained fire hides the copy; neither shows it. */
     CHECK(tfp_arm_weight_step(1, tfp_arm_hidden(false, true), 1000) == 0 && tfp_arm_weight_step(1, tfp_arm_hidden(true, false), 1000) == 0);
