@@ -142,7 +142,34 @@ static void test_want(void) {
   const TfpWritePointSync back = tfp_write_point_sync(on.slots, true, main_frame);
   CHECK(back.slots_out == on.slots && !back.skin_in);
 }
+static void test_guard(void) {
+  /* the hand on the grip at the hip (0.40 forward, 0.38 down: 43 degrees below) keeps all of the copy; a hand braced on a wall in
+   * front of the face (0.45 forward, 0.05 down) none; between, a smooth share; nearer than 10 cm counts as 10 cm */
+  CHECK(tfp_arm_anchor_guard_share(.398, -.378) == 1);
+  CHECK(tfp_arm_anchor_guard_share(.45, -.05) == 0);
+  CHECK(tfp_arm_anchor_guard_share(.3, .2) == 0);
+  const double mid = tfp_arm_anchor_guard_share(1, -tan(23 * TFP_OG_PI / 180));
+  CHECK(mid > .45 && mid < .55);
+  CHECK(tfp_arm_anchor_guard_share(.02, -.05) == tfp_arm_anchor_guard_share(.1, -.05));
+  CHECK(tfp_arm_anchor_guard_share(NAN, -.3) == 0);
+  double prev = 0;
+  for (double up = .2; up > -.6; up -= .01) { /* never less as the hand goes lower */
+    const double v = tfp_arm_anchor_guard_share(.4, up);
+    CHECK(v >= prev);
+    prev = v;
+  }
+  /* the ease: 0.15 s from all to none, at most a frame's share a frame; a hitch or no clock goes down at once, never up */
+  CHECK(fabs(tfp_arm_anchor_guard_ease(1, 0, 1.0 / 30) - (1 - 1.0 / 30 / TFP_ARM_GUARD_EASE_S)) < 1e-12);
+  CHECK(tfp_arm_anchor_guard_ease(0, 1, 1.0 / 30) < .23);
+  CHECK(tfp_arm_anchor_guard_ease(1, 0, 0) == 0 && tfp_arm_anchor_guard_ease(1, 0, 1) == 0);
+  CHECK(tfp_arm_anchor_guard_ease(0, 1, 0) == 0 && tfp_arm_anchor_guard_ease(.3, 1, .5) == .3);
+  double g = 1;
+  unsigned frames = 0;
+  while (g > 0 && frames < 100) g = tfp_arm_anchor_guard_ease(g, 0, 1.0 / 30), frames++;
+  CHECK(frames == 5);
+}
 int main(void) {
+  test_guard();
   test_solve();
   test_out_of_reach();
   test_refusals();

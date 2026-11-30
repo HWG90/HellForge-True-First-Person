@@ -89,6 +89,30 @@ static inline bool tfp_arm_anchor_solve(TfpGraftMatrix *upper, TfpGraftMatrix *f
   return true;
 }
 
+/* Round 85's view guard (session 4: walking into a crate, the body braced its left hand on it and the copy's forearm and raised
+ * hand filled the middle of the view at the user's hip placement). The share of the copy an arm keeps, from where the copy's
+ * hand is as the eye sees it (forward, up: metres in the camera's frame): all of it while the hand is GUARD_FULL degrees or more
+ * below the view's centre, none at GUARD_NONE or higher, a smoothstep between; a hand within GUARD_NEAR_M forward counts as at
+ * that distance. The arm then eases (GUARD_EASE_S from all to none) to the game's own pose of it. */
+#define TFP_ARM_GUARD_FULL_DEGREES 28.0
+#define TFP_ARM_GUARD_NONE_DEGREES 18.0
+#define TFP_ARM_GUARD_NEAR_M .10
+#define TFP_ARM_GUARD_EASE_S .15
+static inline double tfp_arm_anchor_guard_share(double forward, double up) {
+  if (!isfinite(forward) || !isfinite(up)) return 0;
+  const double below = atan2(-up, fmax(forward, TFP_ARM_GUARD_NEAR_M)) * 180 / TFP_OG_PI;
+  const double t = (below - TFP_ARM_GUARD_NONE_DEGREES) / (TFP_ARM_GUARD_FULL_DEGREES - TFP_ARM_GUARD_NONE_DEGREES);
+  const double c = t < 0 ? 0 : t > 1 ? 1 : t;
+  return c * c * (3 - 2 * c);
+}
+/* the eased share: towards `want` by at most seconds / GUARD_EASE_S; down at once when `seconds` is not known (0 or more than
+ * 0.25 s: a hitch shows nothing it should not) */
+static inline double tfp_arm_anchor_guard_ease(double now, double want, double seconds) {
+  if (!(seconds > 0) || seconds > .25) return want < now ? want : now;
+  const double step = seconds / TFP_ARM_GUARD_EASE_S;
+  return want > now ? fmin(want, now + step) : fmax(want, now - step);
+}
+
 /* Round 85, with the socket left to the game: the copy's arms carried rigidly (every joint hanging from node 7 but the socket)
  * so the copy's socket lands on the game's. drive: the copy's socket local; game: the game's (both in node 7's frame). The
  * returned matrix C is applied as `local x C`. false: not rigid. */

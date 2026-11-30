@@ -91,7 +91,7 @@ static inline TfpWritePointWant tfp_write_point_want(bool animated, bool arms_dr
  * they are copied (round 81's early refill, extended to the copy's arms: the hook goes in) and its put-back quiet. animated_prepare:
  * asked for (TFP_ANIMATED_PREPARE_BY_DEFAULT; the feel build's files animated_prepare_on.txt / animated_prepare_off.txt beside the
  * DLL, and the lever anim_try.txt point=). arms_draw.txt keeps the draw for both settings. Without it, main's frame. */
-#define TFP_ANIMATED_PREPARE_BY_DEFAULT false /* round 85: off until its sessions decide (the spec) */
+#define TFP_ANIMATED_PREPARE_BY_DEFAULT true /* round 85: the default after its sessions (0 of 350 captures flickered under 8 busy loops; never filled the view at FOV 90 or 120) */
 static inline bool tfp_write_point_animated_asked(bool on_file, bool off_file) { return on_file || (TFP_ANIMATED_PREPARE_BY_DEFAULT && !off_file); }
 static inline TfpWritePointWant tfp_write_point_want_animated(bool animated, bool arms_draw, bool visible_hand, bool lever, bool animated_prepare) {
   TfpWritePointWant w = tfp_write_point_want(animated, arms_draw, visible_hand, lever);

@@ -583,6 +583,8 @@ typedef struct TfpArmDriveAnchor {
   float hand_m[2], shoulder_m[2], elbow_m[2]; /* the largest moves from the copy's, left and right */
   uint32_t chain[2][3];     /* the rig nodes of each arm's upper arm, forearm and hand (0: not found) */
   uint32_t top[2];          /* the node under node 7 that carries each upper arm (the upper arm itself when it hangs from 7) */
+  uint64_t guarded[2];      /* frames an arm kept less than all of the copy: its hand rose into the view (the view guard) */
+  float least[2];           /* the least share kept (1: none guarded) */
 } TfpArmDriveAnchor;
 void tfp_arm_drive_anchor_take(TfpArmDriveAnchor *out); /* and starts the counts again */
 const char *tfp_arm_drive_anchor_line(const TfpArmDriveAnchor *a); /* a static buffer: game thread only */

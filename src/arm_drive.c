@@ -336,6 +336,8 @@ static struct {
     double eye[2][3], pole[2][3];  /* left, right: the shoulder and the elbow's pole in the camera's frame */
     bool has_left;                 /* this frame: the left shoulder and pole in node 7's frame, for grip_frame */
     double left_at[3], left_pole[3];
+    double guard[2];               /* round 85's view guard: the share of the copy each arm keeps (src/arm_anchor.h) */
+    uint64_t guard_at;             /* the clock at its last step (0: none) */
     TfpArmDriveAnchor seen;
   } anim;
   struct { uintptr_t rig, glove; uint32_t rig_ref, glove_ref, glove_node; unsigned arms; uintptr_t arm[ARM_UNITS]; uint32_t arm_ref[ARM_UNITS]; } watch; /* round 74: the last draw's reach units (src/copy_watch.h, src/skin_patch.h) */
@@ -2256,6 +2258,8 @@ static void anchor_copy(const Units *u, const TfpGraftMatrix *rig_now, const Tfp
     return;
   }
   const TfpGraftMatrix eye = tfp_graft_relative(&camera, &rig_now[TFP_GRAFT_RIG_ROOT]); /* the camera in node 7's frame */
+  const double seconds = d.anim.guard_at && d.now > d.anim.guard_at ? (double)(d.now - d.anim.guard_at) / 1000 : 0;
+  if (d.now) d.anim.guard_at = d.now;
   static const unsigned hands[2] = {13, 34};
   for (unsigned side = 0; side < 2; ++side) {
     const unsigned h = joint_of(hands[side]);
@@ -2288,6 +2292,32 @@ static void anchor_copy(const Units *u, const TfpGraftMatrix *rig_now, const Tfp
     }
     poses[fj] = fore, poses[h] = hand;
     a->solved[side]++;
+    { /* the view guard: the copy's hand as the eye sees it; an arm whose hand rises into the view eases to the game's own pose */
+      const TfpGraftMatrix wf = tfp_graft_product(&fore, &upper), wh = tfp_graft_product(&hand, &wf);
+      double rel[3], forward = 0, up = 0;
+      for (unsigned k = 0; k < 3; ++k) rel[k] = (double)wh.values[12 + k] - eye.values[12 + k];
+      for (unsigned k = 0; k < 3; ++k) forward += rel[k] * eye.values[4 + k], up += rel[k] * eye.values[8 + k];
+      const double want = tfp_arm_anchor_guard_share(forward, up);
+      if (!d.anim.guard_at || !(d.anim.guard[side] >= 0)) d.anim.guard[side] = want;
+      d.anim.guard[side] = tfp_arm_anchor_guard_ease(d.anim.guard[side], want, seconds);
+      const float g = (float)d.anim.guard[side];
+      if (g < 1) {
+        a->guarded[side]++;
+        if (g < a->least[side]) a->least[side] = g;
+        for (unsigned j = 0; j < d.joints; ++j) { /* the upper arm, its carrier, and everything hanging from the upper arm */
+          bool under = j == uj || j == top;
+          for (unsigned p = d.map.fp[j], n = 0; !under && p != TFP_GRAFT_RIG_ROOT && n < 8; ++n) {
+            const unsigned pj = joint_of(p);
+            if (pj >= d.joints) break;
+            under = pj == uj;
+            p = d.map.parent[pj];
+          }
+          if (!under || j == socket) continue;
+          TfpGraftLocal mixed;
+          if (tfp_graft_mix(&base[j], &poses[j], g, &mixed)) poses[j] = tfp_graft_local_matrix(&mixed);
+        }
+      }
+    }
     if (r.hand_m > a->hand_m[side]) a->hand_m[side] = r.hand_m;
     if (r.shoulder_m > a->shoulder_m[side]) a->shoulder_m[side] = r.shoulder_m;
     if (r.elbow_m > a->elbow_m[side]) a->elbow_m[side] = r.elbow_m;
@@ -2319,23 +2349,26 @@ void tfp_arm_drive_set_anchor(bool on, bool socket_game, const double left_eye[3
   d.anim.on = on, d.anim.socket_game = on && socket_game;
   memcpy(d.anim.eye[0], left_eye ? left_eye : le, sizeof le), memcpy(d.anim.eye[1], right_eye ? right_eye : re, sizeof re);
   memcpy(d.anim.pole[0], lp, sizeof lp), memcpy(d.anim.pole[1], rp, sizeof rp);
+  if (d.anim.seen.frames == 0) d.anim.seen.least[0] = d.anim.seen.least[1] = 1;
   if (!on) d.anim.has_left = false;
 }
 void tfp_arm_drive_anchor_take(TfpArmDriveAnchor *out) {
   *out = d.anim.seen;
   const TfpArmDriveAnchor keep = d.anim.seen;
   memset(&d.anim.seen, 0, sizeof d.anim.seen);
+  d.anim.seen.least[0] = d.anim.seen.least[1] = 1;
   memcpy(d.anim.seen.chain, keep.chain, sizeof keep.chain), memcpy(d.anim.seen.top, keep.top, sizeof keep.top);
 }
 const char *tfp_arm_drive_anchor_line(const TfpArmDriveAnchor *a) {
-  static char line[400];
+  static char line[520];
   snprintf(line, sizeof line,
            "%llu frames, left re-hung %llu (nodes %u-%u-%u under %u; most: hand %.3f, shoulder %.3f, elbow %.3f m from the copy's), right %llu "
-           "(nodes %u-%u-%u under %u; hand %.3f, shoulder %.3f, elbow %.3f m), %llu refused; the socket the game's on %llu (%llu carried onto it)",
+           "(nodes %u-%u-%u under %u; hand %.3f, shoulder %.3f, elbow %.3f m), %llu refused; the socket the game's on %llu (%llu carried onto it); "
+           "the view guard: left on %llu frames (least share %.2f), right on %llu (%.2f)",
            (unsigned long long)a->frames, (unsigned long long)a->solved[0], a->chain[0][0], a->chain[0][1], a->chain[0][2], a->top[0], (double)a->hand_m[0],
            (double)a->shoulder_m[0], (double)a->elbow_m[0], (unsigned long long)a->solved[1], a->chain[1][0], a->chain[1][1], a->chain[1][2], a->top[1],
            (double)a->hand_m[1], (double)a->shoulder_m[1], (double)a->elbow_m[1], (unsigned long long)a->refused, (unsigned long long)a->socket_kept,
-           (unsigned long long)a->rebased);
+           (unsigned long long)a->rebased, (unsigned long long)a->guarded[0], (double)a->least[0], (unsigned long long)a->guarded[1], (double)a->least[1]);
   return line;
 }
 static uint32_t drive(const Units *u) {

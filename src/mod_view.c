@@ -961,9 +961,12 @@ static void arms_start(void) {
         "exe+0x318090, called at game+0xab76e8), the point the screen shows (rounds 69 and 70), from a shoulder fixed in the camera's frame, the hand "
         "turned to its forearm; the game's records go back once the draw has returned, evaluated by the game's next update. The drawn arm is the game's "
         "skin messages: the render side takes the workers' messages before the preparation, so those of the rig and its arm units are refilled as "
-        "they are copied (a code hook on exe+0x4f20b0, in for the session once Animated arms is off) from the last frame's reach on the rig's node 7 (round 81). Animated arms on "
-        "writes at the primary draw, as before (not shown), with neither the preparation's slot nor that hook in (round 81's check). A file visible_hand_off.txt beside the DLL switches the reach off; arms_draw.txt keeps the "
-        "draw for both and no reach%s", visible_hand_file ? "Test: visible_hand_on.txt" : "Arms", arms_prepare_file ? "; arms_prepare.txt is here and changes nothing" : "");
+        "they are copied (a code hook on exe+0x4f20b0, in for the session once it is wanted) from the last frame's reach on the rig's node 7 (round 81). Animated arms on "
+        "%s. A file visible_hand_off.txt beside the DLL switches the reach off; arms_draw.txt keeps the draw for both and no reach%s", visible_hand_file ? "Test: visible_hand_on.txt" : "Arms",
+        animated_prepare ? "writes there too, the copy of the body's arms hung from shoulders fixed in the camera's frame, the weapon socket left the game's, its "
+                           "arm meshes refilled the same way (round 85; animated_prepare_off.txt in the feel build: at the draw, as before)"
+                         : "writes at the primary draw, as before round 85 (not shown), with neither the preparation's slot nor that hook in",
+        arms_prepare_file ? "; arms_prepare.txt is here and changes nothing" : "");
   else if (arms_draw && !arm_points)
     say("Test: arms_draw.txt: the arm drive writes at the primary draw with Animated arms off too (not shown, as before round 70); the left arm's reach %s",
         visible_hand_on ? "runs there (visible_hand_on.txt)" : "is off");
