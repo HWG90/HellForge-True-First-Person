@@ -1748,3 +1748,18 @@ placement and frame-rate coverage.
 
 [Fitted Adjudicator at 120°](/home/goose/.cache/tfp-melee-fitted-wide.ilwml7Xj/rifle-wide-melee.mp4) ·
 [Fitted-grip replay trace](/home/goose/.cache/tfp-melee-fitted-wide.ilwml7Xj/melee-summary.json)
+
+Mission 199 equipped an AR-23 Liberator through the native briefing
+menu on a disposable profile. It drew on the regular rig at 120°
+Bodycam. The five replay phases each rendered at 59.8 FPS on
+average. The three standing strikes and two turning strikes played,
+moving the receiver up to 110 mm and 29°. Both wrists stayed fixed
+relative to the receiver at trace precision. The fast movement,
+ADS and reload phases had no melee draws across 1,073 paired
+samples. During the reload, the support arm released for the
+animation while the trigger hand stayed planted. Both returned
+to full carry weight afterward.
+
+[60 FPS Liberator melee](/home/goose/.cache/tfp-briefing-fps.ytWDOp75/rifle-wide-melee.mp4) ·
+[60 FPS Liberator reload](/home/goose/.cache/tfp-briefing-fps.ytWDOp75/rifle-reload.mp4) ·
+[Melee trace](/home/goose/.cache/tfp-briefing-fps.ytWDOp75/melee-summary.json)

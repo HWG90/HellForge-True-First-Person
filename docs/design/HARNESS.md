@@ -434,3 +434,33 @@ Findings for the camera work:
 - KWin now names the game's window `steam_app_553850`: `drive.focus()` looks for both names.
 - The exosuit seat, the glide into it and the see-through cockpit are still unproven in the harness: they need an
   exosuit the diver can enter.
+
+### Native briefing loadout and a 60 FPS run
+
+The mission's own loadout screen can equip a primary without a
+ground pickup. In the isolated replay of mission 199, the harness
+ran its usual select, briefing and drop steps, then waited before
+`Deployer.launch`. On Loadout, Equipment opened the weapon slots.
+The primary slot opened the weapon list, where the AR-23 Liberator
+was available. The captured sequence selected its first saved
+configuration, selected the rifle and returned to the loadout
+summary before launch. In the mission, the equipped primary's
+resource was `968211c0033dce64`. The normal draw attached that
+entity to the regular first-person rig.
+
+For a disposable HellForge profile, copy both the backend
+`profiles/<name>` folder and `userdata/profiles/<name>` under the
+same new lowercase profile name. The runner accepts lowercase
+letters, digits and hyphens. Pass the new name to the harness start
+so both the backend equipment selection and the local settings are
+isolated. The trial stops the game before removing its two copies.
+
+The light preset applied the usual 1280×720 window and a 60 FPS cap
+for this run. A start wrapper set the cap in that process's preset
+before applying settings. The gameplay trace measured 59.8 FPS
+with a 17 ms median frame interval. Use the observed draw timing
+when comparing frame-rate-sensitive motion.
+
+[Native weapon selection](/home/goose/.cache/tfp-briefing-fps.ytWDOp75/primary-native.png) ·
+[In-mission weapon identity](/home/goose/.cache/tfp-briefing-fps.ytWDOp75/inventory.json) ·
+[Render timing](/home/goose/.cache/tfp-briefing-fps.ytWDOp75/frame-timing.json)
