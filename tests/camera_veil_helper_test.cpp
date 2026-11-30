@@ -248,9 +248,56 @@ int main() {
       g.frame(33.3);
       CHECK(ahead_of_head(g) >= floor-.001f && ahead_of_head(g) < TFP_CAMERA_VEIL_CLEAR-.005f);
     } else {
-      CHECK(std::fabs(ahead_of_head(g)-TFP_CAMERA_VEIL_CLEAR) < .002f);
+      CHECK(ahead_of_head(g) >= TFP_CAMERA_VEIL_CLEAR-.002f
+            && ahead_of_head(g) <= std::fmax(TFP_CAMERA_VEIL_CLEAR, prepared)+.002f);
       if (draw.fov > 0) CHECK(ahead_of_head(g)-prepared < .08f);
     }
+    g.end();
+  }
+  {
+    fresh(true, true, false, 0, true);
+    tfp_camera_set_veil(true);
+    tfp_camera_set_clear(true);
+    tfp_camera_set_swap_clear_lead(true);
+    tfp_camera_set_swap_clear_project(true);
+    tfp_camera_set_veil_fov(TFP_CAMERA_VEIL_FOV_MOST);
+    Game g;
+    g.pose(0, 0, 0, 0);
+    g.look(0, -.48f);
+    g.hip();
+    g.begin();
+    // The rig eye stays put while the view turns toward it. The required advance falls before the offset can drain.
+    const float eye[3] = {.27f, -.216f, .454f};
+    const auto keep_eye = [&] {
+      const float *axes[3] = {g.right, g.ahead, g.above};
+      const float argument[3] = {.02f, .01f, .03f};
+      for (unsigned axis = 0; axis < 3; ++axis) {
+        g.eye[axis] = -argument[axis];
+        for (unsigned component = 0; component < 3; ++component) g.eye[axis] += eye[component]*axes[axis][component];
+      }
+    };
+    keep_eye();
+    standing(g, 12, 33.3, true);
+    standing(g, 10, 33.3, true, 2);
+    g.look(-.45f, -.48f);
+    keep_eye();
+    g.native(2);
+    g.frame(33.3);
+    const float excess = ahead_of_head(g);
+    CHECK(excess > .17f);
+    g.hip(2);
+    g.frame(.8);
+    CHECK(g.world_step < .015f && ahead_of_head(g) > .16f);
+    const float handoff = g.world_step;
+    g.measure_from_here();
+    tfp_camera_veil_tick(true);
+    for (unsigned frame = 0; frame < 16; ++frame) {
+      g.hip(2);
+      g.frame(33.3);
+      CHECK(ahead_of_head(g) >= TFP_CAMERA_VEIL_CLEAR-.002f);
+    }
+    CHECK(g.travel < .06f && std::fabs(ahead_of_head(g)-TFP_CAMERA_VEIL_CLEAR) < .002f);
+    std::printf("  raised draw with changing heading: handoff %.3f m, largest release step %.3f m\n", handoff, g.travel);
     g.end();
   }
   // ---- 1. Not armed (the view off or head visibility not active): the frame is as before, the held eye 0.22 m behind the head. ----

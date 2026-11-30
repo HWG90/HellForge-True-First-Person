@@ -1208,7 +1208,7 @@ static float projected_swap_ahead(float drop, float pitch) {
 }
 
 static bool smooth_present(Policy *p, uint32_t kind, uint32_t source, const float *root, const float *root_basis, const float *given, const float *node,
-                           double tick, float *shown, const NativeClearSample *clear) {
+                           double tick, float *shown, const NativeClearSample *clear, bool carry_clear_lead) {
   float wanted_relative[3] = {0}, relative[3] = {0}, correction = 0, moved = 0, caught[3], uphill_m = 0, swap_lead = 0;
   uint32_t what = 0; bool looked = false, catch_moved = false;
   const float *wanted = caught; memcpy(caught, given, 12);
@@ -1269,6 +1269,15 @@ static bool smooth_present(Policy *p, uint32_t kind, uint32_t source, const floa
       for (unsigned axis = 0; axis < 3; ++axis) smooth.wanted[axis] += veil_shown_moved[axis];
     }
     veil_shown_on = false;
+    /* The raised approach moves the native eye after continuity. Start the head
+     * camera from that position so a turn can release surplus clearance gradually. */
+    if (carry_clear_lead && head_given && smooth.known && smooth.placed && smooth.source == SMOOTH_NATIVE
+        && tick > smooth.tick && tick-smooth.tick <= p->c.max_gap_ms && swap_clear_lead.extended && swap_clear_lead.offset > 0) {
+      for (unsigned axis = 0; axis < 3; ++axis) {
+        const float *previous_axis = smooth.basis+axis*3;
+        smooth.wanted[axis] += swap_clear_lead.offset*(previous_axis[0]*swap_clear_lead.heading[0]+previous_axis[1]*swap_clear_lead.heading[1]);
+      }
+    }
     correction = tfp_continuity_step_cut(&smooth, wanted_relative, wanted, root_basis, head_given ? head : NULL, source == SMOOTH_REPEAT ? SMOOTH_NATIVE : source,
                                          detect, p->full_ads, tick, p->c.max_gap_ms, &smooth_tuning, relative);
     if (smooth.settles != settles) settle_armed_at = 0; /* one settle for one arm */
@@ -1545,7 +1554,7 @@ static bool smooth_native(Policy *p, const NativeSample *sample, const float *gi
     if (test_lead && (swap_clear_lead.offset > 0 || clear.eligible))
       clear.heading_known = native_swap_heading(p, native, parent_basis, tick, clear.heading, &clear.pitch);
   }
-  if (!smooth_present(p, kind, source, root + 12, root_basis, wanted, NULL, tick, shown, &clear)) return false;
+  if (!smooth_present(p, kind, source, root + 12, root_basis, wanted, NULL, tick, shown, &clear, false)) return false;
   float moved[3] = {0};
   for (unsigned axis = 0; axis < 3; ++axis) for (unsigned component = 0; component < 3; ++component)
     moved[axis] += (shown[component]-position[component])*parent_basis[axis*3+component];
@@ -1589,7 +1598,7 @@ static bool orphan_head(Policy *p, const float *native, const float *given, uint
   }
   if (!finite3(wanted) || !isfinite(behind)) return false;
   memcpy(trace_damp.view, forward, 12);
-  smooth_present(p, kind, SMOOTH_HEAD, root, root_basis, wanted, NULL, tick, shown, NULL);
+  smooth_present(p, kind, SMOOTH_HEAD, root, root_basis, wanted, NULL, tick, shown, NULL, false);
   for (unsigned axis = 0; axis < 3; ++axis) for (unsigned component = 0; component < 3; ++component)
     moved[axis] += (shown[component]-position[component])*parent_basis[axis*3+component];
   if (!finite3(moved)) return false;
@@ -2273,7 +2282,9 @@ void tfp_camera_setter_from(uint64_t caller, void *camera, uint32_t unit, const 
               if (policy.lock_now) { float shown[3] = {0}; const float smoothed[3] = {head[0]+lag[0], head[1]+lag[1], head[2]+lag[2]};
                 eye_damped = lock_damp_eye(&policy, kind, root, root_basis, forward, smoothed, tick, adjusted);
                 if (finite3(forward)) memcpy(trace_damp.view, forward, 12);
-                if (smooth_present(&policy, kind, SMOOTH_HEAD, root, root_basis, adjusted, smoothed, tick, shown, NULL)) memcpy(adjusted, shown, 12); }
+                const bool carry_clear_lead = from_native && eye_held && clear_ran && isfinite(clear_meant)
+                    && policy.control_mask == 2 && !policy.shoulder && atomic_load_explicit(&swap_clear_lead_on, memory_order_relaxed);
+                if (smooth_present(&policy, kind, SMOOTH_HEAD, root, root_basis, adjusted, smoothed, tick, shown, NULL, carry_clear_lead)) memcpy(adjusted, shown, 12); }
               memcpy(policy.last_head_world, adjusted, 12);
               /* Beyond retail, round 14: after everything that keeps the eye (the swap's hold and glide, the continuity, the
                * damping, the trace), so only what this frame hands the game changes. */

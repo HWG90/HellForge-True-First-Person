@@ -2512,3 +2512,38 @@ separate continuity issue. The camera trial remains opt-in.
 [Stance-verified trace](/home/goose/.cache/tfp-clearance-route.Dc3mFWUo/confirmed-summary.json) ·
 [Measured lead from ahead of the head](/home/goose/.cache/tfp-clearance-route.Dc3mFWUo/early-start.json) ·
 [Steep fast-turn footage](/home/goose/.cache/tfp-clearance-route.Dc3mFWUo/wide-bodycam-deep-pan-during-draw.mp4)
+
+#### Letting the remaining advance out at the handoff
+
+The raised draw moves the native eye after the continuity filter.
+On an on-foot hip handoff with verified head clearance, the filter
+now receives that last forward offset in the previous root basis.
+It releases the offset on its existing correction curve. The
+head-camera floor still applies after continuity and the veil.
+
+The helper fixture holds the native eye in world space and turns the
+view toward it just before the handoff. The previous build jumped
+132 mm as it discarded its surplus advance. The revised build
+preserves the eye across the handoff at log precision, then releases
+the advance in steps up to 34 mm and settles at the full 100 mm
+floor. The helper, turn, throw-eye and smooth suites passed.
+
+Mission 110 verified twelve switches at 120° Bodycam with prone
+samples after every switch, planted arms and the fitted Liberator.
+The four fast-turn MG-43-to-Liberator handoffs moved 40–59 mm with
+34–52° of turn in the measurement window. Their largest backward
+component along the new heading was 11 mm. The two returns without
+mouse input moved 12 and 2.5 mm. The fast turns were on a different
+slope from the earlier 89 mm backward step, so the controlled helper
+fixture supplies the paired comparison.
+
+Excess ahead of the selected clearance plane reached 58 mm during
+the release. Across the 72 sampled head-camera frames with a known
+floor, the largest shortfall was 0.04 mm at trace precision. The
+sampled holsters showed the MG-43 and no head clipping. One fast
+turn still changed its per-frame step by 77 mm within the first
+half second after the handoff. The trial remains opt-in.
+
+[Stance-verified measurements](/home/goose/.cache/tfp-surplus-release.ntFY7nKG/confirmed-summary.json) ·
+[Release and head clearance](/home/goose/.cache/tfp-surplus-release.ntFY7nKG/release-clearance.json) ·
+[Fast-turn footage](/home/goose/.cache/tfp-surplus-release.ntFY7nKG/wide-bodycam-deep-pan-during-draw.mp4)
