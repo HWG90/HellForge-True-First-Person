@@ -337,6 +337,16 @@ int main() {
     standing(h, 5, 33.3, false); tfp_camera_trace_edge(); standing(h, 5, 33.3, false);
     CHECK(tfp_camera_trace_read(rows, 64) == 0);
     h.end();
+    fresh(true, true, true);
+    Game extended; extended.pose(0, 0, 0, 0); extended.look(0, 0); extended.hip(); extended.begin();
+    standing(extended, 10, 33.3, true);
+    tfp_camera_set_trace_long(true);
+    tfp_camera_trace_edge();
+    standing(extended, 50, 33.3, true);
+    count = tfp_camera_trace_read(rows, 64);
+    CHECK(count == 51 && rows[count - 1].ms > 1466 && rows[count - 1].ms <= 1500);
+    CHECK(tfp_camera_trace_read(rows, 64) == 0);
+    extended.end();
   }
   // ---- 9. Away from any event the rig eye's own motion is not a jump: a crouch (the eye 2.5 m/s down from one
   // frame to the next), a fast turn of the rig about the body, a one-frame move. Shown as the game put it. After

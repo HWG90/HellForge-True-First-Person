@@ -412,10 +412,10 @@ void tfp_camera_continuity_stats(TfpCameraContinuityStats *out);
  * largest move among them since the last call. kind: the camera kind of the last frame counted. */
 typedef struct TfpCameraAlternationStats { uint64_t frames, looked, fire; float largest_m; uint32_t kind; } TfpCameraAlternationStats;
 void tfp_camera_alternation_stats(TfpCameraAlternationStats *out);
-/* The trace: a State edge was just written. The presented frames of the next 500 ms, and the six before it that
+/* The trace: a State edge was just written. The presented frames of the next 500 ms (1500 ms in the long trace), and the six before it that
  * were not yet handed out, are given to tfp_camera_trace_read (oldest first, each once). `ms` counts from the edge.
  * The helper opens such a window itself in a frame whose eye says TFP_CAMERA_TRACE_SELF (the edge is that frame; in
- * a window that is open, the window lasts 500 ms from that frame and `ms` goes on).
+ * a window that is open, the window extends from that frame and `ms` goes on).
  * source: 1 head camera, 2 native view, 3 the last native argument repeated. root: the body root the eye was
  * measured against, axes: that root's axis rows (the eye in the root's frame is axes times (eye - root); the
  * continuity works there, and a root whose axes turn in one frame moves that eye without moving the root). what:
@@ -462,6 +462,8 @@ typedef struct TfpCameraTraceRow { float ms; uint32_t kind, source; float eye[3]
    * frame (m), with hold_known. dive: the binder said the body is in a dive (tfp_camera_set_dive). */
   float hold[3]; bool hold_known, dive;
 } TfpCameraTraceRow;
+/* Diagnostic recording length. Leaves the eye and continuity policy alone. */
+void tfp_camera_set_trace_long(bool on);
 void tfp_camera_trace_edge(void);
 /* The arm drive's figures of the last primary draw, for the newest frame presented. The draw comes after the frame's
  * camera call and before the next tick, so the binder calls this once a tick, when the drive has seen a draw since the

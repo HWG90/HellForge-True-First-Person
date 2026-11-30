@@ -1957,6 +1957,13 @@ static void start(void) {
         FILE *trace_file = fopen(parts_path, "r");
         if (trace_file) fclose(trace_file);
         trace_wanted = trace_file == NULL;
+        strcpy(slash + 1, "trace_long.txt");
+        FILE *trace_long_file = fopen(parts_path, "r");
+        if (trace_long_file) {
+          fclose(trace_long_file);
+          tfp_camera_set_trace_long(true);
+          if (trace_wanted) say("Test: trace_long.txt: record 1500 ms of recovery after a camera trace event");
+        }
         strcpy(slash + 1, "mcm_on.txt");
         FILE *mcm_file = fopen(parts_path, "r");
         if (mcm_file) fclose(mcm_file);

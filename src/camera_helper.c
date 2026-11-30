@@ -253,6 +253,7 @@ static _Atomic uint32_t seat_in_metres, seat_out_metres, seat_offset[3], seat_ha
  * policy lock. Off, or without the lock: none of it is reached and no memory is read for it. */
 enum { SMOOTH_HEAD = 1, SMOOTH_NATIVE = 2, SMOOTH_REPEAT = 3 };
 static _Atomic uint32_t smooth_on, trace_on;
+static atomic_bool trace_long;
 static TfpContinuity smooth; static const TfpContinuityTuning smooth_tuning = TFP_CONTINUITY_DEFAULT;
 /* THE ALTERNATION, watched only (src/camera_alternation.h): the frames in which the wanted eye goes back and forth
  * are counted for the "Alternation:" line. Nothing is done about them; the filter is given the eye as before. */
@@ -322,7 +323,9 @@ static TfpVaultRecovery vault_recovery;
 static _Atomic uint32_t settle_arm, settle_on; static double settle_armed_at; /* settle_on: tfp_camera_set_settle (off by default) */
 #define TRACE_RING 128u
 #define TRACE_BEFORE 6u   /* frames before the edge that are written with it */
-#define TRACE_MS 500.0
+static double trace_window_ms(void) {
+  return atomic_load_explicit(&trace_long, memory_order_relaxed) ? 1500.0 : 500.0;
+}
 typedef struct TraceFrame { double tick; uint32_t kind, source; float eye[3], wanted[3], step, correction, entry_ease, root[3]; uint32_t what; float axes[9], damp[3], view[3], sock; uint32_t arms; float veil[3], turn[3], veil_head[2];
   float head_shown[2], clear; bool head_known; /* round 44 */
   float turn_carry, turn_edge, game_turn[3], game_cam[3]; bool game_cam_known; /* round 49 */
@@ -1284,11 +1287,11 @@ static bool smooth_present(Policy *p, uint32_t kind, uint32_t source, const floa
     if (trace.head-trace.sent > TRACE_RING) trace.sent = trace.head-TRACE_RING;
     /* The log only: the eye opens a window itself where its step changes by TFP_TRACE_SELF_M or more
      * (src/trace_edges.h: a melee has no State line and no change of action). In an open window the time goes on and
-     * the window lasts TRACE_MS from here. */
+     * extend the window from this frame. */
     if (tfp_trace_self_step(&trace_self, shown, tick, p->c.max_gap_ms) >= TFP_TRACE_SELF_M) {
       row->what |= TFP_CAMERA_TRACE_SELF;
       if (!(trace.open && tick <= trace.until)) { trace.edge = tick; if (trace.head-trace.sent > TRACE_BEFORE+1u) trace.sent = trace.head-(TRACE_BEFORE+1u); }
-      trace.until = tick+TRACE_MS; trace.open = true;
+      trace.until = tick + trace_window_ms(); trace.open = true;
     }
   }
   memset(&trace_damp, 0, sizeof trace_damp); /* the next frame's is written before it is presented, or there is none */
@@ -2599,11 +2602,12 @@ void tfp_camera_alternation_stats(TfpCameraAlternationStats *out) {
   out->largest_m = alternation_seen.largest; alternation_seen.largest = 0; out->kind = alternation_seen.kind;
   policy_release();
 }
+void tfp_camera_set_trace_long(bool on) { atomic_store_explicit(&trace_long, on, memory_order_relaxed); }
 void tfp_camera_trace_edge(void) {
   if (!atomic_load(&trace_on) || !host.lock_exclusive || !host.now) return;
   policy_acquire();
   const double tick = now();
-  trace.edge = tick; trace.until = tick+TRACE_MS; trace.open = true;
+  trace.edge = tick; trace.until = tick + trace_window_ms(); trace.open = true;
   if (trace.head-trace.sent > TRACE_BEFORE) trace.sent = trace.head-TRACE_BEFORE; /* the frames just before the edge, once */
   policy_release();
 }
@@ -2696,7 +2700,7 @@ const char *tfp_camera_why_text(uint32_t why) {
   return why < sizeof text/sizeof *text ? text[why] : "unknown";
 }
 void tfp_camera_reset_for_tests(void) {
-  atomic_store(&lock_on, 0); atomic_store(&smooth_on, 0); atomic_store(&trace_on, 0);
+  atomic_store(&lock_on, 0); atomic_store(&smooth_on, 0); atomic_store(&trace_on, 0); atomic_store(&trace_long, false);
   atomic_store(&orphan_on, 0); atomic_store(&orphan_behind, 0); atomic_store(&orphan_frames, 0); atomic_store(&orphan_refused, 0);
   atomic_store(&veil_armed, 0); atomic_store(&veil_open, 0); atomic_store(&veil_ticks, 0); atomic_store(&veil_last_kind, 0); atomic_store(&veil_largest, 0);
   atomic_store(&veil_leaves, 0); atomic_store(&veil_frames, 0); atomic_store(&veil_moved, 0); atomic_store(&veil_behind, 0);

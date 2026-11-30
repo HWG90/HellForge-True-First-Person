@@ -2027,3 +2027,18 @@ Five low vaults qualified. The controller reduced the largest step change in thr
 0.090 m to 0.056 m on the Liberator uphill recording. It added 0.065 m of peak vertical error in one
 other case. The prototype remains offline while the cause of that error is investigated.
 [Five-vault replay](/home/goose/.cache/tfp-uphill-ramp.fwGNfP/response.txt)
+
+The next offline replay bounded an additive vertical correction against the
+baseline's per-frame acceleration. It reduced peak vertical lag in all five
+climb recordings. On the Liberator uphill input it reduced measured lag from
+0.290 m to 0.150 m and the peak step change from 0.090 m to 0.084 m. Across
+the five clips, step changes of 0.060 m or more increased by at most 0.001 m.
+Two clips ended before the correction settled. The Liberator clip still
+differed from baseline by 0.083 m on its last sample, 334 ms after the gate.
+
+The diagnostics build accepts `trace_long.txt` beside the DLL to record
+1.5 seconds after a camera trace event. The longer window covers the
+remaining settle interval and helps verify whether an additive correction
+can return to baseline without a late lurch.
+[Bounded replay](/home/goose/.cache/tfp-swap-handoff.5HMTVrtP/uphill-bounded-offset.log) ·
+[Trace tails](/home/goose/.cache/tfp-swap-handoff.5HMTVrtP/uphill-tail.log)
