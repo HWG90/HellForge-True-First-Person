@@ -2270,3 +2270,33 @@ verification before a tighter clearance can be used here.
 [Live comparison](/home/goose/.cache/tfp-swap-lead-live.Gj40AyN0/live-comparison.json) ·
 [Candidate trace](/home/goose/.cache/tfp-swap-lead-live.Gj40AyN0/candidate-live.log) ·
 [MG-43 holster still](/home/goose/.cache/tfp-swap-lead-live.Gj40AyN0/mg43-holster-2.png)
+
+### Projected clearance on a raised prone draw
+
+With `swap_clear_project_on.txt` alongside the native lead, a
+qualifying raised prone draw uses the projected head-box clearance
+with a further 20 mm of forward margin. Unknown FOV, steep pitch, a
+small eye-to-head height gap and other draw states retain the normal
+clearance. The recorded 404 mm handoff replayed at an estimated
+78 mm with both experiments.
+
+On mission 28, both experiments ran with the standard game rig,
+Stable and a 90° FOV. The baseline estimate applies the normal
+clearance and removes the native lead on the same measured path.
+
+| Prone MG-43 to Liberator | Estimated standard step | Measured trial step |
+| --- | ---: | ---: |
+| Drop-pod platform, −17.8° pitch | 427.5 mm | 194.1 mm |
+| Open ground, −5.7° pitch | 482.7 mm | 232.6 mm |
+
+Both used the full 165 mm native lead, and the projected floor was
+held over the 14 logged head-camera samples in each case. Eight
+game-window frames around the open-ground handoff show the outgoing
+weapon and no obscuring head, cape or outfit. The platform's rim
+entered the lower frame on the first pass. The open-ground repeat
+stopped when the next expected switch failed to draw the MG-43.
+Several hundred millimetres of camera motion remain in the live
+trial. The experiment stays opt-in.
+
+[Projection results](/home/goose/.cache/tfp-prone-clear.GgolrJJv/projection-results.json) ·
+[Open-ground game frames](/home/goose/.cache/tfp-prone-clear.GgolrJJv/open-liberator-level-contact.png)
