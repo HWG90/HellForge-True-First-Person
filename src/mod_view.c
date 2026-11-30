@@ -2033,6 +2033,7 @@ static void start(void) {
           tfp_camera_set_trace_long(true);
           if (trace_wanted) say("Test: trace_long.txt: record 1500 ms of recovery after a camera trace event");
         }
+#ifdef TFP_FEEL
         strcpy(slash + 1, "head_draw_probe.txt");
         FILE *head_draw_file = fopen(parts_path, "r");
         if (head_draw_file) {
@@ -2040,6 +2041,7 @@ static void start(void) {
           head_draw_probe_on = true;
           say("Test: head_draw_probe.txt: read owned body mesh camera bits at render preparation and the primary draw");
         }
+#endif
         strcpy(slash + 1, "swap_clear_trace.txt");
         FILE *swap_clear_file = fopen(parts_path, "r");
         if (swap_clear_file) {
