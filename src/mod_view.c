@@ -695,6 +695,9 @@ static void trace_note(void) {
     if (r->uphill_prime || r->uphill_start || r->uphill_pursuit || r->uphill_m != 0)
       say("Uphill: tick=%.3f offset=%+.5f start=%d pursuing=%d prime=%d",
           r->tick, (double)r->uphill_m, r->uphill_start, r->uphill_pursuit, r->uphill_prime);
+    if (r->swap_head_known)
+      say("Swap clear: tick=%.3f head=(%.5f %.5f %.5f) aimed=%d",
+          r->tick, (double)r->swap_head[0], (double)r->swap_head[1], (double)r->swap_head[2], r->swap_aimed);
   }
 }
 #endif
@@ -1966,6 +1969,13 @@ static void start(void) {
           fclose(trace_long_file);
           tfp_camera_set_trace_long(true);
           if (trace_wanted) say("Test: trace_long.txt: record 1500 ms of recovery after a camera trace event");
+        }
+        strcpy(slash + 1, "swap_clear_trace.txt");
+        FILE *swap_clear_file = fopen(parts_path, "r");
+        if (swap_clear_file) {
+          fclose(swap_clear_file);
+          tfp_camera_set_trace_swap_clear(true);
+          if (trace_wanted) say("Test: swap_clear_trace.txt: record the body head on native weapon draws");
         }
         strcpy(slash + 1, "vault_uphill_on.txt");
         FILE *uphill_file = fopen(parts_path, "r");

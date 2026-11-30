@@ -255,6 +255,7 @@ static _Atomic uint32_t seat_in_metres, seat_out_metres, seat_offset[3], seat_ha
 enum { SMOOTH_HEAD = 1, SMOOTH_NATIVE = 2, SMOOTH_REPEAT = 3 };
 static _Atomic uint32_t smooth_on, trace_on;
 static atomic_bool trace_long;
+static atomic_bool trace_swap_clear;
 static atomic_bool uphill_on;
 static TfpUphillVault uphill;
 static TfpContinuity smooth; static const TfpContinuityTuning smooth_tuning = TFP_CONTINUITY_DEFAULT;
@@ -333,7 +334,8 @@ typedef struct TraceFrame { double tick; uint32_t kind, source; float eye[3], wa
   float head_shown[2], clear; bool head_known; /* round 44 */
   float turn_carry, turn_edge, game_turn[3], game_cam[3]; bool game_cam_known; /* round 49 */
   float hold[3]; bool hold_known, dive; /* round 49 */
-  float uphill_m; bool uphill_prime, uphill_start, uphill_pursuit; } TraceFrame;
+  float uphill_m; bool uphill_prime, uphill_start, uphill_pursuit;
+  float swap_head[3]; bool swap_head_known, swap_aimed; } TraceFrame;
 /* Round 24, the log only: the native view's parent (the rig eye's axis rows) in the frame being presented, for the
  * direction shown (lock_rotation: the argument there is parent-local). trace_parent_tick: whose frame; policy lock. */
 static float trace_parent[9]; static double trace_parent_tick = -1;
@@ -1301,6 +1303,7 @@ static bool smooth_present(Policy *p, uint32_t kind, uint32_t source, const floa
     memset(row->veil, 0, sizeof row->veil); /* the setter says it, after the veil (round 19) */
     memset(row->veil_head, 0, sizeof row->veil_head); /* and where the head was (round 26) */
     memset(row->head_shown, 0, sizeof row->head_shown); row->head_known = false; row->clear = 0; /* and from the eye shown (round 44) */
+    row->swap_head_known = false;
     memset(row->turn, 0, sizeof row->turn); /* lock_rotation says it, after the rotation is final (round 24) */
     row->turn_carry = row->turn_edge = 0; memset(row->game_turn, 0, sizeof row->game_turn); memset(row->game_cam, 0, sizeof row->game_cam); row->game_cam_known = false; /* and these (round 49) */
     memset(row->hold, 0, sizeof row->hold); row->hold_known = false; /* the head camera's branch says it */
@@ -1438,6 +1441,23 @@ static bool smooth_parent(Policy *p, float *position, float *parent_basis) {
   return pending_camera_parent(p, position, parent_basis, &first) && pending_camera_parent(p, again, again_basis, &closing)
       && closing.parent == first.parent && closing.poses == first.poses;
 }
+/* Sample the third-person head from the same body matrix array as the native eye's root. */
+static void trace_native_swap_head(Policy *p, const float root[16], double tick) {
+  if (!trace.head) return;
+  TraceFrame *row = &trace.frames[(trace.head-1) % TRACE_RING];
+  if (row->tick != tick || row->kind != 6 || row->source != SMOOTH_NATIVE) return;
+  uint64_t worlds = 0, closing = 0;
+  float matched_root[16], head[3];
+  if (!graph(p, false) || !pointer(p->body_object + L_UNIT_WORLDS, &worlds)
+      || !read(worlds, matched_root, sizeof matched_root) || memcmp(matched_root, root, sizeof matched_root)
+      || !read(worlds + (uint64_t)p->head_node*L_MATRIX + L_MATRIX_POSITION, head, sizeof head)
+      || !finite3(head) || distance(head, root+12) > 3
+      || !pointer(p->body_object + L_UNIT_WORLDS, &closing) || closing != worlds) return;
+  memcpy(row->swap_head, head, sizeof head);
+  row->swap_head_known = true;
+  row->swap_aimed = p->full_ads || p->shoulder;
+}
+
 /* A frame whose position argument is parent-local (the native view, or its last argument repeated). `given` is the
  * 16-byte argument about to be forwarded; true: `adjusted` holds the argument to forward instead. `sample`, when
  * valid, already holds this frame's proven body root and rig eye; otherwise they are read here (an action mask the
@@ -1453,7 +1473,12 @@ static bool smooth_native(Policy *p, const NativeSample *sample, const float *gi
     for (unsigned axis = 0; axis < 3; ++axis) wanted[component] += local[axis]*parent_basis[axis*3+component]; }
   if (finite3(parent_basis + 3)) memcpy(trace_damp.view, parent_basis + 3, 12); /* the rig eye's forward axis: for the trace only */
   memcpy(trace_parent, parent_basis, 36); trace_parent_tick = tick; /* round 24: the direction shown, for the trace only */
-  if (!finite3(wanted) || !smooth_present(p, kind, source, root + 12, root_basis, wanted, NULL, tick, shown)) return false;
+  if (!finite3(wanted)) return false;
+  const bool moved_eye = smooth_present(p, kind, source, root + 12, root_basis, wanted, NULL, tick, shown);
+  if (kind == 6 && source == SMOOTH_NATIVE && p->control_mask == 2
+      && atomic_load_explicit(&trace_swap_clear, memory_order_relaxed) && atomic_load_explicit(&trace_on, memory_order_relaxed))
+    trace_native_swap_head(p, root, tick);
+  if (!moved_eye) return false;
   float moved[3] = {0};
   for (unsigned axis = 0; axis < 3; ++axis) for (unsigned component = 0; component < 3; ++component)
     moved[axis] += (shown[component]-position[component])*parent_basis[axis*3+component];
@@ -2625,6 +2650,7 @@ void tfp_camera_alternation_stats(TfpCameraAlternationStats *out) {
   policy_release();
 }
 void tfp_camera_set_trace_long(bool on) { atomic_store_explicit(&trace_long, on, memory_order_relaxed); }
+void tfp_camera_set_trace_swap_clear(bool on) { atomic_store_explicit(&trace_swap_clear, on, memory_order_relaxed); }
 void tfp_camera_set_uphill(bool on) { atomic_store_explicit(&uphill_on, on, memory_order_relaxed); }
 void tfp_camera_trace_edge(void) {
   if (!atomic_load(&trace_on) || !host.lock_exclusive || !host.now) return;
@@ -2653,6 +2679,8 @@ uint32_t tfp_camera_trace_read(TfpCameraTraceRow *rows, uint32_t capacity) {
     memcpy(row->damp, frame->damp, 12); memcpy(row->view, frame->view, 12); row->sock = frame->sock; row->arms = frame->arms;
     memcpy(row->veil, frame->veil, 12); memcpy(row->turn, frame->turn, 12); memcpy(row->veil_head, frame->veil_head, 8);
     memcpy(row->head_shown, frame->head_shown, 8); row->head_known = frame->head_known; row->clear = frame->clear;
+    row->swap_head_known = frame->swap_head_known;
+    if (row->swap_head_known) { memcpy(row->swap_head, frame->swap_head, sizeof row->swap_head); row->swap_aimed = frame->swap_aimed; }
     row->turn_carry = frame->turn_carry; row->turn_edge = frame->turn_edge; memcpy(row->game_turn, frame->game_turn, 12); memcpy(row->game_cam, frame->game_cam, 12); row->game_cam_known = frame->game_cam_known;
     memcpy(row->hold, frame->hold, 12); row->hold_known = frame->hold_known; row->dive = frame->dive;
   }
@@ -2726,6 +2754,7 @@ const char *tfp_camera_why_text(uint32_t why) {
 }
 void tfp_camera_reset_for_tests(void) {
   atomic_store(&lock_on, 0); atomic_store(&smooth_on, 0); atomic_store(&trace_on, 0); atomic_store(&trace_long, false); atomic_store(&uphill_on, false);
+  atomic_store(&trace_swap_clear, false);
   atomic_store(&orphan_on, 0); atomic_store(&orphan_behind, 0); atomic_store(&orphan_frames, 0); atomic_store(&orphan_refused, 0);
   atomic_store(&veil_armed, 0); atomic_store(&veil_open, 0); atomic_store(&veil_ticks, 0); atomic_store(&veil_last_kind, 0); atomic_store(&veil_largest, 0);
   atomic_store(&veil_leaves, 0); atomic_store(&veil_frames, 0); atomic_store(&veil_moved, 0); atomic_store(&veil_behind, 0);
