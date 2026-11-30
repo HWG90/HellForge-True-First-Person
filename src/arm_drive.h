@@ -525,6 +525,10 @@ typedef struct TfpArmShake {
   bool fire;
   float drawn[6], own[6], root[3], body[6], eye_turn, kick[3]; /* kick: the camera's, through the trace's callback */
 } TfpArmShake;
+/* Round 78b: the third-person body's weapon socket (node 8's body counterpart) in the drive's anchor frame, metres, as the
+ * last driven frame read it, with that frame's clock (the tick's, ms) and a count of driven frames that took one; false
+ * before the first. For the kicks of the body's recoil that tell automatic fire (src/arm_weight.h tfp_arm_kick_step). */
+bool tfp_arm_drive_body_socket(float out[3], uint64_t *now, uint32_t *frame);
 void tfp_arm_drive_set_fire(bool down);
 void tfp_arm_drive_set_shake_trace(bool on, void (*kick)(float out[3]));
 unsigned tfp_arm_drive_shake_take(TfpArmShake *out, unsigned max);
