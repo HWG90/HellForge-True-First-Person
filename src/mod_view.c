@@ -162,6 +162,7 @@ static bool panel_wanted;
  * shoulder instead of following the body; rest_trace.txt makes the "Rest:" line (the resting weapon pose, once a
  * second) come every tick. */
 static bool arms_live, arms_keep, arms_restore, arms_bend, arms_rest_trace, grip_off;
+static bool shake_trace; /* round 78: shake_trace.txt beside the DLL, the feel build: one "Shake:" line per driven frame (src/arm_drive.h TfpArmShake) */
 /* Round 69 and 70 switches, files beside the DLL read once at the start (src/write_point.h tfp_write_point_want):
  *   arms_prepare: the render preparation's slot (application table +0x30) goes in with the draw's. Round 70: by default
  *     (round 69: only with arms_prepare.txt, which is still read and changes nothing): with Animated arms off the left arm's
@@ -813,7 +814,34 @@ static void hold_start(void) { /* after tfp_wire_init and tfp_wire_options_start
  * The arm drive: only the flag. arms_tick, later in the same tick, does the rest with the discipline it has for
  * The toggle key (U): on, the render hook goes in (retried every 500 ms, refusals said once); off, the drive is switched off,
  * the game's joint values are put back here on the game thread, and only then the hook comes out. */
-static void option_arms(void *user, bool on) { (void)user; arms_live = on; }
+static bool arms_option; /* round 78: the option's own answer, under shake_try.txt's arms= (feel build) */
+static bool shake_fire_off; /* round 78 lever (shake_try.txt fire=off): sustained fire does not hide the copy (the build before round 78) */
+static int shake_style = -1, shake_arms = -1; /* round 78 lever (shake_try.txt): -1 the user's, 0 off / Stable, 1 on / Bodycam */
+static void option_arms(void *user, bool on) { (void)user; arms_option = on; arms_live = shake_arms >= 0 ? shake_arms == 1 : on; }
+#ifdef TFP_FEEL
+/* Round 78 lever (feel build, a test): shake_try.txt in the user's folder (beside locked_view.json), read once a second:
+ * words style=bodycam|stable|user and arms=on|off|user override the camera style and Animated arms live; fire=off: sustained
+ * fire does not hide the arm copy (src/arm_weight.h tfp_arm_fire_step), the behaviour before round 78, for the comparison. */
+static void shake_try_poll(uint64_t now) {
+  static uint64_t next;
+  static char told[96] = "";
+  if (now < next) return;
+  next = now + 1000;
+  char path[MAX_PATH + 32] = "", text[96] = "";
+  if (!user_file_path(path, sizeof path, TFP_SETTINGS_FILE, false)) return;
+  char *slash = strrchr(path, '\\');
+  if (!slash) return;
+  strcpy(slash + 1, "shake_try.txt");
+  const size_t n = read_file(path, text, sizeof text - 1);
+  text[n < sizeof text ? n : sizeof text - 1] = 0;
+  shake_style = strstr(text, "style=bodycam") ? 1 : strstr(text, "style=stable") ? 0 : -1;
+  shake_arms = strstr(text, "arms=on") ? 1 : strstr(text, "arms=off") ? 0 : -1;
+  shake_fire_off = strstr(text, "fire=off") != NULL;
+  arms_live = shake_arms >= 0 ? shake_arms == 1 : arms_option;
+  for (char *c = text; *c; ++c) if (*c == '\r' || *c == '\n') *c = ' ';
+  if (strcmp(text, told)) { snprintf(told, sizeof told, "%s", text); say("Test: shake_try.txt: \"%s\" (style %d, arms %d; -1: the user's; sustained fire hides the copy: %s)", text, shake_style, shake_arms, shake_fire_off ? "no" : "yes"); }
+}
+#endif
 /* The action hold: the controller's switch (an exit an action causes is held back, or taken as in retail), the
  * backend's (how a lease is released after a hold) and the binder's per-tick part. Off, the pose helper's tolerance
  * and the arm drive's two hold flags are cleared once, since the binder's tick no longer reaches them. No lease is
@@ -928,6 +956,9 @@ static void arms_tick(void) {
   static bool hook_fired_told;
   static TfpArmDriveStats before;
   const uint64_t now = GetTickCount64();
+#ifdef TFP_FEEL
+  shake_try_poll(now);
+#endif
   const bool wanted = (arms_live || arms_bend) && wire.controller.enabled;
   /* Round 63: with Animated arms off the game's own arms are posed by the game's IK onto the gun's IK_left, so the hook is
    * also wanted for the IK target alone (src/arm_drive.h tfp_arm_drive_set_game_ik_alone): the grip option on, no test file
@@ -960,10 +991,20 @@ static void arms_tick(void) {
     }
     aiming = tfp_arm_aiming(active, active && (aim_motion->state.action == TFP_ACT_AIM || aim_motion->state.action == TFP_ACT_ADS), holding,
                             flags_read, flags_aim, wanted && aiming);
+    /* Round 78: sustained fire hides the copy as aiming does (src/arm_weight.h tfp_arm_fire_step): the body's recoil shook the
+     * arms at the hip. The left mouse button, as the rest's gate reads it (the game's key bindings are not read). */
+    static TfpArmFire fire;
+    const bool sustained = tfp_arm_fire_step(&fire, tfp_win_focused() && tfp_win_key_down(VK_LBUTTON), weighed ? (float)(now - weighed) : 0) && !shake_fire_off;
+    static bool told_sustained;
+    if (wanted && sustained != told_sustained)
+      say(sustained ? "Arms: sustained fire (the fire button held %.0f ms): the copy gives way to the game's own pose and its recoil"
+                    : "Arms: sustained fire over (%.0f ms after the button was let go): the copy comes back", (double)(sustained ? TFP_ARM_FIRE_HOLD_MS : TFP_ARM_FIRE_LINGER_MS));
+    told_sustained = wanted && sustained;
+    const bool hidden = tfp_arm_hidden(aiming, sustained);
     static bool was_wanted;
-    if (wanted && !was_wanted) weight = aiming ? 0 : 1; /* the drive starts: nothing of it was shown, so there is nothing to fade from */
+    if (wanted && !was_wanted) weight = hidden ? 0 : 1; /* the drive starts: nothing of it was shown, so there is nothing to fade from */
     was_wanted = wanted;
-    weight = tfp_arm_weight_step(weight, aiming, weighed ? (float)(now - weighed) : 0); weighed = now;
+    weight = tfp_arm_weight_step(weight, hidden, weighed ? (float)(now - weighed) : 0); weighed = now;
     tfp_arm_drive_set(wanted, tfp_arm_drive_put_back(arms_keep, arms_restore), weight);
     /* Round 23: the left hand on the weapon's grip (src/offhand_grip.h): the option, the test switch, a handgun at the hip */
     tfp_arm_drive_set_grip(!grip_off && tfp_wire_settings_first_person_arms(&wire), tfp_wire_settings_sidearm(&wire));
@@ -994,6 +1035,25 @@ static void arms_tick(void) {
     uint32_t key = 0;
     unsigned why = 0;
     const unsigned rest = tfp_arm_drive_rest_of(&sample, &key, &why);
+#ifdef TFP_FEEL
+    tfp_arm_drive_set_fire(sample.fire);
+    if (shake_trace) { /* round 78: the drawn weapon against the eye, every driven frame since the last tick */
+      static bool told_shake;
+      if (!told_shake) told_shake = true, tfp_arm_drive_set_shake_trace(true, tfp_camera_last_kick),
+                       say("Test: shake_trace.txt: one \"Shake:\" line per driven frame (the drawn socket, the game's own, the rig's root, in the eye's frame; the body's socket in the anchor's; the eye's turn; the camera kick)");
+      TfpArmShake ring[64];
+      for (unsigned n; (n = tfp_arm_drive_shake_take(ring, 64));)
+        for (unsigned i = 0; i < n; i++) {
+          const TfpArmShake *k = &ring[i];
+          say("Shake: f=%u t=%llu w=%.2f fire=%d act=%s drawn=%.4f,%.4f,%.4f r=%.2f,%.2f,%.2f own=%.4f,%.4f,%.4f r=%.2f,%.2f,%.2f root=%.4f,%.4f,%.4f "
+              "body=%.4f,%.4f,%.4f r=%.2f,%.2f,%.2f eye=%.2f kick=%.2f,%.2f,%.2f", k->frame, (unsigned long long)k->now, (double)k->weight, k->fire,
+              live ? tfp_action_name(act) : "-", (double)k->drawn[0], (double)k->drawn[1], (double)k->drawn[2], (double)k->drawn[3], (double)k->drawn[4], (double)k->drawn[5],
+              (double)k->own[0], (double)k->own[1], (double)k->own[2], (double)k->own[3], (double)k->own[4], (double)k->own[5], (double)k->root[0], (double)k->root[1],
+              (double)k->root[2], (double)k->body[0], (double)k->body[1], (double)k->body[2], (double)k->body[3], (double)k->body[4], (double)k->body[5],
+              (double)k->eye_turn, (double)k->kick[0], (double)k->kick[1], (double)k->kick[2]);
+        }
+    }
+#endif
     TfpArmDriveStats a;
     tfp_arm_drive_set_rest(now, rest, key);
     tfp_arm_drive_set_rest_why(why);
@@ -1468,10 +1528,10 @@ static void start(void) {
         }
 #ifdef TFP_FEEL
         static const char *const arm_files[] = {"arms_live_keep.txt", "arms_live_restore.txt", "arm_bend.txt", "rest_trace.txt", "grip_off.txt", "game_ik_off.txt",
-                                                "visible_hand_on.txt", "arm_points.txt", "arms_prepare.txt", "arms_draw.txt"};
+                                                "visible_hand_on.txt", "arm_points.txt", "arms_prepare.txt", "arms_draw.txt", "shake_trace.txt"};
         bool *const arm_switches[] = {&arms_keep, &arms_restore, &arms_bend, &arms_rest_trace, &grip_off, &game_ik_off, &visible_hand_on, &arm_points,
-                                      &arms_prepare_file, &arms_draw};
-        for (int i = 0; i < 10; i++) {
+                                      &arms_prepare_file, &arms_draw, &shake_trace};
+        for (int i = 0; i < 11; i++) {
           strcpy(slash + 1, arm_files[i]);
           FILE *arm_file = fopen(parts_path, "r");
           if (arm_file) fclose(arm_file);
@@ -1765,7 +1825,7 @@ static void lock_note(void) { /* once a second while the view is on: frames by c
   if (now < next) return;
   next = now + 1000;
   /* The Locked view tab's options (src/wire_settings.h); lock_off.txt beside the DLL overrides the toggle. */
-  const bool bodycam = tfp_locked_view_bodycam(&wire); /* the camera style (src/camera_damp.h): live, like the sliders */
+  const bool bodycam = shake_style >= 0 ? shake_style == 1 : tfp_locked_view_bodycam(&wire); /* the camera style (src/camera_damp.h): live, like the sliders; round 78: shake_try.txt overrides it */
   tfp_camera_set_lock(lock_wanted && tfp_locked_view_camera_lock(&wire), (float)(tfp_locked_view_kick_strength(&wire)/100),
                       (float)tfp_locked_view_kick_max_degrees(&wire), 300.0f, (float)(tfp_locked_view_thrown_kick_strength(&wire)/100), 35.0f,
                       tfp_camera_damping_ms(tfp_locked_view_camera_damping(&wire)), bodycam);

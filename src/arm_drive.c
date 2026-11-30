@@ -2023,6 +2023,44 @@ const char *tfp_arm_drive_visible_arm_line(const TfpArmDriveVisible *v) {
 }
 
 /* ---- one frame (graft:662-817 graft_present, its steady action path) ---- */
+/* ---- round 78: the shake trace (arm_drive.h tfp_arm_drive_shake_take) ---- */
+enum { SHAKE_RING = 512 };
+static struct { void (*kick)(float out[3]); bool on, fire, has_eye; uint32_t frame; unsigned head, count; TfpGraftMatrix eye; TfpArmShake ring[SHAKE_RING]; } shake;
+static void shake_vector(const TfpGraftMatrix *m, float out[6]) {
+  float q[4] = {0, 0, 0, 1};
+  for (unsigned i = 0; i < 3; ++i) out[i] = m->values[12 + i];
+  if (!tfp_graft_quaternion(m, q)) { out[3] = out[4] = out[5] = NAN; return; }
+  if (q[3] < 0) q[0] = -q[0], q[1] = -q[1], q[2] = -q[2], q[3] = -q[3];
+  const float sine = sqrtf(q[0] * q[0] + q[1] * q[1] + q[2] * q[2]);
+  const float scale = sine > 1e-7f ? 2 * atan2f(sine, q[3]) / sine * 57.29578f : 2 * 57.29578f;
+  for (unsigned i = 0; i < 3; ++i) out[3 + i] = q[i] * scale;
+}
+static void shake_sample(const TfpGraftMatrix *rig_now, const TfpGraftMatrix *body_socket, const TfpGraftLocal *target, const TfpGraftLocal *base) {
+  if (!shake.on) return;
+  const unsigned socket = TFP_GRAFT_JOINTS - 1;
+  const TfpGraftMatrix *parent = &rig_now[d.map.parent[socket]], *eye = &rig_now[TFP_GRAFT_RIG_EYE];
+  const TfpGraftMatrix drawn_l = tfp_graft_local_matrix(target), own_l = tfp_graft_local_matrix(base);
+  const TfpGraftMatrix drawn_w = tfp_graft_product(&drawn_l, parent), own_w = tfp_graft_product(&own_l, parent);
+  const TfpGraftMatrix drawn = tfp_graft_relative(&drawn_w, eye), own = tfp_graft_relative(&own_w, eye), root = tfp_graft_relative(&rig_now[TFP_GRAFT_RIG_ROOT], eye);
+  TfpArmShake *s = &shake.ring[(shake.head + shake.count) % SHAKE_RING];
+  if (shake.count < SHAKE_RING) shake.count++; else shake.head = (shake.head + 1) % SHAKE_RING;
+  s->now = d.now, s->frame = ++shake.frame, s->weight = d.weight, s->fire = shake.fire;
+  shake_vector(&drawn, s->drawn), shake_vector(&own, s->own), shake_vector(body_socket, s->body);
+  for (unsigned i = 0; i < 3; ++i) s->root[i] = root.values[12 + i];
+  float m = 0, degrees = 0;
+  if (shake.has_eye) apart(eye, &shake.eye, &m, &degrees);
+  s->eye_turn = shake.has_eye ? degrees : 0, shake.eye = *eye, shake.has_eye = true;
+  s->kick[0] = s->kick[1] = s->kick[2] = 0;
+  if (shake.kick) shake.kick(s->kick);
+}
+void tfp_arm_drive_set_fire(bool down) { shake.fire = down; }
+void tfp_arm_drive_set_shake_trace(bool on, void (*kick)(float out[3])) { shake.on = on, shake.kick = kick; }
+unsigned tfp_arm_drive_shake_take(TfpArmShake *out, unsigned max) {
+  unsigned n = 0;
+  for (; n < max && shake.count; ++n, shake.head = (shake.head + 1) % SHAKE_RING, shake.count--) out[n] = shake.ring[shake.head];
+  return n;
+}
+
 static uint32_t drive(const Units *u) {
   static TfpGraftMatrix body[TFP_GRAFT_BODY_NODES], poses[TFP_GRAFT_JOINTS];
   static TfpGraftLocal current[TFP_GRAFT_RIG_NODES], base[TFP_GRAFT_JOINTS], target[TFP_GRAFT_JOINTS];
@@ -2069,6 +2107,11 @@ static uint32_t drive(const Units *u) {
       along += world * forward[k];
     }
     d.stats.draw.sock_m = isfinite(along) ? along : 0;
+    if (shake.on) { /* round 78 */
+      const TfpGraftMatrix anchor = tfp_graft_anchor(&d.map, body);
+      const TfpGraftMatrix source = tfp_graft_relative(&body[d.map.body[socket]], &anchor);
+      shake_sample(rig_now, &source, &target[socket], &base[socket]);
+    }
   }
   Tree tree = {0};
   bool changed = false;
@@ -2509,7 +2552,7 @@ const char *tfp_arm_drive_reason_name(uint32_t reason) {
       "pose not readable", "pose not rigid", "weapon units", "engine call faulted", "game values not put back yet"};
   return reason < TFP_ARM_REASONS ? names[reason] : "?";
 }
-void tfp_arm_drive_reset_for_tests(void) { memset(&d, 0, sizeof d), grip_units_last[0] = 0; }
+void tfp_arm_drive_reset_for_tests(void) { memset(&d, 0, sizeof d), memset(&shake, 0, sizeof shake), grip_units_last[0] = 0; }
 
 /* ---- the hold's log line (arm_drive.h); reads only ---- */
 void tfp_arm_drive_probe(uint32_t gun, TfpArmDriveProbe *out) {
