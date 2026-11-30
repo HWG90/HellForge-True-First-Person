@@ -84,6 +84,15 @@ void tfp_render_slot_set_skin_early(bool on);
 void tfp_render_slot_set_skin_late(bool on); /* round 81: the round 75 refill at the write (skin=on / skin=all), a lever only */
 void tfp_render_slot_skin_early_counts(uint64_t *patched, uint64_t *left, uint64_t *kept);
 const char *tfp_render_slot_apply_line(void);
+/* Round 81's check (src/write_point.h tfp_write_point_sync; game thread, between frames): the extra slots wanted from now on
+ * (a mask as tfp_render_slot_want_points) and whether the skin hook is; while the render hook is in, slots go in and out and
+ * the skin hook goes in at once (it never comes out). NULL, or why something did not go in. points_in: the slots in now. */
+const char *tfp_render_slot_sync(unsigned mask, bool skin);
+unsigned tfp_render_slot_points_in(void);
+/* Round 81's check (src/hook_cost.h), the Cost line's parts for the second since the last call (tick): the skin copy hook's
+ * time on the workers and the game thread (frames: the primary draws of that second), and the frame times. */
+void tfp_render_slot_hook_cost_line(char *out, size_t size, uint64_t frames);
+void tfp_render_slot_frame_line(char *out, size_t size);
 void tfp_render_slot_want_rig(bool on);
 bool tfp_render_slot_rig_hooked(void);
 #endif

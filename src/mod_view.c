@@ -183,7 +183,12 @@ static bool game_ik_off;
  * writes do not with Animated arms on). */
 static bool visible_hand_on, visible_hand_file; /* round 70: on by default; round 73: off again, the file switches it on (src/write_point.h); _file: the file itself is here */
 static bool visible_hand_off;                    /* round 81: on by default again (TFP_REACH_ON_BY_DEFAULT); the file visible_hand_off.txt switches it off */
-static bool skin_default;                        /* round 81: the early refill of the workers' skin messages (src/write_point.h want.early) */
+static bool skin_default;                        /* round 81: the early refill of the workers' skin messages (src/write_point.h want.early); round 81's check: live, with Animated arms off only */
+/* Round 81's check: the reach as it runs this tick (src/write_point.h tfp_write_point_live), and the feel build's reach_try.txt
+ * levers over the default: early_lever / quiet_lever -1 (the default), 0 or 1; skin_hold: skin_hook=out keeps the hook out */
+static bool reach_now;
+static int early_lever = -1, quiet_lever = -1;
+static bool skin_hold;
 /* Test switch depth_off.txt, read once at the start: the pose helper's zoom-depth term adds nothing on any frame, so
  * neither the rig nor its root is shifted for the optic. It is there to find out in the game whether that shift is
  * part of the unzoom gate's flipping (docs/design/specs/2026-11-23-gate-flip.md). */
@@ -896,8 +901,8 @@ static void arms_start(void) {
         "exe+0x318090, called at game+0xab76e8), the point the screen shows (rounds 69 and 70), from a shoulder fixed in the camera's frame, the hand "
         "turned to its forearm; the game's records go back once the draw has returned, evaluated by the game's next update. The drawn arm is the game's "
         "skin messages: the render side takes the workers' messages before the preparation, so those of the rig and its arm units are refilled as "
-        "they are copied (a code hook on exe+0x4f20b0, in for the session) from the last frame's reach on the rig's node 7 (round 81). Animated arms on "
-        "writes at the primary draw, as before (not shown). A file visible_hand_off.txt beside the DLL switches the reach off; arms_draw.txt keeps the "
+        "they are copied (a code hook on exe+0x4f20b0, in for the session once Animated arms is off) from the last frame's reach on the rig's node 7 (round 81). Animated arms on "
+        "writes at the primary draw, as before (not shown), with neither the preparation's slot nor that hook in (round 81's check). A file visible_hand_off.txt beside the DLL switches the reach off; arms_draw.txt keeps the "
         "draw for both and no reach%s", visible_hand_file ? "Test: visible_hand_on.txt" : "Arms", arms_prepare_file ? "; arms_prepare.txt is here and changes nothing" : "");
   else if (arms_draw && !arm_points)
     say("Test: arms_draw.txt: the arm drive writes at the primary draw with Animated arms off too (not shown, as before round 70); the left arm's reach %s",
@@ -981,15 +986,41 @@ static void arms_tick(void) {
   /* round 67b: also with game_ik_off.txt, for the probe ("Grip: visible hand:"); the left arm's reach only with visible_hand_on.txt */
   const bool ik_alone = !arms_live && !arms_bend && !grip_off && tfp_wire_settings_first_person_arms(&wire) && wire.controller.enabled;
   const bool hooked = wanted || ik_alone;
-  if (arms_prepare && !arm_points) { /* round 70: the option is live: Animated arms on at the draw, off before the preparation */
+  if (!arm_points) { /* round 70: the option is live: Animated arms on at the draw, off before the preparation. Round 81's check: the
+                      * preparation's slot, the skin hook, the early refill and the quiet put-back follow it (src/write_point.h
+                      * tfp_write_point_sync / _live): with Animated arms on nothing of them is in or runs (main's frame) */
     static int told_point = -1;
-    const unsigned point = tfp_write_point_want(arms_live || arms_bend, arms_draw, visible_hand_on, false).point;
-    if ((int)point != told_point) {
-      tfp_render_slot_set_point(point), tfp_arm_drive_set_early_point(point != TFP_WRITE_POINT_DRAW);
-      if (told_point >= 0) say("Arms: the arm drive writes %s (Animated arms %s)", tfp_write_point_name(point), arms_live || arms_bend ? "on" : "off");
-      told_point = (int)point;
+    static uint64_t next_sync;
+    static char told_sync[200];
+    const bool animated = arms_live || arms_bend;
+    TfpWritePointWant want = tfp_write_point_want(animated, arms_draw, visible_hand_on, false);
+    if (skin_hold) want = tfp_write_point_hold_skin(want);
+    const TfpWritePointSync sync = tfp_write_point_sync(tfp_render_slot_points_in(), tfp_render_slot_skin_hooked(), want);
+    if ((sync.slots_in || sync.slots_out || sync.skin_in) && (!tfp_render_slot_installed() || now >= next_sync)) {
+      const unsigned had = tfp_render_slot_points_in();
+      const bool had_skin = tfp_render_slot_skin_hooked(), installed = tfp_render_slot_installed();
+      const char *why = tfp_render_slot_sync(want.slots, want.skin);
+      if (installed) {
+        next_sync = why ? now + 500 : 0;
+        const unsigned has = tfp_render_slot_points_in(), prep = 1u << (TFP_WRITE_POINT_PREPARE - 1);
+        if ((had ^ has) & prep)
+          say("Arms: the render preparation's slot (application table +0x30) %s (Animated arms %s)", has & prep ? "in" : "out", animated ? "on" : "off");
+        if (!had_skin && tfp_render_slot_skin_hooked())
+          say("Arms: the skin matrix copy's hook in (exe+0x4f20b0, the reach's early refill, Animated arms off); it stays for the session");
+        if (why && strcmp(why, told_sync)) snprintf(told_sync, sizeof told_sync, "%s", why), say("Refused: arms: %s", why);
+      }
     }
-  }
+    const TfpWritePointLive live = tfp_write_point_live(tfp_render_slot_points_in(), tfp_render_slot_skin_hooked(), want);
+    reach_now = live.reach;
+    if ((int)live.point != told_point) {
+      tfp_render_slot_set_point(live.point), tfp_arm_drive_set_early_point(live.point != TFP_WRITE_POINT_DRAW);
+      if (told_point >= 0) say("Arms: the arm drive writes %s (Animated arms %s)", tfp_write_point_name(live.point), animated ? "on" : "off");
+      told_point = (int)live.point;
+    }
+    skin_default = live.early;
+    tfp_render_slot_set_skin_early(early_lever >= 0 ? early_lever == 1 : live.early);
+    tfp_arm_drive_set_reach_quiet(quiet_lever >= 0 ? quiet_lever == 1 : live.early);
+  } else reach_now = visible_hand_on;
   tfp_render_slot_tick();
   { /* While aiming the game's own aim pose shows (src/arm_weight.h): the copy fades out and back in 120 ms. */
     static float weight = 1; static uint64_t weighed;
@@ -1026,7 +1057,7 @@ static void arms_tick(void) {
     tfp_pose_set_sidearm(tfp_wire_settings_sidearm(&wire)); /* round 49e: for the "Reload rest:" line only */
     tfp_arm_drive_set_game_ik(!game_ik_off); /* round 42b: the game's IK target on a fitted grip (only while the grip runs) */
     tfp_arm_drive_set_game_ik_alone(ik_alone); /* round 63: and with the drive off */
-    tfp_arm_drive_set_visible_hand(visible_hand_on); /* round 67b: with the drive off, the rig's left arm reached onto a fitted grip (round 81: by default) */
+    tfp_arm_drive_set_visible_hand(reach_now); /* round 67b: with the drive off, the rig's left arm reached onto a fitted grip (round 81: by default; its check: once the preparation's slot is in) */
     tfp_arm_drive_set_grip_thumb(!tfp_locked_view_foregrip_thumb_wrapped(&wire)); /* round 42b: "Foregrip thumb", Straight unless Wrapped */
   }
   { /* The resting weapon pose (src/arm_drive.h): the clock, whether this tick is a rest and in which stance, and the body's layer states.
@@ -1080,10 +1111,10 @@ static void arms_tick(void) {
       tfp_arm_drive_rest_take(&seen);
       if (seen.frames) say("Rest: %s", tfp_arm_drive_rest_line(&seen));
     }
-    if (skin_default) { /* round 81: the reach's meshes for the early refill of the workers' skin messages, every tick (the feel build's
-                         * block below does the same with its levers) */
+    { /* round 81: the reach's meshes for the early refill of the workers' skin messages, every tick (the feel build's block below
+       * does the same with its levers); round 81's check: none without the early refill (Animated arms on), so the hook only forwards */
       uint64_t worlds[8];
-      const unsigned n = tfp_render_slot_skin_hooked() ? tfp_arm_drive_skin_worlds(worlds, 8) : 0;
+      const unsigned n = skin_default && tfp_render_slot_skin_hooked() ? tfp_arm_drive_skin_worlds(worlds, 8) : 0;
       tfp_render_slot_set_skin_meshes(worlds, n);
     }
 #ifdef TFP_FEEL
@@ -1220,16 +1251,21 @@ static void arms_tick(void) {
            * word keeps the default) */
           skin_try = strstr(text, "skin=on") != NULL || strstr(text, "skin=all") != NULL || strstr(text, "skin=early") != NULL;
           const bool late = strstr(text, "skin=on") != NULL || strstr(text, "skin=all") != NULL;
-          const bool early = strstr(text, "skin=early") != NULL || (!strstr(text, "skin=") && skin_default);
+          early_lever = strstr(text, "skin=early") ? 1 : strstr(text, "skin=") ? 0 : -1; /* round 81's check: the tick applies it over the default */
+          const bool early = early_lever >= 0 ? early_lever == 1 : skin_default;
+          skin_hold = strstr(text, "skin_hook=out") != NULL; /* round 81's check: the hook kept out (if not in yet), for the cost's comparison */
           tfp_render_slot_set_skin_late(late), tfp_render_slot_set_skin_early(early);
           tfp_render_slot_set_skin_all(strstr(text, "skin=all") != NULL); /* round 81: the put-back's messages too */
           tfp_render_slot_set_apply_probe(strstr(text, "probe=apply") != NULL); /* round 81: the render side's queues read before applying */
-          const bool quiet = strstr(text, "put_back=locals") ? true : strstr(text, "put_back=update") ? false : arm_points ? TFP_REACH_QUIET : skin_default;
+          quiet_lever = strstr(text, "put_back=locals") ? 1 : strstr(text, "put_back=update") ? 0 : arm_points ? (int)TFP_REACH_QUIET : -1;
+          const bool quiet = quiet_lever >= 0 ? quiet_lever == 1 : skin_default;
           tfp_arm_drive_set_reach_quiet(quiet); /* round 81 */
           say("Test: reach_try.txt: the reach's put-back after the draw %s; the put-back's skin messages %s", quiet ? "writes the records only (put_back=locals; round 81)" : "writes the records and updates the rig and its arm units",
               strstr(text, "skin=all") ? "refilled with the reach's matrices (skin=all; round 81)" : "left as the game made them");
           say("Test: reach_try.txt: the workers' skin messages of the reach's meshes %s%s", early ? "are refilled as they are copied, from the last frame's reach on the rig's node 7 (round 81)" : "are left as the game copied them",
               late ? "; at the write they are refilled from the reach's meshes' own world matrices (skin=on; round 75)" : "");
+          if (skin_hold) say("Test: reach_try.txt: skin_hook=out: the skin matrix copy's hook %s (round 81's check: the cost's comparison)",
+                             tfp_render_slot_skin_hooked() ? "is in already and stays for the session (only the early refill stops)" : "is kept out, and so the early refill");
           say("Test: reach_try.txt: the gun's units %s; %u us waited before the write at the render preparation",
               tree ? "brought up to date after this mod's writes (round 73)" : "not brought up to date (tree=off, as up to round 72)", wait);
           say("Test: reach_try.txt: the reach's writes go back %s", keep ? "before the next write (kept past the draw: round 71)" : "after the draw");
@@ -1325,7 +1361,10 @@ static void arms_tick(void) {
       const char *why = tfp_render_slot_install();
       if (!why) say("Arms: render hook in (application table +0x28, was the world renderer exe+0x318150)%s",
                     arm_points ? "; with it update_animations (WorldAPI +0x3f0), update_scene (+0x420), the main update's end (+0x30), the render preparation (application +0x30) the code hook after the first-person rig's update (game+0x127a420) and the one on the skin matrix copy (exe+0x4f20b0), pins matched: arm_points.txt"
-                    : arms_prepare ? "; with it the render preparation (application table +0x30, was exe+0x318090), where the reach with Animated arms off writes" : "");
+                    : (tfp_render_slot_points_in() & (1u << (TFP_WRITE_POINT_PREPARE - 1)))
+                        ? (tfp_render_slot_skin_hooked() ? "; with it the render preparation (application table +0x30, was exe+0x318090), where the reach with Animated arms off writes, and the skin matrix copy's hook (exe+0x4f20b0, the early refill)"
+                                                         : "; with it the render preparation (application table +0x30, was exe+0x318090), where the reach with Animated arms off writes")
+                        : "");
       else if (strcmp(why, arms_refusal)) { /* one line per reason, not one per try */
         snprintf(arms_refusal, sizeof arms_refusal, "%s", why);
         say("Refused: arms: the render hook was not put in: %s", why);
@@ -1362,12 +1401,15 @@ static void arms_tick(void) {
     uint64_t draws = 0, missed = 0, refused = 0, off_thread = 0; /* round 71: draws that show the game's own pose */
     tfp_render_slot_misses(&draws, &missed, &refused, &off_thread);
     const uint64_t kept = tfp_arm_drive_kept_take();
+    char hook_line[400], frame_line[120]; /* round 81's check: the skin copy hook's cost on the workers, the frame times */
+    tfp_render_slot_hook_cost_line(hook_line, sizeof hook_line, draws);
+    tfp_render_slot_frame_line(frame_line, sizeof frame_line);
     say("Cost: tick %.0f us mean, %.0f us largest over %ld ticks; arms in the draw %.0f us mean, %.0f us largest over %llu frames; "
         "write point: %llu primary draws, %llu without the chosen point's write before them (the game's own pose drawn), %llu calls of the "
-        "point refused, %llu draws off the game thread, the reach kept past %llu",
+        "point refused, %llu draws off the game thread, the reach kept past %llu; %s; %s",
         tick_cost_count ? (double)tick_cost_total * us / (double)tick_cost_count : 0, (double)tick_cost_max * us, (long)tick_cost_count, mean, most,
         (unsigned long long)drawn, (unsigned long long)draws, (unsigned long long)missed, (unsigned long long)refused, (unsigned long long)off_thread,
-        (unsigned long long)kept);
+        (unsigned long long)kept, hook_line, frame_line);
     { /* round 72: the frame's points in time (src/render_slot.h tfp_render_slot_timing) */
       double gap_mean[4], gap_most[4];
       tfp_render_slot_timing(gap_mean, gap_most);

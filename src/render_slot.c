@@ -42,6 +42,7 @@
 #include "rig_hook.h"
 #include "copy_watch.h"
 #include "skin_patch.h"
+#include "hook_cost.h"
 
 #define B_GAME_PRIMARY_CALL   UINT32_C(0xab7ac7)  /* host:149 */
 #define B_HEX_PRIMARY_CALL    "488b053ae886024c8bc583bb78c40a0002" /* host:143 */
@@ -181,8 +182,25 @@ static void early_refill(uint8_t *node, uint64_t worlds) {
     return;
   }
 }
+/* Round 81's check (src/hook_cost.h): the detour's own time and the copy's, per thread, every call. */
+static TfpHookCostSlot skin_cost[TFP_HOOK_COST_SLOTS] __attribute__((aligned(64)));
+static volatile LONG64 skin_cost_shared_calls, skin_cost_shared_own;
+static bool skin_cost_claim(volatile uint32_t *tid, uint32_t want) {
+  const LONG was = InterlockedCompareExchange((volatile LONG *)tid, (LONG)want, 0);
+  return was == 0 || (uint32_t)was == want;
+}
+static void skin_after_copy(void *queue, void *graph, const int32_t *indices, uint32_t count);
 static void skin_detour(void *queue, void *graph, const int32_t *indices, uint32_t count) {
+  const uint64_t t0 = __rdtsc();
   ((SkinCopy)(uintptr_t)skin_original)(queue, graph, indices, count);
+  const uint64_t t1 = __rdtsc();
+  skin_after_copy(queue, graph, indices, count);
+  const uint64_t t2 = __rdtsc();
+  TfpHookCostSlot *slot = tfp_hook_cost_slot(skin_cost, (uint32_t)GetCurrentThreadId(), skin_cost_claim);
+  if (slot) tfp_hook_cost_add(slot, t1 - t0, t2 - t1);
+  else InterlockedIncrement64(&skin_cost_shared_calls), InterlockedExchangeAdd64(&skin_cost_shared_own, (LONG64)(t2 - t1));
+}
+static void skin_after_copy(void *queue, void *graph, const int32_t *indices, uint32_t count) {
   if (!InterlockedCompareExchange(&skin_on, 0, 0) || !queue || !graph || !count) return;
   const LONG64 worlds = *(volatile LONG64 *)((uint8_t *)graph + TFP_SKIN_GRAPH_WORLDS); /* the copy has just read it */
   bool ours = false;
@@ -650,34 +668,65 @@ static const char *rig_install(void) {
 }
 void tfp_render_slot_set_point(unsigned p) { InterlockedExchange(&point, p < TFP_WRITE_POINTS ? (LONG)p : 0); }
 unsigned tfp_render_slot_point(void) { return (unsigned)InterlockedCompareExchange(&point, 0, 0); }
+/* One extra slot in. NULL: in (or already). */
+static const char *extra_install(int i) {
+  const uint64_t exe = tfp_win_exe();
+  uint64_t slot = 0, current = 0;
+  uintptr_t found = 0;
+  if (extras[i].slot) return NULL;
+  const char *why = extra_contract(i, &slot, &current);
+  if (why) return why;
+  if (current == extra_thunk_address(i)) { extras[i].slot = slot, extras[i].original = exe + extras[i].function_exe; return NULL; }
+  extras[i].original = current;
+  if (!fp_atomic_pointer((uintptr_t)slot, (uintptr_t)current, (uintptr_t)extra_thunk_address(i), &found) || found != current)
+    return snprintf(extra_text, sizeof extra_text, "the slot of %s changed hands while the hook was going in", extras[i].name), extra_text;
+  extras[i].slot = slot;
+  return NULL;
+}
 /* Puts the wanted extra slots in (all or none). NULL: in. */
 static const char *extras_install(void) {
-  const uint64_t exe = tfp_win_exe();
   for (int i = 0; i < EXTRAS; i++) {
     if (!(extras_wanted & (1u << i))) continue;
-    uint64_t slot = 0, current = 0;
-    uintptr_t found = 0;
-    const char *why = extra_contract(i, &slot, &current);
+    const char *why = extra_install(i);
     if (why) return why;
-    if (current == extra_thunk_address(i)) { extras[i].slot = slot, extras[i].original = exe + extras[i].function_exe; continue; }
-    extras[i].original = current;
-    if (!fp_atomic_pointer((uintptr_t)slot, (uintptr_t)current, (uintptr_t)extra_thunk_address(i), &found) || found != current)
-      return snprintf(extra_text, sizeof extra_text, "the slot of %s changed hands while the hook was going in", extras[i].name), extra_text;
-    extras[i].slot = slot;
   }
   return NULL;
 }
+static unsigned extra_restore(int i) {
+  uintptr_t found = 0;
+  unsigned restored = 0;
+  if (!extras[i].slot) return 0;
+  if (fp_atomic_pointer((uintptr_t)extras[i].slot, (uintptr_t)extra_thunk_address(i), (uintptr_t)extras[i].original, &found) &&
+      found == extra_thunk_address(i))
+    restored++;
+  extras[i].slot = 0;
+  return restored;
+}
 static unsigned extras_restore(void) {
   unsigned restored = 0;
-  for (int i = 0; i < EXTRAS; i++) {
-    uintptr_t found = 0;
-    if (!extras[i].slot) continue;
-    if (fp_atomic_pointer((uintptr_t)extras[i].slot, (uintptr_t)extra_thunk_address(i), (uintptr_t)extras[i].original, &found) &&
-        found == extra_thunk_address(i))
-      restored++;
-    extras[i].slot = 0;
-  }
+  for (int i = 0; i < EXTRAS; i++) restored += extra_restore(i);
   return restored;
+}
+static const char *skin_install(void);
+unsigned tfp_render_slot_points_in(void) {
+  unsigned mask = 0;
+  for (int i = 0; i < EXTRAS; i++)
+    if (extras[i].slot) mask |= 1u << i;
+  return mask;
+}
+/* Round 81's check (src/write_point.h tfp_write_point_sync): the wanted slots and the skin hook from now on; while the render
+ * hook is in, the slots go in or out and the hook goes in at once (game thread, between frames). */
+const char *tfp_render_slot_sync(unsigned mask, bool skin) {
+  extras_wanted = mask & ((1u << EXTRAS) - 1);
+  skin_wanted = skin; /* the next install's; once in, the hook stays for the session whatever is wanted */
+  if (!hook.slot) return NULL;  /* the next tfp_render_slot_install puts them in */
+  const char *why = NULL;
+  for (int i = 0; i < EXTRAS; i++) {
+    if (!(extras_wanted & (1u << i))) extra_restore(i);
+    else if (!why) why = extra_install(i);
+  }
+  if (!why && skin) why = skin_install();
+  return why;
 }
 const char *tfp_render_slot_contract(void) {
   Contract c;
@@ -752,6 +801,39 @@ void tfp_render_slot_tick(void) {
   InterlockedExchange(&tick_thread, (LONG)GetCurrentThreadId());
 }
 
+/* Round 81's check: the game thread's primary draws, entry to entry (src/hook_cost.h), for the Cost line. */
+static TfpFrameTimes frame_times;
+static LONG64 frame_last;
+static void frame_time(void) {
+  LARGE_INTEGER now, rate;
+  QueryPerformanceCounter(&now), QueryPerformanceFrequency(&rate);
+  if (frame_last && now.QuadPart > frame_last) tfp_frame_times_add(&frame_times, (uint64_t)(now.QuadPart - frame_last), (uint64_t)((double)rate.QuadPart * TFP_FRAME_SLOW_MS / 1000.0));
+  frame_last = now.QuadPart;
+}
+void tfp_render_slot_frame_line(char *out, size_t size) {
+  LARGE_INTEGER rate;
+  QueryPerformanceFrequency(&rate);
+  tfp_frame_times_line(out, size, &frame_times, (double)rate.QuadPart);
+  tfp_frame_times_take(&frame_times);
+}
+/* Round 81's check: the skin copy hook's cost in the second since the last call (tick); frames: the primary draws in it. The
+ * counter's rate is measured against QPC between calls. */
+void tfp_render_slot_hook_cost_line(char *out, size_t size, uint64_t frames) {
+  static TfpHookCostTotals before;
+  static uint64_t tsc_before;
+  static LONG64 qpc_before;
+  TfpHookCostTotals now;
+  LARGE_INTEGER q, rate;
+  const uint64_t tsc = __rdtsc();
+  QueryPerformanceCounter(&q), QueryPerformanceFrequency(&rate);
+  const double seconds = qpc_before && rate.QuadPart ? (double)(q.QuadPart - qpc_before) / (double)rate.QuadPart : 0;
+  const double ticks_us = seconds > 0.2 && tsc > tsc_before ? (double)(tsc - tsc_before) / (seconds * 1e6) : 0;
+  tfp_hook_cost_sum(skin_cost, (uint32_t)InterlockedCompareExchange(&tick_thread, 0, 0), (uint64_t)InterlockedCompareExchange64(&skin_cost_shared_calls, 0, 0),
+                    (uint64_t)InterlockedCompareExchange64(&skin_cost_shared_own, 0, 0), &now);
+  tfp_hook_cost_line(out, size, skin_hooked, &now, &before, ticks_us, frames);
+  before = now, tsc_before = tsc, qpc_before = q.QuadPart;
+}
+
 /* ---- the function in the slot (host:364-429) ---- */
 static __declspec(noinline) void render_thunk(void *world, void *camera, void *viewport, const float *optional4, void *opaque5, const void *opaque6,
                                               uint32_t opaque7, uint32_t opaque8) {
@@ -770,6 +852,7 @@ static __declspec(noinline) void render_thunk(void *world, void *camera, void *v
       InterlockedIncrement(&miss_off_thread);
       tfp_arm_drive_render((uint64_t)(uintptr_t)world, false); /* counted as a refusal; nothing read or written */
     } else if (!depth && slot_owned()) {
+      frame_time(); /* round 81's check */
       depth = 1;
       stamp(3);
       tfp_copy_watch_point(TFP_CW_DRAW);
