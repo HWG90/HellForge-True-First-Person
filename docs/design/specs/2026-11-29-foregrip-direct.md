@@ -1641,3 +1641,62 @@ after a throw in mission 23.
 [ADS return measurements](/home/goose/.cache/tfp-arm-return.FpiIXmyK/ads-return-comparison.json) ·
 [Action matrix](/home/goose/.cache/tfp-regular-action-matrix.PWLFhsS9/action-summary.json) ·
 [Grenade and swap render checks](/home/goose/.cache/tfp-regular-action-matrix.PWLFhsS9/render-draw-summary.json)
+
+#### Normal MG-43 pickup, Senator reload and the missing melee motion
+
+In mission 71, a ground-spawned MG-43 was picked up with the normal
+interact input. The same entity was confirmed in the support slot,
+in hand, and on the regular first-person rig. Both hands stayed
+planted through the recorded turns and burst. During the reload,
+both eventually followed the game and then returned to carry.
+The equipped Senator also released its trigger hand once its
+reload moved it out of the grip, then replanted both hands.
+The same ground-pickup approach did not equip the Liberator in
+mission 28.
+
+The Adjudicator emitted three ordinary melee animations under the
+same input in third person. During the matching planted first-person
+pass, both wrists remained fixed relative to the receiver and the
+receiver moved at most 4.91 mm in a frame. The copied pass confirmed
+the underlying body weapon swing, even though the weapon's visible
+first-person movement was still small. The existing action selector
+reported idle or crouch through the swing.
+
+Mission 28 logged the body socket in the existing arm alignment
+frame. Its displacement during the tested melee repeats reached
+0.76–0.88 m across the standing and crouched Adjudicator and the
+standing Senator. Ordinary Adjudicator turns and strafes reached
+0.43 m and 127°, while the fire sequence reached 0.10 m and 9°.
+The movement sample rules out a simple low displacement-and-angle
+trigger.
+
+[Normal MG-43 pickup and fire](/home/goose/.cache/tfp-melee-normal-equip.9fYxWv9O/normal-mg43-pickup.mp4) ·
+[Senator reload](/home/goose/.cache/tfp-melee-normal-equip.9fYxWv9O/senator-reload.mp4) ·
+[Third-person melee frames](/home/goose/.cache/tfp-melee-normal-equip.9fYxWv9O/third-person-melee-detail.jpg) ·
+[Body alignment frame measurements](/home/goose/.cache/tfp-melee-gesture-witness.q36XmEz9/gesture-witness.json)
+
+The read-only `Shake:` trace also records the weapon socket relative
+to the nearest shared ancestor of the body's shoulders. The binder
+walks the verified body links to find that node. The recorded
+fixture resolves it to node 28. The trace reports when a shared
+ancestor or a rigid pose is unavailable.
+
+Mission 135 repeated the inputs in the torso frame. The table gives
+the greatest displacement from the pre-input hold in each pass.
+
+| Input | Socket displacement |
+| --- | ---: |
+| Adjudicator turn and strafe | 233 mm |
+| Adjudicator burst | 79 mm |
+| Adjudicator standing melee | 725 mm |
+| Adjudicator crouched melee | 593 mm |
+| Senator standing melee | 858 mm |
+
+Every recorded strike crossed 350 mm in a separate episode, and
+no sample in the turn, strafe or burst controls crossed it. This
+supports testing a torso-relative action gate. Timing before the
+first visible movement, simultaneous turning and melee, and more
+weapons still need checks. The added trace performs no pose writes.
+
+[Torso-relative measurements](/home/goose/.cache/tfp-torso-gesture.pV37bLKp/torso-witness.json) ·
+[Measured action episodes](/home/goose/.cache/tfp-torso-gesture.pV37bLKp/witness-separation.json)

@@ -1457,11 +1457,13 @@ static void arms_tick(void) {
         for (unsigned i = 0; i < n; i++) {
           const TfpArmShake *k = &ring[i];
           say("Shake: f=%u t=%llu w=%.2f fire=%d act=%s drawn=%.4f,%.4f,%.4f r=%.2f,%.2f,%.2f own=%.4f,%.4f,%.4f r=%.2f,%.2f,%.2f root=%.4f,%.4f,%.4f "
-              "body=%.4f,%.4f,%.4f r=%.2f,%.2f,%.2f eye=%.2f kick=%.2f,%.2f,%.2f", k->frame, (unsigned long long)k->now, (double)k->weight, k->fire,
+              "body=%.4f,%.4f,%.4f r=%.2f,%.2f,%.2f eye=%.2f kick=%.2f,%.2f,%.2f torso_known=%d torso=%.4f,%.4f,%.4f tr=%.2f,%.2f,%.2f",
+              k->frame, (unsigned long long)k->now, (double)k->weight, k->fire,
               live ? tfp_action_name(act) : "-", (double)k->drawn[0], (double)k->drawn[1], (double)k->drawn[2], (double)k->drawn[3], (double)k->drawn[4], (double)k->drawn[5],
               (double)k->own[0], (double)k->own[1], (double)k->own[2], (double)k->own[3], (double)k->own[4], (double)k->own[5], (double)k->root[0], (double)k->root[1],
               (double)k->root[2], (double)k->body[0], (double)k->body[1], (double)k->body[2], (double)k->body[3], (double)k->body[4], (double)k->body[5],
-              (double)k->eye_turn, (double)k->kick[0], (double)k->kick[1], (double)k->kick[2]);
+              (double)k->eye_turn, (double)k->kick[0], (double)k->kick[1], (double)k->kick[2], k->has_torso,
+              (double)k->torso[0], (double)k->torso[1], (double)k->torso[2], (double)k->torso[3], (double)k->torso[4], (double)k->torso[5]);
         }
     }
     if (hand_trace) {

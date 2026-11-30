@@ -4571,6 +4571,9 @@ static void test_shake_trace(void) {
   CHECK(!tfp_arm_drive_render(WORLD, true) && stats().frames == 1);
   CHECK(tfp_arm_drive_shake_take(got, 8) == 1 && tfp_arm_drive_shake_take(got + 1, 7) == 0);
   CHECK(got[0].fire && got[0].weight == .5f && got[0].frame >= 1 && got[0].eye_turn == 0 && got[0].kick[0] == 1 && got[0].kick[2] == 3);
+  const TfpGraftMatrix socket_in_torso = tfp_graft_relative(&body_now[84], &body_now[28]);
+  CHECK(got[0].has_torso);
+  for (unsigned i = 0; i < 3; ++i) CHECK(fabsf(got[0].torso[i] - socket_in_torso.values[12 + i]) < 1e-4f);
   { /* the drawn socket: the socket local the drive wrote, through the rig's root, in the eye's frame */
     TfpGraftLocal now[TFP_GRAFT_RIG_NODES];
     rig_locals(now);

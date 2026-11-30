@@ -552,13 +552,14 @@ void tfp_arm_drive_set_visible_hand(bool on);
  * shake_trace.txt; docs/design/specs/2026-11-29-mg-shake.md). Reads only what the drive already read. In the rig's eye's
  * frame (node 50, the game's camera): drawn: the socket (node 8) as this mod writes it, own: the game's own socket,
  * position (m) then rotation vector (degrees); root: the rig's root (node 7) position; body: the body's socket in the
- * drive's anchor frame (its own movement); eye_turn: the eye's turn in the world since the last sample (degrees). */
+ * drive's anchor frame; torso (when has_torso): the same socket in the body's shared shoulder ancestor's frame;
+ * eye_turn: the eye's turn in the world since the last sample (degrees). */
 typedef struct TfpArmShake {
   uint64_t now;
   uint32_t frame;
   float weight;
-  bool fire;
-  float drawn[6], own[6], root[3], body[6], eye_turn, kick[3]; /* kick: the camera's, through the trace's callback */
+  bool fire, has_torso;
+  float drawn[6], own[6], root[3], body[6], torso[6], eye_turn, kick[3]; /* kick: the camera's, through the trace's callback */
 } TfpArmShake;
 /* Round 78b: the third-person body's weapon socket (node 8's body counterpart) in the drive's anchor frame, metres, as the
  * last driven frame read it, with that frame's clock (the tick's, ms) and a count of driven frames that took one; false

@@ -185,6 +185,7 @@ static struct {
   TfpGraft map;
   unsigned joints; /* 42, or 1 for the test bend */
   unsigned view; /* the rig node with the view's axes (src/arm_graft.h tfp_graft_view_node); not for the test bend */
+  unsigned body_torso; /* first shared ancestor of the body's shoulder bones, 0 when unavailable */
   Units units;
   uintptr_t locals;
   uint32_t arms[ARM_UNITS];
@@ -780,6 +781,19 @@ static bool arm_rows(const Units *u, uint32_t *arms, uint8_t *layer, uint8_t *sl
   return true;
 }
 /* graft:210-229 graft_bind_rig, graft:135-144 graft_arm_units */
+static unsigned body_arm_ancestor(const uint32_t *links, unsigned left, unsigned right) {
+  bool ancestors[TFP_GRAFT_BODY_NODES] = {0};
+  while ((links[left] & 65535) == 1 && (links[left] >> 16) < left) {
+    left = links[left] >> 16;
+    ancestors[left] = true;
+  }
+  while ((links[right] & 65535) == 1 && (links[right] >> 16) < right) {
+    right = links[right] >> 16;
+    if (ancestors[right]) return right;
+  }
+  return 0;
+}
+
 static bool bind(const Units *u) {
   static uint32_t bn[TFP_GRAFT_BODY_NODES], bl[TFP_GRAFT_BODY_NODES], fn[TFP_GRAFT_RIG_NODES], fl[TFP_GRAFT_RIG_NODES];
   static TfpGraftMatrix body[TFP_GRAFT_BODY_NODES], fp[TFP_GRAFT_RIG_NODES];
@@ -802,6 +816,7 @@ static bool bind(const Units *u) {
         !tfp_graft_view_node(fl, &d.view) || !tfp_graft_view(body, &fp[d.view]) || !tfp_graft_bind(&d.map, bn, bl, fn, fl, body, fp))
       return false;
     d.joints = TFP_GRAFT_JOINTS;
+    d.body_torso = body_arm_ancestor(bl, d.map.body[0], d.map.body[20]);
     tfp_grip_fingers_find(&d.map, fn, &d.grip.fingers); /* not found: the fingers stay the body's */
   }
   if (!arm_rows(u, d.arms, d.arm_layer, d.arm_slot, &d.arm_count)) return false;
@@ -2250,7 +2265,8 @@ static void shake_vector(const TfpGraftMatrix *m, float out[6]) {
   const float scale = sine > 1e-7f ? 2 * atan2f(sine, q[3]) / sine * 57.29578f : 2 * 57.29578f;
   for (unsigned i = 0; i < 3; ++i) out[3 + i] = q[i] * scale;
 }
-static void shake_sample(const TfpGraftMatrix *rig_now, const TfpGraftMatrix *body_socket, const TfpGraftLocal *target, const TfpGraftLocal *base) {
+static void shake_sample(const TfpGraftMatrix *rig_now, const TfpGraftMatrix *body, const TfpGraftMatrix *body_socket,
+                         const TfpGraftLocal *target, const TfpGraftLocal *base) {
   if (!shake.on) return;
   const unsigned socket = TFP_GRAFT_JOINTS - 1;
   const TfpGraftMatrix *parent = &rig_now[d.map.parent[socket]], *eye = &rig_now[TFP_GRAFT_RIG_EYE];
@@ -2261,6 +2277,12 @@ static void shake_sample(const TfpGraftMatrix *rig_now, const TfpGraftMatrix *bo
   if (shake.count < SHAKE_RING) shake.count++; else shake.head = (shake.head + 1) % SHAKE_RING;
   s->now = d.now, s->frame = ++shake.frame, s->weight = d.weight, s->fire = shake.fire;
   shake_vector(&drawn, s->drawn), shake_vector(&own, s->own), shake_vector(body_socket, s->body);
+  s->has_torso = d.body_torso && tfp_graft_rigid(&body[d.body_torso]) && tfp_graft_rigid(&body[d.map.body[socket]]);
+  memset(s->torso, 0, sizeof s->torso);
+  if (s->has_torso) {
+    const TfpGraftMatrix in_torso = tfp_graft_relative(&body[d.map.body[socket]], &body[d.body_torso]);
+    shake_vector(&in_torso, s->torso);
+  }
   for (unsigned i = 0; i < 3; ++i) s->root[i] = root.values[12 + i];
   float m = 0, degrees = 0;
   if (shake.has_eye) apart(eye, &shake.eye, &m, &degrees);
@@ -2627,7 +2649,7 @@ static uint32_t drive(const Units *u, bool action, bool reloading) {
       const TfpGraftMatrix source = tfp_graft_relative(&body[d.map.body[socket]], &anchor);
       for (unsigned k = 0; k < 3; ++k) body_sock.at[k] = source.values[12 + k];
       body_sock.now = d.now, ++body_sock.frame;
-      if (shake.on) shake_sample(rig_now, &source, &target[socket], &base[socket]); /* round 78 */
+      if (shake.on) shake_sample(rig_now, body, &source, &target[socket], &base[socket]); /* round 78 */
     }
   }
   Tree tree = {0};
