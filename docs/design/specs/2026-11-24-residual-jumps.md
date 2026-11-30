@@ -2475,3 +2475,40 @@ full head clearance. The updated gate still needs a live replay.
 [Stance-verified trace](/home/goose/.cache/tfp-bodycam-prone.rA8ycIfs/confirmed-summary.json) ·
 [Bodycam fast turns](/home/goose/.cache/tfp-bodycam-prone.rA8ycIfs/wide-bodycam-pan-during-draw.mp4) ·
 [Steep Bodycam turns](/home/goose/.cache/tfp-bodycam-prone.rA8ycIfs/wide-bodycam-steep-pan-during-draw.mp4)
+
+#### Live replay of the earlier clearance start
+
+The first launch with the updated gate stood up on the first
+switch at the landing point. Mission 0 repeated the sequence 3.5 m
+away from the landing point. The game confirmed prone stance
+after every switch and the head height confirmed it at all 16
+native-to-head edges. All four passes used 120° Bodycam, planted
+arms and the fitted Liberator.
+
+| MG-43 to Liberator | First steps | Turns across the handoff |
+| --- | ---: | ---: |
+| Started at −27° pitch | 52 and 35 mm | −23° and +40° |
+| Started at −12° pitch | 40 and 43 mm | −38° and +40° |
+| Started at −32° pitch | 55 and 89 mm | −46° and +48° |
+| No mouse input during draw | 1.2 and 1.1 mm | −4° and −2° |
+
+The first deep turn and the first draw without mouse input
+exercised the updated gate. In each, the lead began 269 ms before
+the handoff, with the unshifted eye already 36 and 3 mm ahead of
+the head, respectively. A replay of those same measured native
+positions and directions with the previous gate gave an estimated
+126 and 101 mm first step, with zero native lead. On screen the
+steps were 55 and 1.2 mm. The sampled holsters show the outgoing
+MG-43 before the camera switches, with the view clear of the head.
+
+The 89 mm step on the deeper reverse turn was mostly backward
+along the new heading. The last presented native eye carried
+282 mm of approach, and the first head-camera eye retained the
+full 100 mm floor. The turn reduced the advance required by that
+floor quickly enough that the handoff dropped the extra forward
+position in one frame. The later release of that position is a
+separate continuity issue. The camera trial remains opt-in.
+
+[Stance-verified trace](/home/goose/.cache/tfp-clearance-route.Dc3mFWUo/confirmed-summary.json) ·
+[Measured lead from ahead of the head](/home/goose/.cache/tfp-clearance-route.Dc3mFWUo/early-start.json) ·
+[Steep fast-turn footage](/home/goose/.cache/tfp-clearance-route.Dc3mFWUo/wide-bodycam-deep-pan-during-draw.mp4)
