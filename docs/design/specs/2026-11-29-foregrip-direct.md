@@ -1444,3 +1444,26 @@ held frames across the turn, strafe and walk test window, with 0.000 m maximum g
 zero releases. The test included sharp yaw reversals and pitch changes. Afterward the reload released the hand and
 the grip was retaken, including through shoulder aim. The test session exited cleanly and its temporary settings were
 restored byte for byte. Logs and captures are in `~/.cache/tfp-r85/codex-takeover.95tA63/`.
+
+### Stock fore-end during strafe reversals
+
+The AR-23 Liberator with its stock fore-end reproduced the detachment in a
+clear-ground replay. Its support wrist moved 517–546 mm relative to the receiver
+with the stock presentation and 521–588 mm with the private forearm copy. The
+weapon socket stayed within 0.002 mm. The grip log recorded releases for
+third-person hand speed or distance with no reload or held action.
+
+With the native weapon socket retained, a single verified, readable `IK_left`
+on the receiver now uses the existing first-person grip check. The body-hand
+gate still covers an unverified stock target or a copied weapon socket. Reload
+and action holds release first, and the native hand can also release when it
+moves away from the target without an action flag. The offline regression
+covers a third-person arm swing, the reload and return, and the unflagged release.
+
+The repeat on build 25480438 used the same strafe inputs on a different mission
+layout. Peak wrist travel in clear-ground reversals was 10.0 mm with the stock
+presentation and 10.8 mm with the private forearms. The grip log recorded no
+uncommanded releases in those windows. Reload registered one action release,
+dropped the magazine from the linked parts, and reacquired the grip afterward.
+[Before replay](/home/goose/.cache/tfp-private-strafe-ab.0yz4xgjx/summary.json) ·
+[Fixed replay](/home/goose/.cache/tfp-stock-native-grip.opteth4t/summary.json)
