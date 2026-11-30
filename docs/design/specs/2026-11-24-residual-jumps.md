@@ -2002,8 +2002,14 @@ and matched the revised replay to trace precision over this qualifying event. Ro
 input carried 0.270 m. The revised DLL carried 0.123 m. The recovery step change at `14:29:07.670` fell
 from 0.074 m to 0.040 m. The initial peak step change remained 0.212 m. The earlier concrete-barrier vault
 used the existing low-vault path. Its replay had a larger fit error, so the comparison above uses only
-the railing vault. The Liberator and Senator both returned to the native view after swaps.
+the railing vault.
 [Bodycam replay](/home/goose/.cache/tfp-round87-bodycam.zWB650/replay-compare.txt)
+
+The stationary swaps to the Senator and back to the Liberator remained in first person. All 10 and 13
+draws in the respective 335 and 434 ms gaps used the head camera (kind 4). Both gaps began when the
+outgoing weapon left the hands. The largest timing-adjusted eye step change across either swap and
+its return was 0.023 m. The production view trace verifies camera ownership. Measuring arm and weapon
+presentation through the stow and draw requires a separate render capture.
 
 The verified Round 87 DLL is installed locally. Fresh harness session `cd69b287673b` loaded
 the mod and reached the ship on the secondary display `DP-1`. The promotion preserved the
@@ -2015,3 +2021,9 @@ and the largest vertical error from 0.289 m to 0.139 m in the one recorded uphil
 used a fixed activation frame from that recording. It needs a runtime gate and validation across other
 vaults before consideration for the installed build.
 [Uphill prototype output](/home/goose/.cache/tfp-uphill-ramp.fwGNfP/controller-out.txt)
+
+A runtime-shaped uphill gate was checked offline on 251,447 presented rows from 60 recordings.
+Five low vaults qualified. The controller reduced the largest step change in three of them, including
+0.090 m to 0.056 m on the Liberator uphill recording. It added 0.065 m of peak vertical error in one
+other case. The prototype remains offline while the cause of that error is investigated.
+[Five-vault replay](/home/goose/.cache/tfp-uphill-ramp.fwGNfP/response.txt)
