@@ -199,13 +199,16 @@ static inline float tfp_aim_lens_goal(TfpAimLens *a, float applied, double tick,
   return goal;
 }
 /* ---- Round 77 (docs/design/specs/2026-11-22-locked-view-design.md "Round 77"): a magnifying optic in full aim.
- * A tester on 0.7.0 (DigsBeard, the AR-23P Liberator Penetrator with a telescopic scope): in full aim the scope's ring
- * and reticle centred but a third of the screen high at most. With "Aim field of view" on "Your locked view" (or a
- * chosen value) full aim is shown at that field of view, not at the optic's zoom: the game seats the eyepiece at the
- * optic's own distance (0.1 to 0.35 m, src/ads_seat.h) for its own zoom, so at 90 degrees instead of the optic's 30 the
- * ring is drawn a third as wide (tan(15) / tan(45)) and nothing is magnified. The option "Scopes: the game's zoom" (on
- * by default) makes a magnifying optic take the game's zoom in full aim whatever that setting says; sights that do not
- * magnify, and every view outside full aim, keep the player's field of view.
+ * A tester on 0.7.0 (DigsBeard, the AR-23P Liberator Penetrator with its COMBAT SCOPE 4x): in full aim the scope's ring
+ * and reticle centred but a third of the screen high at most. Measured in the game (2026-11-29, game FOV 90): the scope
+ * has three levels, x1, x2.5 and x3.5 (lens 90, 36 and 25.7 degrees), and the game seats its eyepiece at the depth
+ * 0.057, 0.174 and 0.248 m: depth x tan(lens / 2) is 0.057 at every level, so in the game's own first-person aim (the
+ * view off) the ring is the same third of the screen at every level and only the picture inside is magnified. With
+ * "Aim field of view" the game's zoom the mod shows exactly that. With "Your locked view" (or a chosen value) full aim
+ * stayed at that field of view: at x3.5 and 90 degrees the ring is drawn tan(12.9) / tan(45) = 0.23 as large as the
+ * game's and nothing is magnified. The option "Scopes: the game's zoom" (on by default) makes a magnifying optic take
+ * the game's zoom in full aim whatever that setting says; sights that do not magnify (the scope's own x1 level too),
+ * and every view outside full aim, keep the player's field of view.
  * Magnifying: the optic's own lens target (the kind-6 evaluator's, with the unzoom gate clear) is at least
  * TFP_FOV_OPTIC_LEAST times narrower than the third-person field of view it is divided from (the game's magnification:
  * x2 is 45 degrees of 90). The note must be this frame's (TFP_AIM_LENS_FRESH_MS); a gate held set (a wall in front)

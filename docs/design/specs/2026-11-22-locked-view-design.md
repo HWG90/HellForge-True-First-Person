@@ -2557,3 +2557,89 @@ and depth.
   binders keep one call each.
 - **N2/N3:** AIM-TEST.md says the `out` line can file a range under the gate's wide value; the `Aim:` depth comment says
   it is the game's own depth.
+
+## Round 77 (2026-11-29): the scope in full aim, and "Scopes: the game's zoom" (branch `round77-scope-zoom`)
+
+The report (DigsBeard, on 0.7.0, a 60 s clip): with the AR-23P Liberator Penetrator (the user named it) and its
+telescopic scope, in full aim the scope's ring and reticle are centred but a third of the screen high at most; at aim
+entry smaller still. The user's guess: the field-of-view lock, not set to the game's zoom. The user answered the tester
+to set Aim field of view to "The game's zoom".
+
+### What full aim shows, by setting (from the code, `src/fov_lock.h`, `src/fov_helper.c` lock_field)
+
+Full aim's field of view is the hooked setter's value of the frame (the kind-6 evaluator's lens: the third-person field
+of view over the zoom level's magnification) or what the lock puts in its place. The forwarded second call of the frame
+repeats it (round 15). With T the game's FOV setting, M the optic level's magnification, L the locked value, C the
+chosen value:
+
+| Field of view lock | Aim field of view | full aim shows | the game's own (view off) |
+| --- | --- | --- | --- |
+| off | the game's zoom / your locked view | T/M (untouched) | T/M |
+| off | a chosen value | C | T/M |
+| on | the game's zoom (1, the default and the user's) | T/M, glided in (80 ms, or the Aim-in time) | T/M |
+| on | your locked view (2) | L | T/M |
+| on | a chosen value (3) | C | T/M |
+
+zoom_steady.txt (round 20c) changes only what the zoom glides to while the unzoom gate flips; the near clip's scaling
+(round 53, `src/weapon_clip.h`) follows the pair the setter was handed, so it scales only where full aim is shown wider
+than the game's lens. Shoulder aim and the hip show the lock (or the helper's shoulder lens), whatever the aim setting.
+
+### What the game does with a scope (live, 2026-11-29, four harness sessions, game FOV 90)
+
+The Liberator Penetrator's default optic is the COMBAT SCOPE 4x. It has three levels (hold R, wheel up), and the game
+seats the eyepiece farther as it zooms (`Aim:` lines, both builds the same):
+
+| level | game's lens | magnification | depth D (eye to the optic) | D x tan(lens / 2) |
+| --- | --- | --- | --- | --- |
+| 1 | 90.0 | x1.00 | 0.057 m | 0.0570 |
+| 2 | 36.0 | x2.50 | 0.174 m | 0.0565 |
+| 3 | 25.7 | x3.50 | 0.248 m | 0.0566 |
+
+So the ring's size on screen is the same at every level, about a third of the screen high: the game moves the scope
+away exactly as fast as it zooms, and only the picture inside the ring is magnified. The game's own first-person aim
+with the view off (U) looks the same as the mod's at every level (`img/round77-scope-zoom.jpg`, bottom left; the S1
+pair `vz1-level*` / `z1-level*`). A weapon spawned by the levers comes in on its x1 level; the game remembers the level
+per weapon across sessions.
+
+The scope image size therefore follows from the eye's distance to the eyepiece where the game's zoom is shown (the
+game's own seat, which the mod does not change in full aim with Sight distance in aim 0), and from the field of view
+where it is not. With the user's settings (fov_lock on, Aim field of view the game's zoom, 90 degrees) and with the
+defaults (80 degrees) full aim is the game's picture: at x3.5 the `Aim:` lines say `fov 25.7 shown 25.9` / `25.7`.
+With "Your locked view" (session 2, main) full aim stays at 90: `fov 36.0 shown 90.0`, `fov 25.7 shown 90.0`, the ring
+tan(12.9) / tan(45) = 0.23 times the game's at x3.5 (0.32 at x2.5) and nothing magnified: the tester's picture. A chosen
+50 would draw it 0.49 times as large. At aim entry the game's own lens takes about 0.3 s to reach the level's zoom
+while D is already out, so the ring is smaller for those frames in the game too (`s3-full-0.12s`: shown 30.3 at the
+`in` line).
+
+### What this round changes
+
+**Scopes: the game's zoom** (`optic_zoom` in locked_view.json, a toggle on the Locked view page, on by default; a file
+from before reads as on). In full aim a magnifying optic shows the game's zoom whatever Aim field of view says; sights
+that do not magnify (a scope's own x1 level, iron sights, pistols) and every view outside full aim keep the player's
+field of view. Magnifying (`tfp_fov_optic_magnifies`): the evaluator's own lens target with the gate clear, noted by
+the pose helper this frame, at least 1.2 times narrower than the third-person field of view (`TFP_FOV_OPTIC_LEAST`); a
+gate held set keeps the last clear optic for 250 ms. The hooked call decides it for the frame and the forwarded call
+keeps it (`lock_frame_optic`), so a frame still gets one value. The helper starts with it off (retail's behaviour, the
+differential test unchanged); the binder hands the option every tick (`tfp_fov_set_optic_zoom`). The `Aim:` line says
+`Aim field of view: the game's zoom (a magnifying optic)` where it changed the setting's answer. Off: Aim field of view
+decides for scopes too, as before. The near clip's scaling is kept: with the game's zoom the pair is equal and the near
+clip is the game's (`Clip: ... fov=25.7 (game 25.7)`), with the option off and a wide aim it scales as round 53 has it.
+
+Live (session 3, this build, Aim field of view "Your locked view"): `fov 36.0 shown 38.8 (... the game's zoom (a
+magnifying optic))`, `fov 25.7 shown 25.9`, at x1 `fov 90.0 shown 90.0 (your locked view)`; the hip `Fov: ... shown
+90.0`, shoulder aim 87.2 (the helper's shoulder lens), full aim 25.7 (`View: ... ads=1 fov=0.4488`). Session 4, this
+build with the defaults: hip shown 80.0, full aim 25.7, as main.
+
+What is not changed: the game's own seat. A scope that fills the view would need the eye nearer the eyepiece than the
+game puts it (Sight distance in aim, round 20, pulls the gun in by up to 25 cm; its near clip follows), or a narrower
+lens than the game's; neither is the game's picture. Not yet asked for.
+
+### Tests
+
+- `tests/run-fov-lock.sh` (179, 156 on main): magnifying or not (x3, x1.02, x1.25, x1.15, no third person, a stale or
+  future note, the gate held set), the field it gives, the `Aim:` word, the lock with it.
+- `tests/run-fov-lock-helper.sh` (616, 560 on main): seven cases through the real helper, two calls a frame: locked view and a
+  chosen value take the game's value for a x3 optic, a pistol keeps the chosen value, the option off and a frame with no
+  note keep the locked view, the lock off takes the game's value to the bit, the hip the lock again; the frame pair
+  follows.
+- `tests/run-wire-panel.sh` (521, 516 on main): the stored option, on by default, its row and its saves.
