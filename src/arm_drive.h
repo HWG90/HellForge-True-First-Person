@@ -49,7 +49,8 @@ enum { TFP_ARM_REST_NONE = 0, TFP_ARM_REST_STAND, TFP_ARM_REST_CROUCH, TFP_ARM_R
 enum {
   TFP_ARM_RETAKE_NONE = 0,
   TFP_ARM_RETAKE_AIM,   /* taken while the copy was hidden or fading: the player aiming */
-  TFP_ARM_RETAKE_ACTION /* taken in a hold or with the gun away: the middle of an action */
+  TFP_ARM_RETAKE_ACTION, /* taken in a hold or with the gun away: the middle of an action */
+  TFP_ARM_RETAKE_DRAW    /* round 84: taken on a draw's first frame (a new binding), or the old gun's (another gun): once the draw is over */
 };
 typedef struct TfpArmDriveAlign {
   uint64_t count;

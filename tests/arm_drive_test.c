@@ -1626,6 +1626,103 @@ static void test_rest_other_gun(void) {
   CHECK(!strstr(tfp_arm_drive_align_line(&s.align), "taken again") && strstr(tfp_arm_drive_align_line(&s.align), "provisional until its first rest"));
 }
 
+/* Round 84: a new binding in the middle of a draw with nothing kept for the weapon, and no rest after it (the player
+ * looks down, or keeps moving): the first frame's alignment pairs the body's draw with the rig's settled socket (round
+ * 83's first session: a Stalwart 0.50 m off the game's socket for ten seconds). Once the draw is over (what the frame
+ * would give has stayed within STILL_* for DRAW_SETTLE_MS) it is taken again and eased in. A draw that ends where the
+ * provisional one already shows the gun owes nothing and says nothing. */
+static void test_draw_settles(void) {
+  const TfpGraftLocal *rest = &game_locals[TFP_GRAFT_RIG_SOCKET];
+  rest_start();
+  stance = TFP_ARM_REST_NONE; /* looking down: never a rest */
+  tfp_arm_drive_set_rest_why(TFP_ARM_WHY_PITCH);
+  body_is(body_draw);
+  CHECK(!frame());
+  TfpArmDriveStats s = stats();
+  CHECK(s.binds == 1 && s.align.count == 1 && s.align.how == TFP_ARM_ALIGN_PROVISIONAL && !s.align.retake);
+  body_is(body_now); /* the draw is over */
+  CHECK(!frame());
+  TfpGraftLocal shown = socket_shown();
+  const float off = apart_m(&shown, rest);
+  CHECK(off > .05f);
+  CHECK(settle(30) == 8); /* 264 ms still: the first frame past 250 */
+  s = stats();
+  CHECK(s.align.count == 2 && s.align.how == TFP_ARM_ALIGN_PROVISIONAL && s.align.retake == TFP_ARM_RETAKE_DRAW && s.align.eased && s.binds == 1);
+  CHECK(fabsf(s.align.moved_m - off) < .001f && strstr(tfp_arm_drive_align_line(&s.align), "in the middle of a draw is taken again now that the draw is over"));
+  eases(off);
+  shown = socket_shown();
+  CHECK(apart_m(&shown, rest) < .0001f && apart_degrees(&shown, rest) < .2f);
+  for (unsigned n = 0; n < 60; n++) CHECK(!frame());
+  CHECK(stats().align.count == 2);
+  /* a body that keeps moving never settles: nothing is taken in the middle of it */
+  rest_start();
+  stance = TFP_ARM_REST_NONE;
+  body_is(body_draw);
+  CHECK(!frame());
+  for (unsigned n = 0; n < 40; n++) {
+    body_is(n & 1 ? body_now : body_crouch);
+    CHECK(!frame());
+  }
+  CHECK(stats().align.count == 1);
+  /* a draw that ends where the provisional alignment shows the gun: nothing owed, nothing said */
+  rest_start();
+  stance = TFP_ARM_REST_NONE;
+  body_is(body_now);
+  for (unsigned n = 0; n < 60; n++) CHECK(!frame());
+  CHECK(stats().align.count == 1);
+  shown = socket_shown();
+  CHECK(apart_m(&shown, rest) < .0001f);
+  /* an action's still pose (a reload, an ammo check) is no carry: nothing taken there */
+  rest_start();
+  stance = TFP_ARM_REST_NONE;
+  tfp_arm_drive_set_rest_why(TFP_ARM_WHY_ACTION);
+  body_is(body_draw);
+  CHECK(!frame());
+  body_is(body_now);
+  for (unsigned n = 0; n < 30; n++) CHECK(!frame());
+  CHECK(stats().align.count == 1);
+  tfp_arm_drive_set_rest_why(TFP_ARM_WHY_REST);
+}
+/* Round 84: another gun under a binding a lease keeps (a swap in a hold), nothing kept for it: the old gun's alignment
+ * stays in use (round 76: a Stalwart picked up from the ground 0.53 m off the game's socket for twelve seconds while the
+ * player looked down). Taken again once the new gun's draw is over, as for a new binding. */
+static void test_draw_settles_other_gun(void) {
+  const TfpGraftLocal *rest = &game_locals[TFP_GRAFT_RIG_SOCKET];
+  rest_start();
+  tfp_arm_drive_set_hold_ready(true);
+  CHECK(!frame());
+  kept_by_stillness();
+  make_unit(GUN2, 4, object_of(RIG), (8u << 16) | 2);
+  gun_is(GUN2);
+  stance = TFP_ARM_REST_NONE;
+  tfp_arm_drive_set_rest_why(TFP_ARM_WHY_PITCH);
+  body_is(body_draw);
+  CHECK(!frame());
+  CHECK(stats().align.how == TFP_ARM_ALIGN_PROVISIONAL && stats().align.weapon == GUN2);
+  const uint64_t count = stats().align.count;
+  body_is(body_crouch); /* the new gun's carry: another relation of body and rig than the first gun's */
+  CHECK(!frame());
+  TfpGraftLocal shown = socket_shown();
+  const float off = apart_m(&shown, rest);
+  CHECK(off > .05f);
+  CHECK(settle(30) == 8);
+  TfpArmDriveStats s = stats();
+  CHECK(s.align.count == count + 1 && s.align.retake == TFP_ARM_RETAKE_DRAW && s.align.weapon == GUN2 && s.binds == 1);
+  eases(off);
+  shown = socket_shown();
+  CHECK(apart_m(&shown, rest) < .0001f);
+  /* the first gun again: its kept alignment, nothing owed */
+  gun_is(GUN);
+  body_is(body_now);
+  CHECK(!frame());
+  CHECK(stats().align.how == TFP_ARM_ALIGN_KEPT && stats().align.weapon == GUN);
+  const uint64_t after = stats().align.count;
+  for (unsigned n = 0; n < 40; n++) CHECK(!frame());
+  CHECK(stats().align.count == after);
+  tfp_arm_drive_set_rest_why(TFP_ARM_WHY_REST);
+  tfp_arm_drive_set_hold_ready(false);
+}
+
 /* What the tick calls a rest (tfp_arm_drive_rest_of): the action alone is not enough. */
 static void test_rest_of(void) {
   const TfpArmRestSample still = {.stance = TFP_ARM_REST_STAND, .has_speed = true, .has_pitch = true, .has_layers = true, .l1 = 75, .l3 = 68, .l14 = 36};
@@ -4591,6 +4688,8 @@ int main(int argc, char **argv) {
   test_rest_kept_stays();
   test_rest_stances();
   test_rest_other_gun();
+  test_draw_settles();
+  test_draw_settles_other_gun();
   test_rest_of();
   test_game_sees_its_own_socket();
   test_fade_and_ease_under_put_back();

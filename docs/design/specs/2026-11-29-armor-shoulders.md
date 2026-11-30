@@ -240,6 +240,12 @@ end each time, the save and the backend profile the same as before the session).
   every driven draw (`arm_rows`, shared with the bind); a change gives the old pieces' collar records back (those the
   game freed are forgotten), takes the new ones and says `Arms: the body was re-dressed under the same rig`
   (`tests/arm_drive_test.c` `test_piece_drop_redress`, written first and failing on main). In the game (session 3) the
-  line came at the change and the old records went back; the game itself hangs the new arm pieces on the rig only at the
-  next weapon swap (until then no arm is drawn at all and the drop correctly refuses them), after which `3 written`, `0
-  refused` and no block (`s3-redress-sheet.png`). Back to the B-01 the same: refused until the swap, then held.
+  line came at the change (`Arms: the body was re-dressed under the same rig 1 time(s)`, 09:06:05), but nothing was
+  given back: the next line says `0 held now ... 0 given back, 216 pieces refused`. The game had freed the old pieces,
+  so their records were dropped as gone (forgotten), not written back. And the refusals went on: about 300 pieces a
+  second (`308`, `300`, `310` ...) until the weapon swap at 09:06:22, because the game hangs the new arm pieces on the
+  rig only at the next swap (until then no arm is drawn at all and the drop refuses them). After the swap `3 written`,
+  `0 refused` and no block (`s3-redress-sheet.png`). Back to the B-01 the same (09:06:41: re-dressed, `0 given back`,
+  284 to 296 refused a second until the swap). So the fix ends the stale arm list at the change, and the pieces are
+  held again at the swap as before; what it does not do is stop the refusals in between, which are the game's (no
+  pieces on the rig yet).

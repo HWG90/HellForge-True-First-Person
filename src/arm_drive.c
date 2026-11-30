@@ -111,6 +111,10 @@ typedef struct DropNode { uint32_t ref, node; uintptr_t object; TfpGraftLocal ga
  * reach 350 ms, the longest 1.1 s; measurements of neighbouring stretches are 5 to 16 mm and 1.3 to 5.2 degrees
  * apart, the first two 7.6 mm and 1.8 degrees: kept at 1.9 s; no later pair is both in agreement and FAR from it. */
 enum { REST_MS = 350, LONG_MS = 2000, EASE_MS = 150, KEPT = 8 };
+/* Round 84: a draw is over when the alignment a frame would give has stayed within STILL_* this long (round 83: the
+ * body's draw of a Stalwart ran 0.9 s, the rig's socket was still from the first frame; under REST_MS, so that a rest
+ * still measures first where there is one). */
+enum { DRAW_SETTLE_MS = 250 };
 static const float STILL_M = .015f, STILL_DEGREES = 2, FAR_M = .030f, FAR_DEGREES = 4;
 /* 8 degrees: in the view's frame a pitch leaves the body's socket turned as at level and only shifted (some 20 mm at
  * 15 to 20 degrees), which is within FAR_*: a rest measured there was kept and never replaced at level. */
@@ -170,6 +174,9 @@ static struct {
   bool hold, ready; /* tfp_arm_drive_set_hold, tfp_arm_drive_set_hold_ready */
   float weight;
   uint32_t retake; /* TFP_ARM_RETAKE_*: why the binding's provisional alignment is to be taken once more (0: it is not): align() */
+  bool settling;   /* round 84 (TFP_ARM_RETAKE_DRAW): settle_at is what a frame would align to, unchanged since settle_since */
+  TfpGraftMatrix settle_at;
+  uint64_t settle_since;
   TfpArmDriveStats stats;
   /* the binding: only while `bound`, and only for exactly these units */
   bool bound, bound_bend, aligned;
@@ -884,7 +891,26 @@ static bool align(const Units *u, const TfpGraftMatrix *body, const TfpGraftLoca
    * the alignment that was shown, and the frame has one record. (That branch ends what the binding owed.) */
   const unsigned to_stance = d.rest ? d.rest : d.cur_stance;
   const bool kept_now = d.aligned && weapon && (weapon != d.cur_weapon || to_stance != d.cur_stance) && kept_find(u, weapon, to_stance, weapon != d.cur_weapon);
-  if (d.aligned && d.retake && d.weight >= 1 && !d.hold && !u->gun_away && !kept_now) {
+  bool draw_over = d.retake != TFP_ARM_RETAKE_DRAW;
+  if (d.aligned && d.retake == TFP_ARM_RETAKE_DRAW) {
+    /* Round 84: the draw is over once what this frame would align to stays put (it moves while either the body or the
+     * rig is still in its draw). Only where the tick says the stance is a carry that is no rest for its speed or its
+     * pitch: a rest measures it anyway (REST_MS), and an action's or the fire button's pose is no carry. A draw that ends
+     * where the alignment in use shows the gun owes nothing. */
+    TfpGraft fresh = d.map;
+    fresh.grip = d.to_grip;
+    if (!d.now || !tfp_graft_align(&fresh, body, own)) d.settling = false;
+    else if (!d.settling || !within(&fresh.alignment, &d.settle_at, STILL_M, STILL_DEGREES))
+      d.settling = true, d.settle_at = fresh.alignment, d.settle_since = d.now;
+    else if (d.now - d.settle_since >= DRAW_SETTLE_MS && (d.why == TFP_ARM_WHY_MOVING || d.why == TFP_ARM_WHY_PITCH)) {
+      const TfpGraftMatrix anchor = tfp_graft_anchor(&d.map, body);
+      const TfpGraftMatrix source = tfp_graft_relative(&body[d.map.body[TFP_GRAFT_JOINTS - 1]], &anchor);
+      const TfpGraftMatrix before = socket_of(&d.to_grip, &d.to_alignment, &source), after = socket_of(&fresh.grip, &fresh.alignment, &source);
+      if (tfp_graft_rigid(&source) && within(&after, &before, FAR_M, FAR_DEGREES)) d.retake = TFP_ARM_RETAKE_NONE, d.settling = false;
+      else draw_over = true;
+    }
+  }
+  if (d.aligned && d.retake && draw_over && d.weight >= 1 && !d.hold && !u->gun_away && !kept_now) {
     /* The first driven frame the copy is fully shown again and no action holds it (in a hold, or with the gun away,
      * the frame is mid-action and no better than the aim pose: the retake stays armed for the frame after). The
      * provisional alignment was taken in the aim pose, where body and rig differ most (src/arm_weight.h), or in the
@@ -892,7 +918,7 @@ static bool align(const Units *u, const TfpGraftMatrix *body, const TfpGraftLoca
      * who keeps moving never gives. Unless a kept or a measured one replaced it meanwhile, it is taken again from
      * this frame (as good as any other provisional one) and eased in from what is shown. */
     const uint32_t why = d.retake;
-    d.retake = TFP_ARM_RETAKE_NONE;
+    d.retake = TFP_ARM_RETAKE_NONE, d.settling = false;
     if (!d.used && !d.tentative) {
       TfpGraft fresh = d.map;
       fresh.grip = d.to_grip;
@@ -923,7 +949,8 @@ static bool align(const Units *u, const TfpGraftMatrix *body, const TfpGraftLoca
     /* Provisional, and taken in the middle of an action (a hold, or the gun away), or while the copy is hidden or
      * fading: once more when it is fully shown and no action holds it. A binding that begins again inside a hold
      * owes this whatever the weight, and whatever the binding before it owed. */
-    d.retake = k ? TFP_ARM_RETAKE_NONE : d.hold || u->gun_away ? TFP_ARM_RETAKE_ACTION : d.weight < 1 ? TFP_ARM_RETAKE_AIM : TFP_ARM_RETAKE_NONE;
+    d.retake = k ? TFP_ARM_RETAKE_NONE : d.hold || u->gun_away ? TFP_ARM_RETAKE_ACTION : d.weight < 1 ? TFP_ARM_RETAKE_AIM : TFP_ARM_RETAKE_DRAW;
+    d.settling = false; /* round 84: and at full weight with no action, once the draw is over */
   }
   const TfpGraftMatrix anchor = tfp_graft_anchor(&d.map, body);
   const TfpGraftMatrix source = tfp_graft_relative(&body[d.map.body[TFP_GRAFT_JOINTS - 1]], &anchor), shown = tfp_graft_local_matrix(own);
@@ -947,6 +974,8 @@ static bool align(const Units *u, const TfpGraftMatrix *body, const TfpGraftLoca
       d.used = 0;
       /* (taken again on this very frame, for this gun: that record says provisional already, and what it moved) */
       if (!retaken) aligned(TFP_ARM_ALIGN_PROVISIONAL, weapon, stance, 0, 0, 0);
+      /* round 84: the old gun's alignment is in use; once this gun's draw is over, taken again (an action owed stays owed) */
+      if (!d.retake) d.retake = TFP_ARM_RETAKE_DRAW, d.settling = false;
     }
     d.cur_weapon = weapon, d.cur_stance = stance, d.still = false, d.tentative = false;
   }
@@ -2736,6 +2765,7 @@ const char *tfp_arm_drive_align_line(const TfpArmDriveAlign *a) {
     snprintf(line, sizeof line, "aligned (weapon %u, no rest alignment kept for it yet: the one taken %s, "
              "moved %.3f m / %.1f degrees from the one in use%s; provisional until its first rest); %s", (unsigned)a->weapon,
              a->retake == TFP_ARM_RETAKE_ACTION ? "in the middle of an action is taken again now that the action is over"
+             : a->retake == TFP_ARM_RETAKE_DRAW ? "in the middle of a draw is taken again now that the draw is over"
                                                 : "while aiming is taken again now that the arms show",
              (double)a->moved_m, (double)a->moved_degrees, a->eased ? ", eased" : "", stance);
   else if (a->how == TFP_ARM_ALIGN_PROVISIONAL && a->weapon)
