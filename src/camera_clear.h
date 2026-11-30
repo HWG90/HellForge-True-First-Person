@@ -42,7 +42,7 @@
 #define TFP_CAMERA_CLEAR_M .10f      /* TFP_CAMERA_VEIL_CLEAR: how far in front of the head node, along the level view */
 #define TFP_CAMERA_CLEAR_STEP_M .04f /* TFP_CAMERA_VEIL_LET_IN_M: the most the push changes in a frame outside the veil */
 #define TFP_CAMERA_CLEAR_FAR_M .40f  /* TFP_CAMERA_VEIL_MOST: further behind the head than this at a run's start, nothing is pushed */
-#define TFP_CAMERA_RAISED_LEAD_M .255f
+#define TFP_CAMERA_RAISED_LEAD_M .325f
 
 typedef enum TfpClearMode {
   TFP_CLEAR_OFF = 0, /* not a head-camera frame of the lock with head visibility active, or a seat: dropped at once */
@@ -92,7 +92,7 @@ static inline float tfp_clear_projected_ahead(float drop, float pitch, float ver
 
 /* The raised held eye of a draw, with the head still close to the body. */
 static inline bool tfp_clear_raised_draw(float drop, float ahead) {
-  return drop >= .30f && drop <= .60f && ahead < -.16f && ahead >= -TFP_CAMERA_CLEAR_FAR_M;
+  return drop >= .28f && drop <= .60f && ahead < 0 && ahead >= -TFP_CAMERA_CLEAR_FAR_M;
 }
 
 /* THE FLOOR. `meant`: how far in front of the head the push meant the eye to be (the eye the frame was built on,
@@ -120,7 +120,7 @@ static inline void tfp_clear_lead_reset(TfpClearLead *c) {
 
 static inline float tfp_clear_lead_step(TfpClearLead *c, double tick, unsigned max_gap_ms,
                                        const float *heading, bool eligible, bool raised, float deficit, float shift[2]) {
-  const float normal_ceiling = .165f, raised_ceiling = TFP_CAMERA_RAISED_LEAD_M, rate = 1.25f, acceleration = 18.f;
+  const float normal_ceiling = .165f, normal_deficit = .255f, acceleration = 18.f;
   shift[0] = shift[1] = 0;
   if (!isfinite(tick)) { tfp_clear_lead_reset(c); return 0; }
   if (c->sampled && (tick < c->tick || tick-c->tick > max_gap_ms)) tfp_clear_lead_reset(c);
@@ -136,9 +136,11 @@ static inline float tfp_clear_lead_step(TfpClearLead *c, double tick, unsigned m
     if (eligible && raised) c->extended = true;
     /* A cancelled or reclassified draw drains the larger offset under
      * the same speed limit before it can return to the ordinary cap. */
-    const float ceiling = c->extended ? raised_ceiling : normal_ceiling;
-    const float target = c->tracking && tick-c->since >= 50 && deficit >= .045f && deficit <= raised_ceiling
-        ? fminf(raised ? raised_ceiling : normal_ceiling, deficit) : 0;
+    const float ceiling = c->extended ? TFP_CAMERA_RAISED_LEAD_M : normal_ceiling;
+    const float rate = c->extended ? 1.45f : 1.25f;
+    const float target = c->tracking && tick-c->since >= 50 && deficit >= .045f
+        && deficit <= (raised ? TFP_CAMERA_RAISED_LEAD_M : normal_deficit)
+        ? fminf(raised ? TFP_CAMERA_RAISED_LEAD_M : normal_ceiling, deficit) : 0;
     const float error = target-c->offset;
     const float wish = copysignf(fminf(rate, fminf(sqrtf(2*acceleration*fabsf(error)), fabsf(error)/.045f)), error);
     const float dv = acceleration*dt;

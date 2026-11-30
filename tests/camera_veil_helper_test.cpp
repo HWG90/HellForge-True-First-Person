@@ -193,12 +193,19 @@ int main() {
     }
     g.end();
   }
-  struct RaisedDraw { float fov; bool bodycam, cancel; float pitch = 0, height = .423f, ahead = -.304f; };
+  struct RaisedDraw {
+    float fov;
+    bool bodycam, cancel;
+    float pitch = 0, height = .423f, ahead = -.304f, minimum_approach = .285f;
+  };
   for (auto draw : {RaisedDraw{0, false, false}, RaisedDraw{1.5707963f, false, false},
                     RaisedDraw{TFP_CAMERA_VEIL_FOV_MOST, false, false}, RaisedDraw{TFP_CAMERA_VEIL_FOV_MOST, true, false},
                     RaisedDraw{TFP_CAMERA_VEIL_FOV_MOST, true, true},
                     RaisedDraw{TFP_CAMERA_VEIL_FOV_MOST, false, false, -.18f, .374f},
-                    RaisedDraw{TFP_CAMERA_VEIL_FOV_MOST, false, false, -.467f, .430f, -.19f}}) {
+                    RaisedDraw{TFP_CAMERA_VEIL_FOV_MOST, false, false, -.467f, .430f, -.19f},
+                    RaisedDraw{TFP_CAMERA_VEIL_FOV_MOST, true, false, -.467f, .410f, -.13f, .215f},
+                    RaisedDraw{TFP_CAMERA_VEIL_FOV_MOST, true, false, -.467f, .442f, -.11f, .195f},
+                    RaisedDraw{TFP_CAMERA_VEIL_FOV_MOST, true, false, -.17f, .295f, -.30f}}) {
     fresh(true, true, false, 0, draw.bodycam);
     tfp_camera_set_veil(true);
     tfp_camera_set_clear(true);
@@ -217,7 +224,9 @@ int main() {
     const float before = ahead_of_head(g);
     standing(g, 10, 33.3, true, 2);
     const float prepared = ahead_of_head(g);
-    CHECK(draw.fov > 0 ? prepared-before > .20f && prepared-before < .256f : prepared < -.30f);
+    if (draw.fov == TFP_CAMERA_VEIL_FOV_MOST) CHECK(prepared-before > draw.minimum_approach && prepared-before < .326f);
+    else if (draw.fov > 0) CHECK(std::fabs(prepared-before-.20f) < .005f);
+    else CHECK(prepared < -.30f);
     if (draw.cancel) {
       g.native();
       g.frame(33.3);

@@ -2397,3 +2397,49 @@ promoted. Both draw switches remain opt-in.
 [Steep draw video](/home/goose/.cache/tfp-wide-fullfloor.74uLG7tl/steep-prone-swap-test.mp4) ·
 [Wide draw traces](/home/goose/.cache/tfp-wide-fullfloor.74uLG7tl/relief-summary.json) ·
 [Frames during the panning draws](/home/goose/.cache/tfp-wide-fullfloor.74uLG7tl/wide-bodycam-pan-during-draw-relief-frames.jpg)
+
+#### Raised draws on sloped terrain
+
+The 130 mm handoff during the first quick turn moved 124 mm along
+the new heading. The raised-draw trial increased the native approach
+cap from 255 to 325 mm and its maximum speed from 1.25 to 1.45 m/s.
+On mission 11, a 39° turn during the MG-43 holster moved 55.5 mm at
+the handoff after 303 mm of approach. The largest change in the
+camera's step over the next 500 ms was 60 mm. The MG-43 remained
+visible in the sampled holster frames.
+
+The reverse 39° turn moved 395.7 mm with no approach. Its native
+eye was 294–299 mm above the head during the holster, below the
+300 mm eligibility threshold. Two steep stationary returns also
+missed the approach. Their outgoing eye was about 129–150 mm
+behind the head, inside the earlier 160 mm threshold. The other
+two stationary returns moved 7.5 and 13.6 mm on the same slope.
+
+Mission 37 extended the raised geometry to include those misses.
+Three stationary returns moved 1.4–5.8 mm. The remaining Bodycam
+return moved 205 mm. Its outgoing eye crossed the revised 120 mm
+distance threshold during the holster, so the approach repeatedly
+started and drained even though the eye still needed clearance.
+
+The revised trial accepts a raised eye between 280 and 600 mm
+above the head and within 400 mm behind it. The existing view
+ownership and head-clearance checks still apply. The approach
+requires a deficit of at least 45 mm from the selected clearance
+plane. Helper cases replay the lower eye and both near-head cases.
+
+Mission 79 verified two Stable returns at 120° with the revised
+gate. The jumps were 2.1 and 6.1 mm, with 266 and 325 mm of
+approach. The first kept the full 100 mm head clearance. The
+Bodycam stationary run stopped when the terrain limited the
+requested pitch. The test then toggled prone while already prone.
+The Bodycam turn captures show the standing camera, confirmed by
+the 1.54 m head height above the root, so they cannot verify the
+prone gate. The standing Bodycam returns still showed steps of
+212–255 mm in the shallower turn pass. For the next prone run,
+require a fresh `Feel` sample with `action=prone` before recording
+and check the trace at the handoff. The trial remains opt-in.
+
+[Slope trial traces](/home/goose/.cache/tfp-raised-long.4iEq433e/relief-summary.json) ·
+[Second slope trial traces](/home/goose/.cache/tfp-raised-geometry.1iWj5E1e/relief-summary.json) ·
+[Revised Stable trial and standing turn traces](/home/goose/.cache/tfp-raised-near.ofzQIe7W/relief-summary.json) ·
+[Fast-turn frame samples](/home/goose/.cache/tfp-raised-long.4iEq433e/wide-bodycam-pan-during-draw-relief-frames.jpg)
