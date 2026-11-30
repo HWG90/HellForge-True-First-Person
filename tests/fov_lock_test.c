@@ -283,6 +283,53 @@ int main(void) {
     const float back = tfp_fov_lock_step_enter(&n, want, DEG(50), false, game, u += 16, 90.0f);
     CHECK(fabsf(back - (in_shown + (want-in_shown)*(1-expf(-16.0f/TFP_FOV_LOCK_GLIDE_MS)))) < 1e-6f && n.glide == 0);
   }
+  /* Round 77 (docs/design/specs/2026-11-22-locked-view-design.md "Round 77"): a magnifying optic in full aim shows the
+   * game's zoom whatever "Aim field of view" says, with the option "Scopes: the game's zoom" (on by default). Magnifying:
+   * the optic's own lens target (the evaluator's, gate clear) at least TFP_FOV_OPTIC_LEAST times narrower than the
+   * third-person field of view, noted no longer ago than TFP_AIM_LENS_FRESH_MS. */
+  {
+    TfpAimLens a; tfp_aim_lens_reset(&a);
+    const double u = 50000; const float tp = DEG(90);
+    CHECK(!tfp_fov_optic_magnifies(&a, tp, u));                                /* nothing noted */
+    tfp_aim_lens_note(&a, false, DEG(30), DEG(31), u);                         /* a x3 scope, the gate clear */
+    CHECK(tfp_fov_optic_magnifies(&a, tp, u + 5));
+    CHECK(!tfp_fov_optic_magnifies(&a, 0, u + 5) && !tfp_fov_optic_magnifies(&a, NAN, u + 5)); /* no third-person value */
+    CHECK(!tfp_fov_optic_magnifies(&a, tp, u + TFP_AIM_LENS_FRESH_MS + 1));    /* the note is not this frame's */
+    CHECK(!tfp_fov_optic_magnifies(&a, tp, u - 1));                            /* nor from the future */
+    tfp_aim_lens_note(&a, false, DEG(88), DEG(88), u + 10);                    /* a pistol's sights: x1.02 */
+    CHECK(!tfp_fov_optic_magnifies(&a, tp, u + 12));
+    tfp_aim_lens_note(&a, false, DEG(72), DEG(72), u + 20);                    /* x1.25 */
+    CHECK(tfp_fov_optic_magnifies(&a, tp, u + 22));
+    tfp_aim_lens_note(&a, false, DEG(78), DEG(78), u + 30);                    /* x1.15: not */
+    CHECK(!tfp_fov_optic_magnifies(&a, tp, u + 32));
+    tfp_aim_lens_note(&a, false, DEG(45), DEG(46), u + 40);                    /* x2 (the Adjudicator's first level) */
+    /* the unzoom gate set (a wall in front): the optic is still the one last seen clear, for TFP_FOV_LOCK_STALE_MS */
+    tfp_aim_lens_note(&a, true, tp, DEG(50), u + 50);
+    CHECK(tfp_fov_optic_magnifies(&a, tp, u + 52));
+    for (double v = u + 66; v < u + 40 + TFP_FOV_LOCK_STALE_MS + 60; v += 16) tfp_aim_lens_note(&a, true, tp, DEG(80), v);
+    CHECK(!tfp_fov_optic_magnifies(&a, tp, u + 40 + TFP_FOV_LOCK_STALE_MS + 50));
+    /* What full aim's field becomes */
+    CHECK(tfp_fov_aim_for_optic(TFP_FOV_AIM_LOCKED, true, true) == TFP_FOV_AIM_ZOOM);
+    CHECK(tfp_fov_aim_for_optic(DEG(50), true, true) == TFP_FOV_AIM_ZOOM);
+    CHECK(tfp_fov_aim_for_optic(TFP_FOV_AIM_ZOOM, true, true) == TFP_FOV_AIM_ZOOM);
+    CHECK(tfp_fov_aim_for_optic(DEG(50), false, true) == DEG(50));             /* the option off: the setting's */
+    CHECK(tfp_fov_aim_for_optic(TFP_FOV_AIM_LOCKED, false, true) == TFP_FOV_AIM_LOCKED);
+    CHECK(tfp_fov_aim_for_optic(DEG(50), true, false) == DEG(50));             /* no magnifying optic: the setting's */
+    CHECK(tfp_fov_aim_for_optic(TFP_FOV_AIM_LOCKED, true, false) == TFP_FOV_AIM_LOCKED);
+    /* the "Aim:" line's word for it */
+    char said[96];
+    CHECK(strcmp(tfp_fov_aim_said(TFP_FOV_AIM_OPTIC, said, sizeof said), "the game's zoom (a magnifying optic)") == 0);
+    CHECK(strcmp(tfp_fov_aim_said(TFP_FOV_AIM_ZOOM, said, sizeof said), "the game's zoom") == 0);
+    CHECK(strcmp(tfp_fov_aim_said(TFP_FOV_AIM_LOCKED, said, sizeof said), "your locked view") == 0);
+    /* the lock with that field: the setting's locked view at the hip, the game's zoom in full aim, gliding */
+    TfpFovLock z; tfp_fov_lock_reset(&z); double w = 70000; float s = 0;
+    for (int i = 0; i < 40; ++i) s = tfp_fov_lock_step_aim(&z, DEG(90), TFP_FOV_AIM_LOCKED, false, DEG(90), w += 16);
+    CHECK(fabsf(s - DEG(90)) < 1e-4f);
+    for (int i = 0; i < 40; ++i) s = tfp_fov_lock_step_aim(&z, DEG(90), tfp_fov_aim_for_optic(TFP_FOV_AIM_LOCKED, true, true), true, DEG(30), w += 16);
+    CHECK(fabsf(s - DEG(30)) < DEG(.05f));
+    for (int i = 0; i < 40; ++i) s = tfp_fov_lock_step_aim(&z, DEG(90), tfp_fov_aim_for_optic(TFP_FOV_AIM_LOCKED, false, true), true, DEG(30), w += 16);
+    CHECK(fabsf(s - DEG(90)) < DEG(.05f));                                    /* the option off: the locked view, as before */
+  }
   printf("fov lock: %d checks, %d failed\n", checks, failed);
   return failed != 0;
 }

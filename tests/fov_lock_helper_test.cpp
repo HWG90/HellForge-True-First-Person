@@ -608,6 +608,51 @@ int main() {
     tfp_fov_reset_for_tests();
     CHECK(!tfp_fov_frame_pair(&game, &shown, &calls) && calls == 0);
   }
+  // ---- Round 77: "Scopes: the game's zoom". A magnifying optic in full aim (the evaluator's own target, noted by the
+  // pose helper before the hooked call, x3 of the third-person 90) takes the game's zoom whatever "Aim field of view"
+  // says; the hip keeps the lock; a sight that does not magnify keeps the setting; the option off is the setting as
+  // before; the frame pair (the near clip's scale, round 53) follows what is shown. ----
+  {
+    const double fps = 116; const float wide = 90 * RAD;
+    for (int which = 0; which < 7; ++which) {
+      // 0: your locked view, x3, option on; 1: the same, option off; 2: chosen 40, x3, on; 3: chosen 40, a pistol
+      // (x1.02), on; 4: the lock off, chosen 40, x3, on; 5: the game's zoom, x3, on (as before); 6: locked view, x3,
+      // on, but no note in the frames (another camera kind): the setting
+      const float optic = which == 3 ? wide / 1.02f : wide / 3, game = which == 3 ? 88 * RAD : 30.8f * RAD, CHOSEN = 40 * RAD;
+      const float field = which == 2 || which == 3 || which == 4 ? CHOSEN : which == 5 ? TFP_FOV_AIM_ZOOM : TFP_FOV_AIM_LOCKED;
+      fresh(); F.gap = 1.3; tfp_fov_set_aim_watch(true, false);
+      tfp_fov_set_optic_zoom(which != 1);
+      tfp_fov_set_lock_aim(which == 4 ? 0 : LOCKED, field, 5000);
+      float a = 0, b = 0;
+      for (int i = 0; i < fps; ++i) b = frame2(1000 / fps, 1.3, &a);
+      if (which == 4) CHECK(b == NATIVE && a == base); else CHECK(std::fabs(b - LOCKED) < 1e-3f);
+      CHECK(!tfp_fov_optic_zoom_shown());
+      aim(true);
+      bool same = true, monotonic = true; float last = b;
+      for (int i = 0; i < fps; ++i) {
+        if (which != 6) tfp_fov_note_lens(false, optic, optic);
+        b = frame2(1000 / fps, 1.3, &a, game);
+        if (a != b) same = false;
+        if (which != 4 && i > 0 && ((which == 1 || which == 6) ? false : b > last + 1e-6f)) monotonic = false;
+        last = b;
+      }
+      float pg = 0, ps = 0; CHECK(tfp_fov_frame_pair(&pg, &ps, nullptr) && pg == game && ps == b);
+      std::printf("    round 77 case %d: full aim shown %.2f degrees (the game's %.2f)\n", which, b / RAD, game / RAD);
+      const bool zoomed = which == 0 || which == 2 || which == 4 || which == 5;
+      CHECK(same && monotonic);
+      if (which == 4) CHECK(b == game);                                   // nothing of the lock: the game's own value to the bit
+      else if (zoomed) CHECK(std::fabs(b - game) < 1e-3f);                // the optic's own zoom
+      else if (which == 3) CHECK(std::fabs(b - CHOSEN) < 1e-3f);          // a pistol: the chosen value
+      else CHECK(std::fabs(b - LOCKED) < 1e-3f);                          // the option off, or nothing noted: the locked view
+      CHECK(tfp_fov_optic_zoom_shown() == (which == 0 || which == 2 || which == 4)); // only where it changed the setting's answer
+      aim(false);
+      for (int i = 0; i < fps; ++i) b = frame2(1000 / fps, 1.3, &a);
+      if (which == 4) CHECK(b == NATIVE && a == base); else CHECK(std::fabs(b - LOCKED) < 1e-3f); // the hip: the player's view again
+      CHECK(!tfp_fov_optic_zoom_shown());
+      tfp_fov_set_optic_zoom(false);
+      tfp_fov_end(gen);
+    }
+  }
   std::printf("fov lock helper: %d checks, %d failed\n", checks, failed);
   return failed != 0;
 }

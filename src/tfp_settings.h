@@ -97,7 +97,11 @@ typedef struct TfpSettingsMenuValue { bool is_bool, boolean; double number; } Tf
   X(fov_aim, 0, 1, 1, 3, 1) X(fov_aim_degrees, 0, 50, 20, 90, 1) X(ads_sight_cm, 0, 0, 0, 30, 1) X(see_through_cockpit, 1, 1, 0, 1, 1) \
   X(cockpit_frame, 1, 1, 0, 1, 1) X(cockpit_frame_opacity, 0, 90, 20, 100, 5) \
   X(foregrip_thumb_wrapped, 1, 0, 0, 1, 1) X(ads_transition_ms, 0, 180, 0, 300, 10) \
-  X(idle_sway_strength, 0, 100, 0, 200, 5) X(weapon_cant_strength, 0, 100, 0, 200, 5) X(landing_dip_strength, 0, 100, 0, 200, 5)
+  X(idle_sway_strength, 0, 100, 0, 200, 5) X(weapon_cant_strength, 0, 100, 0, 200, 5) X(landing_dip_strength, 0, 100, 0, 200, 5) \
+  X(optic_zoom, 1, 1, 0, 1, 1)
+/* Round 77 (src/fov_lock.h tfp_fov_optic_magnifies): optic_zoom is "Scopes: the game's zoom": on, the default, a
+ * magnifying optic in full aim shows the game's zoom whatever fov_aim says; off, fov_aim decides for scopes too (as
+ * before). A file from before it reads as on. */
 /* Round 60 (src/motion_math.h TFP_MOTION_FEEL): the motion feel's three strengths in percent, shown on the "Bob and sway"
  * page: the idle sway, the weapon cant and the landing dip. 0 turns one off; 100, the default, is the tuned amount, so a
  * file from before them reads as all three on. tfp_settings_motion_feel hands them to the motion model. */

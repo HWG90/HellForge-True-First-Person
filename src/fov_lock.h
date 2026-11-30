@@ -17,6 +17,9 @@
  * the lock off too. */
 #define TFP_FOV_AIM_ZOOM (-1.0f)
 #define TFP_FOV_AIM_LOCKED 0.0f
+/* Round 77: the "Aim:" line's word for the game's zoom taken for a magnifying optic (tfp_fov_aim_for_optic) where the
+ * setting says otherwise. Never handed to the helper: only a value of the log. */
+#define TFP_FOV_AIM_OPTIC (-2.0f)
 
 typedef struct TfpFovLock { float shown; double at; bool aimed; float glide; } TfpFovLock; /* shown: 0 while nothing is changed; aimed: the last step's `aiming` (round 42); glide: the time constant since aim began, ms (0: TFP_FOV_LOCK_GLIDE_MS; round 42) */
 
@@ -65,7 +68,7 @@ static inline float tfp_fov_lock_step(TfpFovLock *l, float wanted, bool zoom_whe
 /* What the log calls an answer. */
 static inline const char *tfp_fov_aim_said(float aim, char *out, size_t size) {
   if (aim > 0 && isfinite(aim)) snprintf(out, size, "a chosen %.1f degrees", aim*57.29577951308232);
-  else snprintf(out, size, "%s", aim == TFP_FOV_AIM_LOCKED ? "your locked view" : "the game's zoom");
+  else snprintf(out, size, "%s", aim == TFP_FOV_AIM_LOCKED ? "your locked view" : aim == TFP_FOV_AIM_OPTIC ? "the game's zoom (a magnifying optic)" : "the game's zoom");
   return out;
 }
 
@@ -194,5 +197,30 @@ static inline float tfp_aim_lens_goal(TfpAimLens *a, float applied, double tick,
   if (!(goal > 0) || !(goal < 3.1f)) return applied;
   *from_clear = true;
   return goal;
+}
+/* ---- Round 77 (docs/design/specs/2026-11-22-locked-view-design.md "Round 77"): a magnifying optic in full aim.
+ * A tester on 0.7.0 (DigsBeard, the AR-23P Liberator Penetrator with its COMBAT SCOPE 4x): in full aim the scope's ring
+ * and reticle centred but a third of the screen high at most. Measured in the game (2026-11-29, game FOV 90): the scope
+ * has three levels, x1, x2.5 and x3.5 (lens 90, 36 and 25.7 degrees), and the game seats its eyepiece at the depth
+ * 0.057, 0.174 and 0.248 m: depth x tan(lens / 2) is 0.057 at every level, so in the game's own first-person aim (the
+ * view off) the ring is the same third of the screen at every level and only the picture inside is magnified. With
+ * "Aim field of view" the game's zoom the mod shows exactly that. With "Your locked view" (or a chosen value) full aim
+ * stayed at that field of view: at x3.5 and 90 degrees the ring is drawn tan(12.9) / tan(45) = 0.23 as large as the
+ * game's and nothing is magnified. The option "Scopes: the game's zoom" (on by default) makes a magnifying optic take
+ * the game's zoom in full aim whatever that setting says; sights that do not magnify (the scope's own x1 level too),
+ * and every view outside full aim, keep the player's field of view.
+ * Magnifying: the optic's own lens target (the kind-6 evaluator's, with the unzoom gate clear) is at least
+ * TFP_FOV_OPTIC_LEAST times narrower than the third-person field of view it is divided from (the game's magnification:
+ * x2 is 45 degrees of 90). The note must be this frame's (TFP_AIM_LENS_FRESH_MS); a gate held set (a wall in front)
+ * keeps the optic seen clear last for TFP_FOV_LOCK_STALE_MS. `third_person` and the targets in radians, `tick` ms. */
+#define TFP_FOV_OPTIC_LEAST 1.2f
+static inline bool tfp_fov_optic_magnifies(const TfpAimLens *a, float third_person, double tick) {
+  if (!a->began || !isfinite(tick) || !tfp_aim_lens_angle(third_person) || !(tick >= a->note_at) || tick-a->note_at > TFP_AIM_LENS_FRESH_MS) return false;
+  if (!(a->clear_at > 0) || !(a->note_at >= a->clear_at) || a->note_at-a->clear_at > TFP_FOV_LOCK_STALE_MS || !tfp_aim_lens_angle(a->clear)) return false;
+  return third_person >= a->clear*TFP_FOV_OPTIC_LEAST;
+}
+/* Full aim's field: the game's zoom for a magnifying optic with the option on, else the setting's `aim`. */
+static inline float tfp_fov_aim_for_optic(float aim, bool optic_zoom, bool magnifies) {
+  return optic_zoom && magnifies ? TFP_FOV_AIM_ZOOM : aim;
 }
 #endif
