@@ -761,3 +761,41 @@ stretches) is every held-eye tick, not ticks retail would have stopped in; the s
   `active` with `left drawn N` says retail's 0.25 s rule left re-shown meshes drawn (not this round's case); no line
   at all with the body in the picture says the pass bits are not what decides their frame (reading 5 of round 13).
 - This build on their setup: the body gone from the stretch, and `kept through the held eye` on their lines.
+## Standing swap render-stage probe at 120° (2026-11-30)
+
+The standing Bodycam camera approach met the clearance plane and
+the first-person clip still showed a brief flash of armor at the
+right edge. The body visibility update found the same 29 meshes
+redrawn on the next tick. `head_draw_probe.txt` now samples the
+owned camera-pass bits at the main world's existing render
+preparation and primary draw points on the game thread. It checks
+the held local body, world, renderer identity, parent and current
+mesh array. It performs reads only and logs the samples at the
+next tick.
+
+Mission 61 repeated both standing Bodycam fast-turn passes at
+120° while switching between the MG-43 and fitted Liberator. The
+probe covered three rendered frames for each of eight handoffs.
+The first handoff had no matching rows in the owned table before
+that draw. All seven subsequent handoffs had the complete set:
+
+| Frame after native exit | Visible before preparation | Visible at primary draw |
+| --- | ---: | ---: |
+| First | 29, all seven handoffs | 29, all seven handoffs |
+| Second | 0 | 0 |
+| Third | 0 | 0 |
+
+The 29 visible rows were five head, eleven torso and thirteen
+shoulder or cape meshes. The visibility update following each
+affected draw re-hid all 29. Every one of the 39 sampled
+head-camera frames with a known floor met its camera clearance.
+
+The re-show has already happened when preparation begins. The
+native per-mesh visibility path is the candidate for that point.
+It submits a renderer command as well as changing the mesh's
+pass mask. Initial handoffs also need to cover desired rows that
+the native view hid before the mod had acquired them. This probe
+only measures rows the mod already owns.
+
+[Render-stage trace](/home/goose/.cache/tfp-armor-render-probe.TBcXcAmh/render-draw-summary.json) ·
+[Standing swap footage](/home/goose/.cache/tfp-armor-render-probe.TBcXcAmh/wide-bodycam-standing-pan-during-draw.mp4)

@@ -1899,6 +1899,46 @@ TfpHeadHandle tfp_head_sdk_handle(const TfpHead *h, size_t index) {
   return (TfpHeadHandle){e->key, e->flag ? (TfpEngineUnit)e->raw : NULL};
 }
 void tfp_head_watch(const TfpHead *h, TfpHeadWatch *out) { *out = h->watch; }
+bool tfp_head_render_watch(const TfpHead *h, uint32_t body, uint64_t world, TfpHeadRenderWatch *out) {
+  *out = (TfpHeadRenderWatch){0};
+  if (!body || !world || h->phase != TFP_HEAD_ACTIVE || !h->has_checked) return false;
+  TfpVisText why = {0};
+  double renderer = 0;
+  uint64_t slots[128][2];
+  uint32_t count = 0;
+  for (size_t i = 0; i < h->owned->n; ++i) {
+    const Row *row = (const Row *)h->owned->e[i].obj;
+    if (row->body_ref != body || row->world != (double)world || row->rig || row->shadow_only || row->body_only || row->seat
+        || !has(row->bits, 1) || has(row->written, 1)) continue;
+    if (renderer != row->object) {
+      renderer = row->object;
+      count = 0;
+      uint8_t header[32], fields[16];
+      uint64_t seen_world, parent, array;
+      if (h->io->read(h->io->user, renderer, sizeof header, header, &why)
+          && h->io->read(h->io->user, renderer + 0x1D0, sizeof parent, (uint8_t *)&parent, &why)
+          && h->io->read(h->io->user, renderer + 0xC8, sizeof fields, fields, &why)) {
+        memcpy(&seen_world, header + 24, sizeof seen_world);
+        memcpy(&array, fields + 8, sizeof array);
+        const double n = integer(fields, 0);
+        if (integer(header, 8) == row->ref && seen_world == world && parent == (uint64_t)row->body_object
+            && n > 0 && n <= 128 && h->io->read(h->io->user, (double)array, (size_t)n*sizeof slots[0], (uint8_t *)slots, &why))
+          count = (uint32_t)n;
+      }
+    }
+    uint32_t mesh = 0;
+    while (mesh < count && (double)slots[mesh][0] != row->mesh) ++mesh;
+    uint8_t bits;
+    if (mesh == count || !h->io->read(h->io->user, row->mesh + 0xDC, 1, &bits, &why)) { ++out->refused; continue; }
+    ++out->checked;
+    if (!(bits & 1)) continue;
+    ++out->visible;
+    out->head += row->part == PART_HEAD;
+    out->torso += row->part == PART_TORSO;
+    out->shoulders += row->part == PART_SHOULDER;
+  }
+  return out->checked || out->refused;
+}
 void tfp_head_debug(const TfpHead *h, TfpHeadDebug *out) {
   memset(out, 0, sizeof *out);
   out->owned = h->owned->n; out->ignored = h->ignored->n;

@@ -30,6 +30,7 @@ void tfp_wire_engine_allow_arms(bool allowed); /* wire_engine.c: beyond-retail s
 #include "trace_row.h"
 #include "wire_warp.h"
 #include "engine.h"
+#include "head_visibility.h"
 #include "mod_menu.h"
 #include "mod_panel.h"
 #include "wire_panel.h"
@@ -761,10 +762,42 @@ static void orphan_note(void) {
  * changes, meshes it had seen hidden and found drawn again, meshes it leaves drawn, and its stopping or starting
  * while the view is on, and the veil's counts. Reads the module's own counts; the one thing it sets is the camera
  * helper's veil (round 14): armed while the module is active, closed by the update that switched the body off. */
+static bool head_draw_probe_on;
+typedef struct HeadDrawSample {
+  uint64_t leave, sampled_at;
+  unsigned frame;
+  bool prepare;
+  TfpHeadRenderWatch rows;
+} HeadDrawSample;
+static HeadDrawSample head_draw_samples[8];
+static unsigned head_draw_count;
+static void head_draw_sample(uint64_t world, bool prepare) {
+  static uint64_t leave;
+  static unsigned shown;
+  TfpCameraVeilStats stats;
+  tfp_camera_veil_stats(&stats);
+  if (leave != stats.leaves) { leave = stats.leaves; shown = 0; }
+  if (!leave || shown >= 3) return;
+  const uint32_t body = tfp_camera_lock_eye_held_body();
+  if (body && head_draw_count < sizeof head_draw_samples/sizeof head_draw_samples[0]) {
+    HeadDrawSample *sample = &head_draw_samples[head_draw_count++];
+    *sample = (HeadDrawSample){.leave=leave, .sampled_at=GetTickCount64(), .frame=shown+1, .prepare=prepare};
+    tfp_wire_engine_head_render_watch(&wire, body, world, &sample->rows);
+  }
+  if (!prepare) ++shown;
+}
 static void head_note(void) {
   static TfpHeadLog seen;
   TfpHeadTick tick;
   char text[800];
+  for (unsigned i = 0; i < head_draw_count; ++i) {
+    const HeadDrawSample *sample = &head_draw_samples[i];
+    const TfpHeadRenderWatch *rows = &sample->rows;
+    say("Head draw: leave=%llu frame=%u point=%s at=%llu checked=%u refused=%u visible=%u head=%u torso=%u shoulders=%u",
+        (unsigned long long)sample->leave, sample->frame, sample->prepare ? "prepare" : "draw", (unsigned long long)sample->sampled_at,
+        rows->checked, rows->refused, rows->visible, rows->head, rows->torso, rows->shoulders);
+  }
+  head_draw_count = 0;
   if (!tfp_wire_engine_head_tick(&wire, &tick)) { tfp_camera_veil_from_head(NULL); return; }
   tick.view = wire.controller.enabled;
   tick.now_ms = (double)GetTickCount64(); /* round 24: how long hiding was let go */
@@ -953,6 +986,7 @@ static void arms_start(void) {
   }
 #endif
   tfp_render_slot_setup(hf);
+  if (head_draw_probe_on) tfp_render_slot_set_visibility_probe(head_draw_sample);
   tfp_arm_drive_set_bend(arms_bend);
   tfp_arm_drive_set_reach_style(TFP_REACH_POLE, TFP_REACH_NATURAL_HOLD, TFP_REACH_THUMB_FORWARD); /* round 70 */
   {
@@ -961,7 +995,7 @@ static void arms_start(void) {
   }
   {
     const TfpWritePointWant want = tfp_write_point_want_animated(arms_live || arms_bend, arms_draw, visible_hand_on, arm_points, animated_prepare); /* round 85 */
-    tfp_render_slot_want_points(want.slots);
+    tfp_render_slot_want_points(want.slots | (head_draw_probe_on ? 1u << (TFP_WRITE_POINT_PREPARE - 1) : 0));
     tfp_render_slot_set_mod(owner), tfp_render_slot_want_rig(want.rig), tfp_render_slot_want_skin(want.skin); /* round 74 */
     /* round 81: the early refill and the quiet put-back with the reach (the lever's reach_try.txt chooses for itself); the
      * render side's apply probe only with the lever */
@@ -1252,6 +1286,7 @@ static void arms_tick(void) {
     const bool animated = arms_live || arms_bend;
     const bool prepare_animated = anim_point_lever >= 0 ? anim_point_lever == 1 : animated_prepare; /* round 85 */
     TfpWritePointWant want = tfp_write_point_want_animated(animated, arms_draw, visible_hand_on, false, prepare_animated);
+    if (head_draw_probe_on) want.slots |= 1u << (TFP_WRITE_POINT_PREPARE - 1);
     if (skin_hold) want = tfp_write_point_hold_skin(want);
     const TfpWritePointSync sync = tfp_write_point_sync(tfp_render_slot_points_in(), tfp_render_slot_skin_hooked(), want);
     if ((sync.slots_in || sync.slots_out || sync.skin_in) && (!tfp_render_slot_installed() || now >= next_sync)) {
@@ -1997,6 +2032,13 @@ static void start(void) {
           fclose(trace_long_file);
           tfp_camera_set_trace_long(true);
           if (trace_wanted) say("Test: trace_long.txt: record 1500 ms of recovery after a camera trace event");
+        }
+        strcpy(slash + 1, "head_draw_probe.txt");
+        FILE *head_draw_file = fopen(parts_path, "r");
+        if (head_draw_file) {
+          fclose(head_draw_file);
+          head_draw_probe_on = true;
+          say("Test: head_draw_probe.txt: read owned body mesh camera bits at render preparation and the primary draw");
         }
         strcpy(slash + 1, "swap_clear_trace.txt");
         FILE *swap_clear_file = fopen(parts_path, "r");

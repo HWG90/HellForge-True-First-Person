@@ -876,6 +876,20 @@ static bool cape_cases(void) {
   CCHECK(unit_masks(&cape, 254) && unit_writes(&cape) == 3);
   CCHECK(logged("FPV head visibility: cape slot: layer 0 ") && logged(" hidden (3 rows owned, 0 drawn, masks 254/254/254)"));
   if (getenv("CAPE_LOG")) fprintf(stderr, "cape: the log was: %s\n", vf_ev.vis.data ? vf_ev.vis.data : "");
+  {
+    const uint32_t ref = (uint32_t)V(s_body);
+    const uint64_t world = (uint64_t)vf_rawptr(cape.object + 0x18);
+    TfpHeadRenderWatch hidden, redrawn, other, retired;
+    CCHECK(tfp_head_render_watch(head, ref, world, &hidden) && hidden.checked >= 3 && hidden.visible == 0);
+    vf_poke_byte(cape.mesh[0] + 0xDC, 255);
+    CCHECK(tfp_head_render_watch(head, ref, world, &redrawn) && redrawn.checked == hidden.checked
+           && redrawn.visible == 1 && redrawn.shoulders == 1 && vf_byte(cape.mesh[0] + 0xDC) == 255);
+    CCHECK(!tfp_head_render_watch(head, ref+1, world, &other) && !other.checked);
+    poke64(cape.object + 0x1D0, 0);
+    CCHECK(tfp_head_render_watch(head, ref, world, &retired) && retired.refused == hidden.refused+3 && retired.visible == 0);
+    poke64(cape.object + 0x1D0, (uint64_t)body);
+    vf_poke_byte(cape.mesh[0] + 0xDC, 254);
+  }
   /* held: nothing written again */
   const double writes = r.writes;
   CCHECK(seat_step("Vtick=103720 !update", false));

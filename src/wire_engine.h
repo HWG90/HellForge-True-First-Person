@@ -131,6 +131,8 @@ int tfp_wire_engine_head_hidden(const TfpWire *w);
  * `view` is left false: the caller knows whether the view is on. false, and all of it zero: the module is not bound.
  * Reads the module's own numbers only; no engine call, no memory read. */
 bool tfp_wire_engine_head_tick(const TfpWire *w, TfpHeadTick *out);
+struct TfpHeadRenderWatch;
+bool tfp_wire_engine_head_render_watch(const TfpWire *w, uint32_t body, uint64_t world, struct TfpHeadRenderWatch *out);
 
 /* The 27 Vector3 / Quaternion / Matrix4x4 value functions, computed here on 32-bit floats with the
  * engine's conventions (Quaternion.multiply(second, first); Matrix4x4.multiply(a, b) is a, then b).

@@ -169,6 +169,10 @@ TfpHeadHandle tfp_head_sdk_handle(const TfpHead *h, size_t index);
 typedef struct TfpHeadWatch { double camera_rows, on_new, on_again, on_again_head, on_still, turned_off, left_on, put_back; bool full, held; } TfpHeadWatch;
 void tfp_head_watch(const TfpHead *h, TfpHeadWatch *out);
 
+typedef struct TfpHeadRenderWatch { unsigned checked, refused, visible, head, torso, shoulders; } TfpHeadRenderWatch;
+/* Read the camera bits of owned body meshes belonging to the held local eye. No engine calls or writes. */
+bool tfp_head_render_watch(const TfpHead *h, uint32_t body, uint64_t world, TfpHeadRenderWatch *out);
+
 /* For tests and diagnostics: the state the Lua keeps in upvalues. */
 typedef struct TfpHeadOwnedRow {
   const char *key, *part;
