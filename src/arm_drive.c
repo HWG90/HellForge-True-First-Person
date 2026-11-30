@@ -727,9 +727,26 @@ static bool body_matrices(uintptr_t body, TfpGraftMatrix *out) { /* graft:92-96 
   return ptr(body + L_UNIT_WORLDS, &p) && rd(p, out, 64 * sizeof *out) &&
          rd(p + 64 * sizeof *out, out + 64, (TFP_GRAFT_BODY_NODES - 64) * sizeof *out);
 }
+/* The avatar's appearance rows: three armour layers, slots 6 and 7 of each are the arms (graft:135-144). Read at the bind and
+ * again on every driven draw (round 83: a body re-dressed under the same rig names other pieces). false: not readable. */
+static bool arm_rows(const Units *u, uint32_t *arms, uint8_t *layer, uint8_t *slot, unsigned *count) {
+  uint32_t parts[30];
+  if (!rd(u->avatar_owner + B_AVATAR_PARTS + (uintptr_t)u->avatar_index * 0x1b8 + 0xdc, parts, sizeof parts)) return false;
+  unsigned n = 0;
+  for (unsigned group = 0; group < 3; ++group)
+    for (unsigned side = 6; side <= 7; ++side) {
+      uint32_t ref = parts[group * 10 + side];
+      if (!ref || ref == UINT32_MAX) continue;
+      unsigned i = 0;
+      while (i < n && arms[i] != ref) ++i;
+      if (i == n) layer[n] = (uint8_t)group, slot[n] = (uint8_t)side, arms[n++] = ref;
+    }
+  *count = n;
+  return true;
+}
 /* graft:210-229 graft_bind_rig, graft:135-144 graft_arm_units */
 static bool bind(const Units *u) {
-  static uint32_t bn[TFP_GRAFT_BODY_NODES], bl[TFP_GRAFT_BODY_NODES], fn[TFP_GRAFT_RIG_NODES], fl[TFP_GRAFT_RIG_NODES], parts[30];
+  static uint32_t bn[TFP_GRAFT_BODY_NODES], bl[TFP_GRAFT_BODY_NODES], fn[TFP_GRAFT_RIG_NODES], fl[TFP_GRAFT_RIG_NODES];
   static TfpGraftMatrix body[TFP_GRAFT_BODY_NODES], fp[TFP_GRAFT_RIG_NODES];
   uint32_t body_count, fp_count;
   uintptr_t bnames, blinks, fnames, flinks, fworlds, locals;
@@ -752,17 +769,7 @@ static bool bind(const Units *u) {
     d.joints = TFP_GRAFT_JOINTS;
     tfp_grip_fingers_find(&d.map, fn, &d.grip.fingers); /* not found: the fingers stay the body's */
   }
-  /* the avatar's appearance rows: three armour layers, slots 6 and 7 of each are the arms */
-  if (!rd(u->avatar_owner + B_AVATAR_PARTS + (uintptr_t)u->avatar_index * 0x1b8 + 0xdc, parts, sizeof parts)) return false;
-  d.arm_count = 0;
-  for (unsigned group = 0; group < 3; ++group)
-    for (unsigned side = 6; side <= 7; ++side) {
-      uint32_t ref = parts[group * 10 + side];
-      if (!ref || ref == UINT32_MAX) continue;
-      unsigned i = 0;
-      while (i < d.arm_count && d.arms[i] != ref) ++i;
-      if (i == d.arm_count) d.arm_layer[d.arm_count] = (uint8_t)group, d.arm_slot[d.arm_count] = (uint8_t)side, d.arms[d.arm_count++] = ref;
-    }
+  if (!arm_rows(u, d.arms, d.arm_layer, d.arm_slot, &d.arm_count)) return false;
   d.units = *u, d.locals = locals, d.bound_bend = d.bend, d.aligned = false, d.bound = true;
   d.stats.binds++;
   return true;
@@ -2181,6 +2188,18 @@ static uint32_t drive(const Units *u) {
     if (!restore()) return TFP_ARM_RESTORE;
   }
   if ((!d.bound || !same_units(u, &d.units) || d.bound_bend != d.bend) && !bind(u)) return TFP_ARM_BIND;
+  { /* round 83: re-dressed under the same binding (an armour change): the new arm pieces from this draw; the collar drop's
+     * records of the pieces that left go back first (those the game freed are only forgotten) */
+    uint32_t arms[ARM_UNITS];
+    uint8_t layer[ARM_UNITS], slot[ARM_UNITS];
+    unsigned count;
+    if (arm_rows(u, arms, layer, slot, &count) &&
+        (count != d.arm_count || memcmp(arms, d.arms, count * sizeof *arms) || memcmp(layer, d.arm_layer, count) || memcmp(slot, d.arm_slot, count))) {
+      if (!drop_release(&a)) return TFP_ARM_FAULT;
+      memcpy(d.arms, arms, sizeof arms), memcpy(d.arm_layer, layer, sizeof layer), memcpy(d.arm_slot, slot, sizeof slot), d.arm_count = count;
+      d.stats.redressed++;
+    }
+  }
   if (!d.bend) vis_begin(u, true); /* round 67: the probe's first point, before any write */
   if (!ptr(u->rig + L_UNIT_LOCALS, &locals) || locals != d.locals || !ptr(u->rig + L_UNIT_WORLDS, &rig_worlds) || !rd(locals, current, sizeof current) ||
       (!d.bend && !body_matrices(u->body, body)))

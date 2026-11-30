@@ -4506,6 +4506,64 @@ static void test_piece_drop(void) {
   #undef PIECE_LOCAL
 }
 
+/* Round 83 (in the game, round 80b's check): the body re-dressed while the drive stays bound (an armour change: the armour
+ * lever, the ship's armoury with the view on). The avatar's arm rows name new pieces on the same rig: they are the ones
+ * dropped from the next draw, the old piece's records go back (it is no longer one of the arms), nothing is refused. Before:
+ * the bound list kept the old refs, every draw refused both pieces and the new collar was never lowered. */
+static void test_piece_drop_redress(void) {
+  enum { PIECE = 905, NEW_PIECE = 907 };
+  fresh();
+  n32(names_of(RIG) + 59 * 4, 0x37ef0820), n32(names_of(RIG) + 60 * 4, 0xb2bcd839);
+  make_unit(PIECE, 3, object_of(RIG), (11u << 16) | 2);
+  n32(links_of(PIECE) + 4, (59u << 16) | 2), n32(links_of(PIECE) + 8, (60u << 16) | 2);
+  make_unit(NEW_PIECE, 3, object_of(RIG), (11u << 16) | 2);
+  n32(links_of(NEW_PIECE) + 4, (59u << 16) | 2), n32(links_of(NEW_PIECE) + 8, (60u << 16) | 2);
+  { uint32_t s[30] = {0};
+    s[6] = SLEEVE, s[17] = PIECE;
+    put(AVATAR + 0x546a70 + 0xdc, s, sizeof s); }
+  const float m = .07f;
+  tfp_arm_drive_set(true, false, 1);
+  tfp_arm_drive_set_piece_drop(m, 0, 0);
+  CHECK(!tfp_arm_drive_render(WORLD, true));
+  CHECK(local_cmp(PIECE, 1, &REST, 48) && local_cmp(PIECE, 2, &REST, 48)); /* dropped */
+  CHECK(!local_cmp(NEW_PIECE, 1, &REST, 64));
+  TfpArmPieceDrop c;
+  tfp_arm_drive_piece_drop_counts(&c);
+  CHECK(c.held == 2 && !c.refused);
+  const unsigned binds = stats().binds;
+  /* re-dressed: layer 1 slot 7 is another piece now, the rig, body and gun the same */
+  { uint32_t s[30] = {0};
+    s[6] = SLEEVE, s[17] = NEW_PIECE;
+    put(AVATAR + 0x546a70 + 0xdc, s, sizeof s); }
+  CHECK(!tfp_arm_drive_render(WORLD, true));
+  CHECK(!local_cmp(PIECE, 1, &REST, 64) && !local_cmp(PIECE, 2, &REST, 64)); /* the old piece's own records back */
+  CHECK(local_cmp(NEW_PIECE, 1, &REST, 48) && local_cmp(NEW_PIECE, 2, &REST, 48)); /* the new one dropped */
+  tfp_arm_drive_piece_drop_counts(&c);
+  CHECK(c.held == 2 && !c.refused && c.restored == 2);
+  CHECK(stats().binds == binds); /* the map is not bound again for it */
+  uint32_t refs[6];
+  uint8_t layers[6], slots_of[6];
+  const unsigned n = tfp_arm_drive_arm_units(refs, layers, slots_of, 6);
+  bool named = false;
+  for (unsigned i = 0; i < n; i++) named |= refs[i] == NEW_PIECE && layers[i] == 1 && slots_of[i] == 7;
+  CHECK(named);
+  /* the old piece removed by the game (freed) before the change is seen: nothing to give back, nothing refused */
+  { uint32_t s[30] = {0};
+    s[6] = SLEEVE, s[17] = PIECE;
+    put(AVATAR + 0x546a70 + 0xdc, s, sizeof s); }
+  CHECK(!tfp_arm_drive_render(WORLD, true));
+  { const uint8_t generation = 1; put(REGISTRY + 0x1000 + PIECE, &generation, 1); }
+  { uint32_t s[30] = {0};
+    s[6] = SLEEVE, s[17] = NEW_PIECE;
+    put(AVATAR + 0x546a70 + 0xdc, s, sizeof s); }
+  CHECK(!tfp_arm_drive_render(WORLD, true));
+  tfp_arm_drive_piece_drop_counts(&c);
+  CHECK(c.held == 2 && !c.refused);
+  CHECK(local_cmp(NEW_PIECE, 1, &REST, 48));
+  tfp_arm_drive_set(false, false, 1);
+  CHECK(tfp_arm_drive_release() && !local_cmp(NEW_PIECE, 1, &REST, 64) && !tfp_arm_drive_held());
+}
+
 int main(int argc, char **argv) {
   if (argc != 2 && argc != 3) { fprintf(stderr, "usage: arm_drive_test FIXTURE [EVERY-FRAME-FIXTURE]\n"); return 2; }
   load(argv[1]);
@@ -4563,6 +4621,7 @@ int main(int argc, char **argv) {
   test_visible_hand_probe();
   test_gun_kept_together();
   test_piece_drop();
+  test_piece_drop_redress();
   test_private_arms();
   if (argc == 3) test_rest_recorded(argv[2]);
   printf("arm drive: %u checks passed\n", checks);

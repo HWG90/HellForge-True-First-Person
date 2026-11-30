@@ -82,6 +82,7 @@ typedef struct TfpArmDriveStats {
   uint64_t joints;   /* joint records written through the engine's setter (a record already as wanted is not written) */
   uint64_t pieces;   /* sleeve, glove and weapon units refreshed after the rig */
   uint64_t binds;    /* times the joint map was bound to a body and a rig */
+  uint64_t redressed; /* round 83: times the bound body's arm pieces changed under the same binding (an armour change) */
   uint64_t refused;  /* primary renders while switched on, in the native view, that were not driven */
   uint64_t idle;     /* primary renders while switched on with another camera kind than 6 */
   uint64_t restores; /* times the game's own values were put back */

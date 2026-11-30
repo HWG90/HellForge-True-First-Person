@@ -1380,3 +1380,24 @@ while round 81 was being checked. Both now build together; nothing changes for e
   reach's meshes are not wanted, as on main. The early refill is never switched on by the private arms and never runs on the
   private unit's meshes (`tests/private_arms_test.c` `skin_plan`, every input).
 - Not played: both on together in the game.
+
+## Round 83's live check (2026-11-30): main 045e15d in the game
+
+Three sessions (`~/.cache/tfp-r83`, the flock on `~/.cache/tfp-harness.lock` held from the backup to the last restore;
+each session after a steady minute of the active window; the user's TFP files put back byte for byte after each).
+
+- **NEST 0.8.3-tfp.4** (session 1): `NEST 0.8.3-tfp.4 (API 11)`, hooked at the first game update (d3d12core+0x3eb000,
+  dxgi+0x10a0a0/+0x10bb30/+0x10c080, user32+0xa87c/+0xa9fc/+0xbe20, each second of three behind HellForge's editor), the
+  Direct3D 11 probe skipped (`the Direct3D 12 swap chain's methods are DXGI's own`), drawing on the swap chain's queue
+  (+0x8, 1280x720, 3 back buffers), `the first overlay frame went to queue ...; the device was not removed`; no refusal.
+  F10 opened and closed DBF-MCM's page, Page Up the placement editor (`s1-nest-sheet.png`). It had in fact already run in
+  round 81's sessions (the same version line in their logs from 2026-11-30 00:20 on).
+- **Round 81's default, Animated arms off** (session 1, the 30 fps cap; `shake_try.txt arms=off` live, so the switch
+  from on to off was played too: `Skin: early: 150 workers' messages refilled ... 0 left` every second from then, the
+  write point `0 without the chosen point's write`). The Liberator with the Vertical Grip (`levers.py loadout ... --grip`
+  right after control, before the view) moved into view (round 69's placement). Under 8 busy loops (`load.sh`), classified
+  with `cls.py` against a capture of the game's arm: **still 0 / 206, strafing 0 / 166** (5 blocks each; Spectacle timed
+  out at the start of several blocks under the loops, so the counts are the captures taken); round 75's refill
+  (`reach_try.txt skin=on`) in the same place 10 / 45, every one of them the game's sleeve when looked at
+  (`s1-Lref-sheet.png`, `s1-strafe-sheet.png`, `s1-still-sheet.png`). A reload let go (the magazine change) and took the
+  grip again (`s1-reload-sheet.png`).
