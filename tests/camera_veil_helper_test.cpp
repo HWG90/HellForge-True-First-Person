@@ -193,33 +193,54 @@ int main() {
     }
     g.end();
   }
-  for (bool known_fov : {false, true}) {
-    fresh(true, true, false, 0, false);
+  struct RaisedDraw { float fov; bool bodycam, cancel; float pitch = 0, height = .423f, ahead = -.304f; };
+  for (auto draw : {RaisedDraw{0, false, false}, RaisedDraw{1.5707963f, false, false},
+                    RaisedDraw{TFP_CAMERA_VEIL_FOV_MOST, false, false}, RaisedDraw{TFP_CAMERA_VEIL_FOV_MOST, true, false},
+                    RaisedDraw{TFP_CAMERA_VEIL_FOV_MOST, true, true},
+                    RaisedDraw{TFP_CAMERA_VEIL_FOV_MOST, false, false, -.18f, .374f},
+                    RaisedDraw{TFP_CAMERA_VEIL_FOV_MOST, false, false, -.467f, .430f, -.19f}}) {
+    fresh(true, true, false, 0, draw.bodycam);
     tfp_camera_set_veil(true);
     tfp_camera_set_clear(true);
     tfp_camera_set_swap_clear_lead(true);
     tfp_camera_set_swap_clear_project(true);
-    if (known_fov) tfp_camera_set_veil_fov(1.5707963f);
+    if (draw.fov > 0) tfp_camera_set_veil_fov(draw.fov);
     Game g;
     g.pose(0, 0, 0, 0);
-    g.look(0, 0);
+    g.look(0, draw.pitch);
     g.hip();
     g.begin();
-    g.eye[1] = -.314f;
-    g.eye[2] = .393f;
+    g.eye[0] = -.02f;
+    g.eye[1] = draw.ahead*g.ahead[1]+draw.height*g.ahead[2]-.01f;
+    g.eye[2] = draw.ahead*g.above[1]+draw.height*g.above[2]-.03f;
     standing(g, 12, 33.3, true);
+    const float before = ahead_of_head(g);
     standing(g, 10, 33.3, true, 2);
     const float prepared = ahead_of_head(g);
-    CHECK(known_fov ? prepared > -.145f && prepared < -.13f : prepared < -.30f);
+    CHECK(draw.fov > 0 ? prepared-before > .20f && prepared-before < .256f : prepared < -.30f);
+    if (draw.cancel) {
+      g.native();
+      g.frame(33.3);
+      CHECK(ahead_of_head(g) > prepared-.027f && ahead_of_head(g) < prepared);
+      standing(g, 20, 33.3, true);
+      CHECK(std::fabs(ahead_of_head(g)-before) < .001f);
+      g.end();
+      continue;
+    }
     g.hip(2);
     g.frame(33.3);
-    if (known_fov) {
-      CHECK(ahead_of_head(g) > -.11f && ahead_of_head(g) < -.095f);
-      CHECK(ahead_of_head(g)-prepared < .05f);
+    const float half_edge = draw.fov*.5f+TFP_CAMERA_VEIL_FOV_SPARE-draw.pitch;
+    if (draw.fov > 0 && half_edge < 1.55f) {
+      const float floor = TFP_CAMERA_VEIL_CLEAR+.025f-(up_of_head(g)-TFP_CAMERA_VEIL_HEAD_M)/std::tan(half_edge);
+      CHECK(ahead_of_head(g) >= floor-.001f && ahead_of_head(g) < TFP_CAMERA_VEIL_CLEAR-.005f);
+      CHECK(ahead_of_head(g)-prepared < .15f);
       tfp_camera_veil_tick(true);
       g.frame(33.3);
-      CHECK(ahead_of_head(g) < -.09f);
-    } else CHECK(std::fabs(ahead_of_head(g)-TFP_CAMERA_VEIL_CLEAR) < .002f);
+      CHECK(ahead_of_head(g) >= floor-.001f && ahead_of_head(g) < TFP_CAMERA_VEIL_CLEAR-.005f);
+    } else {
+      CHECK(std::fabs(ahead_of_head(g)-TFP_CAMERA_VEIL_CLEAR) < .002f);
+      if (draw.fov > 0) CHECK(ahead_of_head(g)-prepared < .08f);
+    }
     g.end();
   }
   // ---- 1. Not armed (the view off or head visibility not active): the frame is as before, the held eye 0.22 m behind the head. ----

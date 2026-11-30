@@ -2010,14 +2010,14 @@ static void start(void) {
         if (swap_lead_file) {
           fclose(swap_lead_file);
           tfp_camera_set_swap_clear_lead(true);
-          say("Test: swap_clear_lead_on.txt: approach head clearance during native hip draws in Stable");
+          say("Test: swap_clear_lead_on.txt: approach head clearance during native hip draws");
         }
         strcpy(slash + 1, "swap_clear_project_on.txt");
         FILE *swap_project_file = fopen(parts_path, "r");
         if (swap_project_file) {
           fclose(swap_project_file);
           tfp_camera_set_swap_clear_project(true);
-          say("Test: swap_clear_project_on.txt: project head clearance for raised hip draws in Stable");
+          say("Test: swap_clear_project_on.txt: project head clearance for raised hip draws in Stable and Bodycam");
         }
         strcpy(slash + 1, "vault_uphill_on.txt");
         FILE *uphill_file = fopen(parts_path, "r");

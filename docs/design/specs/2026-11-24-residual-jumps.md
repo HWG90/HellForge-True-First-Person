@@ -2324,3 +2324,76 @@ even with the arm pose held steady during normal movement.
 
 [120° handoff measurements](/home/goose/.cache/tfp-planted-wide.ZvefVHHf/wide-handoffs.json) ·
 [Frames around the longest handoffs](/home/goose/.cache/tfp-planted-wide.ZvefVHHf/wide-prone-return-frames.jpg)
+
+#### Earlier movement on raised draws at 120°
+
+The raised-draw trial now accepts 120° for the head-box calculation
+and uses the raised path in both camera styles. The bottom edge must
+still be in the useful range for the projection. The raised approach
+can carry up to 255 mm during the native holster, with the same speed
+and acceleration limits. It drains under those limits when a draw
+is cancelled. The earlier 165 mm cap remains in the ordinary Stable
+path.
+
+In the first 120° replay, mission 52, three prone MG-43-to-Liberator
+returns reached a first head-camera step of 65–85 mm. The approach
+had carried 226–248 mm before those edges. The visible game frames
+show the outgoing MG-43 through the sampled holster frames and
+unobstructed terrain at the projected handoffs. A fourth return in
+Stable produced 420 mm with no approach. Its last native eye was
+about 374 mm above the head, pitched down about 10°. The projection
+saved about 34 mm at that angle, so the 40 mm saving threshold blocked
+the entire approach.
+
+The revision accepts a projection with at least 5 mm of savings.
+The helper fixture includes the recorded shallow-margin geometry
+and checks the first head-camera frame, the next frame and a
+cancelled raised draw. Unknown FOV retains the ordinary clearance.
+
+[First wide trial trace](/home/goose/.cache/tfp-wide-relief.5p2N7BD8/relief-summary.json) ·
+[Stable captures](/home/goose/.cache/tfp-wide-relief.5p2N7BD8/wide-stable-prone-swaps-relief-frames.jpg) ·
+[Bodycam captures](/home/goose/.cache/tfp-wide-relief.5p2N7BD8/wide-bodycam-prone-swaps-relief-frames.jpg)
+
+The next replay confirmed three projected returns at 76–94 mm,
+with 253–254 mm carried in the native draw. The fourth, in Stable,
+moved 291 mm. Its eye was about 430 mm above the head and 191 mm
+behind it. The outgoing view pitched down about 27°, where the
+bottom edge of the 120° view passes vertical. At that pitch the
+body's head cannot be cleared below the frame by the projection.
+
+The next trial separates the approach from the projection.
+A raised on-foot draw with a known FOV can start toward the full
+clearance while the weapon owns the native view. The head camera
+still uses the full floor when the projection cannot clear the
+head below the frame. The fixture replays the recorded steep
+geometry and retains 100 mm of clearance.
+
+[Small-margin replay and steep fallback](/home/goose/.cache/tfp-wide-relief-gate.82rJzAcx/relief-summary.json)
+
+Mission 135 verified eight consecutive swaps at the measured 120°
+hip FOV. Each pass started prone with the view pitched down about
+27°. The first Stable return still needed the full 100 mm of
+head clearance. Its first head-camera step was 57 mm after 250 mm
+of native approach. The measured geometry gives an estimated
+307 mm with the full clearance and the approach removed. The
+later returns used the projected floor as the view changed.
+
+| MG-43 to fitted Liberator | Measured first step | Estimated strict floor without native lead |
+| --- | ---: | ---: |
+| Stable, full clearance | 57 mm | 307 mm |
+| Stable, projected clearance | 101 mm | 396 mm |
+| Bodycam, first projected return | 89 mm | 360 mm |
+| Bodycam, second projected return | 88 mm | 383 mm |
+
+The largest native approach step was 42 mm and the largest change
+in its per-frame step was 21 mm. Sampled frames show the MG-43
+during the native holster and the terrain clear of the head
+after the camera switch. A separate Bodycam pass turned the view
+quickly during each return. The two first steps were 130 and 78 mm,
+with peak changes of step of 126 and 106 mm in the following half
+second. The turn case still limits how far the trial can be
+promoted. Both draw switches remain opt-in.
+
+[Steep draw video](/home/goose/.cache/tfp-wide-fullfloor.74uLG7tl/steep-prone-swap-test.mp4) ·
+[Wide draw traces](/home/goose/.cache/tfp-wide-fullfloor.74uLG7tl/relief-summary.json) ·
+[Frames during the panning draws](/home/goose/.cache/tfp-wide-fullfloor.74uLG7tl/wide-bodycam-pan-during-draw-relief-frames.jpg)

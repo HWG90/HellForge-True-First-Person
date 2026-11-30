@@ -42,6 +42,7 @@
 #define TFP_CAMERA_CLEAR_M .10f      /* TFP_CAMERA_VEIL_CLEAR: how far in front of the head node, along the level view */
 #define TFP_CAMERA_CLEAR_STEP_M .04f /* TFP_CAMERA_VEIL_LET_IN_M: the most the push changes in a frame outside the veil */
 #define TFP_CAMERA_CLEAR_FAR_M .40f  /* TFP_CAMERA_VEIL_MOST: further behind the head than this at a run's start, nothing is pushed */
+#define TFP_CAMERA_RAISED_LEAD_M .255f
 
 typedef enum TfpClearMode {
   TFP_CLEAR_OFF = 0, /* not a head-camera frame of the lock with head visibility active, or a seat: dropped at once */
@@ -81,7 +82,7 @@ static inline float tfp_clear_step(TfpClear *c, TfpClearMode mode, float ahead, 
 /* Use the forward clearance of the existing veil's head box, enlarged by 20 mm along the view.
  * Return the minimum position ahead of the head at the current eye height. */
 static inline float tfp_clear_projected_ahead(float drop, float pitch, float vertical_fov, float head_radius, float spare) {
-  if (!isfinite(drop) || !isfinite(pitch) || !(vertical_fov > 0) || !(vertical_fov < 2.f) || drop <= head_radius)
+  if (!isfinite(drop) || !isfinite(pitch) || !(vertical_fov > 0) || !(vertical_fov < 3.14159265f) || drop <= head_radius)
     return TFP_CAMERA_CLEAR_M;
   const float edge = pitch-vertical_fov*.5f-spare;
   if (!(edge > -1.55f && edge < -.05f)) return TFP_CAMERA_CLEAR_M;
@@ -89,10 +90,9 @@ static inline float tfp_clear_projected_ahead(float drop, float pitch, float ver
   return fminf(TFP_CAMERA_CLEAR_M, fmaxf(-.24f, floor));
 }
 
-/* The raised held eye of a draw. Keep the full clearance on ordinary draws and very distant heads. */
-static inline bool tfp_clear_raised_draw(float drop, float ahead, float floor) {
-  return drop >= .30f && drop <= .60f && ahead < -.22f && ahead >= -TFP_CAMERA_CLEAR_FAR_M
-      && floor <= TFP_CAMERA_CLEAR_M-.04f;
+/* The raised held eye of a draw, with the head still close to the body. */
+static inline bool tfp_clear_raised_draw(float drop, float ahead) {
+  return drop >= .30f && drop <= .60f && ahead < -.16f && ahead >= -TFP_CAMERA_CLEAR_FAR_M;
 }
 
 /* THE FLOOR. `meant`: how far in front of the head the push meant the eye to be (the eye the frame was built on,
@@ -111,7 +111,7 @@ static inline float tfp_clear_floor(float *eye, const float *head, const float *
 typedef struct TfpClearLead {
   double tick, since;
   float offset, speed, heading[2];
-  bool sampled, tracking;
+  bool sampled, tracking, extended;
 } TfpClearLead;
 
 static inline void tfp_clear_lead_reset(TfpClearLead *c) {
@@ -119,8 +119,8 @@ static inline void tfp_clear_lead_reset(TfpClearLead *c) {
 }
 
 static inline float tfp_clear_lead_step(TfpClearLead *c, double tick, unsigned max_gap_ms,
-                                       const float *heading, bool eligible, float deficit, float shift[2]) {
-  const float ceiling = .165f, rate = 1.25f, acceleration = 18.f;
+                                       const float *heading, bool eligible, bool raised, float deficit, float shift[2]) {
+  const float normal_ceiling = .165f, raised_ceiling = TFP_CAMERA_RAISED_LEAD_M, rate = 1.25f, acceleration = 18.f;
   shift[0] = shift[1] = 0;
   if (!isfinite(tick)) { tfp_clear_lead_reset(c); return 0; }
   if (c->sampled && (tick < c->tick || tick-c->tick > max_gap_ms)) tfp_clear_lead_reset(c);
@@ -133,7 +133,12 @@ static inline float tfp_clear_lead_step(TfpClearLead *c, double tick, unsigned m
     c->sampled = true;
     c->tick = tick;
     const float dt = (float)fmin(.09, ms/1000);
-    const float target = c->tracking && tick-c->since >= 50 && deficit >= .045f && deficit <= .255f ? fminf(ceiling, deficit) : 0;
+    if (eligible && raised) c->extended = true;
+    /* A cancelled or reclassified draw drains the larger offset under
+     * the same speed limit before it can return to the ordinary cap. */
+    const float ceiling = c->extended ? raised_ceiling : normal_ceiling;
+    const float target = c->tracking && tick-c->since >= 50 && deficit >= .045f && deficit <= raised_ceiling
+        ? fminf(raised ? raised_ceiling : normal_ceiling, deficit) : 0;
     const float error = target-c->offset;
     const float wish = copysignf(fminf(rate, fminf(sqrtf(2*acceleration*fabsf(error)), fabsf(error)/.045f)), error);
     const float dv = acceleration*dt;
@@ -144,6 +149,7 @@ static inline float tfp_clear_lead_step(TfpClearLead *c, double tick, unsigned m
       if (c->offset < .0001f) c->offset = 0;
       c->speed = 0;
     }
+    if (c->offset == 0 && c->speed == 0 && (!eligible || !raised)) c->extended = false;
   }
   shift[0] = c->offset*c->heading[0];
   shift[1] = c->offset*c->heading[1];
