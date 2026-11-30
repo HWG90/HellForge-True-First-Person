@@ -346,6 +346,9 @@ static struct {
     unsigned stance, planted_stance;
     uint64_t at;
     Units units;
+    uintptr_t fitted_grip;
+    uint32_t fitted_ref, fitted_node;
+    bool straight_thumb;
     struct {
       bool has;
       uint64_t still_since;
@@ -2465,7 +2468,7 @@ static unsigned plant_side(unsigned joint) {
  * Because the weapon still uses the game's socket, the hands follow recoil,
  * sway, and turns with the receiver. Native action poses can take each arm
  * back independently when its wrist moves off the captured hold. */
-static void plant_pose(const Units *u, bool action, const TfpGraftLocal *base, TfpGraftLocal *target) {
+static void plant_pose(const Units *u, bool action, bool reloading, const TfpGraftLocal *base, TfpGraftLocal *target) {
   const unsigned socket_joint = TFP_GRAFT_JOINTS - 1;
   memcpy(target, base, TFP_GRAFT_JOINTS * sizeof *base);
   if (!same_units(u, &d.plant.units) || u->weapon != d.plant.units.weapon || u->weapon_ref != d.plant.units.weapon_ref ||
@@ -2493,7 +2496,17 @@ static void plant_pose(const Units *u, bool action, const TfpGraftLocal *base, T
   }
 
   static const unsigned wrists[2] = {RIG_HAND - 10, RIG_RIGHT_HAND - 10};
-  const bool ready = !action && d.plant.stance;
+  const bool ready = !action && !reloading && d.plant.stance;
+  if (ready) {
+    const bool fitted = d.vis.on && d.grip.on && !d.grip.one_handed;
+    const uintptr_t grip = fitted ? d.vis.grip : 0;
+    const uint32_t ref = fitted ? d.vis.grip_ref : 0, node = fitted ? d.vis.grip_node : 0;
+    const bool straight = fitted && d.grip.thumb_straight;
+    if (grip != d.plant.fitted_grip || ref != d.plant.fitted_ref || node != d.plant.fitted_node || straight != d.plant.straight_thumb) {
+      memset(&d.plant.arm[0], 0, sizeof d.plant.arm[0]);
+      d.plant.fitted_grip = grip, d.plant.fitted_ref = ref, d.plant.fitted_node = node, d.plant.straight_thumb = straight;
+    }
+  }
   for (unsigned side = 0; side < 2; ++side) {
     const TfpGraftMatrix *wrist = &on_socket[wrists[side]];
     if (!d.plant.arm[side].has) {
@@ -2515,7 +2528,12 @@ static void plant_pose(const Units *u, bool action, const TfpGraftLocal *base, T
     }
     const bool holding = d.plant.arm[side].share > 0;
     const bool near = within(wrist, &d.plant.arm[side].wrist, holding ? .085f : .060f, holding ? 35.f : 25.f);
-    d.plant.arm[side].share = tfp_arm_weight_step(d.plant.arm[side].share, !ready || !near, elapsed);
+    /* A reload always frees the support hand. Keep a settled trigger hand as long as the game still has it on the grip.
+     * Once that hand starts to release, wait until the reload ends before taking it back. */
+    const bool keep_trigger = reloading && !action && side == 1 && d.plant.arm[side].share == 1 &&
+                              within(wrist, &d.plant.arm[side].wrist, .020f, 12.f);
+    const bool keep = (ready && near) || keep_trigger;
+    d.plant.arm[side].share = tfp_arm_weight_step(d.plant.arm[side].share, !keep, elapsed);
   }
   for (unsigned i = 0; i < socket_joint; ++i) {
     const unsigned parent = d.map.parent[i];
@@ -2529,7 +2547,7 @@ static void plant_pose(const Units *u, bool action, const TfpGraftLocal *base, T
   }
 }
 
-static uint32_t drive(const Units *u, bool action) {
+static uint32_t drive(const Units *u, bool action, bool reloading) {
   static TfpGraftMatrix body[TFP_GRAFT_BODY_NODES], poses[TFP_GRAFT_JOINTS];
   static TfpGraftLocal current[TFP_GRAFT_RIG_NODES], base[TFP_GRAFT_JOINTS], target[TFP_GRAFT_JOINTS];
   uintptr_t locals, rig_worlds;
@@ -2577,7 +2595,7 @@ static uint32_t drive(const Units *u, bool action) {
       reach_alone(u, &a, fitted);
       pose = fitted;
     }
-    plant_pose(u, action, pose, target);
+    plant_pose(u, action, reloading, pose, target);
   } else {
     if (!align(u, body, base)) return TFP_ARM_POSE;
     if (!tfp_graft_pose(&d.map, body, poses)) return TFP_ARM_POSE;
@@ -3018,11 +3036,12 @@ bool tfp_arm_drive_render(uint64_t world, bool game_thread) {
     static TfpSnapshot s;
     Units u;
     d.grip.action = d.hold; /* round 38b: the grip's gate lets go in the game's actions (and its reload flag, below) */
-    bool action = true;
+    bool action = true, reloading = false;
     if (tfp_snapshot(mem(), TFP_SNAPSHOT_FULL, &s, NULL, 0)) {
       native_view = s.camera_kind == 6;
-      d.grip.action |= s.reloading;
-      action = d.grip.action || s.aiming || s.shoulder_aim || s.seated || s.weapon_transition || !s.weapon_ready;
+      reloading = s.reloading;
+      d.grip.action |= reloading;
+      action = d.hold || s.aiming || s.shoulder_aim || s.seated || s.weapon_transition || !s.weapon_ready;
       if (native_view) reason = prove((uintptr_t)world, &s, lenient(), &u);
     } else {
       /* Not provable in full (no weapon, a request for another weapon): a refusal only in the native view of the local avatar. */
@@ -3033,7 +3052,7 @@ bool tfp_arm_drive_render(uint64_t world, bool game_thread) {
        * the rig and the camera request; it names no weapon unit, so the gun counts as away. */
       if (native_view && lenient()) reason = prove((uintptr_t)world, &s, true, &u);
     }
-    if (native_view && reason == TFP_ARM_NONE) reason = drive(&u, action);
+    if (native_view && reason == TFP_ARM_NONE) reason = drive(&u, action, reloading);
     if (native_view && reason == TFP_ARM_NONE) {
       d.stats.frames++;
       /* With restore_after (the rule since round 13: see the top of this file) the game's values go back after

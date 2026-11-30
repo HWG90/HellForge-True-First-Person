@@ -125,7 +125,12 @@ static const Control CONTROLS[] = {
           "Default 70.")),
   ROW("camera_damping", TFP_MK_SLIDER, "Camera damping (%)", 2, L(camera_damping), RANGE(0, 100, 5), .bodycam_only = true,
       TIP("How much the view is steadied against your body's movement. 0 is the raw movement; higher is calmer and slower. Default 60.")),
+#ifdef TFP_FEEL
+  ROW("animated_arms", TFP_MK_TOGGLE, "Animated arms", 2, L(animated_arms),
+      TIP("Keep your hands planted on the weapon while looking and moving. The arms follow the game's animation when an action needs them.")),
+#else
   ROW("animated_arms", TFP_MK_TOGGLE, "Animated arms", 2, L(animated_arms), TIP("The first-person arms follow your character's own animation.")),
+#endif
   /* stored, and nothing acts on it (src/wire_settings.h): always disabled, with the note */
   ROW("one_handed_pistols", TFP_MK_TOGGLE, "One-handed pistols", 2, L(one_handed_pistols),
       TIP("One-handed weapons are held as your character holds them. This comes from the character's own animation while Animated arms is on; "

@@ -1574,3 +1574,37 @@ stance checks. This pass used the harness's current armour.
 [120° Liberator comparison](/home/goose/.cache/tfp-planted-wide.ZvefVHHf/wide-liberator-comparison.mp4) ·
 [Stance and motion logs](/home/goose/.cache/tfp-planted-wide.ZvefVHHf/wide-summary.json) ·
 [120° Bodycam Senator frames](/home/goose/.cache/tfp-planted-wide.ZvefVHHf/wide-bodycam-senator-frames.jpg)
+
+#### Planted carry as the feel-build default
+
+Animated arms now uses the regular first-person rig's planted carry
+pose by default. It learns the hands independently in the weapon's
+frame. Each hand follows the receiver during ordinary movement and
+recoil. Fitting a grip or changing its thumb pose refreshes the
+support hand's capture only. The `plant=off` lever lets the harness
+compare against the body-copy path.
+
+A reload frees the support hand. A settled trigger hand stays planted
+while the native pose keeps its wrist within 20 mm and 12° of the
+hold. If the trigger hand leaves, the stock animation keeps control
+of it until the reload ends. Aim and weapon transitions can release
+both arms. The arm-drive fixture exercises both trigger-hand reload
+paths and switching off a fitted grip while keeping the trigger hand
+planted.
+
+Mission 39 ran at 90° in Bodycam with the regular stock loadout on
+the secondary display. Both hands were fully planted in all 233
+samples of the Adjudicator strafe-and-pan script and all 233 samples
+of the Senator run. The copied Adjudicator elbows moved up to 22.10
+and 25.69 mm per frame relative to the weapon. The planted elbows
+and wrists were steady at trace precision. Across two Adjudicator
+reloads, the trigger wrist remained planted in all 100 sampled
+interior frames. The native support hand traveled about 450 mm
+relative to the weapon. Both arms returned to the carry pose
+after the reload and subsequent aim. The fitted Liberator movement
+check above used the earlier candidate. A new fitted reload check
+and broader weapon coverage are still pending.
+
+[Stock movement comparison](/home/goose/.cache/tfp-carry-capture.LVGLStbk/stock-primary-carry-comparison.mp4) ·
+[Adjudicator reload footage](/home/goose/.cache/tfp-carry-capture.LVGLStbk/plant-reload-aim-1.mp4) ·
+[Reload measurements](/home/goose/.cache/tfp-carry-capture.LVGLStbk/reload-intervals.json)

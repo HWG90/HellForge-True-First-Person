@@ -4684,8 +4684,24 @@ static void test_planted_carry(void) {
   CHECK(reach.left_plant == 0 && reach.right_plant == 1);
   CHECK(hand_trace_gap(walk.left_wrist, reach.left_wrist) > .15f);
   CHECK(hand_trace_gap(walk.right_wrist, reach.right_wrist) < 1e-4f);
+  put(locals_of(RIG) + 64 * TFP_GRAFT_RIG_SOCKET, &game_locals[TFP_GRAFT_RIG_SOCKET], 64);
+  reload_flag(true);
+  tfp_arm_drive_set_planted(true, TFP_ARM_REST_NONE, false);
+  const TfpArmHands reload = planted_draw(1900);
+  CHECK(reload.left_plant == 0 && reload.right_plant == 1);
+  CHECK(hand_trace_gap(idle.right_wrist, reload.right_wrist) < 1e-4f);
+
+  TfpGraftLocal trigger = game_locals[34];
+  trigger.position[1] += .05f;
+  put(locals_of(RIG) + 64 * 34, &trigger, 64);
+  CHECK(planted_draw(1940).right_plant < 1);
+  put(locals_of(RIG) + 64 * 34, &game_locals[34], 64);
+  CHECK(planted_draw(2060).right_plant == 0);
+  reload_flag(false);
+  tfp_arm_drive_set_planted(true, TFP_ARM_REST_STAND, true);
+  CHECK(planted_draw(2180).right_plant == 1);
   tfp_arm_drive_set_hold(true);
-  CHECK(planted_draw(1900).right_plant == 0);
+  CHECK(planted_draw(2300).right_plant == 0);
   tfp_arm_drive_set_hand_trace(false);
 }
 
@@ -4699,6 +4715,7 @@ static void test_planted_fitted_grip(void) {
   tfp_arm_drive_set_grip(true, false);
   tfp_arm_drive_set_game_ik(true);
   tfp_arm_drive_set_planted(true, TFP_ARM_REST_STAND, true);
+  tfp_arm_drive_set_hand_trace(true);
   for (uint64_t now = 1000; now < 2800; now += 16) {
     game_pose();
     tfp_arm_drive_set_rest(now, TFP_ARM_REST_STAND, 0);
@@ -4709,6 +4726,15 @@ static void test_planted_fitted_grip(void) {
   const TfpArmDriveVisible fitted = vis_take();
   CHECK(fitted.reach_held > 30 && fitted.hand[TFP_ARM_VIS_WRITTEN].m < 1e-3f);
   CHECK(fitted.hand[TFP_ARM_VIS_DRAWN].m < 1e-3f && rig_is_games());
+  TfpArmHands trace[32];
+  while (tfp_arm_drive_hand_take(trace, 32)) {}
+  tfp_arm_drive_set_grip(false, false);
+  const TfpArmHands first = planted_draw(2800);
+  CHECK(first.left_plant == 0 && first.right_plant == 1);
+  for (uint64_t now = 2816; now < 3600; now += 16) planted_draw(now);
+  const TfpArmDriveVisible released = vis_take();
+  CHECK(released.hand[TFP_ARM_VIS_WRITTEN].m > .10f && rig_is_games());
+  tfp_arm_drive_set_hand_trace(false);
 }
 
 /* Round 80b (src/piece_drop.h): the undergarment's arm piece (layer 1, slot 7) has nodes on the rig's chest nodes (the names of

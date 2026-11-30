@@ -928,13 +928,18 @@ static void piece_try_poll(uint64_t now) {
 }
 #endif
 static bool shake_fire_off; /* round 78 lever (shake_try.txt fire=off): sustained fire does not hide the copy (the build before round 78) */
-static bool shake_plant; /* shake_try.txt plant=on: plant the carry pose on the game's weapon socket */
+static bool plant_carry =
+#ifdef TFP_FEEL
+    true;
+#else
+    false;
+#endif
 static int shake_style = -1, shake_arms = -1; /* round 78 lever (shake_try.txt): -1 the user's, 0 off / Stable, 1 on / Bodycam */
 static void option_arms(void *user, bool on) { (void)user; arms_option = on; arms_live = shake_arms >= 0 ? shake_arms == 1 : on; }
 #ifdef TFP_FEEL
 /* Round 78 lever (feel build, a test): shake_try.txt in the user's folder (beside locked_view.json), read once a second:
  * words style=bodycam|stable|user and arms=on|off|user override the camera style and Animated arms live; fire=off: sustained
- * fire does not hide the arm copy (src/arm_weight.h tfp_arm_fire_step), the behaviour before round 78, for the comparison. */
+ * fire does not hide the arm copy (src/arm_weight.h tfp_arm_fire_step). plant=off restores the arm copy for comparisons. */
 static void shake_try_poll(uint64_t now) {
   static uint64_t next;
   static char told[96] = "";
@@ -950,10 +955,14 @@ static void shake_try_poll(uint64_t now) {
   shake_style = strstr(text, "style=bodycam") ? 1 : strstr(text, "style=stable") ? 0 : -1;
   shake_arms = strstr(text, "arms=on") ? 1 : strstr(text, "arms=off") ? 0 : -1;
   shake_fire_off = strstr(text, "fire=off") != NULL;
-  shake_plant = strstr(text, "plant=on") != NULL;
+  plant_carry = strstr(text, "plant=off") == NULL;
   arms_live = shake_arms >= 0 ? shake_arms == 1 : arms_option;
   for (char *c = text; *c; ++c) if (*c == '\r' || *c == '\n') *c = ' ';
-  if (strcmp(text, told)) { snprintf(told, sizeof told, "%s", text); say("Test: shake_try.txt: \"%s\" (style %d, arms %d; -1: the user's; sustained fire hides the copy: %s)", text, shake_style, shake_arms, shake_fire_off ? "no" : "yes"); }
+  if (strcmp(text, told)) {
+    snprintf(told, sizeof told, "%s", text);
+    say("Test: shake_try.txt: \"%s\" (style %d, arms %d; -1: the user's; carry: %s; sustained fire hides the copy: %s)",
+        text, shake_style, shake_arms, plant_carry ? "planted" : "copied", shake_fire_off ? "no" : "yes");
+  }
 }
 #endif
 /* The action hold: the controller's switch (an exit an action causes is held back, or taken as in retail), the
@@ -1392,7 +1401,8 @@ static void arms_tick(void) {
         if (at > kick_at || !kick_at) kick_at = at;
         kick_frame = frame;
       } }
-    const bool sustained = tfp_arm_fire_step(&fire, tfp_win_focused() && tfp_win_key_down(VK_LBUTTON), kicked, weighed ? (float)(now - weighed) : 0) && !shake_fire_off;
+    const bool sustained = tfp_arm_fire_step(&fire, tfp_win_focused() && tfp_win_key_down(VK_LBUTTON), kicked, weighed ? (float)(now - weighed) : 0) &&
+                           !shake_fire_off && !plant_carry;
     static bool told_sustained;
     if (wanted && sustained != told_sustained) {
       if (sustained) say("Arms: sustained fire (automatic: %d turns of the body's recoil %.0f ms or more into the hold, the fire button held %.0f ms): "
@@ -1437,7 +1447,7 @@ static void arms_tick(void) {
     const unsigned rest = tfp_arm_drive_rest_of(&sample, &key, &why);
 #ifdef TFP_FEEL
     tfp_arm_drive_set_fire(sample.fire);
-    tfp_arm_drive_set_planted(shake_plant && arms_live, sample.stance, rest != TFP_ARM_REST_NONE);
+    tfp_arm_drive_set_planted(plant_carry && arms_live, sample.stance, rest != TFP_ARM_REST_NONE);
     if (shake_trace) { /* round 78: the drawn weapon against the eye, every driven frame since the last tick */
       static bool told_shake;
       if (!told_shake) told_shake = true, tfp_arm_drive_set_shake_trace(true, tfp_camera_last_kick),
