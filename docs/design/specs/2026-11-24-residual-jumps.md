@@ -2123,3 +2123,72 @@ catch-up frame still needs a smoother trajectory.
 [Compiled replay](/home/goose/.cache/tfp-uphill-live.oOhTrexO/compiled-replay.log) ·
 [Live comparison](/home/goose/.cache/tfp-uphill-live.oOhTrexO/ads-early-events.jsonl) ·
 [Live trace](/home/goose/.cache/tfp-uphill-live.oOhTrexO/candidate-live.log)
+
+### Spreading the uphill catch-up across frames
+
+Across the new railing runs, the root and native eye began rising
+together one sample before the existing catch-up detector activated.
+Waiting for activation and then capping the next vertical change
+reduced the peak step change but gave back much of the lag improvement.
+The current opt-in version adds at most 18 mm on the earlier sample.
+The existing detector still has to confirm the catch-up before the
+controller uses the faster ascent and tighter vertical step limit.
+The lead uses the relative root and eye speeds. Loss of hip eligibility
+retains the presented offset and drains it toward zero.
+
+The earlier signal appeared 14 times in 65 qualifying low-vault
+releases across 255,296 recorded frames. The native catch-up followed
+in 12. The two other readings carried up to 18.0 and 14.2 mm and
+returned to zero. Their largest three-dimensional step changes over
+the measured windows were 46.7 and 69.8 mm, versus 53.9 and 69.8 mm
+with the previous controller.
+
+| Recorded approach, compiled replay | Peak step change, previous → trial | Peak vertical lag, previous → trial |
+| --- | ---: | ---: |
+| City railing, uninterrupted | 169.6 → 61.3 mm | 104.9 → 79.5 mm |
+| City railing, later Senator draw | 158.6 → 61.8 mm | 98.9 → 67.2 mm |
+| City railing, early Senator draw | 149.1 → 149.1 mm | 116.1 → 91.0 mm |
+| City railing, early Liberator raise | 117.7 → 70.2 mm | 115.6 → 103.3 mm |
+
+In the earlier Senator draw the upward component fell from 112.2 to
+54.8 mm. The larger three-dimensional change was horizontal. At
+`18:45:47.907` the first head-camera frame matched the outgoing
+native eye before head clearance. The final clearance moved it forward
+132 mm to 0.10 m in front of the head. The next frame at
+`18:45:47.940` had a timing-adjusted change of approximately
+`(-93, -116, -10)` mm.
+The replay of the Liberator raise had reached zero offset at the
+first full-aim sample. In another crossing with substantial lateral
+motion, the peak three-dimensional step change increased from
+153.5 to 156.2 mm even as the upward component fell from 60.7 to
+54.0 mm. The experimental flag remains off by default.
+
+[Early-signal scan](/home/goose/.cache/tfp-vault-catch.ha7INNqQ/prime-gate.log) ·
+[Compiled comparison](/home/goose/.cache/tfp-vault-catch.ha7INNqQ/compiled-comparison.json)
+
+The live Stable/90° Liberator trial used a new city layout. Five
+railing vaults ended in level travel or a drop and rebound. The early
+phase stayed inactive on all five. In the largest rebound the root
+fell 251 mm on the frame after release.
+
+The crossing over the wrecked car at `19:01:49.362` qualified.
+It started near `(14.581, -8.696, 0.023)` facing 88°. Forward was
+held throughout two 0.25 s climb presses, separated by 0.23 s, and
+for 0.50 s after the second press. The early sample carried 18.0 mm
+and the full correction began 33.6 ms later.
+
+| Wrecked-car crossing | Baseline | Previous correction replay | Live trial |
+| --- | ---: | ---: | ---: |
+| Peak vertical lag | 211.2 mm | 122.2 mm | 83.4 mm |
+| Peak vertical upward step change in the first 140 ms | 79.0 mm | 58.0 mm | 54.8 mm |
+| Peak three-dimensional step change | 103.1 mm | 103.9 mm | 103.9 mm |
+
+The last row was a diagonal downward change 199 ms after the
+catch-up began. The live offset returned to zero within the
+1.07 s capture. A repeat from the same area qualified for the
+older catch-up only. That confirms the fallback on live input,
+and a single earlier-signal crossing leaves the large city jolt
+reduction replay-verified. The experiment stays opt-in.
+
+[Live crossing](/home/goose/.cache/tfp-vault-catch-live.f9ItcAib/live-comparison.jsonl) ·
+[Live trace](/home/goose/.cache/tfp-vault-catch-live.f9ItcAib/candidate-live.log)
