@@ -1792,3 +1792,47 @@ more weapon and armour combinations still need gameplay checks.
 [Peacemaker melee](/home/goose/.cache/tfp-melee-stable-default.Z2AhXg0Y/sidearm-melee.mp4) ·
 [Melee trace](/home/goose/.cache/tfp-melee-stable-default.Z2AhXg0Y/melee-summary.json) ·
 [Action trace](/home/goose/.cache/tfp-melee-stable-default.Z2AhXg0Y/action-summary.json)
+
+#### Support hand release for reloads
+
+Mission 23 fired three separate Punisher rounds before each reload
+and alternated native and planted arms twice on the same loadout.
+The reload lasted 1.47 seconds in each pass. In the first 250 ms,
+the largest support-wrist step relative to the receiver was 80 mm
+with native arms and 110–112 mm with the planted blend. The elbow
+step rose from 79 mm to 119–120 mm. The trigger wrist stayed planted.
+
+When the native reload starts, the driver now takes the difference
+between the current support pose and the planted pose. It applies
+that difference to the moving native pose and fades it over the
+existing 120 ms release. An interrupted reload finishes the release
+before blending back to carry. The fixture covers the wrist following
+the native reach while it fades, a planted trigger hand, and an early
+reload interruption.
+
+Mission 28 repeated the native and revised planted passes twice
+with the Punisher at 120° in Stable. The revised peak support-wrist
+step was 80–81 mm, compared with 81 mm in the native passes. The
+revised peak elbow step was 79–80 mm, compared with 80–81 mm native.
+The trigger wrist stayed planted during both reloads. Both wrists
+and elbows stayed fixed relative to the receiver in all 169 frames
+of the separate turn-and-strafe control at trace precision.
+
+Mission 110 compared planted and native magazine reloads for the
+AR-23 Liberator and P-2 Peacemaker under the same camera settings.
+The largest support-wrist step in the first 250 ms differed by less
+than 0.2 mm between the modes for either weapon. Both planted passes
+returned to full carry. The Liberator's trigger wrist stayed planted.
+On the Peacemaker it took a 57 mm step about 430 ms into the reload
+as the trigger hand released, compared with a 7 mm peak in the
+native pass. The native wrist was still within 19 mm of the planted
+position on the release frame. The intermediate joint blend sent it
+farther from the grip than either endpoint. This is a separate
+release to resolve on the trigger arm.
+
+[Recorded reload comparison](/home/goose/.cache/tfp-shotgun-release.9Titbvux/punisher-reload-comparison.mp4) ·
+[Native and previous planted measurements](/home/goose/.cache/tfp-shotgun-handoff.ZY57HKOs/handoff-summary.json) ·
+[Native and revised shotgun measurements](/home/goose/.cache/tfp-shotgun-release.9Titbvux/handoff-summary.json) ·
+[Liberator reload](/home/goose/.cache/tfp-magazine-release.uDaRZGV7/liberator-reload.mp4) ·
+[Peacemaker reload](/home/goose/.cache/tfp-magazine-release.uDaRZGV7/peacemaker-reload.mp4) ·
+[Magazine reload measurements](/home/goose/.cache/tfp-magazine-release.uDaRZGV7/handoff-summary.json)

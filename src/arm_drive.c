@@ -348,7 +348,7 @@ static struct {
     TfpArmDriveAnchor seen;
   } anim;
   struct {
-    bool on, learn;
+    bool on, learn, reload_release;
     unsigned stance, planted_stance;
     uint64_t at;
     Units units;
@@ -361,7 +361,7 @@ static struct {
       float share;
       TfpGraftMatrix candidate, wrist;
     } arm[2];
-    TfpGraftMatrix locals[TFP_GRAFT_JOINTS - 1];
+    TfpGraftMatrix locals[TFP_GRAFT_JOINTS - 1], reload_offset[TFP_GRAFT_JOINTS - 1];
     PlantMelee melee;
   } plant;
   bool plant_melee_on;
@@ -2510,6 +2510,7 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
   if (!same_units(u, &d.plant.units) || u->weapon != d.plant.units.weapon || u->weapon_ref != d.plant.units.weapon_ref ||
       (d.plant.stance && d.plant.stance != d.plant.planted_stance)) {
     d.plant.at = 0;
+    d.plant.reload_release = false;
     memset(d.plant.arm, 0, sizeof d.plant.arm);
     memset(&d.plant.melee, 0, sizeof d.plant.melee);
     d.plant.units = *u, d.plant.planted_stance = d.plant.stance;
@@ -2518,6 +2519,7 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
   d.plant.at = d.now;
   if (u->gun_away || !u->weapon || !d.now) {
     for (unsigned side = 0; side < 2; ++side) d.plant.arm[side].share = 0, d.plant.arm[side].still_since = 0;
+    d.plant.reload_release = false;
     return;
   }
 
@@ -2544,6 +2546,17 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
       d.plant.fitted_grip = grip, d.plant.fitted_ref = ref, d.plant.fitted_node = node, d.plant.straight_thumb = straight;
     }
   }
+  /* Fade the support arm's initial pose difference while following the
+   * moving reload animation. Blending toward the stationary hold instead
+   * delays the reach and adds a catch-up step when the blend runs out. */
+  if (reloading && !d.plant.reload_release && d.plant.arm[0].share > 0) {
+    for (unsigned i = 0; i < socket_joint; ++i) {
+      if (plant_side(i)) continue;
+      const TfpGraftMatrix native = d.map.parent[i] == TFP_GRAFT_RIG_ROOT ? on_socket[i] : tfp_graft_local_matrix(&base[i]);
+      d.plant.reload_offset[i] = tfp_graft_relative(&d.plant.locals[i], &native);
+    }
+    d.plant.reload_release = true;
+  }
   for (unsigned side = 0; side < 2; ++side) {
     const TfpGraftMatrix *wrist = &on_socket[wrists[side]];
     if (!d.plant.arm[side].has) {
@@ -2569,16 +2582,23 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
      * Once that hand starts to release, wait until the reload ends before taking it back. */
     const bool keep_trigger = reloading && !action && side == 1 && d.plant.arm[side].share == 1 &&
                               within(wrist, &d.plant.arm[side].wrist, .020f, 12.f);
-    const bool keep = (ready && near) || keep_trigger;
+    const bool keep = (ready && near && (side || !d.plant.reload_release)) || keep_trigger;
     /* Yield quickly for the action. Give the elbow time to settle back into carry, especially after ADS. */
     const float step_ms = keep ? elapsed * (TFP_ARM_WEIGHT_MS / PLANT_RETURN_MS) : elapsed;
     d.plant.arm[side].share = tfp_arm_weight_step(d.plant.arm[side].share, !keep, step_ms);
   }
+  if (d.plant.arm[0].share == 0) d.plant.reload_release = false;
   for (unsigned i = 0; i < socket_joint; ++i) {
     const unsigned parent = d.map.parent[i];
-    const float share = d.plant.arm[plant_side(i)].share;
+    const unsigned side = plant_side(i);
+    const float share = d.plant.arm[side].share;
     if (!(share > 0)) continue;
-    const TfpGraftMatrix local = parent == TFP_GRAFT_RIG_ROOT ? tfp_graft_product(&d.plant.locals[i], &socket) : d.plant.locals[i];
+    TfpGraftMatrix local = d.plant.locals[i];
+    if (!side && d.plant.reload_release) {
+      const TfpGraftMatrix native = parent == TFP_GRAFT_RIG_ROOT ? on_socket[i] : tfp_graft_local_matrix(&base[i]);
+      local = tfp_graft_product(&d.plant.reload_offset[i], &native);
+    }
+    if (parent == TFP_GRAFT_RIG_ROOT) local = tfp_graft_product(&local, &socket);
     if (!tfp_graft_mix(&base[i], &local, share, &target[i])) {
       memcpy(target, base, TFP_GRAFT_JOINTS * sizeof *base);
       return;
@@ -3184,6 +3204,7 @@ bool tfp_arm_drive_render(uint64_t world, bool game_thread) {
   } else if (d.gik.alone && gik_alone_frame(world)) return d.owned != 0; /* round 67: the reach's joints go back after the draw */
   /* Not driven: nothing of the binding is kept, and what is written goes back to the game's values. */
   d.plant.at = 0;
+  d.plant.reload_release = false;
   for (unsigned side = 0; side < 2; ++side) d.plant.arm[side].share = 0, d.plant.arm[side].still_since = 0;
   d.vis.on = false;
   d.bound = false;

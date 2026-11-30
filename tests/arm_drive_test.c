@@ -4711,6 +4711,42 @@ static void test_planted_carry(void) {
   tfp_arm_drive_set_hand_trace(false);
 }
 
+static void test_planted_reload_release(void) {
+  fresh();
+  evaluate_all(CAMERA);
+  evaluates_rig = evaluates_tree = true;
+  tfp_arm_drive_set_hand_trace(true);
+  tfp_arm_drive_set_planted(true, TFP_ARM_REST_STAND, true);
+  tfp_arm_drive_set(true, true, 1);
+  for (uint64_t t = 1000; t < 1840; t += 40) planted_draw(t);
+  const TfpArmHands carry = planted_draw(1840);
+  CHECK(carry.left_plant == 1 && carry.right_plant == 1);
+
+  TfpGraftLocal reach = game_locals[13];
+  reach.position[1] += .045f;
+  put(locals_of(RIG) + 64 * 13, &reach, 64);
+  reload_flag(true);
+  const TfpArmHands start = planted_draw(1860);
+  CHECK(hand_trace_gap(carry.left_wrist, start.left_wrist) < .009f);
+  reach.position[1] += .060f;
+  put(locals_of(RIG) + 64 * 13, &reach, 64);
+  const TfpArmHands next = planted_draw(1880);
+  CHECK(hand_trace_gap(start.left_wrist, next.left_wrist) > .060f);
+  CHECK(hand_trace_gap(start.left_wrist, next.left_wrist) < .075f);
+  CHECK(hand_trace_gap(carry.right_wrist, next.right_wrist) < 1e-4f);
+
+  /* Cancel a reload before its handoff finished. Finish yielding before
+   * taking back the carry pose so the switch cannot jump to its old blend. */
+  reload_flag(false);
+  reach.position[1] -= .025f;
+  put(locals_of(RIG) + 64 * 13, &reach, 64);
+  CHECK(planted_draw(1900).left_plant < next.left_plant);
+  put(locals_of(RIG) + 64 * 13, &game_locals[13], 64);
+  CHECK(planted_draw(1960).left_plant == 0);
+  CHECK(planted_draw(2260).left_plant == 1);
+  tfp_arm_drive_set_hand_trace(false);
+}
+
 static void test_planted_melee(void) {
   fresh();
   evaluate_all(CAMERA);
@@ -4982,6 +5018,7 @@ int main(int argc, char **argv) {
   test_shake_trace();
   test_hand_trace();
   test_planted_carry();
+  test_planted_reload_release();
   test_planted_melee();
   test_planted_fitted_grip();
   test_leave_native_view();
