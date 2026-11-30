@@ -1879,3 +1879,34 @@ limit to reproduce separately.
 [Previous measurements](/home/goose/.cache/tfp-trigger-reload.WQrNOuw1/previous-trigger-summary.json) ·
 [Revised measurements](/home/goose/.cache/tfp-trigger-preflight.VI6TaueN/trigger-summary.json) ·
 [First landing measurements](/home/goose/.cache/tfp-trigger-reload.WQrNOuw1/trigger-summary.json)
+
+#### Learning planted carry at different look angles
+
+Mission 38 reproduced the acquisition failure after a swap to the
+Peacemaker at 34° down and a swap back to the Liberator at 31° up.
+Neither arm took a planted weight in either angled replay. At level
+pitch both hands planted on the Liberator, and a final level swap
+planted both Peacemaker hands within 0.56 seconds of the first draw.
+
+Planted carry learns steady first-person wrists relative to the
+weapon socket, so its learner now accepts an otherwise valid rest
+at any pitch. The drive still requires a valid stance, low ground
+speed, no firing, a proven native rig and steady wrists. The
+body-based rest alignment keeps its existing 8° pitch limit.
+
+Mission 9 repeated both swaps in Stable at 120° and about 60 FPS.
+Both hands reached full planted weight about 0.55 seconds after
+the first draw at 35° down on the Peacemaker and 31° up on the
+Liberator. Both wrists and elbows stayed fixed relative to the
+receivers through the following turns and strafes at trace
+precision. The normal reloads released the hands they used and
+both weapons returned to full carry while still angled. The
+Liberator's trigger hand stayed planted through its reload.
+
+With Bodycam selected, both hands also planted about 0.55 seconds
+after drawing the Liberator at 59° down and the Peacemaker at 63°
+up. The replay verified each weapon on the regular native rig.
+
+[Recorded downward swap comparison](/home/goose/.cache/tfp-pitch-carry.UCbFbefR/downward-swap-comparison.mp4) ·
+[Previous angle measurements](/home/goose/.cache/tfp-pitch-baseline.F1zLBZEs/pitch-summary.json) ·
+[Revised angle measurements](/home/goose/.cache/tfp-pitch-carry.UCbFbefR/pitch-summary.json)

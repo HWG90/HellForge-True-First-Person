@@ -1447,7 +1447,9 @@ static void arms_tick(void) {
     const unsigned rest = tfp_arm_drive_rest_of(&sample, &key, &why);
 #ifdef TFP_FEEL
     tfp_arm_drive_set_fire(sample.fire);
-    tfp_arm_drive_set_planted(plant_carry && arms_live, sample.stance, rest != TFP_ARM_REST_NONE);
+    /* Planted carry learns first-person wrists relative to the socket.
+     * Only the body's rest alignment needs the player to look level. */
+    tfp_arm_drive_set_planted(plant_carry && arms_live, sample.stance, why == TFP_ARM_WHY_REST || why == TFP_ARM_WHY_PITCH);
     if (shake_trace) { /* round 78: the drawn weapon against the eye, every driven frame since the last tick */
       static bool told_shake;
       if (!told_shake) told_shake = true, tfp_arm_drive_set_shake_trace(true, tfp_camera_last_kick),
