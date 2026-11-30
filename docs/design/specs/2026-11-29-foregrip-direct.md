@@ -1510,3 +1510,39 @@ the offhand is still completing its draw.
 [Player's footage](/home/goose/.cache/tfp-prone-clear.GgolrJJv/user-two-hand-repro.mp4) ·
 [First Liberator comparison](/home/goose/.cache/tfp-planted-carry.cALUfdsD/liberator-carry-comparison.mp4) ·
 [First live trace summary](/home/goose/.cache/tfp-planted-carry.cALUfdsD/comparison-summary.json)
+
+Mission 377 repeated the test at 90° with each weapon drawn on the
+first-person rig. The stock Liberator, P-4 Senator, and MG-43 each held
+both planted poses through all 233 movement samples. Peak elbow
+movement relative to the receiver was at most 0.1 mm. The LAS-5 Scythe
+used its native arm pose and also measured steady through 233 frames.
+For the weapons added mid-mission, the first equip calls changed the
+reported wielded entity while its receiver remained on the body.
+Those runs supplied no hands trace. Loading into the holstered primary
+slot and drawing it through the normal weapon switch attached the new
+receiver to the rig.
+
+The properly drawn Liberator with a resident Vertical Grip exposed a
+different limit. The first planted build used the native hand under
+the receiver, which stayed 137 mm from the fitted grip's hand target.
+The copy put the hand on the fitted target. The planted path now
+starts with the existing fitted-grip reach when the attachment is
+verified. The reach supplies the left-arm pose and the arm drive owns
+the writes and restoration alongside the planted trigger hand.
+
+[Follow-up trace summary](/home/goose/.cache/tfp-planted-settle.mck53vLJ/comparison-summary.json) ·
+[Liberator side-by-side](/home/goose/.cache/tfp-planted-settle.mck53vLJ/liberator-carry-comparison.mp4)
+
+On mission 32 the fitted Liberator used the actual 13-node Vertical
+Grip with grip node 8. The ordinary shot, reload and aim sequence
+showed both arms release and return to full carry weight. During the
+movement pass, both arms were fully planted in all 233 samples. The
+support hand was at most 8 mm from the posed grip target in seven
+complete one-second windows and ended on the target at log precision.
+The 90° game-window capture shows the support glove on the attachment.
+The feature remains a feel-build experiment while wider FOVs,
+additional weapons and action sequences are checked.
+
+[Fitted Liberator comparison](/home/goose/.cache/tfp-planted-grip.DWgVCHgb/fitted-liberator-carry-comparison.mp4) ·
+[Receiver-relative trace](/home/goose/.cache/tfp-planted-grip.DWgVCHgb/comparison-summary.json) ·
+[Grip-target trace](/home/goose/.cache/tfp-planted-grip.DWgVCHgb/fitted-grip-summary.json)

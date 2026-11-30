@@ -4689,6 +4689,28 @@ static void test_planted_carry(void) {
   tfp_arm_drive_set_hand_trace(false);
 }
 
+static void test_planted_fitted_grip(void) {
+  float ahead[3];
+  forward_of_socket(.12f, -.04f, ahead);
+  visible_world(ahead, true);
+  evaluate_all(CAMERA);
+  CHECK(vis_grip_m() > .1f);
+  tfp_arm_drive_set(true, true, 1);
+  tfp_arm_drive_set_grip(true, false);
+  tfp_arm_drive_set_game_ik(true);
+  tfp_arm_drive_set_planted(true, TFP_ARM_REST_STAND, true);
+  for (uint64_t now = 1000; now < 2800; now += 16) {
+    game_pose();
+    tfp_arm_drive_set_rest(now, TFP_ARM_REST_STAND, 0);
+    const bool put_back = tfp_arm_drive_render(WORLD, true);
+    tfp_arm_drive_after_draw();
+    if (put_back) tfp_arm_drive_after_render();
+  }
+  const TfpArmDriveVisible fitted = vis_take();
+  CHECK(fitted.reach_held > 30 && fitted.hand[TFP_ARM_VIS_WRITTEN].m < 1e-3f);
+  CHECK(fitted.hand[TFP_ARM_VIS_DRAWN].m < 1e-3f && rig_is_games());
+}
+
 /* Round 80b (src/piece_drop.h): the undergarment's arm piece (layer 1, slot 7) has nodes on the rig's chest nodes (the names of
  * the game's rig nodes 59 and 60): with a drop asked for they are written lower along the eye's down and kept so; written
  * again only when the game put its own record back (a weapon drawn); the game's records go back when the drop ends and when
@@ -4861,6 +4883,7 @@ int main(int argc, char **argv) {
   test_shake_trace();
   test_hand_trace();
   test_planted_carry();
+  test_planted_fitted_grip();
   test_leave_native_view();
   test_put_back_keeps_game_writes();
   test_drive();

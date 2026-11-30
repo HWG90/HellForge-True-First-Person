@@ -1955,16 +1955,17 @@ static void vis_begin(const Units *u, bool drive_on) {
     else v->ik_kept++;
   }
 }
-/* One frame with the drive off: the left arm (nodes 10, 12, 13) of the game's own pose reached onto the fitted grip's node in
+/* The left arm (nodes 10, 12, 13) of the game's own pose reached onto the fitted grip's node in
  * node 7's frame (the rig's presentation root, which nothing of this mod writes), the fingers closed round it; written as the
- * drive writes (the game's record kept for restore() after the draw); only joints that differ. */
-static void reach_alone(const Units *u, const Api *a) {
+ * drive writes (the game's record kept for restore() after the draw); only joints that differ. With carry_pose, return the
+ * fitted hold for the carry solver and let the drive own the writes and restoration. */
+static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose) {
   static TfpGraftLocal current[TFP_GRAFT_RIG_NODES], base[TFP_GRAFT_JOINTS], target[TFP_GRAFT_JOINTS];
   static TfpGraftMatrix rig_now[TFP_GRAFT_RIG_NODES];
   const TfpGraft *m = &d.map;
   TfpArmDriveVisible *v = &d.vis.seen;
   uintptr_t locals, rig_worlds;
-  if (!d.visible_hand) return; /* round 67b: a test (visible_hand_on.txt); off, nothing of it runs: round 63's Animated arms off */
+  if (!d.visible_hand && !carry_pose) return;
   if (!d.bound || d.bound_bend || d.owned || m->fp[TFP_OG_UPPER] != 10 || m->parent[TFP_OG_UPPER] != TFP_GRAFT_RIG_ROOT || m->fp[TFP_OG_FORE] != 12 ||
       m->parent[TFP_OG_FORE] != 10 || m->fp[TFP_OG_HAND] != RIG_HAND || m->parent[TFP_OG_HAND] != 12)
     return;
@@ -1982,7 +1983,8 @@ static void reach_alone(const Units *u, const Api *a) {
   if (!ptr(u->rig + L_UNIT_LOCALS, &locals) || locals != d.locals || !ptr(u->rig + L_UNIT_WORLDS, &rig_worlds) || !rd(locals, current, sizeof current) ||
       !rd(rig_worlds, rig_now, sizeof rig_now))
     return;
-  for (unsigned i = 0; i < d.joints; ++i) base[i] = target[i] = current[m->fp[i]]; /* d.owned is 0: the game's own */
+  for (unsigned i = 0; i < d.joints; ++i)
+    base[i] = target[i] = carry_pose ? carry_pose[i] : current[m->fp[i]];
   TfpGraftMatrix grip, aim;
   bool have = wanted && world_of(d.vis.grip, d.vis.grip_node, &grip) && tfp_graft_rigid(&rig_now[TFP_GRAFT_RIG_ROOT]);
   d.grip.has_hold = d.grip.has_along = false, d.grip.ik.has_anchor = d.grip.ik.has_pole = false;
@@ -2058,6 +2060,10 @@ static void reach_alone(const Units *u, const Api *a) {
   tfp_grip_fingers_close(&d.grip.fingers, target, d.grip.finger_weight, d.grip.thumb);
   d.grip.seen.vertical = have && d.grip.vertical, d.grip.seen.thumb_straight += d.grip.finger_weight > 0 && d.grip.thumb == TFP_GF_THUMB_STRAIGHT;
   v->reach_frames += r.weight > 0, v->reach_held += r.reason == TFP_OG_HELD;
+  if (carry_pose) {
+    memcpy(carry_pose, target, d.joints * sizeof *target);
+    return;
+  }
   bool changed = false;
   for (unsigned i = 0; i < d.joints; ++i) {
     const unsigned node = m->fp[i];
@@ -2562,9 +2568,16 @@ static uint32_t drive(const Units *u, bool action) {
   if (d.bend) {
     target[0] = tfp_graft_bend_z(base[0], BEND_DEGREES);
   } else if (d.plant.on) {
-    plant_pose(u, action, base, target);
     d.grip.held = d.grip.measure = d.gun_updated = false;
     if (d.gik.on || d.gik.owned) gik_frame(u, &a);
+    static TfpGraftLocal fitted[TFP_GRAFT_JOINTS];
+    const TfpGraftLocal *pose = base;
+    if (d.vis.on || d.grip.ik.active || d.grip.finger_weight > 0) {
+      memcpy(fitted, base, sizeof fitted);
+      reach_alone(u, &a, fitted);
+      pose = fitted;
+    }
+    plant_pose(u, action, pose, target);
   } else {
     if (!align(u, body, base)) return TFP_ARM_POSE;
     if (!tfp_graft_pose(&d.map, body, poses)) return TFP_ARM_POSE;
@@ -2984,7 +2997,7 @@ static bool gik_alone_frame(uint64_t world) {
    * after the reach's update of the rig the gun hangs on */
   if (d.gun_updated && keep_gun_together(&u, &a) < 0) return false;
   const uint64_t joints = d.stats.joints;
-  reach_alone(&u, &a);
+  reach_alone(&u, &a, NULL);
   if (d.stats.joints != joints && keep_gun_together(&u, &a) < 0) return false;
   vis_measure(TFP_ARM_VIS_WRITTEN);
   vis_float(TFP_ARM_VIS_WRITTEN);
