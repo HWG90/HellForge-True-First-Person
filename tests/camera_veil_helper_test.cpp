@@ -157,6 +157,42 @@ int main() {
   W.build(HERE); // the world, as camera_smooth_main sets it up
   W.native_value = W.a[A_EXE] + HERE.setter; W.hook_value = reinterpret_cast<uint64_t>(&hook_marker);
   float first = 0;
+  for (bool leaves : {false, true}) {
+    fresh(true, true, false, 0, false);
+    tfp_camera_set_veil(true);
+    tfp_camera_set_clear(true);
+    tfp_camera_set_swap_clear_lead(true);
+    Game g;
+    g.pose(0, 0, 0, 0);
+    g.look(0, 0);
+    g.hip();
+    g.begin();
+    g.eye[1] = -.144f;
+    g.eye[2] = .12f;
+    standing(g, 12, 33.3, true);
+    const float before = ahead_of_head(g);
+    standing(g, 2, 33.3, true, 2);
+    CHECK(std::fabs(ahead_of_head(g)-before) < .001f);
+    standing(g, 8, 33.3, true, 2);
+    const float prepared = ahead_of_head(g);
+    CHECK(prepared-before > .15f && prepared-before < .166f);
+    g.native(2);
+    g.frame(.8);
+    CHECK(std::fabs(ahead_of_head(g)-prepared) < .001f);
+    if (leaves) {
+      g.hip(2);
+      g.frame(33.3);
+      CHECK(std::fabs(ahead_of_head(g)-TFP_CAMERA_VEIL_CLEAR) < .002f);
+      CHECK(ahead_of_head(g)-prepared < .076f);
+    } else {
+      g.native();
+      g.frame(33.3);
+      CHECK(ahead_of_head(g) < prepared && ahead_of_head(g) > before+.1f);
+      standing(g, 18, 33.3, true);
+      CHECK(std::fabs(ahead_of_head(g)-before) < .001f);
+    }
+    g.end();
+  }
   // ---- 1. Not armed (the view off or head visibility not active): the frame is as before, the held eye 0.22 m behind the head. ----
   {
     Game g; leave(g, true, false, -.22f, &first);

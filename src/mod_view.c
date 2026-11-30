@@ -698,6 +698,8 @@ static void trace_note(void) {
     if (r->swap_head_known)
       say("Swap clear: tick=%.3f head=(%.5f %.5f %.5f) aimed=%d",
           r->tick, (double)r->swap_head[0], (double)r->swap_head[1], (double)r->swap_head[2], r->swap_aimed);
+    if (r->swap_lead > 0)
+      say("Swap lead: tick=%.3f shift=%.5f", r->tick, (double)r->swap_lead);
   }
 }
 #endif
@@ -1976,6 +1978,13 @@ static void start(void) {
           fclose(swap_clear_file);
           tfp_camera_set_trace_swap_clear(true);
           if (trace_wanted) say("Test: swap_clear_trace.txt: record the body head on native weapon draws");
+        }
+        strcpy(slash + 1, "swap_clear_lead_on.txt");
+        FILE *swap_lead_file = fopen(parts_path, "r");
+        if (swap_lead_file) {
+          fclose(swap_lead_file);
+          tfp_camera_set_swap_clear_lead(true);
+          say("Test: swap_clear_lead_on.txt: approach head clearance during native hip draws in Stable");
         }
         strcpy(slash + 1, "vault_uphill_on.txt");
         FILE *uphill_file = fopen(parts_path, "r");

@@ -88,4 +88,48 @@ static inline float tfp_clear_floor(float *eye, const float *head, const float *
   eye[0] += h[0]*move; eye[1] += h[1]*move;
   return move;
 }
+
+/* Optional approach to head clearance while a weapon draw still owns its native view.
+ * The head camera retains its own clearance. This state describes the native eye only. */
+typedef struct TfpClearLead {
+  double tick, since;
+  float offset, speed, heading[2];
+  bool sampled, tracking;
+} TfpClearLead;
+
+static inline void tfp_clear_lead_reset(TfpClearLead *c) {
+  *c = (TfpClearLead){0};
+}
+
+static inline float tfp_clear_lead_step(TfpClearLead *c, double tick, unsigned max_gap_ms,
+                                       const float *heading, bool eligible, float deficit, float shift[2]) {
+  const float ceiling = .165f, rate = 1.25f, acceleration = 18.f;
+  shift[0] = shift[1] = 0;
+  if (!isfinite(tick)) { tfp_clear_lead_reset(c); return 0; }
+  if (c->sampled && (tick < c->tick || tick-c->tick > max_gap_ms)) tfp_clear_lead_reset(c);
+  if (!eligible) c->tracking = false;
+  const double ms = c->sampled ? tick-c->tick : 0;
+  if (!c->sampled || ms >= 4) {
+    if (ms > 90) { c->tracking = false; eligible = false; }
+    if (eligible && !c->tracking) { c->tracking = true; c->since = tick; }
+    if (heading) { c->heading[0] = heading[0]; c->heading[1] = heading[1]; }
+    c->sampled = true;
+    c->tick = tick;
+    const float dt = (float)fmin(.09, ms/1000);
+    const float target = c->tracking && tick-c->since >= 50 && deficit >= .045f && deficit <= .255f ? fminf(ceiling, deficit) : 0;
+    const float error = target-c->offset;
+    const float wish = copysignf(fminf(rate, fminf(sqrtf(2*acceleration*fabsf(error)), fabsf(error)/.045f)), error);
+    const float dv = acceleration*dt;
+    c->speed += fminf(dv, fmaxf(-dv, wish-c->speed));
+    c->offset += c->speed*dt;
+    if (c->offset < 0 || c->offset > ceiling || (target == 0 && c->offset < .0001f && fabsf(c->speed) < .002f)) {
+      c->offset = fminf(ceiling, fmaxf(0, c->offset));
+      if (c->offset < .0001f) c->offset = 0;
+      c->speed = 0;
+    }
+  }
+  shift[0] = c->offset*c->heading[0];
+  shift[1] = c->offset*c->heading[1];
+  return c->offset;
+}
 #endif
