@@ -2253,6 +2253,39 @@ unsigned tfp_arm_drive_shake_take(TfpArmShake *out, unsigned max) {
   return n;
 }
 
+enum { HAND_RING = 256, RIG_RIGHT_ELBOW = 32, RIG_RIGHT_HAND = 34 };
+static struct { bool on; unsigned head, count; TfpArmHands ring[HAND_RING]; } hands;
+static void hand_sample(const Units *u, bool written) {
+  if (!hands.on || !d.bound || d.bend || u->gun_away || !u->camera || !u->weapon) return;
+  TfpGraftMatrix camera, receiver;
+  if (!world_of(u->camera, 0, &camera) || !world_of(u->weapon, 0, &receiver)) return;
+
+  TfpArmHands sample = {.now = d.now, .frame = d.stats.draw.count, .weapon = u->weapon_ref,
+                       .animated = d.on, .written = written, .weight = d.on ? d.weight : 0};
+  const TfpGraftMatrix in_view = tfp_graft_relative(&receiver, &camera);
+  shake_vector(&in_view, sample.receiver);
+  static const uint32_t nodes[] = {RIG_ELBOW, RIG_HAND, RIG_RIGHT_ELBOW, RIG_RIGHT_HAND};
+  float *const limbs[] = {sample.left_elbow, sample.left_wrist, sample.right_elbow, sample.right_wrist};
+  for (unsigned i = 0; i < sizeof nodes / sizeof *nodes; ++i) {
+    TfpGraftMatrix joint;
+    if (!world_of(u->rig, nodes[i], &joint)) return;
+    const TfpGraftMatrix on_receiver = tfp_graft_relative(&joint, &receiver);
+    shake_vector(&on_receiver, limbs[i]);
+  }
+  hands.ring[(hands.head + hands.count) % HAND_RING] = sample;
+  if (hands.count < HAND_RING) hands.count++;
+  else hands.head = (hands.head + 1) % HAND_RING;
+}
+void tfp_arm_drive_set_hand_trace(bool on) {
+  hands.on = on;
+  if (!on) hands.head = 0, hands.count = 0;
+}
+unsigned tfp_arm_drive_hand_take(TfpArmHands *out, unsigned max) {
+  unsigned n = 0;
+  for (; n < max && hands.count; ++n, hands.head = (hands.head + 1) % HAND_RING, hands.count--) out[n] = hands.ring[hands.head];
+  return n;
+}
+
 /* ---- round 85: the copy hung from shoulders fixed in the camera's frame (src/arm_anchor.h) ---- */
 static unsigned joint_of(unsigned node) {
   return node >= 10 && node < 50 ? node - 10 : node == 58 ? 40 : node == TFP_GRAFT_RIG_SOCKET ? TFP_GRAFT_JOINTS - 1 : TFP_GRAFT_JOINTS;
@@ -2419,6 +2452,7 @@ static uint32_t drive(const Units *u) {
       d.stats.redressed++;
     }
   }
+  hand_sample(u, false);
   if (!d.bend) vis_begin(u, true); /* round 67: the probe's first point, before any write */
   if (!ptr(u->rig + L_UNIT_LOCALS, &locals) || locals != d.locals || !ptr(u->rig + L_UNIT_WORLDS, &rig_worlds) || !rd(locals, current, sizeof current) ||
       (!d.bend && !body_matrices(u->body, body)))
@@ -2489,6 +2523,7 @@ static uint32_t drive(const Units *u) {
   if (!d.bend && !drop_pieces(&a, u->world, u->rig, rig_worlds)) return TFP_ARM_FAULT; /* round 80b */
   vis_measure(TFP_ARM_VIS_WRITTEN); /* round 67: the probe's second point, as the draw is forwarded */
   vis_float(TFP_ARM_VIS_WRITTEN);
+  hand_sample(u, true);
   if (!d.bend) grip_drawn(rig_worlds); /* nothing written: the hand as the game evaluated it (round 36b) */
   return TFP_ARM_NONE;
 }
@@ -2841,6 +2876,7 @@ static bool gik_alone_frame(uint64_t world) {
     if (!restore()) return false;
   }
   if (d.bend || ((!d.bound || !same_units(&u, &d.units) || d.bound_bend) && !bind(&u))) d.bound = false; /* no map: the reach does not run */
+  hand_sample(&u, false);
   vis_begin(&u, false);
   d.grip.seen.ik_alone++;
   d.gun_updated = false;
@@ -2853,6 +2889,7 @@ static bool gik_alone_frame(uint64_t world) {
   if (d.stats.joints != joints && keep_gun_together(&u, &a) < 0) return false;
   vis_measure(TFP_ARM_VIS_WRITTEN);
   vis_float(TFP_ARM_VIS_WRITTEN);
+  hand_sample(&u, true);
   return true;
 }
 bool tfp_arm_drive_render(uint64_t world, bool game_thread) {
@@ -2988,7 +3025,10 @@ const char *tfp_arm_drive_reason_name(uint32_t reason) {
       "pose not readable", "pose not rigid", "weapon units", "engine call faulted", "game values not put back yet"};
   return reason < TFP_ARM_REASONS ? names[reason] : "?";
 }
-void tfp_arm_drive_reset_for_tests(void) { memset(&d, 0, sizeof d), memset(&shake, 0, sizeof shake), memset(&body_sock, 0, sizeof body_sock), grip_units_last[0] = 0; }
+void tfp_arm_drive_reset_for_tests(void) {
+  memset(&d, 0, sizeof d), memset(&shake, 0, sizeof shake), memset(&body_sock, 0, sizeof body_sock), grip_units_last[0] = 0;
+  tfp_arm_drive_set_hand_trace(false);
+}
 
 /* ---- the hold's log line (arm_drive.h); reads only ---- */
 void tfp_arm_drive_probe(uint32_t gun, TfpArmDriveProbe *out) {

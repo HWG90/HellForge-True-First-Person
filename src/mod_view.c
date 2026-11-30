@@ -166,6 +166,7 @@ static bool panel_wanted;
  * second) come every tick. */
 static bool arms_live, arms_keep, arms_restore, arms_bend, arms_rest_trace, grip_off;
 static bool shake_trace; /* round 78: shake_trace.txt beside the DLL, the feel build: one "Shake:" line per driven frame (src/arm_drive.h TfpArmShake) */
+static bool hand_trace; /* hand_trace.txt beside the feel DLL: both arms and the receiver at the arm drive's write point */
 /* Round 69 and 70 switches, files beside the DLL read once at the start (src/write_point.h tfp_write_point_want):
  *   arms_prepare: the render preparation's slot (application table +0x30) goes in with the draw's. Round 70: by default
  *     (round 69: only with arms_prepare.txt, which is still read and changes nothing): with Animated arms off the left arm's
@@ -1414,6 +1415,25 @@ static void arms_tick(void) {
               (double)k->eye_turn, (double)k->kick[0], (double)k->kick[1], (double)k->kick[2]);
         }
     }
+    if (hand_trace) {
+      TfpArmHands ring[32];
+      for (unsigned n; (n = tfp_arm_drive_hand_take(ring, 32));)
+        for (unsigned i = 0; i < n; ++i) {
+          const TfpArmHands *sample = &ring[i];
+          static const char *const names[] = {"receiver", "left_elbow", "left_wrist", "right_elbow", "right_wrist"};
+          const float *const poses[] = {sample->receiver, sample->left_elbow, sample->left_wrist, sample->right_elbow, sample->right_wrist};
+          char line[512];
+          int at = snprintf(line, sizeof line, "Hands: frame=%llu tick=%llu weapon=%u animated=%d weight=%.2f point=%s",
+                            (unsigned long long)sample->frame, (unsigned long long)sample->now, sample->weapon,
+                            sample->animated, (double)sample->weight, sample->written ? "written" : "entry");
+          for (unsigned p = 0; p < sizeof names / sizeof *names && at >= 0 && (size_t)at < sizeof line; ++p) {
+            const float *pose = poses[p];
+            at += snprintf(line + at, sizeof line - (size_t)at, " %s=%.4f,%.4f,%.4f/%.2f,%.2f,%.2f", names[p],
+                           (double)pose[0], (double)pose[1], (double)pose[2], (double)pose[3], (double)pose[4], (double)pose[5]);
+          }
+          say("%s", line);
+        }
+    }
 #endif
     TfpArmDriveStats a;
     tfp_arm_drive_set_rest(now, rest, key);
@@ -2028,15 +2048,17 @@ static void start(void) {
 #ifdef TFP_FEEL
         static const char *const arm_files[] = {"arms_live_keep.txt", "arms_live_restore.txt", "arm_bend.txt", "rest_trace.txt", "grip_off.txt", "game_ik_off.txt",
                                                 "visible_hand_on.txt", "arm_points.txt", "arms_prepare.txt", "arms_draw.txt", "visible_hand_off.txt",
-                                                "shake_trace.txt"};
+                                                "shake_trace.txt", "hand_trace.txt"};
         bool *const arm_switches[] = {&arms_keep, &arms_restore, &arms_bend, &arms_rest_trace, &grip_off, &game_ik_off, &visible_hand_on, &arm_points,
-                                      &arms_prepare_file, &arms_draw, &visible_hand_off, &shake_trace};
-        for (int i = 0; i < 12; i++) {
+                                      &arms_prepare_file, &arms_draw, &visible_hand_off, &shake_trace, &hand_trace};
+        for (unsigned i = 0; i < sizeof arm_files / sizeof *arm_files; ++i) {
           strcpy(slash + 1, arm_files[i]);
           FILE *arm_file = fopen(parts_path, "r");
           if (arm_file) fclose(arm_file);
           *arm_switches[i] = arm_file != NULL;
         }
+        tfp_arm_drive_set_hand_trace(hand_trace);
+        if (hand_trace) say("Test: hand_trace.txt: both wrists and elbows relative to the receiver, receiver relative to the camera, at entry and after the arm drive's writes");
         { /* round 85: Animated arms on before the preparation (src/write_point.h tfp_write_point_animated_asked) */
           strcpy(slash + 1, "animated_prepare_on.txt");
           FILE *f = fopen(parts_path, "r");

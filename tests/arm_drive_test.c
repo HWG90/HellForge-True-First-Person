@@ -4589,6 +4589,47 @@ static void test_shake_trace(void) {
   CHECK(!tfp_arm_drive_render(WORLD, true) && tfp_arm_drive_shake_take(got, 8) == 0);
 }
 
+static void test_hand_trace(void) {
+  for (unsigned animated = 0; animated < 2; ++animated) {
+    fresh();
+    evaluate_all(CAMERA);
+    evaluate_all(GUN);
+    tfp_arm_drive_set_grip(true, false);
+    tfp_arm_drive_set_game_ik_alone(!animated);
+    tfp_arm_drive_set(animated, true, .75f);
+
+    unsigned without_trace;
+    for (unsigned traced = 0; traced < 2; ++traced) {
+      forget_calls();
+      tfp_arm_drive_set_hand_trace(traced);
+      const bool put_back = tfp_arm_drive_render(WORLD, true);
+      if (!traced) without_trace = call_count;
+      else CHECK(call_count == without_trace);
+      if (put_back) tfp_arm_drive_after_render();
+
+      TfpArmHands rows[4];
+      const unsigned count = tfp_arm_drive_hand_take(rows, 4);
+      CHECK(count == (traced ? 2 : 0));
+      if (!traced) continue;
+      CHECK(!rows[0].written && rows[1].written && rows[0].frame == rows[1].frame && rows[0].weapon == GUN);
+      CHECK(rows[0].animated == (bool)animated && rows[0].weight == (animated ? .75f : 0));
+      TfpGraftMatrix receiver, camera;
+      CHECK(read_fake(&f, worlds_of(GUN), &receiver, 64) && read_fake(&f, worlds_of(CAMERA), &camera, 64));
+      const TfpGraftMatrix in_view = tfp_graft_relative(&receiver, &camera);
+      const TfpGraftMatrix left = tfp_graft_relative(&rig_world[13], &receiver);
+      const TfpGraftMatrix right = tfp_graft_relative(&rig_world[34], &receiver);
+      for (unsigned axis = 0; axis < 3; ++axis) {
+        CHECK(fabsf(rows[0].receiver[axis] - in_view.values[12 + axis]) < 1e-4f);
+        CHECK(fabsf(rows[0].left_wrist[axis] - left.values[12 + axis]) < 1e-4f);
+        CHECK(fabsf(rows[0].right_wrist[axis] - right.values[12 + axis]) < 1e-4f);
+      }
+      request(4);
+      CHECK(!tfp_arm_drive_render(WORLD, true) && tfp_arm_drive_hand_take(rows, 4) == 0);
+    }
+  }
+  tfp_arm_drive_set_hand_trace(false);
+}
+
 /* Round 80b (src/piece_drop.h): the undergarment's arm piece (layer 1, slot 7) has nodes on the rig's chest nodes (the names of
  * the game's rig nodes 59 and 60): with a drop asked for they are written lower along the eye's down and kept so; written
  * again only when the game put its own record back (a weapon drawn); the game's records go back when the drop ends and when
@@ -4759,6 +4800,7 @@ int main(int argc, char **argv) {
   load(argv[1]);
   test_off_and_idle();
   test_shake_trace();
+  test_hand_trace();
   test_leave_native_view();
   test_put_back_keeps_game_writes();
   test_drive();
