@@ -2259,6 +2259,14 @@ during the holster. Continuous arm and weapon presentation needs
 frame-aligned video. The 404 mm prone return remains outside the
 tested range, and the experiment stays opt-in.
 
+At the prone return at `19:17:20.155`, the held eye was 423 mm
+above the head node and 304 mm behind it. At the recorded pitch
+and the live 90° FOV, the existing head-box projection gives
+223 mm of forward movement to put the head below the view,
+versus 404 mm to reach the current floor. That projection covers
+the head box. The full outfit and weapon still need visual
+verification before a tighter clearance can be used here.
+
 [Live comparison](/home/goose/.cache/tfp-swap-lead-live.Gj40AyN0/live-comparison.json) ·
 [Candidate trace](/home/goose/.cache/tfp-swap-lead-live.Gj40AyN0/candidate-live.log) ·
 [MG-43 holster still](/home/goose/.cache/tfp-swap-lead-live.Gj40AyN0/mg43-holster-2.png)
