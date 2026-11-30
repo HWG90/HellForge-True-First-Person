@@ -566,6 +566,26 @@ void tfp_arm_drive_set_fire(bool down);
 void tfp_arm_drive_set_shake_trace(bool on, void (*kick)(float out[3]));
 unsigned tfp_arm_drive_shake_take(TfpArmShake *out, unsigned max);
 void tfp_arm_drive_stats(TfpArmDriveStats *out);
+/* Round 85 (docs/design/specs/2026-11-29-foregrip-direct.md "Round 85"; src/arm_anchor.h): the drive's copy of the body's arms
+ * (Animated arms on) hung from shoulders fixed in the camera's frame. on: each arm's hand keeps the copy's pose in node 7's frame,
+ * the upper arm goes to the anchor (left_eye / right_eye: right, forward, up of the eye, metres) and the elbow bends down and out
+ * as the eye sees it; the left hand's reach onto a fitted grip hangs from the same shoulder with round 70's hold. socket_game: the
+ * weapon socket (rig node 8) is never written: the copy's arms are carried rigidly so its socket lands on the game's, so the gun
+ * stays where the game and the placement put it and the eye the game seats by the socket is the game's (round 13). Off: as before
+ * round 85. Taken on the next driven frame. */
+void tfp_arm_drive_set_anchor(bool on, bool socket_game, const double left_eye[3], const double right_eye[3]);
+typedef struct TfpArmDriveAnchor {
+  uint64_t frames;          /* driven frames the rule ran on */
+  uint64_t solved[2];       /* of them, the left and right arm re-hung */
+  uint64_t refused;         /* an arm left as copied: no chain, not rigid, or no camera */
+  uint64_t rebased;         /* the copy carried onto the game's socket (socket_game, the gun in the hands) */
+  uint64_t socket_kept;     /* frames whose socket was left the game's */
+  float hand_m[2], shoulder_m[2], elbow_m[2]; /* the largest moves from the copy's, left and right */
+  uint32_t chain[2][3];     /* the rig nodes of each arm's upper arm, forearm and hand (0: not found) */
+  uint32_t top[2];          /* the node under node 7 that carries each upper arm (the upper arm itself when it hangs from 7) */
+} TfpArmDriveAnchor;
+void tfp_arm_drive_anchor_take(TfpArmDriveAnchor *out); /* and starts the counts again */
+const char *tfp_arm_drive_anchor_line(const TfpArmDriveAnchor *a); /* a static buffer: game thread only */
 /* The log's words for an alignment taken or replaced: "aligned (weapon 472, at rest for 363 ms, layers 75:68:36,
  * confirmed, moved 0.213 m / 12.4 degrees from the one in use, eased); standing". A static buffer: game thread only. */
 const char *tfp_arm_drive_align_line(const TfpArmDriveAlign *align);

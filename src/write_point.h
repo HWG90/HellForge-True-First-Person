@@ -74,16 +74,29 @@ static inline const char *tfp_write_point_name(unsigned point) {
  *     150 of 150 a second in an earlier pool at the write, up to 90 already read). With the early refill no message the render
  *     side applies carries the game's pose (0 of 300 captures under 8 busy loops against 132 of 300 without). The skin hook
  *     goes in with the preparation's slot whenever the reach runs there; visible_hand_off.txt beside the DLL switches it off. */
-typedef struct TfpWritePointWant { unsigned point, slots; bool reach, rig, skin, early; } TfpWritePointWant;
+typedef struct TfpWritePointWant { unsigned point, slots; bool reach, rig, skin, early, anchor; } TfpWritePointWant; /* anchor: round 85 */
 #define TFP_WRITE_POINT_ANIMATED TFP_WRITE_POINT_DRAW /* Animated arms on: round 70's verdict */
 #define TFP_REACH_ON_BY_DEFAULT true /* round 81 (round 73 had it off) */
 /* Round 81: whether the reach is asked for: visible_hand_on.txt asks, visible_hand_off.txt stops the default. */
 static inline bool tfp_write_point_reach_asked(bool on_file, bool off_file) { return on_file || (TFP_REACH_ON_BY_DEFAULT && !off_file); }
 static inline TfpWritePointWant tfp_write_point_want(bool animated, bool arms_draw, bool visible_hand, bool lever) {
-  TfpWritePointWant w = {TFP_WRITE_POINT_DRAW, 0, visible_hand, false, false, false};
+  TfpWritePointWant w = {TFP_WRITE_POINT_DRAW, 0, visible_hand, false, false, false, false};
   if (lever) w.point = TFP_WRITE_POINTS, w.slots = (1u << TFP_WRITE_POINT_SLOTS) - 1, w.reach = visible_hand || !arms_draw, w.rig = w.skin = true;
   else if (visible_hand && !arms_draw && animated) w.point = TFP_WRITE_POINT_ANIMATED; /* round 81's check: main's Animated arms on */
   else if (visible_hand && !arms_draw) w.point = TFP_WRITE_POINT_PREPARE, w.slots = 1u << (TFP_WRITE_POINT_PREPARE - 1), w.skin = w.early = true;
+  return w;
+}
+/* Round 85 (docs/design/specs/2026-11-29-foregrip-direct.md "Round 85"): Animated arms on before the render preparation, the copy
+ * hung from shoulders fixed in the camera's frame (src/arm_anchor.h, anchor), its arm meshes' workers' skin messages refilled as
+ * they are copied (round 81's early refill, extended to the copy's arms: the hook goes in) and its put-back quiet. animated_prepare:
+ * asked for (TFP_ANIMATED_PREPARE_BY_DEFAULT; the feel build's files animated_prepare_on.txt / animated_prepare_off.txt beside the
+ * DLL, and the lever anim_try.txt point=). arms_draw.txt keeps the draw for both settings. Without it, main's frame. */
+#define TFP_ANIMATED_PREPARE_BY_DEFAULT false /* round 85: off until its sessions decide (the spec) */
+static inline bool tfp_write_point_animated_asked(bool on_file, bool off_file) { return on_file || (TFP_ANIMATED_PREPARE_BY_DEFAULT && !off_file); }
+static inline TfpWritePointWant tfp_write_point_want_animated(bool animated, bool arms_draw, bool visible_hand, bool lever, bool animated_prepare) {
+  TfpWritePointWant w = tfp_write_point_want(animated, arms_draw, visible_hand, lever);
+  if (!lever && animated && animated_prepare && !arms_draw)
+    w.point = TFP_WRITE_POINT_PREPARE, w.slots = 1u << (TFP_WRITE_POINT_PREPARE - 1), w.skin = w.early = w.anchor = true;
   return w;
 }
 /* Round 81's check: the skin hook, the early refill and the quiet put-back belong to the reach with Animated arms off alone;

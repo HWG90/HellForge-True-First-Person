@@ -40,6 +40,7 @@ void tfp_wire_engine_allow_arms(bool allowed); /* wire_engine.c: beyond-retail s
 #include "private_arms.h" /* round 82 */
 #include "grip_pose.h"
 #include "arm_drive.h"
+#include "arm_anchor.h"
 #include "wire_options.h"
 #include "arm_weight.h"
 #include "trace_edges.h"
@@ -189,6 +190,13 @@ static bool skin_default;                        /* round 81: the early refill o
 /* Round 81's check: the reach as it runs this tick (src/write_point.h tfp_write_point_live), and the feel build's reach_try.txt
  * levers over the default: early_lever / quiet_lever -1 (the default), 0 or 1; skin_hold: skin_hook=out keeps the hook out */
 static bool reach_now;
+/* Round 85 (src/write_point.h tfp_write_point_want_animated, src/arm_anchor.h): Animated arms on before the render preparation with
+ * the copy hung from shoulders fixed in the camera's frame. animated_prepare: asked for (the default, or the feel build's files
+ * animated_prepare_on.txt / _off.txt beside the DLL); the feel build's lever anim_try.txt (beside locked_view.json, read once a second)
+ * over it: point=draw|prepare, anchor=on|off, socket=game|write, left=X,Y,Z, right=X,Y,Z (the shoulders, right forward up of the eye) */
+static bool animated_prepare = TFP_ANIMATED_PREPARE_BY_DEFAULT, animated_prepare_on, animated_prepare_off;
+static int anim_point_lever = -1, anim_anchor_lever = -1, anim_socket_lever = -1;
+static double anim_left[3] = TFP_ARM_ANCHOR_LEFT_EYE, anim_right[3] = TFP_ARM_ANCHOR_RIGHT_EYE;
 static int early_lever = -1, quiet_lever = -1;
 static bool skin_hold;
 /* Test switch depth_off.txt, read once at the start: the pose helper's zoom-depth term adds nothing on any frame, so
@@ -939,7 +947,7 @@ static void arms_start(void) {
     tfp_arm_drive_set_reach_shoulder(TFP_REACH_SHOULDER_ANCHORED ? eye : NULL);
   }
   {
-    const TfpWritePointWant want = tfp_write_point_want(arms_live || arms_bend, arms_draw, visible_hand_on, arm_points);
+    const TfpWritePointWant want = tfp_write_point_want_animated(arms_live || arms_bend, arms_draw, visible_hand_on, arm_points, animated_prepare); /* round 85 */
     tfp_render_slot_want_points(want.slots);
     tfp_render_slot_set_mod(owner), tfp_render_slot_want_rig(want.rig), tfp_render_slot_want_skin(want.skin); /* round 74 */
     /* round 81: the early refill and the quiet put-back with the reach (the lever's reach_try.txt chooses for itself); the
@@ -1226,7 +1234,8 @@ static void arms_tick(void) {
     static uint64_t next_sync;
     static char told_sync[200];
     const bool animated = arms_live || arms_bend;
-    TfpWritePointWant want = tfp_write_point_want(animated, arms_draw, visible_hand_on, false);
+    const bool prepare_animated = anim_point_lever >= 0 ? anim_point_lever == 1 : animated_prepare; /* round 85 */
+    TfpWritePointWant want = tfp_write_point_want_animated(animated, arms_draw, visible_hand_on, false, prepare_animated);
     if (skin_hold) want = tfp_write_point_hold_skin(want);
     const TfpWritePointSync sync = tfp_write_point_sync(tfp_render_slot_points_in(), tfp_render_slot_skin_hooked(), want);
     if ((sync.slots_in || sync.slots_out || sync.skin_in) && (!tfp_render_slot_installed() || now >= next_sync)) {
@@ -1239,7 +1248,7 @@ static void arms_tick(void) {
         if ((had ^ has) & prep)
           say("Arms: the render preparation's slot (application table +0x30) %s (Animated arms %s)", has & prep ? "in" : "out", animated ? "on" : "off");
         if (!had_skin && tfp_render_slot_skin_hooked())
-          say("Arms: the skin matrix copy's hook in (exe+0x4f20b0, the reach's early refill, Animated arms off); it stays for the session");
+          say("Arms: the skin matrix copy's hook in (exe+0x4f20b0, the early refill, Animated arms %s); it stays for the session", animated ? "on (round 85)" : "off");
         if (why && strcmp(why, told_sync)) snprintf(told_sync, sizeof told_sync, "%s", why), say("Refused: arms: %s", why);
       }
     }
@@ -1251,6 +1260,20 @@ static void arms_tick(void) {
       told_point = (int)live.point;
     }
     skin_default = live.early;
+    { /* round 85: the copy hung from the eye's shoulders only where it is drawn (an earlier point than the draw) */
+      const bool anchor = want.anchor && live.point != TFP_WRITE_POINT_DRAW && (anim_anchor_lever < 0 || anim_anchor_lever == 1);
+      const bool socket_game = anim_socket_lever < 0 || anim_socket_lever == 1;
+      tfp_arm_drive_set_anchor(anchor, socket_game, anim_left, anim_right);
+      static int told_anchor = -1;
+      const int now_anchor = anchor ? 1 + socket_game : 0;
+      if (now_anchor != told_anchor) {
+        if (told_anchor >= 0 || anchor)
+          say("Arms: the copy of the body's arms %s", !anchor ? "as copied (round 85's shoulders off)"
+              : socket_game ? "hung from shoulders fixed in the camera's frame, the weapon socket left the game's (round 85)"
+                            : "hung from shoulders fixed in the camera's frame, the weapon socket written as copied (round 85, socket=write)");
+        told_anchor = now_anchor;
+      }
+    }
     tfp_render_slot_set_skin_early(early_lever >= 0 ? early_lever == 1 : live.early);
     tfp_arm_drive_set_reach_quiet(quiet_lever >= 0 ? quiet_lever == 1 : live.early);
   } else reach_now = visible_hand_on;
@@ -1390,6 +1413,15 @@ static void arms_tick(void) {
       tfp_arm_drive_rest_take(&seen);
       if (seen.frames) say("Rest: %s", tfp_arm_drive_rest_line(&seen));
     }
+    { /* round 85: the copy hung from the eye's shoulders, once a second while it runs */
+      static uint64_t next_anchor;
+      if (now >= next_anchor) {
+        next_anchor = now + 1000;
+        TfpArmDriveAnchor seen;
+        tfp_arm_drive_anchor_take(&seen);
+        if (seen.frames) say("Arms: anchored copy: %s", tfp_arm_drive_anchor_line(&seen));
+      }
+    }
     { /* round 81: the reach's meshes for the early refill of the workers' skin messages, every tick (the feel build's block below
        * does the same with its levers); round 81's check: none without the early refill (Animated arms on), so the hook only forwards */
       uint64_t worlds[8];
@@ -1503,6 +1535,37 @@ static void arms_tick(void) {
       }
     }
     private_arms_tick(now); /* round 82 (a test): the private arms */
+    { /* round 85 lever (feel build, a test): anim_try.txt in the user's folder (beside locked_view.json), read once a second:
+       * point=draw|prepare, anchor=on|off, socket=game|write, left=X,Y,Z, right=X,Y,Z; a word left out, or no file: the default */
+      static uint64_t next_anim;
+      static char told_anim[160] = "\x01";
+      if (now >= next_anim) {
+        char path[MAX_PATH + 32], text[160] = "";
+        next_anim = now + 1000;
+        if (user_file_path(path, sizeof path, TFP_SETTINGS_FILE, false)) {
+          char *slash = strrchr(path, '\\');
+          if (slash) {
+            strcpy(slash + 1, "anim_try.txt");
+            const size_t n = read_file(path, text, sizeof text - 1);
+            text[n] = 0;
+          }
+        }
+        for (char *c = text; *c; ++c) if (*c == '\r' || *c == '\n') *c = ' ';
+        if (strcmp(text, told_anim)) {
+          anim_point_lever = strstr(text, "point=prepare") ? 1 : strstr(text, "point=draw") ? 0 : -1;
+          anim_anchor_lever = strstr(text, "anchor=on") ? 1 : strstr(text, "anchor=off") ? 0 : -1;
+          anim_socket_lever = strstr(text, "socket=game") ? 1 : strstr(text, "socket=write") ? 0 : -1;
+          static const double le[3] = TFP_ARM_ANCHOR_LEFT_EYE, re[3] = TFP_ARM_ANCHOR_RIGHT_EYE;
+          memcpy(anim_left, le, sizeof le), memcpy(anim_right, re, sizeof re);
+          const char *l = strstr(text, "left="), *r = strstr(text, "right=");
+          if (l) sscanf(l + 5, "%lf,%lf,%lf", &anim_left[0], &anim_left[1], &anim_left[2]);
+          if (r) sscanf(r + 6, "%lf,%lf,%lf", &anim_right[0], &anim_right[1], &anim_right[2]);
+          say("Test: anim_try.txt: \"%s\" (point %d, anchor %d, socket %d; -1: the default; left shoulder %.3f %.3f %.3f, right %.3f %.3f %.3f of the eye)", text,
+              anim_point_lever, anim_anchor_lever, anim_socket_lever, anim_left[0], anim_left[1], anim_left[2], anim_right[0], anim_right[1], anim_right[2]);
+          snprintf(told_anim, sizeof told_anim, "%s", text);
+        }
+      }
+    }
     { /* round 70 lever (feel build, a test): reach_try.txt in the user's folder (beside locked_view.json), read once a second:
        * words "pole=hint|pose", "hold=node|natural", "thumb=up|forward" set the reach's style with Animated arms off
        * (tfp_arm_drive_set_reach_style); a word left out, or no file: the default */
@@ -1925,6 +1988,17 @@ static void start(void) {
           FILE *arm_file = fopen(parts_path, "r");
           if (arm_file) fclose(arm_file);
           *arm_switches[i] = arm_file != NULL;
+        }
+        { /* round 85: Animated arms on before the preparation (src/write_point.h tfp_write_point_animated_asked) */
+          strcpy(slash + 1, "animated_prepare_on.txt");
+          FILE *f = fopen(parts_path, "r");
+          if (f) fclose(f);
+          animated_prepare_on = f != NULL;
+          strcpy(slash + 1, "animated_prepare_off.txt");
+          f = fopen(parts_path, "r");
+          if (f) fclose(f);
+          animated_prepare_off = f != NULL;
+          animated_prepare = tfp_write_point_animated_asked(animated_prepare_on, animated_prepare_off);
         }
         { /* round 70: the reach and the preparation's slot by default; round 73: only with visible_hand_on.txt; round 81: by default
            * again, visible_hand_off.txt stops it (src/write_point.h tfp_write_point_want, tfp_write_point_reach_asked) */
