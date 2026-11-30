@@ -43,31 +43,55 @@ static inline bool tfp_arm_aiming(bool active, bool runtime_aim, bool holding, b
  * 150 ms; that also hid the copy for one held shot of a semi-automatic (R-63), a three-round burst (AR-23P), a charge
  * (RS-422), a beam (LAS-5), the flamethrower and a stratagem throw, where the body barely moves: the gun glided from the
  * copy's pose to the game's and back (5 to 10 cm) for nothing (round 78b session 1: 0.4 to 0.6 degrees a frame became 0.9
- * to 1.6). Now: a kick is the body's weapon socket (in the drive's anchor frame) moving at TFP_ARM_KICK_SPEED or faster
+ * to 1.6). Now: a kick is the body's weapon socket (in the drive's anchor frame) moving at 0.6 m/s or faster
  * after it moved at less than half that (tfp_arm_kick_step); the kicks from the button going down to TFP_ARM_FIRE_SETTLE_MS
  * are the raise, the first shot's own and a burst's, and do not count; two later kicks no more than
  * TFP_ARM_FIRE_KICK_GAP_MS apart are automatic fire. In the recorded holds the automatic weapons qualified 360 to 600 ms
  * into the burst (30 and 60 frames a second), the others never (tests/arm_fire_fixture.h). A tap changes nothing: the
  * copy and its kick show as before. The frame the button goes down counts as 0 ms held (a long frame before it is not held
- * time); a time that is not a number or not above 0 counts 0. */
-#define TFP_ARM_KICK_SPEED 0.6f          /* m/s */
+ * time); a time that is not a number or not above 0 counts 0.
+ *
+ * Round 78c: the kick is told by where the socket goes, not how fast. Round 78b's kick (the socket at 0.6 m/s after under
+ * half of it, per frame) depended on the frame rate: a coarse frame holds the recoil's kick (within one 16 ms frame at
+ * 60 fps) and part of its return, so its mean speed falls under the threshold. Replayed at other rates
+ * (tests/arm_weight_test.c fire_replay) it never told the Stalwart or the Liberator at 20 fps, missed or was late (up to
+ * 2.7 s) for every automatic weapon at 30, and was late for the Stalwart up to 2.3 s at 45 and 1.6 s at 60. Now a kick is
+ * a turn of the socket's path: the socket went TFP_ARM_KICK_TURN_M or more away from the last turn and then came back
+ * TFP_ARM_KICK_TURN_M from the farthest point it reached (tfp_arm_kick_step). The positions alone decide it, whatever the
+ * time between them; a recoil cycle (the kick out, the return) is two turns, and the frames see both at any rate that
+ * shows the swing at all. Automatic fire: TFP_ARM_FIRE_KICKS turns from TFP_ARM_FIRE_SETTLE_MS on, each no more than
+ * TFP_ARM_FIRE_KICK_GAP_MS after the last. One shot's kick and return (a held semi-automatic, the Quasar firing at the end
+ * of its charge, a last round) are two turns at most, a burst's fall in its first 250 ms, the Scythe beam's sway turns by
+ * 9.5 mm at most (hence 11), the flamethrower and a charge barely move and a throw moves one way. Replayed at 20 to 144 fps
+ * the automatic weapons are told 320 to 625 ms into the hold from 45 fps up (730 at 30); at 20 fps a frame is about the
+ * Stalwart's shot interval and the aliased swing can be as small as the Scythe's for a while: up to 1.3 s. */
+#define TFP_ARM_KICK_TURN_M 0.011f       /* metres */
 #define TFP_ARM_FIRE_SETTLE_MS 250.0f
 #define TFP_ARM_FIRE_KICK_GAP_MS 400.0f
-#define TFP_ARM_FIRE_KICKS 2
+#define TFP_ARM_FIRE_KICKS 3
 #define TFP_ARM_FIRE_LINGER_MS 250.0f
-typedef struct TfpArmKick { float at[3]; bool has, fast; } TfpArmKick;
-/* One driven frame's body socket (metres, the anchor frame) and the time since the last: true on a kick. A frame with no
- * time is no sample (the next is measured from the last one taken); a position that is not a number starts over. */
+typedef struct TfpArmKick { float turn[3], peak[3], peak_m; bool has; } TfpArmKick;
+static inline float tfp_arm_kick_distance(const float a[3], const float b[3]) {
+  const float dx = a[0] - b[0], dy = a[1] - b[1], dz = a[2] - b[2];
+  return sqrtf(dx * dx + dy * dy + dz * dz);
+}
+/* One driven frame's body socket (metres, the anchor frame) and the time since the last: true on a kick (a turn of the
+ * socket's path). The time only says whether this is a new sample: a frame with no time is no sample; a position that is
+ * not a number starts over (the next one is the first). */
 static inline bool tfp_arm_kick_step(TfpArmKick *k, const float at[3], float dt_ms) {
   if (!isfinite(at[0]) || !isfinite(at[1]) || !isfinite(at[2])) { k->has = false; return false; }
-  if (!k->has) { k->at[0] = at[0], k->at[1] = at[1], k->at[2] = at[2], k->has = true, k->fast = false; return false; }
+  if (!k->has) {
+    k->turn[0] = k->peak[0] = at[0], k->turn[1] = k->peak[1] = at[1], k->turn[2] = k->peak[2] = at[2];
+    k->peak_m = 0, k->has = true;
+    return false;
+  }
   if (!(dt_ms > 0) || !isfinite(dt_ms)) return false;
-  const float dx = at[0] - k->at[0], dy = at[1] - k->at[1], dz = at[2] - k->at[2];
-  const float speed = sqrtf(dx * dx + dy * dy + dz * dz) / dt_ms * 1000.0f;
-  k->at[0] = at[0], k->at[1] = at[1], k->at[2] = at[2];
-  if (!k->fast && speed >= TFP_ARM_KICK_SPEED) { k->fast = true; return true; }
-  if (speed < TFP_ARM_KICK_SPEED / 2) k->fast = false;
-  return false;
+  const float out = tfp_arm_kick_distance(at, k->turn);
+  if (out >= k->peak_m) { k->peak[0] = at[0], k->peak[1] = at[1], k->peak[2] = at[2], k->peak_m = out; return false; } /* still going away */
+  if (k->peak_m < TFP_ARM_KICK_TURN_M || tfp_arm_kick_distance(at, k->peak) < TFP_ARM_KICK_TURN_M) return false;
+  k->turn[0] = k->peak[0], k->turn[1] = k->peak[1], k->turn[2] = k->peak[2]; /* the farthest point was a turn */
+  k->peak[0] = at[0], k->peak[1] = at[1], k->peak[2] = at[2], k->peak_m = tfp_arm_kick_distance(at, k->turn);
+  return true;
 }
 typedef struct TfpArmFire { float held_ms, released_ms, since_kick_ms; int late_kicks; bool down, sustained; } TfpArmFire;
 static inline bool tfp_arm_fire_step(TfpArmFire *f, bool down, bool kick, float dt_ms) {

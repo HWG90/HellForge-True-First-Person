@@ -1320,7 +1320,7 @@ static void arms_tick(void) {
     const bool sustained = tfp_arm_fire_step(&fire, tfp_win_focused() && tfp_win_key_down(VK_LBUTTON), kicked, weighed ? (float)(now - weighed) : 0) && !shake_fire_off;
     static bool told_sustained;
     if (wanted && sustained != told_sustained) {
-      if (sustained) say("Arms: sustained fire (automatic: %d kicks of the body's recoil %.0f ms or more into the hold, the fire button held %.0f ms): "
+      if (sustained) say("Arms: sustained fire (automatic: %d turns of the body's recoil %.0f ms or more into the hold, the fire button held %.0f ms): "
                          "the copy gives way to the game's own pose and its recoil", fire.late_kicks, (double)TFP_ARM_FIRE_SETTLE_MS, (double)fire.held_ms);
       else say("Arms: sustained fire over (%.0f ms after the button was let go): the copy comes back", (double)TFP_ARM_FIRE_LINGER_MS);
     }
