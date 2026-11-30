@@ -580,6 +580,77 @@ static bool seat_cases(void) {
   printf("head visibility: seat: %d checks, %d failed\n", seat_checks, seat_failed);
   return seat_failed == 0;
 }
+/* ---- Round 76: the head stays hidden through the lock's held eye (TfpHeadIo.eye_held) ----
+ * DigsBeard on 0.7.0 (60 fps, the shooting range): at a rifle-to-pistol swap and back the helmet, collar and shoulder
+ * rims were drawn round the eye for the whole head-camera stretch of the swap (22 and 28 frames, the stretch's 0.33 and
+ * 0.43 s), not for the one frame the veil covers. A body drawn for the whole stretch is head hiding stopped for it: the
+ * module's own gates (retail's: a kind 4 snapshot that is safe, a weapon swap's mask 2 or the vault's 0x20, and in
+ * kind 4 the fallback lease, the action state's owner and the on-foot answer) are read from the game every tick, and
+ * one of them failing in the middle of a swap gives every row back. With them goes the eye's clearance (the veil and
+ * src/camera_clear.h need head hiding active), so the eye stays at the outgoing weapon's native eye, inside the head.
+ * While the camera holds this body's eye at the native view's in its head camera (a swap's or a throw's hold, or its
+ * release: the lock's own proof, made in the frame it presented), the head camera is first person whatever those reads
+ * say, as a seat is: the module stays active and keeps every row. Not seated, not another camera's, kind 4 only. */
+static int held_checks, held_failed;
+#define HCHECK(c) do { ++held_checks; if (!(c)) { ++held_failed; fprintf(stderr, "held eye: FAILED line %d: %s\n", __LINE__, #c); } } while (0)
+static bool held_eye_cases(void) {
+  if (!prepare("gates", 318)) return false;
+  TfpHeadResult r;
+  TfpHeadWatch w;
+  static SeatMesh diver[512];
+  /* the ordinary head camera of a body on foot: kind 4, not seated, safe, the fallback lease, on foot */
+  HCHECK(seat_step("Vs_seated=0 Vs_kind=4 Vs_safe=1 Vs_wt=0 Vs_hct=0 Vfallback=1 Von_foot=1 Vtick=110000 !update", false));
+  tfp_head_result(head, &r);
+  HCHECK(r.phase == TFP_HEAD_ACTIVE && r.hidden_head == 1 && r.hidden_torso == 1 && r.hidden_shoulders >= 1);
+  const size_t n = diver_meshes(diver, 512);
+  const double hidden = r.hidden;
+  /* the hole: a tick of the swap's head camera whose snapshot is not safe and carries no swap mask, the fallback lease
+   * gone: retail stops and gives every row back (the body drawn round the eye) */
+  HCHECK(seat_step("Vs_safe=0 Vfallback=0 Vtick=110033 !update", false));
+  tfp_head_result(head, &r);
+  HCHECK(r.phase == TFP_HEAD_IDLE && r.hidden == 0);
+  tfp_head_watch(head, &w); HCHECK(!w.held);
+  HCHECK(seat_step("Vs_safe=1 Vfallback=1 Vtick=110066 !update", false));
+  tfp_head_result(head, &r); HCHECK(r.phase == TFP_HEAD_ACTIVE && r.hidden == hidden && same_masks(diver, n));
+  /* the eye held while retail's gates pass (the harness's swaps, 2026-11-29): nothing to keep, nothing counted */
+  eye_held_on = true;
+  HCHECK(seat_step("Vtick=110080 !update", false));
+  tfp_head_result(head, &r); HCHECK(r.phase == TFP_HEAD_ACTIVE && r.hidden == hidden);
+  tfp_head_watch(head, &w); HCHECK(!w.held);
+  eye_held_on = false;
+  /* the same tick while the camera holds this body's eye: kept, nothing given back, nothing written again */
+  const double restores = r.restores;
+  eye_held_on = true;
+  HCHECK(seat_step("Vs_safe=0 Vfallback=0 Vtick=110100 !update", false));
+  tfp_head_result(head, &r);
+  HCHECK(r.phase == TFP_HEAD_ACTIVE && r.hidden == hidden && r.restores == restores && same_masks(diver, n));
+  tfp_head_watch(head, &w); HCHECK(w.held);
+  /* the action state unreadable and the on-foot answer no as well (a swap's mask 0 tick): still kept */
+  HCHECK(seat_step("Von_foot=0 Vtick=110133 !update", false));
+  tfp_head_result(head, &r); HCHECK(r.phase == TFP_HEAD_ACTIVE && r.hidden == hidden && r.restores == restores);
+  /* not in a seat's frame, not in the native view's kind (6 is first person by retail's rule anyway), not when another
+   * camera owns the view: the held eye decides nothing there */
+  HCHECK(seat_step("Vs_seated=1 Vseated_head=0 Vtick=110200 !update", false));
+  tfp_head_result(head, &r); HCHECK(r.phase == TFP_HEAD_IDLE && r.hidden == 0);
+  HCHECK(seat_step("Vs_seated=0 Vtick=110233 !update", false));
+  tfp_head_result(head, &r); HCHECK(r.phase == TFP_HEAD_ACTIVE && r.hidden == hidden);
+  HCHECK(seat_step("Vforeign=1 Vtick=110266 !update", false));
+  tfp_head_result(head, &r); HCHECK(r.phase == TFP_HEAD_IDLE && r.hidden == 0);
+  HCHECK(seat_step("Vforeign=0 Vs_kind=0 Vtick=110300 !update", false));
+  tfp_head_result(head, &r); HCHECK(r.phase == TFP_HEAD_IDLE && r.hidden == 0);
+  /* the hold over: retail's gates again */
+  eye_held_on = false;
+  HCHECK(seat_step("Vs_kind=4 Vtick=110333 !update", false));
+  tfp_head_result(head, &r); HCHECK(r.phase == TFP_HEAD_IDLE && r.hidden == 0);
+  tfp_head_watch(head, &w); HCHECK(!w.held);
+  HCHECK(seat_step("Vs_safe=1 Vfallback=1 Von_foot=1 Vtick=110366 !update", false));
+  tfp_head_result(head, &r); HCHECK(r.phase == TFP_HEAD_ACTIVE && r.hidden == hidden);
+  tfp_head_watch(head, &w); HCHECK(!w.held);
+  tfp_head_free(head); head = NULL;
+  tfp_model_shadow_free(&model);
+  printf("head visibility: held eye: %d checks, %d failed\n", held_checks, held_failed);
+  return held_failed == 0;
+}
 /* ---- Round 43: gear hung on the body in an exosuit's seat (TfpHeadIo.seat) ----
  * feel.58: "exosuit interior, helldiver belt equipment like sample holder is still visible". The seat hid the 30
  * appearance slots, the backpack and the body's own meshes, never the units hung on the body's attach nodes. A fake
@@ -827,6 +898,15 @@ static bool cape_cases(void) {
   CCHECK(seat_step("Vtick=104560 !update", false));
   tfp_head_result(head, &r); CCHECK(r.phase == TFP_HEAD_ACTIVE && unit_masks(&cape, 254));
 
+  /* 3b. A swap's head camera (round 76): kind 4, the snapshot neither safe nor a swap, the fallback lease gone, while
+   * the camera holds this body's eye: the cape stays hidden with the rest (the eye sits behind the head there). */
+  eye_held_on = true;
+  CCHECK(seat_step("Vs_kind=4 Vs_seated=0 Vs_safe=0 Vfallback=0 Vtick=104570 !update", false));
+  tfp_head_result(head, &r); CCHECK(r.phase == TFP_HEAD_ACTIVE && unit_masks(&cape, 254) && unit_writes(&cape) == 0);
+  eye_held_on = false;
+  CCHECK(seat_step("Vs_safe=1 Vfallback=1 Vtick=104575 !update", false));
+  tfp_head_result(head, &r); CCHECK(r.phase == TFP_HEAD_ACTIVE && unit_masks(&cape, 254));
+
   /* 4. The cape option off (parts 7, retail): given back. */
   tfp_head_set_parts(7);
   poke32(slot1, 0); CCHECK(seat_step("Vtick=104580 !update", false));   /* an appearance change rebuilds the set */
@@ -884,6 +964,7 @@ int main(void) {
   if (!seat_cases()) return 1;
   if (!gear_cases()) return 1;
   if (!cape_cases()) return 1;
+  if (!held_eye_cases()) return 1;
   if (!(watched.again > 0 && watched.again_head > 0 && watched.left > 0 && watched.put_back > 0 && watched.off > 0)) {
     fprintf(stderr, "head watch: the replay never counted one of: drawn again %g (head %g), left drawn %g, put back %g, switched off %g\n",
             watched.again, watched.again_head, watched.left, watched.put_back, watched.off);

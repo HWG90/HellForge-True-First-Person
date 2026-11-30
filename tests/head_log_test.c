@@ -122,9 +122,27 @@ int main(void) {
     a.now_ms = 1800; a.on_new = 0; a.on_again = 1;
     CHECK(tfp_head_log_step(&h, &a, text, sizeof text) && !strstr(text, "let go for"));
   }
+  /* Round 76: ticks kept by the held eye (TfpHeadWatch.held: retail's gates would have stopped the module mid-swap). The
+   * first tick of such a stretch is a line by itself; every line from then on ends with the count, so a tester's log
+   * says whether the hole was hit; a log without any says nothing new. */
+  {
+    TfpHeadLog h; memset(&h, 0, sizeof h);
+    TfpHeadTick a = tick(4, true, 5, 11, 12);
+    CHECK(tfp_head_log_step(&h, &a, text, sizeof text) && !strstr(text, "held eye"));
+    CHECK(!tfp_head_log_step(&h, &a, text, sizeof text));
+    a.held = true;
+    CHECK(tfp_head_log_step(&h, &a, text, sizeof text) && strstr(text, "; kept through the held eye on 1 ticks (1 stretches)"));
+    CHECK(!tfp_head_log_step(&h, &a, text, sizeof text));
+    a.held = false;
+    CHECK(!tfp_head_log_step(&h, &a, text, sizeof text));
+    a.held = true;
+    CHECK(tfp_head_log_step(&h, &a, text, sizeof text) && strstr(text, "; kept through the held eye on 3 ticks (2 stretches)"));
+    a.held = false; a.on_again = 26;
+    CHECK(tfp_head_log_step(&h, &a, text, sizeof text) && strstr(text, "; kept through the held eye on 3 ticks (2 stretches)"));
+  }
   /* A line never runs past its buffer, and stays under the 700 characters say() writes (src/mod_view.c). */
   t = tick(4, true, 4000000000u, 4000000000u, 4000000000u); t.backpack = 4000000000u; t.on_again = t.on_again_head = t.on_new = t.on_still = t.turned_off = t.left_on = t.put_back = 4000000000u;
-  g.again_ticks = g.again_meshes = g.off_ticks = 18446744073709551615ull;
+  g.again_ticks = g.again_meshes = g.off_ticks = g.held_ticks = g.held_stretches = 18446744073709551615ull;
   t.veil_leaves = t.veil_frames = t.veil_moved = t.veil_behind = 18446744073709551615ull; t.veil_largest_m = 1e30f; t.veil_second = true;
   char small[40];
   CHECK(tfp_head_log_step(&g, &t, small, sizeof small) && strlen(small) == sizeof small - 1);

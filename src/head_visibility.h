@@ -162,8 +162,11 @@ TfpHeadHandle tfp_head_sdk_handle(const TfpHead *h, size_t index);
  *   left_on       still drawn when the update ended (an outside change this module leaves alone until the view,
  *                 the weapon or the aim changes: retail's rule)
  *   put_back      rows the call gave back because it ended in a stop (the view is not one it hides in, or a check failed)
- *   full          the update took the full observation path */
-typedef struct TfpHeadWatch { double camera_rows, on_new, on_again, on_again_head, on_still, turned_off, left_on, put_back; bool full; } TfpHeadWatch;
+ *   full          the update took the full observation path
+ *   held          round 76: the update went on only because the camera holds this body's eye in its head camera
+ *                 (TfpHeadIo.eye_held): retail's gates (a safe or swap snapshot, the fallback lease, the action
+ *                 state's owner, on foot) would have stopped it and given every row back */
+typedef struct TfpHeadWatch { double camera_rows, on_new, on_again, on_again_head, on_still, turned_off, left_on, put_back; bool full, held; } TfpHeadWatch;
 void tfp_head_watch(const TfpHead *h, TfpHeadWatch *out);
 
 /* For tests and diagnostics: the state the Lua keeps in upvalues. */
