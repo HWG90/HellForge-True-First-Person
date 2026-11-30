@@ -1959,3 +1959,23 @@ The candidate loaded in Stable at 90° and about 30 fps in session `fcfb951b362a
 native vaults were confirmed from the action mask. The first reproduced the previous low-vault correction to
 trace precision on the tested input. Neither had the downward root step required to exercise the new landing
 path. The test DLL and camera settings were restored byte for byte afterwards.
+
+Bodycam session `ff981758bf234629a2b62fb8f4561d18` hit that path after the vault hold ended at `13:15:43.896`.
+The trace showed seven landing adjustments and matched the candidate replay to trace precision. On the same
+game input, the integrated filter's peak step change was 0.167 m and the candidate showed 0.186 m. The root
+dropped 0.206 m and rebounded 0.031 m in the next frame. The earlier Stable example dropped 0.229 m and
+continued down another 0.109 m. Both looked similar before the bottom of the drop. The early prediction was
+held back from main because it adds motion to a vault the integrated filter already handles better. The test
+installation and original settings were restored.
+
+The revised candidate waits for the next root sample to confirm continued descent. An immediate rebound or a
+break from the rig's delayed horizontal path cancels recovery for that vault. The existing continuity filter
+keeps ownership of the first impact. The gentler corrections apply only after the vertical motion begins
+settling. On the original Stable input, peak offset falls from 0.247 m to 0.122 m and the second jolt falls
+from 0.111 m to 0.080 m. The first jolt remains 0.111 m. The live Bodycam counterexample replays exactly as it
+did on main. Position limiters that reacted to the first jolt also moved part of the jolt into later frames.
+
+The revised build passed the traversal, continuity and trace-format tests. In the compiled replay of 240,455
+rows from 52 logs, one step in the 0.06 m group improved by more than 0.005 m, and none worsened by more than
+0.005 m. Nineteen rows changed. The revised build still needs a live run that confirms the sustained descent
+and reduced corrections. The installed build remains round 86.

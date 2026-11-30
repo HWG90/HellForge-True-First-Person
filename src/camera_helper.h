@@ -435,7 +435,7 @@ enum { TFP_CAMERA_TRACE_LOOKED = 1,  /* jumps within the camera were looked for 
        TFP_CAMERA_TRACE_CUT = 1024,  /* round 19: the head camera's pose cut was taken up as a change of camera (THE CUT, src/camera_continuity.h) */
        TFP_CAMERA_TRACE_SETTLE = 2048, /* round 24: THE SETTLE held the eye in this frame, or began or ended (src/camera_continuity.h) */
        TFP_CAMERA_TRACE_VAULT = 4096, /* a jump correction was reduced in native low-vault recovery */
-       TFP_CAMERA_TRACE_LANDING = 8192 /* a post-vault landing adjusted the shown eye or reduced a jump correction */ };
+       TFP_CAMERA_TRACE_LANDING = 8192 /* a jump correction was reduced during confirmed landing recovery */ };
 /* damp: what the eye damping added to the true eye of this frame, in the world (wanted - damp is the eye the head
  * camera would have had without it); zeros where it added nothing. view: which way the view pointed, a unit vector
  * in the world (the head camera's forward; in a native frame the forward axis of the rig eye the camera hangs on);

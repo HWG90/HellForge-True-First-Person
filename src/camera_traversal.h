@@ -85,20 +85,17 @@ static inline bool tfp_traversal_damps(bool on_foot, bool climbing) { return on_
 #define TFP_VAULT_LANDING_DROP_M_S 4.5f
 #define TFP_VAULT_LANDING_AFTER_MS 200.0
 #define TFP_VAULT_LANDING_ALIGN_MS 60.0
-#define TFP_VAULT_LANDING_OFFSET_MS 220.0
-#define TFP_VAULT_LANDING_OFFSET_M .034f
 
 typedef struct TfpVaultRecovery {
-  bool known, stepped, rising_vault, had_vault, landing_recovery;
+  bool known, stepped, rising_vault, had_vault, landing_confirmed, landing_recovery;
   uint32_t mask;
   double tick, began, last_vault, aligned_since, landed;
   float low_z, root[3], eye[3], root_step[2], eye_vertical_speed;
-  float landing_offset[2];
 } TfpVaultRecovery;
 
-/* A hard landing changes the root's horizontal course one frame before the rig eye follows it. After sustained
- * agreement, blend a small amount of that next step into the shown eye. Once the initial impact passes, gentle
- * recovery steps can use the same reduced jump correction as a stand-up from a low vault. */
+/* Confirm the downward motion in the frame after the impact. A root that drops and immediately rebounds can
+ * initially look like a continued descent, and the continuity filter still needs to catch its rig jumps. Once a
+ * descent is confirmed and the rig follows it gently, use the vault's reduced recovery correction. */
 static inline void tfp_vault_landing_step(TfpVaultRecovery *v, bool vault, const float *root, const float *eye,
                                          double tick, float dt, float vertical_speed) {
   const float dx = eye[0]-v->eye[0], dy = eye[1]-v->eye[1];
@@ -111,41 +108,21 @@ static inline void tfp_vault_landing_step(TfpVaultRecovery *v, bool vault, const
   const float descent = v->root[2]-root[2];
   const float impact = fmaxf(TFP_VAULT_LANDING_DROP_M, TFP_VAULT_LANDING_DROP_M_S*dt);
   if (!vault && v->had_vault && !v->landed && tick-v->last_vault <= TFP_VAULT_LANDING_AFTER_MS &&
-      aligned && tick-v->aligned_since >= TFP_VAULT_LANDING_ALIGN_MS && descent >= impact) v->landed = tick;
-  if (v->landed && (!aligned || descent <= -impact)) {
+      aligned && tick-v->aligned_since >= TFP_VAULT_LANDING_ALIGN_MS && descent >= impact) {
+    v->landed = tick;
+    v->landing_confirmed = false;
+  }
+  const bool after_impact = v->landed && tick > v->landed;
+  if (after_impact && !v->landing_confirmed) v->landing_confirmed = descent >= .5f*dt;
+  if (v->landed && (!aligned || descent <= -impact || (after_impact && !v->landing_confirmed))) {
     v->landed = 0;
     v->had_vault = false;
   }
 
   const double age = tick-v->landed;
-  v->landing_recovery = !vault && v->landed && age >= 45.0 && age <= TFP_VAULT_RECOVERY_MS &&
+  v->landing_recovery = !vault && v->landed && v->landing_confirmed && age >= 45.0 && age <= TFP_VAULT_RECOVERY_MS &&
       descent <= 2.0f*dt && fabsf(vertical_speed) <= 2.2f &&
       fabsf(vertical_speed-v->eye_vertical_speed) <= TFP_VAULT_EYE_ACCEL_M_S2*dt;
-
-  if (!vault && v->landed && age < TFP_VAULT_LANDING_OFFSET_MS) {
-    const float rise = (float)fmin(1.0, fmax(0.0, (age-55.0)/55.0));
-    const float blend = .20f+.24f*rise;
-    const float taper = (float)fmin(1.0, (TFP_VAULT_LANDING_OFFSET_MS-age)/70.0);
-    const float x = blend*(root[0]-v->root[0]-dx), y = blend*(root[1]-v->root[1]-dy);
-    const float share = taper*fminf(1.0f, TFP_VAULT_LANDING_OFFSET_M/fmaxf(.001f, sqrtf(x*x+y*y)));
-    v->landing_offset[0] = x*share;
-    v->landing_offset[1] = y*share;
-  } else {
-    const float x = v->landing_offset[0], y = v->landing_offset[1];
-    const float share = fmaxf(0.0f, 1.0f-.60f*dt/fmaxf(.001f, sqrtf(x*x+y*y)));
-    v->landing_offset[0] *= share;
-    v->landing_offset[1] *= share;
-  }
-}
-
-/* Add the landing's bounded horizontal adjustment in world space after the continuity filter. Return the total
- * correction so a frame that moved only here is forwarded and logged too. */
-static inline float tfp_vault_landing_present(const TfpVaultRecovery *v, const float *wanted, float *shown, float carried) {
-  if (v->landing_offset[0] == 0 && v->landing_offset[1] == 0) return carried;
-  shown[0] += v->landing_offset[0];
-  shown[1] += v->landing_offset[1];
-  const float x = shown[0]-wanted[0], y = shown[1]-wanted[1], z = shown[2]-wanted[2];
-  return sqrtf(x*x+y*y+z*z);
 }
 
 /* In a native low vault, the rig's horizontal step closely follows the body's preceding step. A mild vertical
@@ -171,6 +148,7 @@ static inline bool tfp_vault_recovery_step(TfpVaultRecovery *v, bool native_hip,
     if (!adjacent || v->mask != TFP_TRAVERSAL_BIT) {
       v->began = adjacent ? v->tick : tick;
       v->low_z = adjacent ? fminf(root[2], v->root[2]) : root[2];
+      v->aligned_since = 0;
     }
     v->had_vault = true;
     v->landed = 0;
@@ -181,7 +159,7 @@ static inline bool tfp_vault_recovery_step(TfpVaultRecovery *v, bool native_hip,
 
   if (adjacent) {
     const float vertical_speed = (eye[2]-v->eye[2])/dt;
-    if (v->had_vault || v->landing_offset[0] || v->landing_offset[1]) {
+    if (v->had_vault) {
       tfp_vault_landing_step(v, vault, root, eye, tick, dt, vertical_speed);
       if (!vault && tick-v->last_vault > TFP_VAULT_LANDING_AFTER_MS &&
           (!v->landed || tick-v->landed > TFP_VAULT_RECOVERY_MS)) v->had_vault = false;

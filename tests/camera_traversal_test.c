@@ -78,21 +78,29 @@ static void hard_landing(double ms) {
   eye[0] = root[0]; root[2] -= .24f;
   tick += ms;
   CHECK(!tfp_vault_recovery_step(&motion, true, 0, root, eye, tick, 250));
-  const float nudge = .20f*stride;
-  CHECK(!motion.landing_recovery && fabsf(motion.landing_offset[0]+nudge) < .0001f);
-  float shown[3] = {eye[0], eye[1], eye[2]};
-  CHECK(fabsf(tfp_vault_landing_present(&motion, eye, shown, 0)-nudge) < .0001f);
-  CHECK(fabsf(shown[0]-(eye[0]-nudge)) < .0001f && shown[1] == eye[1] && shown[2] == eye[2]);
+  CHECK(motion.landed == tick && !motion.landing_confirmed);
+
+  TfpVaultRecovery rebound = motion;
+  root[2] += .03f;
+  CHECK(!tfp_vault_recovery_step(&rebound, true, 0, root, eye, tick+ms, 250));
+  CHECK(!rebound.landed && !rebound.had_vault);
+  root[2] -= .09f; /* continuing down 0.06 m from the initial impact */
 
   eye[2] -= .18f;
   tick += ms;
   CHECK(!tfp_vault_recovery_step(&motion, true, 0, root, eye, tick, 250));
+  CHECK(motion.landing_confirmed);
   for (unsigned i = 0; i < 7; ++i) {
     eye[2] -= .01f;
     tick += ms;
     const double age = tick-motion.landed;
     CHECK(tfp_vault_recovery_step(&motion, true, 0, root, eye, tick, 250) == (i > 0 && age >= 45 && age <= TFP_VAULT_RECOVERY_MS));
   }
+  TfpVaultRecovery brief = motion;
+  CHECK(!tfp_vault_recovery_step(&brief, true, 0x20, root, eye, tick+ms, 250));
+  root[2] -= .24f;
+  CHECK(!tfp_vault_recovery_step(&brief, true, 0, root, eye, tick+2*ms, 250) && !brief.landed);
+  root[2] += .24f;
   eye[0] += .18f; /* the eye left the body's horizontal course */
   tick += ms;
   CHECK(!tfp_vault_recovery_step(&motion, true, 0, root, eye, tick, 250));
