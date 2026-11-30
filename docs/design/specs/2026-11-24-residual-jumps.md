@@ -1977,8 +1977,8 @@ did on main. Position limiters that reacted to the first jolt also moved part of
 
 The revised build passed the traversal, continuity and trace-format tests. In the compiled replay of 240,455
 rows from 52 logs, one step in the 0.06 m group improved by more than 0.005 m, and none worsened by more than
-0.005 m. Nineteen rows changed. The revised build still needs a live run that confirms the sustained descent
-and reduced corrections. The installed build remains round 86.
+0.005 m. Nineteen rows changed. Round 86 stayed installed while the revised build awaited a live run that
+confirmed sustained descent and reduced corrections.
 
 The revised Stable build ran with the stock AR-23 Liberator at 90° and about 30 fps in session
 `c7aec0295b294167bda77d170f70e383`. Its DLL SHA-256 was
@@ -2004,6 +2004,11 @@ from 0.074 m to 0.040 m. The initial peak step change remained 0.212 m. The earl
 used the existing low-vault path. Its replay had a larger fit error, so the comparison above uses only
 the railing vault. The Liberator and Senator both returned to the native view after swaps.
 [Bodycam replay](/home/goose/.cache/tfp-round87-bodycam.zWB650/replay-compare.txt)
+
+The verified Round 87 DLL is installed locally. Fresh harness session `cd69b287673b` loaded
+the mod and reached the ship on the secondary display `DP-1`. The promotion preserved the
+Round 86 DLL and both checksums.
+[Promotion receipt](/home/goose/.cache/tfp-round87-replay/round87-promotion.txt)
 
 An offline acceleration-limited response reduced the largest uphill step change from 0.089 m to 0.064 m
 and the largest vertical error from 0.289 m to 0.139 m in the one recorded uphill input. The scratch model
