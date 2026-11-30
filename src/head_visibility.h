@@ -127,7 +127,10 @@ typedef struct TfpHead TfpHead;
  * read on every call, so the pointers they hold may change. */
 TfpHead *tfp_head_new(const TfpHeadIo *io, const TfpEngineIface *engine, TfpModelShadow *models, const TfpHeadBuild *build);
 void tfp_head_free(TfpHead *h);
-void tfp_head_set_parts(unsigned parts);   /* beyond retail: bit 0 head, 1 torso, 2 shoulders; 7 = retail */
+/* Beyond retail: bit 0 head, 1 torso, 2 shoulders, 3 (round 80) the cape slot (appearance slot 1, which carries the
+ * heavy armours' shoulder mantle and collar), as the shoulders: camera pass only, never in full body, optional (a
+ * renderer another slot, the backpack or a kept limb names is left drawn). 7 = retail; 15 the default. */
+void tfp_head_set_parts(unsigned parts);
 /* Each returns Lua's first result and puts the second in `why` (absent: nil; may be NULL). */
 bool tfp_head_update(TfpHead *h, TfpVisText *why);     /* head:update(controller) */
 bool tfp_head_stop(TfpHead *h, TfpVisText *why);

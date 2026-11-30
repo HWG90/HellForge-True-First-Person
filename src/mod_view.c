@@ -1415,7 +1415,8 @@ static void start(void) {
   wire.mouse_source = tfp_win_mouse_source;
   tfp_camera_set_clear(true); /* round 44: the head camera's eye kept in front of the head (src/camera_clear.h); clear_off.txt below */
   {
-    /* Test switch: a file "head_parts.txt" beside the DLL holding one digit 1-7 (bit 0 head, 1 torso, 2 shoulders). */
+    /* Test switch: a file "head_parts.txt" beside the DLL holding one hex digit 1-f (bit 0 head, 1 torso, 2 shoulders,
+     * 3 the cape slot, round 80; f is the default, 7 retail). */
     char parts_path[MAX_PATH];
     HMODULE self_module;
     if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR)(void *)read_settings, &self_module)) {
@@ -1553,9 +1554,11 @@ static void start(void) {
           *(forced[i].on ? &options.force_on[forced[i].feature] : &options.force_off[forced[i].feature]) = forced[i].name;
         }
 #endif
-        if (digit >= '1' && digit <= '7') {
-          tfp_head_set_parts((unsigned)(digit - '0'));
-          say("Test: head_parts.txt: hiding parts mask %d (1 head, 2 torso, 4 shoulders)", digit - '0');
+        const int parts = digit >= '1' && digit <= '9' ? digit - '0' : digit >= 'a' && digit <= 'f' ? digit - 'a' + 10
+                        : digit >= 'A' && digit <= 'F' ? digit - 'A' + 10 : 0;
+        if (parts) {
+          tfp_head_set_parts((unsigned)parts);
+          say("Test: head_parts.txt: hiding parts mask %d (1 head, 2 torso, 4 shoulders, 8 the cape slot)", parts);
         }
       }
     }

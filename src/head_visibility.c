@@ -22,10 +22,11 @@
 #define NONE 4294967295.0
 
 typedef bool (*Setter)(void *user, TfpEngineUnit unit, int mesh_index, bool visible, const char *pass_name, TfpEngineError *error);
-/* Beyond retail: which of retail's parts may be hidden (bit PART_HEAD = 1, PART_TORSO = 2, PART_SHOULDER = 4).
- * 7 is retail. Set once before the view is first used. */
-static unsigned tfp_head_parts = 7;
-void tfp_head_set_parts(unsigned parts) { tfp_head_parts = parts & 7u; }
+/* Beyond retail: which of retail's parts may be hidden (bit PART_HEAD = 1, PART_TORSO = 2, PART_SHOULDER = 4), and
+ * (round 80) the cape slot (8). 7 is retail; 15 the default. Set once before the view is first used. */
+#define PARTS_CAPE 8u
+static unsigned tfp_head_parts = 15;
+void tfp_head_set_parts(unsigned parts) { tfp_head_parts = parts & 15u; }
 typedef enum Part { PART_HEAD, PART_TORSO, PART_SHOULDER, PART_BACKPACK, PART_BODY, PART_MODEL, PART_LIMB, PART_COCKPIT, PART_GEAR } Part;
 static const char *const PART_NAMES[] = {"head", "torso", "shoulder", "backpack", "body", "model", "limb", "cockpit", "gear"};
 typedef struct Selected { int slot; Part part; } Selected;
@@ -51,6 +52,9 @@ static const uint8_t RIG_RESOURCE[8] = {237, 139, 160, 60, 73, 77, 207, 208};   
 typedef struct Pad { const char *name; double hash, node; } Pad;
 static const Pad RIG_PADS[] = {{"g_l_shoulderpad", 0x44E19D12, 57}, {"g_r_shoulderpad", 0xCB0E1712, 58}};   /* :13 */
 
+enum { CAPE_NONE, CAPE_TAKEN, CAPE_OFF, CAPE_RIG, CAPE_PACK, CAPE_NAMED, CAPE_KEPT };
+#define CAPE_REPORTS 24
+
 /* ---- objects ---- */
 typedef enum Kind { K_NMAP, K_SMAP, K_LAYOUT, K_SPEC, K_ROW, K_OBSERVED, K_STEADY, K_SHAPE, K_BLOB } Kind;
 typedef struct Obj { struct Obj *next; uint8_t kind, mark; } Obj;
@@ -74,6 +78,7 @@ typedef struct Spec {
   double seat_parent;   /* a seat's clothing: the body or the first-person rig it hangs on (a limb can be on either);
                          * gear (round 43): the unit object it was found under */
   bool gear;            /* beyond retail, round 43: a unit hung on the body (directly or deeper), found in a seat */
+  bool cape;            /* beyond retail, round 80: the cape slot's renderer on foot (optional: never a failed check) */
   TfpVisIdentity backpack;
   double model_parent;
   TfpModelOwner model_owner;
@@ -160,6 +165,9 @@ struct TfpHead {
   /* Beyond retail, round 43: the last seat walk, said after the update that made it when `gear_say` (the first walk of
    * a seat entry, or the set changed); `gear_reports` counts the reports of this seat entry. */
   GearSeen gear_seen[GEAR_MAX]; int gear_seen_n, gear_reports; bool gear_say; char gear_walk[96];
+  /* Beyond retail, round 80: the cape slot of each layer at the last rebuild on foot, and why it was or was not taken
+   * (CAPE_*); said when that changes (at most CAPE_REPORTS lines a run). */
+  double cape_ref[3]; int cape_why[3]; bool cape_seen; char cape_said[256]; int cape_reports;
   bool seat;                             /* the last update's answer of io->seat */
   char *model_shadow_error; size_t model_shadow_error_len;
   /* upvalues */
@@ -857,6 +865,32 @@ static void collect(TfpHead *h, void *arg) {
   q->layout = layout; q->changed = changed;
 }
 
+/* Beyond retail, round 80: one line when the cape slot's answer changes. */
+static void cape_report(TfpHead *h) {
+  if (!h->cape_seen || !h->io->log || !(tfp_head_parts & PARTS_CAPE) || h->cape_reports >= CAPE_REPORTS) return;
+  static const char *const WHY[] = {"none", "hidden", "left drawn: the cape option is off or full body", "left drawn: the body or the rig",
+                                    "left drawn: the backpack", "left drawn: another slot names it", "left drawn: a kept limb shares it"};
+  char text[256];
+  size_t at = 0;
+  for (int layer = 0; layer <= 2; layer++) {
+    double rows = 0, drawn = 0;
+    for (size_t r = 0; h->cape_why[layer] == CAPE_TAKEN && r < h->owned->n; r++) {
+      const Row *row = (const Row *)h->owned->e[r].obj;
+      if (row->ref == h->cape_ref[layer] && !row->seat) { rows += 1; drawn += has(row->current, 1); }
+    }
+    if (h->cape_why[layer] == CAPE_NONE) at += (size_t)snprintf(text + at, sizeof text - at, "%slayer %d none", layer ? "; " : "", layer);
+    else at += (size_t)snprintf(text + at, sizeof text - at, "%slayer %d %#llx %s (%.0f rows owned, %.0f drawn)", layer ? "; " : "", layer,
+                                (unsigned long long)h->cape_ref[layer], WHY[h->cape_why[layer]], rows, drawn);
+    if (at >= sizeof text) at = sizeof text - 1;
+  }
+  if (!strcmp(text, h->cape_said)) return;
+  memcpy(h->cape_said, text, sizeof text);
+  char line[320];
+  snprintf(line, sizeof line, "FPV head visibility: cape slot: %s", text);
+  h->io->log(h->io->user, line);
+  h->cape_reports += 1;
+}
+
 /* ---- inventory (:373-385) ---- */
 typedef struct Inventory { TfpEngineWorld world; NMap *refs, *found; } Inventory;
 static void inventory(TfpHead *h, void *arg) {
@@ -1205,6 +1239,40 @@ static void resolve(TfpHead *h, void *arg) {
       Spec *spec = (Spec *)entry->obj;
       if (spec->offset_count < 8) spec->offsets[spec->offset_count++] = 0xDC + offset;
     }
+    /* Beyond retail, round 80: the cape slot (1). Every armour names a cape-slot piece of its own (the game data of
+     * build 25480438: content/fac_helldivers/capes/medium_cape or shock_trooper_cape), and the heavy ones' is a mantle
+     * over both shoulders and the collar, which retail never read: it stood in the view at the hip and filled it
+     * whenever the eye passed behind the head (swaps, pick-ups). It goes as the shoulders go (camera pass, shadow
+     * kept). A renderer another slot or the backpack already names, or that a kept limb shares, is left drawn. */
+    h->cape_seen = true;
+    for (int layer = 0; layer <= 2; layer++) {
+      const int offset = layer * 40 + 1 * 4;
+      const double ref = integer(appearance, (size_t)offset);
+      h->cape_ref[layer] = ref; h->cape_why[layer] = CAPE_NONE;
+      if (ref == 0 || ref == NONE) continue;
+      h->cape_why[layer] = CAPE_OFF;
+      if (!(tfp_head_parts & PARTS_CAPE) || full_body) continue;
+      h->cape_why[layer] = CAPE_RIG;
+      if (ref == s->body || (s->has_viewmodel && ref == s->viewmodel)) continue;
+      h->cape_why[layer] = CAPE_PACK;
+      if (has_backpack && ref == backpack.ref) continue;
+      h->cape_why[layer] = CAPE_NAMED;
+      NEntry *entry = nget(refs, ref);
+      if (entry && !((Spec *)entry->obj)->cape) continue;
+      bool shared = false;
+      for (int kl = 0; kl <= 2; kl++) for (int i = 0; i < kept_count; i++)
+        shared = shared || integer(appearance, (size_t)(kl * 40 + kept_slots[i] * 4)) == ref;
+      h->cape_why[layer] = CAPE_KEPT;
+      if (shared) continue;
+      h->cape_why[layer] = CAPE_TAKEN;
+      if (!entry) {
+        Spec *spec = new_spec(h, PART_SHOULDER);
+        spec->cape = true;
+        entry = nset(refs, ref); entry->obj = &spec->o;
+      }
+      Spec *spec = (Spec *)entry->obj;
+      if (spec->offset_count < 8) spec->offsets[spec->offset_count++] = 0xDC + offset;
+    }
     /* Never hide a combined renderer which also contains a kept limb. */
     for (int layer = 0; layer <= 2; layer++) for (int i = 0; i < kept_count; i++) {
       double ref = integer(appearance, (size_t)(layer * 40 + kept_slots[i] * 4));
@@ -1255,7 +1323,7 @@ static void resolve(TfpHead *h, void *arg) {
     if (!held || !held->flag || handle_ref(h, held->raw) != refs->e[i].key) {
       missing = true;
       const Spec *spec = (const Spec *)refs->e[i].obj;
-      required_missing = required_missing || !(spec->rig || spec->cockpit || spec->gear);
+      required_missing = required_missing || !(spec->rig || spec->cockpit || spec->gear || spec->cape);
     }
   }
   /* No public Unit-created event exists here. Enumerate only on a missing
@@ -1290,7 +1358,7 @@ static void resolve(TfpHead *h, void *arg) {
   for (size_t i = 0; i < refs->n; i++) {
     Spec *spec = (Spec *)refs->e[i].obj;
     Collect c = {refs->e[i].key, spec, s, &context, body, header, world_native, base, unchanged, NULL, false};
-    if (spec->rig || spec->cockpit || spec->gear) {   /* beyond retail: the exosuit and the gear are optional too */
+    if (spec->rig || spec->cockpit || spec->gear || spec->cape) {   /* beyond retail: the exosuit, the gear and the cape are optional too */
       /* The FPV rig may be absent during a weapon gap, or use an
        * unsupported armor layout. It is optional; verified body and
        * clothing passes keep working independently of its metadata. */
@@ -1695,6 +1763,7 @@ static bool update(TfpHead *h, TfpVisText *why) {
   if (!protect(h, apply, &a)) return unavailable(h, why);
   count_owned(h); report(h, TFP_HEAD_ACTIVE, NULL);
   if (h->gear_say && h->seat) gear_report(h);   /* beyond retail, round 43 */
+  if (!h->seat) cape_report(h);                   /* beyond retail, round 80 */
   if (!protect(h, retain_steady, &a)) h->steady = NULL;
   return true;
 }
