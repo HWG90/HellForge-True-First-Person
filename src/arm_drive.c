@@ -66,6 +66,7 @@
 #include "game_ik.h"
 #include "profile.h"
 #include "snapshot.h"
+#include "private_arms.h"
 #include <float.h>
 #include <stdio.h>
 
@@ -2216,6 +2217,71 @@ unsigned tfp_arm_drive_skin_worlds(uint64_t *out, unsigned max) {
   out[n++] = worlds;
   for (unsigned i = 0; i < d.watch.arms && n < max; ++i)
     if (unit(d.watch.arm_ref[i]) == d.watch.arm[i] && ptr(d.watch.arm[i] + L_UNIT_WORLDS, &worlds) && worlds) out[n++] = worlds;
+  return n;
+}
+/* ---- round 82: the private arms (src/private_arms.h; arm_drive.h tfp_arm_drive_private_frame) ---- */
+static struct { uint32_t ref; TfpArmPrivateStats st; } pv;
+void tfp_arm_drive_set_private(uint32_t ref) { pv.ref = ref; }
+uint64_t tfp_arm_drive_private_worlds(void) {
+  const uintptr_t mine = pv.ref ? unit(pv.ref) : 0;
+  uintptr_t worlds = 0;
+  return mine && ptr(mine + L_UNIT_WORLDS, &worlds) ? (uint64_t)worlds : 0;
+}
+void tfp_arm_drive_private_take(TfpArmPrivateStats *out) {
+  *out = pv.st;
+  const bool followed = pv.st.followed;
+  memset(&pv.st, 0, sizeof pv.st);
+  pv.st.followed = followed;
+}
+void tfp_arm_drive_private_frame(uint64_t world) {
+  static TfpSnapshot s;
+  static TfpGraftMatrix rig_worlds[TFP_GRAFT_RIG_NODES], mine_worlds[TFP_GRAFT_RIG_NODES];
+  static TfpGraftLocal own[TFP_GRAFT_RIG_NODES], want[TFP_GRAFT_RIG_NODES];
+  static uint32_t links[TFP_GRAFT_RIG_NODES];
+  bool changed[TFP_GRAFT_RIG_NODES];
+  TfpArmPrivateStats *t = &pv.st;
+  if (!pv.ref || !d.has_host) return;
+  t->calls++, t->followed = false;
+  if (!tfp_snapshot(mem(), TFP_SNAPSHOT_PLAYER, &s, NULL, 0)) { t->no_rig++; return; }
+  const uintptr_t rig = unit(s.viewmodel), mine = unit(pv.ref);
+  uintptr_t rig_world, mine_world, at, parent = 1, mine_locals;
+  uint32_t rig_nodes = 0, mine_nodes = 0;
+  uint8_t rig_resource[8], mine_resource[8];
+  if (!rig) { t->no_rig++; return; }
+  if (!mine) { t->dead++; return; }
+  if (!ptr(rig + L_UNIT_WORLD, &rig_world) || rig_world != world || !ptr(mine + L_UNIT_WORLD, &mine_world) || mine_world != world) { t->other_world++; return; }
+  if (!u32(rig + L_UNIT_NODES, &rig_nodes) || rig_nodes != TFP_GRAFT_RIG_NODES || !u32(mine + L_UNIT_NODES, &mine_nodes) || mine_nodes != TFP_GRAFT_RIG_NODES ||
+      !rd(rig + L_UNIT_RESOURCE, rig_resource, 8) || !rd(mine + L_UNIT_RESOURCE, mine_resource, 8) || memcmp(rig_resource, mine_resource, 8) ||
+      !rd(mine + L_UNIT_PARENT, &parent, sizeof parent) || parent) { t->bind++; return; }
+  if (!ptr(rig + L_UNIT_WORLDS, &at) || !rd(at, rig_worlds, sizeof rig_worlds) || !ptr(mine + L_UNIT_LINKS, &at) || !rd(at, links, sizeof links) ||
+      !ptr(mine + L_UNIT_LOCALS, &mine_locals) || !rd(mine_locals, own, sizeof own)) { t->bind++; return; }
+  Api a;
+  const int n = tfp_private_arms_locals(rig_worlds, links, TFP_GRAFT_RIG_NODES, own, want, changed);
+  if (n < 0 || !api(&a)) { t->refused++; return; }
+  for (unsigned i = 0; i < TFP_GRAFT_RIG_NODES; ++i)
+    if (changed[i] && !d.host.set_local(d.host.user, a.set_local, pv.ref, i, &want[i])) { t->faults++; return; }
+  if (!update(&a, world, pv.ref)) { t->faults++; return; }
+  float degrees = 0, m = 0;
+  if (ptr(mine + L_UNIT_WORLDS, &at) && rd(at, mine_worlds, sizeof mine_worlds)) m = tfp_private_arms_gap(mine_worlds, rig_worlds, TFP_GRAFT_RIG_NODES, &degrees);
+  else m = INFINITY;
+  if (m > t->gap_m) t->gap_m = m;
+  if (degrees > t->gap_degrees) t->gap_degrees = degrees;
+  t->frames++, t->written += (uint64_t)n, t->native += s.camera_kind == 6, t->followed = true;
+}
+unsigned tfp_arm_drive_private_source(uint32_t *rig, unsigned *camera_kind, uint32_t *arms, unsigned max) {
+  static TfpSnapshot s;
+  unsigned n = 0;
+  uintptr_t rig_worlds;
+  *rig = 0, *camera_kind = 0;
+  if (!d.has_host || !tfp_snapshot(mem(), TFP_SNAPSHOT_PLAYER, &s, NULL, 0)) return 0;
+  const uintptr_t object = unit(s.viewmodel);
+  if (!object || !ptr(object + L_UNIT_WORLDS, &rig_worlds)) return 0;
+  *rig = s.viewmodel, *camera_kind = s.camera_kind;
+  for (unsigned i = 0; i < d.arm_count && n < max; ++i) { /* the binding's arm units that hang on this rig node to node (vis_arms) */
+    const uintptr_t arm = unit(d.arms[i]);
+    uintptr_t parent, external;
+    if (arm && ptr(arm + L_UNIT_PARENT, &parent) && parent == object && ptr(arm + L_UNIT_EXTERNAL, &external) && external == rig_worlds) arms[n++] = d.arms[i];
+  }
   return n;
 }
 bool tfp_arm_drive_keep_written(void) {

@@ -170,8 +170,10 @@ static void skin_detour(void *queue, void *graph, const int32_t *indices, uint32
  * world matrices, which now hold the reach (round 75, tfp_skin_refill: round 74 copied the game thread's message of the same
  * mesh over it, but the two never carry the same nodes, so nothing was ever patched). The first such message of the frame is
  * also compared with the game thread's newest of the same mesh, for the log. */
+static volatile LONG skin_patch_on = 1; /* round 82: off while the meshes are only recorded (the private arms' messages counted) */
+void tfp_render_slot_set_skin_patch(bool on) { InterlockedExchange(&skin_patch_on, on ? 1 : 0); }
 static void skin_patch_frame(void) {
-  if (!skin_hooked || !InterlockedCompareExchange(&skin_on, 0, 0)) return;
+  if (!skin_hooked || !InterlockedCompareExchange(&skin_on, 0, 0) || !InterlockedCompareExchange(&skin_patch_on, 0, 0)) return;
   const LONG64 frame = InterlockedCompareExchange64(&skin_frame, 0, 0);
   const LONG last = InterlockedCompareExchange(&skin_next, 0, 0);
   bool sampled = false;
@@ -238,6 +240,7 @@ static bool ops_render(void *user, uint64_t world) {
   QueryPerformanceCounter(&t0);
   tfp_copy_watch_point(TFP_CW_WRITE);
   const bool after = tfp_arm_drive_render(world, true);
+  tfp_arm_drive_private_frame(world); /* round 82: the private arms (src/private_arms.h) posed from the rig, after the drive; nothing without one */
   if (after) skin_patch_frame(); /* round 74: the game's messages of the reach's meshes carry the reach too */
   QueryPerformanceCounter(&t1);
   const LONG64 spent = t1.QuadPart - t0.QuadPart; /* what the arm drive costs this frame, for the Arms line */
