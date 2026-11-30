@@ -1910,3 +1910,24 @@ up. The replay verified each weapon on the regular native rig.
 [Recorded downward swap comparison](/home/goose/.cache/tfp-pitch-carry.UCbFbefR/downward-swap-comparison.mp4) ·
 [Previous angle measurements](/home/goose/.cache/tfp-pitch-baseline.F1zLBZEs/pitch-summary.json) ·
 [Revised angle measurements](/home/goose/.cache/tfp-pitch-carry.UCbFbefR/pitch-summary.json)
+
+#### Learning planted carry during walking swaps
+
+The feel build now lets the native carry learner run during ground
+movement. It still needs a verified ready stance and stable wrists
+relative to the weapon. Firing blocks learning. The body-based
+rest alignment continues to require a stationary player.
+`plant_stationary=on` in `shake_try.txt` restores the previous
+speed gate for comparisons.
+
+Mission 23 compared both policies on the same Liberator and
+Peacemaker loadout at 120° and 59.8 FPS. With the stationary gate,
+both arms remained unplanted across each strafe and reached full
+weight 2.84–2.87 seconds after the first draw, after the player
+stopped. The revised policy planted both arms about 0.55 seconds
+after the draw at measured ground speeds of 1.8–2.6 m/s. It held both
+wrists and elbows fixed relative to the receiver in 91–92 moving
+frames per replay. Both directions passed in Stable and Bodycam.
+
+[Recorded walking swap comparison](/home/goose/.cache/tfp-moving-carry.1rE8cI0l/moving-swap-comparison.mp4) ·
+[Ground-motion and hand measurements](/home/goose/.cache/tfp-moving-carry.1rE8cI0l/moving-summary.json)

@@ -937,9 +937,11 @@ static bool plant_carry =
 static int shake_style = -1, shake_arms = -1; /* round 78 lever (shake_try.txt): -1 the user's, 0 off / Stable, 1 on / Bodycam */
 static void option_arms(void *user, bool on) { (void)user; arms_option = on; arms_live = shake_arms >= 0 ? shake_arms == 1 : on; }
 #ifdef TFP_FEEL
+static bool plant_stationary;
 /* Round 78 lever (feel build, a test): shake_try.txt in the user's folder (beside locked_view.json), read once a second:
  * words style=bodycam|stable|user and arms=on|off|user override the camera style and Animated arms live; fire=off: sustained
- * fire does not hide the arm copy (src/arm_weight.h tfp_arm_fire_step). plant=off restores the arm copy for comparisons. */
+ * fire does not hide the arm copy (src/arm_weight.h tfp_arm_fire_step). plant=off restores the arm copy for comparisons.
+ * plant_stationary=on requires ground speed near zero when learning planted carry. */
 static void shake_try_poll(uint64_t now) {
   static uint64_t next;
   static char told[96] = "";
@@ -956,6 +958,7 @@ static void shake_try_poll(uint64_t now) {
   shake_arms = strstr(text, "arms=on") ? 1 : strstr(text, "arms=off") ? 0 : -1;
   shake_fire_off = strstr(text, "fire=off") != NULL;
   plant_carry = strstr(text, "plant=off") == NULL;
+  plant_stationary = strstr(text, "plant_stationary=on") != NULL;
   arms_live = shake_arms >= 0 ? shake_arms == 1 : arms_option;
   for (char *c = text; *c; ++c) if (*c == '\r' || *c == '\n') *c = ' ';
   if (strcmp(text, told)) {
@@ -1447,9 +1450,11 @@ static void arms_tick(void) {
     const unsigned rest = tfp_arm_drive_rest_of(&sample, &key, &why);
 #ifdef TFP_FEEL
     tfp_arm_drive_set_fire(sample.fire);
-    /* Planted carry learns first-person wrists relative to the socket.
-     * Only the body's rest alignment needs the player to look level. */
-    tfp_arm_drive_set_planted(plant_carry && arms_live, sample.stance, why == TFP_ARM_WHY_REST || why == TFP_ARM_WHY_PITCH);
+    /* Planted carry learns steady first-person wrists relative to the socket.
+     * The body's rest alignment still needs a stationary, level view. */
+    const bool learn_carry = !sample.fire && sample.has_speed && isfinite(sample.speed) &&
+                             (!plant_stationary || why == TFP_ARM_WHY_REST || why == TFP_ARM_WHY_PITCH);
+    tfp_arm_drive_set_planted(plant_carry && arms_live, sample.stance, learn_carry);
     if (shake_trace) { /* round 78: the drawn weapon against the eye, every driven frame since the last tick */
       static bool told_shake;
       if (!told_shake) told_shake = true, tfp_arm_drive_set_shake_trace(true, tfp_camera_last_kick),
