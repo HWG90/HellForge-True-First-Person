@@ -762,7 +762,7 @@ static void orphan_note(void) {
  * changes, meshes it had seen hidden and found drawn again, meshes it leaves drawn, and its stopping or starting
  * while the view is on, and the veil's counts. Reads the module's own counts; the one thing it sets is the camera
  * helper's veil (round 14): armed while the module is active, closed by the update that switched the body off. */
-static bool head_draw_probe_on;
+static bool head_draw_probe_on, head_draw_hide_on;
 typedef struct HeadDrawSample {
   uint64_t leave, sampled_at;
   unsigned frame;
@@ -782,7 +782,8 @@ static void head_draw_sample(uint64_t world, bool prepare) {
   if (body && head_draw_count < sizeof head_draw_samples/sizeof head_draw_samples[0]) {
     HeadDrawSample *sample = &head_draw_samples[head_draw_count++];
     *sample = (HeadDrawSample){.leave=leave, .sampled_at=GetTickCount64(), .frame=shown+1, .prepare=prepare};
-    tfp_wire_engine_head_render_watch(&wire, body, world, &sample->rows);
+    const TfpHeadRenderHide hide = head_draw_hide_on && prepare && shown < 2 ? tfp_win_engine_hide_camera_mesh : NULL;
+    tfp_wire_engine_head_render_watch(&wire, body, world, hide, &sample->rows);
   }
   if (!prepare) ++shown;
 }
@@ -793,9 +794,9 @@ static void head_note(void) {
   for (unsigned i = 0; i < head_draw_count; ++i) {
     const HeadDrawSample *sample = &head_draw_samples[i];
     const TfpHeadRenderWatch *rows = &sample->rows;
-    say("Head draw: leave=%llu frame=%u point=%s at=%llu checked=%u refused=%u visible=%u head=%u torso=%u shoulders=%u",
+    say("Head draw: leave=%llu frame=%u point=%s at=%llu checked=%u refused=%u visible=%u head=%u torso=%u shoulders=%u hidden=%u acquired=%u",
         (unsigned long long)sample->leave, sample->frame, sample->prepare ? "prepare" : "draw", (unsigned long long)sample->sampled_at,
-        rows->checked, rows->refused, rows->visible, rows->head, rows->torso, rows->shoulders);
+        rows->checked, rows->refused, rows->visible, rows->head, rows->torso, rows->shoulders, rows->hidden, rows->acquired);
   }
   head_draw_count = 0;
   if (!tfp_wire_engine_head_tick(&wire, &tick)) { tfp_camera_veil_from_head(NULL); return; }
@@ -2040,6 +2041,13 @@ static void start(void) {
           fclose(head_draw_file);
           head_draw_probe_on = true;
           say("Test: head_draw_probe.txt: read owned body mesh camera bits at render preparation and the primary draw");
+        }
+        strcpy(slash + 1, "head_draw_hide.txt");
+        FILE *head_draw_hide_file = fopen(parts_path, "r");
+        if (head_draw_hide_file) {
+          fclose(head_draw_hide_file);
+          head_draw_probe_on = head_draw_hide_on = true;
+          say("Test: head_draw_hide.txt: hide re-shown local body mesh camera passes before render preparation");
         }
 #endif
         strcpy(slash + 1, "swap_clear_trace.txt");

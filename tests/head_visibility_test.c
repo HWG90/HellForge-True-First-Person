@@ -855,6 +855,11 @@ static bool gear_cases(void) {
  * body, is left drawn and nothing fails. Retail layout and table, the run "gates". */
 static int cape_checks, cape_failed;
 #define CCHECK(c) do { ++cape_checks; if (!(c)) { ++cape_failed; fprintf(stderr, "cape: FAILED line %d: %s\n", __LINE__, #c); } } while (0)
+static bool fake_render_hide(uint64_t setter, uint64_t mesh) {
+  if ((double)setter != V(exe)+world_retail.mask_layout) return false;
+  vf_poke_byte((double)mesh+0xDC, (uint8_t)(vf_byte((double)mesh+0xDC) & ~1));
+  return true;
+}
 static bool cape_cases(void) {
   if (!prepare("gates", 318)) return false;
   tfp_head_set_parts(15);   /* the default: head, torso, shoulders and the cape */
@@ -880,17 +885,20 @@ static bool cape_cases(void) {
     const uint32_t ref = (uint32_t)V(s_body);
     const uint64_t world = (uint64_t)vf_rawptr(cape.object + 0x18);
     TfpHeadRenderWatch hidden, redrawn, other, retired;
-    CCHECK(tfp_head_render_watch(head, ref, world, &hidden) && hidden.checked >= 3 && hidden.visible == 0);
+    CCHECK(tfp_head_render_watch(head, ref, world, NULL, &hidden) && hidden.checked >= 3 && hidden.visible == 0);
     vf_poke_byte(cape.mesh[0] + 0xDC, 255);
-    CCHECK(tfp_head_render_watch(head, ref, world, &redrawn) && redrawn.checked == hidden.checked
+    CCHECK(tfp_head_render_watch(head, ref, world, NULL, &redrawn) && redrawn.checked == hidden.checked
            && redrawn.visible == 1 && redrawn.shoulders == 1 && vf_byte(cape.mesh[0] + 0xDC) == 255);
-    CCHECK(!tfp_head_render_watch(head, ref+1, world, &other) && !other.checked);
+    CCHECK(!tfp_head_render_watch(head, ref+1, world, fake_render_hide, &other) && !other.checked);
     poke64(cape.object + 0x1D0, 0);
-    CCHECK(tfp_head_render_watch(head, ref, world, &retired) && retired.refused == hidden.refused+3 && retired.visible == 0);
+    CCHECK(tfp_head_render_watch(head, ref, world, fake_render_hide, &retired)
+           && retired.refused == hidden.refused+3 && !retired.hidden && vf_byte(cape.mesh[0] + 0xDC) == 255);
     poke64(cape.object + 0x1D0, (uint64_t)body);
-    vf_poke_byte(cape.mesh[0] + 0xDC, 254);
+    CCHECK(tfp_head_render_watch(head, ref, world, fake_render_hide, &redrawn)
+           && redrawn.hidden == 1 && !redrawn.acquired && unit_masks(&cape,254));
   }
   /* held: nothing written again */
+  tfp_head_result(head, &r);
   const double writes = r.writes;
   CCHECK(seat_step("Vtick=103720 !update", false));
   tfp_head_result(head, &r); CCHECK(r.writes == writes && unit_masks(&cape, 254) && unit_writes(&cape) == 0);
@@ -981,6 +989,14 @@ static bool cape_cases(void) {
   /* 8. A stop: everything back as it was. */
   CCHECK(seat_step("Vtick=105760", true));
   tfp_head_result(head, &r); CCHECK(r.phase == TFP_HEAD_IDLE && r.hidden == 0 && unit_masks(&cape, 255) && tfp_head_is_clean(head));
+  /* A new native view hid these camera passes before the visibility tick discovered the cape. */
+  for (int i = 0; i < cape.meshes; ++i) vf_poke_byte(cape.mesh[i]+0xDC,2);
+  CCHECK(seat_step("Vs_kind=6 Vtick=105780 !update", false) && unit_writes(&cape) == 0);
+  for (int i = 0; i < cape.meshes; ++i) vf_poke_byte(cape.mesh[i]+0xDC,3);
+  TfpHeadRenderWatch first;
+  CCHECK(tfp_head_render_watch(head, (uint32_t)V(s_body), (uint64_t)vf_rawptr(cape.object+0x18), fake_render_hide, &first)
+         && first.acquired == 3 && first.hidden == 3 && unit_masks(&cape,2));
+  CCHECK(seat_step("Vtick=105800", true) && unit_masks(&cape,3) && tfp_head_is_clean(head));
   poke32(slot1, slot1_was);
   tfp_head_set_parts(15);
   tfp_head_free(head); head = NULL;

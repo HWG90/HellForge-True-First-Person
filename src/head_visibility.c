@@ -1899,43 +1899,91 @@ TfpHeadHandle tfp_head_sdk_handle(const TfpHead *h, size_t index) {
   return (TfpHeadHandle){e->key, e->flag ? (TfpEngineUnit)e->raw : NULL};
 }
 void tfp_head_watch(const TfpHead *h, TfpHeadWatch *out) { *out = h->watch; }
-bool tfp_head_render_watch(const TfpHead *h, uint32_t body, uint64_t world, TfpHeadRenderWatch *out) {
-  *out = (TfpHeadRenderWatch){0};
-  if (!body || !world || h->phase != TFP_HEAD_ACTIVE || !h->has_checked) return false;
+static bool render_read(const TfpHead *h, double address, void *out, size_t size) {
   TfpVisText why = {0};
-  double renderer = 0;
-  uint64_t slots[128][2];
-  uint32_t count = 0;
-  for (size_t i = 0; i < h->owned->n; ++i) {
-    const Row *row = (const Row *)h->owned->e[i].obj;
-    if (row->body_ref != body || row->world != (double)world || row->rig || row->shadow_only || row->body_only || row->seat
-        || !has(row->bits, 1) || has(row->written, 1)) continue;
-    if (renderer != row->object) {
-      renderer = row->object;
-      count = 0;
-      uint8_t header[32], fields[16];
-      uint64_t seen_world, parent, array;
-      if (h->io->read(h->io->user, renderer, sizeof header, header, &why)
-          && h->io->read(h->io->user, renderer + 0x1D0, sizeof parent, (uint8_t *)&parent, &why)
-          && h->io->read(h->io->user, renderer + 0xC8, sizeof fields, fields, &why)) {
-        memcpy(&seen_world, header + 24, sizeof seen_world);
-        memcpy(&array, fields + 8, sizeof array);
-        const double n = integer(fields, 0);
-        if (integer(header, 8) == row->ref && seen_world == world && parent == (uint64_t)row->body_object
-            && n > 0 && n <= 128 && h->io->read(h->io->user, (double)array, (size_t)n*sizeof slots[0], (uint8_t *)slots, &why))
-          count = (uint32_t)n;
-      }
+  return h->io->read(h->io->user, address, size, out, &why);
+}
+static bool render_unit_current(const TfpHead *h, const Registry *r, uint32_t ref, double object) {
+  const uint32_t slot = ref & 0x3fffff;
+  uint64_t live;
+  uint8_t generation;
+  return slot < r->capacity && render_read(h, r->generations+slot, &generation, sizeof generation)
+      && generation == (uint8_t)(ref >> 22) && render_read(h, r->objects+8*slot, &live, sizeof live)
+      && (double)live == object;
+}
+bool tfp_head_render_watch(TfpHead *h, uint32_t body, uint64_t world, TfpHeadRenderHide hide, TfpHeadRenderWatch *out) {
+  *out = (TfpHeadRenderWatch){0};
+  const Observed *seen = h->observed;
+  if (!body || !world || h->phase != TFP_HEAD_ACTIVE || !h->has_checked || !seen || seen->seat || seen->full_body
+      || seen->body_ref != body || seen->world != (double)world) return false;
+  uint8_t fields[32], appearance[120];
+  uint64_t registry_address, objects, generations;
+  if (!render_read(h, h->exe+h->build->unit_registry, &registry_address, sizeof registry_address) || !registry_address
+      || !render_read(h, (double)registry_address+0x88, fields, sizeof fields)
+      || !render_read(h, seen->customization+0xDC, appearance, sizeof appearance)
+      || memcmp(appearance, seen->appearance, sizeof appearance)) return false;
+  memcpy(&objects, fields, sizeof objects);
+  memcpy(&generations, fields+24, sizeof generations);
+  const Registry context = {.objects=(double)objects, .generations=(double)generations, .capacity=integer(fields,16)};
+  if (!objects || !generations || !(context.capacity > 0 && context.capacity <= 0x400000)
+      || !render_unit_current(h, &context, body, seen->body)) return false;
+  const double setter = h->exe+h->build->mask_layout;
+  if (hide) {
+    uint8_t prefix[14], command[26];
+    if (!render_read(h, setter, prefix, sizeof prefix) || memcmp(prefix, h->build->mask_layout_bytes, sizeof prefix)
+        || !render_read(h, h->exe+h->build->context_b, command, sizeof command)
+        || memcmp(command, h->build->context_b_bytes, sizeof command)) return false;
+  }
+  for (size_t i = 0; i < seen->refs->n; ++i) {
+    const Spec *spec = (const Spec *)seen->refs->e[i].obj;
+    if (spec->part > PART_SHOULDER || spec->rig || spec->body_only || !spec->rows || !spec->rows->n) continue;
+    const double ref = seen->refs->e[i].key, renderer = spec->object;
+    uint64_t parent, array, slots[128][2];
+    uint8_t header[32], layout[16];
+    if (!spec->has_object || !render_unit_current(h, &context, (uint32_t)ref, renderer)
+        || !render_read(h, renderer, header, sizeof header) || integer(header,8) != ref
+        || !render_read(h, renderer+0x1D0, &parent, sizeof parent) || (double)parent != seen->body
+        || !render_read(h, renderer+0xC8, layout, sizeof layout)) { out->refused += (unsigned)spec->rows->n; continue; }
+    uint64_t seen_world;
+    memcpy(&seen_world, header+24, sizeof seen_world);
+    memcpy(&array, layout+8, sizeof array);
+    const double n = integer(layout,0);
+    if (seen_world != world || !(n > 0 && n <= 128) || !array
+        || !render_read(h, (double)array, slots, (size_t)n*sizeof slots[0])) { out->refused += (unsigned)spec->rows->n; continue; }
+    for (size_t j = 0; j < spec->rows->n; ++j) {
+      const SEntry *candidate = &spec->rows->e[j];
+      Row *row = (Row *)candidate->obj;
+      const SEntry *ignored = sget(h->ignored, candidate->key), *owned = sget(h->owned, candidate->key);
+      if (row->shadow_only || row->seat || row->body_ref != body || !row->has_last || has(row->last,1)
+          || (ignored && has(ignored->num,1)) || (owned && owned->obj != &row->o)) continue;
+      uint32_t index = 0;
+      while (index < (uint32_t)n && (double)slots[index][0] != row->mesh) ++index;
+      uint8_t bits;
+      if (index == (uint32_t)n || !render_read(h, row->mesh+0xDC, &bits, sizeof bits)) { ++out->refused; continue; }
+      ++out->checked;
+      if (!(bits & 1)) continue;
+      ++out->visible;
+      out->head += row->part == PART_HEAD;
+      out->torso += row->part == PART_TORSO;
+      out->shoulders += row->part == PART_SHOULDER;
+      if (!hide) continue;
+      uint64_t current_mesh;
+      /* The cape's camera bit is a native re-show at any mask (native_reset). */
+      if ((!row->cape && bits != 1 && bits != 255) || !render_read(h, (double)array+16*index, &current_mesh, sizeof current_mesh)
+          || (double)current_mesh != row->mesh) { ++out->refused; continue; }
+      const bool acquire = !has(row->bits,1);
+      if (acquire) row->before = assign(row->before,1,true);
+      row->written = bits & ~1u;
+      row->bits = assign(row->bits,1,true);
+      row->restoring_default = false;
+      sset(h->owned, candidate->key)->obj = &row->o; /* Keep ownership if the native result is uncertain. */
+      if (!hide((uint64_t)setter, current_mesh) || !render_read(h, row->mesh+0xDC, &bits, sizeof bits)
+          || bits != row->written) { ++out->refused; continue; }
+      row->current = row->last = bits;
+      ++h->writes;
+      ++out->hidden;
+      out->acquired += acquire;
     }
-    uint32_t mesh = 0;
-    while (mesh < count && (double)slots[mesh][0] != row->mesh) ++mesh;
-    uint8_t bits;
-    if (mesh == count || !h->io->read(h->io->user, row->mesh + 0xDC, 1, &bits, &why)) { ++out->refused; continue; }
-    ++out->checked;
-    if (!(bits & 1)) continue;
-    ++out->visible;
-    out->head += row->part == PART_HEAD;
-    out->torso += row->part == PART_TORSO;
-    out->shoulders += row->part == PART_SHOULDER;
   }
   return out->checked || out->refused;
 }

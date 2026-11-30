@@ -1799,9 +1799,9 @@ bool tfp_wire_engine_head_tick(const TfpWire *w, TfpHeadTick *out) {
   out->held = seen.held; /* round 76 */
   return true;
 }
-bool tfp_wire_engine_head_render_watch(const TfpWire *w, uint32_t body, uint64_t world, TfpHeadRenderWatch *out) {
+bool tfp_wire_engine_head_render_watch(const TfpWire *w, uint32_t body, uint64_t world, TfpHeadRenderHide hide, TfpHeadRenderWatch *out) {
   St *st = ST(w);
-  return st && head_on(st) && tfp_head_render_watch(st->head, body, world, out);
+  return st && head_on(st) && tfp_head_render_watch(st->head, body, world, hide, out);
 }
 int tfp_wire_engine_head_hidden(const TfpWire *w) {
   St *st = ST(w);

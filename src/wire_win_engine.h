@@ -10,4 +10,5 @@
 bool tfp_win_engine_init(const HfApi *hf, HfMod *mod);
 /* For tfp_wire_engine_bind. Valid for the life of the process. */
 const TfpWireEngineApi *tfp_win_engine_api(void);
+bool tfp_win_engine_hide_camera_mesh(uint64_t setter, uint64_t mesh);
 #endif

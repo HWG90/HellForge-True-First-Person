@@ -799,3 +799,23 @@ only measures rows the mod already owns.
 
 [Render-stage trace](/home/goose/.cache/tfp-armor-render-probe.TBcXcAmh/render-draw-summary.json) ·
 [Standing swap footage](/home/goose/.cache/tfp-armor-render-probe.TBcXcAmh/wide-bodycam-standing-pan-during-draw.mp4)
+
+## Hiding re-shown armor before preparation
+
+The feel build's `head_draw_hide.txt` applies the validated native
+per-mesh setter before the primary render preparation. The watch also
+considers resolved meshes that the native camera had already hidden.
+When they become visible again, it saves their current pass bits before
+claiming them. The cape's existing default-pass rule preserves its
+shadow visibility. Leaving first person returns the saved camera bits.
+
+Mission 9 replayed the standing Bodycam turns at 120° with a fitted
+Liberator and an MG-43. On the first handoff after launch, the setter
+claimed and hid all 29 re-shown meshes. On each of the next seven
+handoffs, it hid the same 29 using the existing ownership records.
+All 24 sampled primary draws reported zero visible watched meshes.
+Toggling first person off returned the regular third-person armor on
+screen. The behavior remains opt-in pending checks in more states.
+
+[Render-stage trace](/home/goose/.cache/tfp-render-cape-hide.bJYSEoJG/render-draw-summary.json) ·
+[Standing swap footage](/home/goose/.cache/tfp-render-cape-hide.bJYSEoJG/wide-bodycam-standing-pan-during-draw.mp4)
