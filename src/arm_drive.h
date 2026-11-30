@@ -487,6 +487,27 @@ unsigned tfp_arm_drive_watch_targets(uint64_t out[2]);
 /* Round 74 (src/skin_patch.h): the world arrays of the rig and its arm units (the reach's meshes); the count. */
 unsigned tfp_arm_drive_skin_worlds(uint64_t *out, unsigned max);
 uint64_t tfp_arm_drive_kept_take(void);
+/* Round 82 (src/private_arms.h, a prototype behind private_arms.txt): the private arms unit (its 32-bit reference; 0: none).
+ * tfp_arm_drive_private_frame, at the drive's write point after the drive (src/render_slot.c ops_render), sets its records
+ * so that its world matrices are the local player's first-person rig's, then World.update_unit on it alone; every unit
+ * proven first (the rig's resource, 63 nodes each, both in the world being rendered, the private unit linked to nothing).
+ * Game thread. */
+typedef struct TfpArmPrivateStats {
+  uint64_t calls, frames, written; /* frames: posed and updated; written: records set */
+  uint64_t no_rig, dead, other_world, bind, refused, faults; /* why a call did not pose it */
+  uint64_t native;                 /* posed frames in the native first-person view (camera kind 6) */
+  float gap_m, gap_degrees;        /* the largest readback gap, the private unit's world matrices from the rig's, after the update */
+  bool followed;                   /* the last call posed it */
+} TfpArmPrivateStats;
+void tfp_arm_drive_set_private(uint32_t ref);
+void tfp_arm_drive_private_frame(uint64_t world);
+void tfp_arm_drive_private_take(TfpArmPrivateStats *out); /* and starts the counts again; followed is kept */
+/* The private unit's world matrix array (for the skin messages' record, src/skin_patch.h); 0: none or dead. */
+uint64_t tfp_arm_drive_private_worlds(void);
+/* The local player's first-person rig (its reference; 0: not proven), the camera kind, and the arm units bound to it (the
+ * avatar's sleeves, gloves and gauntlets linked to the rig node to node; at most max): what the tick hides while the private
+ * arms are shown. Reads only. */
+unsigned tfp_arm_drive_private_source(uint32_t *rig, unsigned *camera_kind, uint32_t *arms, unsigned max);
 #define TFP_REACH_SHOULDER_EYE {-.15, -.02, -.32}
 #define TFP_REACH_SHOULDER_ANCHORED true
 /* Round 70: the defaults (the feel build's reach_try.txt changes them live, a test) */

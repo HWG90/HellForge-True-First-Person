@@ -12,6 +12,7 @@
 #include "grip_pose.h"
 #include "game_ik.h"
 #include "snapshot.h"
+#include "private_arms.h"
 #include <stdlib.h>
 
 static unsigned checks;
@@ -20,7 +21,7 @@ static unsigned checks;
 /* ---- the fake's addresses ---- */
 static const uintptr_t CTX = 0x300000000ULL, WORLD = 0x400000000ULL, AVATAR = 0x700000000ULL;
 static const uintptr_t REGISTRY = 0xb00000000ULL, VTABLE = 0xb10000000ULL;
-enum { BODY = 401, GUN = 501, OPTIC = 601, CAMERA = 701, RIG = 801, SLEEVE = 901, GLOVE = 902, BODY_SLEEVE = 903, LOOSE_SLEEVE = 904, NEW_RIG = 811 };
+enum { BODY = 401, GUN = 501, OPTIC = 601, CAMERA = 701, RIG = 801, SLEEVE = 901, GLOVE = 902, BODY_SLEEVE = 903, LOOSE_SLEEVE = 904, NEW_RIG = 811, PRIVATE_ARMS = 821 };
 static uintptr_t object_of(uint32_t ref) { return 0x1000000000ULL + (uintptr_t)ref * 0x100000; }
 static uintptr_t locals_of(uint32_t ref) { return object_of(ref) + 0x10000; }
 static uintptr_t worlds_of(uint32_t ref) { return object_of(ref) + 0x20000; }
@@ -174,7 +175,7 @@ static bool is_executable(void *user, uint64_t at) {
 }
 static bool set_local(void *user, uint64_t function, uint32_t unit, uint32_t node, const TfpGraftLocal *local) {
   (void)user;
-  CHECK(function == SET && node < TFP_GRAFT_RIG_NODES && node != TFP_GRAFT_RIG_ROOT && node != TFP_GRAFT_RIG_EYE && call_count < CALLS);
+  CHECK(function == SET && node < TFP_GRAFT_RIG_NODES && (unit == PRIVATE_ARMS || (node != TFP_GRAFT_RIG_ROOT && node != TFP_GRAFT_RIG_EYE)) && call_count < CALLS);
   if (fault_set_at && sets + 1 == fault_set_at) return false;
   calls[call_count].unit = unit, calls[call_count].node = node, calls[call_count++].update = false;
   sets++;
@@ -189,6 +190,13 @@ static bool update_unit(void *user, uint64_t function, uint64_t world, uint32_t 
   if ((evaluates_rig && unit == RIG) || (evaluates_glove && unit == GLOVE)) evaluate_all(unit);
   if (evaluates_tree && (unit == GUN || unit == 603 /* FOREGRIP */ || unit == OPTIC)) evaluate_all(unit);
   if (cascades_rig && unit == RIG) evaluate_all(GUN);
+  if (unit == PRIVATE_ARMS) { /* round 82: the private arms are linked to nothing: each root's world is its local, then the rest */
+    TfpGraftLocal local;
+    CHECK(read_fake(&f, locals_of(unit), &local, 64));
+    const TfpGraftMatrix l = tfp_graft_local_matrix(&local);
+    put(worlds_of(unit), &l, 64);
+    evaluate_all(unit);
+  }
   if (evaluates == unit) { /* the engine's evaluation, for that unit's nodes with a parent in it: world = local x parent's world */
     uint32_t nodes, links[16];
     CHECK(read_fake(&f, object_of(unit) + 0x70, &nodes, 4) && nodes <= 16 && read_fake(&f, links_of(unit), links, nodes * 4));
@@ -4235,6 +4243,77 @@ static void test_game_ik_maths(void) {
   CHECK(!strcmp(tfp_gik_why_name(TFP_GIK_GUN_OWN), "the hand holds the gun's own node, where the game's IK already is") && !strcmp(tfp_gik_why_name(99), "?"));
 }
 
+/* Round 82 (src/private_arms.h): the private arms, a second unit of the rig's resource linked to nothing, posed so that its world
+ * matrices are the rig's (through the engine's setter and World.update_unit on it alone), only records that differ; refused for
+ * a unit that is not the rig's twin, in another world, dead, or parented; and the units the tick hides. */
+static void test_private_arms(void) {
+  fresh();
+  make_unit(PRIVATE_ARMS, TFP_GRAFT_RIG_NODES, 0, 0);
+  put(links_of(PRIVATE_ARMS), fl, sizeof fl), put(names_of(PRIVATE_ARMS), fn, sizeof fn);
+  { const uint64_t resource = UINT64_C(0xd0cf4d493ca08bed); put(object_of(PRIVATE_ARMS) + 0x358, &resource, 8); }
+  TfpArmPrivateStats st;
+  tfp_arm_drive_private_frame(WORLD); /* none set: nothing */
+  tfp_arm_drive_private_take(&st);
+  CHECK(!call_count && !st.calls);
+  tfp_arm_drive_set_private(PRIVATE_ARMS);
+  tfp_arm_drive_private_frame(WORLD);
+  tfp_arm_drive_private_take(&st);
+  CHECK(st.calls == 1 && st.frames == 1 && st.native == 1 && st.followed && st.written > 50 && sets == st.written && updates == 1);
+  for (unsigned i = 0; i < call_count; i++) CHECK(calls[i].unit == PRIVATE_ARMS); /* the rig and the gun are not touched */
+  TfpGraftMatrix mine[TFP_GRAFT_RIG_NODES];
+  CHECK(read_fake(&f, worlds_of(PRIVATE_ARMS), mine, sizeof mine));
+  float degrees;
+  const float m = tfp_private_arms_gap(mine, rig_world, TFP_GRAFT_RIG_NODES, &degrees);
+  CHECK(m < 1e-5f && degrees < .005f && st.gap_m < 1e-5f && st.gap_degrees < .005f);
+  /* the same rig again: no record set, the update still made (its skin message is the frame's) */
+  forget_calls();
+  tfp_arm_drive_private_frame(WORLD);
+  tfp_arm_drive_private_take(&st);
+  CHECK(st.frames == 1 && st.written == 0 && sets == 0 && updates == 1);
+  /* the rig's hand moves (the reach, or the game): that node alone */
+  TfpGraftMatrix hand = rig_world[13];
+  hand.values[12] += .01f;
+  put(worlds_of(RIG) + 13 * 64, &hand, 64);
+  forget_calls();
+  tfp_arm_drive_private_frame(WORLD);
+  tfp_arm_drive_private_take(&st);
+  CHECK(st.frames == 1 && sets >= 1 && calls[0].node == 13);
+  CHECK(read_fake(&f, worlds_of(PRIVATE_ARMS) + 13 * 64, &mine[13], 64) && fabsf(mine[13].values[12] - hand.values[12]) < 1e-5f);
+  put(worlds_of(RIG) + 13 * 64, &rig_world[13], 64);
+  /* another camera: still posed, not counted as the native view */
+  request(4);
+  tfp_arm_drive_private_frame(WORLD);
+  tfp_arm_drive_private_take(&st);
+  CHECK(st.frames == 1 && st.native == 0);
+  request(6);
+  /* refusals: nothing written */
+  forget_calls();
+  p64(object_of(PRIVATE_ARMS) + 0x1d0, object_of(RIG)); /* parented */
+  tfp_arm_drive_private_frame(WORLD);
+  p64(object_of(PRIVATE_ARMS) + 0x1d0, 0);
+  { const uint64_t other = 1; put(object_of(PRIVATE_ARMS) + 0x358, &other, 8); } /* not the rig's resource */
+  tfp_arm_drive_private_frame(WORLD);
+  { const uint64_t resource = UINT64_C(0xd0cf4d493ca08bed); put(object_of(PRIVATE_ARMS) + 0x358, &resource, 8); }
+  p64(object_of(PRIVATE_ARMS) + 0x18, WORLD + 8); /* another world */
+  tfp_arm_drive_private_frame(WORLD);
+  p64(object_of(PRIVATE_ARMS) + 0x18, WORLD);
+  p64(REGISTRY + 0x2000 + (uintptr_t)PRIVATE_ARMS * 8, 0); /* dead */
+  tfp_arm_drive_private_frame(WORLD);
+  tfp_arm_drive_private_take(&st);
+  CHECK(!call_count && st.calls == 4 && st.frames == 0 && st.bind == 2 && st.other_world == 1 && st.dead == 1 && !st.followed);
+  p64(REGISTRY + 0x2000 + (uintptr_t)PRIVATE_ARMS * 8, object_of(PRIVATE_ARMS));
+  tfp_arm_drive_set_private(0);
+  /* what the tick hides: the rig, and after a binding its sleeve and glove (not the body's sleeve, not one whose external array
+   * is not the rig's) */
+  uint32_t rig = 0, arms[8];
+  unsigned kind = 0;
+  CHECK(tfp_arm_drive_private_source(&rig, &kind, arms, 8) == 0 && rig == RIG && kind == 6);
+  tfp_arm_drive_set(true, false, 1);
+  CHECK(!tfp_arm_drive_render(WORLD, true) && stats().binds == 1);
+  CHECK(tfp_arm_drive_private_source(&rig, &kind, arms, 8) == 2 && rig == RIG && arms[0] == SLEEVE && arms[1] == GLOVE);
+  CHECK(tfp_arm_drive_private_source(&rig, &kind, arms, 1) == 1);
+}
+
 int main(int argc, char **argv) {
   if (argc != 2 && argc != 3) { fprintf(stderr, "usage: arm_drive_test FIXTURE [EVERY-FRAME-FIXTURE]\n"); return 2; }
   load(argv[1]);
@@ -4290,6 +4369,7 @@ int main(int argc, char **argv) {
   test_visible_hand_alone();
   test_visible_hand_probe();
   test_gun_kept_together();
+  test_private_arms();
   if (argc == 3) test_rest_recorded(argv[2]);
   printf("arm drive: %u checks passed\n", checks);
   return 0;
