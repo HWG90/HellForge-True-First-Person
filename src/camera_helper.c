@@ -333,7 +333,7 @@ typedef struct TraceFrame { double tick; uint32_t kind, source; float eye[3], wa
   float head_shown[2], clear; bool head_known; /* round 44 */
   float turn_carry, turn_edge, game_turn[3], game_cam[3]; bool game_cam_known; /* round 49 */
   float hold[3]; bool hold_known, dive; /* round 49 */
-  float uphill_m; bool uphill_start, uphill_pursuit; } TraceFrame;
+  float uphill_m; bool uphill_prime, uphill_start, uphill_pursuit; } TraceFrame;
 /* Round 24, the log only: the native view's parent (the rig eye's axis rows) in the frame being presented, for the
  * direction shown (lock_rotation: the argument there is parent-local). trace_parent_tick: whose frame; policy lock. */
 static float trace_parent[9]; static double trace_parent_tick = -1;
@@ -1293,6 +1293,7 @@ static bool smooth_present(Policy *p, uint32_t kind, uint32_t source, const floa
     row->step = trace.last_known && tick >= trace.last_tick && tick-trace.last_tick <= p->c.max_gap_ms ? distance(shown, trace.last) : 0;
     row->correction = correction; memcpy(row->root, root, 12); memcpy(row->axes, root_basis, 36);
     row->uphill_m = uphill_m; row->uphill_start = uphill.started; row->uphill_pursuit = uphill.pursuing;
+    row->uphill_prime = uphill.primed && uphill.prime_at == tick;
     row->what = what | (trace_damp.off_foot ? TFP_CAMERA_TRACE_OFF_FOOT : 0u) | (trace_damp.ran ? TFP_CAMERA_TRACE_DAMPED : 0u);
     memcpy(row->damp, trace_damp.added, 12); memcpy(row->view, trace_damp.view, 12);
     row->entry_ease = p->entry.ease.active && p->entry.ease.duration > 0 ? (float)fmin(1.0, fmax(0.0, (tick-p->entry.ease.started)/p->entry.ease.duration)) : 1;
@@ -1310,7 +1311,7 @@ static bool smooth_present(Policy *p, uint32_t kind, uint32_t source, const floa
      * extend the window from this frame. */
     const bool eye_edge = tfp_trace_self_step(&trace_self, shown, tick, p->c.max_gap_ms) >= TFP_TRACE_SELF_M;
     if (eye_edge) row->what |= TFP_CAMERA_TRACE_SELF;
-    if (eye_edge || row->uphill_start) {
+    if (eye_edge || row->uphill_prime || row->uphill_start) {
       if (!(trace.open && tick <= trace.until)) { trace.edge = tick; if (trace.head-trace.sent > TRACE_BEFORE+1u) trace.sent = trace.head-(TRACE_BEFORE+1u); }
       trace.until = tick + trace_window_ms(); trace.open = true;
     }
@@ -2647,6 +2648,7 @@ uint32_t tfp_camera_trace_read(TfpCameraTraceRow *rows, uint32_t capacity) {
     memcpy(row->eye, frame->eye, 12); memcpy(row->wanted, frame->wanted, 12);
     row->step = frame->step; row->correction = frame->correction; row->entry_ease = frame->entry_ease;
     row->uphill_m = frame->uphill_m; row->uphill_start = frame->uphill_start; row->uphill_pursuit = frame->uphill_pursuit;
+    row->uphill_prime = frame->uphill_prime;
     memcpy(row->root, frame->root, 12); memcpy(row->axes, frame->axes, 36); row->what = frame->what; row->tick = frame->tick;
     memcpy(row->damp, frame->damp, 12); memcpy(row->view, frame->view, 12); row->sock = frame->sock; row->arms = frame->arms;
     memcpy(row->veil, frame->veil, 12); memcpy(row->turn, frame->turn, 12); memcpy(row->veil_head, frame->veil_head, 8);

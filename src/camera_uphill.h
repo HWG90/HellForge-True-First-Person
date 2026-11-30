@@ -4,10 +4,10 @@
 #include "camera_math.h"
 
 typedef struct TfpUphillVault {
-  double tick, previous_ms, vault_at, release_at, correction_at;
+  double tick, previous_ms, vault_at, release_at, prime_at, correction_at;
   float root[3], root_step[3], wanted[3], base[3], base_step[3];
   float low_z, offset, speed;
-  bool known, holding, released, pursuing, started;
+  bool known, holding, released, primed, catch_up, pursuing, started;
 } TfpUphillVault;
 
 static inline void tfp_uphill_reset(TfpUphillVault *s) {
@@ -15,7 +15,7 @@ static inline void tfp_uphill_reset(TfpUphillVault *s) {
 }
 
 static inline void tfp_uphill_interrupt(TfpUphillVault *s) {
-  s->holding = s->released = s->pursuing = false;
+  s->holding = s->released = s->primed = s->catch_up = s->pursuing = false;
 }
 
 /* Only follow a late, predominantly vertical eye catch-up after a sustained low vault.
@@ -38,13 +38,15 @@ static inline float tfp_uphill_step(TfpUphillVault *s, bool hip, uint32_t mask, 
   const bool sampled = s->known && ms <= 90;
   const bool consecutive = sampled && s->previous_ms >= 4 && s->previous_ms <= 90;
   const float dt = (float)(ms/1000);
-  const float root_dz = root[2]-s->root[2];
+  const float root_dz = root[2]-s->root[2], eye_dz = wanted[2]-s->wanted[2];
+  bool prime = false;
   if (!sampled) tfp_uphill_interrupt(s);
   if (hip && mask == TFP_TRAVERSAL_BIT) {
     s->released = s->pursuing = false;
     if (!s->holding) {
       s->vault_at = tick;
       s->low_z = sampled ? fminf(s->root[2], root[2]) : root[2];
+      s->primed = s->catch_up = false;
     }
     s->low_z = fminf(s->low_z, root[2]);
     s->holding = true;
@@ -54,25 +56,41 @@ static inline float tfp_uphill_step(TfpUphillVault *s, bool hip, uint32_t mask, 
       s->release_at = s->tick;
       s->holding = false;
     }
-    if (!consecutive || tick-s->release_at > 220 || root_dz < -.9f*dt) s->released = false;
-    if (s->released && root_dz >= .9f*dt && s->root_step[2] >= .0009f*(float)s->previous_ms
-        && wanted[2]-s->wanted[2]-s->root_step[2] >= 1.3f*dt
+    const double since_release = tick-s->release_at;
+    if (!consecutive || since_release > 220 || root_dz < -.9f*dt) s->released = false;
+    if (s->released && root_dz >= .9f*dt
         && hypotf(wanted[0]-s->wanted[0]-s->root_step[0], wanted[1]-s->wanted[1]-s->root_step[1]) <= .12f*dt) {
-      s->correction_at = tick;
-      s->started = s->pursuing = true;
-      s->released = false;
+      const float previous_dt = (float)(s->previous_ms/1000);
+      if (s->root_step[2] >= .9f*previous_dt && eye_dz-s->root_step[2] >= 1.3f*dt) {
+        s->correction_at = tick;
+        s->catch_up = s->primed && tick-s->prime_at <= 90;
+        s->started = s->pursuing = true;
+        s->released = false;
+      } else if (!s->primed && s->offset == 0 && s->speed == 0 && since_release >= 60 && since_release <= 170
+          && s->root_step[2] >= -.12f*previous_dt
+          && eye_dz >= .25f*dt && eye_dz <= root_dz+.4f*dt) {
+        /* The root and eye have started up together. Lead by a small amount once;
+         * further anticipation requires the native eye catch-up above. */
+        s->prime_at = tick;
+        s->primed = prime = true;
+      }
     }
   }
 
   float base_step[3];
   for (unsigned i = 0; i < 3; ++i) base_step[i] = base[i]-s->base[i];
-  if (s->pursuing || s->offset != 0 || s->speed != 0) {
-    const float acceleration = 20.0f;
+  if (prime || s->pursuing || s->offset != 0 || s->speed != 0) {
     const float carried_dt = fminf(dt, .09f);
     const float age = (float)((tick-s->correction_at)/1000);
+    const bool catch_up = s->pursuing && s->catch_up && age <= .145f;
+    const bool lead = prime || catch_up;
+    const float acceleration = lead ? 90.0f : 20.0f;
+    const float max_speed = lead ? 2.65f : 1.6f;
     const float weight = s->pursuing ? fminf(1, fmaxf(0, 1-(age-.4f)/.35f)) : 0;
-    const float error = .5f*weight*(wanted[2]-base[2])-s->offset;
-    const float speed = copysignf(fminf(1.6f, fminf(sqrtf(2*fabsf(error)*acceleration), fabsf(error)/.05f)), error);
+    const float anticipated = catch_up ? .052f*fminf(5, fmaxf(0, (root_dz-eye_dz)/dt)) : 0;
+    const float goal = prime ? .032f : (catch_up ? .65f : .5f)*weight*(wanted[2]-base[2])+anticipated;
+    const float error = goal-s->offset;
+    const float speed = copysignf(fminf(max_speed, fminf(sqrtf(2*fabsf(error)*acceleration), fabsf(error)/(lead ? .040f : .05f))), error);
     float dv = fminf(acceleration*carried_dt, fmaxf(-acceleration*carried_dt, speed-s->speed));
     if (consecutive) {
       float impulse[3];
@@ -80,8 +98,16 @@ static inline float tfp_uphill_step(TfpUphillVault *s, bool hip, uint32_t mask, 
       const float xy2 = impulse[0]*impulse[0]+impulse[1]*impulse[1];
       const float cap = fmaxf(.035f, sqrtf(xy2+impulse[2]*impulse[2])+.00075f);
       const float z_limit = sqrtf(fmaxf(0, cap*cap-xy2));
-      dv = fminf((z_limit-impulse[2])/dt, fmaxf((-z_limit-impulse[2])/dt, dv));
+      /* During catch-up, bound the positive vertical step change of the presented
+       * eye. On the unconfirmed frame, avoid forcing a downward adjustment. */
+      float z_high = z_limit;
+      if (lead) z_high = fminf(.10f, fmaxf(.025f, 49*dt*dt));
+      if (prime) z_high = fmaxf(z_high, impulse[2]);
+      const float z_low = lead ? fmaxf(z_limit, 30*dt*dt) : z_limit;
+      dv = fminf((z_high-impulse[2])/dt, fmaxf((-z_low-impulse[2])/dt, dv));
     }
+    if (lead) dv = fminf(max_speed-s->speed, fmaxf(-3.2f-s->speed, dv));
+    if (prime) dv = fminf(dv, .018f/dt);
     s->speed += dv;
     s->offset += s->speed*carried_dt;
     if (weight == 0) {

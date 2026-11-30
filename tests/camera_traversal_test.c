@@ -186,11 +186,42 @@ static void uphill_recovery(uint32_t mask, bool rebound, bool interrupt) {
   CHECK(!state.known && state.offset == 0);
 }
 
+static void uphill_prime(bool confirm) {
+  TfpUphillVault state = {0};
+  float root[3] = {0}, eye[3] = {0, 0, 1.5f};
+  double tick = 1000;
+  CHECK(tfp_uphill_step(&state, true, 0, root, eye, eye, tick, 250) == 0);
+  for (unsigned i = 0; i < 9; ++i) {
+    root[2] += .04f;
+    eye[2] += .04f;
+    CHECK(tfp_uphill_step(&state, true, 0x20, root, eye, eye, tick += 20, 250) == 0);
+  }
+  for (unsigned i = 0; i < 3; ++i) {
+    root[2] += .005f;
+    eye[2] += .005f;
+    CHECK(tfp_uphill_step(&state, true, 0, root, eye, eye, tick += 20, 250) == 0);
+  }
+  root[2] += .026f; eye[2] += .016f;
+  float offset = tfp_uphill_step(&state, true, 0, root, eye, eye, tick += 20, 250);
+  CHECK(state.primed && !state.started && offset > 0 && offset < .02f);
+  CHECK(tfp_uphill_step(&state, true, 0, root, eye, eye, tick+1, 250) == offset);
+  root[2] += confirm ? .06f : .005f; eye[2] += confirm ? .064f : .005f;
+  (void)tfp_uphill_step(&state, true, 0, root, eye, eye, tick += 20, 250);
+  CHECK(state.started == confirm && state.catch_up == confirm);
+  for (unsigned i = 0; i < 55; ++i) {
+    offset = tfp_uphill_step(&state, true, 0, root, eye, eye, tick += 20, 250);
+    if (!confirm) CHECK(fabsf(offset) < .03f);
+  }
+  CHECK(state.offset == 0 && state.speed == 0 && !state.pursuing);
+}
+
 int main(void) {
   uphill_recovery(0x20, false, false);
   uphill_recovery(0x20, false, true);
   uphill_recovery(0x20, true, false);
   uphill_recovery(0x22, false, false);
+  uphill_prime(true);
+  uphill_prime(false);
   recorded_landing(continued_descent, sizeof continued_descent/sizeof continued_descent[0], 1934.733, true);
   recorded_landing(rebound, sizeof rebound/sizeof rebound[0], 1968.817, false);
   recorded_landing(uphill_vault, sizeof uphill_vault/sizeof uphill_vault[0], 1633.077, false);

@@ -692,8 +692,9 @@ static void trace_note(void) {
     say("%s", line);
     if (tfp_trace_turn_text(line, sizeof line, r) > 0) say("%s", line);
     if (tfp_trace_held_text(line, sizeof line, r) > 0) say("%s", line);
-    if (r->uphill_start || r->uphill_pursuit || r->uphill_m != 0)
-      say("Uphill: tick=%.3f offset=%+.5f start=%d pursuing=%d", r->tick, (double)r->uphill_m, r->uphill_start, r->uphill_pursuit);
+    if (r->uphill_prime || r->uphill_start || r->uphill_pursuit || r->uphill_m != 0)
+      say("Uphill: tick=%.3f offset=%+.5f start=%d pursuing=%d prime=%d",
+          r->tick, (double)r->uphill_m, r->uphill_start, r->uphill_pursuit, r->uphill_prime);
   }
 }
 #endif
