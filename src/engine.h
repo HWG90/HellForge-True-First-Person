@@ -40,7 +40,7 @@ uint64_t eng_stale_uses(void);               /* how many uses of a dead EngRef w
 /* Calls stingray.<path> ("Camera.set_vertical_fov", "Vector3", "World.units"), with `sig` describing the arguments
  * before '>' and the results after it. Arguments: n double, i int, b int (boolean), s const char*, r EngRef (0 for
  * nil), v const float* (three floats: a Vector3), q const float* (four floats x y z w: a Quaternion), N nothing (nil),
- * u uint64_t (an IdString64 from its hex: "IdString64.from_hex"), p const char* (a property path: the one-string array
+ * u uint64_t (an IdString64 from its hex: "IdString64.from_hex"), l uintptr_t (a light userdata: round 82, a Unit handle, ref * 4 + 1), p const char* (a property path: the one-string array
  * {s} RenderDataComponent's getters and setters take). Results: n double*, i int*, b int* (truthiness),
  * r EngRef* (a new registry reference; 0 when the result is nil), v float* (three floats read from a Vector3),
  * q float* (four floats from a Quaternion), s char* with the next argument size_t (copied), t int* (the Lua type),

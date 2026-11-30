@@ -67,6 +67,7 @@
 #include "game_ik.h"
 #include "profile.h"
 #include "snapshot.h"
+#include "private_arms.h"
 #include <float.h>
 #include <stdio.h>
 
@@ -298,6 +299,7 @@ static struct {
   bool visible_hand;
   bool reach_alone;          /* the last frame the grip's reach ran was one of the drive off (a change of mode starts the reach again) */
   bool own_reach;            /* round 67b: what this mod holds in the rig now is the alone reach's (its put-back counts apart) */
+  bool reach_quiet;          /* round 81: the alone reach's put-back after the draw writes the records only (tfp_arm_drive_set_reach_quiet) */
   bool reach_keep;           /* round 71: the alone reach's writes stay in the rig past the draw, put back before the next write
                               * (tfp_arm_drive_set_reach_keep, src/write_point.h keep) */
   uint64_t reach_kept;       /* round 71: draws whose reach was kept past them (for the log) */
@@ -638,8 +640,9 @@ static bool generation_retired(uint32_t ref) {
          ptr(registry + 0xa0, &generations) && rd(generations + index, &generation, 1) && generation != (uint8_t)(ref >> 22);
 }
 /* true: no joint holds a value of this mod any more. false: could not be done now; everything is kept
- * for the next try. */
-static bool restore(void) {
+ * for the next try. evaluate false (round 81, the quiet put-back of the alone reach after the draw): the records only, no
+ * World.update_unit of the rig, its arm units or the gun; the game's own next evaluation brings the worlds back. */
+static bool restore_with(bool evaluate) {
   if (!d.owned) return true;
   if (!generation_retired(d.own_ref)) {
     uintptr_t locals, world, worlds;
@@ -656,15 +659,18 @@ static bool restore(void) {
       if (!d.host.set_local(d.host.user, a.set_local, d.own_ref, d.own_node[i], &game)) return false;
       d.stats.joints++;
     }
-    if (!update(&a, world, d.own_ref) || !refresh_arms(&a, world, d.own_rig, worlds, d.own_arms, d.own_arm_count)) return false;
-    /* The evaluated gun and optic in the same frame. A gun already returned to the body belongs to its new parent. */
-    if (update_weapon(&a, world, &d.attachments) < 0) return false;
+    if (evaluate) {
+      if (!update(&a, world, d.own_ref) || !refresh_arms(&a, world, d.own_rig, worlds, d.own_arms, d.own_arm_count)) return false;
+      /* The evaluated gun and optic in the same frame. A gun already returned to the body belongs to its new parent. */
+      if (update_weapon(&a, world, &d.attachments) < 0) return false;
+    }
     if (d.own_reach) d.stats.reach_restores++;
     else d.stats.restores++;
   }
   d.owned = 0, d.attachments.count = 0, d.own_reach = false;
   return true;
 }
+static bool restore(void) { return restore_with(true); }
 
 /* ---- proofs ---- */
 /* hold false: the proof as it always was. hold true (arm_drive.h): the gun's own conditions do not refuse;
@@ -2117,6 +2123,14 @@ const char *tfp_arm_drive_visible_arm_line(const TfpArmDriveVisible *v) {
 }
 
 /* ---- one frame (graft:662-817 graft_present, its steady action path) ---- */
+/* ---- round 78b: the body's weapon socket, each driven frame (arm_drive.h tfp_arm_drive_body_socket) ---- */
+static struct { float at[3]; uint64_t now; uint32_t frame; } body_sock;
+bool tfp_arm_drive_body_socket(float out[3], uint64_t *now, uint32_t *frame) {
+  if (!body_sock.frame) return false;
+  for (unsigned k = 0; k < 3; ++k) out[k] = body_sock.at[k];
+  *now = body_sock.now, *frame = body_sock.frame;
+  return true;
+}
 /* ---- round 78: the shake trace (arm_drive.h tfp_arm_drive_shake_take) ---- */
 enum { SHAKE_RING = 512 };
 static struct { void (*kick)(float out[3]); bool on, fire, has_eye; uint32_t frame; unsigned head, count; TfpGraftMatrix eye; TfpArmShake ring[SHAKE_RING]; } shake;
@@ -2201,10 +2215,12 @@ static uint32_t drive(const Units *u) {
       along += world * forward[k];
     }
     d.stats.draw.sock_m = isfinite(along) ? along : 0;
-    if (shake.on) { /* round 78 */
+    { /* round 78b: the body's weapon socket in the anchor frame, for the kicks of its recoil (tfp_arm_drive_body_socket) */
       const TfpGraftMatrix anchor = tfp_graft_anchor(&d.map, body);
       const TfpGraftMatrix source = tfp_graft_relative(&body[d.map.body[socket]], &anchor);
-      shake_sample(rig_now, &source, &target[socket], &base[socket]);
+      for (unsigned k = 0; k < 3; ++k) body_sock.at[k] = source.values[12 + k];
+      body_sock.now = d.now, ++body_sock.frame;
+      if (shake.on) shake_sample(rig_now, &source, &target[socket], &base[socket]); /* round 78 */
     }
   }
   Tree tree = {0};
@@ -2277,6 +2293,7 @@ void tfp_arm_drive_set_reach_style(unsigned pole, bool natural_hold, bool thumb_
   d.grip.pole = pole, d.grip.natural_hold = natural_hold, d.grip.thumb_forward = thumb_forward;
 }
 void tfp_arm_drive_set_reach_keep(bool keep) { d.reach_keep = keep; }
+void tfp_arm_drive_set_reach_quiet(bool quiet) { d.reach_quiet = quiet; }
 void tfp_arm_drive_set_tree_refresh(bool on) { d.tree_off = !on; }
 void tfp_arm_drive_set_piece_drop(float metres, uint64_t sockets, unsigned pieces) {
   d.drop.m = isfinite(metres) && metres > 0 ? (metres > .3f ? .3f : metres) : 0, d.drop.sockets = sockets, d.drop.pieces = pieces;
@@ -2313,6 +2330,71 @@ unsigned tfp_arm_drive_skin_worlds(uint64_t *out, unsigned max) {
   out[n++] = worlds;
   for (unsigned i = 0; i < d.watch.arms && n < max; ++i)
     if (unit(d.watch.arm_ref[i]) == d.watch.arm[i] && ptr(d.watch.arm[i] + L_UNIT_WORLDS, &worlds) && worlds) out[n++] = worlds;
+  return n;
+}
+/* ---- round 82: the private arms (src/private_arms.h; arm_drive.h tfp_arm_drive_private_frame) ---- */
+static struct { uint32_t ref; TfpArmPrivateStats st; } pv;
+void tfp_arm_drive_set_private(uint32_t ref) { pv.ref = ref; }
+uint64_t tfp_arm_drive_private_worlds(void) {
+  const uintptr_t mine = pv.ref ? unit(pv.ref) : 0;
+  uintptr_t worlds = 0;
+  return mine && ptr(mine + L_UNIT_WORLDS, &worlds) ? (uint64_t)worlds : 0;
+}
+void tfp_arm_drive_private_take(TfpArmPrivateStats *out) {
+  *out = pv.st;
+  const bool followed = pv.st.followed;
+  memset(&pv.st, 0, sizeof pv.st);
+  pv.st.followed = followed;
+}
+void tfp_arm_drive_private_frame(uint64_t world) {
+  static TfpSnapshot s;
+  static TfpGraftMatrix rig_worlds[TFP_GRAFT_RIG_NODES], mine_worlds[TFP_GRAFT_RIG_NODES];
+  static TfpGraftLocal own[TFP_GRAFT_RIG_NODES], want[TFP_GRAFT_RIG_NODES];
+  static uint32_t links[TFP_GRAFT_RIG_NODES];
+  bool changed[TFP_GRAFT_RIG_NODES];
+  TfpArmPrivateStats *t = &pv.st;
+  if (!pv.ref || !d.has_host) return;
+  t->calls++, t->followed = false;
+  if (!tfp_snapshot(mem(), TFP_SNAPSHOT_PLAYER, &s, NULL, 0)) { t->no_rig++; return; }
+  const uintptr_t rig = unit(s.viewmodel), mine = unit(pv.ref);
+  uintptr_t rig_world, mine_world, at, parent = 1, mine_locals;
+  uint32_t rig_nodes = 0, mine_nodes = 0;
+  uint8_t rig_resource[8], mine_resource[8];
+  if (!rig) { t->no_rig++; return; }
+  if (!mine) { t->dead++; return; }
+  if (!ptr(rig + L_UNIT_WORLD, &rig_world) || rig_world != world || !ptr(mine + L_UNIT_WORLD, &mine_world) || mine_world != world) { t->other_world++; return; }
+  if (!u32(rig + L_UNIT_NODES, &rig_nodes) || rig_nodes != TFP_GRAFT_RIG_NODES || !u32(mine + L_UNIT_NODES, &mine_nodes) || mine_nodes != TFP_GRAFT_RIG_NODES ||
+      !rd(rig + L_UNIT_RESOURCE, rig_resource, 8) || !rd(mine + L_UNIT_RESOURCE, mine_resource, 8) || memcmp(rig_resource, mine_resource, 8) ||
+      !rd(mine + L_UNIT_PARENT, &parent, sizeof parent) || parent) { t->bind++; return; }
+  if (!ptr(rig + L_UNIT_WORLDS, &at) || !rd(at, rig_worlds, sizeof rig_worlds) || !ptr(mine + L_UNIT_LINKS, &at) || !rd(at, links, sizeof links) ||
+      !ptr(mine + L_UNIT_LOCALS, &mine_locals) || !rd(mine_locals, own, sizeof own)) { t->bind++; return; }
+  Api a;
+  const int n = tfp_private_arms_locals(rig_worlds, links, TFP_GRAFT_RIG_NODES, own, want, changed);
+  if (n < 0 || !api(&a)) { t->refused++; return; }
+  for (unsigned i = 0; i < TFP_GRAFT_RIG_NODES; ++i)
+    if (changed[i] && !d.host.set_local(d.host.user, a.set_local, pv.ref, i, &want[i])) { t->faults++; return; }
+  if (!update(&a, world, pv.ref)) { t->faults++; return; }
+  float degrees = 0, m = 0;
+  if (ptr(mine + L_UNIT_WORLDS, &at) && rd(at, mine_worlds, sizeof mine_worlds)) m = tfp_private_arms_gap(mine_worlds, rig_worlds, TFP_GRAFT_RIG_NODES, &degrees);
+  else m = INFINITY;
+  if (m > t->gap_m) t->gap_m = m;
+  if (degrees > t->gap_degrees) t->gap_degrees = degrees;
+  t->frames++, t->written += (uint64_t)n, t->native += s.camera_kind == 6, t->followed = true;
+}
+unsigned tfp_arm_drive_private_source(uint32_t *rig, unsigned *camera_kind, uint32_t *arms, unsigned max) {
+  static TfpSnapshot s;
+  unsigned n = 0;
+  uintptr_t rig_worlds;
+  *rig = 0, *camera_kind = 0;
+  if (!d.has_host || !tfp_snapshot(mem(), TFP_SNAPSHOT_PLAYER, &s, NULL, 0)) return 0;
+  const uintptr_t object = unit(s.viewmodel);
+  if (!object || !ptr(object + L_UNIT_WORLDS, &rig_worlds)) return 0;
+  *rig = s.viewmodel, *camera_kind = s.camera_kind;
+  for (unsigned i = 0; i < d.arm_count && n < max; ++i) { /* the binding's arm units that hang on this rig node to node (vis_arms) */
+    const uintptr_t arm = unit(d.arms[i]);
+    uintptr_t parent, external;
+    if (arm && ptr(arm + L_UNIT_PARENT, &parent) && parent == object && ptr(arm + L_UNIT_EXTERNAL, &external) && external == rig_worlds) arms[n++] = d.arms[i];
+  }
   return n;
 }
 bool tfp_arm_drive_keep_written(void) {
@@ -2592,7 +2674,9 @@ bool tfp_arm_drive_render(uint64_t world, bool game_thread) {
   return false;
 }
 void tfp_arm_drive_after_render(void) {
-  if (d.has_host && d.owned) restore();
+  /* round 81: the alone reach's own put-back after the draw, quiet when asked: World.update_unit of the rig and its arm units
+   * queues one skin message per mesh with the game's pose into the next frame's pool (src/skin_patch.h) */
+  if (d.has_host && d.owned) restore_with(!(d.reach_quiet && d.own_reach));
 }
 bool tfp_arm_drive_release(void) {
   if (!d.has_host || (!d.owned && !d.gik.owned && !d.drop.count)) return true;
@@ -2661,7 +2745,7 @@ const char *tfp_arm_drive_reason_name(uint32_t reason) {
       "pose not readable", "pose not rigid", "weapon units", "engine call faulted", "game values not put back yet"};
   return reason < TFP_ARM_REASONS ? names[reason] : "?";
 }
-void tfp_arm_drive_reset_for_tests(void) { memset(&d, 0, sizeof d), memset(&shake, 0, sizeof shake), grip_units_last[0] = 0; }
+void tfp_arm_drive_reset_for_tests(void) { memset(&d, 0, sizeof d), memset(&shake, 0, sizeof shake), memset(&body_sock, 0, sizeof body_sock), grip_units_last[0] = 0; }
 
 /* ---- the hold's log line (arm_drive.h); reads only ---- */
 void tfp_arm_drive_probe(uint32_t gun, TfpArmDriveProbe *out) {

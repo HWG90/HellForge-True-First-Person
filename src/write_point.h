@@ -57,23 +57,55 @@ static inline const char *tfp_write_point_name(unsigned point) {
 /* Round 70: what the hook is to do, from the switches. animated: the Animated arms option (live); arms_draw: the file
  * arms_draw.txt beside the DLL (round 69's point, the draw, for Animated arms off too); visible_hand: the file
  * visible_hand_on.txt; lever: arm_points.txt (round 69's experiment: every earlier slot in, arm_write_point.txt chooses).
- *   - Round 73: by default the left hand's reach is off again (Animated arms off is round 63's: the game's IK target alone,
+ *   - Round 73 (until round 81, below): by default the left hand's reach is off again (Animated arms off is round 63's: the game's IK target alone,
  *     at the draw, no extra slot). Why: on a busy machine up to half the drawn frames show the game's own arm instead (rounds
  *     71 and 72: a race with the game's own work that no write point of this mod wins yet), so the hand flickers.
  *   - visible_hand_on.txt: round 70's reach with Animated arms off, written before the render preparation, the point the screen
  *     shows (rounds 69 and 70). With arms_draw.txt too: at the draw (not shown).
  *   - Animated arms on: the drive's copy of the body's arms is written at the draw, where it is not shown, as before round 70.
- *     With the reach asked for the preparation's slot stays in, so the option can be switched off live.
+ *     With the reach asked for the preparation's slot stays in, so the option can be switched off live (round 81's check: no
+ *     more; the tick puts the slot in when the option is switched off, tfp_write_point_sync).
  * point: TFP_WRITE_POINTS when the lever's file chooses. slots: the earlier slots wanted (bit point - 1). */
 /* rig (round 74): the code hook after the first-person rig's update goes in with the render hook (src/rig_hook.h); skin: the
- * code hook on the skin matrix copy (src/skin_patch.h) */
-typedef struct TfpWritePointWant { unsigned point, slots; bool reach, rig, skin; } TfpWritePointWant;
+ * code hook on the skin matrix copy (src/skin_patch.h); early (round 81): the workers' skin messages of the reach's meshes are
+ * refilled as they are copied (src/skin_patch.h tfp_skin_early_refill), the reach's put-back after the draw evaluates nothing.
+ *   - Round 81: the reach is on by default again. The flicker was the render side applying the workers' messages (the game's
+ *     pose) before the reach is written: the pool holding them is handed over before the render preparation (round 81 probe:
+ *     150 of 150 a second in an earlier pool at the write, up to 90 already read). With the early refill no message the render
+ *     side applies carries the game's pose (0 of 300 captures under 8 busy loops against 132 of 300 without). The skin hook
+ *     goes in with the preparation's slot whenever the reach runs there; visible_hand_off.txt beside the DLL switches it off. */
+typedef struct TfpWritePointWant { unsigned point, slots; bool reach, rig, skin, early; } TfpWritePointWant;
 #define TFP_WRITE_POINT_ANIMATED TFP_WRITE_POINT_DRAW /* Animated arms on: round 70's verdict */
+#define TFP_REACH_ON_BY_DEFAULT true /* round 81 (round 73 had it off) */
+/* Round 81: whether the reach is asked for: visible_hand_on.txt asks, visible_hand_off.txt stops the default. */
+static inline bool tfp_write_point_reach_asked(bool on_file, bool off_file) { return on_file || (TFP_REACH_ON_BY_DEFAULT && !off_file); }
 static inline TfpWritePointWant tfp_write_point_want(bool animated, bool arms_draw, bool visible_hand, bool lever) {
-  TfpWritePointWant w = {TFP_WRITE_POINT_DRAW, 0, visible_hand, false, false};
+  TfpWritePointWant w = {TFP_WRITE_POINT_DRAW, 0, visible_hand, false, false, false};
   if (lever) w.point = TFP_WRITE_POINTS, w.slots = (1u << TFP_WRITE_POINT_SLOTS) - 1, w.reach = visible_hand || !arms_draw, w.rig = w.skin = true;
-  else if (visible_hand && !arms_draw) w.point = animated ? TFP_WRITE_POINT_ANIMATED : TFP_WRITE_POINT_PREPARE, w.slots = 1u << (TFP_WRITE_POINT_PREPARE - 1);
+  else if (visible_hand && !arms_draw && animated) w.point = TFP_WRITE_POINT_ANIMATED; /* round 81's check: main's Animated arms on */
+  else if (visible_hand && !arms_draw) w.point = TFP_WRITE_POINT_PREPARE, w.slots = 1u << (TFP_WRITE_POINT_PREPARE - 1), w.skin = w.early = true;
   return w;
+}
+/* Round 81's check: the skin hook, the early refill and the quiet put-back belong to the reach with Animated arms off alone;
+ * with Animated arms on (the user's configuration) nothing of them goes in and the frame is main's: the drive at the draw,
+ * no preparation slot (above). Animated arms is a live option, so the tick keeps what is in to the want of the moment:
+ * tfp_write_point_sync says what goes in and out (the hook never comes out: it stays for the session, and then only
+ * forwards: no meshes, no refill), tfp_write_point_live what runs with what is in (an earlier point whose slot is not in yet
+ * writes at the draw and the reach waits: round 63's Animated arms off; the early refill only with the hook in).
+ * tfp_write_point_hold_skin: the lever reach_try.txt skin_hook=out (the feel build, a test: the cost's comparison), the
+ * hook kept out and so the early refill, the reach as round 75 had it. */
+static inline TfpWritePointWant tfp_write_point_hold_skin(TfpWritePointWant w) { w.skin = w.early = false; return w; }
+typedef struct TfpWritePointSync { unsigned slots_in, slots_out; bool skin_in; } TfpWritePointSync;
+static inline TfpWritePointSync tfp_write_point_sync(unsigned have_slots, bool have_skin, TfpWritePointWant w) {
+  const TfpWritePointSync s = {w.slots & ~have_slots, have_slots & ~w.slots, w.skin && !have_skin};
+  return s;
+}
+typedef struct TfpWritePointLive { unsigned point; bool reach, early; } TfpWritePointLive;
+static inline TfpWritePointLive tfp_write_point_live(unsigned have_slots, bool have_skin, TfpWritePointWant w) {
+  TfpWritePointLive l = {w.point, w.reach, w.early && have_skin};
+  if (w.point != TFP_WRITE_POINT_DRAW && w.point < TFP_WRITE_POINTS && w.point <= TFP_WRITE_POINT_SLOTS && !(have_slots & (1u << (w.point - 1))))
+    l.point = TFP_WRITE_POINT_DRAW, l.reach = l.early = false;
+  return l;
 }
 /* Between frames (the tick). A write left pending by the old point is not this frame's: it goes back at the next draw or write. */
 static inline void tfp_write_point_set(TfpWritePoint *w, unsigned point) {

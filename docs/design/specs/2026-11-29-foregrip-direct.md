@@ -1170,3 +1170,213 @@ Counter Sniper, Liberator 10x).
   preparation: if before, no write after update_scene can be drawn and the copy job's own input (exe+0x1a53aa) is the place.
 - The loadout crash (`helldivers2.exe+0x66d26c`, four of five `--grip` loadouts in this round): making the weapon's package
   resident before the view goes on avoided it once.
+
+## Round 81 (2026-11-29): the copy the render side takes, found; refilled as the workers copy it, the reach is the default again
+
+Branch `round81-last-copy`, from main at 57eeb18. Five harness sessions (`~/.cache/tfp-last81/`; the mod's settings in the
+user folder with the Liberator's idle placement moved into view as in rounds 69-75; sessions 1-4 with `arms_off.txt`,
+`arm_points.txt`, `visible_hand_on.txt`, session 5 with `arms_off.txt` only, the default build). The user's TFP files were put
+back byte for byte after every session and every test file removed (`restore.sh`: `RESTORED-IDENTICAL` five times; the
+backup list of `backport-backups` the same as before). The version is not changed.
+
+### The tries the task named, measured first (session 2)
+
+Alternating blocks of 50, 8 busy loops, counted by `flicker.py`'s classifier (one window, margins 0.209 or more), checked by
+eye on the sheets:
+
+| | `skin=on` (round 75's refill at the write) | (a) `skin=on put_back=locals`: the put-back writes the records only, no World.update_unit | (b) `skin=all`: the put-back's own messages refilled with the reach |
+|---|---|---|---|
+| session 2 | 61 / 150 (41%) | 63 / 150 (42%) | 47 / 150 (31%) |
+
+(a) did what it says (the `Skin:` line: 150 messages a second by the game thread instead of 300) and changed nothing; (b) is
+within the noise of it. So the put-back's message is not what the bad frames draw, and (c) had nothing left to drop. The
+bad frames had to come from a message this mod never reached in time.
+
+### Where the render side takes the messages, and in what order
+
+Read statically from the saved live image (`~/.cache/tfp-flicker72/exe-live.bin`, objdump, RVA = offset):
+
+- **A world's messages live in a pool.** The scene object (`world+0x2301f8`) holds the current pool at `+0x10`. Queues are
+  0x30-byte records from exe+0x9e570 (`pool, count, kind`: +0 the allocator, +8 the tail, +0x10 the reader's position, +0x18
+  the sentinel, +0x28 the kind), 16 to a 0x300-byte chunk (`pool+0x98`, the count at `pool+0x94`). update_scene's copy jobs
+  allocate **kind 3** queues (exe+0x1b22aa); World.update_unit appends to **the pool's first kind-3 queue** and allocates one
+  only when there is none (exe+0x1b30b7..0x1b3104).
+- **A pool is handed over** by exe+0x108780: when it holds anything a new pool is acquired (exe+0x1e6050) and the old one is
+  posted to the render thread as a 0x58-byte command (exe+0x108922..0x1089d7; threaded rendering, render manager +0x1480), or
+  recycled at once (exe+0x1e6220 -> exe+0x53e630). The render preparation calls it (exe+0x318090, the call at exe+0x31813e); it has 30
+  other callers.
+- **The render thread applies a pool with parallel jobs.** Its handler (exe+0x108e80..0x10908e) calls exe+0x1e9540, which
+  adds a job (exe+0x1e9500 -> exe+0x1e84a0) for every queue of kind 3 or 4 and kicks them all through the job system
+  (exe+0x626500), then applies the other kinds in order; exe+0x1e84a0 walks one queue in append order and writes each type-2
+  message's matrices into the render mesh's palette (found by the message's id, `mesh+0x18`, 48 bytes a node) with its dirty
+  bits. Within a queue the last message wins; between the workers' queues and update_unit's, whichever job runs last.
+- **No frame stamp**: a message is type 2, the scene graph's id (`graph+4`), the count, the offsets of the 3 x 4 matrices and
+  the u16 node indices, and 16 bytes from `graph+0x48` (exe+0x4f1ea0). The pool is the only frame boundary.
+
+Then measured (session 3, two probes in the feel build, levers only): **`Skin: pools:`** at the write (before the
+preparation is forwarded) looks for each of the frame's workers' messages' queue in the world's current pool and at its
+reader: **0 of 150 a second in the current pool, 150 in an earlier one, 40 to 90 already read by the render side** (quiet
+and under 8 busy loops). **`Skin: applied:`**, a hook on exe+0x1e84a0 (`TFP_SKIN_APPLY_PIN`, `probe=apply`) that reads every
+queue before it is applied: **300 messages of the reach's meshes a second, in 120 kind-3 queues (parallel jobs): 150 the
+reach's (the game thread's), 135-150 not, every one of them a worker message from the hooked copy, the last of its mesh in
+its queue**, and none from any other copy. So the consumption order is: update_scene's copy jobs append the game's pose; the
+pool holding them is handed over before the render preparation, and the render side applies them (in parallel jobs) mostly
+before this mod's write; the reach's own message lands in the next pool, where it races the next frame's workers' messages in
+parallel jobs. That is the flicker of rounds 71-75: a race between two job queues of the same pool, which load decides, and
+why every refill at the write (round 75, (a), (b)) came too late.
+
+### The fix: the workers' messages refilled as they are copied (`skin=early`)
+
+`src/skin_patch.h` `tfp_skin_early_keep` / `tfp_skin_early_refill`, `src/render_slot.c` `early_take_game` / `early_publish` /
+`early_refill` (tests first in `tests/skin_patch_test.c`). At the write (game thread) the reach's five meshes' worlds are read
+before it (the game's) and after it (the reach's); each node the reach moved **relative to the rig's node 7** (the
+presentation root, which nothing of this mod writes; a node the reach's update only carried along with node 7 is not one) is
+kept as its world matrix relative to node 7, by frame. On the next frame the skin hook, right after the worker's copy has
+appended its message, refills those nodes with the kept matrix on node 7 **as the worker finds it** (evaluated by the game
+for that frame); the other nodes keep the game's matrices of that frame. Every message the render side applies for those
+meshes then carries the reach: session 4's apply probe read **150 the reach's, 150 within 0.01 of one, 0 not** every second.
+It is the last frame's solve relative to node 7: the hand follows the gun through a strafe and a turn (`move-e-mosaic.png`,
+`move-d-mosaic.png`: on the grip in every capture). With it, the reach's put-back after the draw is quiet (records only: a
+World.update_unit there would queue the game's pose into the pool the workers' messages share).
+
+Measured (alternating blocks of 50, 8 busy loops, the classifier, every sheet looked at;
+`docs/design/specs/img/round81-early-refill.jpg`: left `skin=on` bad, middle `skin=early`, right the default):
+
+| session | round 75's refill at the write | the early refill |
+|---|---|---|
+| 4 (`arm_points.txt`; `skin=on probe=apply` against `skin=early put_back=locals probe=apply`) | 132 / 300 (44%) | **0 / 300** |
+| 5 (the default build; `reach_try.txt` `skin=on` against none) | 160 / 300 (53%) | **1 / 300** |
+
+The one capture of session 5 (D-3 f0027, 22:51:35.025) is a frame the reach was not in force: that second the game ran 24
+frames, one gap over 250 ms, and the reach started again from nothing as it always has after such a gap (`grip_clock`: "in
+force 23 of 24 frames, 19 all the way"; the next second "30 of 30, 7 all the way", easing back). No other artefact in any
+capture: no torn or stretched mesh, the gun's units together, the hand on the grip in strafes and turns; a reload lets go and
+takes the grip again (session 5: "in force 8 of 30", "0 of 30", "28 of 30, 1 all the way", then 30 of 30).
+
+### Default chosen
+
+**The left arm's reach is on by default again** with Animated arms off (`src/write_point.h`: `TFP_REACH_ON_BY_DEFAULT`,
+`tfp_write_point_reach_asked`; `TfpWritePointWant.skin` and `.early` whenever the reach runs before the render preparation;
+tested first in `tests/write_point_test.c`), with round 73's `keep_gun_together`, the early refill and the quiet put-back
+after the draw. Every let-go is as it was (reload, holds, a handgun, the hand over 0.25 m away, the 250 ms gap); every other
+put-back (a let-go, a refusal, the release, `put_back=next`) evaluates as before. `visible_hand_off.txt` beside the DLL
+switches the reach off (round 63's Animated arms off); `visible_hand_on.txt` still asks for it. The skin hook (exe+0x4f20b0)
+now goes in with the preparation's slot and, like the rig hook, stays for the session: a live unload is refused once it is in
+("the change applies at the next start"). The refill at the write (`skin=on`, `skin=all`) and both probes are levers only
+(`reach_try.txt`; the apply hook only with `arm_points.txt`).
+
+### What changed
+
+1. `src/arm_drive.c` `restore_with` and `tfp_arm_drive_set_reach_quiet` (the quiet put-back; `tests/arm_drive_test.c`: the records
+   back bit for bit after 20 draws, no update, the worlds left to the game's evaluation, the release still evaluated).
+2. `src/skin_patch.h`: the pool and queue probes (`tfp_skin_queue_in_pool`, `tfp_skin_queue_read`), the applier's pin
+   (`TFP_SKIN_APPLY_PIN`, `tests/test_harness_round81.py`: once in the saved and the live exe), the early refill.
+3. `src/render_slot.c`: the early refill in the skin hook, the late refill only as a lever (`tfp_render_slot_set_skin_late`),
+   `skin=all`, the probes (`Skin: pools:`, `Skin: applied:`, `Skin: early:` lines once a second).
+4. `src/mod_view.c`: the default, `visible_hand_off.txt`, the levers (`reach_try.txt` `skin=early`, `skin=all`,
+   `put_back=locals|update`, `probe=apply`), the unload refusal, the log lines.
+
+### The sessions
+
+- **Session 1**: crashed in `levers.py loadout primary "AR-23 Liberator" --grip` (the Liberator's package made resident first),
+  `helldivers2.exe+0x66d26c` under lua51.dll after a 3 s freeze, as in rounds 69, 74 and 75. From session 2 on the loadout ran
+  right after control, before the view was switched on: no crash in four.
+- **Session 2**: (a) and (b) (above). **Session 3**: the pool and apply probes. **Session 4**: the early refill against
+  round 75's, motion. **Session 5**: the default build, motion and a reload.
+- No session started while the game ran or another round's session was on; each after a minute's steady active window.
+
+### Only the game can show
+
+- The early refill with Animated arms off at the user's own placement and with other guns with a fitted grip (measured with
+  the Liberator moved into view only), and over a long play (the cost on the job workers: measured in round 81's check,
+  below).
+- The 250 ms gap's restart is the reach's own rule since round 67; a hitch that long shows the game's arm for a frame and
+  eases back in. Whether that is worth changing is the user's call.
+
+## Round 81's check (2026-11-30): round 81 only with Animated arms off; the hook's cost measured; both settings live
+
+The check blocked round 81's default on two counts: the new default also put in the skin copy hook (exe+0x4f20b0) and
+refilled the drive's output with **Animated arms on** (the user's configuration, `animated_arms` true), untested, and the
+hook's cost on the job workers was not measured.
+
+### What changed (tests first)
+
+- `src/write_point.h`: `tfp_write_point_want` gives Animated arms on main's frame (the drive at the draw, no preparation
+  slot, no skin hook, no early refill); the reach with Animated arms off alone wants the preparation's slot, the hook, the
+  early refill and the quiet put-back. `tfp_write_point_sync` (what goes in or out this tick) and `tfp_write_point_live`
+  (what runs with what is in: an earlier point whose slot is not in yet writes at the draw and the reach waits; the early
+  refill only with the hook in) follow the live option. The hook never comes out once in (it then only forwards: no meshes,
+  no refill). `tests/write_point_test.c` covers both settings and the switch either way.
+- `src/mod_view.c`: the tick applies that every frame (`reach_now`, the early and quiet levers over the default);
+  `reach_try.txt` `skin_hook=out` (feel build) keeps the hook out for the comparison.
+- `src/hook_cost.h` (`tests/hook_cost_test.c`): rdtsc accumulators per thread in the detour and around the copy; the Cost
+  line gains `skin copy hook: N calls on T worker threads, X us in the detour on the workers (us a frame, ns a call,
+  largest); calls on the game thread; the copy itself` and `frames: N timed, mean, largest, over 50 ms`.
+
+### The sessions (main merged, round 78b in; the Liberator with a vertical grip moved into view; `light` preset, 30 fps cap)
+
+- **Session 1** (Animated arms off, `skin_hook=out` then removed live): the cost, normal and under 8 busy loops. The
+  desktop's agent host was killed at 05:26 (an unclean exit of the whole tool host, not the game: the game's heartbeat ran
+  to 05:26:10 with 0 errors); restored afterwards byte for byte.
+- **Session 2** (Animated arms **on**, no test file): `Option: Animated arms: on`; `Arms: render hook in` with **no**
+  preparation slot and **no** skin hook (hooks.tsv and the modloader's log have no exe+0x4f20b0); every Cost line `skin
+  copy hook: not in`; no `Skin: early` line; the drive at the draw, the hand on the vertical grip in every capture (idle 49,
+  strafe/turn 15, reload 20; `docs/design/specs/img/round81-check.jpg`, top), the reload's let-go and re-take as main.
+  Tick 305 us mean.
+- **Session 3** (Animated arms off, `arms_off.txt`): the cost again (30 s each), then alternating blocks of 50 under 8
+  busy loops, the default (`D`) against round 75's refill (`skin=on`, `L`, the known-bad reference), classified and every
+  sheet looked at: **D 0 / 227**, L 115 / 280 (41%), no capture within 0.228 of the boundary. `Skin: early` 135-150 of
+  150 messages refilled a second, 0 left. A reload lets go (in force 2 and 4 of 30) and takes the grip again (30 of 30, 7
+  then 30 all the way) (`round81-check.jpg`, bottom). Spectacle timed out under the busy loops in the first three blocks
+  (one capture worker afterwards); the counts are the captures that were taken.
+
+### The cost (Cost line, one line a second, per phase)
+
+| phase | frame mean / worst | tick mean | hook on the workers | per frame | per call | game thread | the copy itself |
+|---|---|---|---|---|---|---|---|
+| s1 hook out, normal | 33.39 / 41.1 ms | 357 us | - | - | - | - | - |
+| s1 hook out, 8 loops | 33.41 / 41.8 ms | 505 us | - | - | - | - | - |
+| s1 hook in, normal | 33.47 / 40.6 ms | 595 us | 395 us/s, 3840 calls/s on 14 threads | 13.2 us | 103 ns | 105 us/s | 1431 us/s |
+| s1 hook in, 8 loops (9 s) | 33.46 / 43.4 ms | 665 us | 313 us/s | 10.4 us | 81 ns | 24 us/s | 1182 us/s |
+| s3 hook out, normal | 33.47 / 42.2 ms | 527 us | - | - | - | - | - |
+| s3 hook out, 8 loops | 33.44 / 53.3 ms | 614 us | - | - | - | - | - |
+| s3 hook in, normal | 33.44 / 43.8 ms | 536 us | 451 us/s, 3759 calls/s | 15.0 us | 119 ns | 50 us/s | 1842 us/s |
+| s3 hook in, 8 loops | 33.47 / 83.0 ms | 555 us | 484 us/s, 4274 calls/s | 16.1 us | 113 ns | 75 us/s | 2186 us/s |
+| s3 blocks, 8 loops + captures (698 s) | 33.6-33.7 ms | 1008-1166 us | 320-347 us/s | 10.7-11.6 us | 71-76 ns | 107-114 us/s | 2016-2159 us/s |
+| s2 Animated arms on | 33.41 / 100.4 ms | 305 us | not in | - | - | - | - |
+
+The hook costs about 0.3-0.5 ms of worker time a second spread over 14 threads (11-16 us a frame, about 0.1 us a call):
+about 0.04% of one core, against the copy itself (the game's work) of 1.4-2.8 ms a second. Frame times did not move with
+the hook in or out (33.4-33.5 ms means either way: the light preset caps at 30 fps, so a cost under the cap's slack cannot
+show in the mean); the worst frames under load (53-760 ms) came with Spectacle's captures and the busy loops, with or
+without the hook. The largest single detour calls under load (0.6-4.6 ms) are a worker preempted inside the detour by the
+busy loops (the mean per call stays under 0.12 us). The tick's mean varies 305-1166 us between phases with the load and
+the captures, not with the hook (s3: 527 out, 536 in).
+
+### Only the game can show
+
+- An uncapped frame rate's comparison (the `FPS=` lever of `session.sh`): not run, to keep the flicker counts comparable
+  with round 81's.
+- Switching Animated arms in the menu mid-mission: covered by the tests (`tfp_write_point_sync` / `_live` both ways), not
+  played (each session used one setting from the start).
+
+## Merge with round 82 (2026-11-30): the private arms and the early refill together
+
+Main took round 82's private arms (`private_arms.txt`, feel build only, off by default; `docs/design/specs/2026-11-29-private-arms.md`)
+while round 81 was being checked. Both now build together; nothing changes for either alone:
+
+- **Round 81's defaults are as checked.** Animated arms off: the reach before the render preparation, the early refill, the
+  quiet put-back, the copy hook in only then. Animated arms on: main's frame (no preparation slot, no hook, no refill). The
+  every-build skin block in `arms_tick` is the branch's, unchanged.
+- **The render hook** (`src/render_slot.c` `ops_render`): round 81's `early_take_game`, the drive, then round 82's
+  `tfp_arm_drive_private_frame` (the private unit posed from the rig as the drive left it), then round 81's `early_publish`,
+  probe, late patch and keep. The private frame changes nothing of the rig, so the publish sees the same worlds either way.
+- **Both on: who wins** (`src/private_arms.h` `tfp_private_arms_skin_plan`, feel build's skin block). While the private arms are
+  shown, the game's rig and its arm units are hidden in the camera's pass, so they replace the refill for the arms they draw:
+  the hook records only the private unit's messages (counted, never refilled: `tfp_render_slot_set_skin_patch` gates the late
+  patch and the put-back keep too), and the early refill is off for that tick (its kept frame is then a frame old and is not
+  applied when it comes back). When the gate lets go (a swap's head camera) or the file goes off, the game's rig is drawn
+  again and round 81's refill of it is back on the next tick. A spawned but hidden unit's messages are counted only when the
+  reach's meshes are not wanted, as on main. The early refill is never switched on by the private arms and never runs on the
+  private unit's meshes (`tests/private_arms_test.c` `skin_plan`, every input).
+- Not played: both on together in the game.

@@ -474,6 +474,12 @@ void tfp_arm_drive_set_reach_shoulder(const double *eye);
  * the next write (src/write_point.h keep) instead of at once: the left arm only, which the game's update does not read.
  * tfp_arm_drive_keep_written answers the write point once a draw has returned (game thread); _kept_take: how many since. */
 void tfp_arm_drive_set_reach_keep(bool keep);
+/* Round 81: with quiet the alone reach's put-back right after the primary draw (Animated arms off) writes the game's records
+ * back bit for bit but evaluates nothing (no World.update_unit of the rig, its arm units or the gun): in the game that update
+ * queues a skin message per mesh with the game's pose into the next frame's message pool, which the render side may apply
+ * after the reach's (docs/design/specs/2026-11-29-foregrip-direct.md, "Round 81"). The worlds keep the reach until the
+ * game's own evaluation of the next frame. Every other put-back (a let-go, a refusal, the release, put_back=next) evaluates. */
+void tfp_arm_drive_set_reach_quiet(bool quiet);
 /* Round 73: after this mod's writes in a frame (the gun's IK_left, the reach, the drive), every unit of the gun not where its
  * parent puts it is updated, parents first, so the gun's attachments and the hand stay on the gun (the user's "float"). Off
  * (the feel build's reach_try.txt tree=off): as up to round 72. On by default. */
@@ -497,11 +503,33 @@ unsigned tfp_arm_drive_watch_targets(uint64_t out[2]);
 /* Round 74 (src/skin_patch.h): the world arrays of the rig and its arm units (the reach's meshes); the count. */
 unsigned tfp_arm_drive_skin_worlds(uint64_t *out, unsigned max);
 uint64_t tfp_arm_drive_kept_take(void);
+/* Round 82 (src/private_arms.h, a prototype behind private_arms.txt): the private arms unit (its 32-bit reference; 0: none).
+ * tfp_arm_drive_private_frame, at the drive's write point after the drive (src/render_slot.c ops_render), sets its records
+ * so that its world matrices are the local player's first-person rig's, then World.update_unit on it alone; every unit
+ * proven first (the rig's resource, 63 nodes each, both in the world being rendered, the private unit linked to nothing).
+ * Game thread. */
+typedef struct TfpArmPrivateStats {
+  uint64_t calls, frames, written; /* frames: posed and updated; written: records set */
+  uint64_t no_rig, dead, other_world, bind, refused, faults; /* why a call did not pose it */
+  uint64_t native;                 /* posed frames in the native first-person view (camera kind 6) */
+  float gap_m, gap_degrees;        /* the largest readback gap, the private unit's world matrices from the rig's, after the update */
+  bool followed;                   /* the last call posed it */
+} TfpArmPrivateStats;
+void tfp_arm_drive_set_private(uint32_t ref);
+void tfp_arm_drive_private_frame(uint64_t world);
+void tfp_arm_drive_private_take(TfpArmPrivateStats *out); /* and starts the counts again; followed is kept */
+/* The private unit's world matrix array (for the skin messages' record, src/skin_patch.h); 0: none or dead. */
+uint64_t tfp_arm_drive_private_worlds(void);
+/* The local player's first-person rig (its reference; 0: not proven), the camera kind, and the arm units bound to it (the
+ * avatar's sleeves, gloves and gauntlets linked to the rig node to node; at most max): what the tick hides while the private
+ * arms are shown. Reads only. */
+unsigned tfp_arm_drive_private_source(uint32_t *rig, unsigned *camera_kind, uint32_t *arms, unsigned max);
 #define TFP_REACH_SHOULDER_EYE {-.15, -.02, -.32}
 #define TFP_REACH_SHOULDER_ANCHORED true
 /* Round 70: the defaults (the feel build's reach_try.txt changes them live, a test) */
 #define TFP_REACH_POLE TFP_REACH_POLE_EYE
 #define TFP_REACH_NATURAL_HOLD true
+#define TFP_REACH_QUIET false /* round 81: the lever's default (arm_points.txt): reach_try.txt put_back=locals; the default build's reach is quiet (src/write_point.h want.early) */
 #define TFP_REACH_KEEP false /* round 71: put back after the draw unless reach_try.txt says put_back=next */
 #define TFP_REACH_THUMB_FORWARD true
 /* After the primary draw has returned (src/render_slot.c, before tfp_arm_drive_after_render, on every draw the hook acted on):
@@ -528,6 +556,10 @@ typedef struct TfpArmShake {
   bool fire;
   float drawn[6], own[6], root[3], body[6], eye_turn, kick[3]; /* kick: the camera's, through the trace's callback */
 } TfpArmShake;
+/* Round 78b: the third-person body's weapon socket (node 8's body counterpart) in the drive's anchor frame, metres, as the
+ * last driven frame read it, with that frame's clock (the tick's, ms) and a count of driven frames that took one; false
+ * before the first. For the kicks of the body's recoil that tell automatic fire (src/arm_weight.h tfp_arm_kick_step). */
+bool tfp_arm_drive_body_socket(float out[3], uint64_t *now, uint32_t *frame);
 void tfp_arm_drive_set_fire(bool down);
 void tfp_arm_drive_set_shake_trace(bool on, void (*kick)(float out[3]));
 unsigned tfp_arm_drive_shake_take(TfpArmShake *out, unsigned max);

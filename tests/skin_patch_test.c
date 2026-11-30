@@ -7,6 +7,7 @@
  *
  *   skin_patch_test */
 #include "skin_patch.h"
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -81,6 +82,66 @@ int main(void) {
     const int32_t x[4] = {1, 3, 5, 9}, y[3] = {3, 9, 11};
     message(a, 0x55, x, 4, 0), message(b, 0x55, y, 3, 0);
     CHECK(tfp_skin_common(a, b) == 2 && tfp_skin_common(a, NULL) == 0);
+  }
+  { /* round 81: a queue of a message pool (exe+0x9e570: 0x30-byte queues, 16 to a 0x300-byte chunk, the chunks at pool+0x98,
+     * the count at pool+0x94) found in the pool or not; a queue read or not (its +0x10 still the sentinel at +0x18) */
+    static uint8_t pool[0x100], chunk0[0x300], chunk1[0x300], other[0x300];
+    uint64_t p0 = (uint64_t)(uintptr_t)chunk0, p1 = (uint64_t)(uintptr_t)chunk1;
+    const uint16_t count = 20;
+    memcpy(pool + 0x98, &p0, 8), memcpy(pool + 0xa0, &p1, 8), memcpy(pool + 0x94, &count, 2);
+    CHECK(tfp_skin_queue_in_pool(pool, chunk0 + 0x30 * 3) && tfp_skin_queue_in_pool(pool, chunk1 + 0x30 * 3));
+    CHECK(!tfp_skin_queue_in_pool(pool, chunk1 + 0x30 * 4)); /* the 21st: past the count */
+    CHECK(!tfp_skin_queue_in_pool(pool, chunk0 + 0x31) && !tfp_skin_queue_in_pool(pool, other) && !tfp_skin_queue_in_pool(NULL, chunk0));
+    uint8_t *q = chunk0 + 0x30 * 2;
+    uint64_t sentinel = (uint64_t)(uintptr_t)(q + 0x18), read_at = (uint64_t)(uintptr_t)a;
+    memcpy(q + 0x10, &sentinel, 8);
+    CHECK(!tfp_skin_queue_read(q));
+    memcpy(q + 0x10, &read_at, 8);
+    CHECK(tfp_skin_queue_read(q));
+  }
+  { /* round 81: the early refill. At the write the game's worlds and the reach's are kept as the reach's nodes relative to the
+     * rig's node 7 (only the nodes the reach moved relative to it: a node the update only carried along with node 7 is not one);
+     * the next frame's worker message of the same mesh is refilled with them on node 7 as it is then (an arm unit's nodes are
+     * kept against the rig's node 7 too: the roots are given) */
+    enum { N = 12 };
+    static TfpGraftMatrix game[N], reach[N], now_root;
+    for (unsigned i = 0; i < N; i++) {
+      memset(&game[i], 0, sizeof game[i]);
+      game[i].values[0] = game[i].values[5] = game[i].values[10] = game[i].values[15] = 1;
+      game[i].values[12] = (float)i, game[i].values[13] = .5f, game[i].values[14] = -.25f * (float)i;
+      reach[i] = game[i];
+    }
+    /* the update carried every node 2 cm along x with node 7 (the placement); the reach moved nodes 10 and 11 besides */
+    for (unsigned i = 0; i < N; i++) reach[i].values[12] += .02f;
+    reach[10].values[13] += .1f, reach[11].values[0] = 0, reach[11].values[1] = 1, reach[11].values[4] = -1, reach[11].values[5] = 0;
+    static TfpSkinEarly e;
+    CHECK(tfp_skin_early_keep(&e, (const uint8_t *)game, (const uint8_t *)reach, N, &game[7], &reach[7]) == 2 && e.nodes == N);
+    CHECK(e.mask[10] && e.mask[11] && !e.mask[3] && !e.mask[7]);
+    /* the next frame: node 7 turned 90 degrees about z and moved; a worker message of nodes 3, 10, 11 */
+    now_root = reach[7];
+    now_root.values[0] = 0, now_root.values[1] = 1, now_root.values[4] = -1, now_root.values[5] = 0, now_root.values[12] = 5, now_root.values[13] = 6;
+    const int32_t three[3] = {3, 10, 11};
+    message(a, 0x55, three, 3, 1000);
+    CHECK(tfp_skin_early_refill(a, &e, &now_root) == 2);
+    CHECK(tfp_skin_message(a, &m) && first(a, 0) == 1000.0f); /* node 3 (not the reach's) left as the game made it */
+    for (unsigned k = 1; k < 3; k++) {
+      const unsigned node = (unsigned)three[k];
+      const TfpGraftMatrix rel = tfp_graft_relative(&reach[node], &reach[7]), want = tfp_graft_product(&rel, &now_root);
+      for (unsigned r = 0; r < 3; r++)
+        for (unsigned c = 0; c < 4; c++) {
+          float v;
+          memcpy(&v, m.matrices + k * TFP_SKIN_MATRIX + 4 * (r * 4 + c), 4);
+          CHECK(fabsf(v - want.values[c * 4 + r]) < 1e-5f);
+        }
+    }
+    const int32_t far[2] = {10, 12};
+    message(a, 0x55, far, 2, 1000);
+    CHECK(tfp_skin_early_refill(a, &e, &now_root) == 0 && first(a, 0) == 1000.0f); /* a node past the kept count: all left alone */
+    e.nodes = 0;
+    message(a, 0x55, three, 3, 1000);
+    CHECK(tfp_skin_early_refill(a, &e, &now_root) == 0); /* nothing kept */
+    CHECK(tfp_skin_early_keep(&e, (const uint8_t *)game, (const uint8_t *)game, N, &game[7], &game[7]) == 0); /* the reach moved nothing */
+    CHECK(tfp_skin_early_keep(&e, (const uint8_t *)game, (const uint8_t *)reach, N, NULL, &reach[7]) == 0 && !e.nodes); /* no root */
   }
   printf("skin patch: %u checks passed\n", checks);
   return 0;
