@@ -692,6 +692,8 @@ static void trace_note(void) {
     say("%s", line);
     if (tfp_trace_turn_text(line, sizeof line, r) > 0) say("%s", line);
     if (tfp_trace_held_text(line, sizeof line, r) > 0) say("%s", line);
+    if (r->uphill_start || r->uphill_pursuit || r->uphill_m != 0)
+      say("Uphill: tick=%.3f offset=%+.5f start=%d pursuing=%d", r->tick, (double)r->uphill_m, r->uphill_start, r->uphill_pursuit);
   }
 }
 #endif
@@ -1963,6 +1965,13 @@ static void start(void) {
           fclose(trace_long_file);
           tfp_camera_set_trace_long(true);
           if (trace_wanted) say("Test: trace_long.txt: record 1500 ms of recovery after a camera trace event");
+        }
+        strcpy(slash + 1, "vault_uphill_on.txt");
+        FILE *uphill_file = fopen(parts_path, "r");
+        if (uphill_file) {
+          fclose(uphill_file);
+          tfp_camera_set_uphill(true);
+          say("Test: vault_uphill_on.txt: uphill low-vault recovery in Stable");
         }
         strcpy(slash + 1, "mcm_on.txt");
         FILE *mcm_file = fopen(parts_path, "r");

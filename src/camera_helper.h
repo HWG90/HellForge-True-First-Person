@@ -461,9 +461,11 @@ typedef struct TfpCameraTraceRow { float ms; uint32_t kind, source; float eye[3]
    * incoming weapon's eye or its release), the held difference: the eye from the head camera's own, in the body root's
    * frame (m), with hold_known. dive: the binder said the body is in a dive (tfp_camera_set_dive). */
   float hold[3]; bool hold_known, dive;
+  float uphill_m; bool uphill_start, uphill_pursuit;
 } TfpCameraTraceRow;
 /* Diagnostic recording length. Leaves the eye and continuity policy alone. */
 void tfp_camera_set_trace_long(bool on);
+void tfp_camera_set_uphill(bool on);
 void tfp_camera_trace_edge(void);
 /* The arm drive's figures of the last primary draw, for the newest frame presented. The draw comes after the frame's
  * camera call and before the next tick, so the binder calls this once a tick, when the drive has seen a draw since the

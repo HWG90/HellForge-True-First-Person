@@ -1,6 +1,7 @@
 /* src/camera_traversal.h (round 24): what the continuity and the eye damping are told in a clamber or a vault. */
 #include "camera_traversal.h"
 #include "camera_continuity.h"
+#include "camera_uphill.h"
 #include <stdio.h>
 #include "reference/hard-vault-landings.h"
 static int checks, failed;
@@ -141,7 +142,55 @@ static void recorded_landing(const LandingFrame *frames, unsigned count, double 
   else CHECK(base_peak > .15f && candidate_peak == base_peak);
 }
 
+static void uphill_recovery(uint32_t mask, bool rebound, bool interrupt) {
+  TfpUphillVault state = {0};
+  float root[3] = {0}, want[3] = {0, 0, 1.5f}, base[3] = {0, 0, 1.5f};
+  double tick = 1000;
+  CHECK(tfp_uphill_step(&state, true, 0, root, want, base, tick, 250) == 0);
+  for (unsigned i = 0; i < 9; ++i) {
+    root[2] += .04f;
+    want[2] += .04f;
+    base[2] += .04f;
+    CHECK(tfp_uphill_step(&state, true, mask, root, want, base, tick += 20, 250) == 0);
+  }
+  if (rebound) {
+    root[2] -= .14f;
+    CHECK(tfp_uphill_step(&state, true, 0, root, want, base, tick += 20, 250) == 0);
+  }
+  root[2] += .04f;
+  want[2] += .35f;
+  base[2] += .04f;
+  const bool qualified = mask == TFP_TRAVERSAL_BIT && !rebound;
+  const float first = tfp_uphill_step(&state, true, 0, root, want, base, tick += 20, 250);
+  CHECK(state.started == qualified && (first > 0) == qualified);
+  if (!qualified) return;
+
+  for (unsigned i = 0; i < 6; ++i) {
+    const double dt = i % 2 == 0 ? 16 : 33;
+    CHECK(tfp_uphill_step(&state, true, 0, root, want, base, tick += dt, 250) > 0);
+  }
+  const float offset = state.offset, speed = state.speed;
+  CHECK(offset > .10f);
+  CHECK(tfp_uphill_step(&state, !interrupt, 0, root, want, base, tick+1, 250) == offset);
+  CHECK(!state.started && state.pursuing == !interrupt && state.tick == tick && state.speed == speed);
+  CHECK(tfp_uphill_step(&state, true, 0, root, want, base, tick += 20, 250) > .09f);
+  CHECK(state.pursuing == !interrupt);
+  for (unsigned i = 0; i < 60; ++i) {
+    const double dt = i == 1 ? 96 : 20;
+    const float previous = state.offset;
+    const float next = tfp_uphill_step(&state, true, 0, root, want, base, tick += dt, 250);
+    CHECK(fabsf(next-previous) <= .0017f*(float)dt && !state.started);
+  }
+  CHECK(state.offset == 0 && state.speed == 0 && !state.pursuing);
+  tfp_uphill_reset(&state);
+  CHECK(!state.known && state.offset == 0);
+}
+
 int main(void) {
+  uphill_recovery(0x20, false, false);
+  uphill_recovery(0x20, false, true);
+  uphill_recovery(0x20, true, false);
+  uphill_recovery(0x22, false, false);
   recorded_landing(continued_descent, sizeof continued_descent/sizeof continued_descent[0], 1934.733, true);
   recorded_landing(rebound, sizeof rebound/sizeof rebound[0], 1968.817, false);
   recorded_landing(uphill_vault, sizeof uphill_vault/sizeof uphill_vault[0], 1633.077, false);

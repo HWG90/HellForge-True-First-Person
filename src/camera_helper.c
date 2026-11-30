@@ -13,6 +13,7 @@
 #include "camera_alternation.h"
 #include "camera_damp.h"
 #include "camera_traversal.h"
+#include "camera_uphill.h"
 #include "camera_glide.h"
 #include "camera_vehicle.h"
 #include "camera_clear.h"
@@ -254,6 +255,8 @@ static _Atomic uint32_t seat_in_metres, seat_out_metres, seat_offset[3], seat_ha
 enum { SMOOTH_HEAD = 1, SMOOTH_NATIVE = 2, SMOOTH_REPEAT = 3 };
 static _Atomic uint32_t smooth_on, trace_on;
 static atomic_bool trace_long;
+static atomic_bool uphill_on;
+static TfpUphillVault uphill;
 static TfpContinuity smooth; static const TfpContinuityTuning smooth_tuning = TFP_CONTINUITY_DEFAULT;
 /* THE ALTERNATION, watched only (src/camera_alternation.h): the frames in which the wanted eye goes back and forth
  * are counted for the "Alternation:" line. Nothing is done about them; the filter is given the eye as before. */
@@ -329,7 +332,8 @@ static double trace_window_ms(void) {
 typedef struct TraceFrame { double tick; uint32_t kind, source; float eye[3], wanted[3], step, correction, entry_ease, root[3]; uint32_t what; float axes[9], damp[3], view[3], sock; uint32_t arms; float veil[3], turn[3], veil_head[2];
   float head_shown[2], clear; bool head_known; /* round 44 */
   float turn_carry, turn_edge, game_turn[3], game_cam[3]; bool game_cam_known; /* round 49 */
-  float hold[3]; bool hold_known, dive; /* round 49 */ } TraceFrame;
+  float hold[3]; bool hold_known, dive; /* round 49 */
+  float uphill_m; bool uphill_start, uphill_pursuit; } TraceFrame;
 /* Round 24, the log only: the native view's parent (the rig eye's axis rows) in the frame being presented, for the
  * direction shown (lock_rotation: the argument there is parent-local). trace_parent_tick: whose frame; policy lock. */
 static float trace_parent[9]; static double trace_parent_tick = -1;
@@ -1158,7 +1162,7 @@ static void lock_body_shown(Policy *p, uint32_t kind, const float *head, double 
 /* ---- beyond retail: continuity of the presented eye, and the trace (lock frames only) ---- */
 static void smooth_forget(void) { tfp_continuity_reset(&smooth); memset(&alternation, 0, sizeof alternation); trace.last_known = false; trace_self.known = 0; eye_watch_known = false; eye_unsettled_until = 0;
   memset(&smooth_watch, 0, sizeof smooth_watch); memset(&smooth_root, 0, sizeof smooth_root); memset(&damp_climb, 0, sizeof damp_climb);
-  memset(&vault_recovery, 0, sizeof vault_recovery); settle_armed_at = 0; }
+  memset(&vault_recovery, 0, sizeof vault_recovery); tfp_uphill_reset(&uphill); settle_armed_at = 0; }
 /* True: jumps are looked for in this native frame. Called once for every frame presented under the lock. */
 static bool smooth_detect(const Policy *p, uint32_t kind, uint32_t source, const float *root, const float *eye, double tick) {
   const bool said = atomic_exchange_explicit(&smooth_event, 0, memory_order_relaxed) != 0;
@@ -1188,11 +1192,13 @@ static bool smooth_detect(const Policy *p, uint32_t kind, uint32_t source, const
  * `wanted` and is what to present. Always records the frame for the trace. */
 static bool smooth_present(Policy *p, uint32_t kind, uint32_t source, const float *root, const float *root_basis, const float *given, const float *node,
                            double tick, float *shown) {
-  float wanted_relative[3] = {0}, relative[3] = {0}, correction = 0, moved = 0, caught[3]; uint32_t what = 0; bool looked = false, catch_moved = false;
+  float wanted_relative[3] = {0}, relative[3] = {0}, correction = 0, moved = 0, caught[3], uphill_m = 0;
+  uint32_t what = 0; bool looked = false, catch_moved = false;
   const float *wanted = caught; memcpy(caught, given, 12);
   for (unsigned axis = 0; axis < 3; ++axis) for (unsigned component = 0; component < 3; ++component)
     wanted_relative[axis] += (wanted[component]-root[component])*root_basis[axis*3+component];
   memcpy(shown, wanted, 12);
+  uphill.started = false;
   if (atomic_load_explicit(&smooth_on, memory_order_relaxed)) {
     /* Within the head camera only a change of camera is taken up: its eye turns about the head with the view. */
     /* A body that is down moves against the unit root, which stays behind: its head's own motion is not a jump. Nor
@@ -1200,6 +1206,9 @@ static bool smooth_present(Policy *p, uint32_t kind, uint32_t source, const floa
      * never sets the ragdoll flag, the head still within 3 m; a throw's first frames): taken for a re-seated rig, it
      * left the eye behind the head for up to half a second. On foot the head-frame jump of a swap is still taken up,
      * and native frames are as before. smooth_detect is called first: it keeps the watch on every frame. */
+    const bool test_uphill = atomic_load_explicit(&uphill_on, memory_order_relaxed);
+    const bool weapon_changed = test_uphill && smooth_watch.known
+        && (p->current_weapon != smooth_watch.weapon || p->weapon_key != smooth_watch.key);
     const bool detect = smooth_detect(p, kind, source, root, wanted, tick) && !p->lock_down && !(source == SMOOTH_HEAD && p->lock_off_foot);
     const uint64_t jumps = smooth.jumps, edges = smooth.edges, reseats = smooth.reseats, restarts = smooth.restarts, cuts = smooth.cuts; const bool began = !smooth.known;
     looked = detect;
@@ -1249,6 +1258,16 @@ static bool smooth_present(Policy *p, uint32_t kind, uint32_t source, const floa
     if (correction > 1e-6f && tfp_finite3(relative)) for (unsigned component = 0; component < 3; ++component) { shown[component] = root[component];
       for (unsigned axis = 0; axis < 3; ++axis) shown[component] += relative[axis]*root_basis[axis*3+component]; }
     else correction = 0;
+    if (test_uphill) {
+      const bool hip = source == SMOOTH_NATIVE && kind == 6 && !p->full_ads && !p->shoulder && !p->ads_gap_active
+          && !p->seated_now && !p->lock_down && !p->lock_off_foot && !weapon_changed
+          && atomic_load_explicit(&lock_bodycam, memory_order_relaxed) == 0;
+      uphill_m = tfp_uphill_step(&uphill, hip, p->control_mask, root, wanted, shown, tick, p->c.max_gap_ms);
+      if (uphill_m != 0) {
+        shown[2] += uphill_m;
+        correction = distance(shown, wanted);
+      }
+    }
     const bool landing = vault_recovery.landing_recovery && smooth.jumps != jumps;
     what = (detect ? TFP_CAMERA_TRACE_LOOKED : 0u) | (smooth.jumps != jumps ? TFP_CAMERA_TRACE_JUMP : 0u) | (smooth.edges != edges ? TFP_CAMERA_TRACE_EDGE : 0u)
         | (smooth.reseats != reseats ? TFP_CAMERA_TRACE_ROOT : 0u) | (smooth.restarts != restarts ? TFP_CAMERA_TRACE_RESTART : 0u)
@@ -1273,6 +1292,7 @@ static bool smooth_present(Policy *p, uint32_t kind, uint32_t source, const floa
     row->tick = tick; row->kind = kind; row->source = source; memcpy(row->eye, shown, 12); memcpy(row->wanted, wanted, 12);
     row->step = trace.last_known && tick >= trace.last_tick && tick-trace.last_tick <= p->c.max_gap_ms ? distance(shown, trace.last) : 0;
     row->correction = correction; memcpy(row->root, root, 12); memcpy(row->axes, root_basis, 36);
+    row->uphill_m = uphill_m; row->uphill_start = uphill.started; row->uphill_pursuit = uphill.pursuing;
     row->what = what | (trace_damp.off_foot ? TFP_CAMERA_TRACE_OFF_FOOT : 0u) | (trace_damp.ran ? TFP_CAMERA_TRACE_DAMPED : 0u);
     memcpy(row->damp, trace_damp.added, 12); memcpy(row->view, trace_damp.view, 12);
     row->entry_ease = p->entry.ease.active && p->entry.ease.duration > 0 ? (float)fmin(1.0, fmax(0.0, (tick-p->entry.ease.started)/p->entry.ease.duration)) : 1;
@@ -1288,8 +1308,9 @@ static bool smooth_present(Policy *p, uint32_t kind, uint32_t source, const floa
     /* The log only: the eye opens a window itself where its step changes by TFP_TRACE_SELF_M or more
      * (src/trace_edges.h: a melee has no State line and no change of action). In an open window the time goes on and
      * extend the window from this frame. */
-    if (tfp_trace_self_step(&trace_self, shown, tick, p->c.max_gap_ms) >= TFP_TRACE_SELF_M) {
-      row->what |= TFP_CAMERA_TRACE_SELF;
+    const bool eye_edge = tfp_trace_self_step(&trace_self, shown, tick, p->c.max_gap_ms) >= TFP_TRACE_SELF_M;
+    if (eye_edge) row->what |= TFP_CAMERA_TRACE_SELF;
+    if (eye_edge || row->uphill_start) {
       if (!(trace.open && tick <= trace.until)) { trace.edge = tick; if (trace.head-trace.sent > TRACE_BEFORE+1u) trace.sent = trace.head-(TRACE_BEFORE+1u); }
       trace.until = tick + trace_window_ms(); trace.open = true;
     }
@@ -1297,7 +1318,7 @@ static bool smooth_present(Policy *p, uint32_t kind, uint32_t source, const floa
   memset(&trace_damp, 0, sizeof trace_damp); /* the next frame's is written before it is presented, or there is none */
   memcpy(trace.last, shown, 12); trace.last_tick = tick; trace.last_known = true;
   memcpy(veil_eye_last, shown, 12); veil_eye_tick = tick; veil_eye_known = true; /* round 32: a head-camera frame's is set again after the veil */
-  return correction > 0 || catch_moved;
+  return correction > 0 || catch_moved || uphill_m != 0;
 }
 /* Beyond retail (the camera damping option, and the camera style: Bodycam damps with that option's time constant
  * and 0.10 m of lag at most, Stable with its own 350 ms and 0.25 m, src/camera_damp.h): in a head-camera frame the
@@ -2603,6 +2624,7 @@ void tfp_camera_alternation_stats(TfpCameraAlternationStats *out) {
   policy_release();
 }
 void tfp_camera_set_trace_long(bool on) { atomic_store_explicit(&trace_long, on, memory_order_relaxed); }
+void tfp_camera_set_uphill(bool on) { atomic_store_explicit(&uphill_on, on, memory_order_relaxed); }
 void tfp_camera_trace_edge(void) {
   if (!atomic_load(&trace_on) || !host.lock_exclusive || !host.now) return;
   policy_acquire();
@@ -2624,6 +2646,7 @@ uint32_t tfp_camera_trace_read(TfpCameraTraceRow *rows, uint32_t capacity) {
     row->ms = (float)(frame->tick-trace.edge); row->kind = frame->kind; row->source = frame->source;
     memcpy(row->eye, frame->eye, 12); memcpy(row->wanted, frame->wanted, 12);
     row->step = frame->step; row->correction = frame->correction; row->entry_ease = frame->entry_ease;
+    row->uphill_m = frame->uphill_m; row->uphill_start = frame->uphill_start; row->uphill_pursuit = frame->uphill_pursuit;
     memcpy(row->root, frame->root, 12); memcpy(row->axes, frame->axes, 36); row->what = frame->what; row->tick = frame->tick;
     memcpy(row->damp, frame->damp, 12); memcpy(row->view, frame->view, 12); row->sock = frame->sock; row->arms = frame->arms;
     memcpy(row->veil, frame->veil, 12); memcpy(row->turn, frame->turn, 12); memcpy(row->veil_head, frame->veil_head, 8);
@@ -2700,7 +2723,7 @@ const char *tfp_camera_why_text(uint32_t why) {
   return why < sizeof text/sizeof *text ? text[why] : "unknown";
 }
 void tfp_camera_reset_for_tests(void) {
-  atomic_store(&lock_on, 0); atomic_store(&smooth_on, 0); atomic_store(&trace_on, 0); atomic_store(&trace_long, false);
+  atomic_store(&lock_on, 0); atomic_store(&smooth_on, 0); atomic_store(&trace_on, 0); atomic_store(&trace_long, false); atomic_store(&uphill_on, false);
   atomic_store(&orphan_on, 0); atomic_store(&orphan_behind, 0); atomic_store(&orphan_frames, 0); atomic_store(&orphan_refused, 0);
   atomic_store(&veil_armed, 0); atomic_store(&veil_open, 0); atomic_store(&veil_ticks, 0); atomic_store(&veil_last_kind, 0); atomic_store(&veil_largest, 0);
   atomic_store(&veil_leaves, 0); atomic_store(&veil_frames, 0); atomic_store(&veil_moved, 0); atomic_store(&veil_behind, 0);
