@@ -82,6 +82,61 @@ layer is one renderer; Show torso steady draws the torso and keeps the cape hidd
 and the next update hides it again; parts 7 leaves it drawn; shared with the hips it is left drawn and no check fails;
 hung elsewhere it is left drawn and no check fails; full body leaves it drawn; a final stop restores everything.
 
-## In the game
+## In the game (2026-11-29, feel build, four harness sessions, Bodycam)
 
-See the section below (filled in after the live run).
+The armour could not be changed: `levers.py armor` is not built (the armour is the customization manager's, set when
+the Helldiver is made), and the only in-game routes (DiverKit's Armory apply, the ship's armoury) save the loadout to the
+account. So the user's own armour was used: a light set whose cape-slot piece (`0x4000db`, 4 meshes) is not in the view
+from the eye. The Roadblock's frames are the tester's.
+
+Session 1 (`head_parts.txt` 7: retail's parts, round 76 in): swaps hid head, torso and shoulders at every hand-over
+(`26 again ... switched off 26, left drawn 0`); the cape slot untouched.
+
+Session 2 (the first fix: the cape hidden like the shoulders) showed the second half of the cause. Every head camera of a
+swap or a pick-up (6 of 6):
+
+```
+Head: kind=4 ... found drawn 0 new, 29 again (5 of the head), 0 still; switched off 26, left drawn 3
+FPV head visibility: cape slot: layer 0 0x40013e hidden (4 rows owned, 3 drawn)
+```
+
+The game shows the cape's meshes at the head camera's first tick (the module hides them: retail's one native reset per
+pass and epoch) and again at its second; retail's rule counts the second as a foreign change and leaves it drawn until
+the next epoch: 0.13 to 0.40 s, the whole head camera (`kind=6 ... 3 still; switched off 3` when the native view comes
+back). That is the stretch in which the eye sits behind the head: the camera inside the cloth (21.53 s), the cream mantle
+filling the view (25.33, 36.3 s). The native view hides the cape itself (masks 2, then 0: camera and shadow off).
+
+Fix 2: the cape's camera pass is taken back whenever it is found drawn (`native_reset`: a cape row's camera pass is never
+a foreign change). Test `cape_cases` 3c (the two shows, and one past the 0.25 s window) failed before it.
+
+Session 3 was ended before input: the user was at the desktop (another window active after the launch).
+
+Session 4 (fix 2): 7 swaps and a pick-up, 6 head cameras: `29 again ... switched off 29, left drawn 0` every time; no
+cape line with a mesh drawn in the whole session. Frames: `~/.cache/tfp-r80/s4-swaps-sheet.png`,
+`s4-pickup-sheet.png` (no regression with this armour; nothing of it was in view before either). The slots dump in the
+native view (kind 6):
+
+```
+slots (kind 6): layer 0 slot 1 (cape) on the body, 4 meshes: 2 2 2 2
+slots (kind 6): layer 0 slot 6 (left arm) on the rig, 5 meshes: 253 253 253 253 253
+slots (kind 6): layer 0 slot 8 (left shoulder) on the body, 5 meshes: 254 254 254 254 254
+slots (kind 6): the rig, 5 meshes: 253 253 253 252 252
+```
+
+Every piece is one mesh per level of detail (5; the cape 4): no piece has a separate shoulder or collar mesh.
+
+## What is left
+
+- **The dark block at the hip (20.4-37 s) is not proven to be the cape.** In the native view, where the hip is, the game
+  hides the cape itself (masks 2 then 0) and the shoulders (8, 9) are hidden; what it draws round the eye is the rig and
+  the arm pieces (slots 6 and 7, both layers, hung on the rig). The block is most likely the top of the Roadblock's left
+  arm piece (its sleeve's quilted shoulder; the left arm hangs in the one-handed pistol pose, reach off). That cannot be
+  taken out by mesh visibility (one mesh per level of detail holds the whole arm). Ways open: the engine's per-region
+  visibility masks (filediver `datalibrary/visibility_mask.go`, the exosuit's `walker_*_front_whole`; no call known), or
+  the near clip slider (5-40 cm, already in the menu). Needs the Roadblock in the view with the slots line, which a
+  tester's log now gives (`FPV head visibility: slots (kind 6)`).
+- In session 4's head cameras a smooth grey round piece was seen at the right edge in two frames (f0047, f0068 of
+  `s4-swaps`); the log has nothing of the hidden set drawn there, so it is something kept (an arm piece on the rig, from
+  an eye behind the head). Pre-existing (session 2 has a similar piece, f0009).
+- The Stable camera style was not run: the style is read from the menu at start and the four sessions were used.
+- The SR-18 Roadblock itself was never in a session (no armour lever).
