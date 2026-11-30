@@ -4,6 +4,8 @@ True First Person is tested in the game itself through the Bingus Development Ha
 (`~/hellforge-research/tools/BingusDevelopmentHarness`) plus the three files in `tools/harness/`.
 Offline tests prove the C matches retail's Lua; only a run in the game proves a behaviour.
 
+See the [development workflow](ITERATION.md) for bug intake, test rounds, and promotion criteria.
+
 ## One run
 
 ```bash
