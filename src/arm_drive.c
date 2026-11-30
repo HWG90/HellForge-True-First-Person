@@ -348,7 +348,7 @@ static struct {
     TfpArmDriveAnchor seen;
   } anim;
   struct {
-    bool on, learn, reload_release;
+    bool on, learn, reload_release, trigger_release;
     unsigned stance, planted_stance;
     uint64_t at;
     Units units;
@@ -2499,6 +2499,33 @@ static unsigned plant_side(unsigned joint) {
 
 static const float PLANT_RETURN_MS = 300.f;
 
+/* Shoulder and forearm rotations can cancel at both grip poses but send
+ * the wrist off the grip when blended independently. Blend the wrist in
+ * socket space and use the mixed shoulder and elbow to solve the arm. */
+static void plant_reload_trigger(const TfpGraftMatrix *native, const TfpGraftMatrix *socket, TfpGraftLocal *target) {
+  const unsigned upper = joint_of(RIG_RIGHT_SHOULDER), fore = joint_of(RIG_RIGHT_ELBOW), hand = joint_of(RIG_RIGHT_HAND);
+  if (d.map.parent[upper] != TFP_GRAFT_RIG_ROOT || d.map.parent[fore] != RIG_RIGHT_SHOULDER || d.map.parent[hand] != RIG_RIGHT_ELBOW) return;
+  TfpGraftMatrix wrist;
+  if (!mix(native, &d.plant.arm[1].wrist, d.plant.arm[1].share, &wrist)) return;
+  const TfpGraftMatrix in_rig = tfp_graft_product(&wrist, socket);
+  const TfpGraftMatrix arm[3] = {tfp_graft_local_matrix(&target[upper]), tfp_graft_local_matrix(&target[fore]), tfp_graft_local_matrix(&target[hand])};
+  const TfpOgFrame local[3] = {tfp_og_frame(&arm[0]), tfp_og_frame(&arm[1]), tfp_og_frame(&arm[2])};
+  const TfpOgFrame elbow = tfp_og_then(&local[1], &local[0]), goal = tfp_og_frame(&in_rig);
+  const double upper_length = tfp_og_len(local[1].p), fore_length = tfp_og_len(local[2].p);
+  if (!(upper_length > 1e-4) || !(fore_length > 1e-4)) return;
+  TfpOffhand reach = {.has_pole = true};
+  tfp_og_sub(elbow.p, local[0].p, reach.pole);
+  tfp_og_full(&reach, local, local[0].p, local[0].p, elbow.p, upper_length, fore_length, &goal, 0);
+  if (!reach.has_full) return;
+  const unsigned joints[3] = {upper, fore, hand};
+  for (unsigned i = 0; i < 3; ++i) {
+    target[upper].position[i] += (float)reach.full_shift[i];
+    for (unsigned row = 0; row < 3; ++row)
+      for (unsigned col = 0; col < 3; ++col)
+        target[joints[i]].basis[3 * row + col] = (float)reach.full[i][row][col];
+  }
+}
+
 /* Capture the game's held pose. The two shoulder roots are kept in the
  * weapon socket's frame and everything below them keeps its own local pose.
  * Because the weapon still uses the game's socket, the hands follow recoil,
@@ -2510,7 +2537,7 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
   if (!same_units(u, &d.plant.units) || u->weapon != d.plant.units.weapon || u->weapon_ref != d.plant.units.weapon_ref ||
       (d.plant.stance && d.plant.stance != d.plant.planted_stance)) {
     d.plant.at = 0;
-    d.plant.reload_release = false;
+    d.plant.reload_release = d.plant.trigger_release = false;
     memset(d.plant.arm, 0, sizeof d.plant.arm);
     memset(&d.plant.melee, 0, sizeof d.plant.melee);
     d.plant.units = *u, d.plant.planted_stance = d.plant.stance;
@@ -2519,7 +2546,7 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
   d.plant.at = d.now;
   if (u->gun_away || !u->weapon || !d.now) {
     for (unsigned side = 0; side < 2; ++side) d.plant.arm[side].share = 0, d.plant.arm[side].still_since = 0;
-    d.plant.reload_release = false;
+    d.plant.reload_release = d.plant.trigger_release = false;
     return;
   }
 
@@ -2582,12 +2609,14 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
      * Once that hand starts to release, wait until the reload ends before taking it back. */
     const bool keep_trigger = reloading && !action && side == 1 && d.plant.arm[side].share == 1 &&
                               within(wrist, &d.plant.arm[side].wrist, .020f, 12.f);
+    if (side && reloading && !keep_trigger && holding) d.plant.trigger_release = true;
     const bool keep = (ready && near && (side || !d.plant.reload_release)) || keep_trigger;
     /* Yield quickly for the action. Give the elbow time to settle back into carry, especially after ADS. */
     const float step_ms = keep ? elapsed * (TFP_ARM_WEIGHT_MS / PLANT_RETURN_MS) : elapsed;
     d.plant.arm[side].share = tfp_arm_weight_step(d.plant.arm[side].share, !keep, step_ms);
   }
   if (d.plant.arm[0].share == 0) d.plant.reload_release = false;
+  if (d.plant.arm[1].share == 0 || d.plant.arm[1].share == 1) d.plant.trigger_release = false;
   for (unsigned i = 0; i < socket_joint; ++i) {
     const unsigned parent = d.map.parent[i];
     const unsigned side = plant_side(i);
@@ -2604,6 +2633,7 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
       return;
     }
   }
+  if (d.plant.trigger_release) plant_reload_trigger(&on_socket[wrists[1]], &socket, target);
 }
 
 /* The body shows the swing even when the first-person rig holds still. Carry
@@ -3204,7 +3234,7 @@ bool tfp_arm_drive_render(uint64_t world, bool game_thread) {
   } else if (d.gik.alone && gik_alone_frame(world)) return d.owned != 0; /* round 67: the reach's joints go back after the draw */
   /* Not driven: nothing of the binding is kept, and what is written goes back to the game's values. */
   d.plant.at = 0;
-  d.plant.reload_release = false;
+  d.plant.reload_release = d.plant.trigger_release = false;
   for (unsigned side = 0; side < 2; ++side) d.plant.arm[side].share = 0, d.plant.arm[side].still_since = 0;
   d.vis.on = false;
   d.bound = false;

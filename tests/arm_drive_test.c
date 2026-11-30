@@ -4747,6 +4747,43 @@ static void test_planted_reload_release(void) {
   tfp_arm_drive_set_hand_trace(false);
 }
 
+static void test_planted_trigger_release(void) {
+  fresh();
+  evaluate_all(CAMERA);
+  evaluates_rig = evaluates_tree = true;
+  tfp_arm_drive_set_hand_trace(true);
+  tfp_arm_drive_set_planted(true, TFP_ARM_REST_STAND, true);
+  tfp_arm_drive_set(true, true, 1);
+
+  /* Two bent arm poses with the same wrist position. The joints rotate
+   * in opposite directions when the game twists the wrist off the grip. */
+  TfpGraftLocal upper = REST, fore = REST, hand = REST;
+  fore.position[0] = hand.position[0] = .28f;
+  const TfpGraftLocal held_fore = tfp_graft_bend_z(fore, 90), held_hand = tfp_graft_bend_z(hand, -90);
+  put(locals_of(RIG) + 64 * 30, &upper, 64);
+  put(locals_of(RIG) + 64 * 32, &held_fore, 64);
+  put(locals_of(RIG) + 64 * 34, &held_hand, 64);
+  for (uint64_t t = 1000; t < 1840; t += 40) planted_draw(t);
+  const TfpArmHands carry = planted_draw(1840);
+  CHECK(carry.right_plant == 1);
+
+  upper = tfp_graft_bend_z(upper, 90);
+  fore = tfp_graft_bend_z(fore, -90);
+  hand = tfp_graft_bend_z(hand, 15);
+  put(locals_of(RIG) + 64 * 30, &upper, 64);
+  put(locals_of(RIG) + 64 * 32, &fore, 64);
+  put(locals_of(RIG) + 64 * 34, &hand, 64);
+  reload_flag(true);
+  const TfpArmHands began = planted_draw(1860);
+  CHECK(began.right_plant < 1 && began.right_plant > 0);
+  CHECK(hand_trace_gap(carry.right_wrist, began.right_wrist) < .001f);
+  CHECK(hand_trace_gap(carry.right_wrist, planted_draw(1900).right_wrist) < .001f);
+  CHECK(hand_trace_gap(carry.right_wrist, planted_draw(1940).right_wrist) < .001f);
+  const TfpArmHands released = planted_draw(1960);
+  CHECK(released.right_plant == 0 && hand_trace_gap(carry.right_wrist, released.right_wrist) < .001f);
+  tfp_arm_drive_set_hand_trace(false);
+}
+
 static void test_planted_melee(void) {
   fresh();
   evaluate_all(CAMERA);
@@ -5019,6 +5056,7 @@ int main(int argc, char **argv) {
   test_hand_trace();
   test_planted_carry();
   test_planted_reload_release();
+  test_planted_trigger_release();
   test_planted_melee();
   test_planted_fitted_grip();
   test_leave_native_view();

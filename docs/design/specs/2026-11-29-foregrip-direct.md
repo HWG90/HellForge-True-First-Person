@@ -1836,3 +1836,46 @@ release to resolve on the trigger arm.
 [Liberator reload](/home/goose/.cache/tfp-magazine-release.uDaRZGV7/liberator-reload.mp4) ·
 [Peacemaker reload](/home/goose/.cache/tfp-magazine-release.uDaRZGV7/peacemaker-reload.mp4) ·
 [Magazine reload measurements](/home/goose/.cache/tfp-magazine-release.uDaRZGV7/handoff-summary.json)
+
+#### Trigger hand release for reloads
+
+At the Peacemaker release the native trigger wrist turned 13° and
+was 19 mm from the planted pose. The independent shoulder and
+forearm blends carried the wrist as far as 93 mm from its hold.
+Native arms travelled at most 21 mm during the same reload.
+
+When the trigger hand yields, the arm drive now blends its wrist
+in the weapon socket's frame and solves the shoulder and forearm
+to that wrist with the existing two-bone reach. The mixed elbow
+gives the bend direction, and the rig's bone lengths remain the
+same. The release criteria and the fully planted pose are the
+same as before. The fixture rotates two opposing arm joints
+between poses with the wrist in the same position. It reproduces
+the departure on the previous build and verifies that the new
+blend keeps the wrist within 1 mm until native motion takes over.
+
+Mission 454 checked both hands were fully planted before each
+revised pass at 120° in Stable at 59.8 FPS. The Peacemaker's peak
+trigger-wrist step fell from 57 mm to 5.8 mm in two standing
+repeats and 5.9 mm while turning and strafing into the reload.
+Its native pass peaked at 6.5 mm. The total trigger-wrist excursion
+from the hold fell from 93 mm to 21 mm, the same as the native
+pass. Both hands returned to full carry after each reload. In the
+separate turn-and-strafe control, both wrists and elbows stayed
+fixed relative to the receiver across 171 frames at trace precision.
+On the Liberator the trigger hand stayed planted and the maximum
+support-wrist step was 108 mm in both modes.
+
+At the first landing on mission 71, both Peacemaker carry weights
+stayed at zero even with both native wrists steady for 648 ms before
+firing. The camera trace showed a 10.2° downward look after the
+swap. The existing rest gate accepts pitch within 8° of level.
+The retry levelled the view after each swap and required ten
+consecutive draws with both hands fully planted before each planted
+comparison. This points to the pitch gate as a carry-acquisition
+limit to reproduce separately.
+
+[Recorded Peacemaker comparison](/home/goose/.cache/tfp-trigger-preflight.VI6TaueN/peacemaker-reload-comparison.mp4) ·
+[Previous measurements](/home/goose/.cache/tfp-trigger-reload.WQrNOuw1/previous-trigger-summary.json) ·
+[Revised measurements](/home/goose/.cache/tfp-trigger-preflight.VI6TaueN/trigger-summary.json) ·
+[First landing measurements](/home/goose/.cache/tfp-trigger-reload.WQrNOuw1/trigger-summary.json)
