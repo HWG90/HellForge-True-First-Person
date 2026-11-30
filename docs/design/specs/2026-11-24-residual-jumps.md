@@ -1979,3 +1979,18 @@ The revised build passed the traversal, continuity and trace-format tests. In th
 rows from 52 logs, one step in the 0.06 m group improved by more than 0.005 m, and none worsened by more than
 0.005 m. Nineteen rows changed. The revised build still needs a live run that confirms the sustained descent
 and reduced corrections. The installed build remains round 86.
+
+The revised Stable build ran with the stock AR-23 Liberator at 90° and about 30 fps in session
+`c7aec0295b294167bda77d170f70e383`. Its DLL SHA-256 was
+`130054c0cb3fd9799ef5bba99b60617243ffe5b36791f2390d2b4d7ce036c4d4`. The vault over a railing into uphill
+rubble kept the native view at mask `0x20` and released at `14:09:10.501`. It did not meet the sustained-descent
+criteria. Both filters replayed this vault to trace precision. Peak change in the eye step was 0.089 m,
+and peak correction was 0.294 m as the wanted eye rose. The opposite crossing ran down the rubble without a vault hold.
+
+During the uphill rise, the rig stayed within 0.1 mm of the body's prior horizontal step. For five updates
+its vertical step also matched the prior root step plus a nearly constant 0.0534 m. The continuity filter
+lagged that legitimate stand-up motion. A scratch replay reduced peak correction to 0.154 m by allowing
+recovery on the repeated vertical relationship. One 0.010 m step change then became 0.090 m. Other gains
+and speed limits reduced carry while still adding a local jolt. The climb experiments stayed offline.
+The harness exited cleanly and the installed DLL and user camera settings were restored byte-for-byte.
+[Stable replay](/home/goose/.cache/tfp-round87-stable.HgYGnR/replay-compare.txt)
