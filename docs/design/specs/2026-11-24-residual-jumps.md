@@ -2192,3 +2192,73 @@ reduction replay-verified. The experiment stays opt-in.
 
 [Live crossing](/home/goose/.cache/tfp-vault-catch-live.f9ItcAib/live-comparison.jsonl) ·
 [Live trace](/home/goose/.cache/tfp-vault-catch-live.f9ItcAib/candidate-live.log)
+
+### Approaching head clearance before a native draw ends
+
+The first head-camera frame can start at the outgoing native eye and
+then move forward in the same frame to clear the head. In the early
+Senator draw above, the 132 mm came from this post-continuity move.
+The current test asks whether the native camera can take up some of
+that distance during the preceding holster animation, while head
+clearance remains in force on the actual handoff.
+
+The read-only `swap_clear_trace.txt` probe reads the third-person
+head node from the same world matrix array as the native eye's sampled
+body root. It joins each sample to the actual camera direction in
+the trace. In mission 100 on planet 114, Stable at 90°, the AR-23
+Liberator, P-4 Senator and MG-43 drew through fourteen measured
+handoffs. The native draw phase supplied 7–10 presented samples
+per handoff. In the standing MG-43-to-Liberator draw the last native
+eye was 134.2 mm behind the head, and the first head-camera frame
+moved it forward 233.7 mm. The prone equivalent started even further
+behind the head and moved 396.2 mm.
+
+The optional `swap_clear_lead_on.txt` experiment uses the measured
+head/eye gap after 50 ms of a native hip draw, while Stable and head
+visibility are active and the animation state is on foot. The native
+offset is limited to 165 mm and follows the level view. Large gaps or
+height differences, seat states and aimed draws cannot start the
+movement. A draw that stays native can drain the same offset on
+cancellation. The first head-camera frame still gets the normal
+clearance path, and the native correction history continues to use
+the unmodified native eye.
+
+| Recorded draw, offline preview | Peak horizontal step change at handoff |
+| --- | ---: |
+| Standing MG-43 to Liberator | 233.7 → 68.8 mm |
+| Walking Liberator to Senator | 85.2 → 22.9 mm |
+| Crouch-walking Liberator to Senator | 143.8 → 7.1 mm |
+| Prone Liberator to MG-43 | 123.9 → 17.9 mm |
+| Prone MG-43 to Liberator | 396.2 → 396.2 mm |
+
+[Read-only capture](/home/goose/.cache/tfp-swap-clear.ovwjEc8K/diagnostic-live.log) ·
+[Prospective clearance by draw](/home/goose/.cache/tfp-swap-clear.ovwjEc8K/episodes.json) ·
+[Preview results](/home/goose/.cache/tfp-swap-clear.ovwjEc8K/audition.log)
+
+The live candidate ran the same draw sequence at 90° in Stable on
+mission 13, with all fifteen requested weapon outcomes verified.
+Fourteen native hip handoffs had both the outgoing measurements
+and the first head-camera frame. The baseline column removes the
+controller's logged native offset on the same recorded path.
+
+| Draw | Peak horizontal handoff step change, baseline → live trial |
+| --- | ---: |
+| Standing MG-43 to Liberator | 232.3 → 67.3 mm |
+| Walking Liberator to Senator | 94.7 → 27.9 mm |
+| Strafing Senator to Liberator | 47.9 → 22.2 mm |
+| Crouch-walking Liberator to Senator | 141.9 → 14.8 mm |
+| Prone Liberator to MG-43 | 122.3 → 21.3 mm |
+| Prone MG-43 to Liberator | 404.1 → 404.1 mm |
+
+The first head-camera eye was at least 100 mm ahead of the head
+on all fourteen draws. The largest measured horizontal step change
+while the added motion was operating in the native view was 22.5 mm.
+All 24 traced native full-aim samples had zero added shift. Two
+sampled stills caught the outgoing MG-43 and its hands on screen
+during the holster. Continuous arm and weapon presentation needs
+frame-aligned video. The 404 mm prone return remains outside the
+tested range, and the experiment stays opt-in.
+
+[Live comparison](/home/goose/.cache/tfp-swap-lead-live.Gj40AyN0/live-comparison.json) ·
+[Candidate trace](/home/goose/.cache/tfp-swap-lead-live.Gj40AyN0/candidate-live.log) ·
+[MG-43 holster still](/home/goose/.cache/tfp-swap-lead-live.Gj40AyN0/mg43-holster-2.png)
