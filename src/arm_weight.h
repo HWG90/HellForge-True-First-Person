@@ -31,4 +31,32 @@ static inline bool tfp_arm_aiming(bool active, bool runtime_aim, bool holding, b
   if (holding) return false;
   return flags_read ? flags_aim : previous;
 }
+/* Round 78 (docs/design/specs/2026-11-29-mg-shake.md): sustained fire hides the copy too. Under a machine gun's fire
+ * (MG-43, MG-206) the third-person body's arms and weapon swing 15 to 20 mm and 2 to 3 degrees from frame to frame against
+ * the head (the body's own recoil animation), and the copy drew that onto the first-person arms at the hip: "the arms shake
+ * like crazy". The game's own first-person pose has its own recoil, 3 to 4 mm and 0.2 to 0.5 degrees, and is what aiming
+ * already shows. So while the fire button has been held for TFP_ARM_FIRE_HOLD_MS the copy gives way to it (the weight's
+ * 120 ms fade), and comes back TFP_ARM_FIRE_LINGER_MS after the button is let go (the body's last recoil settles, and a
+ * gap between bursts does not pump the copy in and out). A tap shorter than the hold (a single-shot weapon, or quick
+ * taps of a semi-automatic) changes nothing: the copy and its kick show as before. The frame the button goes down counts
+ * as 0 ms held (a long frame before it is not held time); a time that is not a number or not above 0 counts 0. */
+#define TFP_ARM_FIRE_HOLD_MS 150.0f
+#define TFP_ARM_FIRE_LINGER_MS 250.0f
+typedef struct TfpArmFire { float held_ms, released_ms; bool down, sustained; } TfpArmFire;
+static inline bool tfp_arm_fire_step(TfpArmFire *f, bool down, float dt_ms) {
+  if (!(dt_ms > 0) || !isfinite(dt_ms)) dt_ms = 0;
+  if (down) {
+    f->held_ms = f->down ? f->held_ms + dt_ms : 0;
+    f->released_ms = 0;
+    if (f->held_ms >= TFP_ARM_FIRE_HOLD_MS) f->sustained = true;
+  } else {
+    f->released_ms = f->down ? 0 : f->released_ms + dt_ms;
+    f->held_ms = 0;
+    if (f->released_ms >= TFP_ARM_FIRE_LINGER_MS) f->sustained = false;
+  }
+  f->down = down;
+  return f->sustained;
+}
+/* The weight's target: the copy is hidden while aiming (tfp_arm_aiming) or under sustained fire (tfp_arm_fire_step). */
+static inline bool tfp_arm_hidden(bool aiming, bool sustained_fire) { return aiming || sustained_fire; }
 #endif

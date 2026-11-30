@@ -379,6 +379,10 @@ What each one does:
   peacemaker`: "neither a package HellForge's catalogue names nor one of the mods' own"). A package the game already
   holds for the mission counts as loaded.
 - **armor, grenade, beacon, enter** are not built: no call was proven (`levers.NOT_BUILT` says what is missing).
+- **A support weapon into an empty support slot** (round 78; the harness mission drops with none) leaves the game in a
+  weapon swap that never ends (`Hold: mask=00000002`, nothing in the hands; later swaps and loadouts stay stuck).
+  `loadout primary "MG-43 Machine Gun"` (any support weapon's name, into the occupied primary slot) works: the MG-43
+  and MG-206 were held and fired normally ([2026-11-29-mg-shake.md](specs/2026-11-29-mg-shake.md)).
 - A mistake of mine to keep out of the kernel: three position copies found by a memory scan were Lua strings my own
   reads had made, and one write went into a freed one. The kernel writes only to addresses it derived from a manager,
   or (the body) proved against one in the same frame.
