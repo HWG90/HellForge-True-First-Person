@@ -358,7 +358,7 @@ static struct {
   struct {
     bool on, learn, trigger_release, support_following;
     PlantSupportRelease support_release;
-    float support_previous_m;
+    float support_previous_m, support_stance_share;
     float trigger_previous_m, trigger_departure_ms, trigger_reload_arm;
     unsigned stance, planted_stance;
     uint64_t at, support_return_at, support_free_at;
@@ -2674,8 +2674,12 @@ static bool plant_arm_to_wrist(unsigned side, const TfpGraftMatrix *wrist, const
 static void plant_pose(const Units *u, bool action, bool reloading, const TfpGraftLocal *base, TfpGraftLocal *target) {
   const unsigned socket_joint = TFP_GRAFT_JOINTS - 1;
   memcpy(target, base, TFP_GRAFT_JOINTS * sizeof *base);
-  if (!same_units(u, &d.plant.units) || u->weapon != d.plant.units.weapon || u->weapon_ref != d.plant.units.weapon_ref ||
-      (d.plant.stance && d.plant.stance != d.plant.planted_stance)) {
+  const bool new_binding = !same_units(u, &d.plant.units) || u->weapon != d.plant.units.weapon || u->weapon_ref != d.plant.units.weapon_ref;
+  const bool new_stance = d.plant.stance && d.plant.stance != d.plant.planted_stance;
+  if (new_binding || new_stance) {
+    if (new_binding) d.plant.support_stance_share = 0;
+    else if (d.plant.arm[0].share == 1 && d.plant.has_support_grip && d.plant.support_release == PLANT_SUPPORT_HELD)
+      d.plant.support_stance_share = 1;
     d.plant.at = 0;
     d.plant.support_following = false;
     d.plant.support_free_at = 0;
@@ -2697,6 +2701,7 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
     d.plant.trigger_release = false;
     d.plant.trigger_departure_ms = 0;
     d.plant.trigger_reload_arm = 0;
+    d.plant.support_stance_share = 0;
     return;
   }
 
@@ -2732,6 +2737,13 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
   TfpGraftMatrix fitted_pose;
   if (fitted_hold) fitted_pose = tfp_graft_relative(&d.grip.settled_grip_pose, &socket);
   const bool fitted_moving = fitted_hold && d.plant.has_support_grip && !within(&fitted_pose, &d.plant.support_grip, .003f, 2.f);
+  /* Drop the learned stance, but blend its drawn arm out while the same
+   * fixed grip is still held. A stance change can alter the elbow much
+   * more than it alters the wrist. */
+  d.plant.support_stance_share = fitted_hold && d.plant.has_support_grip && !fitted_moving ?
+      tfp_arm_weight_step(d.plant.support_stance_share, true, elapsed) : 0;
+  const float stance_share = d.plant.support_stance_share;
+  const float stance_pose = stance_share * stance_share * (3.f - 2.f * stance_share);
   const float previous_support_share = d.plant.arm[0].share;
   for (unsigned side = 0; side < 2; ++side) {
     const TfpGraftMatrix *wrist = &on_socket[wrists[side]];
@@ -2839,6 +2851,7 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
     const unsigned parent = d.map.parent[i];
     const unsigned side = plant_side(i);
     float share = d.plant.arm[side].share;
+    if (!side) share = fmaxf(share, stance_pose);
     if (!(share > 0)) continue;
     TfpGraftMatrix local = d.plant.locals[i];
     /* Ease the trigger arm into the native reload pose. The wrist solve
@@ -2859,14 +2872,14 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
   /* Follow a seated wrist from the start of a carry return. At the end,
    * save what was drawn so the next frame starts from that same pose. */
   const float support_share = d.plant.arm[0].share;
-  if (support_share > 0 && (fitted_moving || returning)) {
+  if (stance_share > 0 || (support_share > 0 && (fitted_moving || returning))) {
     const float follow_ms = returning_fixed ? fminf(elapsed, 20.f) : -1.f;
     const bool lagging = plant_arm_to_wrist(0, &on_socket[wrists[0]], &socket, target, follow_ms);
     if (returning_fixed && support_share == 1 && lagging) d.plant.arm[0].share = .99f;
   }
   d.plant.support_following = returning && d.plant.arm[0].share < 1;
   d.plant.support_free_at = 0;
-  if (support_share == 0 && d.vis.on && d.vis.grip == d.plant.fitted_grip) {
+  if (support_share == 0 && stance_share == 0 && d.vis.on && d.vis.grip == d.plant.fitted_grip) {
     store_support_points(on_socket);
     d.plant.support_free_wrist = on_socket[wrists[0]];
     d.plant.support_free_at = d.now;

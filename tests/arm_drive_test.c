@@ -5067,6 +5067,30 @@ static void test_planted_fitted_grip(void) {
     prior = next;
   }
   CHECK(prior.left_plant == 1 && rig_is_games());
+
+  /* Relearn a new stance while the grip stays seated. The old elbow
+   * cannot disappear in a single frame when the stance changes. */
+  TfpGraftLocal lowered = game_locals[10];
+  lowered.position[2] += .032f;
+  put(locals_of(RIG) + 64 * 10, &lowered, sizeof lowered);
+  tfp_arm_drive_set_planted(true, TFP_ARM_REST_CROUCH, true);
+  const TfpArmHands first_stance = planted_draw(5660);
+  CHECK(first_stance.left_plant == 0 && first_stance.has_reach);
+  CHECK(hand_trace_gap(first_stance.left_elbow, prior.left_elbow) < .004f);
+  CHECK(hand_trace_gap(first_stance.left_wrist, first_stance.grip_target) < .002f);
+  prior = first_stance;
+  for (uint64_t now = 5676; now <= 6292; now += 16) {
+    const TfpArmHands next = planted_draw(now);
+    CHECK(next.has_reach && hand_trace_gap(next.left_wrist, next.grip_target) < .002f);
+    CHECK(hand_trace_gap(prior.left_elbow, next.left_elbow) < .012f);
+    prior = next;
+  }
+  CHECK(prior.left_plant == 1);
+  TfpGraftLocal restored;
+  CHECK(read_fake(&f, locals_of(RIG) + 64 * 10, &restored, sizeof restored));
+  CHECK(!memcmp(&restored, &lowered, sizeof restored));
+  put(locals_of(RIG) + 64 * 10, &game_locals[10], sizeof lowered);
+  CHECK(rig_is_games());
   tfp_arm_drive_set_hand_trace(false);
 }
 

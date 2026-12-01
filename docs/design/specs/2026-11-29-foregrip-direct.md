@@ -2539,3 +2539,43 @@ regular first-person rig throughout.
 
 [Paired stance footage](/home/goose/.cache/tfp-liberator-stance-paired.Arb22tww/liberator-stance-comparison.mp4) ·
 [Grip, stance and camera measurements](/home/goose/.cache/tfp-liberator-stance-paired.Arb22tww/stance-summary.json)
+
+#### Ease the support elbow out of the old stance after a dive
+
+Mission 23 paired forward and backward dives with planting on and
+off, using the fitted Liberator at 90° Bodycam and 60 FPS. Each
+dive landed prone, paused for a short pan, and rose. Planted
+weight reached zero in both dives. The fitted reach still held the
+left wrist on the grip as the rifle moved with the animation.
+
+Rising after the forward dive dropped the old fitted support pose
+in one frame. The elbow stepped 10.98 mm relative to the rifle
+when both weights fell to zero. The wrist stayed seated.
+For a settled support hand on the same fixed attachment, the
+previous stance's arm now eases out over 120 ms when the planted
+pose is invalidated. The wrist is solved directly to the fitted
+target throughout the fade. The new stance learns its pose
+normally. The fixture covers a shoulder shift on the first frame
+of a stance change and verifies wrist contact, elbow continuity,
+and restoration of the game's joint records.
+
+Mission 52 repeated both dives on different ground. The first
+elbow step as the old stance released dropped from 10.98 to
+0.55 mm after the forward dive and from 1.58 to 0.17 mm after
+the backward dive. Peak elbow step in the first 170 ms of rising
+was 2.15 mm or less. The modeled wrist gap across landing and
+rising was at most 2.91 mm and full carry returned within 0.57 s
+of rising in both planted passes. The rapid crouch, prone, and rise
+sequence had a 3.74 mm peak modeled gap and returned to full carry
+in 0.602 s.
+
+The largest camera step of each dive was also present in the
+planting-off pass. At those peaks the camera trace recorded zero
+carried correction and the eye matched the requested eye. The
+body root moved 100–106 mm per frame at the largest planted
+camera steps, which ranged from 116 to 121 mm across both missions.
+
+[Original dive comparison](/home/goose/.cache/tfp-fitted-dive.BkCRRK8Q/liberator-dive-comparison.mp4) ·
+[Dive rises before and after at half speed](/home/goose/.cache/tfp-dive-stance-blend.rIXARgGJ/liberator-dive-rise-comparison.mp4) ·
+[Before and after measurements](/home/goose/.cache/tfp-dive-stance-blend.rIXARgGJ/dive-verification.json) ·
+[Rapid stance replay](/home/goose/.cache/tfp-dive-stance-blend.rIXARgGJ/quick-stance-summary.json)
