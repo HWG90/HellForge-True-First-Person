@@ -3676,3 +3676,25 @@ draws without a camera transition.
 
 [Matched sprint and strafe footage](/home/goose/.cache/tfp-sprint-exit-trace.SpjdGsbl/liberator-sprint-strafe.mp4) ·
 [Measurements](/home/goose/.cache/tfp-sprint-exit-trace.SpjdGsbl/sprint-exit-summary.json)
+
+#### Exclude skin carry from post-entry rig measurements
+
+Skin carry presents the solved hand through the render palette while
+the rig and glove retain their native transforms. The older grip
+probe called the native position off the grip even on frames with
+verified palette writes. It now keeps the entry measurement and
+counts the skin frames it skips at the written and drawn points.
+The log reader reports the skipped frames and only counts seconds
+with a drawn grip measurement when one was available.
+
+Mission 454 loaded the diagnostic build and used a real Vertical
+Grip on the Liberator. Four complete report intervals during planted
+carry skipped 241 frames. The skin receipts for the same intervals
+reported zero rejected or unchecked writes. The native reload kept
+skeletal samples in the intervals that also contained skin frames.
+With Animated Arms off all sampled intervals kept their written and
+drawn measurements. The arm drive, skin patch and log reader tests
+passed.
+
+[In-game diagnostic measurements](/home/goose/.cache/tfp-skin-grip-diagnostics.VUfvUAhp/verified-diagnostics.json) ·
+[Diagnostic build loader receipt](/home/goose/.cache/tfp-skin-grip-diagnostics.VUfvUAhp/candidate-loader-hash.log)
