@@ -2472,3 +2472,42 @@ already taken the support arm back at that point.
 [Paired reload verification](/home/goose/.cache/tfp-sidearm-elbow.s9uGFksQ/sidearm-verification.json) ·
 [Baseline camera-space measurements](/home/goose/.cache/tfp-bodycam-reload.qTcXmJ4u/reload-camera-space.json) ·
 [Revised camera-space measurements](/home/goose/.cache/tfp-sidearm-elbow.s9uGFksQ/reload-camera-space.json)
+
+#### Locate the Peacemaker support-arm steps in the footage
+
+The largest support-elbow camera-space step at 0.182 s into the
+planted reload travelled between points 269 and 141 mm behind the
+eye. The largest wrist step at 0.383 s travelled between points
+560 and 446 mm behind the eye. Both jumps also occurred behind the
+eye in the game-only pass. The synchronized frame sequences show
+no support arm entering the picture at those moments. The native
+support-arm pose remains in use during that part of the reload.
+
+[Planted frame sequence](/home/goose/.cache/tfp-peacemaker-support.iK07G9AS/peacemaker-moving-planted-witness.jpg) ·
+[Game-only frame sequence](/home/goose/.cache/tfp-peacemaker-support.iK07G9AS/peacemaker-moving-native-witness.jpg)
+
+#### Verify the sidearm handoff on the automatic Redeemer
+
+Mission 484 used the native P-19 Redeemer loadout on the regular
+first-person rig at 90° Bodycam and about 60 FPS. The four passes
+paired standing and strafing automatic bursts and reloads with
+Animated Arms on and off.
+
+Both wrists and elbows held their receiver-space positions at
+trace precision throughout 37 sampled burst frames in each planted
+pass. The receiver itself moved up to 21.28 mm per frame in camera
+space while standing and 26.22 mm while strafing. The game-only
+passes measured 21.24 and 26.97 mm.
+
+| Reload | Planted trigger-elbow peak in camera space | Game-only peak |
+| --- | ---: | ---: |
+| Standing | 32.40 mm | 34.99 mm |
+| Strafing | 31.65 mm | 34.51 mm |
+
+The trigger wrist stayed fixed relative to the gun for the first
+six reload frames in both planted passes. Both arms yielded during
+the reload and returned to full carry in 0.301 s. The strafing
+passes travelled 1.32 and 1.53 m during the reload itself.
+
+[Standing and strafing bursts and reloads at half speed](/home/goose/.cache/tfp-redeemer-sidearm.7OiP8bBe/redeemer-burst-and-reload.mp4) ·
+[Redeemer burst and reload verification](/home/goose/.cache/tfp-redeemer-sidearm.7OiP8bBe/redeemer-verification.json)
