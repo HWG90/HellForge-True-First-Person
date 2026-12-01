@@ -359,7 +359,7 @@ static struct {
     bool on, learn, trigger_release, support_following;
     PlantSupportRelease support_release;
     float support_previous_m;
-    float trigger_previous_m, trigger_departure_ms;
+    float trigger_previous_m, trigger_departure_ms, trigger_reload_arm;
     unsigned stance, planted_stance;
     uint64_t at, support_return_at, support_free_at;
     Units units;
@@ -2681,6 +2681,7 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
     d.plant.support_free_at = 0;
     d.plant.support_release = PLANT_SUPPORT_HELD;
     d.plant.trigger_release = false;
+    d.plant.trigger_reload_arm = 0;
     memset(d.plant.arm, 0, sizeof d.plant.arm);
     memset(&d.plant.melee, 0, sizeof d.plant.melee);
     d.plant.units = *u, d.plant.planted_stance = d.plant.stance;
@@ -2695,6 +2696,7 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
     d.plant.support_free_at = 0;
     d.plant.trigger_release = false;
     d.plant.trigger_departure_ms = 0;
+    d.plant.trigger_reload_arm = 0;
     return;
   }
 
@@ -2804,6 +2806,15 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
   }
   if (d.plant.arm[0].share == 0) d.plant.support_release = PLANT_SUPPORT_HELD;
   if (d.plant.arm[1].share == 0 || d.plant.arm[1].share == 1) d.plant.trigger_release = false;
+  /* A sidearm reload can swing the pistol around a wrist that is still
+   * on the trigger. Give the upper arm and forearm to the animation while
+   * holding the wrist on the gun until its own contact test releases it. */
+  const bool sidearm_reload = d.grip.one_handed && reloading && !action;
+  const float trigger_share = d.plant.arm[1].share;
+  d.plant.trigger_reload_arm = trigger_share > 0 ?
+      tfp_arm_weight_step(d.plant.trigger_reload_arm, !sidearm_reload, elapsed) : 0;
+  const float reload_arm = d.plant.trigger_reload_arm;
+  const float trigger_plant = 1.f - reload_arm * reload_arm * (3.f - 2.f * reload_arm);
   const bool returning = fitted_hold && d.plant.arm[0].share > 0 && previous_support_share < 1 &&
                          d.plant.arm[0].share >= previous_support_share && d.plant.support_release == PLANT_SUPPORT_HELD &&
                          (previous_support_share == 0 || d.plant.support_following);
@@ -2833,6 +2844,7 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
     /* Ease the trigger arm into the native reload pose. The wrist solve
      * below still tracks the linear release to keep its motion timely. */
     if (side && d.plant.trigger_release) share = share * share * (3.f - 2.f * share);
+    if (side && d.map.fp[i] <= RIG_RIGHT_HAND) share *= trigger_plant;
     if (!side && d.plant.support_release != PLANT_SUPPORT_HELD) {
       const TfpGraftMatrix native = parent == TFP_GRAFT_RIG_ROOT ? on_socket[i] : tfp_graft_local_matrix(&base[i]);
       local = tfp_graft_product(&d.plant.support_offset[i], &native);
@@ -2864,9 +2876,9 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
     const TfpGraftMatrix elbow = tfp_graft_product(&d.plant.locals[joint_of(RIG_ELBOW)], &d.plant.locals[joint_of(10)]);
     d.plant.arm[0].wrist = tfp_graft_product(&d.plant.locals[wrists[0]], &elbow);
   }
-  if (d.plant.trigger_release) {
+  if (d.plant.trigger_release || reload_arm > 0) {
     TfpGraftMatrix wrist;
-    if (mix(&on_socket[wrists[1]], &d.plant.arm[1].wrist, d.plant.arm[1].share, &wrist))
+    if (mix(&on_socket[wrists[1]], &d.plant.arm[1].wrist, trigger_share, &wrist))
       plant_arm_to_wrist(1, &wrist, &socket, target, -1.f);
   }
 }

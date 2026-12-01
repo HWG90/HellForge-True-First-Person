@@ -2434,3 +2434,41 @@ kept the trigger hand planted.
 [Stationary grip measurements](/home/goose/.cache/tfp-punisher-elbow.mVVJH2DD/stationary-wrist.json) ·
 [ADS exit and pump at half speed](/home/goose/.cache/tfp-punisher-overlap.UkDo63KI/punisher-ads-pump.mp4) ·
 [Three ADS exit measurements](/home/goose/.cache/tfp-punisher-overlap.UkDo63KI/overlap.json)
+
+#### Let the trigger elbow follow a sidearm reload
+
+Mission 428 compared moving reloads on the P-2 Peacemaker and
+RS-422 Railgun with planting on and off at 90° Bodycam and 60 FPS.
+In camera space, the planted Peacemaker trigger elbow stepped
+167.96 mm as the pistol turned, about 0.40 s into the reload. The
+wrist was still locked on the receiver. The largest trigger elbow
+step with the game animation alone was 72.47 mm. The Railgun's
+planted and game-only peaks were 50.25 and 51.11 mm.
+
+For sidearms, the reload flag now hands the trigger shoulder and
+forearm back to the native animation over 120 ms. The trigger wrist
+keeps its existing hold and release checks. A rigid two-link solve
+uses the blended shoulder and elbow to keep the wrist on its
+intended pose during the handoff. The fixture checks that the elbow
+can follow the reload while the wrist stays fixed and that the
+planted pose returns after the reload.
+
+Mission 38 repeated both moving reloads and the game-only controls.
+
+| Weapon | Previous planted trigger-elbow peak | Revised planted peak | Game-only peak in mission 38 |
+| --- | ---: | ---: | ---: |
+| P-2 Peacemaker | 167.96 mm | 75.39 mm | 76.04 mm |
+| RS-422 Railgun | 50.25 mm | 51.03 mm | 49.83 mm |
+
+The Peacemaker trigger wrist stayed fixed relative to the pistol
+for 26 reload frames and released at 0.434 s. The pistol's turn
+still carried that wrist up to 81.71 mm in camera space in one
+frame. Both weapons reached full carry about 0.30 s after reload.
+The largest Peacemaker support-elbow step was 319 mm in the
+planted pass and 317 mm in the game-only pass. The game had
+already taken the support arm back at that point.
+
+[Sidearm elbow comparison at half speed](/home/goose/.cache/tfp-sidearm-elbow.s9uGFksQ/peacemaker-elbow-comparison.mp4) ·
+[Paired reload verification](/home/goose/.cache/tfp-sidearm-elbow.s9uGFksQ/sidearm-verification.json) ·
+[Baseline camera-space measurements](/home/goose/.cache/tfp-bodycam-reload.qTcXmJ4u/reload-camera-space.json) ·
+[Revised camera-space measurements](/home/goose/.cache/tfp-sidearm-elbow.s9uGFksQ/reload-camera-space.json)
