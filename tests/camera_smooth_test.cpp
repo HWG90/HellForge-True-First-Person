@@ -261,6 +261,34 @@ int main() {
     W.apply(g.s, 0);
   }
 
+  // The Laser Cannon's first attached draw missed the hold at about 26 mm.
+  for (float offset : {.026f, .009f}) {
+    fresh(true, true);
+    Game g; g.pose(3, -2, .5f, 0); g.look(0, 0); g.hip(); g.begin();
+    const uint64_t world = W.a[A_SETTINGS], camera = W.a[A_CAMERA], poses = W.a[A_CAM_WORLDS];
+    World::put<uint64_t>(W.a[A_CONTEXT] + 0x180, world);
+    standing(g, 3, 8.3, false);
+    for (unsigned i = 0; i < 3; ++i) g.eye[i] = g.shown[i] - g.s.head[i];
+    g.eye[1] += offset;
+    g.native(); W.apply(g.s, 0);
+    clock_ms += 4;
+    float raw[3];
+    std::memcpy(raw, g.s.rig + 12, sizeof raw);
+    auto *rendered = reinterpret_cast<float *>(poses + 0x30);
+    std::memcpy(rendered, raw, sizeof raw);
+    TfpCameraDrawEntry entry{};
+    const bool held = tfp_camera_draw_entry_begin(world, camera, &entry);
+    CHECK(held == (offset > .02f));
+    if (held) {
+      CHECK(std::memcmp(rendered, g.shown, sizeof raw) == 0);
+      CHECK(tfp_camera_draw_entry_end(&entry));
+    }
+    CHECK(std::memcmp(rendered, raw, sizeof raw) == 0);
+    g.end();
+    g.s.camera_split = true;
+    W.apply(g.s, 0);
+  }
+
   // ---- 1. The rig re-seated in one frame during a swap (mask 2): 0.218 m back, as in the game. ----
   for (int smooth = 1; smooth >= 0; --smooth) {
     fresh(true, smooth != 0);

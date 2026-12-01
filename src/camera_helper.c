@@ -2888,7 +2888,8 @@ static bool draw_entry_pose(Policy *p, double tick, TfpCameraDrawEntry *entry) {
   for (unsigned i = 0; i < 3; ++i) entry->held[i] = veil_eye_last[i] + (root[12+i] - smooth.root[i]);
   const float correction = distance(entry->raw, entry->held);
   float current[3];
-  return correction >= .03f && correction <= smooth_tuning.max_m && parent_current(p, &parent)
+  /* A prone weapon attach can skip the hold and show a one-frame step below 30 mm. */
+  return correction >= .020f && correction <= smooth_tuning.max_m && parent_current(p, &parent)
       && draw_entry_current(entry) && value(entry->poses + L_MATRIX_POSITION, current)
       && memcmp(current, entry->raw, sizeof current) == 0;
 }
