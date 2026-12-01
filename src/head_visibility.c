@@ -88,6 +88,7 @@ typedef struct Spec {
   double object, retry;
   uint8_t resource[8];
 } Spec;
+
 /* One mesh whose pass bits may be owned. */
 typedef struct Row {
   Obj o;
@@ -775,12 +776,31 @@ static void collect(TfpHead *h, void *arg) {
       seat_attached = unit(h, true, s->viewmodel, false, 0, q->context, &rig, rig_header) && seat_parent == rig && pointer(h, rig_header, 24) == q->world_native;
     }
   }
-  CHECK(pointer(h, header, 24) == q->world_native
+  const bool in_world = pointer(h, header, 24) == q->world_native;
+  bool on_body = false;
+  if (in_world && !spec->body_only && !spec->rig && !spec->model_shadow && !spec->cockpit && !spec->seat) {
+    const double parent = ptr(h, object + 0x1D0);
+    on_body = parent == body;
+    /* A held shield can still be in the backpack slot. A backpack on the
+     * current first-person rig uses the game's visibility. */
+    if (!on_body && spec->part == PART_BACKPACK && s->has_viewmodel && s->viewmodel > 0 && s->viewmodel < NONE
+        && s->viewmodel == floor(s->viewmodel)) {
+      double rig;
+      uint8_t rig_header[32];
+      if (unit(h, true, s->viewmodel, false, 0, q->context, &rig, rig_header) && parent == rig
+          && pointer(h, rig_header, 24) == q->world_native) {
+        spec->rows = NULL;
+        spec->layout = NULL;
+        return;
+      }
+    }
+  }
+  CHECK(in_world
         && ((spec->body_only && object == body) || (spec->rig && s->has_viewmodel && ref == s->viewmodel)
             || (spec->model_shadow && ptr(h, object + 0x1D0) == spec->model_parent)
             || (spec->cockpit && bytes_at(h, object + 0x358, 8, WALKER_RESOURCE))   /* beyond retail: the exosuit, by its resource */
             || (spec->seat && !spec->body_only && seat_attached)
-            || (!spec->body_only && !spec->rig && !spec->model_shadow && !spec->cockpit && !spec->seat && ptr(h, object + 0x1D0) == body)),
+            || on_body),
         308, "Head customization attachment changed");
   NEntry *held = nget(h->handles, ref);
   CHECK(held && held->flag, 312, "Head SDK Unit handle unavailable");

@@ -1004,6 +1004,43 @@ static bool cape_cases(void) {
   printf("head visibility: cape: %d checks, %d failed\n", cape_checks, cape_failed);
   return cape_failed == 0;
 }
+static bool reparented_backpack(void) {
+  if (!prepare("gates", 318)) return false;
+  const int failed_before = seat_failed;
+  const double pack = object_of(V(pack_ref));
+  const double body = object_of(V(s_body));
+  const double rig = object_of(V(s_viewmodel));
+  SCHECK(pack && body && rig && vf_rawptr(pack + 0x1D0) == body);
+  SeatMesh pack_mesh[16];
+  const size_t n = meshes_of(V(pack_ref), pack_mesh, 16, 0);
+  SCHECK(n > 0);
+  for (size_t i = 0; i < n; ++i) SCHECK((pack_mesh[i].mask & 1) == 0);
+  TfpHeadResult before, after;
+  tfp_head_result(head, &before);
+  SCHECK(before.phase == TFP_HEAD_ACTIVE && before.hidden_head > 0 && before.hidden_backpack > 0);
+
+  poke64(pack + 0x1D0, (uint64_t)rig);
+  TfpVisText why = {0};
+  SCHECK(seat_step_why("Vtick=103720 !update", &why) && !why.present);
+  tfp_head_result(head, &after);
+  SCHECK(after.phase == TFP_HEAD_ACTIVE && after.hidden_head == before.hidden_head
+         && after.hidden_torso == before.hidden_torso && after.hidden_backpack == 0);
+  for (size_t i = 0; i < n; ++i) SCHECK((vf_byte(pack_mesh[i].mesh + 0xDC) & 1) != 0);
+  SCHECK(seat_step_why("Vtick=103740 !update", &why) && !why.present);
+
+  poke64(pack + 0x1D0, (uint64_t)body);
+  SCHECK(seat_step_why("Vtick=103760 !update", &why) && !why.present);
+  tfp_head_result(head, &after);
+  SCHECK(after.phase == TFP_HEAD_ACTIVE && after.hidden_head == before.hidden_head
+         && after.hidden_backpack == before.hidden_backpack);
+  SCHECK(same_masks(pack_mesh, n));
+  SCHECK(seat_step("Vtick=103780", true) && tfp_head_is_clean(head));
+  tfp_head_free(head); head = NULL;
+  tfp_model_shadow_free(&model);
+  if (seat_failed != failed_before) return false;
+  puts("head visibility: held backpack changes parent independently of armor");
+  return true;
+}
 int main(void) {
   if (!agrees_with_project()) {
     fprintf(stderr, "head visibility: tfp_head_build_25480438 disagrees with feature_contract.h, profile.h or its own displacements\n");
@@ -1014,6 +1051,7 @@ int main(void) {
   if (!seat_cases()) return 1;
   if (!gear_cases()) return 1;
   if (!cape_cases()) return 1;
+  if (!reparented_backpack()) return 1;
   if (!held_eye_cases()) return 1;
   if (!(watched.again > 0 && watched.again_head > 0 && watched.left > 0 && watched.put_back > 0 && watched.off > 0)) {
     fprintf(stderr, "head watch: the replay never counted one of: drawn again %g (head %g), left drawn %g, put back %g, switched off %g\n",

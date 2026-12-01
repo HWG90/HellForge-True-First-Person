@@ -2720,3 +2720,34 @@ these live captures reports the phase as unplayed.
 [Autocannon reload](/home/goose/.cache/tfp-backpack-reload.rWtDsQPX/autocannon-comparison.mp4) ·
 [Hand and camera measurements](/home/goose/.cache/tfp-backpack-reload.rWtDsQPX/backpack-summary.json) ·
 [Matrix verdicts](/home/goose/.cache/tfp-backpack-reload.rWtDsQPX/matrix-backpack.json)
+
+#### Ballistic Shield clips the helmet into the Crossbow view
+
+Mission 23 reproduced the player's helmet and shoulder flashing
+across the view during an out-and-back strafe with an Exploding
+Crossbow and an SH-20 Ballistic Shield. This appeared with planting
+enabled and disabled. The camera stayed on the first-person rig.
+The planted hip capture recorded 834 attachment refusals and the
+aimed capture recorded 522. Head visibility reported unavailable
+throughout both captures.
+
+The shield stayed in the backpack inventory slot. Read-only
+observations showed the same shield renderer linked to the body
+when stowed and to the first-person rig when held. The armor
+visibility pass required the backpack to be attached to the body.
+It now gives visibility back to the game when that backpack's
+parent is the current first-person rig in the same world. Armor
+visibility proceeds independently of those backpack meshes.
+The fixture checks an already hidden backpack moving onto the
+rig, then returning to the body and being hidden again.
+
+Mission 9 retested the rebuilt DLL at 90° Bodycam. Head visibility
+stayed active with zero attachment refusals during both hip passes
+and an aimed strafe. The footage shows the shield with the helmet
+and shoulder outside the view. The game registered a reload
+with planting in both builds. Switching back to the Liberator
+returned the same shield renderer to the body and the backpack
+visibility mask was applied again.
+
+[Shield strafe comparison](/home/goose/.cache/tfp-shield-verified.ERTbzFdX/shield-strafe-comparison.mp4) ·
+[Visibility and attachment evidence](/home/goose/.cache/tfp-shield-verified.ERTbzFdX/shield-verification.json)
