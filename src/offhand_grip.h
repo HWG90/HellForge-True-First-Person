@@ -287,13 +287,13 @@ static inline bool tfp_og_elbow_at(const double S[3], const double P[3], double 
  * grip (review of round 26: 37 -> 173 degrees in 1000 one-second 3 cm loops); taken whole from the body, a body arm
  * jittering by 10 degrees a frame twisted the drawn arm by 12 in a frame. */
 static inline void tfp_og_full(TfpOffhand *s, const TfpOgFrame L[3], const double S[3], const double S_pose[3], const double E[3], double a, double b,
-                               const TfpOgFrame *T, double twist) {
+                               const TfpOgFrame *T, double twist, double stretch) {
   double to[3], dir[3], hint[3] = {-.35, -.15, -.92}, side[3];
   tfp_og_sub(T->p, S, to);
   const double dist = tfp_og_len(to);
   if (!(dist > 1e-6)) return; /* on the shoulder: the last full reach stays */
   for (unsigned i = 0; i < 3; ++i) dir[i] = to[i] / dist;
-  const double most = (a + b) * TFP_OG_STRETCH, forward = fmin(fmax(dist - most, 0), (a + b) * TFP_OG_SHOULDER);
+  const double most = (a + b) * stretch, forward = fmin(fmax(dist - most, 0), (a + b) * TFP_OG_SHOULDER);
   const double reach = fmax(fabs(a - b) + 1e-4, fmin(dist - forward, most));
   double S2[3];
   for (unsigned i = 0; i < 3; ++i) S2[i] = S[i] + dir[i] * forward;
@@ -410,7 +410,7 @@ static inline TfpOffhandResult tfp_offhand_step(TfpOffhand *s, TfpGraftMatrix *u
   } else if (wanted) reason = TFP_OG_NO_TARGET;
   const bool going = wanted && usable;
   const bool follow = track && going;
-  if (usable) tfp_og_full(s, L, S0, S, E, a, b, &T, TFP_OG_TWIST_DPS * seconds * (TFP_OG_PI / 180));
+  if (usable) tfp_og_full(s, L, S0, S, E, a, b, &T, TFP_OG_TWIST_DPS * seconds * (TFP_OG_PI / 180), TFP_OG_STRETCH);
   /* the full reach as corrections of the drive's rotations; how far the furthest joint is from the drive's */
   double full_c[3][3][3], most_c = 0;
   if (s->has_full)

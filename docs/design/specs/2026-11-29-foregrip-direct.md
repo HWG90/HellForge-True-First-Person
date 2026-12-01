@@ -2992,3 +2992,55 @@ to a focused ship on DP-1 with the normal profile.
 
 [Installed checksums](/home/goose/.cache/tfp-obstacle-candidate.GNoaibkQ/promotion/promoted.sha256) ·
 [Loader receipt](/home/goose/.cache/tfp-obstacle-candidate.GNoaibkQ/promotion/promoted-loader.log)
+
+#### Keep the trigger wrist seated as the elbow follows cover
+
+The mission 155 Liberator trace recorded a native trigger-elbow
+departure of about 340 mm against the receiver as the rifle turned
+aside at the rock. In frames where the rifle had turned at least
+33°, the drawn elbow averaged 310 mm away from the native elbow.
+The native elbow sat about 61 mm ahead of the camera on those
+frames, and the planted arm carried it about 300 mm forward.
+The wrist stayed seated on the trigger. The difference brought
+the sleeve further into the first-person view.
+
+During an unsignalled support reach, the trigger elbow can now
+follow the native pose when it moves more than 25 mm away from
+planted carry. The blend increases with the elbow gap, while the
+wrist solve retains the planted trigger position. The existing
+reload release still controls wrist contact.
+
+The first implementation reached a mean elbow error of 2.16 mm
+with the rifle turned against the container in mission 46. The
+trigger wrist held at trace precision. The start of the solve
+made a 47.69 mm step on a frame where the incoming elbow moved
+about 5 mm. The normal grip solver limits elbow extension to
+97 percent of arm length. The cover solve can now preserve
+extension already present in the blended pose, up to full
+arm length. The bent and nearly extended arm fixtures verify
+the cover handoff and the first solved frame.
+
+[Previous and first revised elbow measurements](/home/goose/.cache/tfp-cover-trigger.tKsLK2gk/elbow-summary.json) ·
+[Previous rock measurements](/home/goose/.cache/tfp-cover-trigger.tKsLK2gk/previous-elbow-summary.json)
+
+Mission 58 repeated the Liberator approach at a rock. The revised
+Bodycam run and the game-arms control started at the same coordinates
+and used the same input. Their native support-wrist peaks matched
+within 0.1 mm. The revised trigger elbow averaged 2.96 mm from
+the incoming elbow while the rifle was turned at least 33°.
+Holding the original elbow on the same recorded receiver transforms
+would have drawn it about 312 mm from that pose.
+
+The first cover handoff moved the drawn elbow 12.24 mm in one frame.
+A later contact still moved it 50.31 mm, compared with 50.64 mm for
+the same receiver transforms with the elbow kept planted. The
+Stable firing pass averaged 4.68 mm of elbow error during the
+strongest turn, with a 33.37 mm peak step. The trigger wrist
+stayed fixed against the receiver across both passes, and both
+arms replanted after retreating. The open-ground burst kept
+both hands planted through all 178 firing samples. The separate
+reload kept the trigger wrist and elbow fixed. No arm writes or
+first-person frames were missed.
+
+[Cover comparison at half speed](/home/goose/.cache/tfp-cover-extension.E37y5zb6/liberator-trigger-arm-cover.mp4) ·
+[Verified elbow and wrist measurements](/home/goose/.cache/tfp-cover-extension.E37y5zb6/verified-cover-trigger.json)

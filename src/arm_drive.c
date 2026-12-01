@@ -365,7 +365,7 @@ static struct {
     bool on, learn, trigger_release, support_following;
     PlantSupportRelease support_release;
     float support_previous_m, support_departure_ms, support_stance_share;
-    float trigger_previous_m, trigger_departure_ms, trigger_offset_ms, trigger_reload_arm;
+    float trigger_previous_m, trigger_departure_ms, trigger_offset_ms, trigger_reload_arm, trigger_cover_arm;
     unsigned stance, planted_stance;
     uint64_t at, support_return_at, support_free_at;
     Units units;
@@ -2648,7 +2648,7 @@ static bool follow_plant_support(const TfpGraftMatrix *socket, float elapsed, do
 /* Independent shoulder and forearm blends can move the wrist off the grip.
  * Use the blended shoulder and elbow to solve to the intended wrist. */
 static bool plant_arm_to_wrist(unsigned side, const TfpGraftMatrix *wrist, const TfpGraftMatrix *socket, TfpGraftLocal *target,
-                              float follow_ms) {
+                              float follow_ms, bool keep_extension) {
   static const unsigned bones[2][3] = {{10, RIG_ELBOW, RIG_HAND}, {RIG_RIGHT_SHOULDER, RIG_RIGHT_ELBOW, RIG_RIGHT_HAND}};
   const unsigned *nodes = bones[side];
   const unsigned upper = joint_of(nodes[0]), fore = joint_of(nodes[1]), hand = joint_of(nodes[2]);
@@ -2665,7 +2665,16 @@ static bool plant_arm_to_wrist(unsigned side, const TfpGraftMatrix *wrist, const
   const bool lagging = follow_ms >= 0 && follow_plant_support(socket, follow_ms, shoulder, guide);
   TfpOffhand reach = {.has_pole = true, .has_anchor = true};
   tfp_og_sub(guide, shoulder, reach.pole);
-  tfp_og_full(&reach, local, shoulder, local[0].p, elbow.p, upper_length, fore_length, &goal, 0);
+  double stretch = TFP_OG_STRETCH;
+  if (keep_extension) {
+    /* The planted trigger arm may already be almost straight. Starting
+     * the solve should not pull that shoulder forward and bend the elbow. */
+    const TfpOgFrame placed_wrist = tfp_og_then(&local[2], &elbow);
+    double extent[3];
+    tfp_og_sub(placed_wrist.p, local[0].p, extent);
+    stretch = fmax(stretch, fmin(1., tfp_og_len(extent) / (upper_length + fore_length)));
+  }
+  tfp_og_full(&reach, local, shoulder, local[0].p, elbow.p, upper_length, fore_length, &goal, 0, stretch);
   if (!reach.has_full) return false;
   const unsigned joints[3] = {upper, fore, hand};
   for (unsigned i = 0; i < 3; ++i) {
@@ -2702,7 +2711,10 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
     d.plant.units = *u, d.plant.planted_stance = d.plant.stance;
   }
   const float elapsed = d.plant.at && d.now > d.plant.at ? (float)(d.now - d.plant.at) : 0;
-  if (!d.plant.at) d.plant.support_departure_ms = d.plant.trigger_departure_ms = d.plant.trigger_offset_ms = 0;
+  if (!d.plant.at) {
+    d.plant.support_departure_ms = d.plant.trigger_departure_ms = d.plant.trigger_offset_ms = 0;
+    d.plant.trigger_cover_arm = 0;
+  }
   d.plant.at = d.now;
   if (u->gun_away || !u->weapon || !d.now) {
     for (unsigned side = 0; side < 2; ++side) d.plant.arm[side].share = 0, d.plant.arm[side].still_since = 0;
@@ -2714,6 +2726,7 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
     d.plant.trigger_departure_ms = 0;
     d.plant.trigger_offset_ms = 0;
     d.plant.trigger_reload_arm = 0;
+    d.plant.trigger_cover_arm = 0;
     d.plant.support_stance_share = 0;
     return;
   }
@@ -2856,8 +2869,21 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
       elapsed * (TFP_ARM_WEIGHT_MS / PLANT_TRIGGER_ELBOW_MS) : elapsed;
   d.plant.trigger_reload_arm = trigger_share > 0 ?
       tfp_arm_weight_step(d.plant.trigger_reload_arm, !trigger_articulates, articulation_ms) : 0;
-  const float reload_arm = d.plant.trigger_reload_arm;
-  const float trigger_plant = 1.f - reload_arm * reload_arm * (3.f - 2.f * reload_arm);
+  /* The game can turn the rifle aside at cover while leaving the trigger
+   * wrist seated. Let the elbow follow that pose during the support reach
+   * so the shoulder doesn't swing into view with the receiver. */
+  float cover_arm = 0;
+  if (trigger_share > 0 && ready && d.plant.support_release == PLANT_SUPPORT_REACH) {
+    const unsigned upper = joint_of(RIG_RIGHT_SHOULDER), fore = joint_of(RIG_RIGHT_ELBOW);
+    const TfpGraftMatrix held_elbow = tfp_graft_product(&d.plant.locals[fore], &d.plant.locals[upper]);
+    const float gap = grip_gap(held_elbow.values + 12, on_socket[fore].values + 12);
+    cover_arm = fminf(1.f, fmaxf(0.f, (gap - .025f) / .140f));
+  }
+  const float cover_step = fminf(elapsed, 20.f) / 100.f;
+  d.plant.trigger_cover_arm = trigger_share > 0 ?
+      d.plant.trigger_cover_arm + fminf(cover_step, fmaxf(-cover_step, cover_arm - d.plant.trigger_cover_arm)) : 0;
+  const float articulated_arm = fmaxf(d.plant.trigger_reload_arm, d.plant.trigger_cover_arm);
+  const float trigger_plant = 1.f - articulated_arm * articulated_arm * (3.f - 2.f * articulated_arm);
   const bool returning = fitted_hold && d.plant.arm[0].share > 0 && previous_support_share < 1 &&
                          d.plant.arm[0].share >= previous_support_share && d.plant.support_release == PLANT_SUPPORT_HELD &&
                          (previous_support_share == 0 || d.plant.support_following);
@@ -2905,7 +2931,7 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
   const float support_share = d.plant.arm[0].share;
   if (stance_share > 0 || (support_share > 0 && (fitted_moving || returning))) {
     const float follow_ms = returning_fixed ? fminf(elapsed, 20.f) : -1.f;
-    const bool lagging = plant_arm_to_wrist(0, &on_socket[wrists[0]], &socket, target, follow_ms);
+    const bool lagging = plant_arm_to_wrist(0, &on_socket[wrists[0]], &socket, target, follow_ms, false);
     if (returning_fixed && support_share == 1 && lagging) d.plant.arm[0].share = .99f;
   }
   d.plant.support_following = returning && d.plant.arm[0].share < 1;
@@ -2920,10 +2946,10 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
     const TfpGraftMatrix elbow = tfp_graft_product(&d.plant.locals[joint_of(RIG_ELBOW)], &d.plant.locals[joint_of(10)]);
     d.plant.arm[0].wrist = tfp_graft_product(&d.plant.locals[wrists[0]], &elbow);
   }
-  if (d.plant.trigger_release || reload_arm > 0) {
+  if (d.plant.trigger_release || articulated_arm > 0) {
     TfpGraftMatrix wrist;
     if (mix(&on_socket[wrists[1]], &d.plant.arm[1].wrist, trigger_share, &wrist))
-      plant_arm_to_wrist(1, &wrist, &socket, target, -1.f);
+      plant_arm_to_wrist(1, &wrist, &socket, target, -1.f, d.plant.trigger_cover_arm > 0);
   }
 }
 

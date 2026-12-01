@@ -4919,6 +4919,52 @@ static void test_planted_trigger_departure(void) {
   tfp_arm_drive_set_hand_trace(false);
 }
 
+static void test_planted_trigger_cover(float bend) {
+  fresh();
+  evaluate_all(CAMERA);
+  evaluates_rig = evaluates_tree = true;
+  tfp_arm_drive_set_hand_trace(true);
+  tfp_arm_drive_set_planted(true, TFP_ARM_REST_STAND, true);
+  tfp_arm_drive_set(true, true, 1);
+
+  TfpGraftLocal fore = REST, hand = REST;
+  fore.position[0] = hand.position[0] = .28f;
+  const TfpGraftLocal held_fore = tfp_graft_bend_z(fore, bend);
+  const TfpGraftLocal held_hand = tfp_graft_bend_z(hand, -bend);
+  put(locals_of(RIG) + 64 * 30, &REST, 64);
+  put(locals_of(RIG) + 64 * 32, &held_fore, 64);
+  put(locals_of(RIG) + 64 * 34, &held_hand, 64);
+  for (uint64_t t = 1000; t < 1840; t += 40) planted_draw(t);
+  const TfpArmHands carry = planted_draw(1840);
+  CHECK(carry.left_plant == 1 && carry.right_plant == 1);
+
+  const TfpGraftLocal leaning_upper = tfp_graft_bend_z(REST, bend);
+  const TfpGraftLocal leaning_fore = tfp_graft_bend_z(fore, -bend);
+  put(locals_of(RIG) + 64 * 30, &leaning_upper, 64);
+  put(locals_of(RIG) + 64 * 32, &leaning_fore, 64);
+  put(locals_of(RIG) + 64 * 34, &hand, 64);
+  CHECK(hand_trace_gap(carry.right_elbow, planted_draw(1860).right_elbow) < .001f);
+
+  TfpGraftLocal reach = game_locals[13];
+  reach.position[1] += .100f;
+  put(locals_of(RIG) + 64 * 13, &reach, 64);
+  const TfpArmHands first = planted_draw(1880);
+  const bool extended = bend < 20;
+  CHECK(hand_trace_gap(carry.right_elbow, first.right_elbow) < (extended ? .018f : .08f));
+  for (uint64_t t = 1900; t <= 2160; t += 20) {
+    const TfpArmHands leaning = planted_draw(t);
+    CHECK(leaning.right_plant == 1 && hand_trace_gap(carry.right_wrist, leaning.right_wrist) < .001f);
+    if (extended) CHECK(hand_trace_gap(carry.right_elbow, leaning.right_elbow) < .018f);
+    else if (t >= 1980) CHECK(hand_trace_gap(carry.right_elbow, leaning.right_elbow) > .35f);
+  }
+  put(locals_of(RIG) + 64 * 13, &game_locals[13], 64);
+  for (uint64_t t = 2180; t < 2700; t += 20) planted_draw(t);
+  const TfpArmHands home = planted_draw(2700);
+  CHECK(home.left_plant == 1 && home.right_plant == 1);
+  CHECK(hand_trace_gap(carry.right_elbow, home.right_elbow) < .001f);
+  tfp_arm_drive_set_hand_trace(false);
+}
+
 static void test_planted_melee(void) {
   fresh();
   evaluate_all(CAMERA);
@@ -5297,6 +5343,8 @@ int main(int argc, char **argv) {
   test_planted_trigger_release(true);
   test_planted_trigger_release(false);
   test_planted_trigger_departure();
+  test_planted_trigger_cover(90);
+  test_planted_trigger_cover(10);
   test_planted_melee();
   test_planted_fitted_grip();
   test_leave_native_view();
