@@ -2579,3 +2579,25 @@ camera steps, which ranged from 116 to 121 mm across both missions.
 [Dive rises before and after at half speed](/home/goose/.cache/tfp-dive-stance-blend.rIXARgGJ/liberator-dive-rise-comparison.mp4) ·
 [Before and after measurements](/home/goose/.cache/tfp-dive-stance-blend.rIXARgGJ/dive-verification.json) ·
 [Rapid stance replay](/home/goose/.cache/tfp-dive-stance-blend.rIXARgGJ/quick-stance-summary.json)
+
+#### Fitted Liberator across a car vault
+
+City mission 185 paired two crossings of the same wrecked car at
+90° Bodycam. The real Vertical Grip remained resident on the
+regular first-person rig. The second approach started 0.18 m
+from the first approach position and within 0.32° of its heading.
+The game asserted the traversal control mask in both passes. The
+hold lasted 0.820 s with planting and 0.484 s with planting off.
+The body rose 1.25 m and 1.20 m respectively during those holds.
+
+The planted arms reached zero weight 0.134 s after the traversal
+began and stayed there through its release. The fitted support
+wrist reacquired the grip in 0.250 s with planting and 0.251 s
+with planting off. Once seated, the modeled wrist gap stayed
+within 1.88 mm in the planted pass. Full carry returned in
+0.434 s. The trigger wrist stayed fixed relative to the rifle
+through the sampled recovery. The camera stayed in first person
+in both passes.
+
+[Vault entry and grip return at half speed](/home/goose/.cache/tfp-fitted-vault.esjlSQOo/liberator-vault-comparison.mp4) ·
+[Traversal and recovery measurements](/home/goose/.cache/tfp-fitted-vault.esjlSQOo/vault-summary.json)
