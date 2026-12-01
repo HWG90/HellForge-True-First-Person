@@ -1314,7 +1314,9 @@ static void test_fitted_reload_chain(void) {
       rotation(along, -.9 + .7 * fmin(1, frame * seconds / .15), turn);
       arm.fore = matrix(turn, bone);
       arm.upper.values[14] -= .10f * (float)fmin(1, frame * seconds / .15);
+      const Arm native = arm;
       res = tfp_offhand_step(&s, &arm.upper, &arm.fore, &arm.hand, &target, true, seconds);
+      if (!frame) CHECK(res.weight == 0 && !memcmp(&arm, &native, sizeof arm));
       const World pose = world(&arm);
       const double error = gap(pose.h.p, contact);
       CHECK(error <= last_gap + 1e-5);

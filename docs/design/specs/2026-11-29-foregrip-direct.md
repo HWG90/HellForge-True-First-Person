@@ -4868,3 +4868,56 @@ reach in 200 measured frames. The cue remains behind the feel build's
 [Liberator measurements](/home/goose/.cache/tfp-riggs-carry-cue.0Gvnm7xY/reattachment-measurements.json) ·
 [Carry and cue distances](/home/goose/.cache/tfp-riggs-carry-cue.0Gvnm7xY/recovery-cue-measurements.json) ·
 [Late-switch measurements](/home/goose/.cache/tfp-riggs-carry-cue.0Gvnm7xY/adaptive-interruption-measurements.json)
+
+#### Show the captured pose on the first recovery frame
+
+The Adjudicator's native animation moved the wrist about 14 mm
+between the frame before capture and the capture frame. The blend
+also spent that interval advancing the new reach, adding 1.8 to
+2.3 mm of wrist displacement relative to the native pose on the
+first frame. The captured chain now appears at the sampled pose.
+The blend advances using the next frame's interval.
+
+In Riggs' Room, the capture frame matched the native wrist and
+elbow positions with Animated Arms on and off at the trace's
+0.001 mm precision. The peak steps in the reload-exit window
+matched those of the fixed cue alone at 14.0 mm for the wrist
+and 14.5 mm for the elbow. The adaptive reach still settled
+177 ms sooner with either setting, at 32 ms after reload with
+Animated Arms on and 42 ms with it off. In a turn-and-strafe take
+the hand settled 33 ms after reload with zero measured pullback.
+
+The Liberator settled 26 ms before reload ended and showed zero
+pullback. Its late switch to the pistol kept the support-wrist step
+to 4.2 mm. No fitted reach appeared in 200 pistol frames. The
+regression fixture fails on the previous capture behavior at the
+first frame and passes at 30, 60 and 120 FPS with the correction.
+
+[First-frame comparison](/home/goose/.cache/tfp-riggs-clean-takeover.OUdyNwqt/takeover-frame-measurements.json) ·
+[Adjudicator reloads](/home/goose/.cache/tfp-riggs-clean-takeover.OUdyNwqt/adjudicator-reattachment-measurements.json) ·
+[Adjudicator strafe](/home/goose/.cache/tfp-riggs-clean-takeover.OUdyNwqt/moving-reattachment-measurements.json) ·
+[Liberator reloads](/home/goose/.cache/tfp-riggs-clean-takeover.OUdyNwqt/reattachment-measurements.json) ·
+[Liberator switch](/home/goose/.cache/tfp-riggs-clean-takeover.OUdyNwqt/adaptive-interruption-measurements.json)
+
+#### Check which hand moves on the Punisher Plasma
+
+The SG-8P Punisher Plasma equipped with the verified 13-node
+Vertical Grip after the weapon and grip package was resident. A
+shot clear of the platform kept the reload tests in a matched
+stance. Both complete reload traces show the native support wrist
+within 43 mm of the fitted node throughout the reload. It never
+reached the departure threshold used on the Liberator and
+Adjudicator.
+
+The fitted reach started after reload in both configurations.
+The wrist stayed within 5 mm of the intended grip pose starting
+244–252 ms after reload. At steady carry the wrist bone is about
+27 mm from the raw attachment node and within 2 mm of the fitted
+pose target, so the rifles' 20 mm node-radius check is unsuitable
+for this weapon. The next comparison should keep the fitted
+support hold while the native support hand remains near the grip,
+and verify that rifles still let go for their magazine work.
+
+[Verified Plasma fit](/home/goose/.cache/tfp-riggs-clean-takeover.OUdyNwqt/plasma-spawn.json) ·
+[Native support wrist during reload](/home/goose/.cache/tfp-riggs-clean-takeover.OUdyNwqt/plasma-native-support-hand.json) ·
+[Fitted pose distances](/home/goose/.cache/tfp-riggs-clean-takeover.OUdyNwqt/plasma-target-measurements.json)

@@ -422,6 +422,10 @@ static inline TfpOffhandResult tfp_offhand_step(TfpOffhand *s, TfpGraftMatrix *u
                                                 const TfpGraftMatrix *target, bool wanted, double seconds) {
   TfpOffhandResult out = {.reason = TFP_OG_IDLE};
   if (!(seconds >= 0) || seconds > .25) seconds = 0; /* a NaN, a clock that ran back, a long pause: no step */
+  const bool capture = s->freeze_return && !s->return_frozen;
+  /* The native animation already moved during the interval that ends
+   * at capture. Show the captured pose before advancing the reach. */
+  if (capture) seconds = 0;
   const double limit = fmin(TFP_OG_TURN_DPS * seconds, TFP_OG_TURN_CAP) * (TFP_OG_PI / 180);
   out.limit_degrees = (float)(limit * 180 / TFP_OG_PI);
   if (!wanted && !s->active && !(s->weight > 0)) {
@@ -433,7 +437,7 @@ static inline TfpOffhandResult tfp_offhand_step(TfpOffhand *s, TfpGraftMatrix *u
     out.reason = TFP_OG_NOT_RIGID; /* corrections kept as they were for the next frame; this one is drawn as the body has it */
     return out;
   }
-  if (s->freeze_return && !s->return_frozen) {
+  if (capture) {
     s->return_base[0] = *upper;
     s->return_base[1] = *fore;
     s->return_base[2] = *hand;
