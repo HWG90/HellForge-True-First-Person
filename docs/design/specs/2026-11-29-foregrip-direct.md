@@ -2808,3 +2808,14 @@ first-person frames across the four captures.
 [Turn and strafe comparison](/home/goose/.cache/tfp-liberator-plant-current.8g4wyoy3/liberator-carry-comparison.mp4) ·
 [Reload and return to carry](/home/goose/.cache/tfp-liberator-plant-current.8g4wyoy3/liberator-planted-reload.mp4) ·
 [Receiver-relative measurements](/home/goose/.cache/tfp-liberator-plant-current.8g4wyoy3/verified-carry.json)
+
+The feel build reproduced the tested DLL byte for byte. After 426 Python
+tests, all 98 individual shell wrappers and the unique native aggregate
+tests passed, the regular rig candidate was fast-forwarded into local
+`main`. The installed DLL is the captured build. A fresh HellForge launch
+verified its loader checksum and returned to a focused ship on DP-1 with
+the original camera configuration. The preceding DLL is in the promotion
+directory.
+
+[Build and configuration checksums](/home/goose/.cache/tfp-liberator-plant-current.8g4wyoy3/promotion/promoted.sha256) ·
+[Loader receipt](/home/goose/.cache/tfp-liberator-plant-current.8g4wyoy3/promotion/promoted-loader.log)
