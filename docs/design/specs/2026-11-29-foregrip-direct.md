@@ -2751,3 +2751,32 @@ visibility mask was applied again.
 
 [Shield strafe comparison](/home/goose/.cache/tfp-shield-verified.ERTbzFdX/shield-strafe-comparison.mp4) ·
 [Visibility and attachment evidence](/home/goose/.cache/tfp-shield-verified.ERTbzFdX/shield-verification.json)
+
+#### Directional Shield and Peacemaker
+
+Mission 65 tested the same shield visibility change with the SH-51
+Directional Shield and the mission's P-2 Peacemaker. An earlier run
+picked up the shield and stopped when HellForge's catalogue refused
+the harness's Redeemer package. The replay used the regular mission
+sidearm and drew it with the normal input.
+
+The directional shield stayed in the backpack slot. The same
+renderer moved from the body to the regular first-person rig on
+the Peacemaker draw and returned to the body on the Liberator draw.
+With planting on and off, hip strafing, two shots, reload, and aimed
+strafing all kept head visibility active. The camera reports recorded
+zero missed first-person frames and zero attachment refusals.
+The shield's barrier was visible in the aimed footage.
+
+With planting, both hands stayed fixed relative to the sidearm
+during the opening strafe. Full carry returned 0.301 s after the
+reload. At the largest receiver-relative support-wrist step, both
+planting weights were already zero. The wrist moved 286 mm in the
+rotating receiver's coordinates and 3.12 mm relative to the eye.
+The same frame with planting off measured 3.16 mm relative to the
+eye. The hand was behind and about 0.50 m below the camera in both
+passes, outside the captured view.
+
+[Directional Shield comparison](/home/goose/.cache/tfp-directional-native-sidearm.JWnOIUGM/directional-shield-comparison.mp4) ·
+[Shield visibility and attachment evidence](/home/goose/.cache/tfp-directional-native-sidearm.JWnOIUGM/directional-verification.json) ·
+[Reload wrist in eye space](/home/goose/.cache/tfp-directional-native-sidearm.JWnOIUGM/directional-motion-space.json)
