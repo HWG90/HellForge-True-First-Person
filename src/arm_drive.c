@@ -70,6 +70,7 @@
 #include "profile.h"
 #include "snapshot.h"
 #include "private_arms.h"
+#include "vault_mount.h"
 #include <float.h>
 #include <stdio.h>
 
@@ -159,6 +160,8 @@ static struct {
 static bool fitted_plant = true;
 static bool cover_elbow = true;
 typedef struct Api { uint64_t set_local, update_unit; } Api;
+enum { VAULT_ROOT_SLOT = TFP_GRAFT_JOINTS, OWNED_LOCALS = TFP_GRAFT_JOINTS + 1 };
+#define VAULT_ROOT_BIT (UINT64_C(1) << VAULT_ROOT_SLOT)
 typedef struct VisArm { uintptr_t object; uint32_t ref, nodes, node; } VisArm; /* round 67: an arm unit and its bone on the rig's left hand (UINT32_MAX: none) */
 /* The support hand (offhand_grip.h): the grip nodes of one of the gun's units, read once per unit. GRIP_PIN_M: the body's
  * left hand is on a node (retail grip_hand.lua's 2 cm, and a centimetre for the frame it can trail by); GRIP_LEAVE_M: once
@@ -224,10 +227,11 @@ static struct {
    * the unit, so it can be put back after the binding is gone */
   uint64_t owned;
   uintptr_t own_world, own_rig, own_locals, own_worlds;
-  uint32_t own_ref, own_node[TFP_GRAFT_JOINTS], own_arms[ARM_UNITS];
+  uint32_t own_ref, own_node[OWNED_LOCALS], own_arms[ARM_UNITS];
   unsigned own_arm_count;
-  TfpGraftLocal original[TFP_GRAFT_JOINTS], applied[TFP_GRAFT_JOINTS];
+  TfpGraftLocal original[OWNED_LOCALS], applied[OWNED_LOCALS];
   Tree attachments;
+  struct { bool on; Units units; TfpVaultMount timing; float offset[3]; } vault;
   /* the resting weapon pose */
   uint64_t now;  /* the tick's clock; 0: never told, and nothing below happens */
   unsigned rest; /* TFP_ARM_REST_*: what the tick says of this frame */
@@ -724,7 +728,7 @@ static bool restore_with(bool evaluate) {
     if (unit(d.own_ref) != d.own_rig || !ptr(d.own_rig + L_UNIT_WORLD, &world) || world != d.own_world || !ptr(d.own_rig + L_UNIT_LOCALS, &locals) ||
         locals != d.own_locals || !ptr(d.own_rig + L_UNIT_WORLDS, &worlds) || worlds != d.own_worlds || !api(&a))
       return false;
-    for (unsigned i = 0; i < TFP_GRAFT_JOINTS; ++i) {
+    for (unsigned i = 0; i < OWNED_LOCALS; ++i) {
       if (!(d.owned & (UINT64_C(1) << i))) continue;
       TfpGraftLocal now;
       if (!rd(locals + (uintptr_t)d.own_node[i] * sizeof now, &now, sizeof now)) return false;
@@ -733,7 +737,7 @@ static bool restore_with(bool evaluate) {
       if (!d.host.set_local(d.host.user, a.set_local, d.own_ref, d.own_node[i], &game)) return false;
       d.stats.joints++;
     }
-    if (evaluate) {
+    if (evaluate || (d.owned & VAULT_ROOT_BIT)) {
       if (!update(&a, world, d.own_ref) || !refresh_arms(&a, world, d.own_rig, worlds, d.own_arms, d.own_arm_count)) return false;
       /* The evaluated gun and optic in the same frame. A gun already returned to the body belongs to its new parent. */
       if (update_weapon(&a, world, &d.attachments) < 0) return false;
@@ -1820,6 +1824,61 @@ static bool world_of(uintptr_t object, uint32_t node, TfpGraftMatrix *out) {
   uintptr_t worlds;
   return ptr(object + L_UNIT_WORLDS, &worlds) && rd(worlds + 64 * (uintptr_t)node, out, sizeof *out) && tfp_graft_rigid(out);
 }
+static bool vault_target(const Units *u, float offset[3]) {
+  if (!d.vault.on) return false;
+  TfpCameraDrawSample sample;
+  TfpGraftMatrix eye, receiver;
+  if (!d.early_point || !d.bound || d.bound_bend || u->gun_away || !d.host.camera_sample ||
+      !d.host.camera_sample(u->camera_ref, &sample) ||
+      !world_of(u->rig, TFP_GRAFT_RIG_EYE, &eye) || !world_of(u->weapon, 0, &receiver)) {
+    d.vault.timing = (TfpVaultMount){0};
+    return false;
+  }
+  const Units *last = &d.vault.units;
+  if (!same_units(u, last) || u->weapon != last->weapon || u->weapon_ref != last->weapon_ref ||
+      u->camera != last->camera || u->camera_ref != last->camera_ref)
+    d.vault.timing = (TfpVaultMount){0};
+  d.vault.units = *u;
+  return tfp_vault_mount_step(&d.vault.timing, &sample, eye.values + 12, receiver.values + 12, offset);
+}
+
+/* The arms and socket descend from node 7. The camera eye descends
+ * from node 4, outside this branch. Save the root with the other draw
+ * locals and put back the evaluated rig and mounts after the draw. */
+static bool vault_translate(const Units *u, const Api *a, const float offset[3]) {
+  uintptr_t links, locals, worlds;
+  uint32_t root_link, eye_link;
+  TfpGraftLocal game;
+  TfpGraftMatrix parent;
+  Tree tree = {0};
+  const unsigned root = TFP_GRAFT_RIG_ROOT;
+  if (!ptr(u->rig + L_UNIT_LINKS, &links) || !u32(links + 4 * root, &root_link) || root_link != ((5u << 16) | 1) ||
+      !u32(links + 4 * TFP_GRAFT_RIG_EYE, &eye_link) || eye_link != ((4u << 16) | 1) ||
+      !ptr(u->rig + L_UNIT_LOCALS, &locals) || locals != d.locals || !ptr(u->rig + L_UNIT_WORLDS, &worlds) ||
+      !world_of(u->rig, 5, &parent) || !rd(locals + 64 * root, &game, sizeof game) ||
+      !collect(u->world, u->rig, u->weapon, u->weapon_ref, 0, &tree))
+    return true;
+  if (d.owned && (d.own_ref != u->rig_ref || d.own_rig != u->rig || d.own_world != u->world ||
+                  d.own_locals != locals || d.own_worlds != worlds || (d.owned & VAULT_ROOT_BIT)))
+    return false;
+  TfpGraftLocal moved = game;
+  for (unsigned axis = 0; axis < 3; ++axis)
+    for (unsigned i = 0; i < 3; ++i)
+      moved.position[axis] += offset[i] * parent.values[4 * axis + i];
+  d.own_world = u->world, d.own_rig = u->rig, d.own_locals = locals, d.own_worlds = worlds, d.own_ref = u->rig_ref;
+  memcpy(d.own_arms, d.arms, sizeof d.own_arms);
+  d.own_arm_count = d.arm_count;
+  d.attachments = tree;
+  d.original[VAULT_ROOT_SLOT] = game, d.applied[VAULT_ROOT_SLOT] = moved, d.own_node[VAULT_ROOT_SLOT] = root;
+  d.owned |= VAULT_ROOT_BIT;
+  if (!d.host.set_local(d.host.user, a->set_local, u->rig_ref, root, &moved) ||
+      !update(a, u->world, u->rig_ref) || !refresh_arms(a, u->world, u->rig, worlds, d.arms, d.arm_count) ||
+      update_weapon(a, u->world, &tree) <= 0)
+    return false;
+  ++d.stats.joints;
+  memcpy(d.vault.offset, offset, sizeof d.vault.offset);
+  return true;
+}
 /* The arm units of the binding (bind(): the avatar's sleeve and glove slots) that hang on this rig with its world matrices as
  * their external array, each with its bone on the rig's left hand: the node linked to rig node 13, else the one named as rig
  * node 13 is. Looked for again only when a unit is another or has another node count. */
@@ -2433,6 +2492,8 @@ static void hand_sample(const Units *u, bool written) {
                        .animated = d.on, .written = written, .weight = d.on && !d.plant.on ? d.weight : 0,
                        .planted = d.on && d.plant.on, .left_plant = d.plant.arm[0].share,
                        .right_plant = d.plant.arm[1].share, .fire_down = shake.fire};
+  sample.has_vault_mount = written && (d.owned & VAULT_ROOT_BIT);
+  if (sample.has_vault_mount) memcpy(sample.vault_offset, d.vault.offset, sizeof sample.vault_offset);
   sample.melee = written && sample.planted && d.plant.melee.written;
   sample.skin = written && plant_skin.frame.rig_worlds;
   const TfpGraftMatrix in_view = tfp_graft_relative(&receiver, &camera);
@@ -3223,6 +3284,8 @@ static uint32_t drive(const Units *u, bool action, bool reloading) {
   }
   if (!d.bend) vis_begin(u, true); /* round 67: the probe's first point, before any write */
   hand_sample(u, false);
+  float vault_offset[3];
+  const bool vault = vault_target(u, vault_offset);
   if (!ptr(u->rig + L_UNIT_LOCALS, &locals) || locals != d.locals || !ptr(u->rig + L_UNIT_WORLDS, &rig_worlds) || !rd(locals, current, sizeof current) ||
       (!d.bend && !d.plant.on && !body_matrices(u->body, body)))
     return TFP_ARM_READ;
@@ -3238,7 +3301,7 @@ static uint32_t drive(const Units *u, bool action, bool reloading) {
     target[0] = tfp_graft_bend_z(base[0], BEND_DEGREES);
   } else if (d.plant.on) {
     d.grip.held = d.grip.measure = d.gun_updated = false;
-    const bool want_skin = plant_skin.requested && plant_skin.sink == rig_worlds && d.early_point && d.plant.stance &&
+    const bool want_skin = !vault && plant_skin.requested && plant_skin.sink == rig_worlds && d.early_point && d.plant.stance &&
         !action && !reloading && !u->gun_away && !d.owned;
     const bool allow_fitted = want_skin && plant_skin.fitted;
     if (d.gik.on || d.gik.owned) gik_frame(u, &a, allow_fitted);
@@ -3318,6 +3381,7 @@ static uint32_t drive(const Units *u, bool action, bool reloading) {
     if (weapon <= 0) return weapon ? TFP_ARM_FAULT : TFP_ARM_TREE;
   }
   if (!d.bend && !changed && d.gun_updated && keep_gun_together(u, &a) < 0) return TFP_ARM_FAULT; /* round 73: gik_frame's update of the gun when no joint changed */
+  if (vault && !vault_translate(u, &a, vault_offset)) return TFP_ARM_FAULT;
   if (!d.bend && !prepare_skin && !drop_pieces(&a, u->world, u->rig, rig_worlds)) return TFP_ARM_FAULT; /* round 80b */
   vis_measure(TFP_ARM_VIS_WRITTEN); /* round 67: the probe's second point, as the draw is forwarded */
   vis_float(TFP_ARM_VIS_WRITTEN);
@@ -3334,6 +3398,11 @@ void tfp_arm_drive_set(bool on, bool restore_after_draw, float weight) {
 }
 void tfp_arm_drive_set_bend(bool on) { d.bend = on; }
 void tfp_arm_drive_set_early_point(bool on) { d.early_point = on; }
+void tfp_arm_drive_set_vault_mount(bool on) {
+  if (d.vault.on == on) return;
+  d.vault.on = on;
+  d.vault.timing = (TfpVaultMount){0};
+}
 void tfp_arm_drive_set_grip(bool on, bool one_handed) { d.grip.on = on, d.grip.one_handed = one_handed; }
 void tfp_arm_drive_set_game_ik(bool on) { d.gik.on = on; }
 void tfp_arm_drive_set_game_ik_alone(bool on) { d.gik.alone = on; }
@@ -3496,7 +3565,7 @@ unsigned tfp_arm_drive_private_source(uint32_t *rig, unsigned *camera_kind, uint
   return n;
 }
 bool tfp_arm_drive_keep_written(void) {
-  const bool keep = d.reach_keep && d.owned && d.own_reach;
+  const bool keep = d.reach_keep && d.owned && d.own_reach && !(d.owned & VAULT_ROOT_BIT);
   d.reach_kept += keep;
   return keep;
 }
@@ -3703,6 +3772,8 @@ static bool gik_alone_frame(uint64_t world) {
   if (d.bend || ((!d.bound || !same_units(&u, &d.units) || d.bound_bend) && !bind(&u))) d.bound = false; /* no map: the reach does not run */
   vis_begin(&u, false);
   hand_sample(&u, false);
+  float vault_offset[3];
+  const bool vault = vault_target(&u, vault_offset);
   d.grip.seen.ik_alone++;
   d.gun_updated = false;
   gik_frame(&u, &a, false);
@@ -3712,6 +3783,7 @@ static bool gik_alone_frame(uint64_t world) {
   const uint64_t joints = d.stats.joints;
   reach_alone(&u, &a, NULL, true, false);
   if (d.stats.joints != joints && keep_gun_together(&u, &a) < 0) return false;
+  if (vault && !vault_translate(&u, &a, vault_offset)) return false;
   vis_measure(TFP_ARM_VIS_WRITTEN);
   vis_float(TFP_ARM_VIS_WRITTEN);
   hand_sample(&u, true);
@@ -3764,7 +3836,7 @@ bool tfp_arm_drive_render(uint64_t world, bool game_thread) {
        * comes from was retired; the soaks of 2026-11-22 to -24 ran every hold on it, and round 13's on every frame.)
        * The same in a frame whose gun is away while only ready: that is an action's first drawn frame, before the
        * tick that makes the controller hold. */
-      const bool put_back = d.restore_after || d.plant.melee.written;
+      const bool put_back = d.restore_after || d.plant.melee.written || (d.owned & VAULT_ROOT_BIT);
       d.stats.draw.mode = d.hold || u.gun_away ? TFP_ARM_DRAW_HOLD : put_back ? TFP_ARM_DRAW_PUT_BACK : TFP_ARM_DRAW_KEPT;
       return (put_back || d.hold || u.gun_away) && d.owned != 0;
     }
@@ -3780,6 +3852,7 @@ bool tfp_arm_drive_render(uint64_t world, bool game_thread) {
   for (unsigned side = 0; side < 2; ++side) d.plant.arm[side].share = 0, d.plant.arm[side].still_since = 0;
   d.vis.on = false;
   d.bound = false;
+  d.vault.timing = (TfpVaultMount){0};
   restore();
   gik_restore(); /* round 42b: the gun's IK_left too, at once */
   drop_release(NULL); /* round 80b: the pieces' own records */

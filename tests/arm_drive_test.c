@@ -154,6 +154,13 @@ static bool evaluates_rig, evaluates_glove; /* round 67: World.update_unit evalu
 /* round 73: World.update_unit evaluates the gun's units (each on its parent's worlds); cascades_rig: an update of the rig also
  * evaluates the gun hanging on it, but not the gun's own attachments (the float's mechanism, as the fake models it) */
 static bool evaluates_tree, cascades_rig;
+static TfpCameraDrawSample vault_camera;
+static bool vault_fixture;
+static bool camera_sample(uint32_t camera, TfpCameraDrawSample *out) {
+  if (!vault_fixture || camera != CAMERA) return false;
+  *out = vault_camera;
+  return true;
+}
 /* world = local x parent's world for each node linked inside the unit (kind 1, an earlier node) or to its external array (kind 2) */
 static void evaluate_all(uint32_t unit) {
   uint32_t nodes, links[TFP_GRAFT_RIG_NODES];
@@ -176,7 +183,8 @@ static bool is_executable(void *user, uint64_t at) {
 }
 static bool set_local(void *user, uint64_t function, uint32_t unit, uint32_t node, const TfpGraftLocal *local) {
   (void)user;
-  CHECK(function == SET && node < TFP_GRAFT_RIG_NODES && (unit == PRIVATE_ARMS || (node != TFP_GRAFT_RIG_ROOT && node != TFP_GRAFT_RIG_EYE)) && call_count < CALLS);
+  CHECK(function == SET && node < TFP_GRAFT_RIG_NODES &&
+        (unit == PRIVATE_ARMS || (node != TFP_GRAFT_RIG_EYE && (node != TFP_GRAFT_RIG_ROOT || vault_fixture))) && call_count < CALLS);
   if (fault_set_at && sets + 1 == fault_set_at) return false;
   calls[call_count].unit = unit, calls[call_count].node = node, calls[call_count++].update = false;
   sets++;
@@ -218,10 +226,66 @@ static void rig_locals(TfpGraftLocal out[TFP_GRAFT_RIG_NODES]) { CHECK(read_fake
 static void fresh(void) {
   world_setup();
   tfp_arm_drive_reset_for_tests();
-  const TfpArmDriveHost host = {NULL, memory, is_executable, set_local, update_unit, NULL};
+  const TfpArmDriveHost host = {NULL, memory, is_executable, set_local, update_unit, camera_sample};
   tfp_arm_drive_set_host(&host);
   forget_calls();
   fault_set_at = 0, not_executable = 0, evaluates = 0, evaluates_rig = evaluates_glove = evaluates_tree = cascades_rig = false;
+  vault_fixture = false;
+}
+
+static TfpGraftMatrix vault_world(uint32_t unit, uint32_t node) {
+  TfpGraftMatrix matrix;
+  CHECK(read_fake(&f, worlds_of(unit) + node * 64, &matrix, sizeof matrix));
+  return matrix;
+}
+
+static void test_vault_mount(bool animated) {
+  fresh();
+  vault_fixture = true;
+  evaluates_rig = evaluates_tree = evaluates_glove = true;
+  n32(links_of(GUN) + 4, 1); /* the optic's mount follows the receiver */
+  evaluate_all(RIG);
+  evaluate_all(GUN);
+  evaluate_all(OPTIC);
+  evaluate_all(GLOVE);
+  tfp_arm_drive_set(animated, true, 0);
+  tfp_arm_drive_set_grip(true, false);
+  tfp_arm_drive_set_game_ik_alone(!animated);
+  tfp_arm_drive_set_early_point(true);
+  tfp_arm_drive_set_vault_mount(true);
+  const TfpGraftMatrix eye = vault_world(RIG, TFP_GRAFT_RIG_EYE);
+  vault_camera = (TfpCameraDrawSample){.sequence = 1, .tick_ms = 1000, .camera_unit = CAMERA, .mask = 0x20};
+  memcpy(vault_camera.shown, eye.values + 12, 12);
+  memcpy(vault_camera.wanted, vault_camera.shown, 12);
+  CHECK(!tfp_arm_drive_render(WORLD, true));
+  vault_camera.mask = 0;
+  vault_camera.tick_ms += 8, ++vault_camera.sequence;
+  CHECK(!tfp_arm_drive_render(WORLD, true));
+
+  /* The game re-seats the rig but the forwarded camera has the previous target for one draw. */
+  TfpGraftMatrix origin = vault_world(RIG, 0);
+  origin.values[14] -= .1f;
+  put(worlds_of(RIG), &origin, sizeof origin);
+  evaluate_all(RIG);
+  evaluate_all(GUN);
+  evaluate_all(OPTIC);
+  evaluate_all(GLOVE);
+  const TfpGraftMatrix raw_eye = vault_world(RIG, TFP_GRAFT_RIG_EYE), rifle = vault_world(GUN, 0);
+  const TfpGraftMatrix sight = vault_world(OPTIC, 0), glove = vault_world(GLOVE, 0);
+  const TfpGraftMatrix left = vault_world(RIG, 13), right = vault_world(RIG, 34);
+  vault_camera.tick_ms += 8, ++vault_camera.sequence;
+  CHECK(tfp_arm_drive_render(WORLD, true) && stats().owned == 1 && !tfp_arm_drive_keep_written());
+  CHECK(fabsf(vault_world(GUN, 0).values[14] - rifle.values[14] - .1f) < .0001f);
+  CHECK(fabsf(vault_world(OPTIC, 0).values[14] - sight.values[14] - .1f) < .0001f);
+  CHECK(fabsf(vault_world(GLOVE, 0).values[14] - glove.values[14] - .1f) < .0001f);
+  CHECK(fabsf(vault_world(RIG, 13).values[14] - left.values[14] - .1f) < .0001f);
+  CHECK(fabsf(vault_world(RIG, 34).values[14] - right.values[14] - .1f) < .0001f);
+  CHECK(vault_world(RIG, TFP_GRAFT_RIG_EYE).values[14] == raw_eye.values[14]);
+  tfp_arm_drive_after_render();
+  CHECK(!tfp_arm_drive_held() && stats().owned == 0);
+  CHECK(vault_world(GUN, 0).values[14] == rifle.values[14] && vault_world(OPTIC, 0).values[14] == sight.values[14]);
+  CHECK(vault_world(GLOVE, 0).values[14] == glove.values[14]);
+  CHECK(vault_world(RIG, 13).values[14] == left.values[14] && vault_world(RIG, 34).values[14] == right.values[14]);
 }
 
 /* What the retired maths asks for: bound on the frame, the body's socket aligned to the rig's own socket
@@ -5622,6 +5686,8 @@ static void test_piece_drop_redress(void) {
 int main(int argc, char **argv) {
   if (argc != 2 && argc != 3) { fprintf(stderr, "usage: arm_drive_test FIXTURE [EVERY-FRAME-FIXTURE]\n"); return 2; }
   load(argv[1]);
+  test_vault_mount(true);
+  test_vault_mount(false);
   test_off_and_idle();
   test_shake_trace();
   test_hand_trace();

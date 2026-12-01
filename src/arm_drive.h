@@ -131,6 +131,7 @@ void tfp_arm_drive_set_bend(bool on);
 /* Round 69: the drive's writes are made before the render preparation (src/write_point.h, arms_prepare.txt), where the screen
  * shows them; only the probe's reading words change. */
 void tfp_arm_drive_set_early_point(bool on);
+void tfp_arm_drive_set_vault_mount(bool on);
 
 /* The action hold (a probe; docs/design/ACTION-CAMERA.md "Action hold"). Off at the start and for good
  * unless this is called with true; off, nothing below differs from before. While on (the controller is
@@ -597,6 +598,8 @@ typedef struct TfpArmHands {
   float camera_world[6], eye_world[6], root_world[6], socket_world[6], receiver_world[6];
   bool has_camera_sample;
   TfpCameraDrawSample camera_sample;
+  bool has_vault_mount;
+  float vault_offset[3];
 } TfpArmHands;
 void tfp_arm_drive_set_hand_trace(bool on);
 unsigned tfp_arm_drive_hand_take(TfpArmHands *out, unsigned max);

@@ -480,7 +480,7 @@ uint32_t tfp_camera_trace_read(TfpCameraTraceRow *rows, uint32_t capacity);
  * The age is measured when read, before the render preparation. */
 typedef struct TfpCameraDrawSample {
   uint64_t sequence;
-  double age_ms;
+  double tick_ms, age_ms;
   uint32_t camera_unit, mask;
   float wanted[3], shown[3];
 } TfpCameraDrawSample;

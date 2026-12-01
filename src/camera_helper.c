@@ -2827,6 +2827,7 @@ bool tfp_camera_draw_sample(uint32_t camera_unit, TfpCameraDrawSample *out) {
   const double age = now() - draw_sample.tick;
   if (!(age >= 0 && age <= 50)) return false;
   *out = draw_sample.sample;
+  out->tick_ms = draw_sample.tick;
   out->age_ms = age;
   return true;
 }
