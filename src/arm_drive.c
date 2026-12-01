@@ -357,6 +357,7 @@ static struct {
     bool on, learn, trigger_release;
     PlantSupportRelease support_release;
     float support_previous_m;
+    float trigger_previous_m, trigger_departure_ms;
     unsigned stance, planted_stance;
     uint64_t at;
     Units units;
@@ -2601,11 +2602,13 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
     d.plant.units = *u, d.plant.planted_stance = d.plant.stance;
   }
   const float elapsed = d.plant.at && d.now > d.plant.at ? (float)(d.now - d.plant.at) : 0;
+  if (!d.plant.at) d.plant.trigger_departure_ms = 0;
   d.plant.at = d.now;
   if (u->gun_away || !u->weapon || !d.now) {
     for (unsigned side = 0; side < 2; ++side) d.plant.arm[side].share = 0, d.plant.arm[side].still_since = 0;
     d.plant.support_release = PLANT_SUPPORT_HELD;
     d.plant.trigger_release = false;
+    d.plant.trigger_departure_ms = 0;
     return;
   }
 
@@ -2691,10 +2694,21 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
         continue;
       }
     }
-    /* A reload always frees the support hand. Keep a settled trigger hand as long as the game still has it on the grip.
-     * Once that hand starts to release, wait until the reload ends before taking it back. */
+    /* A reload always frees the support hand. Let a sustained trigger-wrist
+     * departure start the blend early, so it finishes before the fast part
+     * of the reach. A brief shift on the grip keeps the hold. */
+    if (side && elapsed > 0) {
+      const bool moving_out = reloading && !action && holding && elapsed <= 80 &&
+                              m - d.plant.trigger_previous_m >= .00012f * elapsed;
+      /* Require at least three samples, including at lower frame rates. */
+      d.plant.trigger_departure_ms = moving_out ? d.plant.trigger_departure_ms + fminf(elapsed, 20) : 0;
+      d.plant.trigger_previous_m = m;
+    }
+    /* Leave the ordinary handoff in charge once the wrist is close to
+     * the contact limit. The early cue is for a gradual departure. */
+    const bool early_departure = m >= .008f && m < .016f && d.plant.trigger_departure_ms >= 60;
     const bool keep_trigger = reloading && !action && side == 1 && d.plant.arm[side].share == 1 &&
-                              within(wrist, &d.plant.arm[side].wrist, .020f, 12.f);
+                              m <= .020f && degrees <= 12.f && !early_departure;
     if (side && reloading && !keep_trigger && holding) d.plant.trigger_release = true;
     const bool keep = (ready && near && (side || d.plant.support_release == PLANT_SUPPORT_HELD)) || keep_trigger;
     /* Yield quickly for the action. Give the elbow time to settle back into carry, especially after ADS. */

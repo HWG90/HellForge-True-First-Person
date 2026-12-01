@@ -2203,3 +2203,40 @@ worktree keeps the easing method.
 [Railgun reload at half speed](/home/goose/.cache/tfp-trigger-elbow-fade.PVSgXXAG/railgun-reload-comparison.mp4) ·
 [Easing measurements](/home/goose/.cache/tfp-trigger-elbow-fade.PVSgXXAG/swap-and-reload-summary.json) ·
 [Experimental solver measurements](/home/goose/.cache/tfp-trigger-elbow-arc.jkyCBpO8/swap-and-reload-summary.json)
+
+#### Begin a gradual trigger-hand release earlier
+
+The Railgun's native trigger wrist starts moving away several frames
+before crossing the 20 mm contact limit. With the previous handoff,
+the elbow was still catching up while the native reach accelerated.
+During reload, steady outward wrist motion at 0.12 m/s for at least
+60 ms of qualifying samples can now start release between 8 and
+16 mm of displacement. Each sample contributes up to 20 ms, so a
+brief grip adjustment observed in two coarse frames keeps its hold.
+The ordinary contact limit still handles a reach that passes through
+that range too quickly.
+
+Mission 135 tested the change at 30 FPS. Both Railgun releases started
+about 134 ms after reload began, with the native wrist 15.4 mm from
+its hold. The trigger elbow peak was 87 mm per sampled frame in both
+passes and in the native comparison. The Peacemaker used its ordinary
+handoff at 18.6 mm. Its trigger elbow peaked at 108 mm with planting
+and 168 mm in the stock animation at that frame rate.
+
+Mission 50 used the same DLL at 60 FPS. The Railgun started releasing
+at 84–85 ms into the reload, about 66 ms earlier than in mission 43.
+Its peak trigger elbow step dropped from about 55 mm to 46 mm in
+both passes, close to the stock animation's peak. The Peacemaker
+released at 434 ms with a 54.88 mm peak, comparable to 436 ms and
+54.75 mm before the change. That ordinary release avoided the 66 mm
+peak measured when an earlier trial allowed the cue at 18.4 mm.
+
+During the moving Liberator reloads, the player strafed and panned
+through 3.92 m at 30 FPS and 5.31 m at 60 FPS. The trigger wrist
+and elbow held their receiver-relative positions at trace precision
+throughout both reloads. The support hand released and both hands
+returned to full carry.
+
+[Railgun reload comparison at half speed](/home/goose/.cache/tfp-trigger-departure-final60.MdvVLVYs/railgun-reload-comparison.mp4) ·
+[60 FPS reload measurements](/home/goose/.cache/tfp-trigger-departure-final60.MdvVLVYs/swap-and-reload-summary.json) ·
+[30 FPS reload measurements](/home/goose/.cache/tfp-trigger-departure-30.q6oTrz7q/swap-and-reload-summary.json)

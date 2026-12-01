@@ -4819,6 +4819,48 @@ static void test_planted_trigger_release(void) {
   tfp_arm_drive_set_hand_trace(false);
 }
 
+static void test_planted_trigger_departure(void) {
+  fresh();
+  evaluate_all(CAMERA);
+  evaluates_rig = evaluates_tree = true;
+  tfp_arm_drive_set_hand_trace(true);
+  tfp_arm_drive_set_planted(true, TFP_ARM_REST_STAND, true);
+  tfp_arm_drive_set(true, true, 1);
+  for (uint64_t t = 1000; t < 1840; t += 40) planted_draw(t);
+  const TfpArmHands carry = planted_draw(1840);
+  CHECK(carry.right_plant == 1);
+
+  reload_flag(true);
+  TfpGraftLocal shoulder = game_locals[30];
+  shoulder.position[0] += .007f;
+  put(locals_of(RIG) + 64 * 30, &shoulder, 64);
+  CHECK(planted_draw(1873).right_plant == 1);
+  shoulder.position[0] += .006f;
+  put(locals_of(RIG) + 64 * 30, &shoulder, 64);
+  CHECK(planted_draw(1906).right_plant == 1);
+  put(locals_of(RIG) + 64 * 30, &game_locals[30], 64);
+  CHECK(planted_draw(1939).right_plant == 1);
+
+  /* A fast motion close to the contact limit waits for the ordinary handoff. */
+  for (unsigned i = 1; i <= 4; ++i) {
+    shoulder.position[0] = game_locals[30].position[0] + .0045f * i;
+    put(locals_of(RIG) + 64 * 30, &shoulder, 64);
+    CHECK(planted_draw(1939 + 17 * i).right_plant == 1);
+  }
+  put(locals_of(RIG) + 64 * 30, &game_locals[30], 64);
+  CHECK(planted_draw(2024).right_plant == 1);
+
+  /* A gradual departure starts release before the normal contact limit. */
+  for (unsigned i = 1; i <= 4; ++i) {
+    shoulder.position[0] = game_locals[30].position[0] + .0025f * i;
+    put(locals_of(RIG) + 64 * 30, &shoulder, 64);
+    const TfpArmHands frame = planted_draw(2024 + 17 * i);
+    if (i < 4) CHECK(frame.right_plant == 1);
+    else CHECK(frame.right_plant < 1 && frame.right_plant > 0);
+  }
+  tfp_arm_drive_set_hand_trace(false);
+}
+
 static void test_planted_melee(void) {
   fresh();
   evaluate_all(CAMERA);
@@ -5123,6 +5165,7 @@ int main(int argc, char **argv) {
   test_planted_reload_release();
   test_planted_support_reach();
   test_planted_trigger_release();
+  test_planted_trigger_departure();
   test_planted_melee();
   test_planted_fitted_grip();
   test_leave_native_view();
