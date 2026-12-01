@@ -408,10 +408,11 @@ typedef struct TfpArmDriveVisible {
   uint32_t frames;                /* primary draws in the native view of the local player's rig (the camera on its eye) */
   uint32_t drive_frames;          /* of them with Animated arms on (the mod's arm copy) */
   uint32_t no_grip;               /* of them with no fitted grip node to measure against */
+  uint32_t skin_frames;           /* fitted grip draws prepared through skin carry */
   bool reach_on;                  /* Animated arms off: the mod's left-arm reach is switched on (tfp_arm_drive_set_visible_hand) */
   uint32_t reach_frames, reach_held; /* Animated arms off: frames the mod's left-arm reach was in force; of them at full weight */
   uint32_t arm_units, hand_bones; /* last frame: glove and sleeve units on the rig; of them with a bone on the rig's left hand */
-  TfpArmDriveVisPoint hand[TFP_ARM_VIS_POINTS];  /* rig node 13 from the fitted grip's node */
+  TfpArmDriveVisPoint hand[TFP_ARM_VIS_POINTS];  /* rig node 13 from the fitted grip's node. Skin frames only contribute at entry. */
   TfpArmDriveVisPoint hand_turn[TFP_ARM_VIS_POINTS]; /* round 67b: rig node 13's turn from the fitted grip's node, degrees */
   uint32_t let_go;                /* round 67b: frames the reach let go because the game's own hand was away (TFP_ARM_VIS_LET_GO_M) */
   TfpArmDriveVisPoint glove[TFP_ARM_VIS_POINTS]; /* the glove's bone on the left hand from the grip's node */

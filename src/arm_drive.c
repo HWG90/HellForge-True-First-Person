@@ -1910,6 +1910,12 @@ static void vis_measure(unsigned point) {
   TfpGraftMatrix hand, grip, bone;
   if (!d.vis.on) return;
   if (unit(d.vis.rig_ref) != d.vis.rig || unit(d.vis.grip_ref) != d.vis.grip) { d.vis.on = false; return; }
+  /* Skin carry leaves the rig and glove's worlds native. Their post-write
+   * matrices do not measure the prepared palette or its render-side refill. */
+  if (point != TFP_ARM_VIS_ENTRY && plant_skin.frame.rig_worlds == d.vis.rig_worlds) {
+    if (point == TFP_ARM_VIS_WRITTEN) v->skin_frames++;
+    return;
+  }
   if (!rd(d.vis.rig_worlds + 64 * RIG_HAND, &hand, sizeof hand) || !tfp_graft_rigid(&hand) || !world_of(d.vis.grip, d.vis.grip_node, &grip)) return;
   { /* round 68: measured against the hold the reach aims at (the node with the hand's pose), and every frame in the gun's */
     uintptr_t gun_worlds;
@@ -2234,7 +2240,8 @@ const char *tfp_arm_drive_visible_line(const TfpArmDriveVisible *v, unsigned par
     if (v->glove[TFP_ARM_VIS_ENTRY].n || v->glove[TFP_ARM_VIS_DRAWN].n) {
       vis_part(glove, sizeof glove, "the glove's bone on the rig's hand", v->glove);
       const size_t at = strlen(glove);
-      if (at < sizeof glove) snprintf(glove + at, sizeof glove - at, ", %.3f m from the rig's hand at most", (double)v->glove_off_m);
+      if (at < sizeof glove && v->glove[TFP_ARM_VIS_DRAWN].n)
+        snprintf(glove + at, sizeof glove - at, ", %.3f m from the rig's hand at most", (double)v->glove_off_m);
     } else snprintf(glove, sizeof glove, "no glove bone on the rig's hand found (%u arm units on the rig)", (unsigned)v->arm_units);
     if (v->own.n) snprintf(own, sizeof own, "%.3f m (%.3f to %.3f) from the gun's own IK_left where the game keeps it", (double)v->own.m, (double)v->own.least_m, (double)v->own.most_m);
     else snprintf(own, sizeof own, "not measured against the gun's own IK_left");
@@ -2266,7 +2273,7 @@ const char *tfp_arm_drive_visible_line(const TfpArmDriveVisible *v, unsigned par
   }
   const char *reading;
   const TfpArmDriveVisPoint *drawn = &v->hand[TFP_ARM_VIS_DRAWN], *gdrawn = &v->glove[TFP_ARM_VIS_DRAWN], *written = &v->hand[TFP_ARM_VIS_WRITTEN];
-  if (!drawn->n) reading = "the draw's return was not measured";
+  if (!drawn->n) reading = v->skin_frames ? "post-entry pose uses the skin palette" : "the draw's return was not measured";
   else if (2 * v->reposed > drawn->n) reading = "the draw moves the hand after this mod's writes (an IK or pose inside it): writes at the hook cannot hold it";
   else if (gdrawn->n && v->glove_off_m > .01f) reading = "the glove's bone is not where the rig's hand is: the drawn glove follows another copy of the pose";
   else if (drawn->most_m <= .02f && (!gdrawn->n || gdrawn->most_m <= .02f))
@@ -2275,7 +2282,10 @@ const char *tfp_arm_drive_visible_line(const TfpArmDriveVisible *v, unsigned par
   else if (written->n && written->most_m > .02f && !v->drive_frames && !v->reach_frames) reading = "off the grip, nothing of this mod moved the arm: the game's pose does not follow the moved IK_left";
   else if (2 * v->let_go > v->frames) reading = "off the grip: the game has the hand away from it (an action it does not flag), so the reach let go";
   else reading = "off the grip as drawn on some frames (easing, an action, or a reach not taken)";
-  if (snprintf(line[0], sizeof line[0], "%s; %s (moved after the writes on %u frames); %s; reading: %s", mode, points, (unsigned)v->reposed, turn,
+  char skipped[56] = "";
+  if (v->skin_frames)
+    snprintf(skipped, sizeof skipped, "; skipped post-entry on %u skin frames", (unsigned)v->skin_frames);
+  if (snprintf(line[0], sizeof line[0], "%s; %s (moved after the writes on %u frames)%s; %s; reading: %s", mode, points, (unsigned)v->reposed, skipped, turn,
                reading) >= (int)sizeof line[0])
     line[0][sizeof line[0] - 2] = '~'; /* cut (never at these numbers' widths: the tests hold it under 690) */
   return line[0];

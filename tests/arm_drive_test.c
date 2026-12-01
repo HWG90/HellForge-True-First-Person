@@ -5198,6 +5198,7 @@ static void test_planted_fitted_skin(void) {
   CHECK(!planted_draw(2816).skin);
   tfp_arm_drive_set_fitted_skin(true, true);
   CHECK(planted_draw(2832).skin);
+  vis_take();
 
   TfpGraftLocal grip;
   CHECK(read_fake(&f, locals_of(FOREGRIP) + 64, &grip, sizeof grip));
@@ -5208,6 +5209,12 @@ static void test_planted_fitted_skin(void) {
   const TfpArmHands settled = planted_draw(2848);
   CHECK(settled.skin && settled.has_reach && settled.left_plant == 1 && !sets && !updates);
   CHECK(hand_trace_gap(settled.left_wrist, settled.grip_target) < .001f);
+  const TfpArmDriveVisible skin = vis_take();
+  CHECK(skin.skin_frames == 1 && skin.hand[TFP_ARM_VIS_ENTRY].n == 1);
+  CHECK(!skin.hand[TFP_ARM_VIS_WRITTEN].n && !skin.hand[TFP_ARM_VIS_DRAWN].n);
+  CHECK(!skin.glove[TFP_ARM_VIS_WRITTEN].n && !skin.glove[TFP_ARM_VIS_DRAWN].n && !skin.has_camera);
+  CHECK(strstr(tfp_arm_drive_visible_line(&skin, 0), "skipped post-entry on 1 skin frames"));
+  CHECK(strstr(tfp_arm_drive_visible_line(&skin, 0), "post-entry pose uses the skin palette"));
 
   const unsigned socket = TFP_GRAFT_RIG_SOCKET;
   TfpGraftLocal pending = game_locals[socket];
