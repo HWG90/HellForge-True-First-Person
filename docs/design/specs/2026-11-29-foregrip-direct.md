@@ -3203,3 +3203,11 @@ yielded the seed for the original dome route on mission 50.
 [Candidate checks](/home/goose/.cache/tfp-native-melee-gate.ZPbkWyom/verified-native-melee.json) ·
 [Half-speed Liberator and Peacemaker footage](/home/goose/.cache/tfp-native-melee-gate.ZPbkWyom/native-firearm-melee.mp4) ·
 [Original landing replay receipt](/home/goose/.cache/tfp-native-melee-gate.ZPbkWyom/original-landing-replay.json)
+
+HellForge loaded the tested build on the normal profile and
+installed the named melee listener. The game returned to the
+ship with focus on DP-1. The view and placement checksums
+matched the pre-test settings.
+
+[Installed checksums](/home/goose/.cache/tfp-native-melee-gate.ZPbkWyom/promotion/promoted.sha256) ·
+[Native listener on the normal profile](/home/goose/.cache/tfp-native-melee-gate.ZPbkWyom/promotion/promoted-melee-signal.log)
