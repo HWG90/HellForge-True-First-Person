@@ -959,9 +959,9 @@ static bool plant_stationary, plant_skin_requested;
  * words style=bodycam|stable|user and arms=on|off|user override the camera style and Animated arms live; fire=off: sustained
  * fire does not hide the arm copy (src/arm_weight.h tfp_arm_fire_step). plant=off restores the arm copy for comparisons.
  * plant_stationary=on requires ground speed near zero when learning planted carry.
- * plant_skin=on presents eligible planted arms through the existing skin copy.
+ * plant_skin=off restores the previous presentation of planted arms.
  * plant_skin=raw skips the binding check for comparisons.
- * fitted_skin=on uses the evaluated socket for a fitted grip with settled native IK.
+ * fitted_skin=off skips the skin copy for fitted grips.
  * fitted_skin=root keeps the previous fit frame for comparison. */
 static void shake_try_poll(uint64_t now) {
   static uint64_t next;
@@ -969,23 +969,26 @@ static void shake_try_poll(uint64_t now) {
   if (now < next) return;
   next = now + 1000;
   char path[MAX_PATH + 32] = "", text[96] = "";
-  if (!user_file_path(path, sizeof path, TFP_SETTINGS_FILE, false)) return;
-  char *slash = strrchr(path, '\\');
-  if (!slash) return;
-  strcpy(slash + 1, "shake_try.txt");
-  const size_t n = read_file(path, text, sizeof text - 1);
-  text[n < sizeof text ? n : sizeof text - 1] = 0;
+  if (user_file_path(path, sizeof path, TFP_SETTINGS_FILE, false)) {
+    char *slash = strrchr(path, '\\');
+    if (slash) {
+      strcpy(slash + 1, "shake_try.txt");
+      const size_t n = read_file(path, text, sizeof text - 1);
+      text[n < sizeof text ? n : sizeof text - 1] = 0;
+    }
+  }
   shake_style = strstr(text, "style=bodycam") ? 1 : strstr(text, "style=stable") ? 0 : -1;
   shake_arms = strstr(text, "arms=on") ? 1 : strstr(text, "arms=off") ? 0 : -1;
   shake_fire_off = strstr(text, "fire=off") != NULL;
   plant_carry = strstr(text, "plant=off") == NULL;
   plant_stationary = strstr(text, "plant_stationary=on") != NULL;
   const bool raw_skin = strstr(text, "plant_skin=raw") != NULL;
-  plant_skin_requested = raw_skin || strstr(text, "plant_skin=on");
+  plant_skin_requested = strstr(text, "plant_skin=off") == NULL;
   tfp_arm_drive_set_plant_skin(plant_skin_requested);
   tfp_render_slot_set_skin_carry_guard(!raw_skin);
-  const bool fitted_socket = strstr(text, "fitted_skin=on") != NULL;
-  tfp_arm_drive_set_fitted_skin(fitted_socket || strstr(text, "fitted_skin=root"), fitted_socket);
+  const bool fitted = strstr(text, "fitted_skin=off") == NULL;
+  const bool fitted_socket = strstr(text, "fitted_skin=root") == NULL;
+  tfp_arm_drive_set_fitted_skin(fitted, fitted_socket);
   arms_live = shake_arms >= 0 ? shake_arms == 1 : arms_option;
   for (char *c = text; *c; ++c) if (*c == '\r' || *c == '\n') *c = ' ';
   if (strcmp(text, told)) {
@@ -1326,12 +1329,17 @@ static void arms_tick(void) {
     const bool animated = arms_live || arms_bend;
     const bool prepare_animated = anim_point_lever >= 0 ? anim_point_lever == 1 : animated_prepare; /* round 85 */
     TfpWritePointWant want = tfp_write_point_want_animated(animated, arms_draw, visible_hand_on, false, prepare_animated);
-#ifdef TFP_FEEL
-    if (plant_skin_requested && want.early && animated) want.slots |= 1u << (TFP_WRITE_POINT_SCENE - 1);
-#endif
     if (head_draw_probe_on) want.slots |= 1u << (TFP_WRITE_POINT_PREPARE - 1);
     if (skin_hold) want = tfp_write_point_hold_skin(want);
-    const TfpWritePointSync sync = tfp_write_point_sync(tfp_render_slot_points_in(), tfp_render_slot_skin_hooked(), want);
+    const unsigned points = tfp_render_slot_points_in();
+    const bool skin_hooked = tfp_render_slot_skin_hooked();
+#ifdef TFP_FEEL
+    /* Add the scene hook once the usual drawing path is ready, so a scene slot
+     * refusal cannot prevent that path from starting. */
+    if (plant_skin_requested && want.early && animated && skin_hooked && (points & want.slots) == want.slots)
+      want.slots |= 1u << (TFP_WRITE_POINT_SCENE - 1);
+#endif
+    const TfpWritePointSync sync = tfp_write_point_sync(points, skin_hooked, want);
     if ((sync.slots_in || sync.slots_out || sync.skin_in) && (!tfp_render_slot_installed() || now >= next_sync)) {
       const unsigned had = tfp_render_slot_points_in();
       const bool had_skin = tfp_render_slot_skin_hooked(), installed = tfp_render_slot_installed();
