@@ -2014,3 +2014,24 @@ filtered.
 
 [Open-ground and cover footage](/home/goose/.cache/tfp-scythe-release.OghChpTy/scythe-planted-arms.mp4) ·
 [Mission 37 hand and movement measurements](/home/goose/.cache/tfp-scythe-release.OghChpTy/cover-summary.json)
+
+#### Liberator turn, strafe and moving reload
+
+Mission 20 tested the support-arm release candidate with the
+AR-23 Liberator, the regular first-person rig, 120° Stable and 60 FPS.
+The planted and native turn passes both travelled 3.2 m and ended
+18–19° from their starting heading. Both wrists and elbows stayed
+fixed relative to the rifle in both modes to trace precision. The
+native turn was replayed after a loss of focus to match the first
+pass's travel and heading.
+
+The player travelled 3.15 m during the planted reload and 2.98 m
+during the native reload. The planted support hand released for the
+magazine and returned to full carry. The trigger wrist and elbow
+stayed fixed relative to the rifle. The support wrist's largest step
+in the first 250 ms was 77.72 mm planted and 77.73 mm native. The
+largest step across the reload was 108.58 mm planted and 108.41 mm
+native. Those moves were present in the game pose at entry.
+
+[Turn and reload footage](/home/goose/.cache/tfp-liberator-candidate.iYAaYrnX/liberator-turn-and-reload.mp4) ·
+[Paired hand traces and movement](/home/goose/.cache/tfp-liberator-candidate.iYAaYrnX/liberator-summary.json)
