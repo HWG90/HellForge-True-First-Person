@@ -487,7 +487,7 @@ typedef struct TfpCameraDrawSample {
 void tfp_camera_set_draw_sample(bool on);
 bool tfp_camera_draw_sample(uint32_t camera_unit, TfpCameraDrawSample *out);
 
-/* Trial: hold the evaluated world eye for the draw that attaches the local
+/* Hold the evaluated world eye for the draw that attaches the local
  * camera to the rig before its first corrected position setter. Game thread. */
 typedef struct TfpCameraDrawEntry {
   uint64_t context_slot, context, world, camera, graph, poses;

@@ -86,11 +86,11 @@ static unsigned depth;                   /* game thread only */
 static char contract_text[200];
 static void (*visibility_probe)(uint64_t world, bool prepare);
 static void (*camera_probe)(uint64_t world, uint64_t camera);
-static bool camera_entry_trial;
+static bool camera_entry_enabled;
 static unsigned camera_entries, camera_entry_restores; /* game thread */
 void tfp_render_slot_set_visibility_probe(void (*probe)(uint64_t world, bool prepare)) { visibility_probe = probe; }
 void tfp_render_slot_set_camera_probe(void (*probe)(uint64_t world, uint64_t camera)) { camera_probe = probe; }
-void tfp_render_slot_set_camera_entry_trial(bool on) { camera_entry_trial = on; }
+void tfp_render_slot_set_camera_entry_enabled(bool on) { camera_entry_enabled = on; }
 void tfp_render_slot_camera_entry_totals(unsigned *held, unsigned *restored) {
   *held = camera_entries;
   *restored = camera_entry_restores;
@@ -931,7 +931,7 @@ static __declspec(noinline) void render_thunk(void *world, void *camera, void *v
       tfp_copy_watch_point(TFP_CW_DRAW);
       tfp_write_point_set(&wp, tfp_render_slot_point());
       drawn = tfp_write_point_draw_begin(&wp, (uint64_t)(uintptr_t)world, &drive_ops);
-      if (camera_entry_trial && tfp_camera_draw_entry_begin((uint64_t)(uintptr_t)world, (uint64_t)(uintptr_t)camera, &eye)) {
+      if (camera_entry_enabled && tfp_camera_draw_entry_begin((uint64_t)(uintptr_t)world, (uint64_t)(uintptr_t)camera, &eye)) {
         eye_held = true;
         ++camera_entries;
       }

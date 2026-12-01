@@ -12,7 +12,7 @@ void tfp_render_slot_set_visibility_probe(void (*probe)(uint64_t world, bool pre
 /* Optional observer of the game thread's primary world-render arguments,
  * after the arm drive has prepared the draw. */
 void tfp_render_slot_set_camera_probe(void (*probe)(uint64_t world, uint64_t camera));
-void tfp_render_slot_set_camera_entry_trial(bool on);
+void tfp_render_slot_set_camera_entry_enabled(bool on);
 void tfp_render_slot_camera_entry_totals(unsigned *held, unsigned *restored);
 /* The contract of build 25480438, reads only: the two images, the primary draw's call bytes, the world
  * renderer's entry, the engine's root and application table, and what the slot holds. NULL: it holds the

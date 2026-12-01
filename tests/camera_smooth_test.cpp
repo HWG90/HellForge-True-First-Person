@@ -211,7 +211,7 @@ int main() {
     const auto *rendered = reinterpret_cast<const float *>(poses + 0x30);
     World::put<uint64_t>(W.a[A_CONTEXT] + 0x180, world);
     standing(g, 3, 8.3, false);
-    g.eye[1] -= .16f;
+    g.eye[1] -= .52f; // a prone support weapon can attach nearly half a metre from the head eye
     g.native(); W.apply(g.s, 0);
     clock_ms += 4;
     float raw[3]; std::memcpy(raw, g.s.rig + 12, sizeof raw);
@@ -238,6 +238,15 @@ int main() {
     World::put<float>(poses + 0x30, raw[0] + .04f);
     CHECK(!tfp_camera_draw_entry_end(&entry));
     CHECK(rendered[0] == raw[0] + .04f);
+
+    g.hip(); g.frame(8.3);
+    g.eye[1] -= 2.0f;
+    g.native(); W.apply(g.s, 0);
+    clock_ms += 4;
+    std::memcpy(raw, g.s.rig + 12, sizeof raw);
+    std::memcpy(reinterpret_cast<void *>(poses + 0x30), raw, sizeof raw);
+    CHECK(!tfp_camera_draw_entry_begin(world, camera, &entry));
+    CHECK(std::memcmp(rendered, raw, sizeof raw) == 0);
     g.end();
     g.s.camera_split = true;
     W.apply(g.s, 0);

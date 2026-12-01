@@ -4371,6 +4371,51 @@ The window recorder could not attach. The switches remain opt-in.
 [Stationary camera verdicts](/home/goose/.cache/tfp-draw-clearance.gu3r1830/swap-verdicts.json) ·
 [Liberator carry verdict](/home/goose/.cache/tfp-draw-clearance.gu3r1830/liberator-strafe-verdict.json)
 
+#### Crouched and prone swap coverage
+
+Body and head height verified both postures on open ground at 120 FPS.
+The crouched Hyena and Peacemaker passed with a largest eye step of
+22.0 mm. Prone re-entry stayed within 14.7 mm for the same weapons.
+One prone exit reached 64.7 mm because of helmet clearance, so earlier
+movement during the holster remains a test option.
+
+When the MG-43 attached while prone, its first draw showed the raw rig
+eye 484 mm away from the previous eye. The next setter supplied the
+corrected position 5.6 ms after that draw. The original entry trial
+allowed up to 320 mm. The entry check now uses the same distance limit
+as the continuity filter in that setter. The camera, rig link, body
+and age checks still apply. The fixture covers a larger attachment
+offset and refuses a displacement above the filter's limit.
+
+[Verified stance replays](/home/goose/.cache/tfp-swap-stance.cffeutb4/stance-swap-results.json) ·
+[Prone MG-43 draw samples](/home/goose/.cache/tfp-swap-stance.cffeutb4/liberator-mg43-prone-trace.log)
+
+#### Rig-entry continuity in the normal Feel build
+
+Rig-entry continuity is now enabled by default. `draw_entry_off.txt`
+allows a baseline replay. While the last corrected camera is native,
+the primary draw skips the policy lock and camera reads.
+
+The default candidate ran with no gameplay trial files. Both Hyena
+re-entries peaked below 10 mm and both Liberator re-entries below
+15 mm. In the prone Liberator and MG-43 replay, the first MG-43 draw
+carried the previous eye through a 445 mm raw rig offset. The draw
+moved less than 1 mm from its predecessor. Its largest subsequent
+re-entry step was 17.6 mm, and the return to the Liberator stayed
+within 10.7 mm. Both writes were restored. The outgoing support swap
+still reached 382 mm with the holster-approach experiment off.
+
+The candidate reached the Hyena's 45° scope and returned to 90° hip
+FOV in 522 draws. A separate swap started in the full scope at 45°,
+selected the Peacemaker with aim held, then drew the Hyena after
+release. Its first head-camera draw moved 111 mm at scope exit.
+The window recorder was unavailable. The Feel build, camera,
+continuity, write-point, guarded-write and Python tests passed.
+
+[Default rifle replays](/home/goose/.cache/tfp-entry-default.78k50zxo/draw-handoff-measurements.json) ·
+[Default prone support replay](/home/goose/.cache/tfp-entry-default.78k50zxo/default-support-verdict.json) ·
+[Full-scope swap](/home/goose/.cache/tfp-entry-default.78k50zxo/default-aimed-swap-verdict.json)
+
 [Stock Liberator comparison at quarter speed](/home/goose/.cache/tfp-dev-room-vault-turn.JVzKU7Mt/liberator-vault-turn-comparison.mp4) ·
 [Per-draw movement from the live captures](/home/goose/.cache/tfp-dev-room-vault-turn.JVzKU7Mt/room-turn-measurements.json) ·
 [Equipped weapon identity](/home/goose/.cache/tfp-dev-room-vault-turn.JVzKU7Mt/room-liberator.json) ·

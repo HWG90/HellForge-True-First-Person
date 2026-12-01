@@ -1,7 +1,7 @@
 /* native/first_person/native_ads_camera.cpp (0.5.41-smooth.66, 1,304 lines)
  * in C11, for build 25480438. The early path forwards native FPV exactly
  * and qualifies ordinary-camera eye correction. The later Feel path adds
- * continuity and an opt-in render-scope camera entry trial.
+ * continuity across the camera setters and the first attached draw.
  *
  * A translation, not a rewrite: every check, its order, every reset, counter
  * and expression is retail's. "cpp:a-b" above a function is its line range in
@@ -2886,7 +2886,7 @@ static bool draw_entry_pose(Policy *p, double tick, TfpCameraDrawEntry *entry) {
   for (unsigned i = 0; i < 3; ++i) entry->held[i] = veil_eye_last[i] + (root[12+i] - smooth.root[i]);
   const float correction = distance(entry->raw, entry->held);
   float current[3];
-  return correction >= .03f && correction <= .32f && parent_current(p, &parent)
+  return correction >= .03f && correction <= smooth_tuning.max_m && parent_current(p, &parent)
       && draw_entry_current(entry) && value(entry->poses + L_MATRIX_POSITION, current)
       && memcmp(current, entry->raw, sizeof current) == 0;
 }
@@ -2894,6 +2894,9 @@ static bool draw_entry_pose(Policy *p, double tick, TfpCameraDrawEntry *entry) {
 bool tfp_camera_draw_entry_begin(uint64_t world, uint64_t camera, TfpCameraDrawEntry *entry) {
   if (!world || !camera || !atomic_load_explicit(&armed, memory_order_acquire)
       || !atomic_load_explicit(&lock_on, memory_order_relaxed) || !atomic_load_explicit(&smooth_on, memory_order_relaxed)) return false;
+  /* The last corrected draw source has to be the head camera. Avoid the
+   * policy lock and camera reads during settled native play. */
+  if (atomic_load_explicit(&lock_last_kind, memory_order_relaxed) != 4) return false;
   policy_acquire();
   *entry = (TfpCameraDrawEntry){.context_slot=policy.c.game + B_GAME_CONTEXT, .context=policy.c.context, .world=world, .camera=camera};
   uint64_t current;
