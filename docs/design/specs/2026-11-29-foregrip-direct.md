@@ -3756,7 +3756,16 @@ visible in the replay. The original log gives the same weapon
 reference on both sides and does not name the changed context
 field.
 
+A diagnostic build reports the first changed pose context field.
+It kept the guarded ownership decisions and passed the backend
+replays. A replay compiled with the diagnostic enabled reported
+the viewmodel or weapon object in the corresponding fixture.
+Mission 52 repeated the stock inputs five times at 120 FPS.
+Each pass had zero misses and the reset did not recur on that
+route. The original mismatch is still open.
+
 [Fitted sprint comparison](/home/goose/.cache/tfp-120fps.M5WeAkeZ/liberator-120fps-handoff.mp4) ·
 [Stock rifle pose reset](/home/goose/.cache/tfp-120fps.M5WeAkeZ/stock-liberator-pose-reset.mp4) ·
 [Pose reset measurements](/home/goose/.cache/tfp-120fps.M5WeAkeZ/pose-drop.json) ·
-[Frame timing and action measurements](/home/goose/.cache/tfp-120fps.M5WeAkeZ/120fps-summary.json)
+[Frame timing and action measurements](/home/goose/.cache/tfp-120fps.M5WeAkeZ/120fps-summary.json) ·
+[Diagnostic repeat measurements](/home/goose/.cache/tfp-pose-retire.JXcUnvHv/120fps-summary.json)
