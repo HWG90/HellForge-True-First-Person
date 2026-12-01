@@ -3537,3 +3537,29 @@ focused on DP-1 at the ship.
 [Matched cover measurements](/home/goose/.cache/tfp-cover-arc.6ri1ThWS/verified-elbow.json) ·
 [Half-speed wall comparison](/home/goose/.cache/tfp-cover-arc.6ri1ThWS/trigger-elbow-cover.mp4) ·
 [Loader receipt](/home/goose/.cache/tfp-cover-arc.6ri1ThWS/promotion/promoted-loader.log)
+
+#### Recheck weapon movement and handoffs on the installed build
+
+Mission 150 ran six captures on the regular first-person rig at
+120 degrees and 60 FPS. Each used the build containing the guided
+trigger elbow. The route repeated turns and strafes on open
+terrain, with the actual rifle, shotgun, sidearm and support
+weapon drawn in turn.
+
+| Weapon and style | Observed hand behavior |
+| --- | --- |
+| Stock AR-23 Liberator, Bodycam | Both wrists stayed fixed in receiver space through the strafe and all 133 firing frames. The support hand released to reload and full carry returned in 301 ms. |
+| SG-8 Punisher, Stable and Bodycam | All four pump strokes crossed 20 mm on the same frame for the wrist and grip. The wrist was within 0.1 mm of the solved target through 64 moving grip frames. Two strokes overlapped the exit from ADS. The trigger hand stayed planted during all three shell reloads. |
+| P-2 Peacemaker, Stable | Aim and reload were observed with one-handed pistols enabled. The hands released for reload and returned to full carry in 301 ms. The sprint input did not register a separate sprint animation. |
+| LAS-98 Laser Cannon, Bodycam | Both hands remained planted through 284 sustained firing frames, including the turns and strafes. The reload input did not start a native reload in this pass. |
+
+The five action captures passed the camera check. The sustained
+Laser Cannon pass stayed on camera kind 6. It produced no
+transition trace for that camera check. Planted skin writes added
+zero receiver motion at trace precision in all six captures.
+The normal profile loaded the same DLL after the tests and
+returned to the ship with focus on DP-1.
+
+[Weapon and animation measurements](/home/goose/.cache/tfp-cover-weapon-matrix.lz1VOqVM/verified-weapon-matrix.json) ·
+[Half-speed replay](/home/goose/.cache/tfp-cover-weapon-matrix.lz1VOqVM/weapon-handoff-replays.mp4) ·
+[Normal profile loader receipt](/home/goose/.cache/tfp-cover-weapon-matrix.lz1VOqVM/normal-loader-hash.log)
