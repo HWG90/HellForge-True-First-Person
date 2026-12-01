@@ -4646,3 +4646,25 @@ for testing alongside the low holster glide and across camera styles.
 The combined trial enables both corrections and retains their
 independent comparison switches. Its change to the drawn camera
 and the longer held-eye glide need qualification in the same run.
+
+#### Test both prone corrections together
+
+A Stable mission pair used the stock AR-23 Liberator and LAS-98 Laser
+Cannon at the same body position and heading, with Animated Arms on.
+The first held-eye offset step fell from 41.7 to 0.5 mm on equip,
+and from 46.9 to 0.5 mm on return. The peak drawn head-camera step
+fell from 34.3 to 17.6 mm on equip and from 36.2 to 20.2 mm on
+return. Native-rig reattachment peaked at 11.1 and 13.0 mm with
+both corrections enabled. All 12 corrected draws restored and
+showed zero visible watched armor passes.
+
+The combined DLL also loaded in Riggs' Developer Section 0.3.0.
+The isolated room used the documented ship-turn option so the
+native first-person rig could attach. The fitted Liberator was
+spawned with the standard Vertical Grip, a 13-node unit with grip
+node 8. The live inventory and rig trace agreed on the spawned
+weapon. The room's original archive was restored after the run.
+
+[Mission measurements](/home/goose/.cache/tfp-prone-swap-combined.jYgLcUaD/exit-measurements.json) ·
+[Mission video at quarter speed](/home/goose/.cache/tfp-prone-swap-combined.jYgLcUaD/stable-liberator-laser-arms-on-root110-baseline-vs-trial.mp4) ·
+[Room fitted weapon](/home/goose/.cache/tfp-riggs-prone.6JRbUfcj/fitted-spawn.json)
