@@ -2985,3 +2985,10 @@ planted, with zero first-person misses or missing arm draws.
 [Installed-build fence measurements](/home/goose/.cache/tfp-obstacle.nFwT1JI3/obstacle-summary.json) ·
 [Revised rock measurements](/home/goose/.cache/tfp-obstacle-candidate.GNoaibkQ/obstacle-summary.json) ·
 [Verified cover and recovery events](/home/goose/.cache/tfp-obstacle-candidate.GNoaibkQ/verified-cover-grip.json)
+
+The arm drive and weight suites passed. A rebuild reproduced the
+tested DLL byte for byte. HellForge loaded that DLL and returned
+to a focused ship on DP-1 with the normal profile.
+
+[Installed checksums](/home/goose/.cache/tfp-obstacle-candidate.GNoaibkQ/promotion/promoted.sha256) ·
+[Loader receipt](/home/goose/.cache/tfp-obstacle-candidate.GNoaibkQ/promotion/promoted-loader.log)
