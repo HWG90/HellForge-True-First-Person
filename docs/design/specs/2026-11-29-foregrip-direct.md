@@ -1931,3 +1931,36 @@ frames per replay. Both directions passed in Stable and Bodycam.
 
 [Recorded walking swap comparison](/home/goose/.cache/tfp-moving-carry.1rE8cI0l/moving-swap-comparison.mp4) ·
 [Ground-motion and hand measurements](/home/goose/.cache/tfp-moving-carry.1rE8cI0l/moving-summary.json)
+
+#### Automatic sidearm, beam weapon and belt-fed support checks
+
+Mission 15 used the game briefing's P-19 Redeemer and LAS-5 Scythe.
+Selecting the MG-43 stratagem loaded its assets. The harness
+spawned the ground pickup and used the normal interact input.
+Every measured weapon was verified in hand on the regular
+first-person rig.
+
+| Weapon | Time to full carry after moving draw | Moving frames fully planted | Native reload |
+| --- | ---: | ---: | --- |
+| P-19 Redeemer | 0.550 s | 81 | Magazine |
+| LAS-5 Scythe | 0.551 s | 83 | Heat sink |
+| MG-43 Machine Gun | 0.548 s | 58 | Stationary belt |
+
+At 120° Stable and approximately 60 FPS, both wrists and elbows
+remained fixed relative to each receiver through the planted
+movement samples at trace precision. All three replays began the
+reload with a fully planted carry, released both hands in the actual
+reload and returned to full carry. The MG-43's largest trigger-wrist
+step was 67 mm during the belt reload. It was the same before and
+after the arm drive wrote the joints, when both carry weights were
+zero.
+
+The Scythe's support hand temporarily released on two of the moving
+beam bursts beside a rock. Its native wrist moved about 14 cm from
+its prior hold while its trigger hand stayed planted. The stationary
+beam pass held both hands until the heat-sink reload. Open ground
+and close cover need separate moving beam replays to tell which part
+of that motion the player should see.
+
+[Recorded reloads](/home/goose/.cache/tfp-weapon-native.bhEV0XTG/reloading-weapon-matrix.mp4) ·
+[Weapon and hand measurements](/home/goose/.cache/tfp-weapon-native.bhEV0XTG/matrix-summary.json)
