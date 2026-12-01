@@ -8,7 +8,7 @@
  *    (count and hash) must be equal.
  * Built twice by tests/run-vectors-locomotion.sh: with the two open sprint
  * tests switched on (LOCOMOTION_OPEN_CONSTANTS, full comparison with retail),
- * and as shipped, where sprint must be retail's answer narrowed to l3 == 71. */
+ * and as shipped, using layer 3 or the exact on-foot mission gait. */
 #include "locomotion.h"
 #include "vectors/locomotion_vectors.h"
 #include <stdio.h>
@@ -16,9 +16,9 @@
 #include <string.h>
 
 #ifdef LOCOMOTION_OPEN_CONSTANTS
-#define SPRINT(retail, has_l3, l3) ((retail) != 0)
+#define SPRINT(retail, has_l3, l3, mission_gait) ((retail) != 0)
 #else
-#define SPRINT(retail, has_l3, l3) ((retail) != 0 && (has_l3) && (l3) == 71)
+#define SPRINT(retail, has_l3, l3, mission_gait) ((retail) != 0 && (((has_l3) && (l3) == 71) || (mission_gait)))
 #endif
 
 static bool same(double c, double retail) {
@@ -121,7 +121,11 @@ static unsigned pure(unsigned *numbers) {
       for (int k = 0; k < 3; k++) { action.has[layers[k]] = av->has[k] != 0; action.states[layers[k]] = av->state[k]; }
       bool got = tfp_locomotion_sprinting(av->table ? &action : NULL, v->verified != 0, fv->size >= 0 ? fv->bytes : NULL,
                                           fv->size >= 0 ? (size_t)fv->size : 0);
-      if (got != SPRINT(v->ok, av->has[1], av->state[1])) { bad = true; snprintf(what, sizeof what, "sprinting: C %d, retail %d", got, v->ok); }
+      if (got != SPRINT(v->ok, av->has[1], av->state[1],
+                        av->has[2] && av->state[2] == 36 && fv->size == 24 && fv->bytes[9] == 0x84)) {
+        bad = true;
+        snprintf(what, sizeof what, "sprinting: C %d, retail %d", got, v->ok);
+      }
     } else {
       const LVValue *vv = lv_values + v->value;
       TfpLocomotionValue value = {vv->v[0], vv->v[1], vv->v[2], vv->v[3], vv->v[4], vv->v[5], vv->present};
@@ -233,7 +237,8 @@ int main(int argc, char **argv) {
         numbers += 2;
         if (!same(out.camera_basis[k], v->camera[k]) || !same(out.parent_basis[k], v->parent[k])) { bad = true; snprintf(what, sizeof what, "basis entry %d", k); }
       }
-      if (!bad && (out.ads != (v->ads != 0) || out.shoulder_aim != (v->shoulder_aim != 0) || out.sprint != SPRINT(v->sprint, v->has_l3, v->l3) ||
+      if (!bad && (out.ads != (v->ads != 0) || out.shoulder_aim != (v->shoulder_aim != 0) ||
+                   out.sprint != SPRINT(v->sprint, v->has_l3, v->l3, v->has_l14 && v->l14 == 36 && v->flags[9] == 0x84) ||
                    out.reload != (v->reload != 0) || memcmp(out.stance_flags, v->flags, 24) || out.has_action != (v->has_action != 0) ||
                    (out.has_action && (strcmp(out.action_resource, v->resource) || out.action_verified != (v->verified != 0) ||
                                        out.has_l1 != (v->has_l1 != 0) || out.has_l3 != (v->has_l3 != 0) || out.has_l14 != (v->has_l14 != 0) ||
@@ -292,7 +297,7 @@ int main(int argc, char **argv) {
 #ifdef LOCOMOTION_OPEN_CONSTANTS
   const char *mode = "with the two open sprint tests switched on";
 #else
-  const char *mode = "as shipped (sprint: retail's answer narrowed to l3 == 71)";
+  const char *mode = "as shipped (sprint: layer 3 or exact on-foot mission gait)";
 #endif
   printf("Locomotion, %s: %u pure operations and %u samples answered as retail's locomotion.lua (%s): %u sampled, the rest "
          "refused with the same text; %u on-foot tests as retail's backend; %u doubles equal bit for bit; %u memory reads in retail's order\n",

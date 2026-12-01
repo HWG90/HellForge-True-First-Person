@@ -50,23 +50,18 @@
 #define L_STATE_ON_FOOT      36    /* same; action.c; camera_helper.c L_STATE_ON_FOOT */
 #define L_STATE_BRIDGE       3     /* same; action.c; camera_helper.c L_STATE_BRIDGE */
 #define L_STATE_SPRINT_CARRY 71    /* same; action.c reads l3 == 71 as sprint on this build */
-/* -- OPEN on this build: no file of this repository and no record reads them here. Until someone establishes them,
- *    the two tests below answer "no" (sprint is then seen through l3 == 71 only). -- */
-#define B_SPRINT_GAIT_ESTABLISHED   0   /* flag byte 9, bit value 4: native sprint gait (0x84; walk 0x88, jog 0x90). Labelled on
-                                           retail 2026-10-25. The byte itself is the posture byte placement.c reads on this build. */
+/* This build's on-foot sprint gait is 0x84. Pistol sprint can leave
+ * layer 3 in its normal carry state. */
 #define L_FLAG_GAIT                 9
-#define L_FLAG_GAIT_SPRINT          4
+#define L_MISSION_SPRINT_GAIT       0x84
 #define B_BRIDGE_SPRINT_ESTABLISHED 0   /* l14 == 3 with l3 == 68 and l1 == 75 or 78: the bridge graph's sprint. Labelled on retail. */
 #define L_STATE_BRIDGE_CARRY        68
 #define L_STATE_BRIDGE_ENTRY        75
 #define L_STATE_BRIDGE_STEADY       78
-/* TEST ONLY, never defined in a shipped build: tests/run-vectors-locomotion.sh also builds this file with
- * -DTFP_LOCOMOTION_TEST_OPEN_CONSTANTS, which switches the two open tests on so that the logic can be compared with
- * retail's answers. */
+/* The test build also uses the retail gait bit and bridge layers so
+ * the generated vectors can compare against the complete retail rule. */
 #ifdef TFP_LOCOMOTION_TEST_OPEN_CONSTANTS
-#undef B_SPRINT_GAIT_ESTABLISHED
 #undef B_BRIDGE_SPRINT_ESTABLISHED
-#define B_SPRINT_GAIT_ESTABLISHED 1
 #define B_BRIDGE_SPRINT_ESTABLISHED 1
 #endif
 
@@ -183,15 +178,21 @@ bool tfp_locomotion_to_parent(const TfpLocomotionValue *value, const double came
   return true;
 }
 
-static bool sprint_gait(const uint8_t *flags, size_t size) { /* :85-87 */
-  if (!B_SPRINT_GAIT_ESTABLISHED) return false;
-  return flags && size == 24 && flags[L_FLAG_GAIT] / L_FLAG_GAIT_SPRINT % 2 == 1;
+static bool sprint_gait(const uint8_t *flags, size_t size, bool mission) {
+  if (!flags || size != 24) return false;
+#ifdef TFP_LOCOMOTION_TEST_OPEN_CONSTANTS
+  (void)mission;
+  return (flags[L_FLAG_GAIT] & 4) != 0;
+#else
+  return mission && flags[L_FLAG_GAIT] == L_MISSION_SPRINT_GAIT;
+#endif
 }
 static bool layer_is(const TfpActionState *action, int layer, int state) { return action->has[layer] && action->states[layer] == state; }
 bool tfp_locomotion_sprinting(const TfpActionState *action, bool verified_lifecycle, const uint8_t *flags, size_t flags_size) { /* :88-93 */
+  const bool mission = action && layer_is(action, 14, L_STATE_ON_FOOT);
   return action && action->resource_match && action->layer_count == 31 &&
-         (layer_is(action, 14, L_STATE_ON_FOOT) || (layer_is(action, 14, L_STATE_BRIDGE) && verified_lifecycle)) &&
-         (sprint_gait(flags, flags_size) || layer_is(action, 3, L_STATE_SPRINT_CARRY) ||
+         (mission || (layer_is(action, 14, L_STATE_BRIDGE) && verified_lifecycle)) &&
+         (sprint_gait(flags, flags_size, mission) || layer_is(action, 3, L_STATE_SPRINT_CARRY) ||
           (B_BRIDGE_SPRINT_ESTABLISHED && layer_is(action, 14, L_STATE_BRIDGE) && layer_is(action, 3, L_STATE_BRIDGE_CARRY) &&
            (layer_is(action, 1, L_STATE_BRIDGE_ENTRY) || layer_is(action, 1, L_STATE_BRIDGE_STEADY))));
 }

@@ -3,7 +3,7 @@
 # answers (tests/vectors/locomotion_vectors.h, cut by tools/retail_ref/gen_locomotion.py): the pure
 # functions bit for bit, the sampler on the same scenes in retail's memory layout (Lua) and build
 # 25480438's (C). Two builds of the C file are run: with its two open sprint tests switched on
-# (everything must equal retail) and as shipped (the open tests answer "no").
+# (everything must equal retail) and as shipped (layer 3 or the exact mission gait).
 # Prints one summary line per build; exits non-zero on any difference. Needs only a C compiler.
 #   tests/run-vectors-locomotion.sh [retail commit the vectors must come from]
 # TFP_LOCOMOTION_SOURCE / TFP_LOCOMOTION_WORK: another C source / build folder (the mutation check

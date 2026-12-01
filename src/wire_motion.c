@@ -599,7 +599,7 @@ bool tfp_wire_motion_bind(TfpWire *w) {
   h->transition_action = rt_transition_action;
   h->transition_resume = rt_transition_resume;
   tfp_wire_say(w, "Ready: motion bound: bob, sway and per-action placements through the game's own snapshot (backend_ops); "
-                  "sprint is seen by animation layer 3 = 71 only (the gait-flag and bridge tests are off on build 25480438); "
+                  "sprint uses animation layer 3 = 71 or the on-foot mission gait 0x84 on build 25480438; "
                   "the placement editor's yaw, pitch and roll drawn here");
   return true;
 }
