@@ -4768,6 +4768,20 @@ static void test_planted_skin(void) {
   CHECK(!memcmp(rows[0].receiver, rows[1].receiver, sizeof rows[0].receiver));
   const TfpArmSkinFrame *frame = tfp_arm_drive_skin_pose();
   CHECK(frame && frame->rig_worlds == worlds_of(RIG));
+  const uint64_t binding = frame->binding;
+  CHECK(binding && tfp_arm_drive_skin_scene(WORLD) == binding);
+  CHECK(tfp_arm_drive_skin_scene(WORLD + 8) == 0);
+  break_snapshot();
+  CHECK(tfp_arm_drive_skin_scene(WORLD) == 0);
+  mend_snapshot();
+  CHECK(tfp_arm_drive_skin_scene(WORLD) == binding);
+  /* A different unit on the same first-person rig invalidates the old
+   * palette, even when the game reused the weapon entity. */
+  make_unit(GUN2, 4, object_of(RIG), (8u << 16) | 2);
+  gun_is(GUN2);
+  CHECK(tfp_arm_drive_skin_scene(WORLD) == tfp_plant_skin_binding(RIG, GUN2));
+  CHECK(tfp_arm_drive_skin_scene(WORLD) != binding);
+  gun_is(GUN);
   const TfpSkinEarly *rig = &frame->mesh[0].pose;
   CHECK(!rig->mask[TFP_GRAFT_RIG_ROOT] && !rig->mask[TFP_GRAFT_RIG_SOCKET] && !rig->mask[TFP_GRAFT_RIG_EYE]);
   CHECK(rig->nodes && rig->mask[13]);
@@ -4780,6 +4794,7 @@ static void test_planted_skin(void) {
   CHECK(!sets && !updates);
 
   reload_flag(true);
+  CHECK(tfp_arm_drive_skin_scene(WORLD) == 0);
   tfp_arm_drive_set_rest(2080, TFP_ARM_REST_STAND, 0);
   if (tfp_arm_drive_render(WORLD, true)) tfp_arm_drive_after_render();
   CHECK(!tfp_arm_drive_skin_pose());

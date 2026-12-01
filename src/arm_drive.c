@@ -3110,6 +3110,7 @@ static bool plant_skin_prepare(const Units *u, uintptr_t rig_worlds, const TfpGr
     mesh->worlds = worlds;
   }
   frame->rig_worlds = rig_worlds;
+  frame->binding = tfp_plant_skin_binding(u->rig_ref, u->weapon_ref);
   return true;
 }
 
@@ -3327,6 +3328,18 @@ void tfp_arm_drive_set_fitted_skin(bool on, bool fit_in_socket) {
 void tfp_arm_drive_set_skin_sink(uint64_t rig_worlds) { plant_skin.sink = rig_worlds; }
 const TfpArmSkinFrame *tfp_arm_drive_skin_pose(void) {
   return plant_skin.frame.rig_worlds ? &plant_skin.frame : NULL;
+}
+
+/* The local binding whose arm pose is allowed onto this scene's jobs.
+ * Sample after native animation and before the scene workers take the pose. */
+uint64_t tfp_arm_drive_skin_scene(uint64_t world) {
+  if (!d.has_host || !d.on || !d.plant.on || !plant_skin.requested || d.hold) return 0;
+  TfpSnapshot scene;
+  if (!tfp_snapshot(mem(), TFP_SNAPSHOT_FULL, &scene, NULL, 0) || scene.world != world ||
+      scene.camera_kind != 6 || !scene.safe || !scene.weapon_ready ||
+      scene.aiming || scene.shoulder_aim || scene.reloading)
+    return 0;
+  return tfp_plant_skin_binding(scene.viewmodel, scene.weapon_unit);
 }
 /* ---- round 82: the private arms (src/private_arms.h; arm_drive.h tfp_arm_drive_private_frame) ---- */
 static struct { uint32_t ref; TfpArmPrivateStats st; } pv;

@@ -954,12 +954,13 @@ static bool plant_carry =
 static int shake_style = -1, shake_arms = -1; /* round 78 lever (shake_try.txt): -1 the user's, 0 off / Stable, 1 on / Bodycam */
 static void option_arms(void *user, bool on) { (void)user; arms_option = on; arms_live = shake_arms >= 0 ? shake_arms == 1 : on; }
 #ifdef TFP_FEEL
-static bool plant_stationary;
+static bool plant_stationary, plant_skin_requested;
 /* Round 78 lever (feel build, a test): shake_try.txt in the user's folder (beside locked_view.json), read once a second:
  * words style=bodycam|stable|user and arms=on|off|user override the camera style and Animated arms live; fire=off: sustained
  * fire does not hide the arm copy (src/arm_weight.h tfp_arm_fire_step). plant=off restores the arm copy for comparisons.
  * plant_stationary=on requires ground speed near zero when learning planted carry.
  * plant_skin=on presents eligible planted arms through the existing skin copy.
+ * plant_skin=raw skips the binding check for comparisons.
  * fitted_skin=on uses the evaluated socket for a fitted grip with settled native IK.
  * fitted_skin=root keeps the previous fit frame for comparison. */
 static void shake_try_poll(uint64_t now) {
@@ -979,7 +980,10 @@ static void shake_try_poll(uint64_t now) {
   shake_fire_off = strstr(text, "fire=off") != NULL;
   plant_carry = strstr(text, "plant=off") == NULL;
   plant_stationary = strstr(text, "plant_stationary=on") != NULL;
-  tfp_arm_drive_set_plant_skin(strstr(text, "plant_skin=on") != NULL);
+  const bool raw_skin = strstr(text, "plant_skin=raw") != NULL;
+  plant_skin_requested = raw_skin || strstr(text, "plant_skin=on");
+  tfp_arm_drive_set_plant_skin(plant_skin_requested);
+  tfp_render_slot_set_skin_carry_guard(!raw_skin);
   const bool fitted_socket = strstr(text, "fitted_skin=on") != NULL;
   tfp_arm_drive_set_fitted_skin(fitted_socket || strstr(text, "fitted_skin=root"), fitted_socket);
   arms_live = shake_arms >= 0 ? shake_arms == 1 : arms_option;
@@ -1322,6 +1326,9 @@ static void arms_tick(void) {
     const bool animated = arms_live || arms_bend;
     const bool prepare_animated = anim_point_lever >= 0 ? anim_point_lever == 1 : animated_prepare; /* round 85 */
     TfpWritePointWant want = tfp_write_point_want_animated(animated, arms_draw, visible_hand_on, false, prepare_animated);
+#ifdef TFP_FEEL
+    if (plant_skin_requested && want.early && animated) want.slots |= 1u << (TFP_WRITE_POINT_SCENE - 1);
+#endif
     if (head_draw_probe_on) want.slots |= 1u << (TFP_WRITE_POINT_PREPARE - 1);
     if (skin_hold) want = tfp_write_point_hold_skin(want);
     const TfpWritePointSync sync = tfp_write_point_sync(tfp_render_slot_points_in(), tfp_render_slot_skin_hooked(), want);
@@ -1620,6 +1627,11 @@ static void arms_tick(void) {
         if (early[0] || early[1] || early[2])
           say("Skin: early: %llu workers' messages refilled as they were copied, from the last frame's reach on the rig's node 7 as found; %llu left; %llu nodes kept at the writes",
               (unsigned long long)early[0], (unsigned long long)early[1], (unsigned long long)early[2]);
+        uint64_t matched, rejected, stale;
+        tfp_render_slot_skin_carry_counts(&matched, &rejected, &stale);
+        if (matched || rejected || stale)
+          say("Skin: carry: matched=%llu rejected=%llu unchecked=%llu", (unsigned long long)matched,
+              (unsigned long long)rejected, (unsigned long long)stale);
         const char *applied = tfp_render_slot_apply_line();
         if (applied) say("Skin: applied: %s", applied);
         if (probe[0] || probe[1] || probe[2] || probe[3] || probe[4])
