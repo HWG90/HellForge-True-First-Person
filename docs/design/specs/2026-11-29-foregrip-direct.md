@@ -3979,3 +3979,65 @@ the ship with focus on DP-1.
 [Rubble vault at one-eighth speed](/home/goose/.cache/tfp-vault-presentation-order.uxQt1oP5/one-draw-vault-delay.mp4) ·
 [Diagnostic load receipt](/home/goose/.cache/tfp-vault-presentation-order.uxQt1oP5/verified-diagnostic-loader.log) ·
 [Normal load receipt](/home/goose/.cache/tfp-vault-presentation-order.uxQt1oP5/verified-normal-loader.log)
+
+#### Move the visible rig with the camera during vault recovery
+
+The opt-in trial writes the translation at presentation root 7
+after the normal arm pose. It refreshes the sleeves, gloves,
+weapon, and verified attachments before render preparation.
+The existing arm draw transaction restores the original local
+record and evaluates the model again after the draw. The fixture
+covers both Animated Arms settings and confirms that the camera
+eye stays on its own branch.
+
+The first version activated on the forwarded camera sample.
+On the north-return route at 120 FPS, the recorded camera unit
+still agreed with the native rig eye on the first corrected draw.
+Its position disagreed with the forwarded position by 121 mm.
+The trial lifted the rifle 120 mm while the camera was still at
+the lower position. That lift was visible in the capture.
+Measuring the scene against the forwarded position had hidden it.
+The direct camera-unit measurement gives a 128.61 mm step for
+that trial, compared with a 124.63 mm step in its native inputs.
+The disabled-control video was obscured by a blast. The Animated
+Arms on attempt was interrupted by a ragdoll before it supplied
+a comparable exit.
+
+The revised gate samples the world camera transform read at render
+preparation. On a replay of the first trial, that rule waits for
+the next draw, when the camera separates from the rig. It predicts
+0.44 mm movement on the frame that previously lifted the rifle and
+0.57 mm on the following frame. A 40.48 mm native shift of the
+receiver relative to the rig is a separate input and stays present.
+
+At 120 FPS in the second mission instance, the stock Liberator
+with Animated Arms off triggered the revised gate on two runs.
+The normal-pitch crossing reduced the largest receiver step
+relative to the camera unit from 139.11 mm to 7.15 mm. On the
+trigger draw itself the step was 1.73 mm. The run at about
+13 degrees of pitch reduced the largest step from 59.06 mm
+to 20.28 mm. The camera and rig eye held their measured
+positions through the write on both runs. The four arm joints
+retained their rifle-relative positions on both trigger draws.
+The correction-off control measured a 92.33 mm step on another
+crossing at the same start. Obstacles hid the rifle during the
+first qualifying capture. The higher-pitch footage shows the
+rifle through the transition.
+
+The open-cover Animated Arms on run reached a native vault with
+a 2.93 mm step, below the activation threshold. A live qualifying
+Animated Arms on run and fitted-weapon coverage are still needed.
+Both 30- and 120-frame arm fixtures passed with the revised rule,
+including the case where the camera follows the raw rig on one
+draw before its correction shows up in the scene.
+
+The regular DLL and saved settings were restored and verified at
+the ship with focus on DP-1. The correction remains an opt-in trial.
+
+[First trial's upward flick](/home/goose/.cache/tfp-vault-mount-trial.0dgZuZcc/first-trial-visible-flick.mp4) ·
+[Measurements relative to the camera unit](/home/goose/.cache/tfp-vault-mount-trial.0dgZuZcc/initial-actual-camera.json) ·
+[Replay using the camera unit](/home/goose/.cache/tfp-vault-render-camera.rsAJqdrK/replay-actual-camera.json) ·
+[Revised live draw measurements](/home/goose/.cache/tfp-vault-render-camera.rsAJqdrK/verified-active.json) ·
+[Revised vault footage at one-eighth speed](/home/goose/.cache/tfp-vault-render-camera.rsAJqdrK/liberator-vault-revised.mp4) ·
+[Trial load receipt](/home/goose/.cache/tfp-vault-render-camera.rsAJqdrK/verified-trial-loader.log) ·
+[Restored build receipt](/home/goose/.cache/tfp-vault-render-camera.rsAJqdrK/verified-normal-loader.log)
