@@ -4747,6 +4747,41 @@ static void test_planted_reload_release(void) {
   tfp_arm_drive_set_hand_trace(false);
 }
 
+static void test_planted_support_reach(void) {
+  fresh();
+  evaluate_all(CAMERA);
+  evaluates_rig = evaluates_tree = true;
+  tfp_arm_drive_set_hand_trace(true);
+  tfp_arm_drive_set_planted(true, TFP_ARM_REST_STAND, true);
+  tfp_arm_drive_set(true, true, 1);
+  for (uint64_t t = 1000; t < 1840; t += 40) planted_draw(t);
+  const TfpArmHands carry = planted_draw(1840);
+  CHECK(carry.left_plant == 1 && carry.right_plant == 1);
+
+  TfpGraftLocal reach = game_locals[13];
+  for (unsigned i = 1; i <= 6; ++i) {
+    reach.position[1] = game_locals[13].position[1] + .006f * i;
+    put(locals_of(RIG) + 64 * 13, &reach, 64);
+    const TfpArmHands drift = planted_draw(1840 + 40 * i);
+    CHECK(drift.left_plant == 1 && hand_trace_gap(carry.left_wrist, drift.left_wrist) < 1e-4f);
+  }
+
+  TfpArmHands previous = carry;
+  for (unsigned i = 0; i < 15; ++i) {
+    reach.position[1] = game_locals[13].position[1] + fminf(.048f + .012f * i, .145f);
+    put(locals_of(RIG) + 64 * 13, &reach, 64);
+    const TfpArmHands frame = planted_draw(2097 + 17 * i);
+    CHECK(hand_trace_gap(previous.left_wrist, frame.left_wrist) < .020f);
+    CHECK(frame.right_plant == 1 && hand_trace_gap(carry.right_wrist, frame.right_wrist) < 1e-4f);
+    previous = frame;
+  }
+  CHECK(previous.left_plant == 0 && fabsf(hand_trace_gap(carry.left_wrist, previous.left_wrist) - .145f) < 1e-4f);
+  put(locals_of(RIG) + 64 * 13, &game_locals[13], 64);
+  CHECK(planted_draw(2500).left_plant < 1);
+  CHECK(planted_draw(2800).left_plant == 1);
+  tfp_arm_drive_set_hand_trace(false);
+}
+
 static void test_planted_trigger_release(void) {
   fresh();
   evaluate_all(CAMERA);
@@ -5056,6 +5091,7 @@ int main(int argc, char **argv) {
   test_hand_trace();
   test_planted_carry();
   test_planted_reload_release();
+  test_planted_support_reach();
   test_planted_trigger_release();
   test_planted_melee();
   test_planted_fitted_grip();

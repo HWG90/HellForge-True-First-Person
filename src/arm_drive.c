@@ -141,6 +141,8 @@ typedef struct PlantMelee {
   TfpGraftMatrix previous, rest, delta;
   bool written;
 } PlantMelee;
+
+typedef enum PlantSupportRelease { PLANT_SUPPORT_HELD, PLANT_SUPPORT_RELOAD, PLANT_SUPPORT_REACH } PlantSupportRelease;
 typedef struct Api { uint64_t set_local, update_unit; } Api;
 typedef struct VisArm { uintptr_t object; uint32_t ref, nodes, node; } VisArm; /* round 67: an arm unit and its bone on the rig's left hand (UINT32_MAX: none) */
 /* The support hand (offhand_grip.h): the grip nodes of one of the gun's units, read once per unit. GRIP_PIN_M: the body's
@@ -348,7 +350,9 @@ static struct {
     TfpArmDriveAnchor seen;
   } anim;
   struct {
-    bool on, learn, reload_release, trigger_release;
+    bool on, learn, trigger_release;
+    PlantSupportRelease support_release;
+    float support_previous_m;
     unsigned stance, planted_stance;
     uint64_t at;
     Units units;
@@ -361,7 +365,7 @@ static struct {
       float share;
       TfpGraftMatrix candidate, wrist;
     } arm[2];
-    TfpGraftMatrix locals[TFP_GRAFT_JOINTS - 1], reload_offset[TFP_GRAFT_JOINTS - 1];
+    TfpGraftMatrix locals[TFP_GRAFT_JOINTS - 1], support_offset[TFP_GRAFT_JOINTS - 1];
     PlantMelee melee;
   } plant;
   bool plant_melee_on;
@@ -2498,6 +2502,7 @@ static unsigned plant_side(unsigned joint) {
 }
 
 static const float PLANT_RETURN_MS = 300.f;
+static const float PLANT_REACH_RELEASE_MS = 220.f;
 
 /* Shoulder and forearm rotations can cancel at both grip poses but send
  * the wrist off the grip when blended independently. Blend the wrist in
@@ -2537,7 +2542,8 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
   if (!same_units(u, &d.plant.units) || u->weapon != d.plant.units.weapon || u->weapon_ref != d.plant.units.weapon_ref ||
       (d.plant.stance && d.plant.stance != d.plant.planted_stance)) {
     d.plant.at = 0;
-    d.plant.reload_release = d.plant.trigger_release = false;
+    d.plant.support_release = PLANT_SUPPORT_HELD;
+    d.plant.trigger_release = false;
     memset(d.plant.arm, 0, sizeof d.plant.arm);
     memset(&d.plant.melee, 0, sizeof d.plant.melee);
     d.plant.units = *u, d.plant.planted_stance = d.plant.stance;
@@ -2546,7 +2552,8 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
   d.plant.at = d.now;
   if (u->gun_away || !u->weapon || !d.now) {
     for (unsigned side = 0; side < 2; ++side) d.plant.arm[side].share = 0, d.plant.arm[side].still_since = 0;
-    d.plant.reload_release = d.plant.trigger_release = false;
+    d.plant.support_release = PLANT_SUPPORT_HELD;
+    d.plant.trigger_release = false;
     return;
   }
 
@@ -2573,17 +2580,6 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
       d.plant.fitted_grip = grip, d.plant.fitted_ref = ref, d.plant.fitted_node = node, d.plant.straight_thumb = straight;
     }
   }
-  /* Fade the support arm's initial pose difference while following the
-   * moving reload animation. Blending toward the stationary hold instead
-   * delays the reach and adds a catch-up step when the blend runs out. */
-  if (reloading && !d.plant.reload_release && d.plant.arm[0].share > 0) {
-    for (unsigned i = 0; i < socket_joint; ++i) {
-      if (plant_side(i)) continue;
-      const TfpGraftMatrix native = d.map.parent[i] == TFP_GRAFT_RIG_ROOT ? on_socket[i] : tfp_graft_local_matrix(&base[i]);
-      d.plant.reload_offset[i] = tfp_graft_relative(&d.plant.locals[i], &native);
-    }
-    d.plant.reload_release = true;
-  }
   for (unsigned side = 0; side < 2; ++side) {
     const TfpGraftMatrix *wrist = &on_socket[wrists[side]];
     if (!d.plant.arm[side].has) {
@@ -2604,28 +2600,55 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
       d.plant.arm[side].has = true;
     }
     const bool holding = d.plant.arm[side].share > 0;
-    const bool near = within(wrist, &d.plant.arm[side].wrist, holding ? .085f : .060f, holding ? 35.f : 25.f);
+    float m, degrees;
+    apart(wrist, &d.plant.arm[side].wrist, &m, &degrees);
+    const bool near = m <= (holding ? .085f : .060f) && degrees <= (holding ? 35.f : 25.f);
+    if (!side) {
+      /* Unsignalled reaches can break contact before the ordinary release
+       * threshold when the first-person wrist is already travelling away.
+       * Keep small or slow drift within the planted hold. */
+      const bool continuous = elapsed > 0 && elapsed <= 80;
+      const bool moving_out = m > .045f && m - d.plant.support_previous_m > .00027f * elapsed;
+      if (elapsed > 0) d.plant.support_previous_m = m;
+      if (holding && d.plant.support_release == PLANT_SUPPORT_HELD &&
+          (reloading || (ready && continuous && d.plant.arm[side].share == 1 && (!near || moving_out)))) {
+        /* Keep the outgoing hold continuous while the native pose moves.
+         * The difference is fixed at release and fades away independently. */
+        for (unsigned i = 0; i < socket_joint; ++i) {
+          if (plant_side(i)) continue;
+          const TfpGraftMatrix native = d.map.parent[i] == TFP_GRAFT_RIG_ROOT ? on_socket[i] : tfp_graft_local_matrix(&base[i]);
+          d.plant.support_offset[i] = tfp_graft_relative(&d.plant.locals[i], &native);
+        }
+        d.plant.support_release = reloading ? PLANT_SUPPORT_RELOAD : PLANT_SUPPORT_REACH;
+        if (!reloading) continue;
+      }
+      if (d.plant.support_release == PLANT_SUPPORT_REACH) {
+        d.plant.arm[side].share = fmaxf(0.f, d.plant.arm[side].share - elapsed / PLANT_REACH_RELEASE_MS);
+        continue;
+      }
+    }
     /* A reload always frees the support hand. Keep a settled trigger hand as long as the game still has it on the grip.
      * Once that hand starts to release, wait until the reload ends before taking it back. */
     const bool keep_trigger = reloading && !action && side == 1 && d.plant.arm[side].share == 1 &&
                               within(wrist, &d.plant.arm[side].wrist, .020f, 12.f);
     if (side && reloading && !keep_trigger && holding) d.plant.trigger_release = true;
-    const bool keep = (ready && near && (side || !d.plant.reload_release)) || keep_trigger;
+    const bool keep = (ready && near && (side || d.plant.support_release == PLANT_SUPPORT_HELD)) || keep_trigger;
     /* Yield quickly for the action. Give the elbow time to settle back into carry, especially after ADS. */
     const float step_ms = keep ? elapsed * (TFP_ARM_WEIGHT_MS / PLANT_RETURN_MS) : elapsed;
     d.plant.arm[side].share = tfp_arm_weight_step(d.plant.arm[side].share, !keep, step_ms);
   }
-  if (d.plant.arm[0].share == 0) d.plant.reload_release = false;
+  if (d.plant.arm[0].share == 0) d.plant.support_release = PLANT_SUPPORT_HELD;
   if (d.plant.arm[1].share == 0 || d.plant.arm[1].share == 1) d.plant.trigger_release = false;
   for (unsigned i = 0; i < socket_joint; ++i) {
     const unsigned parent = d.map.parent[i];
     const unsigned side = plant_side(i);
-    const float share = d.plant.arm[side].share;
+    float share = d.plant.arm[side].share;
     if (!(share > 0)) continue;
     TfpGraftMatrix local = d.plant.locals[i];
-    if (!side && d.plant.reload_release) {
+    if (!side && d.plant.support_release != PLANT_SUPPORT_HELD) {
       const TfpGraftMatrix native = parent == TFP_GRAFT_RIG_ROOT ? on_socket[i] : tfp_graft_local_matrix(&base[i]);
-      local = tfp_graft_product(&d.plant.reload_offset[i], &native);
+      local = tfp_graft_product(&d.plant.support_offset[i], &native);
+      if (d.plant.support_release == PLANT_SUPPORT_REACH) share = share * share * (3.f - 2.f * share);
     }
     if (parent == TFP_GRAFT_RIG_ROOT) local = tfp_graft_product(&local, &socket);
     if (!tfp_graft_mix(&base[i], &local, share, &target[i])) {
@@ -3234,7 +3257,8 @@ bool tfp_arm_drive_render(uint64_t world, bool game_thread) {
   } else if (d.gik.alone && gik_alone_frame(world)) return d.owned != 0; /* round 67: the reach's joints go back after the draw */
   /* Not driven: nothing of the binding is kept, and what is written goes back to the game's values. */
   d.plant.at = 0;
-  d.plant.reload_release = d.plant.trigger_release = false;
+  d.plant.support_release = PLANT_SUPPORT_HELD;
+  d.plant.trigger_release = false;
   for (unsigned side = 0; side < 2; ++side) d.plant.arm[side].share = 0, d.plant.arm[side].still_since = 0;
   d.vis.on = false;
   d.bound = false;

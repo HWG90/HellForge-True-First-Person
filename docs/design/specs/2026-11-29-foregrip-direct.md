@@ -1991,3 +1991,26 @@ held pose into that motion.
 [Open ground, planted cover and native cover footage](/home/goose/.cache/tfp-scythe-contact.vskgYxSa/scythe-cover-comparison.mp4) ·
 [Open-ground measurements](/home/goose/.cache/tfp-scythe-cover.6y65FmF2/cover-summary.json) ·
 [Cover and native control measurements](/home/goose/.cache/tfp-scythe-contact.vskgYxSa/cover-summary.json)
+
+The support arm now follows a reach from its planted pose using the
+pose difference captured at release. It can release early when the
+native wrist is more than 45 mm from the hold and moving away faster
+than 0.27 m/s. The pose difference fades over 220 ms. The explicit
+reload continues to use its own release timing.
+
+Mission 37 repeated the Scythe at 120° Stable and 60 FPS. Both wrists
+and elbows stayed fixed relative to the weapon throughout the open
+strafe, with the beam off and on. The first approach to cover also
+kept both hands planted. A closer approach toward the rock beside
+the bunker produced a 141 mm native support reach in both passes.
+The trigger wrist stayed planted, and the support wrist reached its
+native pose with peak drawn steps of 17.17 mm walking and 17.40 mm
+with the beam on. Their incoming steps peaked at 12.28 and 12.48 mm.
+The previous build peaked at 25.50–26.55 mm at a different rock.
+Both closer passes ended against cover with the support hand
+released. The arm-drive fixture checks that the wrist returns to
+plant after the reach, and that slow drift within the hold stays
+filtered.
+
+[Open-ground and cover footage](/home/goose/.cache/tfp-scythe-release.OghChpTy/scythe-planted-arms.mp4) ·
+[Mission 37 hand and movement measurements](/home/goose/.cache/tfp-scythe-release.OghChpTy/cover-summary.json)
