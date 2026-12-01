@@ -184,3 +184,17 @@ Run `matrix.py OUT aim-full aim-scope-zoom aim aim-fire pistol-aim dive-swap` wi
 
 Not done by the harness: the editor in aim (step 5 of pass A; it needs the placement editor's mouse drags), passes
 B and C (a test file and a menu change, each needing a restart of the game).
+
+## Saved Normal aim on the Liberator
+
+Mission 37 used the briefing's AR-23 Liberator at 90° Bodycam and 60 FPS.
+Before launch, a temporary copy of its saved Normal aim placement set
+the right offset to 20.75 cm and the vertical offset to −7.50 cm.
+Holding the default Aim input selected that exact weapon-specific
+placement and the rifle visibly shifted outward. At the aim-mode
+switch 1.472 seconds later, the game entered full aim and selected its
+ADS placement. Releasing aim returned to Idle and its saved placement.
+This run exercised reading and applying an existing saved placement.
+
+[Aim transition footage](/home/goose/.cache/tfp-quasar-aim-retry.6nhuwtbl/liberator-normal-to-full-aim.mp4) ·
+[Selected placement and action log](/home/goose/.cache/tfp-quasar-aim-retry.6nhuwtbl/aim-receipt.json)

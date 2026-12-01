@@ -170,6 +170,13 @@ Retail's editor (`src/first_person/placement_editor.lua`) translated to C and co
 
 **What it edits:** the placement of weapon and arms for the weapon in your hands and one action at a time.
 
+**Normal aim:** This is the pose used in the game's shoulder aim. With the
+default PC bindings, hold the right mouse button while the weapon is in
+shoulder aim to see its saved Normal aim placement. Pressing the aim-mode
+switch while holding aim selects full aim and uses the **ADS** placement.
+The default aim-mode switch is the middle mouse button. If the weapon
+resumes full aim on the first hold, use the switch to return to shoulder aim.
+
 **In full aim (round 20):** opened while aiming, the editor begins on the ADS action and the log says so. What you drag
 and scroll then moves what full aim draws, live: the ADS placement, on top of the Sight distance in aim if one is set
 (the wheel moves the sight toward you or away). Saving keeps it for this weapon's ADS action; cancel puts the saved
