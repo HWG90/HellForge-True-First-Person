@@ -314,17 +314,18 @@ static float veil_eye_last[3]; static double veil_eye_tick; static bool veil_eye
 static float veil_shown_moved[3]; static double veil_shown_tick; static bool veil_shown_on;
 static float veil_carry[3]; static double veil_carry_tick; static bool veil_carry_on;
 static _Atomic uint64_t veil_clamped;
-/* Keep full clearance in the setter. During a scoped swap the renderer
- * can use less once it proves the local armor camera passes are hidden. */
-#define SCOPE_EXIT_MS 100.0
-#define SCOPE_EXIT_MAX_M .16f
-#define SCOPE_EXIT_SAMPLE_MS 35.0
-static atomic_bool scope_exit_on;
-static _Atomic uint32_t scope_exit_body;
+/* Keep full clearance in the setter. The draw can ease into clearance
+ * after it proves the local armor camera passes are hidden. */
+#define SWAP_EXIT_MS 100.0
+#define SWAP_EXIT_MAX_M .16f
+#define SWAP_EXIT_SAMPLE_MS 35.0
+static atomic_bool scope_exit_on, low_hip_exit_on;
+static _Atomic uint32_t swap_exit_body;
 static struct {
   double start, tick;
   float before[3], cleared[3], basis[9];
-} scope_exit; /* policy lock */
+  bool low_hip;
+} swap_exit; /* policy lock */
 /* Round 44 (src/camera_clear.h): the push of the eye in front of the head and its last frame's figures; the frames the
  * floor moved and its largest move (a float's bits); the body whose held eye a head-camera frame showed last, and
  * when (tfp_camera_lock_eye_held_body). The game thread, under the policy lock, as the veil's. */
@@ -1650,30 +1651,34 @@ static void veil_forget(void) {
   veil_out_on = false; veil_in_on = false; veil_in_frames = 0; veil_eye_known = false; veil_carry_on = false;
   veil_shown_on = false; /* round 55 */
   clear_state = (TfpClear){0}; clear_project_run = false; /* round 44 */
-  atomic_store_explicit(&scope_exit_body, 0, memory_order_relaxed);
+  atomic_store_explicit(&swap_exit_body, 0, memory_order_relaxed);
 }
 
-static void scope_exit_sample(const Policy *p, double tick, bool from_native, bool eye_held,
-                              const float *before, const float *cleared, const float *basis) {
-  if (!atomic_load_explicit(&scope_exit_on, memory_order_relaxed)) return;
+static void swap_exit_sample(const Policy *p, double tick, bool from_native, bool eye_held, bool low_hip,
+                             const float *before, const float *cleared, const float *basis) {
+  const bool hip_exit = from_native ? low_hip : swap_exit.low_hip;
+  const bool enabled = atomic_load_explicit(hip_exit ? &low_hip_exit_on : &scope_exit_on, memory_order_relaxed);
   const float push = distance(before, cleared);
-  const bool covered = p->lock_now && !p->lock_down && !p->lock_off_foot && p->control_mask == 2 && eye_held
+  const bool covered = enabled && p->lock_now && !p->lock_down && !p->lock_off_foot && p->control_mask == 2 && eye_held
       && !atomic_load_explicit(&dive_on, memory_order_relaxed) && smooth.known && smooth.tick == tick
-      && push <= SCOPE_EXIT_MAX_M && fabsf(cleared[2]-before[2]) <= .005f;
-  const bool fresh = from_native && p->native_full_ads && tick >= p->native6_at
-      && tick-p->native6_at <= SCOPE_EXIT_SAMPLE_MS && push >= .025f;
-  const bool continuing = !from_native && tfp_camera_scope_exit_body() == p->c.body
-      && tick > scope_exit.tick && tick-scope_exit.tick <= SCOPE_EXIT_SAMPLE_MS && tick-scope_exit.start < SCOPE_EXIT_MS;
+      && push <= SWAP_EXIT_MAX_M && fabsf(cleared[2]-before[2]) <= .005f;
+  const bool fresh = from_native && (p->native_full_ads || low_hip) && tick >= p->native6_at
+      && tick-p->native6_at <= SWAP_EXIT_SAMPLE_MS && push >= .025f;
+  const bool continuing = !from_native && (!hip_exit || low_hip) && tfp_camera_swap_exit_body() == p->c.body
+      && tick > swap_exit.tick && tick-swap_exit.tick <= SWAP_EXIT_SAMPLE_MS && tick-swap_exit.start < SWAP_EXIT_MS;
   if (!covered || !(fresh || continuing)) {
-    atomic_store_explicit(&scope_exit_body, 0, memory_order_relaxed);
+    atomic_store_explicit(&swap_exit_body, 0, memory_order_relaxed);
     return;
   }
-  if (fresh) scope_exit.start = tick;
-  memcpy(scope_exit.before, before, sizeof scope_exit.before);
-  memcpy(scope_exit.cleared, cleared, sizeof scope_exit.cleared);
-  memcpy(scope_exit.basis, basis, sizeof scope_exit.basis);
-  scope_exit.tick = tick;
-  atomic_store_explicit(&scope_exit_body, p->c.body, memory_order_relaxed);
+  if (fresh) {
+    swap_exit.start = tick;
+    swap_exit.low_hip = low_hip;
+  }
+  memcpy(swap_exit.before, before, sizeof swap_exit.before);
+  memcpy(swap_exit.cleared, cleared, sizeof swap_exit.cleared);
+  memcpy(swap_exit.basis, basis, sizeof swap_exit.basis);
+  swap_exit.tick = tick;
+  atomic_store_explicit(&swap_exit_body, p->c.body, memory_order_relaxed);
 }
 /* Round 32: a kept leave's frame (veil_same_frame_leave) whose eye is more than tfp_camera_veil_let_in(1) from the eye
  * the game was last handed (`seen`, at `seen_tick`; the native frame of full aim of the same game frame) is clamped
@@ -2421,7 +2426,12 @@ void tfp_camera_setter_from(uint64_t caller, void *camera, uint32_t unit, const 
                 for (unsigned axis = 0; axis < 3; ++axis) { veil_shown_moved[axis] = 0;
                   for (unsigned component = 0; component < 3; ++component) veil_shown_moved[axis] += moved[component]*root_basis[axis*3+component]; }
                 veil_shown_tick = tick;
-                scope_exit_sample(&policy, tick, from_native, eye_held, before, adjusted, root_basis);
+                /* Low hip swaps can apply the same horizontal head clearance as a scope exit.
+                 * Ease it only in the draw that can verify the armor is hidden. */
+                const bool low_hip = clear_ran && isfinite(clear_meant) && !policy.native_full_ads
+                    && !policy.full_ads && !policy.shoulder && local_head[2] >= .20f && local_head[2] <= .85f
+                    && before[2]-head[2] >= .25f && before[2]-head[2] <= .60f;
+                swap_exit_sample(&policy, tick, from_native, eye_held, low_hip, before, adjusted, root_basis);
               } else veil_shown_on = false;
               memcpy(veil_eye_last, adjusted, 12); veil_eye_tick = tick; veil_eye_known = true;
               /* Round 19, the log only: the move on this frame's Trace row (smooth_present wrote it above, with the eye
@@ -2468,7 +2478,7 @@ void tfp_camera_setter_from(uint64_t caller, void *camera, uint32_t unit, const 
   if (diagnostics_changed && !eye_damped) { tfp_eye_damp_reset(&lock_eye_damp); tfp_eye_catch_reset(&lock_eye_catch); tfp_eye_damp_reset(&lock_eye_alone); } /* any other frame of this camera: the damping starts again */
   if (diagnostics_changed && !clear_ran) { clear_state = (TfpClear){0}; clear_project_run = false; }
   if (diagnostics_changed && (lock_kind != 4 || output != adjusted))
-    atomic_store_explicit(&scope_exit_body, 0, memory_order_relaxed);
+    atomic_store_explicit(&swap_exit_body, 0, memory_order_relaxed);
   /* Round 38: a seat left on a frame that is not the head camera's has no glide back; any frame the lock did not show
    * is no start for a glide; without the lock nothing of a seat is kept. */
   if (diagnostics_changed) {
@@ -2961,40 +2971,46 @@ bool tfp_camera_draw_entry_end(const TfpCameraDrawEntry *entry) {
 
 void tfp_camera_set_scope_exit(bool on) {
   atomic_store_explicit(&scope_exit_on, on, memory_order_relaxed);
-  if (!on) atomic_store_explicit(&scope_exit_body, 0, memory_order_relaxed);
+  if (!on) atomic_store_explicit(&swap_exit_body, 0, memory_order_relaxed);
 }
 
-uint32_t tfp_camera_scope_exit_body(void) {
-  return atomic_load_explicit(&scope_exit_body, memory_order_relaxed);
+void tfp_camera_set_low_hip_exit(bool on) {
+  atomic_store_explicit(&low_hip_exit_on, on, memory_order_relaxed);
+  if (!on) atomic_store_explicit(&swap_exit_body, 0, memory_order_relaxed);
 }
 
-bool tfp_camera_draw_scope_exit_begin(uint64_t world, uint64_t camera, uint32_t hidden_body, TfpCameraDrawEntry *entry) {
-  if (!tfp_camera_scope_exit_body()) return false;
+uint32_t tfp_camera_swap_exit_body(void) {
+  return atomic_load_explicit(&swap_exit_body, memory_order_relaxed);
+}
+
+bool tfp_camera_draw_swap_exit_begin(uint64_t world, uint64_t camera, uint32_t hidden_body, TfpCameraDrawEntry *entry) {
+  if (!tfp_camera_swap_exit_body()) return false;
   policy_acquire();
-  const double age = now() - scope_exit.tick;
+  const double age = now() - swap_exit.tick;
   uint32_t failure;
   uint8_t physics;
   float pose[16], current[3];
   *entry = (TfpCameraDrawEntry){.context_slot=policy.c.game + B_GAME_CONTEXT, .context=policy.c.context, .world=world, .camera=camera};
-  const bool valid = world && camera && hidden_body && hidden_body == tfp_camera_scope_exit_body() && hidden_body == policy.c.body
-      && atomic_load_explicit(&armed, memory_order_acquire) && atomic_load_explicit(&scope_exit_on, memory_order_relaxed)
+  const bool valid = world && camera && hidden_body && hidden_body == tfp_camera_swap_exit_body() && hidden_body == policy.c.body
+      && atomic_load_explicit(&armed, memory_order_acquire)
+      && atomic_load_explicit(swap_exit.low_hip ? &low_hip_exit_on : &scope_exit_on, memory_order_relaxed)
       && atomic_load_explicit(&lock_on, memory_order_relaxed) && atomic_load_explicit(&smooth_on, memory_order_relaxed)
-      && camera == policy.c.camera && age >= 0 && age <= SCOPE_EXIT_SAMPLE_MS
-      && veil_eye_known && veil_eye_tick == scope_exit.tick && smooth.tick == scope_exit.tick
+      && camera == policy.c.camera && age >= 0 && age <= SWAP_EXIT_SAMPLE_MS
+      && veil_eye_known && veil_eye_tick == swap_exit.tick && smooth.tick == swap_exit.tick
       && policy.lock_now && !policy.lock_down && !policy.lock_off_foot && policy.control_mask == 2
       && value(policy.c.avatar_owner + B_AVATAR_PHYSICS + (uint64_t)policy.c.avatar_index * B_AVATAR_PHYSICS_STRIDE, physics)
       && !(physics & 0x10) && commit_current(&policy, 4, &failure)
       && pointer(camera + L_CAMERA_GRAPH, &entry->graph) && entry->graph == policy.camera_object + L_UNIT_GRAPH
       && pointer(entry->graph + L_GRAPH_WORLDS, &entry->poses) && !(entry->poses & 15) && value(entry->poses, pose)
-      && orthonormal(pose, pose+4, pose+8) && distance(pose+12, scope_exit.cleared) <= .004f
+      && orthonormal(pose, pose+4, pose+8) && distance(pose+12, swap_exit.cleared) <= .004f
       && draw_entry_current(entry) && value(entry->poses + L_MATRIX_POSITION, current) && memcmp(pose+12, current, sizeof current) == 0;
   bool held = false;
   if (valid) {
-    const float t = (float)((scope_exit.tick-scope_exit.start)/SCOPE_EXIT_MS);
+    const float t = (float)((swap_exit.tick-swap_exit.start)/SWAP_EXIT_MS);
     const float carry = 1-t*t*(3-2*t);
     memcpy(entry->raw, current, sizeof current);
     for (unsigned i = 0; i < 3; ++i)
-      entry->held[i] = current[i] + (scope_exit.before[i]-scope_exit.cleared[i])*carry;
+      entry->held[i] = current[i] + (swap_exit.before[i]-swap_exit.cleared[i])*carry;
     held = host.write(host.user, (void *)(uintptr_t)(entry->poses + L_MATRIX_POSITION), entry->held, sizeof entry->held);
     if (held) {
       memcpy(veil_eye_last, entry->held, sizeof entry->held);
@@ -3002,11 +3018,11 @@ bool tfp_camera_draw_scope_exit_begin(uint64_t world, uint64_t camera, uint32_t 
       for (unsigned i = 0; i < 3; ++i) {
         veil_shown_moved[i] = 0;
         for (unsigned j = 0; j < 3; ++j)
-          veil_shown_moved[i] += (entry->held[j]-scope_exit.before[j])*scope_exit.basis[i*3+j];
+          veil_shown_moved[i] += (entry->held[j]-swap_exit.before[j])*swap_exit.basis[i*3+j];
       }
     }
   }
-  if (!held) atomic_store_explicit(&scope_exit_body, 0, memory_order_relaxed);
+  if (!held) atomic_store_explicit(&swap_exit_body, 0, memory_order_relaxed);
   policy_release();
   return held;
 }
@@ -3081,6 +3097,7 @@ void tfp_camera_reset_for_tests(void) {
   atomic_store(&veil_fov, 0); atomic_store(&veil_under, 0); atomic_store(&veil_far, 0); atomic_store(&veil_held_back, 0); veil_out_on = false; veil_in_on = false; veil_in_frames = 0; veil_shown_on = false;
   atomic_store(&veil_clamped, 0); veil_eye_known = false; veil_carry_on = false;
   tfp_camera_set_scope_exit(false);
+  tfp_camera_set_low_hip_exit(false);
   clear_state = (TfpClear){0}; atomic_store(&clear_on, 0); atomic_store(&clear_floored, 0); atomic_store(&clear_largest, 0); atomic_store(&eye_held_body, 0); atomic_store(&eye_held_at, 0);
   atomic_store(&lock_frames, 0); atomic_store(&view_frames, 0); atomic_store(&lock_foreign_frames, 0); atomic_store(&lock_missed, 0); atomic_store(&lock_missed_kind, 0); atomic_store(&lock_missed_error, 0);
   atomic_store(&lock_missed_apart, 0);

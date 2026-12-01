@@ -780,7 +780,7 @@ static void orphan_note(void) {
  * while the view is on, and the veil's counts. Reads the module's own counts; the one thing it sets is the camera
  * helper's veil (round 14): armed while the module is active, closed by the update that switched the body off. */
 static bool head_draw_probe_on, head_draw_hide_on;
-static bool scope_exit_supported;
+static bool swap_exit_supported;
 typedef struct HeadDrawSample {
   uint64_t leave, sampled_at;
   unsigned frame;
@@ -841,9 +841,9 @@ static void draw_view_note(void) {
   if (head_draw_probe_on) {
     static unsigned last_held, last_restored;
     unsigned held, restored;
-    tfp_render_slot_scope_exit_totals(&held, &restored);
+    tfp_render_slot_swap_exit_totals(&held, &restored);
     if (held != last_held || restored != last_restored) {
-      say("ScopeExit: held=%u restored=%u", held, restored);
+      say("SwapExit: held=%u restored=%u", held, restored);
       last_held = held;
       last_restored = restored;
     }
@@ -858,8 +858,8 @@ static void draw_view_note(void) {
 }
 
 static uint32_t head_draw_sample(uint64_t world, bool prepare) {
-  const uint32_t scoped_body = tfp_camera_scope_exit_body();
-  if (!scoped_body && !head_draw_probe_on) return 0;
+  const uint32_t swap_body = tfp_camera_swap_exit_body();
+  if (!swap_body && !head_draw_probe_on) return 0;
   static uint64_t leave;
   static unsigned shown;
   if (head_draw_probe_on) {
@@ -868,11 +868,11 @@ static uint32_t head_draw_sample(uint64_t world, bool prepare) {
     if (leave != stats.leaves) { leave = stats.leaves; shown = 0; }
   }
   const bool probing = head_draw_probe_on && leave && shown < 3;
-  if (!probing && !scoped_body) return 0;
-  const uint32_t body = scoped_body ? scoped_body : tfp_camera_lock_eye_held_body();
+  if (!probing && !swap_body) return 0;
+  const uint32_t body = swap_body ? swap_body : tfp_camera_lock_eye_held_body();
   TfpHeadRenderWatch rows = {0};
   if (body) {
-    const TfpHeadRenderHide hide = prepare && (scoped_body || (head_draw_hide_on && shown < 2))
+    const TfpHeadRenderHide hide = prepare && (swap_body || (head_draw_hide_on && shown < 2))
         ? tfp_win_engine_hide_camera_mesh : NULL;
     tfp_wire_engine_head_render_watch(&wire, body, world, hide, &rows);
   }
@@ -881,7 +881,7 @@ static uint32_t head_draw_sample(uint64_t world, bool prepare) {
     *sample = (HeadDrawSample){.leave=leave, .sampled_at=GetTickCount64(), .frame=shown+1, .prepare=prepare, .rows=rows};
   }
   if (head_draw_probe_on && !prepare) ++shown;
-  return rows.covered ? scoped_body : 0;
+  return rows.covered ? swap_body : 0;
 }
 static void head_note(void) {
   static TfpHeadLog seen;
@@ -1045,11 +1045,12 @@ static bool plant_stationary, plant_skin_requested, vault_translation_trial;
  * cover_elbow=legacy uses the previous trigger-side cover blend.
  * fitted_skin=root keeps the previous fit frame for comparison.
  * vault_mount=off hands the full vault transition back to the game.
- * swap_camera=baseline disables the scope exit draw correction for comparisons. */
+ * swap_camera=baseline disables the scope exit draw correction for comparisons.
+ * low_hip_exit=baseline disables the low hip exit draw correction for comparisons. */
 static void shake_try_poll(uint64_t now) {
   static uint64_t next;
   static char told[96] = "";
-  static bool scope_exit_baseline;
+  static bool scope_exit_baseline, low_hip_exit_baseline;
   if (now < next) return;
   next = now + 1000;
   char path[MAX_PATH + 32] = "", text[96] = "";
@@ -1073,7 +1074,12 @@ static void shake_try_poll(uint64_t now) {
   const bool baseline = strstr(text, "swap_camera=baseline") != NULL;
   if (baseline != scope_exit_baseline) {
     scope_exit_baseline = baseline;
-    tfp_camera_set_scope_exit(scope_exit_supported && !baseline);
+    tfp_camera_set_scope_exit(swap_exit_supported && !baseline);
+  }
+  const bool original_hip = strstr(text, "low_hip_exit=baseline") != NULL;
+  if (original_hip != low_hip_exit_baseline) {
+    low_hip_exit_baseline = original_hip;
+    tfp_camera_set_low_hip_exit(swap_exit_supported && !original_hip);
   }
   tfp_arm_drive_set_plant_skin(plant_skin_requested);
   tfp_arm_drive_set_fitted_plant(strstr(text, "fitted_release=legacy") == NULL);
@@ -1122,7 +1128,7 @@ static void arms_start(void) {
   }
 #endif
   tfp_render_slot_setup(hf);
-  const bool watch_head_draw = head_draw_probe_on || scope_exit_supported;
+  const bool watch_head_draw = head_draw_probe_on || swap_exit_supported;
   if (watch_head_draw) tfp_render_slot_set_visibility_probe(head_draw_sample);
   if (hand_trace) tfp_render_slot_set_camera_probe(draw_view_sample);
   tfp_render_slot_set_camera_entry_enabled(draw_entry_enabled);
@@ -1415,7 +1421,7 @@ static void arms_tick(void) {
    * against it. Nothing of the rig is written then. */
   /* round 67b: also with game_ik_off.txt, for the probe ("Grip: visible hand:"); the left arm's reach only with visible_hand_on.txt */
   const bool ik_alone = !arms_live && !arms_bend && !grip_off && tfp_wire_settings_first_person_arms(&wire) && wire.controller.enabled;
-  const bool hooked = wanted || ik_alone || (scope_exit_supported && wire.controller.enabled);
+  const bool hooked = wanted || ik_alone || (swap_exit_supported && wire.controller.enabled);
   if (!arm_points) { /* round 70: the option is live: Animated arms on at the draw, off before the preparation. Round 81's check: the
                       * preparation's slot, the skin hook, the early refill and the quiet put-back follow it (src/write_point.h
                       * tfp_write_point_sync / _live): with Animated arms on nothing of them is in or runs (main's frame) */
@@ -1430,9 +1436,9 @@ static void arms_tick(void) {
     const unsigned points = tfp_render_slot_points_in();
     const bool skin_hooked = tfp_render_slot_skin_hooked();
 #ifdef TFP_FEEL
-    /* Scope clearance may use preparation even when the arms do not.
+    /* Swap clearance may use preparation even when the arms do not.
      * Install the primary draw and the arms' own slots first. */
-    if (scope_exit_supported && tfp_render_slot_installed() && (points & want.slots) == want.slots)
+    if (swap_exit_supported && tfp_render_slot_installed() && (points & want.slots) == want.slots)
       want.slots |= 1u << (TFP_WRITE_POINT_PREPARE - 1);
     /* Add the scene hook once the usual drawing path is ready, so a scene slot
      * refusal cannot prevent that path from starting. */
@@ -2194,8 +2200,9 @@ static void start(void) {
   tfp_camera_set_clear(true); /* round 44: the head camera's eye kept in front of the head (src/camera_clear.h); clear_off.txt below */
 #ifdef TFP_FEEL
   tfp_arm_drive_set_plant_melee(true);
-  scope_exit_supported = true;
+  swap_exit_supported = true;
   tfp_camera_set_scope_exit(true);
+  tfp_camera_set_low_hip_exit(true);
 #endif
   {
     /* Test switch: a file "head_parts.txt" beside the DLL holding one hex digit 1-f (bit 0 head, 1 torso, 2 shoulders,

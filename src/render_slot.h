@@ -15,7 +15,7 @@ void tfp_render_slot_set_visibility_probe(uint32_t (*probe)(uint64_t world, bool
 void tfp_render_slot_set_camera_probe(void (*probe)(uint64_t world, uint64_t camera));
 void tfp_render_slot_set_camera_entry_enabled(bool on);
 void tfp_render_slot_camera_entry_totals(unsigned *held, unsigned *restored);
-void tfp_render_slot_scope_exit_totals(unsigned *held, unsigned *restored);
+void tfp_render_slot_swap_exit_totals(unsigned *held, unsigned *restored);
 /* The contract of build 25480438, reads only: the two images, the primary draw's call bytes, the world
  * renderer's entry, the engine's root and application table, and what the slot holds. NULL: it holds the
  * renderer or this mod's hook, and the hook may go in. Otherwise one line saying what differs. */

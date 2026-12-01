@@ -156,20 +156,33 @@ static float moved_by(const DiveRun &armed, const DiveRun &bare, int i) {
 int main() {
   W.build(HERE); // the world, as camera_smooth_main sets it up
   W.native_value = W.a[A_EXE] + HERE.setter; W.hook_value = reinterpret_cast<uint64_t>(&hook_marker);
-  for (bool body_hidden : {true, false}) {
+  struct DrawExit {
+    bool scope, low_hip, enabled, body_hidden;
+  };
+  for (const auto draw : {DrawExit{true, false, true, true},
+                         DrawExit{true, false, true, false},
+                         DrawExit{false, true, true, true},
+                         DrawExit{false, true, true, false},
+                         DrawExit{false, true, false, true},
+                         DrawExit{false, false, true, true}}) {
+    const bool active = draw.enabled && (draw.scope || draw.low_hip);
+    const bool corrected = active && draw.body_hidden;
     fresh(true, true);
     tfp_camera_set_veil(true);
     tfp_camera_set_clear(true);
-    tfp_camera_set_scope_exit(true);
+    tfp_camera_set_scope_exit(draw.scope);
+    tfp_camera_set_low_hip_exit(draw.enabled);
     Game g;
-    g.pose(0, 0, 0, 0);
-    g.look(0, 0);
+    g.pose(0, 0, 0, 0, draw.low_hip ? .364f : 1.5f);
+    g.look(0, draw.low_hip ? -.36f : 0);
     g.hip();
     g.begin();
-    g.eye[1] = .008f;
-    g.eye[2] = .12f;
+    const float ahead = draw.low_hip ? -.04f : .018f;
+    const float up = draw.low_hip ? .28f : .15f;
+    g.eye[1] = ahead*g.ahead[1]+up*g.ahead[2]-.01f;
+    g.eye[2] = ahead*g.above[1]+up*g.above[2]-.03f;
     for (int i = 0; i < 12; ++i) {
-      g.native(0, true);
+      g.native(0, draw.scope);
       g.frame(8);
     }
     const uint64_t world = W.a[A_SETTINGS], camera = W.a[A_CAMERA], poses = W.a[A_CAM_WORLDS];
@@ -180,31 +193,31 @@ int main() {
     g.hip(2);
     g.frame(8);
     std::memcpy(evaluated, g.shown, 12);
-    CHECK(tfp_camera_scope_exit_body() == body);
+    CHECK(tfp_camera_swap_exit_body() == (active ? body : 0));
     CHECK(evaluated[1]-native_eye > .07f);
     TfpCameraDrawEntry entry{};
-    CHECK(tfp_camera_draw_scope_exit_begin(world, camera, body_hidden ? body : 0, &entry) == body_hidden);
-    if (body_hidden) {
+    CHECK(tfp_camera_draw_swap_exit_begin(world, camera, draw.body_hidden ? body : 0, &entry) == corrected);
+    if (corrected) {
       CHECK(std::fabs(evaluated[1]-native_eye) < .002f);
       CHECK(tfp_camera_draw_entry_end(&entry));
       CHECK(std::memcmp(evaluated, g.shown, 12) == 0);
       for (int i = 0; i < 6; ++i) { g.hip(2); g.frame(8); }
       std::memcpy(evaluated, g.shown, 12);
-      CHECK(tfp_camera_draw_scope_exit_begin(world, camera, body, &entry));
+      CHECK(tfp_camera_draw_swap_exit_begin(world, camera, body, &entry));
       CHECK(evaluated[1]-native_eye > .025f && g.shown[1]-evaluated[1] > .025f);
       CHECK(tfp_camera_draw_entry_end(&entry));
       g.hip(2);
       g.frame(8);
       std::memcpy(evaluated, g.shown, 12);
-      CHECK(!tfp_camera_draw_scope_exit_begin(world, camera, body+1, &entry));
-      CHECK(tfp_camera_scope_exit_body() == 0);
+      CHECK(!tfp_camera_draw_swap_exit_begin(world, camera, body+1, &entry));
+      CHECK(tfp_camera_swap_exit_body() == 0);
       CHECK(std::memcmp(evaluated, g.shown, 12) == 0);
     } else {
-      CHECK(tfp_camera_scope_exit_body() == 0);
+      CHECK(tfp_camera_swap_exit_body() == 0);
       CHECK(std::memcmp(evaluated, g.shown, 12) == 0);
       g.hip(2);
       g.frame(8);
-      CHECK(!tfp_camera_draw_scope_exit_begin(world, camera, body, &entry));
+      CHECK(!tfp_camera_draw_swap_exit_begin(world, camera, body, &entry));
     }
     g.end();
   }

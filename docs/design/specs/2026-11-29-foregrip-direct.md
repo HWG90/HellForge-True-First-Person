@@ -4530,3 +4530,53 @@ The previous DLL is saved separately with its original digest.
 [Per-draw movement from the live captures](/home/goose/.cache/tfp-dev-room-vault-turn.JVzKU7Mt/room-turn-measurements.json) ·
 [Equipped weapon identity](/home/goose/.cache/tfp-dev-room-vault-turn.JVzKU7Mt/room-liberator.json) ·
 [Candidate load receipt](/home/goose/.cache/tfp-dev-room-vault-turn.JVzKU7Mt/room-trial-loader.log)
+
+#### Ease head clearance at a low hip holster
+
+On the prone Laser Cannon to Liberator swap, the first rendered
+head-camera frame stepped 136 mm. The continuity filter held the eye
+near its previous position and the head-clearance pass then pushed
+it ahead. This happened before the held-eye glide began.
+
+The draw correction used for a scope exit now also accepts an on-foot
+hip holster when the head is low relative to the body root and the eye
+is raised above it. It keeps the full head clearance in the camera
+setter. The renderer eases into that clearance over 100 ms after
+render preparation and primary draw verify the same local body and
+hidden armor passes. The camera position used for draw is restored
+afterwards. The scope path keeps its existing qualification.
+
+A replay aligned the drawn camera to the recorded setter positions
+within 0.02 mm. Easing the recorded clearance put the first step at
+5.9 mm and the largest step in the 125 ms window at 17.3 mm.
+The helper fixtures cover the scoped and low hip exits, held and
+restored eye positions, missing armor coverage, and ordinary standing
+hip swaps.
+
+[Draw replay](/home/goose/.cache/tfp-prone-exit-live.jufekYpa/replay-exit.txt)
+
+A live Stable comparison used the stock Liberator and LAS-98 Laser
+Cannon with Animated Arms on. Both takes used the same body position,
+body heading and settled prone posture at about 118 FPS. The target
+camera pitch matched within 0.02 degrees. The largest draw step in
+the first 125 ms of the return to the Liberator fell from 112.9 to
+13.2 mm. The first draw showed 29 of the 30 watched armor passes
+in the control. Preparation hid all 29 in the trial, and the draw
+verified zero visible passes. All 12 temporary eye writes restored.
+The peak around native rig reattachment was 12.6 versus 13.2 mm.
+
+An Animated Arms off pair repeated the same prone handoff. The
+peak fell from 133.4 to 17.3 mm and all 12 corrective draws restored.
+Preparation again hid the 29 re-shown armor passes, with zero
+visible on the corrected draw. Native reattachment peaked at
+13.1 versus 13.3 mm.
+
+The same pair's outbound Laser Cannon equip peaked at 37.7 versus
+37.1 mm. This was a held-eye glide step farther into the holster.
+The early tests in which the native clearance lead was already in
+position produced no corrective writes. The trial remains separate
+for testing alongside the low holster glide and across camera styles.
+
+[Live comparison at quarter speed](/home/goose/.cache/tfp-prone-exit-live.jufekYpa/stable-liberator-laser-arms-on-root110-baseline-vs-trial.mp4) ·
+[Rendered motion and armor check receipts](/home/goose/.cache/tfp-prone-exit-live.jufekYpa/exit-measurements.json) ·
+[Live candidate load receipt](/home/goose/.cache/tfp-prone-exit-live.jufekYpa/mission-loader.log)

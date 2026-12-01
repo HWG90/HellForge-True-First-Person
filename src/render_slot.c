@@ -90,7 +90,7 @@ static uint64_t prepared_world;
 static void (*camera_probe)(uint64_t world, uint64_t camera);
 static bool camera_entry_enabled;
 static unsigned camera_entries, camera_entry_restores; /* game thread */
-static unsigned scope_exits, scope_exit_restores;
+static unsigned swap_exits, swap_exit_restores;
 void tfp_render_slot_set_visibility_probe(uint32_t (*probe)(uint64_t world, bool prepare)) { visibility_probe = probe; }
 void tfp_render_slot_set_camera_probe(void (*probe)(uint64_t world, uint64_t camera)) { camera_probe = probe; }
 void tfp_render_slot_set_camera_entry_enabled(bool on) { camera_entry_enabled = on; }
@@ -98,9 +98,9 @@ void tfp_render_slot_camera_entry_totals(unsigned *held, unsigned *restored) {
   *held = camera_entries;
   *restored = camera_entry_restores;
 }
-void tfp_render_slot_scope_exit_totals(unsigned *held, unsigned *restored) {
-  *held = scope_exits;
-  *restored = scope_exit_restores;
+void tfp_render_slot_swap_exit_totals(unsigned *held, unsigned *restored) {
+  *held = swap_exits;
+  *restored = swap_exit_restores;
 }
 
 static void render_thunk(void *world, void *camera, void *viewport, const float *optional4, void *opaque5, const void *opaque6, uint32_t opaque7,
@@ -918,7 +918,7 @@ static __declspec(noinline) void render_thunk(void *world, void *camera, void *v
   const uint64_t from = (uint64_t)(uintptr_t)_ReturnAddress();
   const RenderWorld original = (RenderWorld)(uintptr_t)hook.original; /* set before the slot ever held this function */
   bool acted = false, eye_held = false;
-  bool scoped_exit = false;
+  bool swap_exit = false;
   TfpCameraDrawEntry eye;
   TfpWritePointDraw drawn = {false, false, false};
   InterlockedIncrement(&inflight);
@@ -938,16 +938,16 @@ static __declspec(noinline) void render_thunk(void *world, void *camera, void *v
       const uint64_t render_world = (uint64_t)(uintptr_t)world;
       const uint64_t render_camera = (uint64_t)(uintptr_t)camera;
       const uint32_t hidden = visibility_probe ? visibility_probe(render_world, false) : 0;
-      const uint32_t scope_body = prepared_world == render_world && hidden == prepared_body ? hidden : 0;
+      const uint32_t swap_body = prepared_world == render_world && hidden == prepared_body ? hidden : 0;
       prepared_body = 0;
       prepared_world = 0;
       tfp_copy_watch_point(TFP_CW_DRAW);
       tfp_write_point_set(&wp, tfp_render_slot_point());
       drawn = tfp_write_point_draw_begin(&wp, (uint64_t)(uintptr_t)world, &drive_ops);
-      scoped_exit = scope_body && tfp_camera_draw_scope_exit_begin(render_world, render_camera, scope_body, &eye);
-      if (scoped_exit) {
+      swap_exit = swap_body && tfp_camera_draw_swap_exit_begin(render_world, render_camera, swap_body, &eye);
+      if (swap_exit) {
         eye_held = true;
-        ++scope_exits;
+        ++swap_exits;
       } else if (camera_entry_enabled && tfp_camera_draw_entry_begin(render_world, render_camera, &eye)) {
         eye_held = true;
         ++camera_entries;
@@ -968,7 +968,7 @@ static __declspec(noinline) void render_thunk(void *world, void *camera, void *v
     if (acted && apply_wanted && skin_hooked && InterlockedCompareExchange(&skin_on, 0, 0)) skin_probe_frame(0, true); /* round 81 (lever) */
     if (from == tfp_win_game() + B_GAME_PRIMARY_RETURN) InterlockedIncrement64(&skin_frame); /* round 74: the next frame's messages */
     if (eye_held && tfp_camera_draw_entry_end(&eye)) {
-      if (scoped_exit) ++scope_exit_restores;
+      if (swap_exit) ++swap_exit_restores;
       else ++camera_entry_restores;
     }
     tfp_write_point_draw_end(&wp, &drawn, &drive_ops);
