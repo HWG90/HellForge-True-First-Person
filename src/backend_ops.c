@@ -803,19 +803,19 @@ static bool pose_context(TfpOps *b, const TfpOpsSnapshot *s, TfpOpsContext *out)
   *out = c;
   return true;
 }
-static const char *alignment_context_change(const TfpOpsContext *a, const TfpOpsContext *b) {
+static const char *alignment_context_change(const TfpOpsContext *a, const TfpOpsContext *b, bool check_tables) {
   if (a->exe != b->exe) return "executable";
   if (a->unit != b->unit || a->index != b->index || a->generation != b->generation) return "viewmodel handle";
   if (a->object != b->object) return "viewmodel object";
   if (a->registry != b->registry) return "unit registry";
-  if (a->units != b->units) return "registry unit table";
-  if (a->generations != b->generations) return "registry generation table";
+  if (check_tables && a->units != b->units) return "registry unit table";
+  if (check_tables && a->generations != b->generations) return "registry generation table";
   if (a->has_owner != b->has_owner || a->owner != b->owner) return "avatar owner";
   if (a->has_avatar_index != b->has_avatar_index || a->avatar_index != b->avatar_index) return "avatar index";
   return NULL;
 }
-static const char *pose_context_change(const TfpOpsContext *a, const TfpOpsContext *b) {
-  const char *alignment = alignment_context_change(a, b);
+static const char *pose_context_change(const TfpOpsContext *a, const TfpOpsContext *b, bool check_tables) {
+  const char *alignment = alignment_context_change(a, b, check_tables);
   if (alignment) return alignment;
   if (a->pose != b->pose) return "pose mode";
   if (a->weapon_descriptor != b->weapon_descriptor) return "weapon descriptor address";
@@ -826,10 +826,30 @@ static const char *pose_context_change(const TfpOpsContext *a, const TfpOpsConte
   return NULL;
 }
 static bool same_alignment_context(const TfpOpsContext *a, const TfpOpsContext *b) {
-  return alignment_context_change(a, b) == NULL;
+  return alignment_context_change(a, b, true) == NULL;
 }
 static bool same_pose_context(const TfpOpsContext *a, const TfpOpsContext *b) {
-  return pose_context_change(a, b) == NULL;
+  return pose_context_change(a, b, true) == NULL;
+}
+
+/* The game can move the registry's backing tables while the referenced
+ * objects live on. The armed pose helper resolves both handles afresh on
+ * each use. Recheck the new storage before keeping the same live lease. */
+static bool refresh_pose_context(TfpOps *b, const TfpOpsSnapshot *s, TfpOpsLease *lease, const char **change) {
+  TfpOpsContext current, confirmed;
+  *change = NULL;
+  if (!pose_context(b, s, &current)) return false;
+  TfpOpsContext *owned = &lease->alignment.context;
+  *change = pose_context_change(&current, owned, false);
+  if (*change || (current.units == owned->units && current.generations == owned->generations)) return true;
+  if (!pose_context(b, s, &confirmed)) return false;
+  if (!same_pose_context(&current, &confirmed)) return fail(b, "Pose context changed during registry refresh");
+  owned->units = confirmed.units;
+  owned->generations = confirmed.generations;
+#ifdef TFP_FEEL
+  if (b->host->log) b->host->log(b->host->user, "Pose registry tables moved: the rig and weapon still match");
+#endif
+  return true;
 }
 static bool context_of(TfpOps *b, bool pose, const TfpOpsSnapshot *s, TfpOpsContext *out) {
   return pose ? pose_context(b, s, out) : snapshot_context(b, s, EXE_ALIGNMENT, out);
@@ -1558,14 +1578,14 @@ static bool owned_view(TfpOps *b, const TfpOpsLease *lease, TfpOpsSnapshot *s, T
 TfpOpsResult tfp_ops_set_pose_placement(TfpOps *b, TfpOpsLease *lease, const TfpOpsPlacement *placement, TfpOpsText *why) {
   TfpOpsPlacement copy;
   TfpOpsSnapshot s;
-  TfpOpsContext current;
+  const char *change;
   TfpOpsText second;
   const char *problem = placement_copy(placement, &copy);
   none(why);
   if (problem) return say(why, TFP_OPS_FALSE, problem);
   if (!running_pose(b, lease)) return say(why, TFP_OPS_FALSE, "Pose placement lease is not active or owned");
   if (!owned_view(b, lease, &s, why, "Owned pose camera changed before placement")) return TFP_OPS_FALSE;
-  if (!pose_context(b, &s, &current) || !same_pose_context(&current, &lease->alignment.context))
+  if (!refresh_pose_context(b, &s, lease, &change) || change)
     return say(why, TFP_OPS_FALSE, "Pose weapon or viewmodel ownership changed before placement");
   none(&second);
   const TfpOpsPoseHelper *helper = lease->alignment.helper;
@@ -1638,7 +1658,7 @@ TfpOpsResult tfp_ops_set_pose_transition(TfpOps *b, TfpOpsLease *lease, const Tf
 }
 TfpOpsResult tfp_ops_set_pose_motion(TfpOps *b, TfpOpsLease *lease, const TfpOpsMotion *value, TfpOpsText *why) { /* :983 */
   TfpOpsSnapshot s;
-  TfpOpsContext current;
+  const char *change;
   TfpOpsText second;
   none(why);
   if (!value) return say(why, TFP_OPS_FALSE, "Motion requires XYZ displacement");
@@ -1656,7 +1676,7 @@ TfpOpsResult tfp_ops_set_pose_motion(TfpOps *b, TfpOpsLease *lease, const TfpOps
     return say(why, TFP_OPS_FALSE, "Motion rotation exceeds 120 degrees or is not normalized");
   if (!running_pose(b, lease)) return say(why, TFP_OPS_FALSE, "Motion pose lease is not owned");
   if (!owned_view(b, lease, &s, why, "Motion camera ownership changed")) return TFP_OPS_FALSE;
-  if (!pose_context(b, &s, &current) || !same_pose_context(&current, &lease->alignment.context))
+  if (!refresh_pose_context(b, &s, lease, &change) || change)
     return say(why, TFP_OPS_FALSE, "Motion weapon or viewmodel generation changed");
   if (b->host->presentation_transition) {
     TfpOpsPhase token;
@@ -1814,9 +1834,9 @@ static TfpOpsResult status(TfpOps *b, TfpOpsLease *lease, bool pose, TfpOpsHelpe
     stop_quietly(lease);
     return say(why, TFP_OPS_NIL, problem);
   }
-  const bool valid = context_of(b, pose, &s, &current);
-  const TfpOpsContext *owned = &lease->alignment.context;
-  const char *change = valid ? (pose ? pose_context_change(&current, owned) : alignment_context_change(&current, owned)) : NULL;
+  const char *change = NULL;
+  const bool valid = pose ? refresh_pose_context(b, &s, lease, &change) : context_of(b, false, &s, &current);
+  if (valid && !pose) change = alignment_context_change(&current, &lease->alignment.context, true);
   if (!valid || change) {
     TfpOpsText text;
     put(&text, "%s ownership changed: %s", pose ? "Pose weapon or viewmodel" : "Alignment viewmodel", valid ? "identity mismatch" : b->why);

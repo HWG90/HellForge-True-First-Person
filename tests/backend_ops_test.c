@@ -989,6 +989,86 @@ static void held_log(void *user, const char *text) {
   if (strstr(text, "Hold: lease ended without a native exit")) held.replaced_logged = true;
 }
 
+/* A live pose resolves the same units after the registry grows. Preparation
+ * still requires a stable registry across the handoff to the native helper. */
+static const char *pose_registry_growth_test(void) {
+  static TfpOpsHost quiet;
+  quiet = host;
+  quiet.log = NULL;
+  quiet.call = held_call;
+  quiet.foreign_camera = NULL;
+  quiet.camera_before_entry = NULL;
+  quiet.placement_resolver = NULL;
+  quiet.presentation_transition = NULL;
+  run = NULL;
+  for (unsigned i = 0; i < sizeof ops_runs / sizeof *ops_runs; i++)
+    if (!strcmp(ops_runs[i].name, "pose_status")) { run = &ops_runs[i]; break; }
+  if (!run) return "pose status fixture is missing";
+  state.region.state = 0x1000, state.region.kind = 0x1000000, state.region.protect = 0x20;
+  state.region.allocation = 1, state.region.answered = true;
+  first_image();
+  port_count = armed_count = 0;
+  fake_init(&fakes[0], 'P');
+  tfp_ops_init(&backend, &quiet, NULL, NULL);
+  TfpOpsSnapshot normal;
+  TfpOpsToken token;
+  TfpOpsText why;
+  if (tfp_ops_snapshot(&backend, &normal, &why) != TFP_OPS_TRUE || normal.camera_kind != 4 ||
+      tfp_ops_prepare_pose(&backend, &normal, &token, &why) != TFP_OPS_TRUE)
+    return "fixture must prepare a pose in the normal view";
+
+  const TfpOpsContext *initial = &token.context;
+  const uint64_t units_slot = initial->registry + 0x88, generations_slot = initial->registry + 0xa0;
+  const uint64_t units = UINT64_C(0x300000000000), generations = UINT64_C(0x300000100000);
+  uint32_t capacity;
+  if (!host_read(NULL, initial->registry + 0x98, &capacity, sizeof capacity))
+    return "fixture must have a registry capacity";
+  for (unsigned i = 0; i < MEMORY_SLOTS; i++) {
+    if (memory[i].used != 1) continue;
+    const uint64_t unit_offset = memory[i].at - initial->units;
+    const uint64_t generation_offset = memory[i].at - initial->generations;
+    if (unit_offset < (uint64_t)capacity * 8) poke(units + unit_offset, memory[i].value);
+    if (generation_offset < capacity) poke(generations + generation_offset, memory[i].value);
+  }
+  poke_bytes(units_slot, &units, 8);
+
+  TfpOpsLease lease;
+  if (tfp_ops_enter_pose(&backend, &normal, &token, 0, 0, &lease, &why) != TFP_OPS_FALSE || token.used ||
+      strcmp(why.text, "Prepared viewmodel or executable changed before entry"))
+    return "a prepared token must stop before arming on different registry storage";
+
+  FakeHandle handle = {.handle = {.owner = &fakes[0].api}};
+  lease = (TfpOpsLease){.origin = normal, .has_alignment = true,
+    .request = normal.context + 0x200 + (uint64_t)normal.tail * 0xe8,
+    .alignment = {.context = *initial, .helper = &fakes[0].api, .kind = TFP_OPS_KIND_POSE, .handle = &handle.handle}};
+  backend.alignment_lease = &lease;
+  const uint32_t record[5] = {6, normal.avatar, normal.weapon, normal.body, 0};
+  poke_bytes(lease.request, record, sizeof record);
+  held.queue = normal.context + 0x1f8, held.tail = normal.tail;
+  held_push(1);
+
+  TfpOpsHelperStats stats;
+  if (tfp_ops_pose_status(&backend, &lease, &stats, &why) != TFP_OPS_TRUE || !stats.armed ||
+      lease.pose_owner_retired || lease.alignment.ended || lease.alignment.context.units != units) {
+    if (why.present) fprintf(stderr, "pose status: %s\n", why.text);
+    return "relocated unit table must preserve the live pose";
+  }
+  poke_bytes(generations_slot, &generations, 8);
+  const TfpOpsPlacement placement = {.present = TFP_OPS_X | TFP_OPS_Y | TFP_OPS_Z, .x = .12, .y = .25, .z = -.08};
+  const TfpOpsMotion motion = {.dx = .025};
+  if (tfp_ops_set_pose_placement(&backend, &lease, &placement, &why) != TFP_OPS_TRUE ||
+      tfp_ops_set_pose_motion(&backend, &lease, &motion, &why) != TFP_OPS_TRUE ||
+      lease.alignment.context.generations != generations)
+    return "relocated generations must allow placement and motion for the same pose";
+  const uint64_t replacement = initial->weapon_object + 0x100000;
+  poke_bytes(units + 8 * initial->weapon_index, &replacement, 8);
+  if (tfp_ops_set_pose_motion(&backend, &lease, &motion, &why) != TFP_OPS_FALSE ||
+      tfp_ops_pose_status(&backend, &lease, &stats, &why) != TFP_OPS_NIL || !lease.pose_owner_retired ||
+      !lease.alignment.ended || !handle.handle.disarmed)
+    return "replacement weapon object must refuse updates and retire the pose";
+  return NULL;
+}
+
 int main(int argc, char **argv) {
   const char *commit = argc > 1 ? argv[1] : "1d0d453";
   if (strcmp(BACKEND_OPS_VECTOR_COMMIT, commit) || strlen(BACKEND_OPS_VECTOR_SHA256) != 64) {
@@ -1464,6 +1544,13 @@ int main(int argc, char **argv) {
       fprintf(stderr, "live memo: no run starts with a safe full snapshot\n");
       failures++;
     }
+  }
+  if (!failures) {
+    const char *wrong = pose_registry_growth_test();
+    if (wrong) {
+      fprintf(stderr, "pose registry growth: %s\n", wrong);
+      failures++;
+    } else puts("Backend operations, live pose registry growth: prepared entry refuses relocation, the live pose keeps the same objects");
   }
   if (failures) {
     fprintf(stderr, "%u runs differ from retail\n", failures);
