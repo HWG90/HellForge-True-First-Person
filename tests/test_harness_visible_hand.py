@@ -52,6 +52,20 @@ class Reader(unittest.TestCase):
 
 
 class Check(unittest.TestCase):
+    def test_skin_carry_is_reported_without_drawn_distance(self):
+        skin = (
+            "Animated arms on (the mod's copy of the body's arms, its reach on the grip) 60 of 60 frames; "
+            "the rig's left hand (node 13) from the fitted grip's node: at the entry (the game's pose) "
+            "0.140 m (0.139 to 0.141), written not measured, drawn not measured (moved after the writes on 0 frames); "
+            "skipped post-entry on 60 skin frames; turned from it: at the entry 55.6 deg (55.4 to 55.7), "
+            "written not measured, drawn not measured; reading: post-entry pose uses the skin palette"
+        )
+        report = hand_check.check([at("10:00:01.000", skin), at("10:00:02.000", skin)])
+        mode = report["modes"]["on"]
+        self.assertEqual(mode["skin_skipped"], 120)
+        self.assertEqual(mode["entry"]["most"], 0.140)
+        self.assertIsNone(mode["drawn"])
+
     def test_three_modes(self):
         lines = [at("10:00:01.000", OFF), at("10:00:01.000", OFF_MORE, True), at("10:00:02.000", NONE),
                  at("10:00:03.000", REACH), at("10:00:03.000", REACH_MORE, True), at("10:00:04.000", REACH),

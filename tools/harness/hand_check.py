@@ -13,6 +13,8 @@ go. For each mode seen (Animated arms on / off with the reach off / off with the
 drawn hand's distance and turn (the last of each second: median and most), the entry's, the readings counted, the
 seconds the reach let go, and from the second line the glove's drawn distance, the gun's IK_left rewritten by the game
 and the camera's view of the offset. Exit 0 when at least one probe line with a grip was read, 1 otherwise.
+
+Skin carry leaves the rig's matrices native. The report counts the frames omitted from post-entry measurements.
 """
 import re
 import statistics
@@ -30,6 +32,7 @@ TURN = re.compile(r"turned from it: at the entry " + _D + ", written " + _D + ",
 REACH = re.compile(r"reach in force (\d+) of (\d+) frames, (\d+) all the way, let go on (\d+)")
 DRIVE = re.compile(r"^Animated arms on .*? (\d+) of (\d+) frames")
 READING = re.compile(r"; reading: (.*)$")
+SKIN_SKIP = re.compile(r"; skipped post-entry on (\d+) skin frames")
 GLOVE = re.compile(r"^the glove's bone on the rig's hand from the fitted grip's node: at the entry \(the game's pose\) " + _M + ", written " + _M +
                    ", drawn " + _M + r", ([\d.]+) m from the rig's hand at most")
 IK = re.compile(r"(\d+) frames still this mod's record, (\d+) rewritten by the game")
@@ -79,6 +82,8 @@ def rows(lines, windows=()):
                 row["turn_entry"], row["turn_written"], row["turn_drawn"] = (_point(t.groups(), k) for k in range(3))
             g = READING.search(text)
             row["reading"] = g.group(1) if g else None
+            s = SKIN_SKIP.search(text)
+            row["skin_skipped"] = int(s.group(1)) if s else 0
         else:
             g = GLOVE.search(text)
             if g:
@@ -111,12 +116,13 @@ def check(lines, windows=()):
             last_mode = row["mode"]
         mode = report["modes"].setdefault(last_mode or "?", {"seconds": 0, "none": 0, "readings": {}, "drawn": [], "entry": [], "turn": [],
                                                              "turn_entry": [], "let_go_seconds": 0, "glove": [], "glove_off": [],
-                                                             "ik_rewritten": 0, "ik_kept": 0, "camera": []})
+                                                             "ik_rewritten": 0, "ik_kept": 0, "camera": [], "skin_skipped": 0})
         if row["part"] == 0:
             if row["none"]:
                 mode["none"] += 1
                 continue
             mode["seconds"] += 1
+            mode["skin_skipped"] += row["skin_skipped"]
             if row.get("reading"):
                 mode["readings"][row["reading"]] = mode["readings"].get(row["reading"], 0) + 1
             mode["drawn"].append(row["drawn"][0] if row.get("drawn") else None)
@@ -168,7 +174,12 @@ def main(argv):
         print(f"{NAMES.get(key, key)}: {mode['seconds']} seconds with a fitted grip ({mode['none']} lines with none)")
         if not mode["seconds"]:
             continue
-        print(f"  drawn hand from the grip: {_f(mode['drawn'], 'm', 3)}; on it (<= {HELD_M} m) {mode['held_seconds']} seconds")
+        if mode["skin_skipped"]:
+            print(f"  {mode['skin_skipped']} skin carry frames omitted from post-entry rig measurements")
+        if mode["drawn"]:
+            print(f"  drawn hand from the grip: {_f(mode['drawn'], 'm', 3)}; on it (<= {HELD_M} m) {mode['held_seconds']} seconds")
+        else:
+            print("  drawn hand from the grip: not measured")
         print(f"  game's hand at the entry: {_f(mode['entry'], 'm', 3)}; turn drawn {_f(mode['turn'], 'deg', 1)}, at the entry {_f(mode['turn_entry'], 'deg', 1)}")
         if key == "off+reach":
             print(f"  the reach let go in {mode['let_go_seconds']} seconds (the game's hand away: an action)")
