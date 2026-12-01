@@ -4326,17 +4326,50 @@ restored. These are camera samples at the primary draw. The X11 capture
 could not attach during this run. The Hyena aim check reached shoulder
 aim. Full-scope behavior still needs a replay.
 
-The outgoing swap still jumped by up to 187 mm in a draw. The ordinary
-camera's first corrected setter had already run 1.8 ms before that draw,
-which still contained the raw head-eye position. The next draw could
-still contain the raw eye after a second corrected setter. The two sides
-of the handoff therefore need different guards: wait for the rig link on
-entry and identify the overwritten head eye on exit. The trial remains
-off by default and the test installation was restored.
+The outgoing swap still jumped by up to 187 mm in a draw. Its first
+head-camera setter ran 1.8 ms before that draw. The next replay reconciled
+196 draws with the latest head setter using the common clock. The largest
+difference was 184 mm from `eye_world` alone and 0.014 mm after adding the
+logged `veil` offset. The draw received the result after helmet clearance.
+An additional render-write trial made zero outgoing writes and was removed.
+The rig-entry trial remains opt-in.
+
+The same replay confirmed the Hyena's 45° full scope and its return to
+90° hip FOV across 511 consecutive draw samples. Its largest eye step
+was 6.6 mm and its largest change of lens was 4.36° on release.
 
 [Hyena and Liberator draw measurements](/home/goose/.cache/tfp-camera-entry.8ks2kv1w/entry-and-exit-measurements.json) ·
 [Fitted Hyena swap trace](/home/goose/.cache/tfp-camera-entry.8ks2kv1w/hyena-swap-trace.log) ·
-[Stock Liberator swap trace](/home/goose/.cache/tfp-camera-entry.8ks2kv1w/liberator-swap-trace.log)
+[Stock Liberator swap trace](/home/goose/.cache/tfp-camera-entry.8ks2kv1w/liberator-swap-trace.log) ·
+[Clearance reconciliation](/home/goose/.cache/tfp-camera-exit.p601xyc5/head-setter-reconciliation.json) ·
+[Full-scope replay](/home/goose/.cache/tfp-camera-exit.p601xyc5/hyena-ads.json)
+
+#### Start clearing the head during the holster
+
+The next solo mission combined `draw_entry_on.txt` with the existing
+`swap_clear_lead_on.txt` and `swap_clear_project_on.txt` trials. At 120 FPS
+in Bodycam, both stationary swap pairs passed the camera matrix with no
+missed lock frames and no draw gaps.
+
+| Weapon pair | Largest outgoing eye step | Largest re-entry eye step |
+| --- | ---: | ---: |
+| Fitted Hyena ↔ Peacemaker | 15.1 mm | 9.8 mm |
+| Stock Liberator ↔ Peacemaker | 15.0 mm | 18.0 mm |
+
+The earlier run with only the rig-entry trial had outgoing steps up to
+187 mm for the Hyena pair and 171 mm for the Liberator pair. The combined
+trial also reached the Hyena's 45° scope and returned to 90° hip FOV on
+517 draw samples. The worst eye step in that scope replay was 1.8 mm.
+The stock Liberator's separate strafe and look replay kept both wrists
+planted through 842 written frames at trace precision. A second swap
+pair with strafing and mouse turns had a largest draw step of 10.6 mm
+and a largest change in step of 6.6 mm over 670 draws with no gaps.
+Both weapon selections and both rig-entry restores were verified.
+The window recorder could not attach. The switches remain opt-in.
+
+[Combined trial measurements](/home/goose/.cache/tfp-draw-clearance.gu3r1830/draw-handoff-measurements.json) ·
+[Stationary camera verdicts](/home/goose/.cache/tfp-draw-clearance.gu3r1830/swap-verdicts.json) ·
+[Liberator carry verdict](/home/goose/.cache/tfp-draw-clearance.gu3r1830/liberator-strafe-verdict.json)
 
 [Stock Liberator comparison at quarter speed](/home/goose/.cache/tfp-dev-room-vault-turn.JVzKU7Mt/liberator-vault-turn-comparison.mp4) ·
 [Per-draw movement from the live captures](/home/goose/.cache/tfp-dev-room-vault-turn.JVzKU7Mt/room-turn-measurements.json) ·

@@ -14,10 +14,12 @@ A row is the same frame again only when it comes under SAME_FRAME_MS after that 
 kind differs or its eye is where the kept row's is. The time alone does not say it: above 200 frames a second every
 frame is under 5 ms after the one before, and measured against the row just kept a whole window became one row.
 With hand tracing enabled, DrawView rows give the evaluated camera and lens at the primary draw. Use them to
-check whether the draw received the forwarded eye.
+check whether the draw received the forwarded eye. The head setter's recorded eye plus its `veil` displacement
+gives the head-camera position after helmet clearance.
 """
 import re
 import sys
+from bisect import bisect_right
 from math import degrees, dist, hypot
 from pathlib import Path
 
@@ -451,6 +453,35 @@ def draw_view_summary(lines):
             "eye_jump_m": peak_jump, "eye_jump_at": jump_at, "fov_step_deg": peak_fov, "fov_step_at": fov_at}
 
 
+def draw_head_alignment(lines):
+    """Compare the draw to the latest head setter on the same clock, before and after its logged clearance."""
+    setters = []
+    draws = []
+    for line in lines:
+        if (row := DRAW_VIEW.match(line.rstrip())):
+            draws.append((float(row[3]), tuple(float(row[i]) for i in (5, 6, 7))))
+        elif (row := WHOLE.match(line)) and row[13]:
+            veil = VEIL.search(line)
+            offset = tuple(map(float, veil[1].split())) if veil and veil[1] else (0.0, 0.0, 0.0)
+            setters.append((float(row[13]), int(row[6]), tuple(map(float, row[7].split())), offset, bool(veil)))
+    setters.sort(key=lambda row: row[0])
+    ticks = [row[0] for row in setters]
+    count = 0
+    before = after = clearance = 0.0
+    for tick, eye in draws:
+        i = bisect_right(ticks, tick) - 1
+        if i < 0:
+            continue
+        setter_tick, kind, base, offset, recorded = setters[i]
+        if kind != 4 or not recorded or tick - setter_tick > 50:
+            continue
+        count += 1
+        before = max(before, dist(eye, base))
+        after = max(after, dist(eye, tuple(p + shift for p, shift in zip(base, offset))))
+        clearance = max(clearance, hypot(*offset))
+    return {"matched": count, "before_clearance_m": before, "after_clearance_m": after, "clearance_m": clearance}
+
+
 def main(argv):
     log = Path(argv[1]) if len(argv) > 1 else newest()
     lines = log.read_text(errors="replace").splitlines()
@@ -471,6 +502,10 @@ def main(argv):
         print(f"Primary draw: {view['frames']} samples, {view['pairs']} consecutive pairs, {view['gaps']} gaps, "
               f"eye step {view['eye_step_m']:.4f} m, eye jump {view['eye_jump_m']:.4f} m, "
               f"field-of-view step {view['fov_step_deg']:.3f} degrees")
+        head = draw_head_alignment(lines)
+        if head["matched"]:
+            print(f"Head camera: {head['matched']} draws with a recent setter, largest eye difference "
+                  f"{head['before_clearance_m']:.5f} m before clearance, {head['after_clearance_m']:.5f} m after")
     return 1 if pops else 0
 
 

@@ -77,6 +77,16 @@ class PrimaryDraw(unittest.TestCase):
         self.assertEqual(result["largest_jump_m"], 0.0)
         self.assertIn("primary draw eye jump 0.400 m", result["notes"][0])
 
+    def test_draw_reconciles_the_head_setters_clearance_at_its_own_time(self):
+        head = drawn(5, (0., 1., 2.), (1., 0., 0.), veil=(.14, 0., 0.), kind=4)
+        rig = drawn(17, (.5, 1., 2.), (1., 0., 0.), kind=6)
+        def draw(frame, tick, eye):
+            return (f"19:00:00.025 DrawView: frame={frame} tick={1000000 + tick:.3f} world=10000 camera=10001 "
+                    f"eye=({eye:.5f} 1.00000 2.00000) fov=1.570796")
+        result = trace.draw_head_alignment([rig, head, draw(1, 3, 1.), draw(2, 8, .14), draw(3, 20, 1.)])
+        self.assertEqual(result, {"matched": 1, "before_clearance_m": .14, "after_clearance_m": 0., "clearance_m": .14})
+        self.assertEqual(trace.draw_head_alignment([head, draw(1, 56, 1.)])["matched"], 0)
+
 
 def row(t, kind, x, step=0.0):
     return f"19:00:00.000 Trace: t={t:.1f} kind={kind} eye_world=({x:.4f} 1.0000 2.0000) step={step:.4f} wanted=({x:.4f} 1.0000 2.0000) correction=0.0000"

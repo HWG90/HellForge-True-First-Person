@@ -69,9 +69,10 @@ in eye position and field of view. Matrix reports include those numbers
 under `draw_view` when the samples are available. Stationary swap phases
 apply the existing camera-jump limit to the draw samples as well.
 
-`View:` and `Cut:` use game-update samples. `Trace:` describes what the
-camera helper forwarded. For a swap or an aim transition, compare those
-rows against the samples from the draw. Missing draws, pauses, and world
+`View:` and `Cut:` use game-update samples. In a head-camera `Trace:` row,
+add `veil` to `eye_world` to get the position after the helper applies
+helmet clearance. `trace.py LOG` compares both positions to the draw using
+the most recent setter on the same clock. Missing draws, pauses, and world
 changes end a consecutive series.
 
 ## Facts that cost time to find
