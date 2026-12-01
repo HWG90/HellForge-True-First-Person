@@ -3612,3 +3612,42 @@ focus on DP-1. The saved settings matched their pre-test checksums.
 [Live native gait and handoff measurements](/home/goose/.cache/tfp-native-sprint.d1LP3lLU/verified-native-sprint.json) ·
 [Peacemaker sprint on the two builds](/home/goose/.cache/tfp-native-sprint.d1LP3lLU/peacemaker-sprint.mp4) ·
 [Normal profile loader receipt](/home/goose/.cache/tfp-native-sprint.d1LP3lLU/promotion/promoted-loader.log)
+
+#### Check sprint into a dive and return to carry
+
+Mission 79 ran at 90 degrees and 60 FPS. The stock Liberator in
+Stable and the Liberator with a Vertical Grip in Bodycam each
+registered a sprint, dive, prone movement, rise and a second sprint.
+The stock rifle dived backward and the fitted rifle dived forward.
+Both arms yielded during each dive. After rising, both regained full
+carry in 568 ms on the stock rifle and 569 ms on the fitted rifle.
+
+After the final sprint the stock rifle regained full carry in 300 ms.
+On the fitted rifle the trigger hand took 301 ms and the support hand
+took 769 ms. During that fitted sprint exit, the support wrist's peak
+receiver-relative step was 1.42 mm. It stayed within 0.98 mm of the
+solved grip target on frames with a target. Once both hands were fully
+planted, the largest wrist step was 0.1 mm.
+
+The two lower-ground passes stayed on the native first-person camera
+and passed the camera checks with zero misses. During their largest
+world-space dive steps, the traced eye matched the native target and
+had zero carried correction or veil. The initial stock Bodycam
+attempt crossed steep terrain and registered no dive. The same
+insertion point produced a dive with planted carry in Stable and with
+Animated Arms off in Bodycam. The split-screen replay uses those two
+camera styles. Both had brief gaps in written hand samples after the
+dive when the player fell down the slope.
+
+The first harness attempt stopped at the focus check before any
+traversal input. The retry omitted the separate Spectacle stills and
+checked the game's focus again before each capture. All five videos
+recorded with zero failed input events. The normal profile returned
+to the ship on DP-1 with the same DLL and matching saved settings
+checksums.
+
+[Traversal measurements](/home/goose/.cache/tfp-sprint-dive-retry.zctHRI5H/traversal-summary.json) ·
+[Stock Liberator backward dive](/home/goose/.cache/tfp-sprint-dive-retry.zctHRI5H/liberator-backward-dive.mp4) ·
+[Fitted Liberator forward dive](/home/goose/.cache/tfp-sprint-dive-retry.zctHRI5H/liberator-vertical-grip-dive.mp4) ·
+[Split-screen sprint and dive](/home/goose/.cache/tfp-sprint-dive-retry.zctHRI5H/liberator-dive-compare.mp4) ·
+[Normal profile loader receipt](/home/goose/.cache/tfp-sprint-dive-retry.zctHRI5H/normal-loader-hash.log)
