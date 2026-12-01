@@ -36,6 +36,7 @@ only while the game and launcher are closed, and keep a copy.
 | `win_input.c` | started inside the game's Wine prefix; plays a timed event list with `SendInput` |
 | `rig_motion.lua` | per-frame recorder inside the game: largest joint change per 0.1 s for the first-person rig and the body |
 | `probe_rig.py` | runs named phases (input + recording + capture) and prints one strip per rig |
+| `carry_check.py` | checks settled carry from the hand trace for draw gaps, hand releases, grip drift, and large rifle drops |
 | `session.sh` | `up`: install a build with a backup, set the mod list, launch to a mission; `down`: quit and restore the list |
 | `peek.py`, `watch_field.py` | read the running game's memory from Linux by module offset |
 
@@ -48,6 +49,18 @@ for tests of what the mod does with a short tap (it takes one that began and end
 `arrowup arrowdown arrowleft arrowright`. `keep NAME` (round 26) leaves what the script pressed with `down NAME` down
 when the helper ends; without it the helper lets go of everything it holds, so nothing stays held from one
 `Input.run()` to the next. `aim.py` and `aim-full` in `matrix.py` play full aim (see below).
+
+Use the duration returned by `drive.events(script)` to size a video recording.
+Each `look` adds 200 ms of input as well as any explicit waits. Check the recording's
+timestamps against the input receipt when using footage to verify a full replay.
+
+For a settled carry check, enable `hand_trace.txt` beside the test DLL before
+launch and use the log stamps for the interval between deliberate animations.
+At 120 FPS, a six-second interval should yield about 715 written draws.
+
+```bash
+python3 carry_check.py /path/to/mod.log 11:19:24.000 11:19:30.000 --min-frames 700
+```
 
 ## Facts that cost time to find
 
