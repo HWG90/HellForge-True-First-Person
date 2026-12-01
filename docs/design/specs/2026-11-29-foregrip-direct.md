@@ -2124,9 +2124,10 @@ The two planted turn-and-strafe passes each travelled about 5.3 m
 and ended 18–19° from their starting headings. The two wrists
 and elbows held the same positions and rotations relative to the
 rifle at trace precision. The fixed grip did not move relative to
-the receiver. The modeled fitted wrist target stayed within
-4.63 mm in Stable and 4.58 mm in Bodycam. In the comparable
-Stable pass with planting off, the support elbow travelled 24.96 mm
+the receiver. The receiver still moved relative to the camera,
+by up to 24 mm in Stable and 25 mm in Bodycam. The modeled fitted
+wrist target stayed within 4.63 mm in Stable and 4.58 mm in Bodycam.
+In the comparable Stable pass with planting off, the support elbow travelled 24.96 mm
 relative to the rifle while the solver wrist followed the target.
 
 In the two planted reloads the player moved about 3.1 m during
@@ -2137,4 +2138,37 @@ support wrist were 75.18 mm in Stable and 75.00 mm in Bodycam,
 against 77.98 mm with planting off in Stable.
 
 [Stable and Bodycam footage](/home/goose/.cache/tfp-fixed-grip-carry.D5HHMZRY/fitted-liberator-carry.mp4) ·
+[Planting on and off in Stable](/home/goose/.cache/tfp-fixed-grip-carry.D5HHMZRY/liberator-planted-arms-comparison.mp4) ·
 [Carry and reload measurements](/home/goose/.cache/tfp-fixed-grip-carry.D5HHMZRY/fixed-grip-summary.json)
+
+#### Moving draws and reloads on the Peacemaker and Railgun
+
+Mission 13 used the regular rig at 120° Stable and about 60 FPS.
+The briefing supplied the P-2 Peacemaker and the Railgun stratagem.
+The RS-422 Railgun entered the loadout through a ground pickup.
+The harness alternated strafe directions during the draws and
+compared stationary reloads with Animated Arms on and off.
+
+| Draw | Time to full carry | Speed at full carry | Moving frames fully planted |
+| --- | ---: | ---: | ---: |
+| Liberator to Peacemaker | 0.55 s | 2.94 m/s | 83 |
+| Peacemaker to Railgun | 0.55 s | 3.80 m/s | 68 |
+| Railgun to Liberator | 0.55 s | 2.92 m/s | 78 |
+
+Both wrists and elbows stayed at the same receiver-relative position
+in those planted samples at trace precision. The Peacemaker held both
+arms through two shots before a partial-magazine reload. The Railgun
+held them through charge and discharge. Both arms yielded during
+each reload and returned to full carry within 0.31 seconds of the
+reload ending.
+
+The Peacemaker's peak support wrist step was about 199 mm in both
+passes, after the mod had released that arm. Planting reduced the peak
+trigger elbow step from 91.50 mm to 47.59 mm. On the Railgun the trigger
+wrist peaked at about 62 mm in both passes, after the mod's hold reached
+zero. The trigger elbow peaked at 61.05 mm with planting active and
+45.85 mm with Animated Arms off. The larger planted step occurred
+near the end of the elbow's fade to the native reload.
+
+[Recorded draws and reloads](/home/goose/.cache/tfp-native-carry-swaps.dCGHIL4p/sidearm-support-swaps.mp4) ·
+[Carry and reload measurements](/home/goose/.cache/tfp-native-carry-swaps.dCGHIL4p/swap-and-reload-summary.json)
