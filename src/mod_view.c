@@ -1499,6 +1499,19 @@ static void arms_tick(void) {
                            (double)grip[p][0], (double)grip[p][1], (double)grip[p][2]);
           }
           say("%s melee=%d fire_down=%d", line, sample->melee, sample->fire_down);
+          if (sample->has_mount_trace) {
+            const char *const labels[] = {"camera", "eye", "root", "socket", "receiver"};
+            const float *const frames[] = {sample->camera_world, sample->eye_world, sample->root_world,
+                                          sample->socket_world, sample->receiver_world};
+            at = snprintf(line, sizeof line, "HandMount: frame=%llu point=%s",
+                          (unsigned long long)sample->frame, sample->written ? "written" : "entry");
+            for (unsigned p = 0; p < sizeof labels / sizeof *labels && at >= 0 && (size_t)at < sizeof line; ++p) {
+              const float *pose = frames[p];
+              at += snprintf(line + at, sizeof line - (size_t)at, " %s=%.4f,%.4f,%.4f/%.2f,%.2f,%.2f", labels[p],
+                             (double)pose[0], (double)pose[1], (double)pose[2], (double)pose[3], (double)pose[4], (double)pose[5]);
+            }
+            say("%s", line);
+          }
         }
     }
 #endif

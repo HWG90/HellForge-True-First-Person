@@ -138,7 +138,7 @@ typedef struct Units {
 } Units;
 typedef struct PlantMelee {
   uint64_t sampled, quiet_since, began;
-  TfpGraftMatrix previous, rest, delta;
+  TfpGraftMatrix previous, rest, delta, previous_mount;
   bool written;
 } PlantMelee;
 
@@ -2400,6 +2400,17 @@ static void hand_sample(const Units *u, bool written) {
   sample.melee = written && sample.planted && d.plant.melee.written;
   const TfpGraftMatrix in_view = tfp_graft_relative(&receiver, &camera);
   shake_vector(&in_view, sample.receiver);
+  TfpGraftMatrix rig_eye, rig_root, rig_socket;
+  const unsigned socket = d.map.fp[TFP_GRAFT_JOINTS - 1];
+  if (world_of(u->rig, TFP_GRAFT_RIG_EYE, &rig_eye) && world_of(u->rig, TFP_GRAFT_RIG_ROOT, &rig_root) &&
+      world_of(u->rig, socket, &rig_socket)) {
+    sample.has_mount_trace = true;
+    shake_vector(&camera, sample.camera_world);
+    shake_vector(&rig_eye, sample.eye_world);
+    shake_vector(&rig_root, sample.root_world);
+    shake_vector(&rig_socket, sample.socket_world);
+    shake_vector(&receiver, sample.receiver_world);
+  }
   static const uint32_t nodes[] = {RIG_ELBOW, RIG_HAND, RIG_RIGHT_ELBOW, RIG_RIGHT_HAND};
   float *const limbs[] = {sample.left_elbow, sample.left_wrist, sample.right_elbow, sample.right_wrist};
   for (unsigned i = 0; i < sizeof nodes / sizeof *nodes; ++i) {
@@ -2962,18 +2973,21 @@ static bool plant_melee(const Units *u, bool action, bool reloading, TfpGraftLoc
   PlantMelee *melee = &d.plant.melee;
   const unsigned joint = TFP_GRAFT_JOINTS - 1;
   const bool support_on_grip = d.vis.on && d.vis.gun == u->weapon && d.grip.ik.pinned && d.grip.ik.weight >= .95;
-  TfpGraftMatrix torso, weapon;
+  TfpGraftMatrix torso, weapon, rig_root, rig_socket;
   if (!d.body_torso || action || reloading || u->gun_away || !d.plant.stance || !d.now ||
       (d.plant.arm[0].share < .95f && !support_on_grip) || d.plant.arm[1].share < .95f ||
       !world_of(u->body, d.body_torso, &torso) || !world_of(u->body, d.map.body[joint], &weapon) ||
-      !tfp_graft_rigid(&torso) || !tfp_graft_rigid(&weapon)) {
+      !world_of(u->rig, TFP_GRAFT_RIG_ROOT, &rig_root) || !world_of(u->rig, d.map.fp[joint], &rig_socket) ||
+      !tfp_graft_rigid(&torso) || !tfp_graft_rigid(&weapon) ||
+      !tfp_graft_rigid(&rig_root) || !tfp_graft_rigid(&rig_socket)) {
     melee->sampled = 0;
     return false;
   }
   const TfpGraftMatrix sample = tfp_graft_relative(&weapon, &torso);
+  const TfpGraftMatrix mount = tfp_graft_relative(&rig_socket, &rig_root);
   const uint64_t elapsed = d.now > melee->sampled ? d.now - melee->sampled : 0;
   if (!melee->sampled || d.now < melee->sampled || elapsed > 80) {
-    *melee = (PlantMelee){.sampled = d.now, .previous = sample, .rest = sample, .delta = identity};
+    *melee = (PlantMelee){.sampled = d.now, .previous = sample, .rest = sample, .delta = identity, .previous_mount = mount};
     return false;
   }
   if (elapsed) {
@@ -2983,7 +2997,11 @@ static bool plant_melee(const Units *u, bool action, bool reloading, TfpGraftLoc
     melee->sampled = d.now, melee->previous = sample;
     const float speed = step * 1000.f / (float)elapsed;
     if (melee->began && (distance < .10f || d.now - melee->began > 850)) melee->began = 0;
-    if (!melee->began && speed >= 4.5f && distance > .14f && angle > 18.f) melee->began = d.now;
+    /* Cover moves the native socket in its own rig as the body swings
+     * sideways. Only supply motion for a swing the native socket omits. */
+    const bool mount_still = within(&mount, &melee->previous_mount, .00012f * (float)elapsed, .030f * (float)elapsed);
+    melee->previous_mount = mount;
+    if (!melee->began && mount_still && speed >= 4.5f && distance > .14f && angle > 18.f) melee->began = d.now;
     if (!melee->began && speed < .3f) {
       if (!melee->quiet_since) melee->quiet_since = d.now;
       if (d.now - melee->quiet_since >= 240) melee->rest = sample;

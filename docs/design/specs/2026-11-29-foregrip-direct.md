@@ -3051,3 +3051,58 @@ and returned to the ship with focus on DP-1.
 
 [Installed checksums](/home/goose/.cache/tfp-cover-extension.E37y5zb6/promotion/promoted.sha256) ·
 [Loader receipt](/home/goose/.cache/tfp-cover-extension.E37y5zb6/promotion/promoted-loader.log)
+
+#### Keep the cover pose when the melee detector sees body motion
+
+On mission 71 the drawn receiver moved 32.78 mm in one cover
+recontact frame. The incoming receiver had moved 3.24 mm. On the
+previous frame the arm write moved the socket and receiver by
+33.15 mm and 9.89° with a fixed camera and rig eye.
+
+Drawing from the already evaluated pose did not prevent the snap.
+On mission 100 the camera and rig eye stayed fixed through the
+write and the false melee started two frames before the support
+hand released. The largest extra shift was 29.33 mm and 7.89°.
+Repeating the same inputs against the same container with native
+arms produced no movement during the write. Three intentional
+strikes in the same mission played with no measurable rotation
+of the native socket relative to its rig root at onset. Cover
+contact turned the native socket by 0.99° in a single frame as the
+body crossed the old melee threshold.
+
+The planted melee overlay now requires the evaluated native
+socket to be steady relative to its rig root at onset. Aim and
+camera movement are outside that comparison. A fixture applies
+the same body swipe with a stationary mount and with a changing
+native mount. The first case plays a supported strike and the
+second keeps both wrists planted on the native receiver.
+
+[Previous rocky-wall measurements](/home/goose/.cache/tfp-cover-recontact.1Bj8YESp/cover-mount-summary.json) ·
+[Matched container comparison](/home/goose/.cache/tfp-rendered-live.5QFNYuyX/obstacle-summary.json) ·
+[Mounted receiver measurements](/home/goose/.cache/tfp-rendered-live.5QFNYuyX/cover-mount-summary.json)
+
+Mission 377 replayed the stock Liberator into a solid rock wall
+with an equivalent approach, turn and retreat. The game turned
+the receiver 50.8° and the false melee stayed off. At support
+handoff the largest rendered receiver step was 9.70 mm for a
+9.80 mm incoming step. The arm write itself changed the receiver
+by at most 0.83 mm in the handoff window, compared with 29.31 mm
+in the preceding container run. The native arms control repeated
+the rock pass from the same position and heading. The trigger
+wrist stayed fixed relative to the receiver and the support hand
+replanted at the end.
+
+A separate burst kept both arms planted across 178 firing samples.
+The reload freed the support hand and returned it to the rifle
+with the trigger wrist fixed. All three deliberate melee strikes
+played with both grips held. The arm-drive and arm-weight suites
+passed, and the tested DLL rebuilt byte for byte.
+
+A separate movement remains on the turn away from this wall.
+At its largest frame, the native rig root rotated 3.62° within
+the arm write and the receiver moved with it by 17.90 mm.
+The camera, eye and the root's translation stayed fixed.
+This is the next pose to isolate.
+
+[Half-speed cover footage](/home/goose/.cache/tfp-cover-melee-gate.X4A8tct4/liberator-cover-comparison.mp4) ·
+[Measured gameplay checks](/home/goose/.cache/tfp-cover-melee-gate.X4A8tct4/verified-rendered-socket.json)
