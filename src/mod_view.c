@@ -962,6 +962,7 @@ static bool plant_stationary, plant_skin_requested;
  * plant_skin=off restores the previous presentation of planted arms.
  * plant_skin=raw skips the binding check for comparisons.
  * fitted_skin=off skips the skin copy for fitted grips.
+ * fitted_release=legacy lets the previous fitted-wrist release rule run.
  * fitted_skin=root keeps the previous fit frame for comparison. */
 static void shake_try_poll(uint64_t now) {
   static uint64_t next;
@@ -985,6 +986,7 @@ static void shake_try_poll(uint64_t now) {
   const bool raw_skin = strstr(text, "plant_skin=raw") != NULL;
   plant_skin_requested = strstr(text, "plant_skin=off") == NULL;
   tfp_arm_drive_set_plant_skin(plant_skin_requested);
+  tfp_arm_drive_set_fitted_plant(strstr(text, "fitted_release=legacy") == NULL);
   tfp_render_slot_set_skin_carry_guard(!raw_skin);
   const bool fitted = strstr(text, "fitted_skin=off") == NULL;
   const bool fitted_socket = strstr(text, "fitted_skin=root") == NULL;

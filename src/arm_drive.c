@@ -156,6 +156,7 @@ static struct {
   TfpArmSkinFrame frame;
   TfpGraftMatrix rig_drawn[TFP_GRAFT_RIG_NODES];
 } plant_skin;
+static bool fitted_plant = true;
 typedef struct Api { uint64_t set_local, update_unit; } Api;
 typedef struct VisArm { uintptr_t object; uint32_t ref, nodes, node; } VisArm; /* round 67: an arm unit and its bone on the rig's left hand (UINT32_MAX: none) */
 /* The support hand (offhand_grip.h): the grip nodes of one of the gun's units, read once per unit. GRIP_PIN_M: the body's
@@ -2809,6 +2810,10 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
   TfpGraftMatrix fitted_pose;
   if (fitted_hold) fitted_pose = tfp_graft_relative(&d.grip.settled_grip_pose, &socket);
   const bool fitted_moving = fitted_hold && d.plant.has_support_grip && !within(&fitted_pose, &d.plant.support_grip, .003f, 2.f);
+  /* The natural hold rotates around the handle as its elbow input moves.
+   * That can move the proposed wrist well away from the planted wrist
+   * while the reach still has the same fixed grip. */
+  const bool fitted_contact = fitted_plant && fitted_hold && d.plant.has_support_grip && !fitted_moving && d.grip.has_hold;
   /* Drop the learned stance, but blend its drawn arm out while the same
    * fixed grip is still held. A stance change can alter the elbow much
    * more than it alters the wrist. */
@@ -2817,6 +2822,7 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
   const float stance_share = d.plant.support_stance_share;
   const float stance_pose = stance_share * stance_share * (3.f - 2.f * stance_share);
   const float previous_support_share = d.plant.arm[0].share;
+  bool fitted_cover = false;
   for (unsigned side = 0; side < 2; ++side) {
     const TfpGraftMatrix *wrist = &on_socket[wrists[side]];
     if (!d.plant.arm[side].has) {
@@ -2847,8 +2853,10 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
       d.plant.support_departure_ms = moving_out ? d.plant.support_departure_ms + fminf(elapsed, 20) : 0;
       if (elapsed > 0) d.plant.support_previous_m = m;
       const bool reaching = moving_out && (m > .045f || (m > .030f && d.plant.support_departure_ms >= 32.f));
+      fitted_cover = fitted_contact && holding && continuous &&
+                     (!near || reaching || (d.plant.trigger_cover_arm > 0 && m > .025f));
       if (holding && d.plant.support_release == PLANT_SUPPORT_HELD &&
-          (reloading || (ready && continuous && d.plant.arm[side].share == 1 && (!near || reaching)))) {
+          (reloading || (ready && !fitted_contact && continuous && d.plant.arm[side].share == 1 && (!near || reaching)))) {
         /* Keep the outgoing hold continuous while the native pose moves.
          * The difference is fixed at release and fades away independently. */
         for (unsigned i = 0; i < socket_joint; ++i) {
@@ -2890,7 +2898,7 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
     const bool keep_trigger = reloading && !action && side == 1 && d.plant.arm[side].share == 1 &&
                               m <= .020f && degrees <= 12.f && !early_departure;
     if (side && reloading && !keep_trigger && holding) d.plant.trigger_release = true;
-    const bool keep = (ready && near && (side || d.plant.support_release == PLANT_SUPPORT_HELD)) || keep_trigger;
+    const bool keep = (ready && (side ? near : (near || fitted_contact) && d.plant.support_release == PLANT_SUPPORT_HELD)) || keep_trigger;
     /* Yield quickly for the action. Give the elbow time to settle back into carry, especially after ADS. */
     const float step_ms = keep ? elapsed * (TFP_ARM_WEIGHT_MS / PLANT_RETURN_MS) : elapsed;
     d.plant.arm[side].share = tfp_arm_weight_step(d.plant.arm[side].share, !keep, step_ms);
@@ -2917,7 +2925,7 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
    * wrist seated. Let the elbow follow that pose during the support reach
    * so the shoulder doesn't swing into view with the receiver. */
   float cover_arm = 0;
-  if (trigger_share > 0 && ready && d.plant.support_release == PLANT_SUPPORT_REACH) {
+  if (trigger_share > 0 && ready && (fitted_cover || d.plant.support_release == PLANT_SUPPORT_REACH)) {
     const unsigned upper = joint_of(RIG_RIGHT_SHOULDER), fore = joint_of(RIG_RIGHT_ELBOW);
     const TfpGraftMatrix held_elbow = tfp_graft_product(&d.plant.locals[fore], &d.plant.locals[upper]);
     const float gap = grip_gap(held_elbow.values + 12, on_socket[fore].values + 12);
@@ -3322,6 +3330,7 @@ unsigned tfp_arm_drive_skin_worlds(uint64_t *out, unsigned max) {
   return n;
 }
 void tfp_arm_drive_set_plant_skin(bool on) { plant_skin.requested = on; }
+void tfp_arm_drive_set_fitted_plant(bool on) { fitted_plant = on; }
 void tfp_arm_drive_set_fitted_skin(bool on, bool fit_in_socket) {
   plant_skin.fitted = on, plant_skin.fit_in_socket = fit_in_socket;
 }

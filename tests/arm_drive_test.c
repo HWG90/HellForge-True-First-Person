@@ -5185,6 +5185,63 @@ static void test_planted_fitted_skin(void) {
   tfp_arm_drive_set_hand_trace(false);
 }
 
+static void test_planted_fitted_contact(bool enabled) {
+  float ahead[3];
+  forward_of_socket(.12f, -.04f, ahead);
+  visible_world(ahead, true);
+  tree_records(GUN, worlds_of(RIG), TFP_GRAFT_RIG_SOCKET, 4);
+  tree_records(FOREGRIP, worlds_of(GUN), 1, 2);
+  tree_records(OPTIC, worlds_of(GUN), 1, 2);
+  evaluates_tree = cascades_rig = true;
+  evaluate_all(CAMERA);
+  tfp_arm_drive_set(true, true, 1);
+  tfp_arm_drive_set_grip(true, false);
+  tfp_arm_drive_set_game_ik(true);
+  tfp_arm_drive_set_reach_style(TFP_REACH_POLE_FIXED, true, false);
+  tfp_arm_drive_set_planted(true, TFP_ARM_REST_STAND, true);
+  tfp_arm_drive_set_hand_trace(true);
+  tfp_arm_drive_set_fitted_plant(enabled);
+  for (uint64_t now = 1000; now < 2800; now += 16) planted_draw(now);
+  const TfpArmHands held = planted_draw(2800);
+  CHECK(held.left_plant == 1 && held.has_reach);
+
+  /* Move the native elbow while the grip's attachment node stays fixed.
+   * There is still a valid reach, but its proposed wrist turns around
+   * the handle far enough to trip the old departure test. */
+  float target_travel = 0, wrist_travel = 0, minimum_share = 1;
+  for (unsigned i = 1; i <= 30; ++i) {
+    TfpGraftLocal shoulder = game_locals[10];
+    shoulder.position[0] += fminf(.025f * i, .175f);
+    put(locals_of(RIG) + 64 * 10, &shoulder, sizeof shoulder);
+    const TfpArmHands frame = planted_draw(2800 + 16 * i);
+    CHECK(frame.has_reach && frame.right_plant == 1);
+    CHECK(hand_trace_gap(held.grip_node, frame.grip_node) < .001f);
+    target_travel = fmaxf(target_travel, hand_trace_gap(held.grip_target, frame.grip_target));
+    wrist_travel = fmaxf(wrist_travel, hand_trace_gap(held.left_wrist, frame.left_wrist));
+    minimum_share = fminf(minimum_share, frame.left_plant);
+  }
+  CHECK(target_travel > .030f);
+  CHECK(enabled ? minimum_share == 1 && wrist_travel < .001f : minimum_share == 0 && wrist_travel > .030f);
+  if (enabled) {
+    TfpGraftLocal away = game_locals[13];
+    away.position[1] += .55f;
+    put(locals_of(RIG) + 64 * 13, &away, sizeof away);
+    CHECK(!planted_draw(3296).has_reach);
+    CHECK(planted_draw(3552).left_plant == 0);
+    put(locals_of(RIG) + 64 * 13, &game_locals[13], sizeof game_locals[13]);
+    put(locals_of(RIG) + 64 * 10, &game_locals[10], sizeof game_locals[10]);
+    for (uint64_t now = 3568; now < 4640; now += 16) planted_draw(now);
+    CHECK(planted_draw(4640).left_plant == 1);
+
+    reload_flag(true);
+    const TfpArmHands released = planted_draw(4656);
+    CHECK(released.left_plant < 1 && !released.has_reach);
+    reload_flag(false);
+  }
+  tfp_arm_drive_set_fitted_plant(true);
+  tfp_arm_drive_set_hand_trace(false);
+}
+
 static void test_planted_fitted_grip(void) {
   float ahead[3];
   forward_of_socket(.12f, -.04f, ahead);
@@ -5521,6 +5578,8 @@ int main(int argc, char **argv) {
   test_planted_melee(false, true);
   test_planted_melee(true, true);
   test_planted_melee(false, false);
+  test_planted_fitted_contact(false);
+  test_planted_fitted_contact(true);
   test_planted_fitted_grip();
   test_planted_fitted_skin();
   test_leave_native_view();
