@@ -3252,3 +3252,41 @@ recoil, and melee remain controls for that experiment.
 [Matched receiver and restore traces](/home/goose/.cache/tfp-cover-restore.eOgZpGqz/cover-mount-summary.json) ·
 [Half-speed restore comparison](/home/goose/.cache/tfp-cover-restore.eOgZpGqz/liberator-cover-restore.mp4) ·
 [Half-speed write-point comparison](/home/goose/.cache/tfp-cover-restore.eOgZpGqz/liberator-cover-draw.mp4)
+
+#### Present the planted arms through the regular rig's skin messages
+
+The prototype on `round99-planted-skin` computes the solved arm
+bones in the evaluated weapon socket's frame. The existing worker
+skin copy places them on the current socket. The receiver, rig
+root, eye and their local records remain the game's in this path.
+An appearance bone carries the correction from its proven rig
+parent. The existing wide-FOV collar adjustment still runs. Frames
+that write the weapon IK, perform a melee overlay, or play a reload
+or another native action can use the existing arm drive. The fixture
+stages a socket local ahead of its evaluated transform and proves
+that the trial's skin pose leaves the rig worlds and weapon alone.
+
+Mission 100 on planet 114 replayed the same movement at 60 FPS.
+During the cover turn the current arm refresh added as much as
+14.14 mm to the receiver in one frame. The prototype measured zero
+added movement in all 412 sampled frames. The maximum step between
+sampled frames was 18.81 mm with current carry, 15.09 mm in the
+prototype, and 15.94 mm with the game's arms. The prototype refilled
+489 worker skin messages over the measured interval. The trigger
+hand kept its planted pose throughout and the support hand released
+twice and re-seated. The open turn and strafe had no changed wrist or
+elbow poses at trace precision, so there was no skin refill to do
+during that pass.
+
+The stock Liberator fired, reloaded with the support hand released,
+and played two deliberate melee strikes. The P-2 Peacemaker in Stable
+and the MG-43 Machine Gun in Bodycam each used the new carry path
+and played a deliberate melee strike. The arm-drive suite passed on
+both the 30- and 120-frame recordings and the skin-message suite
+passed. The change stays on opt-in commit `fb076c0`. Fitted grip
+hand-off around native IK writes and the wider weapon set still need
+live coverage before changing the default.
+
+[Half-speed cover comparison](/home/goose/.cache/tfp-planted-skin.M6zkRvTu/liberator-cover-skin.mp4) ·
+[Matched receiver traces](/home/goose/.cache/tfp-planted-skin.M6zkRvTu/cover-mount-summary.json) ·
+[Skin and action trace summary](/home/goose/.cache/tfp-planted-skin.M6zkRvTu/skin-cases.json)
