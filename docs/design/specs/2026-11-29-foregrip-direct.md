@@ -3769,3 +3769,44 @@ route. The original mismatch is still open.
 [Pose reset measurements](/home/goose/.cache/tfp-120fps.M5WeAkeZ/pose-drop.json) ·
 [Frame timing and action measurements](/home/goose/.cache/tfp-120fps.M5WeAkeZ/120fps-summary.json) ·
 [Diagnostic repeat measurements](/home/goose/.cache/tfp-pose-retire.JXcUnvHv/120fps-summary.json)
+
+#### Keep the live pose when its registry tables move
+
+The backend fixture relocates the registry's unit and generation
+storage while retaining the same objects, handles, and weapon
+descriptor. The previous live status rejected the changed table
+address with the same ownership error reported in mission 43.
+The native pose helper already resolves handles through the
+current registry on each use.
+
+The live backend now confirms the new storage with a second lookup
+before accepting it. Status, placement and motion continue for
+the same proven rig and weapon. The fixture also replaces the
+weapon object under the same handle. That replacement refuses a
+motion update and disarms the old pose. Prepared entry still
+requires the exact storage used to prepare the token.
+
+The regression failed on the previous backend and passed in all
+four backend test modes on the candidate. The native pose suite
+passed 9,678 checks. The diagnostic mission saw the registry
+count grow while both sampled table addresses stayed stable.
+It did not establish the field behind the original mission 43
+reset.
+
+Mission 155 replayed the candidate at 120 FPS on DP-1. All six
+captures had zero camera misses. Four live draws alternated the
+stock Liberator and Peacemaker, and both arms rejoined the carry
+pose after each draw. The fitted rifle also completed sprint, full
+ADS, and a native reload. The live candidate capture contained no
+registry relocation event.
+
+The verified DLL loaded on the normal profile at the ship on DP-1.
+Both saved settings files matched their pre-test copies, and the
+previous DLL was retained for rollback.
+
+[Previous backend regression](/home/goose/.cache/tfp-pose-registry-stress.9kaduKi8/baseline-registry-test.log) ·
+[Passing backend checks](/home/goose/.cache/tfp-pose-registry-stress.9kaduKi8/fixed-registry-test.log) ·
+[Native pose checks](/home/goose/.cache/tfp-pose-registry-stress.9kaduKi8/wire-pose-tests.log) ·
+[Live candidate checks](/home/goose/.cache/tfp-pose-registry-fixed.f34Bb6Wn/verified-registry-live.json) ·
+[120 FPS handoff footage](/home/goose/.cache/tfp-pose-registry-fixed.f34Bb6Wn/liberator-120fps-handoff.mp4) ·
+[Normal profile loader receipt](/home/goose/.cache/tfp-pose-registry-fixed.f34Bb6Wn/promotion/promoted-loader.log)
