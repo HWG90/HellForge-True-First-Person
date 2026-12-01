@@ -3698,3 +3698,37 @@ passed.
 
 [In-game diagnostic measurements](/home/goose/.cache/tfp-skin-grip-diagnostics.VUfvUAhp/verified-diagnostics.json) ·
 [Diagnostic build loader receipt](/home/goose/.cache/tfp-skin-grip-diagnostics.VUfvUAhp/candidate-loader-hash.log)
+
+#### Carry through charged and spooled weapon fire
+
+Mission 484 used 90-degree Bodycam at 60 FPS and the diagnostic
+build. The regular rig replayed turns and strafes on the stock
+Liberator, Purifier, Sickle, Arc Thrower and Quasar Cannon. All five
+passes started at the same coordinates. The primary headings were
+within half a degree. The support pickups ended 9 and 15 degrees
+left of the control heading, respectively.
+
+The footage showed two Purifier shots, Sickle fire after spool-up,
+two Arc Thrower discharges, and a Quasar shot followed by its
+cooldown indicator. Both arms stayed planted throughout trigger
+hold and the first 250 ms after release in all five recordings.
+The largest step of either planted wrist or elbow relative to the
+receiver was 0.1 mm at trace precision. Native camera kind 6 was
+observed on each weapon.
+
+| Weapon | Fully planted frames in the trigger and release windows | Return to full carry after a native reload |
+| --- | ---: | ---: |
+| AR-23 Liberator | 195 | 301 ms |
+| PLAS-101 Purifier | 328 | 300 ms |
+| LAS-16 Sickle | 419 | 351 ms |
+| ARC-3 Arc Thrower | 329 | — |
+| LAS-99 Quasar Cannon | 356 | — |
+
+Both hands yielded during the Purifier and Sickle reloads. The
+Liberator released its support hand and kept the trigger hand
+planted. The three reload recordings passed the camera checks with
+zero misses. The two support recordings had no transition trace.
+
+[Half-speed charge and spool replay](/home/goose/.cache/tfp-charge-handling.ydt6IiVw/charge-handling-replay.mp4) ·
+[Hand and reload measurements](/home/goose/.cache/tfp-charge-handling.ydt6IiVw/charge-summary.json) ·
+[Diagnostic build loader receipt](/home/goose/.cache/tfp-charge-handling.ydt6IiVw/candidate-loader-hash.log)
