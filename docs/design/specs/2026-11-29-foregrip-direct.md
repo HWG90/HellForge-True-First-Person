@@ -3106,3 +3106,10 @@ This is the next pose to isolate.
 
 [Half-speed cover footage](/home/goose/.cache/tfp-cover-melee-gate.X4A8tct4/liberator-cover-comparison.mp4) ·
 [Measured gameplay checks](/home/goose/.cache/tfp-cover-melee-gate.X4A8tct4/verified-rendered-socket.json)
+
+HellForge loaded the exact tested build under the normal profile
+and returned to the ship with game focus on DP-1. The original
+view and placement settings matched their pre-test checksums.
+
+[Installed checksums](/home/goose/.cache/tfp-cover-melee-gate.X4A8tct4/promotion/promoted.sha256) ·
+[Loader receipt](/home/goose/.cache/tfp-cover-melee-gate.X4A8tct4/promotion/promoted-loader.log)
