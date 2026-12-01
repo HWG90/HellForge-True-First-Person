@@ -2400,3 +2400,37 @@ kept the trigger arm planted, and restored full carry within
 [Carry and wrist measurements](/home/goose/.cache/tfp-carry-elbow-origin.M2ROBMz5/handoff-summary.json) ·
 [Elbow measurements](/home/goose/.cache/tfp-carry-elbow-origin.M2ROBMz5/elbow-summary.json) ·
 [First guided replay measurements](/home/goose/.cache/tfp-carry-elbow.AtysCpvp/elbow-summary.json)
+
+#### Recheck the moving Punisher grip with guided carry
+
+Mission 65 loaded the SG-8 Punisher through the native loadout screen
+and used the regular first-person rig at 120° Stable and 60 FPS. Two
+standing cycles and one cycle while strafing were checked in each
+Animated Arms mode. In all six cycles the receiver-space grip, fitted
+target and drawn wrist crossed 20 mm of rearward travel on the same
+frame. With carry planted, the drawn wrist travelled 115.2–117.6 mm.
+The trigger wrist and elbow stayed planted through both shell reloads.
+
+The highest drawn wrist-to-model gap was 6.31 mm during the strafing
+pass, when the grip node was at its rest position and the solved target
+shifted. The drawn wrist itself stayed within 0.10 mm of its planted
+position in those 26 stationary-grip frames. While the grip was more than 3.2 mm from rest, the fitted
+wrist gap was zero at trace precision in all three planted cycles.
+The first aimed transition fired just after leaving ADS. Carry was
+already fully back when the pump began moving.
+
+Mission 15 fired while aimed and released ADS at three different
+times. The pump started 16 ms after the first ADS exit and 85 and
+184 ms before the other two. Across the three passes, the grip moved
+while the support arm blended back to carry for 14 frames. The
+drawn wrist matched the fitted target to trace precision in all
+14 frames and crossed 20 mm of rearward travel on the same frame
+as the grip each time. Full carry returned 0.451–0.518 seconds
+after ADS exit. Each shell reload released the support hand and
+kept the trigger hand planted.
+
+[Standing and strafing comparison](/home/goose/.cache/tfp-punisher-elbow.mVVJH2DD/punisher-pump-guided-carry.mp4) ·
+[Punisher carry verification](/home/goose/.cache/tfp-punisher-elbow.mVVJH2DD/carry-verification.json) ·
+[Stationary grip measurements](/home/goose/.cache/tfp-punisher-elbow.mVVJH2DD/stationary-wrist.json) ·
+[ADS exit and pump at half speed](/home/goose/.cache/tfp-punisher-overlap.UkDo63KI/punisher-ads-pump.mp4) ·
+[Three ADS exit measurements](/home/goose/.cache/tfp-punisher-overlap.UkDo63KI/overlap.json)
