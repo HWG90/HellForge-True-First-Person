@@ -5006,3 +5006,33 @@ live draw trace. The game window was unavailable to the recorder.
 [Baseline](/home/goose/.cache/tfp-riggs-aim-reentry.8gofvo_q/measurements.json) ·
 [Final aim trace measurements](/home/goose/.cache/tfp-riggs-aim-handoff-final.yL64PbVl/measurements.json) ·
 [Turning reload measurements](/home/goose/.cache/tfp-riggs-aim-handoff-final.yL64PbVl/reload-measurements.json)
+
+#### Measure the support-hand pullback when aim stays held through reload
+
+In Riggs’ Room at 120 FPS with Animated Arms on, the fitted Liberator
+stayed scoped through a partial reload. The camera action remained ADS
+while the native reload flag cycled. The hand trace now records that
+flag on each draw. Measure recovery from its falling edge to the first
+120 ms within 2 mm of the fitted wrist target.
+
+| Liberator comparison | Largest wrist pullback after the reach started | Settled after the reload flag cleared |
+| --- | ---: | ---: |
+| Aim held, default recovery | 120.4 mm | 595 ms |
+| Aim held, adaptive recovery | 120.2 mm | 594 ms |
+| Aim released during the reload, default recovery | 21.0 mm | 135 ms |
+| Aim held, native arm chain captured at the flag edge | 117.1 mm | 604 ms |
+| Aim held, captured arm and receiver-relative shoulder limit | 91.6 mm | 604 ms |
+
+The aimed default reach started on the same frame the flag cleared.
+It kept a live fitted target throughout the return. The wrist went
+farther from that target during the blend, then settled. The native
+magazine work displaced the wrist about 778 mm in each comparison.
+Capturing the arm chain made the first written wrist match the native
+pose exactly. Limiting shoulder travel reduced the later pullback.
+Both pose experiments were reverted because the aimed reach still took
+about 600 ms. The remaining test is to solve the arm to intermediate
+wrist positions relative to the rifle through the recovery.
+
+[Matched baseline and release control](/home/goose/.cache/tfp-riggs-aim-reload-flag.vhLrX0Gp/aimed-reload-measurements.json) ·
+[Native end-frame capture](/home/goose/.cache/tfp-riggs-aim-reload-capture.KwiKfkJR/aimed-reload-measurements.json) ·
+[Receiver-relative shoulder experiment](/home/goose/.cache/tfp-riggs-aim-reload-steady-shoulder.8nTXlZN2/aimed-reload-measurements.json)
