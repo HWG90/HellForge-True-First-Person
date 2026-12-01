@@ -4486,6 +4486,46 @@ the ship. The original DLL is saved with its own digest.
 [Installed file digests](/home/goose/.cache/tfp-qualify-first-draw.DlRQfZje/promoted.sha256) ·
 [Original DLL digest](/home/goose/.cache/tfp-qualify-first-draw.DlRQfZje/rollback.sha256)
 
+#### Ease the camera out of a scope during a held-aim swap
+
+When a weapon swap leaves full aim, the head camera normally
+advances at once to clear the helmet and torso. The draw correction
+eases that advance over 100 ms when the local armor can be re-hidden
+during render preparation and the draw verifies the same body,
+world and hidden camera passes. Incomplete armor coverage continues
+through the ordinary clearance path. The render setup can install the
+preparation hook for the camera independently of Animated Arms.
+Preparation is added after the required render hooks are in place.
+
+| Captured held-aim swap at 120 FPS | Original step | Corrected step | Watched meshes visible on first draw |
+| --- | ---: | ---: | ---: |
+| Bodycam, B-01 Tactical, 90° hip FOV | 134.6 mm | 26.4 mm | 29 of 30 → 0 of 30 |
+| Stable, B-01 Tactical, 90° hip FOV | 164.1 mm | 25.5 mm | 29 of 30 → 0 of 30 |
+| Bodycam, SR-18 Roadblock, 120° hip FOV | 156.8 mm | 26.5 mm | 34 of 34 → 0 of 34 |
+| Bodycam, Animated Arms off, 90° hip FOV | 120.6 mm | 29.7 mm | 29 of 30 → 0 of 30 |
+
+These takes use the same fitted Hyena and start in the 45° scope.
+Every temporary camera write in the corrected takes restored.
+The original takes produced no corrective writes. Roadblock was
+replaced by the original B-01 kit before the session ended and
+the saved account files matched.
+
+The same DLL ran in a fresh session with the armor probe absent.
+Using the normal settings with no override file, the scope-exit
+step was 26.9 mm. With the correction disabled, it was 133.8 mm.
+The equivalent Animated Arms off pair went from 160.2 to 25.0 mm.
+All of these captures returned to the same weapon and hip FOV.
+The qualified DLL loaded on the regular profile and reached the ship.
+The previous DLL is saved separately with its original digest.
+
+[Bodycam comparison at quarter speed](/home/goose/.cache/tfp-scope-default-test.SGv6iZpI/bodycam90-scope-comparison.mp4) ·
+[Roadblock comparison at quarter speed](/home/goose/.cache/tfp-scope-default-test.SGv6iZpI/roadblock120-scope-comparison.mp4) ·
+[Draw and armor measurements](/home/goose/.cache/tfp-scope-default-test.SGv6iZpI/watched-summary.json) ·
+[Normal render setup results](/home/goose/.cache/tfp-scope-normal-path.tdSddzxy/normal-path-summary.json) ·
+[Regular build load receipt](/home/goose/.cache/tfp-scope-normal-path.tdSddzxy/normal-loader.log) ·
+[Installed file digests](/home/goose/.cache/tfp-scope-normal-path.tdSddzxy/promoted.sha256) ·
+[Previous DLL digest](/home/goose/.cache/tfp-scope-normal-path.tdSddzxy/rollback.sha256)
+
 [Stock Liberator comparison at quarter speed](/home/goose/.cache/tfp-dev-room-vault-turn.JVzKU7Mt/liberator-vault-turn-comparison.mp4) ·
 [Per-draw movement from the live captures](/home/goose/.cache/tfp-dev-room-vault-turn.JVzKU7Mt/room-turn-measurements.json) ·
 [Equipped weapon identity](/home/goose/.cache/tfp-dev-room-vault-turn.JVzKU7Mt/room-liberator.json) ·
