@@ -2709,6 +2709,9 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
     float share = d.plant.arm[side].share;
     if (!(share > 0)) continue;
     TfpGraftMatrix local = d.plant.locals[i];
+    /* Ease the trigger arm into the native reload pose. The wrist solve
+     * below still tracks the linear release to keep its motion timely. */
+    if (side && d.plant.trigger_release) share = share * share * (3.f - 2.f * share);
     if (!side && d.plant.support_release != PLANT_SUPPORT_HELD) {
       const TfpGraftMatrix native = parent == TFP_GRAFT_RIG_ROOT ? on_socket[i] : tfp_graft_local_matrix(&base[i]);
       local = tfp_graft_product(&d.plant.support_offset[i], &native);

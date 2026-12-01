@@ -2172,3 +2172,34 @@ near the end of the elbow's fade to the native reload.
 
 [Recorded draws and reloads](/home/goose/.cache/tfp-native-carry-swaps.dCGHIL4p/sidearm-support-swaps.mp4) ·
 [Carry and reload measurements](/home/goose/.cache/tfp-native-carry-swaps.dCGHIL4p/swap-and-reload-summary.json)
+
+#### Ease the trigger arm during reload
+
+The trigger arm's joint blend now eases in and out during a reload
+that needs it. The wrist solve uses the existing linear release.
+Mission 43 repeated the moving draws and stationary reloads on the
+regular rig at 120° Stable and about 60 FPS.
+
+| Reload | Previous planted elbow peak | Eased elbow peak | Native elbow peak |
+| --- | ---: | ---: | ---: |
+| RS-422 Railgun | 61.05 mm | 54.60 and 54.68 mm | 45.93 mm |
+| P-2 Peacemaker | 47.59 mm | 54.75 mm | 91.54 mm |
+| AR-23 Liberator | Trigger arm stayed planted | 0.00 mm | 47.64 mm |
+
+The Railgun's peak trigger wrist step was about 62 mm in each
+mode, after the hold reached zero. The Liberator's trigger wrist
+stayed planted and its support wrist followed its reload. Both hands
+returned to full carry about 0.30 seconds after each planted reload.
+The wrists and elbows stayed steady relative to each weapon after
+the moving draws.
+
+An experimental solver turned the elbow's bend around the wrist
+axis during release. In a fixture with opposite elbow bends, it
+reduced a 396 mm flip to a series of steps of at most 113 mm while
+holding the wrist. Mission 484 measured a 94.86 mm Peacemaker elbow
+step with that solver and 91.50 mm with Animated Arms off. The
+worktree keeps the easing method.
+
+[Railgun reload at half speed](/home/goose/.cache/tfp-trigger-elbow-fade.PVSgXXAG/railgun-reload-comparison.mp4) ·
+[Easing measurements](/home/goose/.cache/tfp-trigger-elbow-fade.PVSgXXAG/swap-and-reload-summary.json) ·
+[Experimental solver measurements](/home/goose/.cache/tfp-trigger-elbow-arc.jkyCBpO8/swap-and-reload-summary.json)
