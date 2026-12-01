@@ -495,4 +495,9 @@ typedef struct TfpCameraDrawEntry {
 } TfpCameraDrawEntry;
 bool tfp_camera_draw_entry_begin(uint64_t world, uint64_t camera, TfpCameraDrawEntry *entry);
 bool tfp_camera_draw_entry_end(const TfpCameraDrawEntry *entry);
+/* Trial: ease the scope-exit clearance only in a draw which proves its
+ * current local armor hidden. The draw-end restore is shared with entry. */
+void tfp_camera_set_scope_exit(bool on);
+uint32_t tfp_camera_scope_exit_body(void);
+bool tfp_camera_draw_scope_exit_begin(uint64_t world, uint64_t camera, uint32_t hidden_body, TfpCameraDrawEntry *entry);
 #endif

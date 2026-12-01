@@ -1954,9 +1954,22 @@ bool tfp_head_render_watch(TfpHead *h, uint32_t body, uint64_t world, TfpHeadRen
         || !render_read(h, h->exe+h->build->context_b, command, sizeof command)
         || memcmp(command, h->build->context_b_bytes, sizeof command)) return false;
   }
+  bool covered = tfp_head_parts == 15u && !seen->show_torso;
+  for (unsigned layer = 0; covered && layer < 3; ++layer) {
+    static const unsigned slots[] = {0, 1, 2, 8, 9};
+    for (size_t i = 0; i < sizeof slots / sizeof slots[0]; ++i) {
+      const double ref = integer(appearance, layer * 40u + slots[i] * 4u);
+      if (ref == 0 || ref == NONE) continue;
+      const NEntry *entry = nget(seen->refs, ref);
+      const Spec *spec = entry ? (const Spec *)entry->obj : NULL;
+      if (!spec || spec->part > PART_SHOULDER || spec->rig || spec->body_only) covered = false;
+    }
+  }
+  unsigned parts = 0;
   for (size_t i = 0; i < seen->refs->n; ++i) {
     const Spec *spec = (const Spec *)seen->refs->e[i].obj;
-    if (spec->part > PART_SHOULDER || spec->rig || spec->body_only || !spec->rows || !spec->rows->n) continue;
+    if (spec->part > PART_SHOULDER || spec->rig || spec->body_only) continue;
+    if (!spec->rows || !spec->rows->n) { covered = false; continue; }
     const double ref = seen->refs->e[i].key, renderer = spec->object;
     uint64_t parent, array, slots[128][2];
     uint8_t header[32], layout[16];
@@ -1970,17 +1983,23 @@ bool tfp_head_render_watch(TfpHead *h, uint32_t body, uint64_t world, TfpHeadRen
     const double n = integer(layout,0);
     if (seen_world != world || !(n > 0 && n <= 128) || !array
         || !render_read(h, (double)array, slots, (size_t)n*sizeof slots[0])) { out->refused += (unsigned)spec->rows->n; continue; }
+    if (covered && (!spec->layout || !spec->layout->has_array || spec->layout->array != (double)array || spec->layout->count != n))
+      covered = false;
+    for (size_t j = 0; covered && j < (size_t)n; ++j)
+      if (pointer(h, spec->layout->bytes, j*sizeof slots[0]) != (double)slots[j][0]) covered = false;
     for (size_t j = 0; j < spec->rows->n; ++j) {
       const SEntry *candidate = &spec->rows->e[j];
       Row *row = (Row *)candidate->obj;
       const SEntry *ignored = sget(h->ignored, candidate->key), *owned = sget(h->owned, candidate->key);
-      if (row->shadow_only || row->seat || row->body_ref != body || !row->has_last || has(row->last,1)
-          || (ignored && has(ignored->num,1)) || (owned && owned->obj != &row->o)) continue;
+      if (row->shadow_only) continue;
+      if (row->seat || row->body_ref != body || !row->has_last || has(row->last,1)
+          || (ignored && has(ignored->num,1)) || (owned && owned->obj != &row->o)) { covered = false; continue; }
       uint32_t index = 0;
       while (index < (uint32_t)n && (double)slots[index][0] != row->mesh) ++index;
       uint8_t bits;
       if (index == (uint32_t)n || !render_read(h, row->mesh+0xDC, &bits, sizeof bits)) { ++out->refused; continue; }
       ++out->checked;
+      parts |= 1u << row->part;
       if (!(bits & 1)) continue;
       ++out->visible;
       out->head += row->part == PART_HEAD;
@@ -2005,6 +2024,8 @@ bool tfp_head_render_watch(TfpHead *h, uint32_t body, uint64_t world, TfpHeadRen
       out->acquired += acquire;
     }
   }
+  const unsigned required = (1u << PART_HEAD) | (1u << PART_TORSO);
+  out->covered = covered && (parts & required) == required && !out->refused && out->visible == out->hidden;
   return out->checked || out->refused;
 }
 void tfp_head_debug(const TfpHead *h, TfpHeadDebug *out) {

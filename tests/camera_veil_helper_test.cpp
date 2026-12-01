@@ -156,6 +156,58 @@ static float moved_by(const DiveRun &armed, const DiveRun &bare, int i) {
 int main() {
   W.build(HERE); // the world, as camera_smooth_main sets it up
   W.native_value = W.a[A_EXE] + HERE.setter; W.hook_value = reinterpret_cast<uint64_t>(&hook_marker);
+  for (bool body_hidden : {true, false}) {
+    fresh(true, true);
+    tfp_camera_set_veil(true);
+    tfp_camera_set_clear(true);
+    tfp_camera_set_scope_exit(true);
+    Game g;
+    g.pose(0, 0, 0, 0);
+    g.look(0, 0);
+    g.hip();
+    g.begin();
+    g.eye[1] = .008f;
+    g.eye[2] = .12f;
+    for (int i = 0; i < 12; ++i) {
+      g.native(0, true);
+      g.frame(8);
+    }
+    const uint64_t world = W.a[A_SETTINGS], camera = W.a[A_CAMERA], poses = W.a[A_CAM_WORLDS];
+    auto *evaluated = reinterpret_cast<float *>(poses + 0x30);
+    const uint32_t body = 0x400003;
+    World::put<uint64_t>(W.a[A_CONTEXT] + 0x180, world);
+    const float native_eye = g.shown[1];
+    g.hip(2);
+    g.frame(8);
+    std::memcpy(evaluated, g.shown, 12);
+    CHECK(tfp_camera_scope_exit_body() == body);
+    CHECK(evaluated[1]-native_eye > .07f);
+    TfpCameraDrawEntry entry{};
+    CHECK(tfp_camera_draw_scope_exit_begin(world, camera, body_hidden ? body : 0, &entry) == body_hidden);
+    if (body_hidden) {
+      CHECK(std::fabs(evaluated[1]-native_eye) < .002f);
+      CHECK(tfp_camera_draw_entry_end(&entry));
+      CHECK(std::memcmp(evaluated, g.shown, 12) == 0);
+      for (int i = 0; i < 6; ++i) { g.hip(2); g.frame(8); }
+      std::memcpy(evaluated, g.shown, 12);
+      CHECK(tfp_camera_draw_scope_exit_begin(world, camera, body, &entry));
+      CHECK(evaluated[1]-native_eye > .025f && g.shown[1]-evaluated[1] > .025f);
+      CHECK(tfp_camera_draw_entry_end(&entry));
+      g.hip(2);
+      g.frame(8);
+      std::memcpy(evaluated, g.shown, 12);
+      CHECK(!tfp_camera_draw_scope_exit_begin(world, camera, body+1, &entry));
+      CHECK(tfp_camera_scope_exit_body() == 0);
+      CHECK(std::memcmp(evaluated, g.shown, 12) == 0);
+    } else {
+      CHECK(tfp_camera_scope_exit_body() == 0);
+      CHECK(std::memcmp(evaluated, g.shown, 12) == 0);
+      g.hip(2);
+      g.frame(8);
+      CHECK(!tfp_camera_draw_scope_exit_begin(world, camera, body, &entry));
+    }
+    g.end();
+  }
   float first = 0;
   for (bool leaves : {false, true}) {
     fresh(true, true, false, 0, false);

@@ -169,7 +169,10 @@ TfpHeadHandle tfp_head_sdk_handle(const TfpHead *h, size_t index);
 typedef struct TfpHeadWatch { double camera_rows, on_new, on_again, on_again_head, on_still, turned_off, left_on, put_back; bool full, held; } TfpHeadWatch;
 void tfp_head_watch(const TfpHead *h, TfpHeadWatch *out);
 
-typedef struct TfpHeadRenderWatch { unsigned checked, refused, visible, head, torso, shoulders, hidden, acquired; } TfpHeadRenderWatch;
+typedef struct TfpHeadRenderWatch {
+  unsigned checked, refused, visible, head, torso, shoulders, hidden, acquired;
+  bool covered; /* All head, torso, shoulder and cape camera rows were verified hidden. */
+} TfpHeadRenderWatch;
 typedef bool (*TfpHeadRenderHide)(uint64_t setter, uint64_t mesh);
 /* At the verified game-thread render point. A null hide callback makes this an observation only. */
 bool tfp_head_render_watch(TfpHead *h, uint32_t body, uint64_t world, TfpHeadRenderHide hide, TfpHeadRenderWatch *out);

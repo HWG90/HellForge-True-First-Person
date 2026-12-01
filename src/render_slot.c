@@ -84,16 +84,23 @@ static volatile LONG tick_thread;
 static volatile ULONGLONG tick_ms;
 static unsigned depth;                   /* game thread only */
 static char contract_text[200];
-static void (*visibility_probe)(uint64_t world, bool prepare);
+static uint32_t (*visibility_probe)(uint64_t world, bool prepare);
+static uint32_t prepared_body;
+static uint64_t prepared_world;
 static void (*camera_probe)(uint64_t world, uint64_t camera);
 static bool camera_entry_enabled;
 static unsigned camera_entries, camera_entry_restores; /* game thread */
-void tfp_render_slot_set_visibility_probe(void (*probe)(uint64_t world, bool prepare)) { visibility_probe = probe; }
+static unsigned scope_exits, scope_exit_restores;
+void tfp_render_slot_set_visibility_probe(uint32_t (*probe)(uint64_t world, bool prepare)) { visibility_probe = probe; }
 void tfp_render_slot_set_camera_probe(void (*probe)(uint64_t world, uint64_t camera)) { camera_probe = probe; }
 void tfp_render_slot_set_camera_entry_enabled(bool on) { camera_entry_enabled = on; }
 void tfp_render_slot_camera_entry_totals(unsigned *held, unsigned *restored) {
   *held = camera_entries;
   *restored = camera_entry_restores;
+}
+void tfp_render_slot_scope_exit_totals(unsigned *held, unsigned *restored) {
+  *held = scope_exits;
+  *restored = scope_exit_restores;
 }
 
 static void render_thunk(void *world, void *camera, void *viewport, const float *optional4, void *opaque5, const void *opaque6, uint32_t opaque7,
@@ -911,6 +918,7 @@ static __declspec(noinline) void render_thunk(void *world, void *camera, void *v
   const uint64_t from = (uint64_t)(uintptr_t)_ReturnAddress();
   const RenderWorld original = (RenderWorld)(uintptr_t)hook.original; /* set before the slot ever held this function */
   bool acted = false, eye_held = false;
+  bool scoped_exit = false;
   TfpCameraDrawEntry eye;
   TfpWritePointDraw drawn = {false, false, false};
   InterlockedIncrement(&inflight);
@@ -927,11 +935,20 @@ static __declspec(noinline) void render_thunk(void *world, void *camera, void *v
       frame_time(); /* round 81's check */
       depth = 1;
       stamp(3);
-      if (visibility_probe) visibility_probe((uint64_t)(uintptr_t)world, false);
+      const uint64_t render_world = (uint64_t)(uintptr_t)world;
+      const uint64_t render_camera = (uint64_t)(uintptr_t)camera;
+      const uint32_t hidden = visibility_probe ? visibility_probe(render_world, false) : 0;
+      const uint32_t scope_body = prepared_world == render_world && hidden == prepared_body ? hidden : 0;
+      prepared_body = 0;
+      prepared_world = 0;
       tfp_copy_watch_point(TFP_CW_DRAW);
       tfp_write_point_set(&wp, tfp_render_slot_point());
       drawn = tfp_write_point_draw_begin(&wp, (uint64_t)(uintptr_t)world, &drive_ops);
-      if (camera_entry_enabled && tfp_camera_draw_entry_begin((uint64_t)(uintptr_t)world, (uint64_t)(uintptr_t)camera, &eye)) {
+      scoped_exit = scope_body && tfp_camera_draw_scope_exit_begin(render_world, render_camera, scope_body, &eye);
+      if (scoped_exit) {
+        eye_held = true;
+        ++scope_exits;
+      } else if (camera_entry_enabled && tfp_camera_draw_entry_begin(render_world, render_camera, &eye)) {
         eye_held = true;
         ++camera_entries;
       }
@@ -950,7 +967,10 @@ static __declspec(noinline) void render_thunk(void *world, void *camera, void *v
     if (acted) stamp(4), tfp_copy_watch_point(TFP_CW_DRAW_RETURN);
     if (acted && apply_wanted && skin_hooked && InterlockedCompareExchange(&skin_on, 0, 0)) skin_probe_frame(0, true); /* round 81 (lever) */
     if (from == tfp_win_game() + B_GAME_PRIMARY_RETURN) InterlockedIncrement64(&skin_frame); /* round 74: the next frame's messages */
-    if (eye_held && tfp_camera_draw_entry_end(&eye)) ++camera_entry_restores;
+    if (eye_held && tfp_camera_draw_entry_end(&eye)) {
+      if (scoped_exit) ++scope_exit_restores;
+      else ++camera_entry_restores;
+    }
     tfp_write_point_draw_end(&wp, &drawn, &drive_ops);
     if (acted || eye_held) depth = 0;
     InterlockedDecrement(&inflight);
@@ -972,7 +992,10 @@ static void write_point(int i, uint64_t world) {
   depth = 1;
   if (i < 3) stamp(i); /* round 73: the main update's end is not one of the Timing line's points */
   if (i == TFP_WRITE_POINT_SCENE - 1) skin_carry_scene(world);
-  if (i == 2 && visibility_probe) visibility_probe(world, true);
+  if (i == 2 && visibility_probe) {
+    prepared_world = world;
+    prepared_body = visibility_probe(world, true);
+  }
   tfp_write_point_set(&wp, tfp_render_slot_point());
   tfp_write_point_early(&wp, (unsigned)i + 1, world, &drive_ops);
   depth = 0;

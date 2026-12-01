@@ -885,17 +885,17 @@ static bool cape_cases(void) {
     const uint32_t ref = (uint32_t)V(s_body);
     const uint64_t world = (uint64_t)vf_rawptr(cape.object + 0x18);
     TfpHeadRenderWatch hidden, redrawn, other, retired;
-    CCHECK(tfp_head_render_watch(head, ref, world, NULL, &hidden) && hidden.checked >= 3 && hidden.visible == 0);
+    CCHECK(tfp_head_render_watch(head, ref, world, NULL, &hidden) && hidden.checked >= 3 && hidden.visible == 0 && hidden.covered);
     vf_poke_byte(cape.mesh[0] + 0xDC, 255);
     CCHECK(tfp_head_render_watch(head, ref, world, NULL, &redrawn) && redrawn.checked == hidden.checked
-           && redrawn.visible == 1 && redrawn.shoulders == 1 && vf_byte(cape.mesh[0] + 0xDC) == 255);
+           && redrawn.visible == 1 && redrawn.shoulders == 1 && !redrawn.covered && vf_byte(cape.mesh[0] + 0xDC) == 255);
     CCHECK(!tfp_head_render_watch(head, ref+1, world, fake_render_hide, &other) && !other.checked);
     poke64(cape.object + 0x1D0, 0);
     CCHECK(tfp_head_render_watch(head, ref, world, fake_render_hide, &retired)
-           && retired.refused == hidden.refused+3 && !retired.hidden && vf_byte(cape.mesh[0] + 0xDC) == 255);
+           && retired.refused == hidden.refused+3 && !retired.hidden && !retired.covered && vf_byte(cape.mesh[0] + 0xDC) == 255);
     poke64(cape.object + 0x1D0, (uint64_t)body);
     CCHECK(tfp_head_render_watch(head, ref, world, fake_render_hide, &redrawn)
-           && redrawn.hidden == 1 && !redrawn.acquired && unit_masks(&cape,254));
+           && redrawn.hidden == 1 && !redrawn.acquired && redrawn.covered && unit_masks(&cape,254));
   }
   /* held: nothing written again */
   tfp_head_result(head, &r);

@@ -7,13 +7,15 @@
 /* Once: the HellForge API (for reads of code as it is now, beside the reads from before any hook), and the
  * arm drive's host (tfp_arm_drive_set_host). */
 void tfp_render_slot_setup(const HfApi *api);
-/* Optional game-thread observer at render preparation and the primary draw. Set before installing the slots. */
-void tfp_render_slot_set_visibility_probe(void (*probe)(uint64_t world, bool prepare));
+/* Optional game-thread observer at preparation and draw. Returns the
+ * approved local body reference for a scoped exit, or zero. */
+void tfp_render_slot_set_visibility_probe(uint32_t (*probe)(uint64_t world, bool prepare));
 /* Optional observer of the game thread's primary world-render arguments,
  * after the arm drive has prepared the draw. */
 void tfp_render_slot_set_camera_probe(void (*probe)(uint64_t world, uint64_t camera));
 void tfp_render_slot_set_camera_entry_enabled(bool on);
 void tfp_render_slot_camera_entry_totals(unsigned *held, unsigned *restored);
+void tfp_render_slot_scope_exit_totals(unsigned *held, unsigned *restored);
 /* The contract of build 25480438, reads only: the two images, the primary draw's call bytes, the world
  * renderer's entry, the engine's root and application table, and what the slot holds. NULL: it holds the
  * renderer or this mod's hook, and the hook may go in. Otherwise one line saying what differs. */
