@@ -1638,10 +1638,10 @@ static void arms_tick(void) {
           static const char *const names[] = {"receiver", "left_elbow", "left_wrist", "right_elbow", "right_wrist"};
           const float *const poses[] = {sample->receiver, sample->left_elbow, sample->left_wrist, sample->right_elbow, sample->right_wrist};
           char line[768];
-          int at = snprintf(line, sizeof line, "Hands: frame=%llu tick=%llu weapon=%u animated=%d weight=%.2f point=%s plant=%d share=%.2f,%.2f skin=%d",
+          int at = snprintf(line, sizeof line, "Hands: frame=%llu tick=%llu weapon=%u animated=%d weight=%.2f point=%s plant=%d share=%.2f,%.2f skin=%d reload=%d",
                             (unsigned long long)sample->frame, (unsigned long long)sample->now, sample->weapon,
                             sample->animated, (double)sample->weight, sample->written ? "written" : "entry", sample->planted,
-                            (double)sample->left_plant, (double)sample->right_plant, sample->skin);
+                            (double)sample->left_plant, (double)sample->right_plant, sample->skin, sample->reloading);
           for (unsigned p = 0; p < sizeof names / sizeof *names && at >= 0 && (size_t)at < sizeof line; ++p) {
             const float *pose = poses[p];
             at += snprintf(line + at, sizeof line - (size_t)at, " %s=%.6f,%.6f,%.6f/%.2f,%.2f,%.2f", names[p],

@@ -4991,17 +4991,19 @@ static void test_planted_reload_release(void) {
   tfp_arm_drive_set(true, true, 1);
   for (uint64_t t = 1000; t < 1840; t += 40) planted_draw(t);
   const TfpArmHands carry = planted_draw(1840);
-  CHECK(carry.left_plant == 1 && carry.right_plant == 1);
+  CHECK(!carry.reloading && carry.left_plant == 1 && carry.right_plant == 1);
 
   TfpGraftLocal reach = game_locals[13];
   reach.position[1] += .045f;
   put(locals_of(RIG) + 64 * 13, &reach, 64);
   reload_flag(true);
   const TfpArmHands start = planted_draw(1860);
+  CHECK(start.reloading);
   CHECK(hand_trace_gap(carry.left_wrist, start.left_wrist) < .009f);
   reach.position[1] += .060f;
   put(locals_of(RIG) + 64 * 13, &reach, 64);
   const TfpArmHands next = planted_draw(1880);
+  CHECK(next.reloading);
   CHECK(hand_trace_gap(start.left_wrist, next.left_wrist) > .060f);
   CHECK(hand_trace_gap(start.left_wrist, next.left_wrist) < .075f);
   CHECK(hand_trace_gap(carry.right_wrist, next.right_wrist) < 1e-4f);
@@ -5011,7 +5013,8 @@ static void test_planted_reload_release(void) {
   reload_flag(false);
   reach.position[1] -= .025f;
   put(locals_of(RIG) + 64 * 13, &reach, 64);
-  CHECK(planted_draw(1900).left_plant < next.left_plant);
+  const TfpArmHands cancelled = planted_draw(1900);
+  CHECK(!cancelled.reloading && cancelled.left_plant < next.left_plant);
   put(locals_of(RIG) + 64 * 13, &game_locals[13], 64);
   CHECK(planted_draw(1960).left_plant == 0);
   CHECK(planted_draw(2260).left_plant == 1);

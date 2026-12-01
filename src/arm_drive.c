@@ -2591,7 +2591,7 @@ static void hand_trace_reach(const Units *u, const TfpGraftMatrix *root, const T
   hands.has_reach = true;
 }
 
-static void hand_sample(const Units *u, bool written) {
+static void hand_sample(const Units *u, bool written, bool reloading) {
   if (!written) hands.has_reach = false;
   if (!hands.on || !d.bound || d.bend || u->gun_away || !u->camera || !u->weapon) return;
   TfpGraftMatrix camera, receiver;
@@ -2600,7 +2600,7 @@ static void hand_sample(const Units *u, bool written) {
   TfpArmHands sample = {.now = d.now, .frame = d.stats.draw.count, .weapon = u->weapon_ref,
                        .animated = d.on, .written = written, .weight = d.on && !d.plant.on ? d.weight : 0,
                        .planted = d.on && d.plant.on, .left_plant = d.plant.arm[0].share,
-                       .right_plant = d.plant.arm[1].share, .fire_down = shake.fire};
+                       .right_plant = d.plant.arm[1].share, .fire_down = shake.fire, .reloading = reloading};
   sample.native_grip_gap = d.vis.entry_own_m;
   sample.reload_home_gap = d.grip.reload_home;
   sample.reload_carry_gap = d.vis.has_entry_wrist && d.grip.reload_home > 0
@@ -3405,7 +3405,7 @@ static uint32_t drive(const Units *u, bool action, bool aiming, bool reloading, 
     }
   }
   if (!d.bend) vis_begin(u, true); /* round 67: the probe's first point, before any write */
-  hand_sample(u, false);
+  hand_sample(u, false, reloading);
   float vault_offset[3];
   vault_owner(u, mask);
   const bool vault = vault_target(u, vault_offset);
@@ -3479,7 +3479,7 @@ static uint32_t drive(const Units *u, bool action, bool aiming, bool reloading, 
       if (!turned) {
         vis_measure(TFP_ARM_VIS_WRITTEN);
         vis_float(TFP_ARM_VIS_WRITTEN);
-        hand_sample(u, true);
+        hand_sample(u, true, reloading);
         return TFP_ARM_NONE;
       }
       /* Apply the prepared carry through the evaluated rig while the whole
@@ -3517,7 +3517,7 @@ static uint32_t drive(const Units *u, bool action, bool aiming, bool reloading, 
   if (!d.bend && !prepare_skin && !drop_pieces(&a, u->world, u->rig, rig_worlds)) return TFP_ARM_FAULT; /* round 80b */
   vis_measure(TFP_ARM_VIS_WRITTEN); /* round 67: the probe's second point, as the draw is forwarded */
   vis_float(TFP_ARM_VIS_WRITTEN);
-  hand_sample(u, true);
+  hand_sample(u, true, reloading);
   if (!d.bend) grip_drawn(rig_worlds); /* nothing written: the hand as the game evaluated it (round 36b) */
   return TFP_ARM_NONE;
 }
@@ -3907,7 +3907,7 @@ static bool gik_alone_frame(uint64_t world) {
   }
   if (d.bend || ((!d.bound || !same_units(&u, &d.units) || d.bound_bend) && !bind(&u))) d.bound = false; /* no map: the reach does not run */
   vis_begin(&u, false);
-  hand_sample(&u, false);
+  hand_sample(&u, false, s.reloading);
   const uint32_t mask = vault_action_mask(&s);
   float vault_offset[3];
   vault_owner(&u, mask);
@@ -3927,7 +3927,7 @@ static bool gik_alone_frame(uint64_t world) {
   if ((vault || turned) && !vault_apply(&u, &a, vault ? vault_offset : NULL, turned ? &turn : NULL)) return false;
   vis_measure(TFP_ARM_VIS_WRITTEN);
   vis_float(TFP_ARM_VIS_WRITTEN);
-  hand_sample(&u, true);
+  hand_sample(&u, true, s.reloading);
   return true;
 }
 bool tfp_arm_drive_render(uint64_t world, bool game_thread) {
