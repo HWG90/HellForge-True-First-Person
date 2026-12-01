@@ -3044,3 +3044,10 @@ first-person frames were missed.
 
 [Cover comparison at half speed](/home/goose/.cache/tfp-cover-extension.E37y5zb6/liberator-trigger-arm-cover.mp4) ·
 [Verified elbow and wrist measurements](/home/goose/.cache/tfp-cover-extension.E37y5zb6/verified-cover-trigger.json)
+
+The arm-drive, arm-weight, and grip suites passed. The tested DLL
+rebuilt byte for byte. HellForge loaded it under the normal profile
+and returned to the ship with focus on DP-1.
+
+[Installed checksums](/home/goose/.cache/tfp-cover-extension.E37y5zb6/promotion/promoted.sha256) ·
+[Loader receipt](/home/goose/.cache/tfp-cover-extension.E37y5zb6/promotion/promoted-loader.log)
