@@ -2601,3 +2601,28 @@ in both passes.
 
 [Vault entry and grip return at half speed](/home/goose/.cache/tfp-fitted-vault.esjlSQOo/liberator-vault-comparison.mp4) ·
 [Traversal and recovery measurements](/home/goose/.cache/tfp-fitted-vault.esjlSQOo/vault-summary.json)
+
+#### Fitted carry through a quick grenade throw
+
+Mission 15 paired quick grenade throws with planting enabled and
+disabled, using the same AR-23 Liberator with the resident Vertical
+Grip at 90° Bodycam. Both throws switched to the head camera and
+returned the same rifle to the regular first-person rig before the
+input sequence explicitly selected it. The footage shows the grenade
+and throwing arm in both passes. Both replays ended with an
+out-and-back strafe and pan.
+
+With planting enabled, both arm weights reached zero 0.134 s after
+the native stow mask appeared. They stayed at zero during the last
+13 sampled stow frames. The fitted support wrist returned within
+0.284 s of the rifle returning to the rig, compared with 0.285 s
+with planting disabled. Full planting returned in 0.434 s and
+stayed at full weight across 114 sampled frames of the ensuing
+pan and strafe. After contact, the modeled support-wrist gap stayed within 3.32 mm
+in the planted pass. The largest support-elbow step relative to the
+rifle after contact was 1.06 mm with planting and 8.08 mm with it
+disabled. The trigger wrist stayed fixed relative to the rifle at
+trace precision in both. The camera stayed in first person.
+
+[Quick grenade and return to carry](/home/goose/.cache/tfp-fitted-holster.2pT3fKi5/liberator-grenade-comparison.mp4) ·
+[Hand and camera measurements](/home/goose/.cache/tfp-fitted-holster.2pT3fKi5/holster-summary.json)
