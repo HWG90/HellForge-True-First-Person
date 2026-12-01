@@ -4768,6 +4768,20 @@ static void test_planted_skin(void) {
   CHECK(!memcmp(rows[0].receiver, rows[1].receiver, sizeof rows[0].receiver));
   const TfpArmSkinFrame *frame = tfp_arm_drive_skin_pose();
   CHECK(frame && frame->rig_worlds == worlds_of(RIG));
+  const uint64_t binding = frame->binding;
+  CHECK(binding && tfp_arm_drive_skin_scene(WORLD) == binding);
+  CHECK(tfp_arm_drive_skin_scene(WORLD + 8) == 0);
+  break_snapshot();
+  CHECK(tfp_arm_drive_skin_scene(WORLD) == 0);
+  mend_snapshot();
+  CHECK(tfp_arm_drive_skin_scene(WORLD) == binding);
+  /* A different unit on the same first-person rig invalidates the old
+   * palette, even when the game reused the weapon entity. */
+  make_unit(GUN2, 4, object_of(RIG), (8u << 16) | 2);
+  gun_is(GUN2);
+  CHECK(tfp_arm_drive_skin_scene(WORLD) == tfp_plant_skin_binding(RIG, GUN2));
+  CHECK(tfp_arm_drive_skin_scene(WORLD) != binding);
+  gun_is(GUN);
   const TfpSkinEarly *rig = &frame->mesh[0].pose;
   CHECK(!rig->mask[TFP_GRAFT_RIG_ROOT] && !rig->mask[TFP_GRAFT_RIG_SOCKET] && !rig->mask[TFP_GRAFT_RIG_EYE]);
   CHECK(rig->nodes && rig->mask[13]);
@@ -4779,7 +4793,20 @@ static void test_planted_skin(void) {
   tfp_arm_drive_after_render();
   CHECK(!sets && !updates);
 
+  /* Entity lookups keep using WORLD while the engine draws a distinct
+   * scene. Match the worker's world to the units proven for that draw. */
+  const uint64_t render_world = WORLD + 0x1000;
+  const uint32_t scene_units[] = {BODY, RIG, GUN, OPTIC, SLEEVE, GLOVE};
+  for (unsigned i = 0; i < sizeof scene_units / sizeof *scene_units; i++)
+    p64(object_of(scene_units[i]) + 0x18, render_world);
+  tfp_arm_drive_set_rest(2056, TFP_ARM_REST_STAND, 0);
+  CHECK(!tfp_arm_drive_render(render_world, true) && tfp_arm_drive_skin_pose());
+  CHECK(tfp_arm_drive_skin_scene(render_world) == binding && tfp_arm_drive_skin_scene(WORLD) == 0);
+  for (unsigned i = 0; i < sizeof scene_units / sizeof *scene_units; i++)
+    p64(object_of(scene_units[i]) + 0x18, WORLD);
+
   reload_flag(true);
+  CHECK(tfp_arm_drive_skin_scene(render_world) == 0);
   tfp_arm_drive_set_rest(2080, TFP_ARM_REST_STAND, 0);
   if (tfp_arm_drive_render(WORLD, true)) tfp_arm_drive_after_render();
   CHECK(!tfp_arm_drive_skin_pose());

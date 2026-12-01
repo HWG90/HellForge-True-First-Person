@@ -9,9 +9,13 @@ typedef struct TfpArmSkinMesh {
   TfpSkinEarly pose;
 } TfpArmSkinMesh;
 typedef struct TfpArmSkinFrame {
-  uint64_t rig_worlds;
+  uint64_t rig_worlds, binding;
   TfpArmSkinMesh mesh[TFP_ARM_SKIN_MESHES];
 } TfpArmSkinFrame;
+
+static inline uint64_t tfp_plant_skin_binding(uint32_t rig, uint32_t weapon) {
+  return rig && weapon ? (uint64_t)rig << 32 | weapon : 0;
+}
 
 /* The current socket can precede the local records by an evaluation. Carry
  * the solved arms in the socket's current frame, using the root that would

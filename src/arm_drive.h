@@ -511,6 +511,7 @@ void tfp_arm_drive_set_plant_skin(bool on);
 void tfp_arm_drive_set_fitted_skin(bool on, bool fit_in_socket);
 void tfp_arm_drive_set_skin_sink(uint64_t rig_worlds);
 const TfpArmSkinFrame *tfp_arm_drive_skin_pose(void);
+uint64_t tfp_arm_drive_skin_scene(uint64_t world);
 uint64_t tfp_arm_drive_kept_take(void);
 /* Round 82 (src/private_arms.h, a prototype behind private_arms.txt): the private arms unit (its 32-bit reference; 0: none).
  * tfp_arm_drive_private_frame, at the drive's write point after the drive (src/render_slot.c ops_render), sets its records
