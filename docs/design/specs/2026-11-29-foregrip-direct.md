@@ -3732,3 +3732,31 @@ zero misses. The two support recordings had no transition trace.
 [Half-speed charge and spool replay](/home/goose/.cache/tfp-charge-handling.ydt6IiVw/charge-handling-replay.mp4) ·
 [Hand and reload measurements](/home/goose/.cache/tfp-charge-handling.ydt6IiVw/charge-summary.json) ·
 [Diagnostic build loader receipt](/home/goose/.cache/tfp-charge-handling.ydt6IiVw/candidate-loader-hash.log)
+
+#### Replay planted carry and animation handoffs at 120 FPS
+
+Mission 43 ran at 90 degrees in Bodycam. The five passes started
+at the same coordinates with headings within one degree. The hand
+trace measured 119.1–119.3 draws per second and recorded video
+measured 120 FPS.
+
+The stock Liberator's steady turns and strafes kept both arms planted
+for 928 samples. The fitted rifle regained full carry 687 ms after
+sprint, 704 ms after ADS, and 419 ms after reload. Its trigger hand
+stayed planted through reload. The fitted sprint and its Animated
+Arms off control had zero camera misses and measured a 3 mm peak
+camera step in the traced transition.
+
+The stock sprint pass had one camera miss while strafing, 2.28
+seconds after sprint ended. The pose lease reported an ownership
+mismatch and re-entered nine milliseconds later. Across the gap
+the rifle moved 352.45 mm relative to the camera. Both sampled
+wrists stayed fixed relative to the rifle. The on-screen dip is
+visible in the replay. The original log gives the same weapon
+reference on both sides and does not name the changed context
+field.
+
+[Fitted sprint comparison](/home/goose/.cache/tfp-120fps.M5WeAkeZ/liberator-120fps-handoff.mp4) ·
+[Stock rifle pose reset](/home/goose/.cache/tfp-120fps.M5WeAkeZ/stock-liberator-pose-reset.mp4) ·
+[Pose reset measurements](/home/goose/.cache/tfp-120fps.M5WeAkeZ/pose-drop.json) ·
+[Frame timing and action measurements](/home/goose/.cache/tfp-120fps.M5WeAkeZ/120fps-summary.json)
