@@ -43,6 +43,41 @@ class SameFrame(unittest.TestCase):
         self.assertGreater(matrix.judge(lines)["largest_jump_m"], 0.25)
 
 
+class PrimaryDraw(unittest.TestCase):
+    def test_swap_reads_consecutive_draws_and_stops_at_a_missing_frame(self):
+        def draw(frame, tick, camera, x, fov):
+            return (f"19:00:00.000 DrawView: frame={frame} tick={tick:.3f} world=10000 camera={camera:x} "
+                    f"eye=({x:.5f} 1.00000 2.00000) fov={fov:.6f}")
+
+        rows = [
+            "19:00:00.000 Cut: largest camera jump 0.148 m in the 0.30 s after leaving the native view",
+            draw(20, 1000, 0x10001, .0, 1.570796),
+            draw(21, 1008, 0x10001, .01, 1.570796),
+            draw(22, 1016, 0x10002, .01, 1.553343),
+            draw(24, 1032, 0x10002, 4., 0.785398),
+            draw(25, 1040, 0x10002, 4.001, 0.785398),
+        ]
+        summary = trace.draw_view_summary(rows)
+        self.assertEqual((summary["frames"], summary["pairs"], summary["gaps"]), (5, 3, 1))
+        self.assertAlmostEqual(summary["eye_step_m"], .01)
+        self.assertAlmostEqual(summary["eye_jump_m"], .01)
+        self.assertAlmostEqual(summary["fov_step_deg"], 1, places=3)
+        self.assertEqual(matrix.judge(rows)["draw_view"], summary)
+
+    def test_stationary_swap_catches_a_hitch_after_the_camera_helper(self):
+        forwarded = [HELD] + [full(i * 8, eye=(0.0, 1.0, 2.0)) for i in range(5)]
+        drawn = [
+            (f"19:00:00.{i * 8:03d} DrawView: frame={i} tick={1000000 + i * 8:.3f} world=10000 camera=10001 "
+             f"eye=({.2 if i == 2 else 0:.5f} 1.00000 2.00000) fov=1.570796")
+            for i in range(5)
+        ]
+        self.assertTrue(matrix.phase_judge("swap-primary", "key 1", forwarded)["pass"])
+        result = matrix.phase_judge("swap-primary", "key 1", forwarded + drawn)
+        self.assertFalse(result["pass"])
+        self.assertEqual(result["largest_jump_m"], 0.0)
+        self.assertIn("primary draw eye jump 0.400 m", result["notes"][0])
+
+
 def row(t, kind, x, step=0.0):
     return f"19:00:00.000 Trace: t={t:.1f} kind={kind} eye_world=({x:.4f} 1.0000 2.0000) step={step:.4f} wanted=({x:.4f} 1.0000 2.0000) correction=0.0000"
 

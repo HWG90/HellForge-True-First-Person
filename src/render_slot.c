@@ -85,7 +85,9 @@ static volatile ULONGLONG tick_ms;
 static unsigned depth;                   /* game thread only */
 static char contract_text[200];
 static void (*visibility_probe)(uint64_t world, bool prepare);
+static void (*camera_probe)(uint64_t world, uint64_t camera);
 void tfp_render_slot_set_visibility_probe(void (*probe)(uint64_t world, bool prepare)) { visibility_probe = probe; }
+void tfp_render_slot_set_camera_probe(void (*probe)(uint64_t world, uint64_t camera)) { camera_probe = probe; }
 
 static void render_thunk(void *world, void *camera, void *viewport, const float *optional4, void *opaque5, const void *opaque6, uint32_t opaque7,
                          uint32_t opaque8);
@@ -921,6 +923,7 @@ static __declspec(noinline) void render_thunk(void *world, void *camera, void *v
       tfp_copy_watch_point(TFP_CW_DRAW);
       tfp_write_point_set(&wp, tfp_render_slot_point());
       drawn = tfp_write_point_draw_begin(&wp, (uint64_t)(uintptr_t)world, &drive_ops);
+      if (camera_probe) camera_probe((uint64_t)(uintptr_t)world, (uint64_t)(uintptr_t)camera);
       InterlockedIncrement(&miss_draws);
       if (drawn.missed) InterlockedIncrement(&miss_missed);
       acted = drawn.acted;

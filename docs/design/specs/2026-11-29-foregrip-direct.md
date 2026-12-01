@@ -4277,6 +4277,36 @@ qualify that transition.
 [Vault measurements](/home/goose/.cache/tfp-hyena-mission.kfX6m2XG/hyena-vault-measurements.json) ·
 [Swap handoff measurements](/home/goose/.cache/tfp-hyena-mission.kfX6m2XG/hyena-swap-summary.json)
 
+#### Sample the eye at primary draw
+
+With hand tracing enabled, the probe reads the matched local camera
+passed to the primary world renderer. It records the evaluated eye
+and lens after preparation, with a draw sequence and the camera
+helper's clock. The harness measures consecutive samples and uses
+them to judge stationary swaps. An update sample can occur before
+the camera has reached its draw position.
+
+The 120 FPS fitted Hyena swap replay provided 638 primary-draw
+samples with zero gaps. After each re-entry, the camera drew the
+raw rig eye for one frame and moved back to the corrected eye on
+the next draw. The first corrected kind-6 setter ran 5.1 ms after
+the P-2's raw draw and 5.6 ms after the Hyena's. The return steps
+were 132 mm and 206 mm respectively. On the Hyena's entry, the
+setter trace reported an 11.3 mm step and the update summary
+reported a 9 mm cut. The draw sequence isolates the frame missed
+by both. The update had already reported a running kind-6 lease
+on both entries while the camera was still detached from the rig.
+The next handoff correction needs to cover the draw where the
+camera attaches to the rig, before the first corrected setter.
+
+The full aim replay recorded 607 draws with zero gaps. The
+largest lens step was 2.23 degrees on entry and 4.59 degrees on
+release. The game-update lens samples reported larger changes
+over the same interval.
+
+[Primary-draw measurements](/home/goose/.cache/tfp-primary-draw.olHog22p/primary-draw-measurements.json) ·
+[Raw draw and corrected setter timing](/home/goose/.cache/tfp-primary-draw.olHog22p/raw-eye-handoff.log)
+
 [Stock Liberator comparison at quarter speed](/home/goose/.cache/tfp-dev-room-vault-turn.JVzKU7Mt/liberator-vault-turn-comparison.mp4) ·
 [Per-draw movement from the live captures](/home/goose/.cache/tfp-dev-room-vault-turn.JVzKU7Mt/room-turn-measurements.json) ·
 [Equipped weapon identity](/home/goose/.cache/tfp-dev-room-vault-turn.JVzKU7Mt/room-liberator.json) ·

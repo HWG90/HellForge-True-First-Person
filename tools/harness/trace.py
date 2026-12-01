@@ -3,7 +3,7 @@
 
   trace.py [LOG]        default: the newest session's mod log
 
-For each edge window: frames, the largest step of the rendered eye between two frames (m), the largest change of
+For each edge window: frames, the largest step of the forwarded eye between two frames (m), the largest change of
 that step from one frame to the next (a pop shows here; an ease does not), and the largest correction applied.
 A window is called a pop when the step changes by more than POP_M between two frames.
 
@@ -13,9 +13,11 @@ Read as two frames, the second "stands still" and the body's own travel on the n
 A row is the same frame again only when it comes under SAME_FRAME_MS after that frame's FIRST row and either its
 kind differs or its eye is where the kept row's is. The time alone does not say it: above 200 frames a second every
 frame is under 5 ms after the one before, and measured against the row just kept a whole window became one row.
+With hand tracing enabled, DrawView rows also give the evaluated camera and lens at the primary draw.
 """
 import re
 import sys
+from math import degrees, dist, hypot
 from pathlib import Path
 
 HF = Path.home() / ".local/share/hellforge-prefix/pfx/drive_c/users/steamuser/Documents/HellForge"
@@ -27,6 +29,9 @@ TRACE = re.compile(r"Trace: t=(-?[\d.]+) kind=(\d+) eye_world=\(([-\d. ]+)\) ste
 WHOLE = re.compile(r"^(\d+):(\d+):(\d+)\.(\d+) Trace: t=(-?[\d.]+) kind=(\d+) eye_world=\(([-\d. ]+)\) step=[-\d.]+(?: wanted=\(([-\d. ]+)\))?"
                    r"(?:.*? correction=([-\d.]+))?(?:.*? root=\(([-\d. ]+)\))?(?:.*? looked=(\d))?(?:.*? taken=(\S+))?(?:.*? tick=([\d.]+))?")
 GAP_MS = 80.0   # two traced frames further apart than this are not consecutive (30 frames a second in the harness)
+DRAW_VIEW = re.compile(
+    r"^(\d+:\d+:\d+\.\d+) DrawView: frame=(\d+) tick=([\d.]+) world=([0-9a-f]+)"
+    r" camera=[0-9a-f]+ eye=\(([-\d.]+) ([-\d.]+) ([-\d.]+)\) fov=([\d.]+)$")
 # What later builds put after "tick=", read apart so that the line may grow: which way the view pointed (0.6.0-feel.49),
 # and what the arm drive drew in the frame and whether the eye opened the window itself (round 13: sock, arms, eye_edge).
 VIEW = re.compile(r" view=\(([-\d. ]+)\)")
@@ -411,10 +416,45 @@ def head_text(s):
     return text
 
 
+def draw_view_summary(lines):
+    """Continuity of the camera at the primary draw, on runs with hand tracing."""
+    frames = pairs = gaps = 0
+    peak_step = peak_jump = peak_fov = 0.0
+    step_at = jump_at = fov_at = None
+    previous = previous_step = None
+    for line in lines:
+        row = DRAW_VIEW.match(line.rstrip())
+        if not row:
+            continue
+        stamp, frame, tick, world = row[1], int(row[2]), float(row[3]), row[4]
+        eye, fov = (float(row[5]), float(row[6]), float(row[7])), float(row[8])
+        frames += 1
+        if previous and world == previous[3] and frame == previous[1] + 1 and 0 < tick - previous[2] <= GAP_MS:
+            pairs += 1
+            step = tuple(current - prior for current, prior in zip(eye, previous[4]))
+            size, lens = hypot(*step), degrees(abs(fov - previous[5]))
+            if size > peak_step:
+                peak_step, step_at = size, stamp
+            if lens > peak_fov:
+                peak_fov, fov_at = lens, stamp
+            if previous_step is not None:
+                jump = dist(step, previous_step)
+                if jump > peak_jump:
+                    peak_jump, jump_at = jump, stamp
+            previous_step = step
+        else:
+            gaps += previous is not None
+            previous_step = None
+        previous = (stamp, frame, tick, world, eye, fov)
+    return {"frames": frames, "pairs": pairs, "gaps": gaps, "eye_step_m": peak_step, "eye_step_at": step_at,
+            "eye_jump_m": peak_jump, "eye_jump_at": jump_at, "fov_step_deg": peak_fov, "fov_step_at": fov_at}
+
+
 def main(argv):
     log = Path(argv[1]) if len(argv) > 1 else newest()
+    lines = log.read_text(errors="replace").splitlines()
     pops = total = 0
-    for edge, rows in windows(log.read_text(errors="replace").splitlines()):
+    for edge, rows in windows(lines):
         steps = []
         for a, b in zip(rows, rows[1:]):
             steps.append(sum((x - y) ** 2 for x, y in zip(a[2], b[2])) ** 0.5)
@@ -425,6 +465,11 @@ def main(argv):
         print(f"{'POP ' if pop else 'ok  '} {edge:70} frames {len(rows):3} max step {max(steps, default=0):.3f} m  step change {change:.3f} m  "
               f"correction {max((abs(r[4]) for r in rows), default=0):.3f} m  kinds {kinds[:40]}")
     print(f"{total - pops} of {total} edge windows without a pop (limit {POP_M} m between two frames' steps)")
+    view = draw_view_summary(lines)
+    if view["frames"]:
+        print(f"Primary draw: {view['frames']} samples, {view['pairs']} consecutive pairs, {view['gaps']} gaps, "
+              f"eye step {view['eye_step_m']:.4f} m, eye jump {view['eye_jump_m']:.4f} m, "
+              f"field-of-view step {view['fov_step_deg']:.3f} degrees")
     return 1 if pops else 0
 
 

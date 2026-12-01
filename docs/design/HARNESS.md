@@ -62,6 +62,18 @@ At 120 FPS, a six-second interval should yield about 715 written draws.
 python3 carry_check.py /path/to/mod.log 11:19:24.000 11:19:30.000 --min-frames 700
 ```
 
+Hand tracing also records `DrawView:` for the local camera at the primary
+world draw. Each line gives the evaluated eye and lens after render
+preparation. `trace.py LOG` prints the largest consecutive-draw changes
+in eye position and field of view. Matrix reports include those numbers
+under `draw_view` when the samples are available. Stationary swap phases
+apply the existing camera-jump limit to the draw samples as well.
+
+`View:` and `Cut:` use game-update samples. `Trace:` describes what the
+camera helper forwarded. For a swap or an aim transition, compare those
+rows against the samples from the draw. Missing draws, pauses, and world
+changes end a consecutive series.
+
 ## Facts that cost time to find
 
 - The game is a native Wayland window (`PROTON_ENABLE_WAYLAND=1`). The engine drops all input while

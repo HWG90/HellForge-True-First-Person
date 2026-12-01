@@ -788,6 +788,54 @@ typedef struct HeadDrawSample {
 } HeadDrawSample;
 static HeadDrawSample head_draw_samples[8];
 static unsigned head_draw_count;
+
+typedef struct DrawViewSample {
+  uint64_t frame, world, camera;
+  double tick;
+  float eye[3], fov;
+} DrawViewSample;
+static DrawViewSample draw_view_samples[16];
+static unsigned draw_view_count;
+
+static void draw_view_sample(uint64_t world, uint64_t camera) {
+  static uint64_t frame;
+  static LARGE_INTEGER frequency;
+  ++frame;
+  if (!wire.controller.enabled || !camera || !world || draw_view_count >= sizeof draw_view_samples / sizeof *draw_view_samples)
+    return;
+  uint64_t context, active, camera_world, worlds;
+  uint32_t nodes;
+  struct CameraFields { uint64_t graph; uint32_t node; uint8_t reserved[16]; float fov; } fields;
+  _Static_assert(sizeof(struct CameraFields) == 32, "camera fields");
+  TfpGraftMatrix matrix;
+  /* The active game camera and its scene node, after evaluation. The
+   * lens field is the one read by the camera getter (fov_helper.c). */
+  if (!tfp_win_read(tfp_win_game() + FP_CAMERA, &context, 8) || !context ||
+      !tfp_win_read(context, &active, 8) || active != camera ||
+      !tfp_win_read(context + 0x180, &camera_world, 8) || camera_world != world ||
+      !tfp_win_read(camera + 0x18, &fields, sizeof fields) || fields.graph < 65536 ||
+      !tfp_win_read(fields.graph + 0x10, &nodes, 4) || nodes > 512 || fields.node >= nodes ||
+      !tfp_win_read(fields.graph + 0x28, &worlds, 8) || worlds < 65536 ||
+      !tfp_win_read(worlds + 64 * (uint64_t)fields.node, &matrix, sizeof matrix) ||
+      !tfp_graft_rigid(&matrix) || !isfinite(fields.fov) || fields.fov <= 0 || fields.fov >= 3.141593f)
+    return;
+  if (!frequency.QuadPart && !QueryPerformanceFrequency(&frequency)) return;
+  const double tick = 1000.0 * (double)perf_qpc() / (double)frequency.QuadPart;
+  DrawViewSample *sample = &draw_view_samples[draw_view_count++];
+  *sample = (DrawViewSample){.frame=frame, .world=world, .camera=camera, .tick=tick, .fov=fields.fov};
+  memcpy(sample->eye, matrix.values + 12, sizeof sample->eye);
+}
+
+static void draw_view_note(void) {
+  for (unsigned i = 0; i < draw_view_count; ++i) {
+    const DrawViewSample *sample = &draw_view_samples[i];
+    say("DrawView: frame=%llu tick=%.3f world=%llx camera=%llx eye=(%.5f %.5f %.5f) fov=%.6f",
+        (unsigned long long)sample->frame, sample->tick, (unsigned long long)sample->world, (unsigned long long)sample->camera,
+        (double)sample->eye[0], (double)sample->eye[1], (double)sample->eye[2], (double)sample->fov);
+  }
+  draw_view_count = 0;
+}
+
 static void head_draw_sample(uint64_t world, bool prepare) {
   static uint64_t leave;
   static unsigned shown;
@@ -1037,6 +1085,7 @@ static void arms_start(void) {
 #endif
   tfp_render_slot_setup(hf);
   if (head_draw_probe_on) tfp_render_slot_set_visibility_probe(head_draw_sample);
+  if (hand_trace) tfp_render_slot_set_camera_probe(draw_view_sample);
   tfp_arm_drive_set_bend(arms_bend);
   tfp_arm_drive_set_reach_style(TFP_REACH_POLE, TFP_REACH_NATURAL_HOLD, TFP_REACH_THUMB_FORWARD); /* round 70 */
   {
@@ -3001,6 +3050,7 @@ static void tick_body(void) {
   warp_note();   /* round 22: the Warp Pack's glow */
   orphan_note(); /* before the trace: its edges open a trace window too */
   trace_note();
+  draw_view_note();
   perf_lap(TFP_PERF_NOTES, &mark);
   tfp_wire_panel_frame(&wire);         /* what the user did in the mod's own panel since the last tick */
   tfp_wire_menu_frame(&wire);          /* the menu's queued buttons and toggles, and the two status rows */

@@ -17,10 +17,10 @@
  *   View: t=12.000 frames=60 gaps=0 on=1 phase=running kind=6 ads=0 safe=1 eye_step=0.0123 eye_jump=0.0040 fov=1.1345
  *         fov_native=1.0472 fov_jump=0.0000 near=0.050 <extra>
  *
- * eye_step: the largest move of the rendered camera between two frames of that second (metres).
- * eye_jump: the largest part of such a move that the frame before does not explain (|step - previous
- * step|): walking and turning give millimetres, a cut gives the size of the cut. fov_jump: the same
- * for the applied field of view (radians). gaps: frames whose camera position could not be read. */
+ * eye_step: the largest move between camera positions sampled during game updates in that second (metres).
+ * eye_jump: the largest change in the step vector (|step - previous step|). fov_jump: the same
+ * for the field of view sampled during update (radians). gaps: updates without a position.
+ * The Feel build's hand trace records the eye and lens at primary draw separately. */
 #ifndef TFP_WIRE_LOG_H
 #define TFP_WIRE_LOG_H
 #include <stdbool.h>

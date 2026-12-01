@@ -217,6 +217,7 @@ THROWS = {"grenade", "grenade-held", "stratagem-menu"}
 FRONT_M = 0.05      # the least in front of the head node an eye shown on foot may be, along the level view
 # Round 49g: phases judged at the landing too (landings).
 VAULTS = {"jump-vault", "clamber-low", "clamber-high"}
+STATIONARY_SWAPS = {"swap-secondary", "swap-support", "swap-primary", "quick-swaps"}
 TRAVERSAL = 0x20       # the control mask's bit of a vault or a clamber (replay.py TRAVERSAL)
 LAND_DROP_M = 0.15     # a landing: the root this far down in one native frame (seen: 0.18 to 0.29) ...
 LAND_AFTER_MS = 250.0  # ... no longer after the last frame under a traversal mask than this (seen: 66 to 101 ms)
@@ -850,8 +851,13 @@ def phase_judge(name, script, lines, before=()):
     phases' slide (RELOADS), the throws' head (THROWS), the turns of a phase that moves the mouse let off, the stance
     class left out wherever the script presses the reload key (reloading), and the vault phases at their landing.
     `before`: the log before the stretch, its context (round 55C)."""
-    return judge(lines, name.startswith("toggle"), reload=name in RELOADS, throw=name in THROWS, mouse="look" in script,
-                 stance=not reloading(name, script), landing=name in VAULTS, before=before)
+    result = judge(lines, name.startswith("toggle"), reload=name in RELOADS, throw=name in THROWS, mouse="look" in script,
+                   stance=not reloading(name, script), landing=name in VAULTS, before=before)
+    draw = result.get("draw_view")
+    if name in STATIONARY_SWAPS and draw and draw["eye_jump_m"] > POP_M:
+        result["pass"] = False
+        result["notes"].insert(0, f"primary draw eye jump {over(draw['eye_jump_m'], POP_M)} m at {draw['eye_jump_at']}")
+    return result
 
 
 def judge(lines, toggles=False, reload=False, throw=False, mouse=False, stance=True, landing=False, before=()):
@@ -879,8 +885,8 @@ def judge(lines, toggles=False, reload=False, throw=False, mouse=False, stance=T
         if "Refused" in line or "State: left" in line or "waiting:" in line:
             notes.append(line.split(" ", 1)[-1].strip()[:140])
     refused = any("Refused" in n for n in notes)
-    # With the Trace lines (0.6.0-feel.23 on) the judge is the presented eye itself, frame by frame: the Cut line
-    # measures before the eye continuity and calls an eased 0.7 m a jump. The trace stops half a second after an edge
+    # The Trace lines let the judge use the eye forwarded by the camera helper. The Cut line measures at update,
+    # when the camera can still move before the draw. The trace stops half a second after an edge
     # and starts again at the next: frames on either side of such a pause are not neighbours (a dive begun inside one
     # window and over before the next read as 0.12 m), and measure() takes none of them together.
     import dive as dive_launch
@@ -906,6 +912,9 @@ def judge(lines, toggles=False, reload=False, throw=False, mouse=False, stance=T
     floated, float_row = trace_reader.largest_float(rows) if traced else (0.0, None)   # round 24
     ok = held > 0 and missed == 0 and (jump < (POP_M if traced else LIMIT_M) or toggles) and not refused and (floated <= trace_reader.FLOAT_M or toggles)   # the toggle itself is a cut by design
     extra, first = {}, []
+    draw_view = trace_reader.draw_view_summary(lines)
+    if draw_view["frames"]:
+        extra["draw_view"] = draw_view
     # Round 62 check: the eye carried on past the head (trace.past_head: THE CATCH's speed past a head that stopped dead).
     passed = trace_reader.past_head(rows) if traced else []
     extra.update({"past_head": passed, "past_head_m": max([0.0] + [p["most"] for p in passed])})
