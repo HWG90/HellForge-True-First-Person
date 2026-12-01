@@ -4143,9 +4143,46 @@ the largest receiver step relative to the camera was
 at 1.65 and 1.58 degrees, and 21.07 and 20.20 mm. Each
 used 14 rotation writes. The walking vault under the same
 trial settings peaked at 0.65 degrees and 3.30 mm with
-zero rotation writes. Live Animated Arms off verification
-is still pending after navigation and focus interrupted the
-comparison. The correction remains an opt-in trial.
+zero rotation writes. The correction remains an opt-in trial.
+
+The follow-up used the same build, lane, stock Liberator and
+120 FPS capture with Animated Arms off. The control peaked
+at 23.79 degrees and 77.58 mm relative to the camera. The
+two enabled runs peaked at 1.66 and 1.60 degrees, and 18.77
+and 20.75 mm. They used 14 and 15 rotation writes, all with
+zero translation offsets. On the first corrected draw, the
+camera, rig eye and presentation pivot held their positions.
+Both wrists and elbows held their rifle-relative positions
+within 0.10 mm and their prior orientation to trace precision.
+
+The P-2 Peacemaker sprint vault used Animated Arms on and the
+same correction settings. The mount correction recorded zero
+writes on the pistol's 1.67-degree exit. The transition
+stayed in the native first-person request.
+
+The MG-43 Machine Gun also crossed the same barrier with
+Animated Arms on. The rotation correction recorded a peak
+offset of 23.94 degrees over 14 draws, with zero translation
+offsets. The largest drawn step relative to the camera was
+1.67 degrees and 21.05 mm. Video timestamps and the native
+draw trace bound this capture. The trial timer stopped the
+session before the end-of-run position query completed.
+
+Earlier movement toward the support rack exposed a separate
+failure. The pose backend reported moved registry tables
+with the same rig and weapon, then the FOV helper reported
+owner mismatch (code 7) and ended first person on that tick.
+A toggle re-entered the native view and the rifle attached
+again. The FOV, camera and blur checks currently require
+the original registry backing-table pointers. The spatial
+transition and accepted identities are recorded for a
+registry-migration regression test.
+
+[MG-43 sprint vault](/home/goose/.cache/tfp-dev-room-native-arms.XDV3oDWp/mg43-sprint-vault.mp4) ·
+[Registry change and FOV exit](/home/goose/.cache/tfp-dev-room-native-arms.XDV3oDWp/support-fov-exit.log) ·
+[Recovery readback](/home/goose/.cache/tfp-dev-room-native-arms.XDV3oDWp/support-fov-reentry.log) ·
+[Animated Arms off comparison](/home/goose/.cache/tfp-dev-room-native-arms.XDV3oDWp/liberator-native-arms-vault-comparison.mp4) ·
+[Animated Arms off and sidearm measurements](/home/goose/.cache/tfp-dev-room-native-arms.XDV3oDWp/room-turn-measurements.json)
 
 [Stock Liberator comparison at quarter speed](/home/goose/.cache/tfp-dev-room-vault-turn.JVzKU7Mt/liberator-vault-turn-comparison.mp4) ·
 [Per-draw movement from the live captures](/home/goose/.cache/tfp-dev-room-vault-turn.JVzKU7Mt/room-turn-measurements.json) ·
