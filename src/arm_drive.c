@@ -261,6 +261,7 @@ static struct {
     bool on, one_handed, ready;
     TfpOffhand ik;
     TfpReloadGrip reload;
+    TfpReloadGripRetention reload_retention;
     TfpReloadCapture reload_capture;
     float reload_home;
     float reload_wrist_home[3];
@@ -366,8 +367,8 @@ static struct {
     uint32_t rig_ref, grip_ref, grip_node, camera_ref, gun_ref, body_ref;
     bool has_written;
     float written[3];        /* rig node 13 after this mod's writes */
-    float entry_m, entry_own_m; /* round 67b: this draw's game pose of rig node 13 from the grip's node and from the gun's own
-                                 * IK_left (INFINITY: not measured) */
+    float entry_node_m;       /* native wrist to the fitted attachment's node */
+    float entry_m, entry_own_m; /* native wrist to the posed hold, and to the gun's own IK_left */
     bool has_entry_wrist;
     float entry_wrist[3];     /* native support wrist relative to the receiver, before any of this mod's writes */
     VisArm arm[ARM_UNITS];   /* each arm unit's bone on the rig's left hand */
@@ -1301,6 +1302,7 @@ static double grip_clock(uintptr_t rig, bool alone) {
     if (other || (d.grip.at && (!d.now || d.now < d.grip.at || d.now - d.grip.at > 250))) {
       tfp_offhand_reset(&d.grip.ik), grip_unlatch(), grip_track_reset(), d.grip.finger_weight = 0;
       d.grip.reload_capture = (TfpReloadCapture){0};
+      d.grip.reload_retention = TFP_RELOAD_GRIP_IDLE;
       d.grip.reload_home = 0;
     }
     d.grip.rig = rig;
@@ -2035,6 +2037,7 @@ static void vis_measure(unsigned point) {
     return;
   }
   if (!rd(d.vis.rig_worlds + 64 * RIG_HAND, &hand, sizeof hand) || !tfp_graft_rigid(&hand) || !world_of(d.vis.grip, d.vis.grip_node, &grip)) return;
+  if (point == TFP_ARM_VIS_ENTRY) d.vis.entry_node_m = grip_gap(hand.values + 12, grip.values + 12);
   { /* round 68: measured against the hold the reach aims at (the node with the hand's pose), and every frame in the gun's */
     uintptr_t gun_worlds;
     TfpGraftMatrix root;
@@ -2111,7 +2114,7 @@ static void vis_begin(const Units *u, bool drive_on) {
   uintptr_t rig_worlds, gun_worlds;
   uint32_t why;
   d.vis.on = false, d.vis.has_written = false, d.vis.has_entry_wrist = false;
-  d.vis.grip = 0, d.vis.entry_m = d.vis.entry_own_m = INFINITY;
+  d.vis.grip = 0, d.vis.entry_node_m = d.vis.entry_m = d.vis.entry_own_m = INFINITY;
   v->frames++, v->drive_frames += drive_on, v->reach_on = d.visible_hand;
   /* round 73: the gun's units as the game left them (the float), whether or not a grip is fitted */
   d.vis.tree_on = !u->gun_away && u->weapon, d.vis.world = u->world, d.vis.rig = u->rig, d.vis.rig_ref = u->rig_ref;
@@ -2206,6 +2209,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   if (u->rig_ref != d.grip.reload_rig || u->weapon_ref != d.grip.reload_weapon ||
       d.vis.grip_ref != d.grip.reload_grip || d.vis.grip_node != d.grip.reload_node) {
     d.grip.reload = (TfpReloadGrip){0};
+    d.grip.reload_retention = TFP_RELOAD_GRIP_IDLE;
     d.grip.reload_capture = (TfpReloadCapture){0};
     d.grip.reload_home = 0;
     d.grip.reload_rig = u->rig_ref;
@@ -2223,7 +2227,10 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   const float approach = tfp_reload_grip_approach(d.grip.reload_home, carry_gap);
   const bool returning = tfp_reload_grip_return(&d.grip.reload, fitted_reload_return && fitted && reloading && reload_allowed,
                                                d.now, d.vis.entry_m, approach);
-  bool wanted = fitted && (!d.grip.action || returning);
+  const bool retained = tfp_reload_retain_grip(&d.grip.reload_retention, reloading,
+      fitted_reload_adaptive && reload_allowed && fitted && same_grip && d.grip.ik.reaching && d.grip.ik.eased >= 1,
+      d.vis.entry_node_m);
+  bool wanted = fitted && (!d.grip.action || retained || returning);
   /* round 67b: the game has the hand elsewhere (an action it does not flag: an ammo check, a melee, a throw or stim with
    * put-away off, a climb, an emote): its own pose at the hook's entry is far from the grip and from the gun's own IK_left
    * (not measured: far). Eased out like any other let-go; taken again once the game brings the hand back. */

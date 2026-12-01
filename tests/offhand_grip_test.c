@@ -1290,6 +1290,28 @@ static void test_adaptive_reload_return(void) {
   CHECK(tfp_reload_grip_approach(.23f, .06f) == .16f);
 }
 
+static void test_reload_retains_settled_grip(void) {
+  TfpReloadGripRetention retention = TFP_RELOAD_GRIP_IDLE;
+  for (unsigned frame = 0; frame < 300; ++frame) {
+    const float gap = frame % 2 ? .0315f : .0426f;
+    CHECK(tfp_reload_retain_grip(&retention, true, true, gap));
+  }
+  CHECK(tfp_reload_retain_grip(&retention, true, true, .071f));
+  CHECK(!tfp_reload_retain_grip(&retention, true, true, .077f));
+  CHECK(!tfp_reload_retain_grip(&retention, true, true, .039f));
+  CHECK(!tfp_reload_retain_grip(&retention, false, true, .039f));
+  CHECK(tfp_reload_retain_grip(&retention, true, true, .039f));
+  CHECK(!tfp_reload_retain_grip(&retention, true, false, .039f));
+  CHECK(!tfp_reload_retain_grip(&retention, true, true, .039f));
+
+  const float departing[] = {.137f, .153f, .065f, INFINITY, NAN};
+  for (unsigned i = 0; i < sizeof departing / sizeof *departing; ++i) {
+    CHECK(!tfp_reload_retain_grip(&retention, false, true, .039f));
+    CHECK(!tfp_reload_retain_grip(&retention, true, true, departing[i]));
+    CHECK(!tfp_reload_retain_grip(&retention, true, true, .039f));
+  }
+}
+
 static void test_fitted_reload_chain(void) {
   const Arm ready = model();
   const World initial = world(&ready);
@@ -1363,6 +1385,7 @@ int main(void) {
   test_fitted_reload_return();
   test_fitted_reload_capture();
   test_adaptive_reload_return();
+  test_reload_retains_settled_grip();
   test_fitted_reload_chain();
   test_fingers();
   test_fingers_on_bind();

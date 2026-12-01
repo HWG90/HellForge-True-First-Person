@@ -4921,3 +4921,37 @@ and verify that rifles still let go for their magazine work.
 [Verified Plasma fit](/home/goose/.cache/tfp-riggs-clean-takeover.OUdyNwqt/plasma-spawn.json) ·
 [Native support wrist during reload](/home/goose/.cache/tfp-riggs-clean-takeover.OUdyNwqt/plasma-native-support-hand.json) ·
 [Fitted pose distances](/home/goose/.cache/tfp-riggs-clean-takeover.OUdyNwqt/plasma-target-measurements.json)
+
+#### Keep a settled grip through reload while the native hand stays close
+
+The adaptive trial now carries an existing settled hold into reload
+when the native wrist remains within 55 mm of the same fitted
+attachment node. It releases when the wrist exceeds 75 mm, the
+settled hold is lost, or another action takes over. A release lasts
+through the current reload and the ordinary return cue can handle
+recovery after the native magazine work.
+
+The first live pass used the distance to the mod's posed wrist target
+at entry. That distance was about 65 mm at the start of the Plasma's
+reload, so the hold dropped as before. Measuring the native wrist
+against the unadjusted attachment node matched the premise tested
+in the original traces.
+
+The fitted Punisher Plasma held its fitted target in all 298 measured
+reload frames with Animated Arms on and all 299 frames with it off.
+The peak wrist-to-pose error was 0.953 mm and 0.110 mm respectively.
+The earlier reach had a fitted target only on the opening boundary
+frame and then spent about 250 ms reattaching after reload. On a
+separate turn-and-strafe take, the Plasma's support wrist stayed
+within 2.8 mm of the fitted pose across all 299 reload frames.
+
+The Liberator and Adjudicator still let go for their magazine work
+with Animated Arms on and off. The Liberator reached about 778 mm
+away and settled 34 ms before reload ended. The Adjudicator reached
+about 466 mm away and settled 33–42 ms after reload. Both kept zero
+measured pullback. The adaptive mode remains opt-in.
+
+[Half-speed Plasma comparison](/home/goose/.cache/tfp-riggs-node-retention.bhanYkm7/plasma-reload-comparison.mp4) ·
+[Plasma hold and strafe measurements](/home/goose/.cache/tfp-riggs-node-retention.bhanYkm7/reload-hold-measurements.json) ·
+[Liberator release and return](/home/goose/.cache/tfp-riggs-node-retention.bhanYkm7/reattachment-measurements.json) ·
+[Adjudicator release and return](/home/goose/.cache/tfp-riggs-node-retention.bhanYkm7/adjudicator-reattachment-measurements.json)

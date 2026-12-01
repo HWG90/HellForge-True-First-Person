@@ -96,6 +96,29 @@ static inline bool tfp_reload_grip_return(TfpReloadGrip *s, bool reloading, uint
   return s->returning;
 }
 
+typedef enum {
+  TFP_RELOAD_GRIP_IDLE,
+  TFP_RELOAD_GRIP_RETAINED,
+  TFP_RELOAD_GRIP_RELEASED
+} TfpReloadGripRetention;
+
+/* Some reloads move the magazine with the other hand. Carry an already
+ * settled grip into that action while the native wrist stays near it.
+ * A departure irrevocably hands the current reload to the return cue. */
+static inline bool tfp_reload_retain_grip(TfpReloadGripRetention *s, bool reloading, bool settled, float gap) {
+  if (!reloading) {
+    *s = TFP_RELOAD_GRIP_IDLE;
+    return false;
+  }
+  const float limit = *s == TFP_RELOAD_GRIP_RETAINED ? .075f : .055f;
+  if (*s != TFP_RELOAD_GRIP_RELEASED && settled && gap >= 0 && gap <= limit) {
+    *s = TFP_RELOAD_GRIP_RETAINED;
+    return true;
+  }
+  *s = TFP_RELOAD_GRIP_RELEASED;
+  return false;
+}
+
 typedef struct TfpReloadCapture {
   uint64_t started;
   bool cue;
