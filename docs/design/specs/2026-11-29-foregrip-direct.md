@@ -2112,3 +2112,29 @@ load the shells and returned to full carry.
 [Previous and updated gameplay](/home/goose/.cache/tfp-punisher-plant-follow.rv4fYIVs/punisher-pump-before-and-after.mp4) ·
 [Updated measurements](/home/goose/.cache/tfp-punisher-plant-follow.rv4fYIVs/grip-diagnosis.json) ·
 [Direct-solver trial measurements](/home/goose/.cache/tfp-punisher-grip-follow.dlbQRWXA/grip-diagnosis.json)
+
+#### Fixed Vertical Grip after the moving-grip correction
+
+Mission 23 checked the support-wrist candidate on an AR-23
+Liberator with a resident 13-node Vertical Grip on grip node 8.
+The normal draw attached the rifle to the regular first-person rig.
+The Stable and Bodycam passes ran at 120° and about 60 FPS.
+
+The two planted turn-and-strafe passes each travelled about 5.3 m
+and ended 18–19° from their starting headings. The two wrists
+and elbows held the same positions and rotations relative to the
+rifle at trace precision. The fixed grip did not move relative to
+the receiver. The modeled fitted wrist target stayed within
+4.63 mm in Stable and 4.58 mm in Bodycam. In the comparable
+Stable pass with planting off, the support elbow travelled 24.96 mm
+relative to the rifle while the solver wrist followed the target.
+
+In the two planted reloads the player moved about 3.1 m during
+the reload animation. The support arm was released and both
+arms were back at full carry within 0.42 seconds of reload end.
+The trigger wrist stayed planted. Peak opening steps for the
+support wrist were 75.18 mm in Stable and 75.00 mm in Bodycam,
+against 77.98 mm with planting off in Stable.
+
+[Stable and Bodycam footage](/home/goose/.cache/tfp-fixed-grip-carry.D5HHMZRY/fitted-liberator-carry.mp4) ·
+[Carry and reload measurements](/home/goose/.cache/tfp-fixed-grip-carry.D5HHMZRY/fixed-grip-summary.json)
