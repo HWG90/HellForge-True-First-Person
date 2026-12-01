@@ -3810,3 +3810,57 @@ previous DLL was retained for rollback.
 [Live candidate checks](/home/goose/.cache/tfp-pose-registry-fixed.f34Bb6Wn/verified-registry-live.json) ·
 [120 FPS handoff footage](/home/goose/.cache/tfp-pose-registry-fixed.f34Bb6Wn/liberator-120fps-handoff.mp4) ·
 [Normal profile loader receipt](/home/goose/.cache/tfp-pose-registry-fixed.f34Bb6Wn/promotion/promoted-loader.log)
+
+#### Check every written draw during settled carry
+
+`tools/harness/carry_check.py` verifies consecutive written draws,
+both plant shares, both wrists and elbows against the receiver, and
+the receiver against the camera. It rejects the archived mission 43
+reset. That window had one missed draw in the hand trace, 36 samples
+before both hands were planted again, and a 352.45 mm rifle step.
+The wrists and elbows held their positions relative to the rifle at
+the trace's precision. A clean control window passes.
+
+Mission 39 ran at 120 FPS with 90-degree Bodycam. Six recordings
+covered the full input interval. The stock and Vertical Grip
+Liberators repeated opposing turns and strafes from the same point.
+The fitted pass also swept through 60.84 degrees of pitch. The
+eight settled windows included three returns from sprint. Across
+13,267 consecutive written draws within those windows, both arms
+stayed planted and the recorded poses held their positions and
+rotations relative to the rifle at trace precision. There were zero
+missed camera frames in the six runs. Another 88-second stock pass
+had 10,536 consecutive planted draws, documented by trace for the
+full interval and by video for the opening 23 seconds.
+
+The third sprint crossed a rock ledge. The native traversal hold
+ended at 11:37:17.665, briefly returning the action to idle before
+sprint resumed eight milliseconds later. The rifle stepped 73.18 mm
+and rotated 15.44 degrees in camera space on the next draw. The
+camera moved 3.10 mm and the four sampled arm joints held their
+poses relative to the rifle. The receiver step was already present
+on entry to the arm hook. In world space the rig root rotated
+15.44 degrees while the rig eye turned 0.01 degrees. The same pose
+lease remained armed.
+The three settled sprint-return windows begin 400 ms after their
+final idle event, after this traversal handoff. The obstacle pop
+remains open, independently of the earlier missing-draw reset.
+
+The matching start for this replay was approximately
+`(0.959, 3.825, 24.542)` at 90 degrees in mission 39 on planet 114.
+The obstacle transition was around `(16.383, 3.360, 25.483)` at the
+player root. Repeat the ledge approach with and without planted
+carry and compare the native receiver mount against the presented
+eye across the hold exit.
+
+The normal profile returned to the ship on DP-1. Both saved
+settings matched their pre-test hashes and the loader confirmed the
+same DLL.
+
+[Settled carry results](/home/goose/.cache/tfp-carry-endurance.mVEgmcjb/endurance.json) ·
+[Stock and fitted turns at half speed](/home/goose/.cache/tfp-carry-endurance.mVEgmcjb/liberator-carry-reversals.mp4) ·
+[Obstacle transition trace](/home/goose/.cache/tfp-carry-endurance.mVEgmcjb/sprint-traversal-kick.json) ·
+[Obstacle transition at one-eighth speed](/home/goose/.cache/tfp-carry-endurance.mVEgmcjb/sprint-traversal-kick.mp4) ·
+[Long stock trace results](/home/goose/.cache/tfp-carry-endurance.8OOhswvq/entire-first-pass.json) ·
+[Archived reset check](/home/goose/.cache/tfp-carry-endurance.6EfAq6w4/original-dip-check.json) ·
+[Restored build receipt](/home/goose/.cache/tfp-carry-endurance.mVEgmcjb/verified-normal-loader-hash.log)
