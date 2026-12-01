@@ -2364,3 +2364,39 @@ sampled full-carry window.
 [Sprint and ADS comparison at half speed](/home/goose/.cache/tfp-fitted-carry-settled.3mxo0xS9/liberator-carry-handoff-comparison.mp4) ·
 [Settled carry measurements](/home/goose/.cache/tfp-fitted-carry-settled.3mxo0xS9/handoff-summary.json) ·
 [Earlier capture measurements](/home/goose/.cache/tfp-fitted-carry-rebase.Cgqf79TP/handoff-summary.json)
+
+#### Guide the elbow back to carry with the wrist seated
+
+During the return on a fixed fitted grip, the shoulder and elbow
+guide points approach their blended positions in rifle space at up
+to 0.39 m/s. The arm solve uses those guides and keeps the wrist on
+the fitted target. It keeps the rig's two bone lengths and saves
+the drawn pose after the guides and wrist settle.
+
+The first live pass reduced the number of ADS return steps above
+10 mm from ten to three standing and eleven to four crouched. The
+first step was still 15.93 mm standing and 15.43 mm crouched. That
+pass started the guide at the current fitted pose. The final
+version starts from the preceding frame's shoulder and elbow when
+the wrist is already close to the fitted pose. The regression
+fixture moves the shoulder as carry starts and checks the
+successive wrist and elbow steps.
+
+Mission 20 replayed the sprint twice, standing and crouched ADS, and
+a moving reload with the fitted Liberator at 90° Bodycam and 60 FPS.
+
+| ADS exit | First elbow step, previous → revised | Peak elbow step, previous → revised | Revised time to full carry |
+| --- | ---: | ---: | ---: |
+| Standing | 16.45 → 5.67 mm | 16.45 → 11.21 mm | 0.703 s |
+| Crouched | 16.98 → 6.29 mm | 16.98 → 11.16 mm | 0.702 s |
+
+The modeled wrist gap over each ADS return stayed within 0.70 mm.
+The two sprint peaks were 7.87 and 7.67 mm, with full carry back
+within 0.67 seconds. The moving reload freed the support hand,
+kept the trigger arm planted, and restored full carry within
+0.419 seconds of the reload ending.
+
+[Standing and crouched ADS at half speed](/home/goose/.cache/tfp-carry-elbow-origin.M2ROBMz5/liberator-ads-elbow-comparison.mp4) ·
+[Carry and wrist measurements](/home/goose/.cache/tfp-carry-elbow-origin.M2ROBMz5/handoff-summary.json) ·
+[Elbow measurements](/home/goose/.cache/tfp-carry-elbow-origin.M2ROBMz5/elbow-summary.json) ·
+[First guided replay measurements](/home/goose/.cache/tfp-carry-elbow.AtysCpvp/elbow-summary.json)

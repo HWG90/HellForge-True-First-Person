@@ -5037,6 +5037,9 @@ static void test_planted_fitted_grip(void) {
   CHECK(hand_trace_gap(prior.grip_target, before_return.grip_target) > .019f);
   tfp_arm_drive_set_planted(true, TFP_ARM_REST_STAND, true);
   for (uint64_t now = 5100; now <= 5644; now += 16) {
+    /* A rapid shoulder movement on the first frame of carry. */
+    if (now == 5100) put(locals_of(RIG) + 64 * 10, &kicked_shoulder, sizeof kicked_shoulder);
+    if (now == 5308) put(locals_of(RIG) + 64 * 10, &game_locals[10], sizeof game_locals[10]);
     if (now >= 5324 && now <= 5484) {
       shifted.at[0] += .0015;
       tfp_arm_drive_set_grip_pose(&shifted);
@@ -5044,6 +5047,7 @@ static void test_planted_fitted_grip(void) {
     const TfpArmHands next = planted_draw(now);
     CHECK(next.has_reach && hand_trace_gap(next.left_wrist, next.grip_target) < .002f);
     CHECK(hand_trace_gap(prior.left_wrist, next.left_wrist) < .0025f);
+    CHECK(hand_trace_gap(prior.left_elbow, next.left_elbow) < .012f);
     if (now <= 5548) CHECK(next.left_plant < 1);
     prior = next;
   }
