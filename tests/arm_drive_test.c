@@ -254,6 +254,7 @@ static void test_vault_mount(bool animated) {
   tfp_arm_drive_set_early_point(true);
   tfp_arm_drive_set_vault_mount(true);
   const TfpGraftMatrix eye = vault_world(RIG, TFP_GRAFT_RIG_EYE);
+  put(worlds_of(CAMERA), &eye, sizeof eye);
   vault_camera = (TfpCameraDrawSample){.sequence = 1, .tick_ms = 1000, .camera_unit = CAMERA, .mask = 0x20};
   memcpy(vault_camera.shown, eye.values + 12, 12);
   memcpy(vault_camera.wanted, vault_camera.shown, 12);
@@ -262,7 +263,7 @@ static void test_vault_mount(bool animated) {
   vault_camera.tick_ms += 8, ++vault_camera.sequence;
   CHECK(!tfp_arm_drive_render(WORLD, true));
 
-  /* The game re-seats the rig but the forwarded camera has the previous target for one draw. */
+  /* The game re-seats both units after forwarding the previous eye. */
   TfpGraftMatrix origin = vault_world(RIG, 0);
   origin.values[14] -= .1f;
   put(worlds_of(RIG), &origin, sizeof origin);
@@ -273,6 +274,13 @@ static void test_vault_mount(bool animated) {
   const TfpGraftMatrix raw_eye = vault_world(RIG, TFP_GRAFT_RIG_EYE), rifle = vault_world(GUN, 0);
   const TfpGraftMatrix sight = vault_world(OPTIC, 0), glove = vault_world(GLOVE, 0);
   const TfpGraftMatrix left = vault_world(RIG, 13), right = vault_world(RIG, 34);
+  put(worlds_of(CAMERA), &raw_eye, sizeof raw_eye);
+  vault_camera.tick_ms += 8, ++vault_camera.sequence;
+  CHECK(!tfp_arm_drive_render(WORLD, true) && !stats().owned);
+
+  /* The next camera draw actually keeps the lifted eye. Move the visible branch now. */
+  put(worlds_of(CAMERA), &eye, sizeof eye);
+  memcpy(vault_camera.wanted, raw_eye.values + 12, 12);
   vault_camera.tick_ms += 8, ++vault_camera.sequence;
   CHECK(tfp_arm_drive_render(WORLD, true) && stats().owned == 1 && !tfp_arm_drive_keep_written());
   CHECK(fabsf(vault_world(GUN, 0).values[14] - rifle.values[14] - .1f) < .0001f);
@@ -281,6 +289,7 @@ static void test_vault_mount(bool animated) {
   CHECK(fabsf(vault_world(RIG, 13).values[14] - left.values[14] - .1f) < .0001f);
   CHECK(fabsf(vault_world(RIG, 34).values[14] - right.values[14] - .1f) < .0001f);
   CHECK(vault_world(RIG, TFP_GRAFT_RIG_EYE).values[14] == raw_eye.values[14]);
+  CHECK(vault_world(CAMERA, 0).values[14] == eye.values[14]);
   tfp_arm_drive_after_render();
   CHECK(!tfp_arm_drive_held() && stats().owned == 0);
   CHECK(vault_world(GUN, 0).values[14] == rifle.values[14] && vault_world(OPTIC, 0).values[14] == sight.values[14]);

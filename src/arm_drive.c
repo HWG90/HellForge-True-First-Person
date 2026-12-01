@@ -1827,9 +1827,10 @@ static bool world_of(uintptr_t object, uint32_t node, TfpGraftMatrix *out) {
 static bool vault_target(const Units *u, float offset[3]) {
   if (!d.vault.on) return false;
   TfpCameraDrawSample sample;
-  TfpGraftMatrix eye, receiver;
+  TfpGraftMatrix camera, eye, receiver;
   if (!d.early_point || !d.bound || d.bound_bend || u->gun_away || !d.host.camera_sample ||
       !d.host.camera_sample(u->camera_ref, &sample) ||
+      !world_of(u->camera, 0, &camera) ||
       !world_of(u->rig, TFP_GRAFT_RIG_EYE, &eye) || !world_of(u->weapon, 0, &receiver)) {
     d.vault.timing = (TfpVaultMount){0};
     return false;
@@ -1839,7 +1840,7 @@ static bool vault_target(const Units *u, float offset[3]) {
       u->camera != last->camera || u->camera_ref != last->camera_ref)
     d.vault.timing = (TfpVaultMount){0};
   d.vault.units = *u;
-  return tfp_vault_mount_step(&d.vault.timing, &sample, eye.values + 12, receiver.values + 12, offset);
+  return tfp_vault_mount_step(&d.vault.timing, &sample, camera.values + 12, eye.values + 12, receiver.values + 12, offset);
 }
 
 /* The arms and socket descend from node 7. The camera eye descends
@@ -3865,6 +3866,7 @@ void tfp_arm_drive_after_render(void) {
   if (d.has_host && d.owned) restore_with(!(d.reach_quiet && (d.own_reach || (d.anim.on && d.anim.socket_game && d.early_point))));
 }
 bool tfp_arm_drive_release(void) {
+  d.vault.timing = (TfpVaultMount){0};
   if (!d.has_host || (!d.owned && !d.gik.owned && !d.drop.count)) return true;
   d.bound = false;
   const bool rig = restore(), gun = gik_restore(), pieces = drop_release(NULL);
