@@ -4644,7 +4644,7 @@ static TfpArmHands planted_draw(uint64_t at) {
   return rows[1];
 }
 
-static float hand_trace_gap(const float a[6], const float b[6]) {
+static float hand_trace_gap(const float a[3], const float b[3]) {
   const float dx = a[0] - b[0], dy = a[1] - b[1], dz = a[2] - b[2];
   return sqrtf(dx * dx + dy * dy + dz * dz);
 }
@@ -4903,6 +4903,30 @@ static void test_planted_fitted_grip(void) {
     CHECK(fabsf(held.grip_solved[axis] - held.left_wrist[axis]) < 1e-3f);
   }
   CHECK(held.right_plant == 1 && !held.melee);
+
+  /* A sudden native arm pose change while the fitted grip stays in place. */
+  TfpGraftLocal kicked_shoulder = game_locals[10];
+  kicked_shoulder.position[2] += .12f;
+  put(locals_of(RIG) + 64 * 10, &kicked_shoulder, sizeof kicked_shoulder);
+  const TfpArmHands kicked = planted_draw(2816);
+  CHECK(kicked.has_reach && hand_trace_gap(held.grip_node, kicked.grip_node) < 1e-4f);
+  CHECK(hand_trace_gap(kicked.grip_target, kicked.grip_solved) < .001f);
+  CHECK(hand_trace_gap(held.right_wrist, kicked.right_wrist) < 1e-4f);
+  put(locals_of(RIG) + 64 * 10, &game_locals[10], sizeof game_locals[10]);
+
+  TfpGraftLocal grip_rest;
+  CHECK(read_fake(&f, locals_of(FOREGRIP) + 64, &grip_rest, sizeof grip_rest));
+  TfpGraftLocal grip_moved = grip_rest;
+  grip_moved.position[0] -= .075f;
+  put(locals_of(FOREGRIP) + 64, &grip_moved, sizeof grip_moved);
+  evaluate_all(FOREGRIP);
+  const TfpArmHands moved = planted_draw(2832);
+  CHECK(moved.has_reach && moved.left_plant > 0 && hand_trace_gap(held.grip_node, moved.grip_node) > .07f);
+  CHECK(hand_trace_gap(moved.grip_target, moved.left_wrist) < .001f);
+  CHECK(hand_trace_gap(held.right_wrist, moved.right_wrist) < 1e-4f);
+  put(locals_of(FOREGRIP) + 64, &grip_rest, sizeof grip_rest);
+  evaluate_all(FOREGRIP);
+
   tfp_arm_drive_set_grip_thumb(true); /* the fitting stays solved while the cached support pose is invalidated */
   const TfpGraftMatrix turn = {.values = {0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, .40f, 0, 0, 1}};
   const TfpGraftMatrix strike = tfp_graft_product(&turn, &body_now[84]);

@@ -2084,3 +2084,31 @@ rearward timing and let the support hand go for shell reloads.
 [Per-frame grip and wrist comparison](/home/goose/.cache/tfp-punisher-grip-replay.mFqxsnjs/punisher-grip-timing.png) ·
 [Diagnostic measurements](/home/goose/.cache/tfp-punisher-grip-replay.mFqxsnjs/grip-diagnosis.json) ·
 [Standing and strafing footage](/home/goose/.cache/tfp-punisher-grip-replay.mFqxsnjs/punisher-pump-comparison.mp4)
+
+#### Keep the planted wrist on a moving fitted grip
+
+A first-person reach now follows the same selected grip directly
+after it has settled there. The normal reach still acquires a new
+grip and yields for reload. Mission 3 verified that direct tracking
+removed the fitted solver's lift. The planted arm's existing blend
+still lagged the pump by two frames at 20 mm of rearward travel
+and left up to 72 mm between the drawn wrist and its target.
+
+Planted carry records the fitted node's socket-space pose when it
+learns the support arm. When the same settled grip moves, the
+planted arm solves to the fitted wrist while the shoulder and elbow
+blend. The correction engages above 3 mm of translation or 2° of
+rotation from the grip's captured pose.
+
+Mission 32 repeated two standing pump cycles and one strafing
+cycle in each mode at 120° Stable and 60 FPS. In every cycle the
+wrist and grip crossed 20 mm rearward on the same frame. With
+planting on, peak rendered wrist distance from the target was
+2.28 mm, 3.93 mm and 3.77 mm, compared with 26.6–35.5 mm in
+the previous planted test. The trigger wrist and elbow stayed
+planted through both shell reloads. The support hand released to
+load the shells and returned to full carry.
+
+[Previous and updated gameplay](/home/goose/.cache/tfp-punisher-plant-follow.rv4fYIVs/punisher-pump-before-and-after.mp4) ·
+[Updated measurements](/home/goose/.cache/tfp-punisher-plant-follow.rv4fYIVs/grip-diagnosis.json) ·
+[Direct-solver trial measurements](/home/goose/.cache/tfp-punisher-grip-follow.dlbQRWXA/grip-diagnosis.json)

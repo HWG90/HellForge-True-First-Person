@@ -240,6 +240,10 @@ static struct {
     TfpOffhand ik;
     uint64_t at;     /* the clock at the last frame it saw (0: none) */
     uintptr_t rig;
+    /* The first-person reach can follow this attachment directly after it has settled on it. */
+    uintptr_t settled_grip;
+    uint32_t settled_grip_ref, settled_grip_node, settled_weapon_ref;
+    TfpGraftMatrix settled_grip_pose; /* fitted node in the presentation root, for planted carry */
     GripUnit units[TREE_UNITS];
     unsigned unit_count;
     /* the node the body's hand is on: taken once the body's hand was on it, kept while it is there and the hand is on no other */
@@ -358,7 +362,8 @@ static struct {
     Units units;
     uintptr_t fitted_grip;
     uint32_t fitted_ref, fitted_node;
-    bool straight_thumb;
+    bool straight_thumb, has_support_grip;
+    TfpGraftMatrix support_grip; /* fitted node in socket space when the support pose was learned */
     struct {
       bool has;
       uint64_t still_since;
@@ -1996,6 +2001,9 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose)
   const TfpGraft *m = &d.map;
   TfpArmDriveVisible *v = &d.vis.seen;
   uintptr_t locals, rig_worlds;
+  const bool same_grip = d.vis.grip && d.vis.grip == d.grip.settled_grip && d.vis.grip_ref == d.grip.settled_grip_ref &&
+                         d.vis.grip_node == d.grip.settled_grip_node && u->weapon_ref == d.grip.settled_weapon_ref;
+  d.grip.settled_grip = 0;
   if (!d.visible_hand && !carry_pose) return;
   if (!d.bound || d.bound_bend || d.owned || m->fp[TFP_OG_UPPER] != 10 || m->parent[TFP_OG_UPPER] != TFP_GRAFT_RIG_ROOT || m->fp[TFP_OG_FORE] != 12 ||
       m->parent[TFP_OG_FORE] != 10 || m->fp[TFP_OG_HAND] != RIG_HAND || m->parent[TFP_OG_HAND] != 12)
@@ -2081,7 +2089,17 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose)
                            tfp_graft_local_matrix(&target[TFP_OG_HAND])};
   d.grip.ik.pinned = have; /* nothing pins the game's own hand: once held, the distance from it is not asked */
   d.grip.ik.pose_pole = d.grip.pole == TFP_REACH_POLE_POSE; /* round 70: the elbow on the game's own side */
+  /* A settled hand must follow its fitted grip through a change in the native arm pose. Keep the reach's normal
+   * acquisition and release when the grip is new or the game takes the hand away. */
+  d.grip.ik.track_target = have && same_grip;
   const TfpOffhandResult r = tfp_offhand_step(&d.grip.ik, &arm[0], &arm[1], &arm[2], have ? &aim : NULL, have, seconds);
+  if (have && r.reason == TFP_OG_HELD) {
+    d.grip.settled_grip = d.vis.grip;
+    d.grip.settled_grip_ref = d.vis.grip_ref;
+    d.grip.settled_grip_node = d.vis.grip_node;
+    d.grip.settled_weapon_ref = u->weapon_ref;
+    if (carry_pose) d.grip.settled_grip_pose = tfp_graft_relative(&grip, &rig_now[TFP_GRAFT_RIG_ROOT]);
+  }
   if (have) hand_trace_reach(u, &rig_now[TFP_GRAFT_RIG_ROOT], &aim, arm);
   tfp_graft_set_local(&target[TFP_OG_UPPER], &arm[0]), tfp_graft_set_local(&target[TFP_OG_FORE], &arm[1]), tfp_graft_set_local(&target[TFP_OG_HAND], &arm[2]);
   if (have) {
@@ -2539,15 +2557,14 @@ static unsigned plant_side(unsigned joint) {
 static const float PLANT_RETURN_MS = 300.f;
 static const float PLANT_REACH_RELEASE_MS = 220.f;
 
-/* Shoulder and forearm rotations can cancel at both grip poses but send
- * the wrist off the grip when blended independently. Blend the wrist in
- * socket space and use the mixed shoulder and elbow to solve the arm. */
-static void plant_reload_trigger(const TfpGraftMatrix *native, const TfpGraftMatrix *socket, TfpGraftLocal *target) {
-  const unsigned upper = joint_of(RIG_RIGHT_SHOULDER), fore = joint_of(RIG_RIGHT_ELBOW), hand = joint_of(RIG_RIGHT_HAND);
-  if (d.map.parent[upper] != TFP_GRAFT_RIG_ROOT || d.map.parent[fore] != RIG_RIGHT_SHOULDER || d.map.parent[hand] != RIG_RIGHT_ELBOW) return;
-  TfpGraftMatrix wrist;
-  if (!mix(native, &d.plant.arm[1].wrist, d.plant.arm[1].share, &wrist)) return;
-  const TfpGraftMatrix in_rig = tfp_graft_product(&wrist, socket);
+/* Independent shoulder and forearm blends can move the wrist off the grip.
+ * Use the blended shoulder and elbow to solve to the intended wrist. */
+static void plant_arm_to_wrist(unsigned side, const TfpGraftMatrix *wrist, const TfpGraftMatrix *socket, TfpGraftLocal *target) {
+  static const unsigned bones[2][3] = {{10, RIG_ELBOW, RIG_HAND}, {RIG_RIGHT_SHOULDER, RIG_RIGHT_ELBOW, RIG_RIGHT_HAND}};
+  const unsigned *nodes = bones[side];
+  const unsigned upper = joint_of(nodes[0]), fore = joint_of(nodes[1]), hand = joint_of(nodes[2]);
+  if (d.map.parent[upper] != TFP_GRAFT_RIG_ROOT || d.map.parent[fore] != nodes[0] || d.map.parent[hand] != nodes[1]) return;
+  const TfpGraftMatrix in_rig = tfp_graft_product(wrist, socket);
   const TfpGraftMatrix arm[3] = {tfp_graft_local_matrix(&target[upper]), tfp_graft_local_matrix(&target[fore]), tfp_graft_local_matrix(&target[hand])};
   const TfpOgFrame local[3] = {tfp_og_frame(&arm[0]), tfp_og_frame(&arm[1]), tfp_og_frame(&arm[2])};
   const TfpOgFrame elbow = tfp_og_then(&local[1], &local[0]), goal = tfp_og_frame(&in_rig);
@@ -2612,13 +2629,21 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
     const bool straight = fitted && d.grip.thumb_straight;
     if (grip != d.plant.fitted_grip || ref != d.plant.fitted_ref || node != d.plant.fitted_node || straight != d.plant.straight_thumb) {
       memset(&d.plant.arm[0], 0, sizeof d.plant.arm[0]);
+      d.plant.has_support_grip = false;
       d.plant.fitted_grip = grip, d.plant.fitted_ref = ref, d.plant.fitted_node = node, d.plant.straight_thumb = straight;
     }
   }
+  const bool fitted_hold = ready && d.vis.on && d.plant.fitted_grip && d.grip.settled_grip == d.plant.fitted_grip &&
+                           d.grip.settled_grip_ref == d.plant.fitted_ref && d.grip.settled_grip_node == d.plant.fitted_node &&
+                           d.grip.settled_weapon_ref == u->weapon_ref;
+  TfpGraftMatrix fitted_pose;
+  if (fitted_hold) fitted_pose = tfp_graft_relative(&d.grip.settled_grip_pose, &socket);
+  const bool fitted_moving = fitted_hold && d.plant.has_support_grip && !within(&fitted_pose, &d.plant.support_grip, .003f, 2.f);
   for (unsigned side = 0; side < 2; ++side) {
     const TfpGraftMatrix *wrist = &on_socket[wrists[side]];
     if (!d.plant.arm[side].has) {
-      if (!ready || !d.plant.learn || (!side && d.gik.progress > 0 && d.gik.progress < 1)) {
+      if (!ready || !d.plant.learn ||
+          (!side && ((d.plant.fitted_grip && !fitted_hold) || (d.gik.progress > 0 && d.gik.progress < 1)))) {
         d.plant.arm[side].still_since = 0;
         continue;
       }
@@ -2633,6 +2658,10 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
           d.plant.locals[i] = d.map.parent[i] == TFP_GRAFT_RIG_ROOT ? on_socket[i] : tfp_graft_local_matrix(&base[i]);
       d.plant.arm[side].wrist = *wrist;
       d.plant.arm[side].has = true;
+      if (!side) {
+        d.plant.has_support_grip = fitted_hold;
+        if (fitted_hold) d.plant.support_grip = fitted_pose;
+      }
     }
     const bool holding = d.plant.arm[side].share > 0;
     float m, degrees;
@@ -2691,7 +2720,13 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
       return;
     }
   }
-  if (d.plant.trigger_release) plant_reload_trigger(&on_socket[wrists[1]], &socket, target);
+  /* A pump or another moving fitted grip takes the wrist with it while the arm's pose blends. */
+  if (fitted_moving && d.plant.arm[0].share > 0) plant_arm_to_wrist(0, &on_socket[wrists[0]], &socket, target);
+  if (d.plant.trigger_release) {
+    TfpGraftMatrix wrist;
+    if (mix(&on_socket[wrists[1]], &d.plant.arm[1].wrist, d.plant.arm[1].share, &wrist))
+      plant_arm_to_wrist(1, &wrist, &socket, target);
+  }
 }
 
 /* The body shows the swing even when the first-person rig holds still. Carry
