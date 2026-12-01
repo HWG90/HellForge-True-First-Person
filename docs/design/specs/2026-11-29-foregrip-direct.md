@@ -2947,3 +2947,41 @@ ship on DP-1.
 
 [Installed checksums](/home/goose/.cache/tfp-trigger-contact.SCF4ffdd/promotion/promoted.sha256) ·
 [Loader receipt](/home/goose/.cache/tfp-trigger-contact.SCF4ffdd/promotion/promoted-loader.log)
+
+#### Liberator support grip near cover
+
+Mission 503 tested the installed regular rig at 120° Bodycam and
+60 FPS. The Liberator held both grips in the open through all 178
+firing samples. Approaching the fence, strafing with a pan, and
+backing away produced three support-arm releases in the walking
+pass and one in the firing pass. The trigger arm stayed planted.
+The matched walking pass with game arms confirmed that the native
+support wrist reaches away at the fence. The largest support-wrist
+step with planting was 14.81 mm against the receiver, compared with
+7.88 mm with game arms.
+
+A sustained outward reach can now begin the support handoff above
+30 mm after at least 32 ms of motion above 0.27 m/s. The existing
+larger displacement limits still release a quick reach. When the
+reach is over, the game wrist must remain near the held grip and
+settled for 160 ms before the carry blend resumes. Explicit reloads
+retain their separate handoff and return. The fixture checks the
+earlier release, a brief pass back through the grip, and a complete
+return after contact settles.
+
+Mission 155 repeated the approach at a rock. Revised planting and
+game arms used the same starting coordinates and inputs. The
+incoming support-wrist peak was 7.81 mm in both passes. Revised
+planting peaked at 12.62 mm, released once, and reached full carry
+after retreating. The earlier fence comparison used a different
+obstacle. In the revised firing approach, the wrist peaked at
+11.99 mm against 8.93 mm from the incoming pose. The trigger wrist
+and elbow stayed fixed relative to the receiver in both revised
+approaches. The separate reload kept the trigger arm fixed and
+returned to full carry. All 179 open-ground firing samples stayed
+planted, with zero first-person misses or missing arm draws.
+
+[Fence and rock playback](/home/goose/.cache/tfp-obstacle-candidate.GNoaibkQ/liberator-cover-comparison.mp4) ·
+[Installed-build fence measurements](/home/goose/.cache/tfp-obstacle.nFwT1JI3/obstacle-summary.json) ·
+[Revised rock measurements](/home/goose/.cache/tfp-obstacle-candidate.GNoaibkQ/obstacle-summary.json) ·
+[Verified cover and recovery events](/home/goose/.cache/tfp-obstacle-candidate.GNoaibkQ/verified-cover-grip.json)
