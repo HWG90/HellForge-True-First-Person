@@ -803,15 +803,33 @@ static bool pose_context(TfpOps *b, const TfpOpsSnapshot *s, TfpOpsContext *out)
   *out = c;
   return true;
 }
-static bool same_alignment_context(const TfpOpsContext *a, const TfpOpsContext *b) { /* :1055 */
-  return a->exe == b->exe && a->unit == b->unit && a->index == b->index && a->generation == b->generation && a->object == b->object &&
-         a->registry == b->registry && a->units == b->units && a->generations == b->generations && a->has_owner == b->has_owner &&
-         a->owner == b->owner && a->has_avatar_index == b->has_avatar_index && a->avatar_index == b->avatar_index;
+static const char *alignment_context_change(const TfpOpsContext *a, const TfpOpsContext *b) {
+  if (a->exe != b->exe) return "executable";
+  if (a->unit != b->unit || a->index != b->index || a->generation != b->generation) return "viewmodel handle";
+  if (a->object != b->object) return "viewmodel object";
+  if (a->registry != b->registry) return "unit registry";
+  if (a->units != b->units) return "registry unit table";
+  if (a->generations != b->generations) return "registry generation table";
+  if (a->has_owner != b->has_owner || a->owner != b->owner) return "avatar owner";
+  if (a->has_avatar_index != b->has_avatar_index || a->avatar_index != b->avatar_index) return "avatar index";
+  return NULL;
 }
-static bool same_pose_context(const TfpOpsContext *a, const TfpOpsContext *b) { /* :831 */
-  return same_alignment_context(a, b) && a->pose == b->pose && a->weapon_descriptor == b->weapon_descriptor &&
-         !memcmp(a->weapon_bytes, b->weapon_bytes, 20) && a->weapon_unit == b->weapon_unit && a->weapon_index == b->weapon_index &&
-         a->weapon_generation == b->weapon_generation && a->weapon_object == b->weapon_object;
+static const char *pose_context_change(const TfpOpsContext *a, const TfpOpsContext *b) {
+  const char *alignment = alignment_context_change(a, b);
+  if (alignment) return alignment;
+  if (a->pose != b->pose) return "pose mode";
+  if (a->weapon_descriptor != b->weapon_descriptor) return "weapon descriptor address";
+  if (a->weapon_unit != b->weapon_unit || a->weapon_index != b->weapon_index || a->weapon_generation != b->weapon_generation)
+    return "weapon handle";
+  if (a->weapon_object != b->weapon_object) return "weapon object";
+  if (memcmp(a->weapon_bytes, b->weapon_bytes, sizeof a->weapon_bytes)) return "weapon descriptor content";
+  return NULL;
+}
+static bool same_alignment_context(const TfpOpsContext *a, const TfpOpsContext *b) {
+  return alignment_context_change(a, b) == NULL;
+}
+static bool same_pose_context(const TfpOpsContext *a, const TfpOpsContext *b) {
+  return pose_context_change(a, b) == NULL;
 }
 static bool context_of(TfpOps *b, bool pose, const TfpOpsSnapshot *s, TfpOpsContext *out) {
   return pose ? pose_context(b, s, out) : snapshot_context(b, s, EXE_ALIGNMENT, out);
@@ -1796,10 +1814,19 @@ static TfpOpsResult status(TfpOps *b, TfpOpsLease *lease, bool pose, TfpOpsHelpe
     stop_quietly(lease);
     return say(why, TFP_OPS_NIL, problem);
   }
-  bool valid = context_of(b, pose, &s, &current);
-  if (!valid || !same_context(pose, &current, &lease->alignment.context)) {
+  const bool valid = context_of(b, pose, &s, &current);
+  const TfpOpsContext *owned = &lease->alignment.context;
+  const char *change = valid ? (pose ? pose_context_change(&current, owned) : alignment_context_change(&current, owned)) : NULL;
+  if (!valid || change) {
     TfpOpsText text;
     put(&text, "%s ownership changed: %s", pose ? "Pose weapon or viewmodel" : "Alignment viewmodel", valid ? "identity mismatch" : b->why);
+#ifdef TFP_FEEL
+    if (change && b->host->log) {
+      char detail[120];
+      snprintf(detail, sizeof detail, "%s context changed: %s", pose ? "Pose" : "Alignment", change);
+      b->host->log(b->host->user, detail);
+    }
+#endif
     if (pose) {
       lease->pose_owner_retired = true;
       lease->has_pose_retire_reason = true;
