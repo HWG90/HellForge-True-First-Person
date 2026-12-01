@@ -3651,3 +3651,28 @@ checksums.
 [Fitted Liberator forward dive](/home/goose/.cache/tfp-sprint-dive-retry.zctHRI5H/liberator-vertical-grip-dive.mp4) ·
 [Split-screen sprint and dive](/home/goose/.cache/tfp-sprint-dive-retry.zctHRI5H/liberator-dive-compare.mp4) ·
 [Normal profile loader receipt](/home/goose/.cache/tfp-sprint-dive-retry.zctHRI5H/normal-loader-hash.log)
+
+#### Measure fitted grip settle after sprint into a strafe
+
+Mission 39 used Bodycam at 90 degrees and 60 FPS. Six passes started
+within 15 mm and two degrees of the same pose. The stock and fitted
+Liberators each ran a sprint to a stop and a sprint into opposing
+turns and strafes. The fitted rifle also did steady turns and strafes
+and repeated the sprint and strafe with Animated Arms off.
+
+| Liberator | After stopping | After turning and strafing |
+| --- | ---: | ---: |
+| Stock, full carry | 302 ms | 301 ms |
+| Vertical Grip, trigger hand | 301 ms | 301 ms |
+| Vertical Grip, support hand | 686 ms | 636 ms |
+
+After the first 300 ms, the fitted support wrist advanced at most
+1.51 mm and 1.24 degrees per recorded frame relative to the rifle.
+Both wrists and elbows remained at the same receiver-relative pose
+at trace precision after full carry returned in all five planted
+passes. The camera stayed native and passed the camera checks during
+all sprint passes. The steady fitted pass recorded 298 planted
+draws without a camera transition.
+
+[Matched sprint and strafe footage](/home/goose/.cache/tfp-sprint-exit-trace.SpjdGsbl/liberator-sprint-strafe.mp4) ·
+[Measurements](/home/goose/.cache/tfp-sprint-exit-trace.SpjdGsbl/sprint-exit-summary.json)
