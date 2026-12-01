@@ -185,6 +185,7 @@ _DIVED = (re.compile(r" Motion: action=dive\b"), "no dive in the log (no \"Motio
 _PRONE = (re.compile(r" Motion: action=prone\b"), "the body never lay down (no \"Motion: action=prone\")")
 _HEAD = (re.compile(r" Trace: t=\S+ kind=4 "), "no head-camera frame was traced: the view never left the native view")
 _FULL_AIM = (re.compile(r" State: aim in\b"), "full aim was not reached (no \"State: aim in\")")
+_RELOADED = (re.compile(r" Motion: action=reload\b"), "no native reload began (no \"Motion: action=reload\")")
 
 
 class _MaskBit:
@@ -204,7 +205,8 @@ _TRAVERSED = (_MaskBit(0x20), "no traversal in the log (no control mask with 0x2
 _STIMMED = (_MaskBit(0x40), "no stim in the log (no control mask with 0x40)")
 NEEDS = {"dive": [_DIVED], "dive-back": [_DIVED], "prone-swap": [_PRONE, _HEAD], "aim-swap": [_FULL_AIM, _HEAD],
          "stand-up-supine": [_DIVED, _PRONE, _HEAD], "stand-up-prone-head": [_PRONE, _HEAD],
-         "clamber-low": [_TRAVERSED], "clamber-high": [_TRAVERSED], "stim": [_STIMMED]}
+         "clamber-low": [_TRAVERSED], "clamber-high": [_TRAVERSED], "stim": [_STIMMED],
+         "reload": [_RELOADED], "pistol-reload": [_RELOADED]}
 # Round 39: phases judged on the traced eye and its slide along the view (reload_slide).
 RELOADS = {"reload", "pistol-reload"}
 SLIDE_M = 0.05      # the eye's offset from the root along the level view may change by this much ...

@@ -2686,3 +2686,37 @@ These checks cover hip fire and stationary reloads.
 [Eruptor bolt cycle and reload](/home/goose/.cache/tfp-bolt-carry.oumFL7lu/eruptor-comparison.mp4) ·
 [Crossbow fire and reload](/home/goose/.cache/tfp-bolt-carry.oumFL7lu/crossbow-comparison.mp4) ·
 [Hand measurements](/home/goose/.cache/tfp-bolt-carry.oumFL7lu/bolt-summary.json)
+
+#### Backpack-fed reloads on the Recoilless Rifle and Autocannon
+
+Mission 428 tested the GR-8 Recoilless Rifle and AC-8 Autocannon
+with their matching backpacks at 90° Bodycam and about 60 FPS.
+The player picked both items up with the game's interact input.
+The harness verified the backpack in its slot and the weapon on
+the regular first-person rig. Both weapons kept both hands
+planted during the pre-fire pan and strafe. Each was fired and
+reloaded with planting on and off.
+
+The Recoilless Rifle's single-round reload took 6.00 s. The support
+hand reached zero planting weight after 0.134 s. The trigger hand
+followed after 0.200 s. The peak wrist steps during the reload
+matched the planting-off pass within 0.08 mm. Full carry returned
+0.300 s after the action ended.
+
+The Autocannon topped up a half-empty magazine in 1.30 s. The
+support hand reached zero planting weight after 0.134 s. The
+trigger hand stayed fully planted through the reload, with zero
+wrist or elbow movement relative to the receiver at trace precision.
+With planting off, the largest trigger-wrist step was 5.91 mm
+and the largest trigger-elbow step was 26.86 mm. The support hand
+returned to full carry 0.318 s after the reload ended.
+
+All four clips stayed in first person with zero missed camera
+frames. The matrix and soak now require the native reload event in
+the named rifle and pistol reload phases. Removing the event from
+these live captures reports the phase as unplayed.
+
+[Recoilless Rifle reload](/home/goose/.cache/tfp-backpack-reload.rWtDsQPX/recoilless-comparison.mp4) ·
+[Autocannon reload](/home/goose/.cache/tfp-backpack-reload.rWtDsQPX/autocannon-comparison.mp4) ·
+[Hand and camera measurements](/home/goose/.cache/tfp-backpack-reload.rWtDsQPX/backpack-summary.json) ·
+[Matrix verdicts](/home/goose/.cache/tfp-backpack-reload.rWtDsQPX/matrix-backpack.json)

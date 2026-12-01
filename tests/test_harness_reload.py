@@ -20,6 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools/harness"))
 import matrix  # noqa: E402
+import soak  # noqa: E402
 
 WINDOW = ROOT / "tests/reference/reload/feel56-L6985-7100.log"
 WINDOW58 = ROOT / "tests/reference/reload/feel58-L4150-4266.log"
@@ -53,6 +54,19 @@ class ReloadSlide(unittest.TestCase):
         self.assertFalse(judged["pass"])
         self.assertFalse(judged["from_trace"])
         self.assertIn("not traced", " ".join(judged["notes"]))
+
+    def test_reload_input_needs_a_native_reload_event(self):
+        steady = [trace(t, t, (0., 0., 1.)) for t in (0, 16, 33, 50, 67)] + [LOCK]
+        for name in ("reload", "pistol-reload"):
+            with self.subTest(name=name):
+                script = matrix.PHASES[name][0]
+                camera = matrix.phase_judge(name, script, steady)
+                self.assertTrue(camera["pass"])
+                result = matrix.judge_played(name, steady, camera)
+                self.assertEqual((result["pass"], result["played"], result["harness"]), (False, False, True))
+                self.assertEqual(soak.unplayed(name, steady), result["notes"])
+                self.assertEqual(matrix.unplayed(name, window()), [])
+                self.assertEqual(soak.unplayed(name, window()), [])
 
     def test_a_slow_slide_is_summed(self):
         # 0.24 m in 0.4 s (the user's second reload: R2), 0.02 m a frame: no frame is a jump, the slide is
