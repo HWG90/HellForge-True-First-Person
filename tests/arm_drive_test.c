@@ -4826,28 +4826,47 @@ static void test_planted_trigger_release(bool one_handed) {
   put(locals_of(RIG) + 64 * 30, &upper, 64);
   put(locals_of(RIG) + 64 * 32, &fore, 64);
   put(locals_of(RIG) + 64 * 34, &hand, 64);
-  /* The elbow follows either reload and the wrist keeps its planted position. */
   tfp_arm_drive_set_grip(false, one_handed);
   reload_flag(true);
-  const TfpArmHands first = planted_draw(1860);
-  const TfpArmHands articulated = planted_draw(1960);
+  uint64_t at = 1860;
+  TfpArmHands first = planted_draw(at);
+  if (!one_handed) {
+    /* The seated rifle can reload around a completely planted trigger arm.
+     * A sustained wrist offset allows only the elbow to start moving. */
+    CHECK(hand_trace_gap(carry.right_elbow, first.right_elbow) < .001f);
+    upper.position[2] += .012f;
+    put(locals_of(RIG) + 64 * 30, &upper, 64);
+    for (unsigned i = 0; i < 3; ++i) {
+      at += 20;
+      CHECK(hand_trace_gap(carry.right_elbow, planted_draw(at).right_elbow) < .001f);
+    }
+    at += 20;
+    first = planted_draw(at);
+  }
+  at += one_handed ? 100 : 200;
+  const TfpArmHands articulated = planted_draw(at);
   CHECK(first.right_plant == 1 && articulated.right_plant == 1);
   CHECK(hand_trace_gap(carry.right_wrist, articulated.right_wrist) < .001f);
   CHECK(hand_trace_gap(carry.right_elbow, first.right_elbow) < .08f);
   CHECK(hand_trace_gap(carry.right_elbow, articulated.right_elbow) > .35f);
+  if (!one_handed) {
+    upper.position[2] -= .012f;
+    put(locals_of(RIG) + 64 * 30, &upper, 64);
+  }
   reload_flag(false);
-  CHECK(hand_trace_gap(carry.right_elbow, planted_draw(2080).right_elbow) < .001f);
+  at += 120;
+  CHECK(hand_trace_gap(carry.right_elbow, planted_draw(at).right_elbow) < .001f);
 
   tfp_arm_drive_set_grip(false, false);
   hand = tfp_graft_bend_z(hand, 15);
   put(locals_of(RIG) + 64 * 34, &hand, 64);
   reload_flag(true);
-  const TfpArmHands began = planted_draw(2100);
+  const TfpArmHands began = planted_draw(at + 20);
   CHECK(began.right_plant < 1 && began.right_plant > 0);
   CHECK(hand_trace_gap(carry.right_wrist, began.right_wrist) < .001f);
-  CHECK(hand_trace_gap(carry.right_wrist, planted_draw(2140).right_wrist) < .001f);
-  CHECK(hand_trace_gap(carry.right_wrist, planted_draw(2180).right_wrist) < .001f);
-  const TfpArmHands released = planted_draw(2200);
+  CHECK(hand_trace_gap(carry.right_wrist, planted_draw(at + 60).right_wrist) < .001f);
+  CHECK(hand_trace_gap(carry.right_wrist, planted_draw(at + 100).right_wrist) < .001f);
+  const TfpArmHands released = planted_draw(at + 120);
   CHECK(released.right_plant == 0 && hand_trace_gap(carry.right_wrist, released.right_wrist) < .001f);
   tfp_arm_drive_set_hand_trace(false);
 }

@@ -359,7 +359,7 @@ static struct {
     bool on, learn, trigger_release, support_following;
     PlantSupportRelease support_release;
     float support_previous_m, support_stance_share;
-    float trigger_previous_m, trigger_departure_ms, trigger_reload_arm;
+    float trigger_previous_m, trigger_departure_ms, trigger_offset_ms, trigger_reload_arm;
     unsigned stance, planted_stance;
     uint64_t at, support_return_at, support_free_at;
     Units units;
@@ -2599,6 +2599,7 @@ static void store_plant_locals(unsigned side, const TfpGraftLocal *pose, const T
 
 static const float PLANT_RETURN_MS = 300.f;
 static const float PLANT_REACH_RELEASE_MS = 220.f;
+static const float PLANT_TRIGGER_ELBOW_MS = 200.f;
 
 static void store_support_points(const TfpGraftMatrix *on_socket) {
   static const unsigned nodes[] = {10, RIG_ELBOW};
@@ -2692,7 +2693,7 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
     d.plant.units = *u, d.plant.planted_stance = d.plant.stance;
   }
   const float elapsed = d.plant.at && d.now > d.plant.at ? (float)(d.now - d.plant.at) : 0;
-  if (!d.plant.at) d.plant.trigger_departure_ms = 0;
+  if (!d.plant.at) d.plant.trigger_departure_ms = d.plant.trigger_offset_ms = 0;
   d.plant.at = d.now;
   if (u->gun_away || !u->weapon || !d.now) {
     for (unsigned side = 0; side < 2; ++side) d.plant.arm[side].share = 0, d.plant.arm[side].still_since = 0;
@@ -2701,6 +2702,7 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
     d.plant.support_free_at = 0;
     d.plant.trigger_release = false;
     d.plant.trigger_departure_ms = 0;
+    d.plant.trigger_offset_ms = 0;
     d.plant.trigger_reload_arm = 0;
     d.plant.support_stance_share = 0;
     return;
@@ -2800,10 +2802,11 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
      * departure start the blend early, so it finishes before the fast part
      * of the reach. A brief shift on the grip keeps the hold. */
     if (side && elapsed > 0) {
-      const bool moving_out = reloading && !action && holding && elapsed <= 80 &&
-                              m - d.plant.trigger_previous_m >= .00012f * elapsed;
+      const bool reload_held = reloading && !action && holding && elapsed <= 80;
+      const bool moving_out = reload_held && m - d.plant.trigger_previous_m >= .00012f * elapsed;
       /* Require at least three samples, including at lower frame rates. */
       d.plant.trigger_departure_ms = moving_out ? d.plant.trigger_departure_ms + fminf(elapsed, 20) : 0;
+      d.plant.trigger_offset_ms = reload_held && m >= .008f ? d.plant.trigger_offset_ms + fminf(elapsed, 20) : 0;
       d.plant.trigger_previous_m = m;
     }
     /* Leave the ordinary handoff in charge once the wrist is close to
@@ -2823,16 +2826,18 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
   bool trigger_articulates = false;
   if (trigger_share > 0 && reloading && !action) {
     trigger_articulates = d.grip.one_handed || d.plant.trigger_reload_arm > 0;
-    if (!trigger_articulates && trigger_share == 1) {
-      /* Some reloads swing the elbow around a wrist that is still on the
-       * trigger. Follow that motion before the wrist needs to let go. */
+    if (!trigger_articulates && trigger_share == 1 && d.plant.trigger_offset_ms >= 80) {
+      /* A sustained wrist offset can precede the actual reach. Give the
+       * elbow time to follow while the solved wrist stays on the trigger. */
       const unsigned upper = joint_of(RIG_RIGHT_SHOULDER), fore = joint_of(RIG_RIGHT_ELBOW);
       const TfpGraftMatrix held_elbow = tfp_graft_product(&d.plant.locals[fore], &d.plant.locals[upper]);
       trigger_articulates = !within(&held_elbow, &on_socket[fore], .025f, INFINITY);
     }
   }
+  const float articulation_ms = trigger_articulates && !d.grip.one_handed ?
+      elapsed * (TFP_ARM_WEIGHT_MS / PLANT_TRIGGER_ELBOW_MS) : elapsed;
   d.plant.trigger_reload_arm = trigger_share > 0 ?
-      tfp_arm_weight_step(d.plant.trigger_reload_arm, !trigger_articulates, elapsed) : 0;
+      tfp_arm_weight_step(d.plant.trigger_reload_arm, !trigger_articulates, articulation_ms) : 0;
   const float reload_arm = d.plant.trigger_reload_arm;
   const float trigger_plant = 1.f - reload_arm * reload_arm * (3.f - 2.f * reload_arm);
   const bool returning = fitted_hold && d.plant.arm[0].share > 0 && previous_support_share < 1 &&
