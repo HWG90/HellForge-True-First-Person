@@ -4237,12 +4237,45 @@ writes. The P-2 Peacemaker measured 1.00 degree on the same sprint
 route with zero correction writes. The MG-43 sprint crossing
 measured 1.89 degrees and 21.80 mm over a release with 15 rotation
 writes and zero translation writes. Every valid recording kept the
-game focused through the input sequence. The fitted Hyena remains
-a mission test because the loadout harness requires a mission to
-equip the grip.
+game focused through the input sequence. The loadout harness requires
+a mission to equip the Hyena's grip.
 
 [Liberator comparison at quarter speed](/home/goose/.cache/tfp-vault-default.YXsKBaYx/liberator-default-vault-comparison.mp4) ·
 [Default vault measurements](/home/goose/.cache/tfp-vault-default.YXsKBaYx/default-vault-measurements.json)
+
+#### Fitted Hyena mission check
+
+The installed default-rotation build ran a solo difficulty-one mission
+at 120 FPS. The harness verified the owned R-4 Hyena in the primary slot
+with a resident standard Vertical Grip, 13 nodes and grip node 8.
+During the look, strafe and step sequence, all 824 written frames kept
+both wrists and elbows fixed relative to the receiver to trace precision.
+The largest receiver step relative to the camera was 2.00 mm.
+
+The support hand started releasing on the next sampled frame after
+the reload began. Both hands replanted 2.03 s after reload began, and
+the view stayed native throughout. The car vault raised the player
+root 0.693 m. Across the release, the largest receiver step at entry
+was 24.79 degrees and 63.62 mm. The written step peaked at 2.26 degrees
+and 20.58 mm over the same draw interval. The correction ran for
+14 draws. The mount probe reported zero attachment gap at its
+0.1 mm reporting resolution in the second containing the release.
+
+The Hyena switched to the P-2 and back, then entered and released
+full aim. On the first swap, the update sample recorded a 148 mm
+camera cut. The forwarded camera held position on the first draw
+of the handoff and stepped at most 15.2 mm in the next 300 ms.
+A match against static background patches in the 640-pixel-wide
+capture found a maximum median shift of 2.5 pixels near that edge.
+Use the camera passed to the draw and the captured motion to
+qualify that transition.
+
+[Hyena mission footage](/home/goose/.cache/tfp-hyena-mission.kfX6m2XG/hyena-mission-review.mp4) ·
+[Equipped grip and package](/home/goose/.cache/tfp-hyena-mission.kfX6m2XG/hyena-loadout.json) ·
+[Carry measurements](/home/goose/.cache/tfp-hyena-mission.kfX6m2XG/hyena-carry-summary.json) ·
+[Reload measurements](/home/goose/.cache/tfp-hyena-mission.kfX6m2XG/hyena-reload-summary.json) ·
+[Vault measurements](/home/goose/.cache/tfp-hyena-mission.kfX6m2XG/hyena-vault-measurements.json) ·
+[Swap handoff measurements](/home/goose/.cache/tfp-hyena-mission.kfX6m2XG/hyena-swap-summary.json)
 
 [Stock Liberator comparison at quarter speed](/home/goose/.cache/tfp-dev-room-vault-turn.JVzKU7Mt/liberator-vault-turn-comparison.mp4) ·
 [Per-draw movement from the live captures](/home/goose/.cache/tfp-dev-room-vault-turn.JVzKU7Mt/room-turn-measurements.json) ·
