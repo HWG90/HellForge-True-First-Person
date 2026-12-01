@@ -3459,3 +3459,43 @@ ship. Both saved settings files matched their pre-test checksums.
 [Half-speed comparisons](/home/goose/.cache/tfp-skin-default.CfSdMur7/planted-arms-comparison.mp4) ·
 [Loader receipt](/home/goose/.cache/tfp-skin-default.CfSdMur7/promotion/promoted-loader.log) ·
 [Installed checksums](/home/goose/.cache/tfp-skin-default.CfSdMur7/promotion/promoted.sha256)
+
+#### Hold fixed fitted grips through cover turns
+
+The fitted grip's natural hold can rotate around a fixed handle as
+the native elbow moves. Its proposed wrist can then cross the
+departure threshold while the same fitted grip is still held. The
+plant now keeps the learned support wrist when the reach is settled
+on the same fitting and the attachment is still fixed relative to
+the socket. The existing reach and timing rules still represent an
+actual release or a moving grip. The near-cover cue can still
+articulate the trigger-side elbow with the wrist seated.
+
+Mission 13 replayed three passes per rule using the same fitted
+Liberator at 60 FPS in Bodycam. The old rule was selected with
+`fitted_release=legacy`. Both rules used the guarded skin copy.
+The rifle turned approximately 47 degrees against a rock in both
+sets. The grip node held steady at trace precision. The prior
+rule let the drawn support wrist travel 63.87 to 65.71 mm in the
+receiver frame. The new rule measured zero movement at trace
+precision across 1,189 samples. The trigger wrist also stayed
+seated. The fitted arm subsequently released during reload and
+sprint, returned to carry, and passed the camera check.
+
+Both rules still show an abrupt step in the trigger-side elbow
+during cover. The camera-relative elbow step was 103 to 113 mm
+across the six replays, with native entry steps of 19 to 26 mm.
+In one new-rule pass the native elbow stayed at exactly the same
+receiver-relative coordinates for five consecutive frames while
+the drawn elbow shifted 278 mm. The change came during the
+trigger-arm cover blend.
+
+The arm-drive fixtures passed with the same fixed node, a moving
+wrist proposal, a genuine departure and a reload. The skin patch
+suite and feel build passed. The tested DLL loaded on the normal
+profile after a clean restart. Both saved settings files matched
+their pre-test checksums. The game was focused on DP-1 at the ship.
+
+[Matched grip, camera and elbow measurements](/home/goose/.cache/tfp-fitted-contact.h85B4tGF/verified-contact.json) ·
+[Fitted Liberator at half speed](/home/goose/.cache/tfp-fitted-contact.h85B4tGF/vertical-grip-cover.mp4) ·
+[Loader receipt](/home/goose/.cache/tfp-fitted-contact.h85B4tGF/promotion/promoted-loader.log)
