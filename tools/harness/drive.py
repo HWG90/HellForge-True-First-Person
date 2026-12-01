@@ -75,11 +75,17 @@ def _kwin(script):
 
 def focus(tries=5):
     """Bring the game window to the front; true once the engine itself reports focus."""
-    script = ("for (const w of workspace.windowList()) { if (w.resourceClass == '%s') {"
-              " w.minimized = false; workspace.activeWindow = w; } }" % WINDOW_CLASS).replace(
-        "w.resourceClass == '%s'" % WINDOW_CLASS, "(w.resourceClass == '%s' || w.resourceClass == '%s')" % (WINDOW_CLASS, STEAM_CLASS))
-    for _ in range(tries):
-        _kwin(script)
+    is_game = f"(w.resourceClass == '{WINDOW_CLASS}' || w.resourceClass == '{STEAM_CLASS}')"
+    activate = ("for (const w of workspace.windowList()) { "
+                f"if ({is_game}) {{ w.minimized = false; workspace.activeWindow = w; }} }}")
+    # KWin can leave an active XWayland game client in the Iconic state.
+    # A fresh minimize/restore resynchronizes that client without moving it.
+    minimize_active_game = ("const w = workspace.activeWindow; "
+                            f"if (w && {is_game} && !w.minimized) w.minimized = true;")
+    for attempt in range(tries):
+        if attempt == 1:
+            _kwin(minimize_active_game)
+        _kwin(activate)
         time.sleep(0.5)
         if has_focus():
             return True
