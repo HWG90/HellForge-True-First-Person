@@ -112,6 +112,10 @@ typedef struct TfpOffhand {
   bool pinned;            /* set by the caller each frame: the body's own hand is on the target (the game pins it there);
                            * once held, the drawn hand's distance from the target is then not asked (round 36b) */
   bool track_target;      /* follow a confirmed first-person grip directly once the hand is fully planted */
+  bool freeze_return;      /* use the three joint poses captured at the start of this reload recovery */
+  bool return_frozen, return_owned;
+  double written_shoulder[3];
+  TfpGraftMatrix return_base[3];
   bool pose_pole;         /* set by the caller each frame (round 70): the elbow bends to the side the given pose has it on (the
                            * game's own elbow, for the reach with Animated arms off), not to the fixed pole */
   bool has_anchor;        /* set by the caller each frame (round 70): the arm hangs from `anchor` (node 7's frame), not from the
@@ -396,13 +400,29 @@ static inline TfpOffhandResult tfp_offhand_step(TfpOffhand *s, TfpGraftMatrix *u
   out.limit_degrees = (float)(limit * 180 / TFP_OG_PI);
   if (!wanted && !s->active && !(s->weight > 0)) {
     s->weight = s->eased = 0, s->has_side = s->has_full = s->reaching = s->has_body = false;
+    s->return_frozen = s->return_owned = false;
     return out;
   }
   if (!tfp_og_frame_ok(upper) || !tfp_og_frame_ok(fore) || !tfp_og_frame_ok(hand) || (target && !tfp_og_frame_ok(target))) {
     out.reason = TFP_OG_NOT_RIGID; /* corrections kept as they were for the next frame; this one is drawn as the body has it */
     return out;
   }
-  const TfpOgFrame L[3] = {tfp_og_frame(upper), tfp_og_frame(fore), tfp_og_frame(hand)};
+  if (s->freeze_return && !s->return_frozen) {
+    s->return_base[0] = *upper;
+    s->return_base[1] = *fore;
+    s->return_base[2] = *hand;
+    if (!s->return_owned) {
+      for (unsigned i = 0; i < 3; ++i)
+        s->written_shoulder[i] = upper->values[12 + i] + s->shift[i];
+    }
+    s->return_owned = true;
+  }
+  s->return_frozen = s->freeze_return;
+  const TfpOgFrame L[3] = {
+      tfp_og_frame(s->return_frozen ? &s->return_base[0] : upper),
+      tfp_og_frame(s->return_frozen ? &s->return_base[1] : fore),
+      tfp_og_frame(s->return_frozen ? &s->return_base[2] : hand),
+  };
   const TfpOgFrame wu = L[0], wf = tfp_og_then(&L[1], &wu), wh = tfp_og_then(&L[2], &wf);
   double S[3], E[3], H[3], es[3], he[3];
   memcpy(S, wu.p, sizeof S), memcpy(E, wf.p, sizeof E), memcpy(H, wh.p, sizeof H);
@@ -479,7 +499,10 @@ static inline TfpOffhandResult tfp_offhand_step(TfpOffhand *s, TfpGraftMatrix *u
   bool any = false, cut = false;
   for (unsigned j = 0; j < 3; ++j) {
     if (!(limit > 0)) { /* no time: the corrections stay */
-      tfp_og_rmul(s->c[j], L[j].r, next[j]);
+      if (s->return_owned && s->active) {
+        memcpy(next[j], s->o[j], sizeof next[j]);
+        tfp_og_rmul_t(next[j], L[j].r, s->c[j]);
+      } else tfp_og_rmul(s->c[j], L[j].r, next[j]);
     } else {
       double from[3][3], to[3][3];
       bool held;
@@ -493,6 +516,10 @@ static inline TfpOffhandResult tfp_offhand_step(TfpOffhand *s, TfpGraftMatrix *u
     }
     if (!tfp_og_is_identity(s->c[j])) any = true;
   }
+  /* On a reload handoff, measure the step from the actual written shoulder.
+   * A correction relative to last frame's source would jump if that source changed. */
+  if (s->return_owned)
+    tfp_og_sub(s->written_shoulder, S, s->shift);
   if (limit > 0) {
     double d[3];
     tfp_og_sub(want_shift, s->shift, d);
@@ -502,11 +529,14 @@ static inline TfpOffhandResult tfp_offhand_step(TfpOffhand *s, TfpGraftMatrix *u
       cut = true;
     } else memcpy(s->shift, want_shift, sizeof want_shift);
   }
+  if (s->return_owned)
+    for (unsigned i = 0; i < 3; ++i) s->written_shoulder[i] = S[i] + s->shift[i];
   if (follow) out.limit_degrees = 180;
   if (s->shift[0] != 0 || s->shift[1] != 0 || s->shift[2] != 0) any = true;
   out.step_degrees = (float)(most * 180 / TFP_OG_PI), out.weight = (float)w, out.cut = cut;
-  s->active = any;
-  if (!any) {
+  s->active = any || s->return_frozen;
+  s->return_owned = s->return_frozen || (s->return_owned && !follow && any);
+  if (!s->active) {
     if (!(s->weight > 0)) s->has_side = s->has_full = false;
     s->reaching = going;
     out.reason = going ? TFP_OG_EASING : reason == TFP_OG_EASING ? TFP_OG_IDLE : reason;
@@ -521,6 +551,8 @@ static inline TfpOffhandResult tfp_offhand_step(TfpOffhand *s, TfpGraftMatrix *u
     memcpy(s->o[j], next[j], sizeof next[j]);
     for (unsigned i = 0; i < 3; ++i)
       for (unsigned k = 0; k < 3; ++k) m[j]->values[4 * i + k] = (float)now[j].r[i][k];
+    if (s->return_frozen)
+      for (unsigned i = 0; i < 3; ++i) m[j]->values[12 + i] = (float)now[j].p[i];
   }
   for (unsigned i = 0; i < 3; ++i) now[0].p[i] += s->shift[i], upper->values[12 + i] = (float)now[0].p[i];
   out.shoulder_m = (float)tfp_og_len(s->shift);

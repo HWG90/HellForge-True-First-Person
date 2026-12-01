@@ -159,6 +159,7 @@ static struct {
 } plant_skin;
 static bool fitted_plant = true;
 static bool fitted_reload_return;
+static bool fitted_reload_chain;
 static bool cover_elbow = true;
 typedef struct Api { uint64_t set_local, update_unit; } Api;
 enum { VAULT_ROOT_SLOT = TFP_GRAFT_JOINTS, OWNED_LOCALS = TFP_GRAFT_JOINTS + 1 };
@@ -2279,6 +2280,8 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   /* A settled hand must follow its fitted grip through a change in the native arm pose. Keep the reach's normal
    * acquisition and release when the grip is new or the game takes the hand away. */
   d.grip.ik.track_target = have && same_grip;
+  d.grip.ik.freeze_return = fitted_reload_chain && have && !same_grip &&
+      (returning || (d.grip.ik.return_frozen && !d.grip.action));
   const TfpOffhandResult r = tfp_offhand_step(&d.grip.ik, &arm[0], &arm[1], &arm[2], have ? &aim : NULL, have, seconds);
   if (have && r.reason == TFP_OG_HELD) {
     d.grip.settled_grip = d.vis.grip;
@@ -3551,6 +3554,7 @@ unsigned tfp_arm_drive_skin_worlds(uint64_t *out, unsigned max) {
 void tfp_arm_drive_set_plant_skin(bool on) { plant_skin.requested = on; }
 void tfp_arm_drive_set_fitted_plant(bool on) { fitted_plant = on; }
 void tfp_arm_drive_set_fitted_reload_return(bool on) { fitted_reload_return = on; }
+void tfp_arm_drive_set_fitted_reload_chain(bool on) { fitted_reload_chain = on; }
 void tfp_arm_drive_set_cover_elbow(bool on) { cover_elbow = on; }
 void tfp_arm_drive_set_fitted_skin(bool on, bool fit_in_socket) {
   plant_skin.fitted = on, plant_skin.fit_in_socket = fit_in_socket;

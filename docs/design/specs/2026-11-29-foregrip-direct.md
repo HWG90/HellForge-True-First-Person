@@ -4723,3 +4723,47 @@ be driven independently of the changing native pose.
 [Quarter-speed comparison](/home/goose/.cache/tfp-riggs-wrist-path.j8Lf0IXT/fitted-liberator-reload-arms-on.mp4) ·
 [Measured reloads](/home/goose/.cache/tfp-riggs-wrist-path.j8Lf0IXT/reattachment-measurements.json) ·
 [Trial patch](/home/goose/.cache/tfp-riggs-wrist-path.j8Lf0IXT/owned-wrist-path.patch)
+
+#### Drive all three support-arm joints during the fitted reach
+
+The next recovery captures the shoulder, elbow and wrist locals when
+the approach is confirmed. The reach blends from those captured poses
+toward the live grip, preserving the arm's joint speed and shoulder
+translation limits. At full contact the existing fitted hold tracks the
+grip. If the reach is interrupted, the shoulder eases back from its
+last written position. The magazine phase still supplies the pose up
+to the recovery cue.
+
+In Riggs' Room, the AR-23 Liberator with the standard Vertical Grip
+completed three comparisons in the same isolated session. The largest
+gap increase after reach began and before stable contact was measured
+in the rifle's frame. Stable contact starts when the wrist stays within
+20 mm of the grip node for at least 120 ms.
+
+| Comparison | Largest pullback | Stable contact relative to the end of the reload flag | Largest elbow step near reload exit |
+| --- | ---: | ---: | ---: |
+| Standing, Animated Arms on | 22.2 to 0.0 mm | 84 ms after to 16 ms before | 9.3 to 5.7 mm |
+| Standing, Animated Arms off | 23.1 to 0.0 mm | 84 ms after to 9 ms before | 9.4 to 6.3 mm |
+| Turning and strafing, Animated Arms on | 19.5 to 0.0 mm | 76 ms after to 17 ms before | 9.2 to 5.8 mm |
+
+The peak magazine excursion stayed within 0.5 mm of the comparison,
+and the settled support wrist stayed 11.3–11.4 mm from the grip node.
+The moving trial exceeded the harness's settled carry tolerance with
+0.224 mm of trigger-side wrist drift against a 0.2 mm target. No planted
+arm released in that window. The offhand tests reproduce the pullback
+when the captured poses are disabled and cover recovery, handoff and
+cancellation at 30, 60 and 120 FPS.
+
+The follow-up Adjudicator spawn ended the game before a second rifle
+could be tested. The launch used a direct spawn without the harness's
+usual package-residency check. The test script now requires residency
+before requesting a spawn. The dump and rollback receipt are retained.
+The joint recovery remains available only through the feel build's
+`fitted_reload=trial` switch while wider compatibility is evaluated.
+
+[Standing comparison with Animated Arms on](/home/goose/.cache/tfp-riggs-reload-chain.sivOpEdG/fitted-liberator-reload-arms-on.mp4) ·
+[Standing comparison with Animated Arms off](/home/goose/.cache/tfp-riggs-reload-chain.sivOpEdG/fitted-liberator-reload-arms-off.mp4) ·
+[Moving comparison](/home/goose/.cache/tfp-riggs-reload-chain.sivOpEdG/fitted-reload-arms-on-moving.mp4) ·
+[Standing measurements](/home/goose/.cache/tfp-riggs-reload-chain.sivOpEdG/reattachment-measurements.json) ·
+[Moving measurements](/home/goose/.cache/tfp-riggs-reload-chain.sivOpEdG/moving-reattachment-measurements.json) ·
+[Crash and rollback receipt](/home/goose/.cache/tfp-riggs-reload-chain.sivOpEdG/mission-stop.json)

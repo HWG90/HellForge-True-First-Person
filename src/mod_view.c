@@ -1043,6 +1043,7 @@ static bool plant_stationary, plant_skin_requested, vault_translation_trial;
  * fitted_skin=off skips the skin copy for fitted grips.
  * fitted_release=legacy lets the previous fitted-wrist release rule run.
  * fitted_reload=baseline waits until the reload flag clears before reaching.
+ * fitted_reload=trial drives the recovering arm from the three poses at the start of the reach.
  * cover_elbow=legacy uses the previous trigger-side cover blend.
  * fitted_skin=root keeps the previous fit frame for comparison.
  * vault_mount=off hands the full vault transition back to the game.
@@ -1091,6 +1092,7 @@ static void shake_try_poll(uint64_t now) {
   tfp_arm_drive_set_plant_skin(plant_skin_requested);
   tfp_arm_drive_set_fitted_plant(strstr(text, "fitted_release=legacy") == NULL);
   tfp_arm_drive_set_fitted_reload_return(strstr(text, "fitted_reload=baseline") == NULL);
+  tfp_arm_drive_set_fitted_reload_chain(strstr(text, "fitted_reload=trial") != NULL);
   tfp_arm_drive_set_cover_elbow(strstr(text, "cover_elbow=legacy") == NULL);
   tfp_render_slot_set_skin_carry_guard(!raw_skin);
   const bool fitted = strstr(text, "fitted_skin=off") == NULL;

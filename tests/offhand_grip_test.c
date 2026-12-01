@@ -1250,8 +1250,69 @@ static void test_fitted_reload_return(void) {
   CHECK(!tfp_reload_grip_return(&reload, false, 820, .07f));
 }
 
+static void test_fitted_reload_chain(void) {
+  const Arm ready = model();
+  const World initial = world(&ready);
+  double contact[3];
+  memcpy(contact, initial.h.p, sizeof contact);
+  contact[2] += .10;
+  const TfpGraftMatrix target = target_at(contact, initial.h.r);
+  for (unsigned fps = 30; fps <= 120; fps *= 2) {
+    const double seconds = 1.0 / fps;
+    TfpOffhand s;
+    tfp_offhand_reset(&s);
+    s.has_anchor = s.pinned = s.freeze_return = true;
+    memcpy(s.anchor, SHOULDER, sizeof s.anchor);
+    double last_gap = .10;
+    Arm previous = ready;
+    TfpOffhandResult res = {0};
+    for (unsigned frame = 0; frame < fps / 3; ++frame) {
+      Arm arm = ready;
+      /* The stock animation moves both shoulder and elbow as the flag clears. */
+      double turn[3][3];
+      const double along[3] = {0, 0, 1}, bone[3] = {UPPER, 0, 0};
+      rotation(along, -.9 + .7 * fmin(1, frame * seconds / .15), turn);
+      arm.fore = matrix(turn, bone);
+      arm.upper.values[14] -= .10f * (float)fmin(1, frame * seconds / .15);
+      res = tfp_offhand_step(&s, &arm.upper, &arm.fore, &arm.hand, &target, true, seconds);
+      const World pose = world(&arm);
+      const double error = gap(pose.h.p, contact);
+      CHECK(error <= last_gap + 1e-5);
+      CHECK(degrees(&previous.upper, &arm.upper) <= res.limit_degrees + 1e-4);
+      CHECK(degrees(&previous.fore, &arm.fore) <= res.limit_degrees + 1e-4);
+      CHECK(degrees(&previous.hand, &arm.hand) <= res.limit_degrees + 1e-4);
+      CHECK(fabs(gap(pose.f.p, pose.u.p) - UPPER) < 3e-5 && fabs(gap(pose.h.p, pose.f.p) - LOWER) < 3e-5);
+      last_gap = error;
+      previous = arm;
+    }
+    CHECK(res.reason == TFP_OG_HELD && last_gap < 3e-5);
+    s.freeze_return = false;
+    Arm live = ready;
+    live.upper.values[14] -= .10f;
+    Arm arm = live;
+    TfpOffhand interrupted = s;
+    res = tfp_offhand_step(&interrupted, &arm.upper, &arm.fore, &arm.hand, NULL, false, 0);
+    CHECK(gap(world(&arm).h.p, world(&previous).h.p) < 3e-5);
+    arm = live;
+    res = tfp_offhand_step(&interrupted, &arm.upper, &arm.fore, &arm.hand, NULL, false, seconds);
+    CHECK(degrees(&previous.fore, &arm.fore) <= res.limit_degrees + 1e-4);
+    CHECK(gap(world(&arm).u.p, world(&previous).u.p) <= TFP_OG_SHOULDER_MPS * seconds + 1e-6);
+    for (unsigned frame = 0; frame < fps; ++frame) {
+      arm = live;
+      res = tfp_offhand_step(&interrupted, &arm.upper, &arm.fore, &arm.hand, NULL, false, seconds);
+    }
+    CHECK(res.reason == TFP_OG_IDLE && !memcmp(&arm, &live, sizeof arm));
+
+    arm = live;
+    s.track_target = true;
+    res = tfp_offhand_step(&s, &arm.upper, &arm.fore, &arm.hand, &target, true, seconds);
+    CHECK(res.reason == TFP_OG_HELD && gap(world(&arm).h.p, contact) < 3e-5);
+  }
+}
+
 int main(void) {
   test_fitted_reload_return();
+  test_fitted_reload_chain();
   test_fingers();
   test_fingers_on_bind();
   test_thumb_straight_on_bind();
