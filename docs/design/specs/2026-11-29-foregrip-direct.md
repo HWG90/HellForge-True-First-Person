@@ -4531,6 +4531,68 @@ The previous DLL is saved separately with its original digest.
 [Equipped weapon identity](/home/goose/.cache/tfp-dev-room-vault-turn.JVzKU7Mt/room-liberator.json) ·
 [Candidate load receipt](/home/goose/.cache/tfp-dev-room-vault-turn.JVzKU7Mt/room-trial-loader.log)
 
+#### Keep long low holster glides smooth at the travel limit
+
+The descending prone Laser Cannon take requested 440.0 mm of
+held-eye travel in the body-root frame. Its first 8 ms step in
+the requested offset was 47.6 mm. The 70 ms fallback fit the
+recorded offsets to within 0.1 mm. With that input, a replay of
+the continuity filter reproduced the recorded setter output
+within 0.07 mm.
+
+The low on-foot hip swap now glides as far as 14 m/s² of
+acceleration allows in 320 ms and lets the native camera handoff
+cover the remaining distance. At that timing the limit is
+430.08 mm. The glide holds there for an unchanged target. A
+new weapon target is processed once, with the existing velocity
+kept if the glide is still in progress. If the same target returns
+while the eye is braking after a cancelled swap, the glide resumes
+from its current position and speed. The low path uses the
+camera continuity option while moving between rigs.
+
+With the Laser Cannon trace as input, the bounded path reduced
+the peak head-camera step from 43.0 to 21.7 mm and the peak
+change between consecutive steps from 36.3 to 4.5 mm. It left
+10.0 mm of the held offset for the handoff. The largest step in
+the first 110 ms after reattachment was 15.7 mm in both replays.
+The replay keeps the recorded body pose and native rig samples.
+
+[Observed Laser Cannon trace](/home/goose/.cache/tfp-arsenal-swaps.uNtjb0Yg/follow-stable-liberator-laser-baseline-trace.log) ·
+[Fit to the recorded held offsets](/home/goose/.cache/tfp-long-laser-replay.0s73Tgkq/fit.txt) ·
+[Continuity replay](/home/goose/.cache/tfp-long-laser-replay.0s73Tgkq/verdict.txt)
+
+A Stable, Animated Arms on mission comparison used the same stock
+Liberator, Laser Cannon, body-root position and standing swap
+preparation before going prone. The starting angles were within
+0.5 degrees. Both takes held 118 FPS. Held-eye travel into the
+Laser Cannon was 331.1 mm in the control and 325.0 mm in the trial.
+The largest drawn head-camera step was 38.7 versus 17.3 mm. The
+first held-eye step was 36.1 versus 0.4 mm, and peak movement in
+the reattachment window was 11.5 versus 11.3 mm.
+
+The return to the Liberator also began its held-eye glide gently
+(41.7 versus 0.5 mm for 385.8 versus 388.7 mm of travel).
+The first drawn head-camera frame still snapped 113.6 mm with
+the glide, versus 136.3 mm in the control. The trace recorded the
+snap before the held-eye offset began moving. At the trial's
+handoff, the setter kept the eye at its prior position within
+0.01 mm. Draw frame 30693 showed the requested position from
+that handoff, about 120 mm away from the setter's position.
+Peak movement in the later rig reattachment window was 12.7
+versus 13.2 mm.
+
+The matched live case reached 389 mm, so the 440 mm case was
+verified by replay and fixtures. The change that restores a
+cancelled glide during braking was added after building the
+live trial and verified by the arithmetic regression and helper
+suite. Keep this candidate separate until a longer in-game swap
+and the first rendered frame on return are qualified.
+
+[Matched in-game comparison at quarter speed](/home/goose/.cache/tfp-bounded-glide-test.e4VvG2js/stable-liberator-laser-matched-baseline-vs-trial.mp4) ·
+[Control trace](/home/goose/.cache/tfp-bounded-glide-test.e4VvG2js/follow-stable-liberator-laser-matched-baseline-trace.log) ·
+[Trial trace](/home/goose/.cache/tfp-bounded-glide-test.e4VvG2js/follow-stable-liberator-laser-matched-trial-trace.log) ·
+[Trial DLL loaded in the mission](/home/goose/.cache/tfp-bounded-glide-test.e4VvG2js/mission-loader.log)
+
 #### Ease head clearance at a low hip holster
 
 On the prone Laser Cannon to Liberator swap, the first rendered
@@ -4580,3 +4642,7 @@ for testing alongside the low holster glide and across camera styles.
 [Live comparison at quarter speed](/home/goose/.cache/tfp-prone-exit-live.jufekYpa/stable-liberator-laser-arms-on-root110-baseline-vs-trial.mp4) ·
 [Rendered motion and armor check receipts](/home/goose/.cache/tfp-prone-exit-live.jufekYpa/exit-measurements.json) ·
 [Live candidate load receipt](/home/goose/.cache/tfp-prone-exit-live.jufekYpa/mission-loader.log)
+
+The combined trial enables both corrections and retains their
+independent comparison switches. Its change to the drawn camera
+and the longer held-eye glide need qualification in the same run.

@@ -728,6 +728,41 @@ static void take_over_rates(void) {
   }
 }
 
+static void low_swap_distance_limit(void) {
+  const float distances[] = {.44f, .70f};
+  for (unsigned i = 0; i < sizeof distances/sizeof distances[0]; ++i) {
+    TfpEyeGlide g = {0};
+    float eye[3], end[3];
+    memcpy(eye, START, sizeof eye);
+    end_of(distances[i], end);
+    CHECK(tfp_eye_glide_lock_step_for_swap(&g, eye, end, .008f, true));
+    CHECK(apart(eye, START) > .0004f && apart(eye, START) < .0005f);
+    for (unsigned frame = 1; frame < 67; ++frame)
+      tfp_eye_glide_lock_step_for_swap(&g, eye, end, .008f, false);
+    CHECK(fabsf(apart(eye, START)-.43008f) < 1e-5f);
+    CHECK(!tfp_eye_glide_lock_step_for_swap(&g, eye, end, .008f, true));
+    for (unsigned frame = 0; frame < 50; ++frame)
+      tfp_eye_glide_lock_step_for_swap(&g, eye, START, .008f, true);
+    CHECK(apart(eye, START) < 1e-5f);
+  }
+  /* The same weapon can be requested again while the eye is braking after a cancelled swap. */
+  {
+    TfpEyeGlide g = {0};
+    float eye[3], end[3], place[3], speed[3];
+    memcpy(eye, START, sizeof eye);
+    end_of(.44f, end);
+    for (unsigned frame = 0; frame < 11; ++frame)
+      tfp_eye_glide_lock_step_for_swap(&g, eye, end, .008f, true);
+    CHECK(tfp_eye_glide_rest(&g, eye, .008f) && g.rise == 0);
+    tfp_eye_glide_at(&g, g.elapsed, place, speed);
+    CHECK(tfp_eye_glide_lock_step_for_swap(&g, eye, end, .008f, true));
+    CHECK(g.rise > 0 && apart(g.speed, speed) < 1e-5f);
+    for (unsigned frame = 0; frame < 50; ++frame)
+      tfp_eye_glide_lock_step_for_swap(&g, eye, end, .008f, true);
+    CHECK(apart(eye, end) < 1e-5f);
+  }
+}
+
 int main(void) {
   retail();
   gentle();
@@ -735,6 +770,7 @@ int main(void) {
   left_mid_glide();
   comes_to_rest();
   gate();
+  low_swap_distance_limit();
   logged();
   release();
   lapse_mid_swap();

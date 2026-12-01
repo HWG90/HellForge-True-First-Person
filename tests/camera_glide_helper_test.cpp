@@ -9,9 +9,10 @@
 // swap's first 12 head-camera frames, in the body's frame (the first of them holds the native view's eye; the glide
 // begins in the second); returns how far it is from the remembered eye after them. `back_at`, when above 0: in that
 // frame the swap goes back to the weapon that was in the hands, and there is no eye to glide to any more.
-static float swap_back(bool lock, float way, float *moved, int back_at = 0) {
-  fresh(lock, false);
-  Game g; g.pose(1, 2, 0, .2f); g.look(.2f, 0); g.hip(); g.begin();
+static float swap_back(bool lock, float way, float *moved, int back_at = 0, bool low_glide = false, float height = 1.5f, bool smooth = false) {
+  fresh(lock, smooth);
+  tfp_camera_set_low_holster_glide(low_glide);
+  Game g; g.pose(1, 2, 0, .2f, height); g.look(.2f, 0); g.hip(); g.begin();
   const uint32_t first = 0x1111, second = 0x2222;
   CHECK(tfp_camera_set_weapon_key(g.gen, first) == 1);
   standing(g, 12, 33.3, false); standing(g, 20, 33.3, true);
@@ -398,6 +399,26 @@ int main() {
     const float left_retail = swap_back(false, .3f, retail), left_locked = swap_back(true, .3f, locked);
     CHECK(std::fabs(retail[1] - .3f * (1 - std::exp(-33.3f / 70))) < .002f && std::fabs(left_locked - left_retail) < 1e-5f);
     for (int i = 0; i < 12; ++i) CHECK(std::fabs(locked[i] - retail[i]) < 1e-5f);
+  }
+  // A low holster at the Laser Cannon's distance approaches the rig at the normal rate.
+  {
+    const float remaining = swap_back(true, .44f, locked, 0, true, .53f, true);
+    CHECK(remaining > .009f && remaining < .012f);
+    for (int i = 2; i < 12; ++i) CHECK(std::fabs(locked[i]-locked[i-1]) < .025f);
+  }
+  // Disabling continuity also disables the longer glide.
+  {
+    swap_back(true, .44f, retail, 0, false, .53f);
+    swap_back(true, .44f, locked, 0, true, .53f);
+    CHECK(std::fabs(locked[1]-retail[1]) < 1e-5f);
+  }
+  // The shorter low glide still reaches the incoming eye.
+  {
+    swap_back(true, .40f, retail, 0, false, .53f);
+    const float remaining = swap_back(true, .40f, locked, 0, true, .53f, true);
+    CHECK(retail[1] > .10f && locked[1] > .006f && locked[1] < .009f);
+    CHECK(remaining < 1e-4f);
+    for (int i = 2; i < 12; ++i) CHECK(std::fabs(locked[i]-locked[i-1]) < .025f);
   }
   // ---- 3. The swap goes back to the weapon it came from, 100 ms into a glide of 0.2 m: no eye to glide to any more.
   // Without the lock the eye stops in that frame, as retail's does. Under the lock, where the eye is going 1.4 m/s by

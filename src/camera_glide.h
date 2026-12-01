@@ -70,14 +70,15 @@ static inline bool tfp_eye_glide_retail(float *value, const float *target, float
 #endif
 /* the longest way that is gone at TFP_EYE_GLIDE_ACCEL within TFP_EYE_GLIDE_MAX_MS: 0.2625 m */
 #define TFP_EYE_GLIDE_FAR_M (TFP_EYE_GLIDE_SHARE*TFP_EYE_GLIDE_ACCEL*(TFP_EYE_GLIDE_MAX_MS/1000)*(TFP_EYE_GLIDE_MAX_MS/1000)/2)
+#define TFP_EYE_GLIDE_LOW_SWAP_MS 320.0f
 
 /* from, speed: where the glide began and with what speed (m/s); top: its speed when the gathering of way ends;
  * target: where it ends; at: the eye as the last frame left it; elapsed, rise, duration: ms since it began, the
  * time it gathers way for, its whole time. */
 /* slow: the hardest rate (m/s^2) the glide changes its speed at; goal: a release's own target, where `target` is where
  * its first stage ends (THE TAKE-OVER). */
-typedef struct TfpEyeGlide { bool active, retail, release; float from[3], speed[3], top[3], target[3], at[3], elapsed, rise, duration,
-  slow, goal[3]; } TfpEyeGlide;
+typedef struct TfpEyeGlide { bool active, retail, release, low_swap; float from[3], speed[3], top[3], target[3], at[3], elapsed, rise, duration,
+  slow, goal[3], swap_goal[3]; } TfpEyeGlide;
 static inline void tfp_eye_glide_reset(TfpEyeGlide *g) { memset(g, 0, sizeof *g); }
 /* The glide's place and speed `ms` after it began. */
 static inline void tfp_eye_glide_at(const TfpEyeGlide *g, float ms, float *value, float *speed) {
@@ -109,20 +110,18 @@ static inline void tfp_eye_glide_plan(TfpEyeGlide *g, const float *from, const f
   for (unsigned i = 0; i < 3; ++i) { up += (g->top[i]-speed[i])*(g->top[i]-speed[i]); down += g->top[i]*g->top[i]; }
   g->slow = fmaxf(sqrtf(up)/(g->rise/1000), sqrtf(down)/((ms-g->rise)/1000));
 }
-static inline void tfp_eye_glide_begin(TfpEyeGlide *g, const float *from, const float *speed, const float *target) {
-  tfp_eye_glide_plan(g, from, speed, target, TFP_EYE_GLIDE_ACCEL, TFP_EYE_GLIDE_MIN_MS, TFP_EYE_GLIDE_MAX_MS);
-}
 /* One frame: `value` (the eye as the last frame left it) goes towards `target`; `dt` in seconds. True: it moved (by
  * more than 0.000001 m along an axis, as tfp_eye_glide_retail says it). A `dt` that is not above 0 moves nothing; a
  * value or a target that is not a number moves nothing and forgets the glide. */
-static inline bool tfp_eye_glide_step(TfpEyeGlide *g, float *value, const float *target, float dt) {
+static inline bool tfp_eye_glide_step_with_limit(TfpEyeGlide *g, float *value, const float *target, float dt, float max_ms) {
   if (!tfp_finite3(value) || !tfp_finite3(target)) { tfp_eye_glide_reset(g); return false; }
   const float rest[3] = {0, 0, 0};
-  if (!g->active || value[0] != g->at[0] || value[1] != g->at[1] || value[2] != g->at[2]) tfp_eye_glide_begin(g, value, rest, target);
+  if (!g->active || value[0] != g->at[0] || value[1] != g->at[1] || value[2] != g->at[2])
+    tfp_eye_glide_plan(g, value, rest, target, TFP_EYE_GLIDE_ACCEL, TFP_EYE_GLIDE_MIN_MS, max_ms);
   else if (target[0] != g->target[0] || target[1] != g->target[1] || target[2] != g->target[2]) {
     float place[3], speed[3];
     tfp_eye_glide_at(g, g->elapsed, place, speed);
-    tfp_eye_glide_begin(g, value, speed, target);
+    tfp_eye_glide_plan(g, value, speed, target, TFP_EYE_GLIDE_ACCEL, TFP_EYE_GLIDE_MIN_MS, max_ms);
   }
   if (!(dt > 0) || !isfinite(dt)) return false;
   g->elapsed += dt*1000;
@@ -130,6 +129,10 @@ static inline bool tfp_eye_glide_step(TfpEyeGlide *g, float *value, const float 
   tfp_eye_glide_at(g, g->elapsed, g->at, speed);
   for (unsigned i = 0; i < 3; ++i) { if (fabsf(g->at[i]-value[i]) > 1e-6f) moved = true; value[i] = g->at[i]; }
   return moved;
+}
+
+static inline bool tfp_eye_glide_step(TfpEyeGlide *g, float *value, const float *target, float dt) {
+  return tfp_eye_glide_step_with_limit(g, value, target, dt, TFP_EYE_GLIDE_MAX_MS);
 }
 /* One frame without a target: an eye that is under way comes to rest at the slowing-down rate, from where it is and
  * the way it was going. True: it moved. Nothing under way (no glide, a glide that is over, an eye that is not where
@@ -158,22 +161,51 @@ static inline bool tfp_eye_glide_rest(TfpEyeGlide *g, float *value, float dt) {
  * TFP_EYE_GLIDE_FAR_M when it begins, retail's where it is longer (GATE). Which of the two is settled when a glide
  * begins (from rest: the first frame, an eye that is not where the last frame left it, a new target after a gentle
  * glide that is over) and holds until it is over: a gentle glide whose target moves away while the eye is under way
- * stays gentle within its 250 ms, a retail one goes on as retail's until it moves no more. */
-static inline bool tfp_eye_glide_lock_step(TfpEyeGlide *g, float *value, const float *target, float dt) {
+ * stays gentle within its 250 ms, a retail one goes on as retail's until it moves no more.
+ * A low swap takes only as much of the path as fits at normal acceleration. The native
+ * camera continuity handles the remaining distance after the rig attaches. */
+static inline bool tfp_eye_glide_lock_step_for_swap(TfpEyeGlide *g, float *value, const float *target, float dt, bool low) {
   if (!tfp_finite3(value) || !tfp_finite3(target)) { tfp_eye_glide_reset(g); return false; }
-  const bool over = g->active && !(g->elapsed < g->duration) && (target[0] != g->target[0] || target[1] != g->target[1] || target[2] != g->target[2]);
-  if (!(g->active || g->retail) || over || value[0] != g->at[0] || value[1] != g->at[1] || value[2] != g->at[2]) {
-    float square = 0;
-    for (unsigned i = 0; i < 3; ++i) square += (target[i]-value[i])*(target[i]-value[i]);
+  const float *goal = g->low_swap ? g->swap_goal : g->target;
+  const bool changed = target[0] != goal[0] || target[1] != goal[1] || target[2] != goal[2];
+  const bool over = g->active && !(g->elapsed < g->duration) && changed;
+  const bool restart = !(g->active || g->retail) || over || value[0] != g->at[0] || value[1] != g->at[1] || value[2] != g->at[2];
+  if (restart) {
     tfp_eye_glide_reset(g);
-    g->retail = sqrtf(square) > TFP_EYE_GLIDE_FAR_M;
+    g->low_swap = low;
+    if (!low) {
+      float square = 0;
+      for (unsigned i = 0; i < 3; ++i) square += (target[i]-value[i])*(target[i]-value[i]);
+      g->retail = sqrtf(square) > TFP_EYE_GLIDE_FAR_M;
+    }
   }
   g->release = false;
+  if (g->low_swap) {
+    const float max_ms = fmaxf(TFP_EYE_GLIDE_MAX_MS, TFP_EYE_GLIDE_LOW_SWAP_MS);
+    float endpoint[3];
+    memcpy(endpoint, g->target, sizeof endpoint);
+    if (restart || changed || g->rise == 0) {
+      const float seconds = max_ms/1000;
+      const float limit = TFP_EYE_GLIDE_SHARE*TFP_EYE_GLIDE_ACCEL*seconds*seconds/2;
+      float delta[3];
+      for (unsigned i = 0; i < 3; ++i) delta[i] = target[i]-value[i];
+      const float distance = hypotf(hypotf(delta[0], delta[1]), delta[2]);
+      memcpy(endpoint, target, sizeof endpoint);
+      if (distance > limit)
+        for (unsigned i = 0; i < 3; ++i) endpoint[i] = value[i]+delta[i]*(limit/distance);
+      memcpy(g->swap_goal, target, sizeof g->swap_goal);
+    }
+    return tfp_eye_glide_step_with_limit(g, value, endpoint, dt, max_ms);
+  }
   if (!g->retail) return tfp_eye_glide_step(g, value, target, dt);
   const bool moved = tfp_eye_glide_retail(value, target, dt);
   for (unsigned i = 0; i < 3; ++i) { g->at[i] = value[i]; g->target[i] = target[i]; } /* (a lapse lets it run on to it) */
   if (!moved && dt > 0) g->retail = false;
   return moved;
+}
+
+static inline bool tfp_eye_glide_lock_step(TfpEyeGlide *g, float *value, const float *target, float dt) {
+  return tfp_eye_glide_lock_step_for_swap(g, value, target, dt, false);
 }
 
 /* THE RELEASE (beyond retail, round 19). The helper holds the native view's eye while the hands are empty (an emote, the
