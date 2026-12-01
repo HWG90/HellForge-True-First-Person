@@ -4793,8 +4793,20 @@ static void test_planted_skin(void) {
   tfp_arm_drive_after_render();
   CHECK(!sets && !updates);
 
+  /* Entity lookups keep using WORLD while the engine draws a distinct
+   * scene. Match the worker's world to the units proven for that draw. */
+  const uint64_t render_world = WORLD + 0x1000;
+  const uint32_t scene_units[] = {BODY, RIG, GUN, OPTIC, SLEEVE, GLOVE};
+  for (unsigned i = 0; i < sizeof scene_units / sizeof *scene_units; i++)
+    p64(object_of(scene_units[i]) + 0x18, render_world);
+  tfp_arm_drive_set_rest(2056, TFP_ARM_REST_STAND, 0);
+  CHECK(!tfp_arm_drive_render(render_world, true) && tfp_arm_drive_skin_pose());
+  CHECK(tfp_arm_drive_skin_scene(render_world) == binding && tfp_arm_drive_skin_scene(WORLD) == 0);
+  for (unsigned i = 0; i < sizeof scene_units / sizeof *scene_units; i++)
+    p64(object_of(scene_units[i]) + 0x18, WORLD);
+
   reload_flag(true);
-  CHECK(tfp_arm_drive_skin_scene(WORLD) == 0);
+  CHECK(tfp_arm_drive_skin_scene(render_world) == 0);
   tfp_arm_drive_set_rest(2080, TFP_ARM_REST_STAND, 0);
   if (tfp_arm_drive_render(WORLD, true)) tfp_arm_drive_after_render();
   CHECK(!tfp_arm_drive_skin_pose());
