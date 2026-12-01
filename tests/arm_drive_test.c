@@ -4973,7 +4973,7 @@ static void test_planted_fitted_grip(void) {
   while (tfp_arm_drive_hand_take(trace, 32)) {}
   tfp_arm_drive_set_plant_melee(true);
   const TfpArmHands held = planted_draw(2800);
-  CHECK(held.has_grip && held.has_reach);
+  CHECK(held.has_grip && held.has_reach && !held.fire_down);
   for (unsigned axis = 0; axis < 3; ++axis) {
     CHECK(fabsf(held.grip_target[axis] - held.grip_solved[axis]) < 1e-3f);
     CHECK(fabsf(held.grip_solved[axis] - held.left_wrist[axis]) < 1e-3f);
@@ -4984,8 +4984,10 @@ static void test_planted_fitted_grip(void) {
   TfpGraftLocal kicked_shoulder = game_locals[10];
   kicked_shoulder.position[2] += .12f;
   put(locals_of(RIG) + 64 * 10, &kicked_shoulder, sizeof kicked_shoulder);
+  tfp_arm_drive_set_fire(true);
   const TfpArmHands kicked = planted_draw(2816);
-  CHECK(kicked.has_reach && hand_trace_gap(held.grip_node, kicked.grip_node) < 1e-4f);
+  tfp_arm_drive_set_fire(false);
+  CHECK(kicked.fire_down && kicked.has_reach && hand_trace_gap(held.grip_node, kicked.grip_node) < 1e-4f);
   CHECK(hand_trace_gap(kicked.grip_target, kicked.grip_solved) < .001f);
   CHECK(hand_trace_gap(held.right_wrist, kicked.right_wrist) < 1e-4f);
   put(locals_of(RIG) + 64 * 10, &game_locals[10], sizeof game_locals[10]);

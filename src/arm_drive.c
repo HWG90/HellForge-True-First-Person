@@ -2394,7 +2394,8 @@ static void hand_sample(const Units *u, bool written) {
 
   TfpArmHands sample = {.now = d.now, .frame = d.stats.draw.count, .weapon = u->weapon_ref,
                        .animated = d.on, .written = written, .weight = d.on && !d.plant.on ? d.weight : 0,
-                       .planted = d.on && d.plant.on, .left_plant = d.plant.arm[0].share, .right_plant = d.plant.arm[1].share};
+                       .planted = d.on && d.plant.on, .left_plant = d.plant.arm[0].share,
+                       .right_plant = d.plant.arm[1].share, .fire_down = shake.fire};
   sample.melee = written && sample.planted && d.plant.melee.written;
   const TfpGraftMatrix in_view = tfp_graft_relative(&receiver, &camera);
   shake_vector(&in_view, sample.receiver);

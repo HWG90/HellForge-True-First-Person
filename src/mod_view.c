@@ -1498,7 +1498,7 @@ static void arms_tick(void) {
             at += snprintf(line + at, sizeof line - (size_t)at, " %s=%.4f,%.4f,%.4f", names_grip[p],
                            (double)grip[p][0], (double)grip[p][1], (double)grip[p][2]);
           }
-          say("%s melee=%d", line, sample->melee);
+          say("%s melee=%d fire_down=%d", line, sample->melee, sample->fire_down);
         }
     }
 #endif

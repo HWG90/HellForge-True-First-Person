@@ -573,11 +573,12 @@ unsigned tfp_arm_drive_shake_take(TfpArmShake *out, unsigned max);
  * per pose give position in metres and rotation vector in degrees. Elbows
  * and wrists are relative to the receiver, which is relative to the camera.
  * The fitted grip node, reach target and wrist solved before planting are
- * optional positions in receiver space. */
+ * optional positions in receiver space. fire_down is the sampled fire
+ * button state for the tick. */
 typedef struct TfpArmHands {
   uint64_t now, frame;
   uint32_t weapon;
-  bool animated, written, planted, melee, has_grip, has_reach;
+  bool animated, written, planted, melee, has_grip, has_reach, fire_down;
   float weight, left_plant, right_plant;
   float receiver[6], left_elbow[6], left_wrist[6], right_elbow[6], right_wrist[6];
   float grip_node[3], grip_target[3], grip_solved[3];
