@@ -2652,3 +2652,37 @@ unplayed action, even though the remaining camera trace passes.
 
 [Stim and return to carry](/home/goose/.cache/tfp-fitted-stim.x3ofCmRI/liberator-stim-comparison.mp4) ·
 [Hand and camera measurements](/home/goose/.cache/tfp-fitted-stim.x3ofCmRI/stim-summary.json) · [Matrix verdicts](/home/goose/.cache/tfp-fitted-stim.x3ofCmRI/matrix-stim-verdicts.json)
+
+#### Eruptor bolt cycle and Exploding Crossbow reload
+
+Mission 454 tested the R-36 Eruptor and CB-9 Exploding Crossbow
+at 90° Bodycam and 60 FPS. The harness equipped each primary
+while the sidearm was drawn. The player then selected the
+primary normally and the weapon was confirmed on the regular
+first-person rig. With planting on and off, each pass panned
+and strafed out and back, fired twice from the hip, and
+completed a native reload.
+
+Both hands stayed planted throughout the initial strafe on both
+weapons. Wrist movement relative to the receiver was at most
+0.10 mm per sampled frame. The Eruptor's right hand left the
+grip and worked the bolt. Its largest trigger-wrist step during
+each cycle was 71.8 mm in both passes. The Crossbow kept both
+hands planted through its shots, with at most 0.10 mm of relative
+wrist movement per frame. Its support hand released for the reload,
+which is visible in the footage.
+
+| Weapon | Full planting after reload | Planted reload peak left/right wrist step |
+| --- | ---: | ---: |
+| R-36 Eruptor | 0.300 s | 23.22 / 62.40 mm |
+| CB-9 Exploding Crossbow | 0.301 s | 56.32 / 7.56 mm |
+
+The peak reload wrist steps matched the planting-off passes
+at trace precision. During recovery, wrist steps stayed within
+0.10 mm per sampled frame on both weapons. The camera trace
+remained in the regular first-person view for all four passes.
+These checks cover hip fire and stationary reloads.
+
+[Eruptor bolt cycle and reload](/home/goose/.cache/tfp-bolt-carry.oumFL7lu/eruptor-comparison.mp4) ·
+[Crossbow fire and reload](/home/goose/.cache/tfp-bolt-carry.oumFL7lu/crossbow-comparison.mp4) ·
+[Hand measurements](/home/goose/.cache/tfp-bolt-carry.oumFL7lu/bolt-summary.json)
