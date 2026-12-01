@@ -332,6 +332,7 @@ static TfpClear clear_state; static _Atomic uint32_t clear_on;
 static TfpClearLead swap_clear_lead;
 static atomic_bool swap_clear_lead_on;
 static atomic_bool swap_clear_project_on;
+static atomic_bool low_holster_glide_on;
 static bool clear_project_run;
 static _Atomic uint64_t clear_floored; static _Atomic uint32_t clear_largest;
 static _Atomic uint32_t eye_held_body; static _Atomic uint64_t eye_held_at;
@@ -2245,8 +2246,17 @@ void tfp_camera_setter_from(uint64_t caller, void *camera, uint32_t unit, const 
                 if (incoming) {
                   if (policy.lock_now && tfp_eye_glide_releasing(&policy.eye_glide)) {
                     if (tfp_eye_glide_release(&policy.eye_glide, policy.eye_delta, incoming->delta, dt)) ++policy.eye_glides;
-                  } else if (policy.lock_now ? tfp_eye_glide_lock_step(&policy.eye_glide, policy.eye_delta, incoming->delta, dt)
-                                             : tfp_eye_glide_retail(policy.eye_delta, incoming->delta, dt)) ++policy.eye_glides;
+                  } else if (policy.lock_now) {
+                    /* The verified head is low relative to the body root.
+                     * Let the long glide start gently during this holster. */
+                    const bool low_holster = atomic_load_explicit(&low_holster_glide_on, memory_order_relaxed)
+                        && atomic_load_explicit(&smooth_on, memory_order_relaxed)
+                        && kind == 4 && policy.control_mask == 2 && !policy.full_ads && !policy.shoulder
+                        && !policy.lock_down && !policy.lock_off_foot && !atomic_load_explicit(&dive_on, memory_order_relaxed)
+                        && local_head[2] >= .20f && local_head[2] <= .85f;
+                    if (tfp_eye_glide_lock_step_for_swap(&policy.eye_glide, policy.eye_delta, incoming->delta, dt, low_holster))
+                      ++policy.eye_glides;
+                  } else if (tfp_eye_glide_retail(policy.eye_delta, incoming->delta, dt)) ++policy.eye_glides;
                 } else if (policy.lock_now && keep) tfp_eye_glide_rest(&policy.eye_glide, policy.eye_delta, dt);
                 if (!policy.lock_now) tfp_eye_glide_reset(&policy.eye_glide);
                 if (!keep && policy.lock_now) {
@@ -2820,6 +2830,7 @@ void tfp_camera_set_trace_long(bool on) { atomic_store_explicit(&trace_long, on,
 void tfp_camera_set_trace_swap_clear(bool on) { atomic_store_explicit(&trace_swap_clear, on, memory_order_relaxed); }
 void tfp_camera_set_swap_clear_lead(bool on) { atomic_store_explicit(&swap_clear_lead_on, on, memory_order_relaxed); }
 void tfp_camera_set_swap_clear_project(bool on) { atomic_store_explicit(&swap_clear_project_on, on, memory_order_relaxed); }
+void tfp_camera_set_low_holster_glide(bool on) { atomic_store_explicit(&low_holster_glide_on, on, memory_order_relaxed); }
 void tfp_camera_set_uphill(bool on) { atomic_store_explicit(&uphill_on, on, memory_order_relaxed); }
 void tfp_camera_trace_edge(void) {
   if (!atomic_load(&trace_on) || !host.lock_exclusive || !host.now) return;
@@ -3074,6 +3085,7 @@ void tfp_camera_reset_for_tests(void) {
   atomic_store(&lock_on, 0); atomic_store(&smooth_on, 0); atomic_store(&trace_on, 0); atomic_store(&trace_long, false); atomic_store(&uphill_on, false);
   atomic_store(&trace_swap_clear, false); atomic_store(&swap_clear_lead_on, false); tfp_clear_lead_reset(&swap_clear_lead);
   atomic_store(&swap_clear_project_on, false); clear_project_run = false;
+  tfp_camera_set_low_holster_glide(false);
   atomic_store(&orphan_on, 0); atomic_store(&orphan_behind, 0); atomic_store(&orphan_frames, 0); atomic_store(&orphan_refused, 0);
   atomic_store(&veil_armed, 0); atomic_store(&veil_open, 0); atomic_store(&veil_ticks, 0); atomic_store(&veil_last_kind, 0); atomic_store(&veil_largest, 0);
   atomic_store(&veil_leaves, 0); atomic_store(&veil_frames, 0); atomic_store(&veil_moved, 0); atomic_store(&veil_behind, 0);

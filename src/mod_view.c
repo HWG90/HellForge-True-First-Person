@@ -1045,11 +1045,13 @@ static bool plant_stationary, plant_skin_requested, vault_translation_trial;
  * cover_elbow=legacy uses the previous trigger-side cover blend.
  * fitted_skin=root keeps the previous fit frame for comparison.
  * vault_mount=off hands the full vault transition back to the game.
- * swap_camera=baseline disables the scope exit draw correction for comparisons. */
+ * swap_camera=baseline disables the scope exit draw correction for comparisons.
+ * low_glide=baseline disables the extended low holster glide for comparisons. */
 static void shake_try_poll(uint64_t now) {
   static uint64_t next;
   static char told[96] = "";
   static bool scope_exit_baseline;
+  static bool low_glide_baseline;
   if (now < next) return;
   next = now + 1000;
   char path[MAX_PATH + 32] = "", text[96] = "";
@@ -1074,6 +1076,11 @@ static void shake_try_poll(uint64_t now) {
   if (baseline != scope_exit_baseline) {
     scope_exit_baseline = baseline;
     tfp_camera_set_scope_exit(scope_exit_supported && !baseline);
+  }
+  const bool original_glide = strstr(text, "low_glide=baseline") != NULL;
+  if (original_glide != low_glide_baseline) {
+    low_glide_baseline = original_glide;
+    tfp_camera_set_low_holster_glide(!original_glide);
   }
   tfp_arm_drive_set_plant_skin(plant_skin_requested);
   tfp_arm_drive_set_fitted_plant(strstr(text, "fitted_release=legacy") == NULL);
@@ -2196,6 +2203,7 @@ static void start(void) {
   tfp_arm_drive_set_plant_melee(true);
   scope_exit_supported = true;
   tfp_camera_set_scope_exit(true);
+  tfp_camera_set_low_holster_glide(true);
 #endif
   {
     /* Test switch: a file "head_parts.txt" beside the DLL holding one hex digit 1-f (bit 0 head, 1 torso, 2 shoulders,
