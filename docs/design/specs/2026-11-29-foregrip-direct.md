@@ -2035,3 +2035,30 @@ native. Those moves were present in the game pose at entry.
 
 [Turn and reload footage](/home/goose/.cache/tfp-liberator-candidate.iYAaYrnX/liberator-turn-and-reload.mp4) ·
 [Paired hand traces and movement](/home/goose/.cache/tfp-liberator-candidate.iYAaYrnX/liberator-summary.json)
+
+#### Punisher pump cycles with planted carry
+
+Mission 39 drew the SG-8 Punisher on the regular first-person rig
+and compared planting on and off at 120° Stable and 60 FPS.
+Both modes used the fitted-grip adjustment. Each mode cycled the
+pump twice standing and once while strafing, then refilled the
+spent shells. The strafing passes covered 4.90 m with planting on
+and 5.87 m with planting off.
+
+The native support wrist moved 140 mm rearward on each cycle.
+The rendered stroke was 117–119 mm in both modes, and the rendered
+wrist reached 20 mm of rearward travel 49–51 ms after the incoming
+wrist in both. Through the shooting and reload passes, planting
+kept the trigger wrist and elbow fixed relative to the receiver.
+The support hand returned to its planted pose after each shell reload.
+
+The grip trace's worst drawn wrist distance from the fitted target,
+in the one-second samples ending before reload, was 36 mm standing
+and 27 mm strafing with planting enabled. With planting disabled
+it was 84 mm standing and 81 mm strafing. A subsequent per-frame
+grip trace can separate movement of the fore-end from delay in the
+hand tracking it.
+
+[Standing and strafing footage](/home/goose/.cache/tfp-punisher-pump.meAYvnJW/punisher-pump-comparison.mp4) ·
+[Pump measurements](/home/goose/.cache/tfp-punisher-pump.meAYvnJW/pump-summary.json) ·
+[Trace verification](/home/goose/.cache/tfp-punisher-pump.meAYvnJW/verification.log)
