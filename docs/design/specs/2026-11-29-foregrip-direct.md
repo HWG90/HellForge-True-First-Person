@@ -3563,3 +3563,52 @@ returned to the ship with focus on DP-1.
 [Weapon and animation measurements](/home/goose/.cache/tfp-cover-weapon-matrix.lz1VOqVM/verified-weapon-matrix.json) ·
 [Half-speed replay](/home/goose/.cache/tfp-cover-weapon-matrix.lz1VOqVM/weapon-handoff-replays.mp4) ·
 [Normal profile loader receipt](/home/goose/.cache/tfp-cover-weapon-matrix.lz1VOqVM/normal-loader-hash.log)
+
+#### Verify the hot Laser Cannon reload
+
+On mission 15 the guided-elbow build held both hands planted for
+all 524 firing samples, including the turns and strafes. The
+longer burst produced a native reload. The animation took
+5.015 seconds and freed both hands. The planted hold returned
+301 ms after the reload. The reload camera check measured a
+9 mm peak step, zero slide along the view, and zero misses.
+
+[Reload and hand measurements](/home/goose/.cache/tfp-sprint-hot-reload.UE1xF51M/weapon-handoffs.json) ·
+[Reload camera check](/home/goose/.cache/tfp-sprint-hot-reload.UE1xF51M/laser-reload-camera.json) ·
+[Half-speed hot reload](/home/goose/.cache/tfp-sprint-hot-reload.UE1xF51M/laser-hot-reload.mp4)
+
+#### Use the on-foot sprint gait for the sidearm handoff
+
+The earlier build picked up the stock Liberator's sprint but
+kept the Peacemaker planted. On the same mission 15 runway and
+inputs, the three runs reached 5.47–5.48 m/s. The two sidearm
+runs, in Stable and Bodycam, never left full carry. Movement
+speed exposed the missed action independently of the mod label.
+
+Mission 13 sampled the native gait while the player moved.
+Both weapons had byte 9 equal to `0x84` at sprint speed,
+`0x88` during ordinary walking, and `0x00` when stopped.
+Backward movement with Shift also reached `0x84` and the
+recorded pace increased from 2.59 m/s to 5.04 m/s. Crouch-walking
+used `0xA8`.
+
+The sprint detector now accepts the exact mission gait in
+the verified on-foot graph. The earlier animation-layer route
+still handles the native sprint carry state. The candidate
+registered sprint for the Liberator and for the Peacemaker in
+Stable, Bodycam, and the backward run. Both arms yielded and
+regained full carry in 300–301 ms. The crouch-walk stayed in
+its own action. All five motion captures passed the camera
+checks with zero misses. The locomotion, motion runtime and
+action-placement suites passed.
+
+The first restoration launch exited when the focus check timed
+out. The harness finalized the stopped session with zero restore
+problems. A fresh launch with a bounded focus retry loaded the
+verified DLL on the normal profile and returned to the ship with
+focus on DP-1. The saved settings matched their pre-test checksums.
+
+[Previous runway measurements](/home/goose/.cache/tfp-sprint-hot-reload.UE1xF51M/sprint-paces.json) ·
+[Live native gait and handoff measurements](/home/goose/.cache/tfp-native-sprint.d1LP3lLU/verified-native-sprint.json) ·
+[Peacemaker sprint on the two builds](/home/goose/.cache/tfp-native-sprint.d1LP3lLU/peacemaker-sprint.mp4) ·
+[Normal profile loader receipt](/home/goose/.cache/tfp-native-sprint.d1LP3lLU/promotion/promoted-loader.log)
