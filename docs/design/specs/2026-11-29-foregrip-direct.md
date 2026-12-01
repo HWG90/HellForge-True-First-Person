@@ -4041,3 +4041,43 @@ the ship with focus on DP-1. The correction remains an opt-in trial.
 [Revised vault footage at one-eighth speed](/home/goose/.cache/tfp-vault-render-camera.rsAJqdrK/liberator-vault-revised.mp4) ·
 [Trial load receipt](/home/goose/.cache/tfp-vault-render-camera.rsAJqdrK/verified-trial-loader.log) ·
 [Restored build receipt](/home/goose/.cache/tfp-vault-render-camera.rsAJqdrK/verified-normal-loader.log)
+
+#### Animated Arms on with the Liberator Vertical Grip
+
+The 120 FPS run verified the Vertical Grip attachment on the
+equipped AR-23 and kept focus through the recorded look, left
+strafe, right strafe, shot, and reload. Both wrists and elbows
+held the same rifle-relative poses to trace precision for all
+346 consecutive frames before the shot. The left arm began to
+yield for the reload while the right arm stayed planted. Both
+arms returned to full carry after the reload.
+
+A walking vault over the wreck rose about 0.53 m. With the
+correction enabled, disabled, and enabled at a higher pitch,
+the largest drawn rifle steps were 7.9 mm, 5.2 mm, and 9.6 mm.
+All three crossings recorded zero correction writes and resumed
+full carry 419 to 428 ms after the vault flag cleared.
+
+A sprint vault over the same wreck rose 0.85 m and produced
+an 87.9 mm drawn rifle step 7 ms after the vault flag cleared.
+On that draw the presentation root and weapon socket rotated
+24.7 degrees. The camera moved 3.9 mm and rotated 0.03 degrees,
+and the camera and rig eye occupied the same position. The
+translation gate recorded zero writes. The larger step belongs
+to the rig and socket handoff, with a different source from
+the camera translation seen in the earlier trials. The
+correction-off sprint crossed without a matching vault flag,
+and the final repeat lost focus before it supplied a sample.
+
+Earlier attempts stopped during deployment or input setup.
+The input driver now retries after retaking
+focus if Wine refuses the entire sequence at the foreground
+check. All 414 harness tests passed. The desktop window was
+placed on DP-1 at launch with its normal idle behavior.
+
+[Look, strafe, and reload capture](/home/goose/.cache/tfp-vault-animated-fitted.BlULNrlA/liberator-vertical-grip-strafe-reload.mp4) ·
+[Planted hand measurements](/home/goose/.cache/tfp-vault-animated-fitted.BlULNrlA/fitted-strafe-carry.json) ·
+[Sprint vault at one-eighth speed](/home/goose/.cache/tfp-vault-animated-fitted.BlULNrlA/liberator-sprint-vault.mp4) ·
+[Vault camera and rifle measurements](/home/goose/.cache/tfp-vault-animated-fitted.BlULNrlA/measured-progress.json) ·
+[Fitted hand recovery](/home/goose/.cache/tfp-vault-animated-fitted.BlULNrlA/fitted-vault-summary.json) ·
+[Trial load receipt](/home/goose/.cache/tfp-vault-animated-fitted.BlULNrlA/verified-trial-loader.log)
