@@ -959,7 +959,8 @@ static bool plant_stationary;
  * words style=bodycam|stable|user and arms=on|off|user override the camera style and Animated arms live; fire=off: sustained
  * fire does not hide the arm copy (src/arm_weight.h tfp_arm_fire_step). plant=off restores the arm copy for comparisons.
  * plant_stationary=on requires ground speed near zero when learning planted carry.
- * plant_skin=on presents eligible planted arms through the existing skin copy. */
+ * plant_skin=on presents eligible planted arms through the existing skin copy.
+ * fitted_skin=on also permits the fitted grip when its native IK is settled. */
 static void shake_try_poll(uint64_t now) {
   static uint64_t next;
   static char told[96] = "";
@@ -978,6 +979,7 @@ static void shake_try_poll(uint64_t now) {
   plant_carry = strstr(text, "plant=off") == NULL;
   plant_stationary = strstr(text, "plant_stationary=on") != NULL;
   tfp_arm_drive_set_plant_skin(strstr(text, "plant_skin=on") != NULL);
+  tfp_arm_drive_set_fitted_skin(strstr(text, "fitted_skin=on") != NULL);
   arms_live = shake_arms >= 0 ? shake_arms == 1 : arms_option;
   for (char *c = text; *c; ++c) if (*c == '\r' || *c == '\n') *c = ' ';
   if (strcmp(text, told)) {

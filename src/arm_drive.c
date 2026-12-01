@@ -151,7 +151,7 @@ typedef struct PlantArm {
   TfpGraftMatrix candidate, wrist;
 } PlantArm;
 static struct {
-  bool requested;
+  bool requested, fitted;
   uint64_t sink;
   TfpArmSkinFrame frame;
   TfpGraftMatrix rig_drawn[TFP_GRAFT_RIG_NODES];
@@ -1641,6 +1641,7 @@ static bool gik_restore(void) {
   if (!api(&a) || !ptr(d.gik.object + L_UNIT_LOCALS, &locals) || !rd(locals + 64 * (uintptr_t)d.gik.own_node, &now, sizeof now)) return false;
   const TfpGraftLocal game = tfp_graft_underlying(true, &d.gik.original, &d.gik.applied, now);
   if (memcmp(&game, &now, 48)) {
+    d.gun_updated = true;
     if (!d.host.set_local(d.host.user, a.set_local, d.gik.ref, d.gik.own_node, &game) || !update(&a, world, d.gik.ref)) return false;
     d.grip.seen.ik_writes++;
   }
@@ -1681,7 +1682,7 @@ static int gik_choose(const Units *u, uintptr_t *object, uint32_t *ref, uint32_t
 }
 /* One driven frame, after grip_frame has said whether the hand is held and on which node (round 63: or alone, with the
  * drive off: gik_alone_frame). */
-static void gik_frame(const Units *u, const Api *a) {
+static void gik_frame(const Units *u, const Api *a, bool settle_for_skin) {
   TfpArmDriveGrip *seen = &d.grip.seen;
   double seconds = 0;
   if (d.now && d.gik.at && d.now > d.gik.at && d.now - d.gik.at <= 250) seconds = (double)(d.now - d.gik.at) / 1000;
@@ -1774,9 +1775,18 @@ static void gik_frame(const Units *u, const Api *a) {
     seen->ik_why = why == TFP_GIK_NONE ? TFP_GIK_UNREAD : why, seen->ik_share = 0;
     return;
   }
+  /* A seated target can change by rounding alone when the attachment and
+   * gun are transformed into world space and back. Keep the evaluated
+   * record until the target has really moved, measured from the held
+   * record each frame so small changes cannot accumulate unnoticed. */
+  if (settle_for_skin && want && share == 1 && d.gik.cross == 1 && d.gik.owned && !memcmp(&now, &d.gik.applied, 48)) {
+    const TfpGraftMatrix held = tfp_graft_local_matrix(&now), next = tfp_graft_local_matrix(&out);
+    if (within(&held, &next, .0001f, .1f)) out = now, d.gik.shown = held;
+  }
   if (!d.gik.owned) d.gik.object = u->weapon, d.gik.ref = u->weapon_ref, d.gik.world = u->world, d.gik.own_node = d.gik.node, d.gik.own_parent = d.gik.parent;
   d.gik.original = game;
   if (memcmp(&now, &out, 48)) {
+    d.gun_updated = true;
     if (!d.host.set_local(d.host.user, a->set_local, u->weapon_ref, d.gik.node, &out)) {
       seen->ik_why = TFP_GIK_FAULT, seen->ik_share = 0;
       return;
@@ -1785,7 +1795,6 @@ static void gik_frame(const Units *u, const Api *a) {
     d.gik.applied = out, d.gik.owned = true;
     seen->ik_writes++;
     if (!update(a, u->world, u->weapon_ref)) { seen->ik_why = TFP_GIK_FAULT, seen->ik_share = (float)share; return; }
-    d.gun_updated = true; /* round 73: the gun alone was evaluated again: its attachments follow (keep_gun_together) */
   } else d.gik.applied = out, d.gik.owned = true;
   const float *g = d.gik.target.values + 12, *o = game.position;
   seen->ik_m = sqrtf((g[0] - o[0]) * (g[0] - o[0]) + (g[1] - o[1]) * (g[1] - o[1]) + (g[2] - o[2]) * (g[2] - o[2]));
@@ -3143,9 +3152,11 @@ static uint32_t drive(const Units *u, bool action, bool reloading) {
     target[0] = tfp_graft_bend_z(base[0], BEND_DEGREES);
   } else if (d.plant.on) {
     d.grip.held = d.grip.measure = d.gun_updated = false;
-    if (d.gik.on || d.gik.owned) gik_frame(u, &a);
-    skin_carry = plant_skin.requested && plant_skin.sink == rig_worlds && d.early_point && d.plant.stance &&
-        !action && !reloading && !u->gun_away && !d.owned && !d.gik.owned && !d.gun_updated;
+    const bool want_skin = plant_skin.requested && plant_skin.sink == rig_worlds && d.early_point && d.plant.stance &&
+        !action && !reloading && !u->gun_away && !d.owned;
+    const bool allow_fitted = want_skin && plant_skin.fitted;
+    if (d.gik.on || d.gik.owned) gik_frame(u, &a, allow_fitted);
+    skin_carry = want_skin && (!d.gik.owned || allow_fitted) && !d.gun_updated;
     static TfpGraftLocal fitted[TFP_GRAFT_JOINTS];
     const TfpGraftLocal *pose = base;
     if (d.vis.on || d.grip.ik.active || d.grip.finger_weight > 0) {
@@ -3164,7 +3175,7 @@ static uint32_t drive(const Units *u, bool action, bool reloading) {
     d.grip.measure = false; /* grip_frame says, when it runs */
     if (d.grip.on || d.grip.ik.active || d.grip.ik.weight > 0 || d.grip.finger_weight > 0) grip_frame(u, body, target);
     d.gun_updated = false;
-    if (d.gik.on || d.gik.owned) gik_frame(u, &a); /* round 42b: the game's IK target, after grip_frame said what is held */
+    if (d.gik.on || d.gik.owned) gik_frame(u, &a, false); /* round 42b: the game's IK target, after grip_frame said what is held */
     /* For the log (stats.draw.sock_m): the socket as it is about to be drawn less the game's own, along the view.
      * Both are locals of the socket's parent (the rig's root, which the drive does not write), so the difference
      * goes through that node's axes into the world and onto the forward axis of the rig's eye. */
@@ -3307,6 +3318,7 @@ unsigned tfp_arm_drive_skin_worlds(uint64_t *out, unsigned max) {
   return n;
 }
 void tfp_arm_drive_set_plant_skin(bool on) { plant_skin.requested = on; }
+void tfp_arm_drive_set_fitted_skin(bool on) { plant_skin.fitted = on; }
 void tfp_arm_drive_set_skin_sink(uint64_t rig_worlds) { plant_skin.sink = rig_worlds; }
 const TfpArmSkinFrame *tfp_arm_drive_skin_pose(void) {
   return plant_skin.frame.rig_worlds ? &plant_skin.frame : NULL;
@@ -3586,7 +3598,7 @@ static bool gik_alone_frame(uint64_t world) {
   hand_sample(&u, false);
   d.grip.seen.ik_alone++;
   d.gun_updated = false;
-  gik_frame(&u, &a);
+  gik_frame(&u, &a, false);
   /* round 73: the gun's units together before the reach reads the grip (gik_frame's update moves the gun alone), and again
    * after the reach's update of the rig the gun hangs on */
   if (d.gun_updated && keep_gun_together(&u, &a) < 0) return false;

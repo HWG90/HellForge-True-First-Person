@@ -5097,6 +5097,55 @@ static void test_planted_melee(bool cover, bool native_strike) {
   tfp_arm_drive_set_hand_trace(false);
 }
 
+static void test_planted_fitted_skin(void) {
+  float ahead[3];
+  forward_of_socket(.12f, -.04f, ahead);
+  visible_world(ahead, true);
+  tree_records(GUN, worlds_of(RIG), TFP_GRAFT_RIG_SOCKET, 4);
+  tree_records(FOREGRIP, worlds_of(GUN), 1, 2);
+  tree_records(OPTIC, worlds_of(GUN), 1, 2);
+  evaluates_tree = cascades_rig = true;
+  evaluate_all(CAMERA);
+  tfp_arm_drive_set(true, true, 1);
+  tfp_arm_drive_set_grip(true, false);
+  tfp_arm_drive_set_game_ik(true);
+  tfp_arm_drive_set_planted(true, TFP_ARM_REST_STAND, true);
+  tfp_arm_drive_set_hand_trace(true);
+  for (uint64_t now = 1000; now < 2800; now += 16) planted_draw(now);
+  CHECK(planted_draw(2800).left_plant == 1);
+  tfp_arm_drive_set_early_point(true);
+  tfp_arm_drive_set_plant_skin(true);
+  tfp_arm_drive_set_skin_sink(worlds_of(RIG));
+  CHECK(!planted_draw(2816).skin);
+  tfp_arm_drive_set_fitted_skin(true);
+  CHECK(planted_draw(2832).skin);
+
+  TfpGraftLocal grip;
+  CHECK(read_fake(&f, locals_of(FOREGRIP) + 64, &grip, sizeof grip));
+  grip.position[0] += .000035f;
+  put(locals_of(FOREGRIP) + 64, &grip, sizeof grip);
+  evaluate_all(FOREGRIP);
+  forget_calls();
+  const TfpArmHands settled = planted_draw(2848);
+  CHECK(settled.skin && settled.has_reach && settled.left_plant == 1 && !sets && !updates);
+  CHECK(hand_trace_gap(settled.left_wrist, settled.grip_target) < .001f);
+
+  grip.position[0] += .003f;
+  put(locals_of(FOREGRIP) + 64, &grip, sizeof grip);
+  evaluate_all(FOREGRIP);
+  forget_calls();
+  CHECK(!planted_draw(2864).skin);
+  bool set_ik = false;
+  for (unsigned i = 0; i < call_count; i++)
+    set_ik |= calls[i].unit == GUN && !calls[i].update;
+  CHECK(set_ik);
+  CHECK(planted_draw(2880).skin);
+  tfp_arm_drive_set_fitted_skin(false);
+  tfp_arm_drive_set_plant_skin(false);
+  tfp_arm_drive_set_skin_sink(0);
+  tfp_arm_drive_set_hand_trace(false);
+}
+
 static void test_planted_fitted_grip(void) {
   float ahead[3];
   forward_of_socket(.12f, -.04f, ahead);
@@ -5434,6 +5483,7 @@ int main(int argc, char **argv) {
   test_planted_melee(true, true);
   test_planted_melee(false, false);
   test_planted_fitted_grip();
+  test_planted_fitted_skin();
   test_leave_native_view();
   test_put_back_keeps_game_writes();
   test_drive();
