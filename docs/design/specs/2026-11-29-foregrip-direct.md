@@ -2939,3 +2939,11 @@ or missed first-person frames in the four passes.
 [Liberator burst and reload](/home/goose/.cache/tfp-trigger-contact.SCF4ffdd/liberator-planted-carry.mp4) ·
 [Final Laser Cannon reload comparison at half speed](/home/goose/.cache/tfp-trigger-contact.SCF4ffdd/laser-stable-reload-comparison.mp4) ·
 [Verified firing and reload timings](/home/goose/.cache/tfp-trigger-contact.SCF4ffdd/verified-reload-transition.json)
+
+The arm drive and weight suites passed, and a rebuild matched the
+captured DLL byte for byte. HellForge loaded that exact DLL with
+the normal profile and camera settings, then returned to a focused
+ship on DP-1.
+
+[Installed checksums](/home/goose/.cache/tfp-trigger-contact.SCF4ffdd/promotion/promoted.sha256) ·
+[Loader receipt](/home/goose/.cache/tfp-trigger-contact.SCF4ffdd/promotion/promoted-loader.log)
