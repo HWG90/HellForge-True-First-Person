@@ -3334,3 +3334,46 @@ weapon and attachment coverage.
 [Receiver traces](/home/goose/.cache/tfp-fitted-socket.P5pubvU8/cover-mount-summary.json) ·
 [Grip contact summary](/home/goose/.cache/tfp-fitted-socket.P5pubvU8/fitted-contact-summary.json) ·
 [Action handoffs](/home/goose/.cache/tfp-fitted-socket.P5pubvU8/skin-cases.json)
+
+#### Validate planted skin presentation across four weapon families
+
+Mission 20 compared regular carry and the skin prototype with
+identical inputs on each weapon at 120 degrees and 60 FPS. The
+SG-8 Punisher and LAS-98 Laser Cannon used Bodycam. The LAS-5 Scythe
+and GR-8 Recoilless Rifle used Stable. The harness confirmed each
+weapon was on the first-person rig and the Recoilless Rifle backpack
+was equipped for its reload.
+
+All four prototype runs kept both hands planted through the initial
+turn and strafe. The largest receiver-relative wrist or elbow step
+during that interval was 0.10 mm at trace precision. The Scythe
+kept its hold across 95 firing samples and the Laser Cannon across
+490 in the longer firing pass. The shorter Laser Cannon run never
+entered the native heat-sink reload, so the longer matched pair
+supplies that check.
+
+| Weapon | Native reload | Support and trigger at minimum carry weight | Full carry after reload |
+| --- | ---: | --- | ---: |
+| SG-8 Punisher | 0.77 s | Support released, trigger stayed seated | 0.366 s |
+| LAS-5 Scythe | 3.01 s | Both released | 0.300 s |
+| LAS-98 Laser Cannon | 5.01 s | Both released | 0.301 s |
+| GR-8 Recoilless Rifle | 6.00 s | Both released | 0.301 s |
+
+The regular first-person camera passed the harness checks throughout
+the eight recorded reload passes, with zero misses. After the first
+35 ms of each native reload, the prototype supplied no skin carry
+frames during the remaining reload interval. Peak joint steps in
+the reloads stayed close to the current carry replays. For the
+Laser Cannon, the trigger-elbow peak measured 25.88 mm versus
+25.78 mm with the regular refresh. The shorter Laser Cannon pair
+contains hand traces and footage for the firing control.
+
+The opt-in source has been merged into main. The main rebuild and
+the tested DLL differ only in the PE build hash and debugging
+metadata. The installed normal build was restored. Automatic
+weapon replacement and rapid swaps still need coverage before
+changing the default.
+
+[Matched weapon and camera measurements](/home/goose/.cache/tfp-skin-weapon-matrix.Qwr9fLSx/weapon-summary.json) ·
+[Half-speed Laser Cannon and Recoilless Rifle comparisons](/home/goose/.cache/tfp-skin-weapon-matrix.Qwr9fLSx/weapon-carry-and-reloads.mp4) ·
+[Rebuild comparison](/home/goose/.cache/tfp-skin-weapon-matrix.Qwr9fLSx/runtime-binary-proof.txt)
