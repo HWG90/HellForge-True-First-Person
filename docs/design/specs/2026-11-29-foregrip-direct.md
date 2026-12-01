@@ -4455,6 +4455,37 @@ and locked-view checksums.
 [Default held-aim replay](/home/goose/.cache/tfp-holster-default.k2w6hpi8/holster-aimed-verdict.json) ·
 [Installed build receipt](/home/goose/.cache/tfp-holster-default.k2w6hpi8/promoted-loader.log)
 
+#### Hold the smaller first-draw shifts
+
+The first rig-attached draw now carries the previous eye when the
+evaluated rig camera is at least 20 mm away. The world, rig parent,
+body position, and existing maximum-distance checks still govern
+the hold. The regular-build candidate passed 757 camera checks and
+ran in a solo mission with only diagnostic tracing staged.
+
+At the 120 FPS cap, the first-draw corrections caught one 21.4 mm
+separation on the Laser Cannon and two separations of 26.3 and
+28.7 mm on the Peacemaker. The rendered steps on those draws were
+0.7–1.1 mm. All three temporary writes restored. Between both weapons
+and the Liberator, the largest step around attachment was 11.6 mm
+over the eight hip transitions. Standing strafe and turn takes
+covered 732–735 consecutive planted samples on each weapon. The
+largest wrist or elbow drift relative to the receiver was 0.1 mm.
+
+The fitted Hyena switched to the Peacemaker with aim held and
+returned from 45° scope to 90° hip FOV. The draw 9 ms after the
+scope released still stepped 118 mm while the head camera held
+the view. The first-draw change applies when the incoming rig
+attaches. A normal launch loaded the qualified DLL and reached
+the ship. The original DLL is saved with its own digest.
+
+[Gameplay qualification](/home/goose/.cache/tfp-qualify-first-draw.DlRQfZje/qualification.json) ·
+[Standing strafe footage](/home/goose/.cache/tfp-qualify-first-draw.DlRQfZje/standing-strafe-and-turns.mp4) ·
+[Scope exit trace](/home/goose/.cache/tfp-qualify-first-draw.DlRQfZje/default-aimed-swap-trace.log) ·
+[Regular build load receipt](/home/goose/.cache/tfp-qualify-first-draw.DlRQfZje/normal-loader.log) ·
+[Installed file digests](/home/goose/.cache/tfp-qualify-first-draw.DlRQfZje/promoted.sha256) ·
+[Original DLL digest](/home/goose/.cache/tfp-qualify-first-draw.DlRQfZje/rollback.sha256)
+
 [Stock Liberator comparison at quarter speed](/home/goose/.cache/tfp-dev-room-vault-turn.JVzKU7Mt/liberator-vault-turn-comparison.mp4) ·
 [Per-draw movement from the live captures](/home/goose/.cache/tfp-dev-room-vault-turn.JVzKU7Mt/room-turn-measurements.json) ·
 [Equipped weapon identity](/home/goose/.cache/tfp-dev-room-vault-turn.JVzKU7Mt/room-liberator.json) ·
