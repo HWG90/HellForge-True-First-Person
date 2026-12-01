@@ -2846,3 +2846,96 @@ the launcher discharge and the Liberator settling into view.
 
 [EAT-17 discharge and automatic draw](/home/goose/.cache/tfp-disposable-launcher.__34au2a/eat17-fire-and-draw.mp4) ·
 [Inventory, arm and camera measurements](/home/goose/.cache/tfp-disposable-launcher.__34au2a/disposable-summary.json)
+
+#### Sustained support fire and the Laser Cannon reload
+
+The harness picked up the regular FLAM-40 Flamethrower and LAS-98
+Laser Cannon in the support slot at 120° and 60 FPS, then turned and
+strafed while firing. The flamethrower stayed planted through all
+274 firing samples. The Laser Cannon stayed planted through all
+490 samples in each camera style. The largest drawn wrist or elbow
+step against either receiver was 0.10 mm.
+
+The Laser Cannon's native trigger elbow started moving about 50 ms
+into the reload. Its wrist stayed close to the grip while the elbow
+moved 285 mm against the receiver. The previous handoff held the
+elbow until the wrist crossed its contact limit about 0.72 s into
+the animation. The elbow then moved 58.12 mm in one Bodycam frame
+and 61.68 mm in one Stable frame. The native elbow moved 0.35 mm in
+each of those frames.
+
+The first candidate started a two-handed shoulder and forearm
+handoff at 25 mm of elbow departure while the wrist remained on the
+grip. The wrist retained its existing release checks.
+
+[Turning and strafing with sustained fire](/home/goose/.cache/tfp-support-streams.aqx57aui/support-stream-turn-and-strafe.mp4) ·
+[Original firing and reload measurements](/home/goose/.cache/tfp-support-streams.aqx57aui/support-stream-summary.json) ·
+[Original reload peaks by joint](/home/goose/.cache/tfp-support-streams.aqx57aui/support-reload-peaks.json)
+
+Mission 377 replayed the same support inputs with the change. The
+Laser Cannon's trigger elbow began to move 82–83 ms after reload began.
+The trigger wrist stayed fixed relative to the weapon until its hold
+started releasing 718 ms into the reload. Both arms returned to full
+carry about 0.30 s after the animation ended.
+
+| LAS-98 reload | Original elbow peak | Revised elbow peak | Incoming animation at the revised peak |
+| --- | ---: | ---: | ---: |
+| Bodycam | 58.12 mm | 25.71 mm | 25.71 mm |
+| Stable | 61.68 mm | 27.68 mm | 15.89 mm |
+
+The Flamethrower and Laser Cannon retained full planting throughout
+their firing passes. Both arms continued to follow the Flamethrower's
+fuel-canister reload, with the largest joint steps matching the
+incoming animation on the same frames. The replay reported zero
+first-person misses and zero missing arm writes for both weapons.
+
+[Stable reload comparison at half speed](/home/goose/.cache/tfp-laser-elbow.UkQcx38O/laser-stable-reload-comparison.mp4) ·
+[Bodycam reload comparison at half speed](/home/goose/.cache/tfp-laser-elbow.UkQcx38O/laser-bodycam-reload-comparison.mp4) ·
+[Stable reload elbow trace](/home/goose/.cache/tfp-laser-elbow.UkQcx38O/laser-stable-elbow-trace.png) ·
+[Verified elbow and wrist timing](/home/goose/.cache/tfp-laser-elbow.UkQcx38O/verified-reload-transition.json)
+
+The first Liberator control began beside a fence in the revised build
+and on an open road in the previous build. The incoming first-person
+elbow step during the burst reached 45.87 mm by the fence and 9.58 mm
+on the road. The support arm released during the fence pass. Its
+release began before the reload, outside the revised elbow handoff.
+
+[Position and pose in both Liberator captures](/home/goose/.cache/tfp-laser-elbow.UkQcx38O/liberator-poses.jpg) ·
+[Initial Liberator control measurements](/home/goose/.cache/tfp-laser-elbow.UkQcx38O/liberator-control-comparison.json)
+
+Mission 11 repeated the Liberator control in two directions near
+the landing point. Both arms stayed fully planted throughout all 179
+firing samples in each pass. The trigger wrist stayed fixed through
+both reloads. The first elbow rule drew 58–60 mm elbow steps in a part
+of the reload where the previous build could keep the trigger arm
+completely still. The native wrist had already returned to within
+about 1 mm of the planted hold while the elbow continued moving.
+
+The two-handed elbow handoff now also requires the incoming wrist
+to remain at least 8 mm away from its hold for 80 ms of continuous
+samples. It gives the elbow 200 ms to follow while the wrist is
+still planted. The fixture checks that an elbow swing with the
+wrist seated keeps the entire two-handed hold, then checks that a
+sustained wrist offset frees the elbow without loosening the wrist.
+The one-handed reload blend keeps its existing timing.
+
+[Liberator open-ground measurements with the first elbow rule](/home/goose/.cache/tfp-liberator-open.4FWTlfpF/support-stream-summary.json)
+
+Mission 3 repeated the Liberator, Flamethrower and Laser Cannon at
+120° and about 60 FPS. Both Liberator hands stayed planted through
+all 179 firing samples. The trigger wrist and elbow stayed fixed
+through the magazine change. Both arms were fully planted again
+300 ms after the reload ended.
+
+The Laser Cannon's trigger elbow began moving 183–184 ms into the
+reload. The wrist stayed planted until 718–719 ms. The largest
+trigger elbow step fell to 25.75 mm in Bodycam and 25.78 mm in Stable.
+Both matched the incoming game animation on those frames, after
+release. The Flamethrower and Laser Cannon held both arms through
+all sustained fire samples. The largest joint step against either
+receiver during firing was 0.10 mm. There were no missing arm writes
+or missed first-person frames in the four passes.
+
+[Liberator burst and reload](/home/goose/.cache/tfp-trigger-contact.SCF4ffdd/liberator-planted-carry.mp4) ·
+[Final Laser Cannon reload comparison at half speed](/home/goose/.cache/tfp-trigger-contact.SCF4ffdd/laser-stable-reload-comparison.mp4) ·
+[Verified firing and reload timings](/home/goose/.cache/tfp-trigger-contact.SCF4ffdd/verified-reload-transition.json)
