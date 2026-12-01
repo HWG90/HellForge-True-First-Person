@@ -1964,3 +1964,30 @@ of that motion the player should see.
 
 [Recorded reloads](/home/goose/.cache/tfp-weapon-native.bhEV0XTG/reloading-weapon-matrix.mp4) ·
 [Weapon and hand measurements](/home/goose/.cache/tfp-weapon-native.bhEV0XTG/matrix-summary.json)
+
+#### Scythe beam firing and the support hand at rocks
+
+Mission 199 repeated a Scythe strafe from the same open-ground
+position with the beam off and on. Both hands stayed planted. The
+beam pass travelled 4.94 m and its native support wrist moved
+1.71 mm relative to the receiver.
+
+The first rock approach ran short of contact. Mission 50 started
+close to a rock that deflected the forward input along its face.
+The player used the same starting position for each pass. Both
+the forward approach and the forward-left pass released the
+support hand with the beam on or off. The trigger hand stayed
+planted in all four passes. The forward beam pass ended with the
+support hand still released beside the rock.
+
+The native-arms repeat of the forward approach had the same
+147 mm support-wrist excursion as the planted pass. The fastest
+wrist step rose from 12.83 mm in native arms to 26.45 mm in the
+planted pass. The other planted cover passes peaked at
+25.50–26.55 mm while their incoming poses peaked at 12.45–13.21 mm.
+Preserve the native cover reach and smooth the release from the
+held pose into that motion.
+
+[Open ground, planted cover and native cover footage](/home/goose/.cache/tfp-scythe-contact.vskgYxSa/scythe-cover-comparison.mp4) ·
+[Open-ground measurements](/home/goose/.cache/tfp-scythe-cover.6y65FmF2/cover-summary.json) ·
+[Cover and native control measurements](/home/goose/.cache/tfp-scythe-contact.vskgYxSa/cover-summary.json)
