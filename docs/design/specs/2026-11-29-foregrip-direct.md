@@ -3290,3 +3290,47 @@ live coverage before changing the default.
 [Half-speed cover comparison](/home/goose/.cache/tfp-planted-skin.M6zkRvTu/liberator-cover-skin.mp4) ·
 [Matched receiver traces](/home/goose/.cache/tfp-planted-skin.M6zkRvTu/cover-mount-summary.json) ·
 [Skin and action trace summary](/home/goose/.cache/tfp-planted-skin.M6zkRvTu/skin-cases.json)
+
+#### Keep a fitted grip in the socket's evaluated frame
+
+The fitted carry trial on `round99-planted-skin` permits skin
+presentation while the native IK target has settled. Differences
+under 0.1 mm and 0.1 degrees in a still-owned IK record keep the
+evaluated record. A genuine target change or an incomplete IK
+transition still uses the existing update and handoff. The fixture
+covers both decisions.
+
+The fitted reach now solves in the same evaluated socket frame as
+the arm palette. With a 29 mm pending socket translation, the earlier
+prototype's posed wrist missed the solved target by 28.98 mm in the
+fixture. Solving and presenting in the same frame keeps the error
+below 1 mm without refreshing the rig or rifle. Both arm-drive
+recordings and the skin-message fixture passed at `940dfd2`.
+
+The harness equipped a Liberator normally from its holstered slot
+after making the actual 13-node Vertical Grip resident. That grip
+used node 8. Mission 230 confirmed that the settled-IK prototype ran
+through 281 fitted carry frames and used the existing reload path.
+Mission 155 replayed the same 60 FPS rock turn with regular carry,
+the rig-root fitted solve, and the evaluated-socket solve. The
+regular arm refresh added 23.23 mm of receiver motion in one frame.
+Both skin variants added zero in their 412 sampled frames. The
+socket variant refilled 1,332 worker messages during the interval.
+The three runs used the same starting position and headings within
+0.11 degrees. The successive native receiver steps still varied
+between passes.
+
+The published support wrist's position and rotation relative to the
+grip held steady at trace precision in all three passes. The natural
+hold solver proposed a different wrist position as its input elbow
+moved. It rotates around the handle, so the distance from the planted
+wrist to that proposed wrist does not measure separation from the
+vertical grip. The socket fit also yielded through aim, reload, and
+sprint and returned to carry. The candidate stays opt-in for broader
+weapon and attachment coverage.
+
+[Initial fitted carry trace](/home/goose/.cache/tfp-fitted-skin.QtUq3GvH/skin-cases.json) ·
+[Three-way cover footage](/home/goose/.cache/tfp-fitted-socket.P5pubvU8/liberator-fitted-socket.mp4) ·
+[Receiver traces](/home/goose/.cache/tfp-fitted-socket.P5pubvU8/cover-mount-summary.json) ·
+[Grip contact summary](/home/goose/.cache/tfp-fitted-socket.P5pubvU8/fitted-contact-summary.json) ·
+[Action handoffs](/home/goose/.cache/tfp-fitted-socket.P5pubvU8/skin-cases.json)
