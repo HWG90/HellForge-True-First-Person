@@ -88,7 +88,7 @@ void tfp_render_slot_set_skin_early(bool on);
 void tfp_render_slot_set_skin_late(bool on); /* round 81: the round 75 refill at the write (skin=on / skin=all), a lever only */
 void tfp_render_slot_skin_early_counts(uint64_t *patched, uint64_t *left, uint64_t *kept);
 void tfp_render_slot_set_skin_carry_guard(bool on);
-void tfp_render_slot_skin_carry_counts(uint64_t *matched, uint64_t *rejected, uint64_t *stale);
+void tfp_render_slot_skin_carry_counts(uint64_t *matched, uint64_t *rejected, uint64_t *stale, uint64_t *scenes, uint64_t *ready);
 const char *tfp_render_slot_apply_line(void);
 /* Round 81's check (src/write_point.h tfp_write_point_sync; game thread, between frames): the extra slots wanted from now on
  * (a mask as tfp_render_slot_want_points) and whether the skin hook is; while the render hook is in, slots go in and out and

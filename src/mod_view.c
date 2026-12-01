@@ -1627,11 +1627,12 @@ static void arms_tick(void) {
         if (early[0] || early[1] || early[2])
           say("Skin: early: %llu workers' messages refilled as they were copied, from the last frame's reach on the rig's node 7 as found; %llu left; %llu nodes kept at the writes",
               (unsigned long long)early[0], (unsigned long long)early[1], (unsigned long long)early[2]);
-        uint64_t matched, rejected, stale;
-        tfp_render_slot_skin_carry_counts(&matched, &rejected, &stale);
-        if (matched || rejected || stale)
-          say("Skin: carry: matched=%llu rejected=%llu unchecked=%llu", (unsigned long long)matched,
-              (unsigned long long)rejected, (unsigned long long)stale);
+        uint64_t matched, rejected, stale, scenes, ready_scenes;
+        tfp_render_slot_skin_carry_counts(&matched, &rejected, &stale, &scenes, &ready_scenes);
+        if (matched || rejected || stale || scenes)
+          say("Skin: carry: matched=%llu rejected=%llu unchecked=%llu scenes=%llu ready=%llu",
+              (unsigned long long)matched, (unsigned long long)rejected, (unsigned long long)stale,
+              (unsigned long long)scenes, (unsigned long long)ready_scenes);
         const char *applied = tfp_render_slot_apply_line();
         if (applied) say("Skin: applied: %s", applied);
         if (probe[0] || probe[1] || probe[2] || probe[3] || probe[4])

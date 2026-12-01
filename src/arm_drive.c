@@ -3333,9 +3333,13 @@ const TfpArmSkinFrame *tfp_arm_drive_skin_pose(void) {
 /* The local binding whose arm pose is allowed onto this scene's jobs.
  * Sample after native animation and before the scene workers take the pose. */
 uint64_t tfp_arm_drive_skin_scene(uint64_t world) {
-  if (!d.has_host || !d.on || !d.plant.on || !plant_skin.requested || d.hold) return 0;
+  /* The snapshot's world owns the entity tables. The bound rig records
+   * the engine scene whose workers will copy its skin matrices. */
+  if (!d.has_host || !d.on || !d.bound || d.units.world != world ||
+      !d.plant.on || !plant_skin.requested || d.hold)
+    return 0;
   TfpSnapshot scene;
-  if (!tfp_snapshot(mem(), TFP_SNAPSHOT_FULL, &scene, NULL, 0) || scene.world != world ||
+  if (!tfp_snapshot(mem(), TFP_SNAPSHOT_FULL, &scene, NULL, 0) ||
       scene.camera_kind != 6 || !scene.safe || !scene.weapon_ready ||
       scene.aiming || scene.shoulder_aim || scene.reloading)
     return 0;

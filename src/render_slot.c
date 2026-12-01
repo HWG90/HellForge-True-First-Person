@@ -173,6 +173,7 @@ static uint64_t early_rig;
 static bool early_on;
 static volatile LONG early_patched, early_left, early_kept_nodes;
 static volatile LONG carry_guard = 1, carry_rejected, carry_stale, carry_matched;
+static volatile LONG carry_scenes, carry_ready_scenes;
 static struct { volatile LONG64 frame, binding; } carry_scene;
 static volatile LONG64 *skin_frame_ref(void);
 
@@ -184,6 +185,8 @@ static void skin_carry_scene(uint64_t world) {
   InterlockedExchange64(&carry_scene.frame, 0);
   if (!early_on || b->frame != frame - 1 || !b->carry_binding) return;
   const uint64_t binding = tfp_arm_drive_skin_scene(world);
+  InterlockedIncrement(&carry_scenes);
+  if (binding) InterlockedIncrement(&carry_ready_scenes);
   InterlockedExchange64(&carry_scene.binding, (LONG64)binding);
   InterlockedExchange64(&carry_scene.frame, frame);
 }
@@ -551,10 +554,12 @@ static void early_publish(const TfpArmSkinFrame *carry) {
 }
 void tfp_render_slot_set_skin_early(bool on) { early_on = on; }
 void tfp_render_slot_set_skin_carry_guard(bool on) { InterlockedExchange(&carry_guard, on); }
-void tfp_render_slot_skin_carry_counts(uint64_t *matched, uint64_t *rejected, uint64_t *stale) {
+void tfp_render_slot_skin_carry_counts(uint64_t *matched, uint64_t *rejected, uint64_t *stale, uint64_t *scenes, uint64_t *ready) {
   *matched = (uint64_t)InterlockedExchange(&carry_matched, 0);
   *rejected = (uint64_t)InterlockedExchange(&carry_rejected, 0);
   *stale = (uint64_t)InterlockedExchange(&carry_stale, 0);
+  *scenes = (uint64_t)InterlockedExchange(&carry_scenes, 0);
+  *ready = (uint64_t)InterlockedExchange(&carry_ready_scenes, 0);
 }
 void tfp_render_slot_skin_early_counts(uint64_t *patched, uint64_t *left, uint64_t *kept) {
   *patched = (uint64_t)InterlockedExchange(&early_patched, 0), *left = (uint64_t)InterlockedExchange(&early_left, 0);
