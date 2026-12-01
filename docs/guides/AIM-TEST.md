@@ -220,3 +220,10 @@ placements as the original cycle.
 [Before and after aim footage](/home/goose/.cache/tfp-normal-aim-release-edit.zp7snzqk/normal-aim-editor-comparison.mp4) ·
 [Preview screenshot](/home/goose/.cache/tfp-normal-aim-release-edit.zp7snzqk/editor-normal-aim-preview.png) ·
 [Editor and action receipt](/home/goose/.cache/tfp-normal-aim-release-edit.zp7snzqk/verified-editor-aim.json)
+
+The tested build was installed locally. A fresh HellForge launch loaded
+the verified DLL and reached the ship with focus on DP-1. The original
+placement and camera configuration passed their checksum checks.
+
+[Loader receipt](/home/goose/.cache/tfp-normal-aim-release-edit.zp7snzqk/promotion/promoted-loader.log) ·
+[Installed checksums](/home/goose/.cache/tfp-normal-aim-release-edit.zp7snzqk/promotion/promoted.sha256)
