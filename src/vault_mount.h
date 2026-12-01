@@ -20,15 +20,24 @@ typedef struct TfpVaultTurn {
   TfpGraftMatrix previous, correction;
 } TfpVaultTurn;
 
+static inline bool tfp_vault_turn_interested(TfpVaultTurn *state, uint64_t tick, uint32_t mask) {
+  if (state->tick && (!tick || tick < state->tick || tick - state->tick > 80 || (mask != 0 && mask != 0x20)))
+    *state = (TfpVaultTurn){0};
+  if (!tick) return false;
+  if (mask == 0x20 || (mask == 0 && (state->mask == 0x20 ||
+      (state->began ? tick - state->began < 120 : state->released && tick - state->released <= 70))))
+    return true;
+  if (state->tick) *state = (TfpVaultTurn){0};
+  return false;
+}
+
 /* The sprint pose can be released during render preparation, before the
  * forwarded camera sample sees the action end. Use the current controller
  * mask and the evaluated root relative to the rig eye. Decay the local
  * rotation about the root's own pivot so the game's translation still runs. */
 static inline bool tfp_vault_turn_step(TfpVaultTurn *state, uint64_t tick, uint32_t mask,
                                        const TfpGraftMatrix *root, const TfpGraftMatrix *eye, TfpGraftMatrix *out) {
-  if (!tick || tick < state->tick || tick - state->tick > 80 || (mask != 0 && mask != 0x20))
-    *state = (TfpVaultTurn){0};
-  if (!tick || (mask != 0 && mask != 0x20)) return false;
+  if (!tfp_vault_turn_interested(state, tick, mask)) return false;
 
   TfpGraftMatrix pose = tfp_graft_relative(root, eye);
   pose.values[12] = pose.values[13] = pose.values[14] = 0;

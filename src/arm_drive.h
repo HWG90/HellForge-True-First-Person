@@ -131,7 +131,7 @@ void tfp_arm_drive_set_bend(bool on);
 /* Round 69: the drive's writes are made before the render preparation (src/write_point.h, arms_prepare.txt), where the screen
  * shows them; only the probe's reading words change. */
 void tfp_arm_drive_set_early_point(bool on);
-void tfp_arm_drive_set_vault_mount(bool on);
+void tfp_arm_drive_set_vault_mount(bool rotation, bool translation);
 
 /* The action hold (a probe; docs/design/ACTION-CAMERA.md "Action hold"). Off at the start and for good
  * unless this is called with true; off, nothing below differs from before. While on (the controller is

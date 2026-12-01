@@ -4212,6 +4212,38 @@ relative to the camera was 1.70 degrees and 20.36 mm.
 [Liberator vault footage](/home/goose/.cache/tfp-registry-presentation.2IIgjisq/registry-resumed-vault.mp4) ·
 [Vault measurements](/home/goose/.cache/tfp-registry-presentation.2IIgjisq/registry-vault-measurements.json)
 
+#### Default vault rotation
+
+The rotation correction runs during the native vault and its release
+window. The drawn-camera translation correction remains behind
+`vault_mount_on.txt`. The default path skips matrix sampling during
+ordinary carry and uses the existing game pose through the vault.
+Both corrections can be suppressed for a comparison with
+`vault_mount=off` in `shake_try.txt`.
+
+The draw transaction now refreshes and restores parts whose external
+matrices come from the rifle even when another rig branch owns them.
+The fixture models a fitted grip parented to the rig and mounted on
+the rifle's matrices. It verifies the grip's position through the
+corrected draw and exact restoration afterwards at 30 and 120 FPS
+with both Animated Arms settings.
+
+Two live stock Liberator sprint vaults at 120 FPS used the default
+rotation policy. The earlier control measured a peak receiver step
+of 24.10 degrees and 88.04 mm relative to the camera. The two default
+runs measured 1.64 and 1.71 degrees, and 20.94 and 20.20 mm. A
+walking vault measured 0.65 degrees and recorded zero correction
+writes. The P-2 Peacemaker measured 1.00 degree on the same sprint
+route with zero correction writes. The MG-43 sprint crossing
+measured 1.89 degrees and 21.80 mm over a release with 15 rotation
+writes and zero translation writes. Every valid recording kept the
+game focused through the input sequence. The fitted Hyena remains
+a mission test because the loadout harness requires a mission to
+equip the grip.
+
+[Liberator comparison at quarter speed](/home/goose/.cache/tfp-vault-default.YXsKBaYx/liberator-default-vault-comparison.mp4) ·
+[Default vault measurements](/home/goose/.cache/tfp-vault-default.YXsKBaYx/default-vault-measurements.json)
+
 [Stock Liberator comparison at quarter speed](/home/goose/.cache/tfp-dev-room-vault-turn.JVzKU7Mt/liberator-vault-turn-comparison.mp4) ·
 [Per-draw movement from the live captures](/home/goose/.cache/tfp-dev-room-vault-turn.JVzKU7Mt/room-turn-measurements.json) ·
 [Equipped weapon identity](/home/goose/.cache/tfp-dev-room-vault-turn.JVzKU7Mt/room-liberator.json) ·

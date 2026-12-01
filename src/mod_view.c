@@ -954,7 +954,7 @@ static bool plant_carry =
 static int shake_style = -1, shake_arms = -1; /* round 78 lever (shake_try.txt): -1 the user's, 0 off / Stable, 1 on / Bodycam */
 static void option_arms(void *user, bool on) { (void)user; arms_option = on; arms_live = shake_arms >= 0 ? shake_arms == 1 : on; }
 #ifdef TFP_FEEL
-static bool plant_stationary, plant_skin_requested, vault_mount_trial;
+static bool plant_stationary, plant_skin_requested, vault_translation_trial;
 /* Round 78 lever (feel build, a test): shake_try.txt in the user's folder (beside locked_view.json), read once a second:
  * words style=bodycam|stable|user and arms=on|off|user override the camera style and Animated arms live; fire=off: sustained
  * fire does not hide the arm copy (src/arm_weight.h tfp_arm_fire_step). plant=off restores the arm copy for comparisons.
@@ -964,7 +964,8 @@ static bool plant_stationary, plant_skin_requested, vault_mount_trial;
  * fitted_skin=off skips the skin copy for fitted grips.
  * fitted_release=legacy lets the previous fitted-wrist release rule run.
  * cover_elbow=legacy uses the previous trigger-side cover blend.
- * fitted_skin=root keeps the previous fit frame for comparison. */
+ * fitted_skin=root keeps the previous fit frame for comparison.
+ * vault_mount=off hands the full vault transition back to the game. */
 static void shake_try_poll(uint64_t now) {
   static uint64_t next;
   static char told[96] = "";
@@ -986,7 +987,8 @@ static void shake_try_poll(uint64_t now) {
   plant_stationary = strstr(text, "plant_stationary=on") != NULL;
   const bool raw_skin = strstr(text, "plant_skin=raw") != NULL;
   plant_skin_requested = strstr(text, "plant_skin=off") == NULL;
-  tfp_arm_drive_set_vault_mount(vault_mount_trial && strstr(text, "vault_mount=off") == NULL);
+  const bool vault = strstr(text, "vault_mount=off") == NULL;
+  tfp_arm_drive_set_vault_mount(vault, vault && vault_translation_trial);
   tfp_arm_drive_set_plant_skin(plant_skin_requested);
   tfp_arm_drive_set_fitted_plant(strstr(text, "fitted_release=legacy") == NULL);
   tfp_arm_drive_set_cover_elbow(strstr(text, "cover_elbow=legacy") == NULL);
@@ -2219,11 +2221,11 @@ static void start(void) {
         tfp_arm_drive_set_hand_trace(hand_trace);
         strcpy(slash + 1, "vault_mount_on.txt");
         FILE *vault_mount_file = fopen(parts_path, "r");
-        vault_mount_trial = vault_mount_file != NULL;
+        vault_translation_trial = vault_mount_file != NULL;
         if (vault_mount_file) fclose(vault_mount_file);
-        tfp_arm_drive_set_vault_mount(vault_mount_trial);
-        tfp_camera_set_draw_sample(hand_trace || vault_mount_trial);
-        if (vault_mount_trial) say("Test: vault_mount_on.txt: carry the rifle and arms together through a native vault reset");
+        tfp_arm_drive_set_vault_mount(true, vault_translation_trial);
+        tfp_camera_set_draw_sample(hand_trace || vault_translation_trial);
+        if (vault_translation_trial) say("Test: vault_mount_on.txt: follow the drawn camera's translation through a native vault reset");
         if (hand_trace) say("Test: hand_trace.txt: both wrists and elbows relative to the receiver, receiver relative to the camera, at entry and after the arm drive's writes");
         strcpy(slash + 1, "plant_melee_off.txt");
         FILE *melee_off = fopen(parts_path, "r");

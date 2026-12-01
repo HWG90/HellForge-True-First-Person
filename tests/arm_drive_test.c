@@ -157,6 +157,7 @@ static bool evaluates_rig, evaluates_glove; /* round 67: World.update_unit evalu
 static bool evaluates_tree, cascades_rig;
 static TfpCameraDrawSample vault_camera;
 static bool vault_fixture;
+enum { LOOSE_GRIP = 602 };
 static bool camera_sample(uint32_t camera, TfpCameraDrawSample *out) {
   if (!vault_fixture || camera != CAMERA) return false;
   *out = vault_camera;
@@ -198,7 +199,7 @@ static bool update_unit(void *user, uint64_t function, uint64_t world, uint32_t 
   calls[call_count].unit = unit, calls[call_count].node = 0, calls[call_count++].update = true;
   updates++;
   if ((evaluates_rig && unit == RIG) || (evaluates_glove && unit == GLOVE)) evaluate_all(unit);
-  if (evaluates_tree && (unit == GUN || unit == 603 /* FOREGRIP */ || unit == OPTIC)) evaluate_all(unit);
+  if (evaluates_tree && (unit == GUN || unit == 603 /* FOREGRIP */ || unit == OPTIC || unit == LOOSE_GRIP)) evaluate_all(unit);
   if (cascades_rig && unit == RIG) evaluate_all(GUN);
   if (unit == PRIVATE_ARMS) { /* round 82: the private arms are linked to nothing: each root's world is its local, then the rest */
     TfpGraftLocal local;
@@ -253,7 +254,7 @@ static void vault_setup(bool animated) {
   tfp_arm_drive_set_grip(true, false);
   tfp_arm_drive_set_game_ik_alone(!animated);
   tfp_arm_drive_set_early_point(true);
-  tfp_arm_drive_set_vault_mount(true);
+  tfp_arm_drive_set_vault_mount(true, true);
   const TfpGraftMatrix eye = vault_world(RIG, TFP_GRAFT_RIG_EYE);
   put(worlds_of(CAMERA), &eye, sizeof eye);
   vault_camera = (TfpCameraDrawSample){.sequence = 1, .tick_ms = 1000, .camera_unit = CAMERA, .mask = 0x20};
@@ -263,6 +264,7 @@ static void vault_setup(bool animated) {
 
 static void test_vault_mount(bool animated) {
   vault_setup(animated);
+  tfp_arm_drive_set_vault_mount(false, true);
   const TfpGraftMatrix eye = vault_world(RIG, TFP_GRAFT_RIG_EYE);
   CHECK(!tfp_arm_drive_render(WORLD, true));
   vault_camera.mask = 0;
@@ -305,12 +307,18 @@ static void test_vault_mount(bool animated) {
 
 static void test_vault_turn(bool animated, unsigned frame_ms) {
   vault_setup(animated);
+  tfp_arm_drive_set_vault_mount(true, false);
+  make_unit(LOOSE_GRIP, 2, object_of(RIG), (1u << 16) | 2);
+  p64(object_of(LOOSE_GRIP) + 0x78, worlds_of(GUN));
+  p64(object_of(RIG) + 0x1d8, object_of(LOOSE_GRIP));
+  evaluate_all(LOOSE_GRIP);
   uintptr_t controls;
   CHECK(read_fake(&f, memory.game + FP_CONTROLLER, &controls, sizeof controls));
   const unsigned root = TFP_GRAFT_RIG_ROOT;
   const TfpGraftMatrix prior_root = vault_world(RIG, root);
   const TfpGraftMatrix prior_rifle = vault_world(GUN, 0);
   const TfpGraftMatrix prior_optic = vault_world(OPTIC, 0);
+  const TfpGraftMatrix prior_grip = vault_world(LOOSE_GRIP, 0);
   const TfpGraftMatrix prior_glove = vault_world(GLOVE, 0);
   const TfpGraftMatrix prior_left = vault_world(RIG, 13), prior_right = vault_world(RIG, 34);
   const TfpGraftMatrix prior_eye = vault_world(RIG, TFP_GRAFT_RIG_EYE), camera = vault_world(CAMERA, 0);
@@ -328,18 +336,23 @@ static void test_vault_turn(bool animated, unsigned frame_ms) {
   evaluate_all(GUN);
   evaluate_all(OPTIC);
   evaluate_all(GLOVE);
+  evaluate_all(LOOSE_GRIP);
   const TfpGraftMatrix game_root = vault_world(RIG, root), game_rifle = vault_world(GUN, 0);
+  const TfpGraftMatrix game_grip = vault_world(LOOSE_GRIP, 0);
+  CHECK(memcmp(&prior_grip, &game_grip, sizeof game_grip) != 0);
   n32(controls, 0);
   tfp_arm_drive_set_rest(1000 + frame_ms, TFP_ARM_REST_NONE, 0);
   CHECK(tfp_arm_drive_render(WORLD, true) && stats().owned == 1);
-  const TfpGraftMatrix prior[] = {prior_root, prior_rifle, prior_optic, prior_glove, prior_left, prior_right, prior_eye, camera};
-  const TfpGraftMatrix shown[] = {vault_world(RIG, root), vault_world(GUN, 0), vault_world(OPTIC, 0), vault_world(GLOVE, 0),
+  const TfpGraftMatrix prior[] = {prior_root, prior_rifle, prior_optic, prior_glove, prior_grip, prior_left, prior_right, prior_eye, camera};
+  const TfpGraftMatrix shown[] = {vault_world(RIG, root), vault_world(GUN, 0), vault_world(OPTIC, 0), vault_world(GLOVE, 0), vault_world(LOOSE_GRIP, 0),
                                   vault_world(RIG, 13), vault_world(RIG, 34), vault_world(RIG, TFP_GRAFT_RIG_EYE), vault_world(CAMERA, 0)};
   for (unsigned n = 0; n < sizeof prior / sizeof prior[0]; ++n)
     for (unsigned i = 0; i < 16; ++i) CHECK(fabsf(prior[n].values[i] - shown[n].values[i]) < .0001f);
   tfp_arm_drive_after_render();
   const TfpGraftMatrix restored = vault_world(GUN, 0);
   CHECK(!memcmp(&restored, &game_rifle, sizeof restored));
+  const TfpGraftMatrix restored_grip = vault_world(LOOSE_GRIP, 0);
+  CHECK(!memcmp(&restored_grip, &game_grip, sizeof restored_grip));
 
   float last = 0;
   for (unsigned ms = frame_ms; ms < 120; ms += frame_ms) {
@@ -2560,7 +2573,6 @@ static void test_grip_drawn_line(void) {
 }
 /* Round 36: a grip unit that is not a child of the gun but hangs on one of its nodes from elsewhere (a child of the rig
  * whose external array is the gun's): seen, listed as from elsewhere, and held. */
-enum { LOOSE_GRIP = 602 };
 static void test_grip_mounted_from_rig(void) {
   static const float zero[3] = {0, 0, 0};
   float ahead[3];
