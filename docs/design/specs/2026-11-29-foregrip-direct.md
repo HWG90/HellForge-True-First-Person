@@ -3416,3 +3416,46 @@ The guard is merged into the opt-in prototype.
 [Matched swap and launcher traces](/home/goose/.cache/tfp-skin-scene.Z7Ock4AP/swap-summary.json) ·
 [Half-speed swap and launcher comparison](/home/goose/.cache/tfp-skin-scene.Z7Ock4AP/weapon-swap-comparison.mp4) ·
 [First live guard trial](/home/goose/.cache/tfp-skin-identity.CHCRkMnv/swap-summary.json)
+
+#### Use guarded planted arms with Animated Arms
+
+The feel build now uses the guarded skin presentation and evaluated
+fitted-grip socket by default. The additional scene slot goes in
+after the existing preparation and skin hooks. A refusal at the
+scene slot leaves those hooks available. The test override
+`plant_skin=off` restores the earlier arm rendering for comparisons.
+
+Mission 20 replayed walking into rock cover, simultaneous turn and
+strafe, aim, firing, reload and sprint at 120 degrees and 60 FPS.
+The stock Liberator ran in Bodycam and Stable. A separate Bodycam
+pair used the actual 13-node Vertical Grip. The first Bodycam run
+used the saved Animated Arms setting with no override file. The
+paired runs started within 2 mm and 1.5 degrees of one another.
+
+Both wrists had zero receiver-relative step at trace precision
+between fully planted frames in each replay. The three default
+passes used 1,667 skin carry frames and accepted 2,395 verified
+worker refills. Six refills lacked a matching ready binding and
+were skipped. No unverified refill was applied. The planted path
+added no receiver motion on its frames, and handed off during
+native reload and sprint. The three default passes passed the
+camera checks with zero misses. The earlier Stable rendering had
+one 61 mm camera step over the limit. The trajectories diverged
+slightly on the rock during the run.
+
+The Vertical Grip support hand still changes pose during the
+native cover turn. The planted rendering reduced the support hold
+weight during two cover windows. The earlier rendering did so
+during one. The trigger hand stayed seated through the turns.
+Separate repeated cover passes are needed to compare the support
+hand's timing under the same native rifle movement.
+
+The feel build, both arm-drive fixtures, the skin patch suite and
+the write-point suite passed. The tested DLL loaded on the normal
+profile after a clean restart. The game was focused on DP-1 at the
+ship. Both saved settings files matched their pre-test checksums.
+
+[Live measurements](/home/goose/.cache/tfp-skin-default.CfSdMur7/verified-default.json) ·
+[Half-speed comparisons](/home/goose/.cache/tfp-skin-default.CfSdMur7/planted-arms-comparison.mp4) ·
+[Loader receipt](/home/goose/.cache/tfp-skin-default.CfSdMur7/promotion/promoted-loader.log) ·
+[Installed checksums](/home/goose/.cache/tfp-skin-default.CfSdMur7/promotion/promoted.sha256)
