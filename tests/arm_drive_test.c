@@ -4897,6 +4897,11 @@ static void test_planted_fitted_grip(void) {
   while (tfp_arm_drive_hand_take(trace, 32)) {}
   tfp_arm_drive_set_plant_melee(true);
   const TfpArmHands held = planted_draw(2800);
+  CHECK(held.has_grip && held.has_reach);
+  for (unsigned axis = 0; axis < 3; ++axis) {
+    CHECK(fabsf(held.grip_target[axis] - held.grip_solved[axis]) < 1e-3f);
+    CHECK(fabsf(held.grip_solved[axis] - held.left_wrist[axis]) < 1e-3f);
+  }
   CHECK(held.right_plant == 1 && !held.melee);
   tfp_arm_drive_set_grip_thumb(true); /* the fitting stays solved while the cached support pose is invalidated */
   const TfpGraftMatrix turn = {.values = {0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, .40f, 0, 0, 1}};
@@ -4911,6 +4916,7 @@ static void test_planted_fitted_grip(void) {
   put(worlds_of(BODY) + 64 * 84, &body_now[84], sizeof body_now[84]);
   tfp_arm_drive_set_grip(false, false);
   const TfpArmHands first = planted_draw(2880);
+  CHECK(first.has_grip && !first.has_reach);
   CHECK(first.left_plant == 0 && first.right_plant == 1);
   for (uint64_t now = 2896; now < 3680; now += 16) planted_draw(now);
   const TfpArmDriveVisible released = vis_take();

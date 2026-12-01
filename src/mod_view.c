@@ -1480,7 +1480,7 @@ static void arms_tick(void) {
           const TfpArmHands *sample = &ring[i];
           static const char *const names[] = {"receiver", "left_elbow", "left_wrist", "right_elbow", "right_wrist"};
           const float *const poses[] = {sample->receiver, sample->left_elbow, sample->left_wrist, sample->right_elbow, sample->right_wrist};
-          char line[512];
+          char line[640];
           int at = snprintf(line, sizeof line, "Hands: frame=%llu tick=%llu weapon=%u animated=%d weight=%.2f point=%s plant=%d share=%.2f,%.2f",
                             (unsigned long long)sample->frame, (unsigned long long)sample->now, sample->weapon,
                             sample->animated, (double)sample->weight, sample->written ? "written" : "entry", sample->planted,
@@ -1489,6 +1489,14 @@ static void arms_tick(void) {
             const float *pose = poses[p];
             at += snprintf(line + at, sizeof line - (size_t)at, " %s=%.4f,%.4f,%.4f/%.2f,%.2f,%.2f", names[p],
                            (double)pose[0], (double)pose[1], (double)pose[2], (double)pose[3], (double)pose[4], (double)pose[5]);
+          }
+          const char *const names_grip[] = {"grip_node", "grip_target", "grip_solved"};
+          const float *const grip[] = {sample->grip_node, sample->grip_target, sample->grip_solved};
+          const bool seen[] = {sample->has_grip, sample->has_reach, sample->has_reach};
+          for (unsigned p = 0; p < sizeof seen / sizeof *seen && at >= 0 && (size_t)at < sizeof line; ++p) {
+            if (!seen[p]) continue;
+            at += snprintf(line + at, sizeof line - (size_t)at, " %s=%.4f,%.4f,%.4f", names_grip[p],
+                           (double)grip[p][0], (double)grip[p][1], (double)grip[p][2]);
           }
           say("%s melee=%d", line, sample->melee);
         }

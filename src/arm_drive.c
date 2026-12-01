@@ -1984,6 +1984,8 @@ static void vis_begin(const Units *u, bool drive_on) {
     else v->ik_kept++;
   }
 }
+static void hand_trace_reach(const Units *u, const TfpGraftMatrix *root, const TfpGraftMatrix *aim, const TfpGraftMatrix arm[3]);
+
 /* The left arm (nodes 10, 12, 13) of the game's own pose reached onto the fitted grip's node in
  * node 7's frame (the rig's presentation root, which nothing of this mod writes), the fingers closed round it; written as the
  * drive writes (the game's record kept for restore() after the draw); only joints that differ. With carry_pose, return the
@@ -2080,6 +2082,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose)
   d.grip.ik.pinned = have; /* nothing pins the game's own hand: once held, the distance from it is not asked */
   d.grip.ik.pose_pole = d.grip.pole == TFP_REACH_POLE_POSE; /* round 70: the elbow on the game's own side */
   const TfpOffhandResult r = tfp_offhand_step(&d.grip.ik, &arm[0], &arm[1], &arm[2], have ? &aim : NULL, have, seconds);
+  if (have) hand_trace_reach(u, &rig_now[TFP_GRAFT_RIG_ROOT], &aim, arm);
   tfp_graft_set_local(&target[TFP_OG_UPPER], &arm[0]), tfp_graft_set_local(&target[TFP_OG_FORE], &arm[1]), tfp_graft_set_local(&target[TFP_OG_HAND], &arm[2]);
   if (have) {
     d.grip.finger_weight = r.weight, d.grip.vertical = grip_vertical(u->weapon, grip.values + 4);
@@ -2310,8 +2313,29 @@ unsigned tfp_arm_drive_shake_take(TfpArmShake *out, unsigned max) {
 }
 
 enum { HAND_RING = 256, RIG_RIGHT_SHOULDER = 30, RIG_RIGHT_ELBOW = 32, RIG_RIGHT_HAND = 34 };
-static struct { bool on; unsigned head, count; TfpArmHands ring[HAND_RING]; } hands;
+static struct {
+  bool on, has_reach;
+  unsigned head, count;
+  float grip_target[3], grip_solved[3];
+  TfpArmHands ring[HAND_RING];
+} hands;
+
+static void hand_trace_reach(const Units *u, const TfpGraftMatrix *root, const TfpGraftMatrix *aim, const TfpGraftMatrix arm[3]) {
+  if (!hands.on) return;
+  TfpGraftMatrix receiver;
+  if (!world_of(u->weapon, 0, &receiver)) return;
+  const TfpGraftMatrix root_to_receiver = tfp_graft_relative(root, &receiver);
+  const TfpGraftMatrix target = tfp_graft_product(aim, &root_to_receiver);
+  const TfpGraftMatrix shoulder = tfp_graft_product(&arm[0], &root_to_receiver);
+  const TfpGraftMatrix elbow = tfp_graft_product(&arm[1], &shoulder);
+  const TfpGraftMatrix solved = tfp_graft_product(&arm[2], &elbow);
+  memcpy(hands.grip_target, target.values + 12, sizeof hands.grip_target);
+  memcpy(hands.grip_solved, solved.values + 12, sizeof hands.grip_solved);
+  hands.has_reach = true;
+}
+
 static void hand_sample(const Units *u, bool written) {
+  if (!written) hands.has_reach = false;
   if (!hands.on || !d.bound || d.bend || u->gun_away || !u->camera || !u->weapon) return;
   TfpGraftMatrix camera, receiver;
   if (!world_of(u->camera, 0, &camera) || !world_of(u->weapon, 0, &receiver)) return;
@@ -2329,6 +2353,17 @@ static void hand_sample(const Units *u, bool written) {
     if (!world_of(u->rig, nodes[i], &joint)) return;
     const TfpGraftMatrix on_receiver = tfp_graft_relative(&joint, &receiver);
     shake_vector(&on_receiver, limbs[i]);
+  }
+  TfpGraftMatrix grip;
+  if (d.vis.on && d.vis.gun == u->weapon && unit(d.vis.grip_ref) == d.vis.grip && world_of(d.vis.grip, d.vis.grip_node, &grip)) {
+    const TfpGraftMatrix on_receiver = tfp_graft_relative(&grip, &receiver);
+    memcpy(sample.grip_node, on_receiver.values + 12, sizeof sample.grip_node);
+    sample.has_grip = true;
+  }
+  if (written && hands.has_reach) {
+    memcpy(sample.grip_target, hands.grip_target, sizeof sample.grip_target);
+    memcpy(sample.grip_solved, hands.grip_solved, sizeof sample.grip_solved);
+    sample.has_reach = true;
   }
   hands.ring[(hands.head + hands.count) % HAND_RING] = sample;
   if (hands.count < HAND_RING) hands.count++;
@@ -2748,8 +2783,8 @@ static uint32_t drive(const Units *u, bool action, bool reloading) {
       d.stats.redressed++;
     }
   }
-  hand_sample(u, false);
   if (!d.bend) vis_begin(u, true); /* round 67: the probe's first point, before any write */
+  hand_sample(u, false);
   if (!ptr(u->rig + L_UNIT_LOCALS, &locals) || locals != d.locals || !ptr(u->rig + L_UNIT_WORLDS, &rig_worlds) || !rd(locals, current, sizeof current) ||
       (!d.bend && !d.plant.on && !body_matrices(u->body, body)))
     return TFP_ARM_READ;
@@ -3184,8 +3219,8 @@ static bool gik_alone_frame(uint64_t world) {
     if (!restore()) return false;
   }
   if (d.bend || ((!d.bound || !same_units(&u, &d.units) || d.bound_bend) && !bind(&u))) d.bound = false; /* no map: the reach does not run */
-  hand_sample(&u, false);
   vis_begin(&u, false);
+  hand_sample(&u, false);
   d.grip.seen.ik_alone++;
   d.gun_updated = false;
   gik_frame(&u, &a);

@@ -2062,3 +2062,25 @@ hand tracking it.
 [Standing and strafing footage](/home/goose/.cache/tfp-punisher-pump.meAYvnJW/punisher-pump-comparison.mp4) ·
 [Pump measurements](/home/goose/.cache/tfp-punisher-pump.meAYvnJW/pump-summary.json) ·
 [Trace verification](/home/goose/.cache/tfp-punisher-pump.meAYvnJW/verification.log)
+
+The hand trace now records the fitted grip node in receiver space
+at entry and after the writes. The written row also records the
+fitted wrist target and the solver's wrist before planting when the
+solver has a target. These fields use the existing hand-trace flag.
+
+Mission 484 repeated the standing and strafing comparison with this
+trace. In all six cycles the grip node, fitted target, solver wrist
+and rendered wrist crossed 20 mm of rearward travel on the same
+frame. That frame came 49–51 ms after the incoming game wrist
+crossed 20 mm.
+
+Before the pump moved, the fitted solver put the wrist 80–83 mm
+above its target while the grip node was stationary to trace
+precision. With planting enabled, peak rendered separation was
+26.6–35.5 mm. The next correction belongs in the fitted reach
+during the stationary part of the cycle. Keep the grip's existing
+rearward timing and let the support hand go for shell reloads.
+
+[Per-frame grip and wrist comparison](/home/goose/.cache/tfp-punisher-grip-replay.mFqxsnjs/punisher-grip-timing.png) ·
+[Diagnostic measurements](/home/goose/.cache/tfp-punisher-grip-replay.mFqxsnjs/grip-diagnosis.json) ·
+[Standing and strafing footage](/home/goose/.cache/tfp-punisher-grip-replay.mFqxsnjs/punisher-pump-comparison.mp4)
