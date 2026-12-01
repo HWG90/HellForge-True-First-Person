@@ -3864,3 +3864,62 @@ same DLL.
 [Long stock trace results](/home/goose/.cache/tfp-carry-endurance.8OOhswvq/entire-first-pass.json) ·
 [Archived reset check](/home/goose/.cache/tfp-carry-endurance.6EfAq6w4/original-dip-check.json) ·
 [Restored build receipt](/home/goose/.cache/tfp-carry-endurance.mVEgmcjb/verified-normal-loader-hash.log)
+
+#### Separate the camera catch from the vault exit rifle drop
+
+On 120 FPS city mission 185, the stock Liberator repeated the
+same low obstacle in Bodycam and Stable at 90 degrees. Every
+case started at approximately `(-3.84, -9.60, 0.10)`, facing
+`184°`. The walk trials held forward for 0.59 s before the first
+of two climb presses. The sprint trials held forward for 0.30 s
+before sprinting. All six cases showed a native traversal and
+release while the same rifle stayed active. The hand trace shows the
+camera-relative receiver step at entry to the arm hook in all six
+cases, and the footage shows the rifle drop with either arms setting.
+
+The camera trace and the arm hook can see different stages in a
+draw. At the matched steps the helper's presented eye stayed near
+its previous position while the rig, socket, and weapon followed
+the game's downward reset. Pairing the receiver with the helper's
+presented eye puts the drop about 24–25 ms after hold release.
+The renderer's sampled camera unit catches up on the next draw in
+the Bodycam walk pair. Joining the records uses their timestamps
+within 2.1 ms and requires the recorded raw eye and the helper's
+target to agree within 10 mm.
+
+The following is an offline translation replay. It applies the
+difference between the presented eye and native target to the
+first-person mount when that difference jumps after a low vault
+and the native receiver stays close to its position relative to
+the native eye. The replay gate looks for a correction change of
+at least 60 mm within 70 ms of release, with at most 35 mm of
+receiver movement relative to the native eye. The values are the largest translation of the
+receiver relative to the presented eye from 20 ms before release
+to 180 ms after release, in millimetres.
+
+| Input and camera | Animated Arms | Recorded | Replay |
+| --- | --- | ---: | ---: |
+| Walk, Bodycam | On | 128.75 | 1.29 |
+| Walk, Bodycam | Off | 134.68 | 1.19 |
+| Sprint, Bodycam | On | 119.07 | 4.95 |
+| Sprint, Bodycam | Off | 122.46 | 5.20 |
+| Walk, Stable | On | 135.40 | 1.70 |
+| Walk, Stable | Off | 134.49 | 1.46 |
+
+All six offsets were zero by 645–646 ms. The earlier rock-ledge
+rotation does not qualify for this translation. Its measured
+73.02 mm step is unchanged in the same replay. A runtime candidate
+needs the camera and mount from the same draw, one correction for
+the entire visible weapon and arms, and a handoff that preserves
+weapon changes, aim and movement transitions. This replay establishes
+the translation on the sampled exits. Runtime draw order, cleanup,
+fitted weapons, and nearby actions remain to be verified.
+
+The harness returned to the ship on DP-1 with the same loaded DLL
+and matching saved settings.
+
+[Matched on/off footage](/home/goose/.cache/tfp-vault-mount-ab.pbk07vwO/liberator-vault-arms-ab.mp4) ·
+[Live mount readings](/home/goose/.cache/tfp-vault-mount-ab.pbk07vwO/current.json) ·
+[Offline presentation replay](/home/goose/.cache/tfp-vault-mount-ab.pbk07vwO/paired-new-vaults.json) ·
+[Rock-ledge control](/home/goose/.cache/tfp-vault-mount-ab.pbk07vwO/paired-original-vault.json) ·
+[Restored build receipt](/home/goose/.cache/tfp-vault-mount-ab.pbk07vwO/verified-normal-loader.log)
