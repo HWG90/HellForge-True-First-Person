@@ -55,6 +55,7 @@ typedef enum TfpEdCall {
   TFP_ED_V_DRAW,                /* args.commands, args.ncommands; a, b */
   TFP_ED_V_RELEASE,             /* a, b */
   TFP_ED_V_REFRESH_FONT,
+  TFP_ED_S_SHOULDER_AIM,        /* a = game shoulder-aim flag, NIL when unavailable */
   TFP_ED_CALLS
 } TfpEdCall;
 

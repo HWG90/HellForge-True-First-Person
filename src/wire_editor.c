@@ -187,6 +187,13 @@ static bool host_call(void *user, TfpEdCall which, const TfpEdArgs *a, TfpEdRepl
       place_of(st, r[0], reply);
       return true;
     case TFP_ED_S_ACTION_SUPPORTED: args.v[0] = text_n(a->text); PAIR(TFP_RT_E_store_action_supported, &args);
+    case TFP_ED_S_SHOULDER_AIM: {
+      TfpOpsSnapshot snapshot;
+      TfpOpsText why;
+      if (tfp_ops_player_snapshot(&w->ops, &snapshot, &why) == TFP_OPS_TRUE)
+        reply->a.kind = snapshot.shoulder_aim ? TFP_ED_TRUE : TFP_ED_FALSE;
+      return true;
+    }
     case TFP_ED_W_MOUSE_FOCUS: case TFP_ED_W_SHOW_CURSOR: {
       bool focus = false, cursor = true;
       if (!st->p.window || !st->p.window(st->p.user, &focus, &cursor)) { ed_text(&reply->a, "Window state unavailable", 24); return false; }
@@ -297,15 +304,16 @@ static bool rt_update(TfpRtHost *h) { return answer(h, tfp_editor_update(state(W
 static bool rt_is_active(TfpRtHost *h, V *o1) { *o1 = boolean(tfp_editor_is_active(state(W(h))->editor)); return true; }
 static bool rt_cancel(TfpRtHost *h, const char *reason, V *o1, V *o2) { return answer(h, tfp_editor_cancel(state(W(h))->editor, reason), o1, o2); }
 static bool rt_shutdown(TfpRtHost *h, V *o1, V *o2) { return answer(h, tfp_editor_shutdown(state(W(h))->editor), o1, o2); }
-/* Round 20: opened in full aim, the editor begins on its ADS action (src/editor_motion.h), and says so. */
 static TfpEdResult open_editor(Ed *st, const char *kind) {
   TfpOpsSnapshot s;
   TfpOpsText why;
-  const bool aiming = tfp_editor_motion_full_aim(tfp_ops_player_snapshot(&st->w->ops, &s, &why), &s);
-  bool on_ads = false;
-  const TfpEdResult r = tfp_editor_motion_open(st->editor, kind, aiming, &on_ads);
-  if (on_ads)
+  const TfpOpsResult got = tfp_ops_player_snapshot(&st->w->ops, &s, &why);
+  const char *selected;
+  const TfpEdResult r = tfp_editor_motion_open(st->editor, kind, got, &s, &selected);
+  if (selected && !strcmp(selected, "ads"))
     tfp_wire_say(st->w, "Placement editor: opened in full aim: editing the ADS placement (what full aim draws), live; the wheel moves the sight toward you or away");
+  else if (selected)
+    tfp_wire_say(st->w, "Placement editor: queued Normal aim placement; waiting for the game's aim release");
   return r;
 }
 static bool rt_request_open(TfpRtHost *h, V *o1, V *o2) { return answer(h, open_editor(state(W(h)), NULL), o1, o2); }

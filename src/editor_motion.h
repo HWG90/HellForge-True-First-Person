@@ -29,10 +29,13 @@ static inline TfpMotionRuntimeGot tfp_editor_motion_preview(const TfpEditor *e, 
   *out = (TfpActionPlacement){0, 0, 0, rotation[0], rotation[1], rotation[2], TFP_PLACE_YAW | TFP_PLACE_PITCH | TFP_PLACE_ROLL};
   return TFP_MOTION_GOT_VALUE;
 }
-/* Round 20 (tests/editor_ads_test.c): the editor opened in full aim. Not in retail.
- * The action the binder opens the editor on: "ads" in full aim (what the player sees there is the ADS placement:
- * the hip placement's weight is 0 in full aim), NULL otherwise (the editor's own first, idle). */
-static inline const char *tfp_editor_motion_open_action(bool full_aim) { return full_aim ? "ads" : NULL; }
+/* Start on the aim placement the game is showing. With no sampled aim
+ * state, the editor starts on Idle. */
+static inline const char *tfp_editor_motion_open_action(TfpOpsResult got, const TfpOpsSnapshot *s) {
+  if (got != TFP_OPS_TRUE || !s) return NULL;
+  if (s->controller_active) return "ads";
+  return s->shoulder_aim ? "aim" : NULL;
+}
 /* The ADS draft, for the pose helper's ADS placement every frame while the editor is active on the "ads" action
  * (editor_preview_ads in src/motion_runtime.h). NIL: closed, opening, or another action. */
 static inline TfpMotionRuntimeGot tfp_editor_motion_ads_draft(const TfpEditor *e, TfpActionPlacement *out) {
@@ -46,17 +49,14 @@ static inline TfpMotionRuntimeGot tfp_editor_motion_ads_draft(const TfpEditor *e
 static inline bool tfp_editor_motion_editing_ads(const TfpEditor *e) {
   return e && tfp_editor_is_active(e) && !strcmp(tfp_editor_preview_action(e), "ads");
 }
-/* Whether the player is in full aim for the binder's open: the controller active in the player snapshot (`got`, what
- * tfp_ops_player_snapshot answered, and `s`). Not aiming when the snapshot could not be taken. */
-static inline bool tfp_editor_motion_full_aim(TfpOpsResult got, const TfpOpsSnapshot *s) { return got == TFP_OPS_TRUE && s && s->controller_active; }
-/* The binder's open (src/wire_editor.c open_editor; review I2: the test runs this, not a copy): the editor's own request,
- * then, opened in full aim, its ADS action chosen. `*on_ads`: it was. */
-static inline TfpEdResult tfp_editor_motion_open(TfpEditor *e, const char *kind, bool full_aim, bool *on_ads) {
+/* The binder's open, including the initial action selected on success. */
+static inline TfpEdResult tfp_editor_motion_open(TfpEditor *e, const char *kind, TfpOpsResult got,
+                                                const TfpOpsSnapshot *s, const char **selected) {
   TfpEdResult r = tfp_editor_request_open(e, kind);
-  *on_ads = false;
+  *selected = NULL;
   if (r.raised || r.r1.kind != TFP_ED_TRUE) return r;
-  const char *first = tfp_editor_motion_open_action(full_aim);
-  *on_ads = first && tfp_editor_select_action(e, first);
+  const char *first = tfp_editor_motion_open_action(got, s);
+  if (first && tfp_editor_select_action(e, first)) *selected = first;
   return r;
 }
 /* The motion runtime's editor_preview_ads (src/wire_motion.c host_editor_preview_ads; the test runs this, not a copy):

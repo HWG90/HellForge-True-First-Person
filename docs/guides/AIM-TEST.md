@@ -198,3 +198,25 @@ This run exercised reading and applying an existing saved placement.
 
 [Aim transition footage](/home/goose/.cache/tfp-quasar-aim-retry.6nhuwtbl/liberator-normal-to-full-aim.mp4) ·
 [Selected placement and action log](/home/goose/.cache/tfp-quasar-aim-retry.6nhuwtbl/aim-receipt.json)
+
+### Editing Normal aim in the game
+
+The editor previously opened on Idle when requested during shoulder aim.
+In the first trial, opening Normal aim immediately and releasing the aim
+button inside the editor left shoulder aim active. Now Page Up queues
+Normal aim and the editor waits for the game to register the end of
+shoulder aim before taking input.
+
+Mission 428 used the briefing's Liberator at 90° Bodycam and 60 FPS.
+The harness held shoulder aim, pressed Page Up, confirmed that the
+editor was still waiting, and released aim. The Normal aim preview
+then opened. Holding the right arrow moved the preview's right
+offset from 7.59 cm to 20.38 cm. Enter saved that action for the
+Liberator. The draft only reached the settings file when saved.
+After the editor closed, the game settled at hip. A second aim cycle
+applied the saved Normal aim offset and used the same ADS and Idle
+placements as the original cycle.
+
+[Before and after aim footage](/home/goose/.cache/tfp-normal-aim-release-edit.zp7snzqk/normal-aim-editor-comparison.mp4) ·
+[Preview screenshot](/home/goose/.cache/tfp-normal-aim-release-edit.zp7snzqk/editor-normal-aim-preview.png) ·
+[Editor and action receipt](/home/goose/.cache/tfp-normal-aim-release-edit.zp7snzqk/verified-editor-aim.json)

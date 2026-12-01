@@ -461,6 +461,11 @@ TfpEdResult tfp_editor_update(TfpEditor *e) {   /* :227-394 */
     plain(e, TFP_ED_A_INPUT_STATUS, NULL, &capture);
     if (r.a.kind != TFP_ED_FALSE || status_busy(&capture)) return close_editor(e, "Close other menus before positioning the weapon", false);
     if (!gameplay_cursor_ready(e)) return close_editor(e, "Game cursor is owned elsewhere; placement editing cancelled", false);
+    if (!strcmp(action(e), "aim")) {
+      /* Let the game see the aim release before the overlay consumes input. */
+      plain(e, TFP_ED_S_SHOULDER_AIM, NULL, &r);
+      if (r.a.kind != TFP_ED_FALSE) return ok();
+    }
     if (enabled(e)) invoke(e, TFP_ED_C_GET_PLACEMENT, NULL, &r); else plain(e, TFP_ED_S_GET, NULL, &r);
     if (!valid(r.a.kind == TFP_ED_TABLE, &r.place)) return closef(e, "Saved placement unavailable: ", tostr_or(&r.b, "Invalid XYZ", scratch));
     TfpEdPlace saved = r.place;

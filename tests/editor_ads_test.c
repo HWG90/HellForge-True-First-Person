@@ -32,6 +32,7 @@ static TfpEditor *ed;
 static TfpEdPlace live;                                   /* the controller's placement (the hip's) */
 static TfpEdPlace stored[3]; static bool has_stored[3];   /* the store, by action: idle, aim, ads */
 static char saved_action[16]; static unsigned saves;
+static bool game_shoulder_aim;
 static struct { double x, y, wheel; bool click, enter, right; } input;
 static double clock_now = 10;
 static double revision;
@@ -52,6 +53,7 @@ static bool ed_call(void *user, TfpEdCall which, const TfpEdArgs *a, TfpEdReply 
     case TFP_ED_C_SET_PLACEMENT: live = tfp_editor_motion_controller_value(ed, &a->place); r->a.kind = TFP_ED_TRUE; return true; /* as src/wire_editor.c */
     case TFP_ED_C_GET_PLACEMENT: case TFP_ED_S_GET: r->a.kind = TFP_ED_TABLE; r->place = live; return true;
     case TFP_ED_S_TARGET: r->a.kind = r->b.kind = TFP_ED_TEXT; snprintf(r->a.s, sizeof r->a.s, "HYENA"); snprintf(r->b.s, sizeof r->b.s, "me"); return true;
+    case TFP_ED_S_SHOULDER_AIM: r->a.kind = game_shoulder_aim ? TFP_ED_TRUE : TFP_ED_FALSE; return true;
     case TFP_ED_S_GET_ACTION: case TFP_ED_S_BASELINE: {
       const int slot = action_slot(a->text);
       if (has_stored[slot]) { r->a.kind = TFP_ED_TABLE; r->place = stored[slot]; }
@@ -145,13 +147,12 @@ static int frame(void) {
   if (tfp_motion_runtime_update(&runtime, &reason) == TFP_MOTION_RUNTIME_RAISED) { printf("editor ads: motion raised\n"); return 1; }
   return 0;
 }
-static int open_editor(bool controller_active) {
-  bool on_ads = true;
-  /* as src/wire_editor.c: full aim is the player snapshot's controller (review 28, I2) */
-  TfpOpsSnapshot snapshot; memset(&snapshot, 0, sizeof snapshot); snapshot.controller_active = controller_active;
-  const bool aiming = tfp_editor_motion_full_aim(TFP_OPS_TRUE, &snapshot);
-  if (aiming != controller_active) return 1;
-  if (tfp_editor_motion_open(ed, "weapon", aiming, &on_ads).r1.kind != TFP_ED_TRUE || on_ads != aiming) return 1;
+static int open_editor(bool controller_active, bool shoulder_aim) {
+  const TfpOpsSnapshot snapshot = {.controller_active = controller_active, .shoulder_aim = shoulder_aim};
+  const char *selected;
+  if (tfp_editor_motion_open(ed, "weapon", TFP_OPS_TRUE, &snapshot, &selected).r1.kind != TFP_ED_TRUE) return 1;
+  const char *expected = controller_active ? "ads" : shoulder_aim ? "aim" : NULL;
+  if ((selected == NULL) != (expected == NULL) || (selected && strcmp(selected, expected))) return 1;
   for (int i = 0; i < 4 && strcmp(tfp_editor_phase(ed), "active"); i++) if (frame()) return 1;
   return strcmp(tfp_editor_phase(ed), "active") != 0 || frame();
 }
@@ -177,20 +178,20 @@ int main(void) {
   for (int i = 0; i < 5; i++) CHECK(frame() == 0);
   CHECK(has_ads_sent && ads_sent.x == 0 && ads_sent.y == 0 && full_aim_forward() == 0);   /* in full aim, the game's own seat */
 
-  /* Which action the binder opens on: ADS in full aim, the editor's own first (idle) otherwise. */
-  CHECK(tfp_editor_motion_open_action(true) && !strcmp(tfp_editor_motion_open_action(true), "ads") && tfp_editor_motion_open_action(false) == NULL);
-  /* Whether the player is in full aim (src/wire_editor.c open_editor): the snapshot taken and its controller active */
   {
-    TfpOpsSnapshot snapshot; memset(&snapshot, 0, sizeof snapshot); snapshot.controller_active = true;
-    CHECK(tfp_editor_motion_full_aim(TFP_OPS_TRUE, &snapshot) && !tfp_editor_motion_full_aim(TFP_OPS_FALSE, &snapshot));
-    CHECK(!tfp_editor_motion_full_aim(TFP_OPS_TRUE, NULL));
+    TfpOpsSnapshot snapshot = {.controller_active = true, .shoulder_aim = true};
+    CHECK(!strcmp(tfp_editor_motion_open_action(TFP_OPS_TRUE, &snapshot), "ads"));
+    CHECK(tfp_editor_motion_open_action(TFP_OPS_FALSE, &snapshot) == NULL);
+    CHECK(tfp_editor_motion_open_action(TFP_OPS_TRUE, NULL) == NULL);
     snapshot.controller_active = false;
-    CHECK(!tfp_editor_motion_full_aim(TFP_OPS_TRUE, &snapshot));
+    CHECK(!strcmp(tfp_editor_motion_open_action(TFP_OPS_TRUE, &snapshot), "aim"));
+    snapshot.shoulder_aim = false;
+    CHECK(tfp_editor_motion_open_action(TFP_OPS_TRUE, &snapshot) == NULL);
   }
   CHECK(!tfp_editor_motion_editing_ads(NULL) && !tfp_editor_motion_editing_ads(ed));   /* round 20c: the near clip's follow */
 
   /* ---- the report: opened on idle while aiming, a drag moves the hip placement, and full aim draws none of it ---- */
-  CHECK(open_editor(false) == 0 && !strcmp(tfp_editor_preview_action(ed), "idle") && !tfp_editor_motion_editing_ads(ed));
+  CHECK(open_editor(false, false) == 0 && !strcmp(tfp_editor_preview_action(ed), "idle") && !tfp_editor_motion_editing_ads(ed));
   CHECK(drag(900, 700, 1100, 700) == 0);
   CHECK(live.v[0] > .15 + .05);                       /* the editor did move something: the hip placement */
   CHECK(full_aim_right() == 0 && full_aim_forward() == 0);   /* and in full aim nothing moved: "the weapon would not move" */
@@ -198,7 +199,7 @@ int main(void) {
   for (int i = 0; i < 3; i++) CHECK(frame() == 0);
 
   /* ---- opened in full aim: on the ADS action, and the drag and the wheel move what full aim draws, live ---- */
-  CHECK(open_editor(true) == 0 && !strcmp(tfp_editor_preview_action(ed), "ads") && tfp_editor_motion_editing_ads(ed));
+  CHECK(open_editor(true, false) == 0 && !strcmp(tfp_editor_preview_action(ed), "ads") && tfp_editor_motion_editing_ads(ed));
   const unsigned sends_before = ads_sends;
   input.x = 900; input.y = 700; input.click = true; CHECK(frame() == 0);
   input.x = 1000; CHECK(frame() == 0);
@@ -225,7 +226,7 @@ int main(void) {
   CHECK(fabs(live.v[0] - .15) < 1e-9 && fabs(live.v[1]) < 1e-9);   /* the hip placement was never touched by it */
 
   /* ---- cancel puts the saved ADS placement back, at once ---- */
-  CHECK(open_editor(true) == 0 && !strcmp(tfp_editor_preview_action(ed), "ads"));
+  CHECK(open_editor(true, false) == 0 && !strcmp(tfp_editor_preview_action(ed), "ads"));
   for (int i = 0; i < 5; i++) { input.wheel = -120; CHECK(frame() == 0); }
   CHECK(fabs(full_aim_forward() - (-.08)) < 1e-9);
   CHECK(tfp_editor_cancel(ed, NULL).r1.kind == TFP_ED_TRUE);
@@ -236,11 +237,29 @@ int main(void) {
    * next time the player aims), and the hip view keeps the editor's retail preview ---- */
   full_aim = false;
   for (int i = 0; i < 3; i++) CHECK(frame() == 0);
-  CHECK(open_editor(false) == 0 && !strcmp(tfp_editor_preview_action(ed), "idle"));
+  CHECK(open_editor(false, false) == 0 && !strcmp(tfp_editor_preview_action(ed), "idle"));
   CHECK(tfp_editor_select_action(ed, "ads") == false);   /* only before it is active: the ">" button is the way once open */
   CHECK(tfp_editor_cancel(ed, NULL).r1.kind == TFP_ED_TRUE);
   for (int i = 0; i < 3; i++) CHECK(frame() == 0);
   CHECK(tfp_editor_motion_ads_draft(ed, &ads_sent) == TFP_MOTION_GOT_NIL);   /* closed: no draft */
+
+  /* Shoulder aim opens its own action and saves only that draft. */
+  const TfpEdPlace saved_ads = stored[2];
+  const TfpOpsSnapshot shoulder = {.shoulder_aim = true};
+  const char *selected;
+  game_shoulder_aim = true;
+  CHECK(tfp_editor_motion_open(ed, "weapon", TFP_OPS_TRUE, &shoulder, &selected).r1.kind == TFP_ED_TRUE);
+  CHECK(selected && !strcmp(selected, "aim"));
+  for (int i = 0; i < 4; i++) CHECK(frame() == 0);
+  CHECK(!strcmp(tfp_editor_phase(ed), "handoff") && saves == 1);
+  game_shoulder_aim = false;
+  for (int i = 0; i < 3; i++) CHECK(frame() == 0);
+  CHECK(!strcmp(tfp_editor_phase(ed), "active") && !strcmp(tfp_editor_preview_action(ed), "aim"));
+  CHECK(drag(900, 700, 1000, 700) == 0);
+  input.enter = true; CHECK(frame() == 0); input.enter = false;
+  CHECK(saves == 2 && !strcmp(saved_action, "aim") && has_stored[1]);
+  CHECK(fabs(stored[2].v[0] - saved_ads.v[0]) < 1e-9 && fabs(stored[2].v[1] - saved_ads.v[1]) < 1e-9);
+  for (int i = 0; i < 3; i++) CHECK(frame() == 0);
 
   tfp_editor_free(ed);
   printf("editor ads: %u checks passed (opened in full aim on the ADS action; drag, wheel and save move what full aim draws, live; cancel puts it back)\n", checks);

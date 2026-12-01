@@ -176,6 +176,9 @@ shoulder aim to see its saved Normal aim placement. Pressing the aim-mode
 switch while holding aim selects full aim and uses the **ADS** placement.
 The default aim-mode switch is the middle mouse button. If the weapon
 resumes full aim on the first hold, use the switch to return to shoulder aim.
+To open the editor on **Normal aim**, press Page Up while in shoulder aim
+and then release aim. The game receives that release before the editor
+takes input.
 
 **In full aim (round 20):** opened while aiming, the editor begins on the ADS action and the log says so. What you drag
 and scroll then moves what full aim draws, live: the ADS placement, on top of the Sight distance in aim if one is set
