@@ -5581,7 +5581,17 @@ static void test_planted_fitted_grip(void) {
   for (uint64_t now = 5100; now <= 5644; now += 16) {
     /* A rapid shoulder movement on the first frame of carry. */
     if (now == 5100) put(locals_of(RIG) + 64 * 10, &kicked_shoulder, sizeof kicked_shoulder);
-    if (now == 5308) put(locals_of(RIG) + 64 * 10, &game_locals[10], sizeof game_locals[10]);
+    /* Re-enter aim before the arm has finished following the fitted grip. */
+    if (now == 5260) {
+      CHECK(prior.left_plant > 0 && prior.left_plant < 1);
+      put(AVATAR + FP_AVATAR_FLAGS + 6, (uint8_t[]){1}, 1);
+      tfp_arm_drive_set_planted(true, TFP_ARM_REST_NONE, false);
+    }
+    if (now == 5308) {
+      put(AVATAR + FP_AVATAR_FLAGS + 6, (uint8_t[]){0}, 1);
+      tfp_arm_drive_set_planted(true, TFP_ARM_REST_STAND, true);
+      put(locals_of(RIG) + 64 * 10, &game_locals[10], sizeof game_locals[10]);
+    }
     if (now >= 5324 && now <= 5484) {
       shifted.at[0] += .0015;
       tfp_arm_drive_set_grip_pose(&shifted);

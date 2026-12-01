@@ -4982,3 +4982,27 @@ and settled within 0.10 mm of the fitted target after the reload.
 [Before and after recording](/home/goose/.cache/tfp-riggs-fixed-native-grip.1sfxmz1t/regular-grip-comparison.mp4) ·
 [New hold measurements](/home/goose/.cache/tfp-riggs-fixed-native-grip.1sfxmz1t/measurements.json) ·
 [Reload release and return](/home/goose/.cache/tfp-riggs-fixed-native-grip.1sfxmz1t/reload-and-return.json)
+
+#### Keep the support arm continuous when aim interrupts the carry return
+
+At 120 FPS in Riggs’ Room, re-entering aim during the fitted Liberator’s
+return to hip abruptly switched from the solved support arm to the
+local joint blend. The game still supplied the same fitted grip on
+that frame. The support elbow stepped as much as 127.5 mm relative to
+the receiver and the wrist stepped 16.4 mm.
+
+The same grip now keeps the shoulder and elbow guides running through
+the handoff to aim. They stop following once the joint blend and
+guides settle, or when the grip or weapon binding changes. Reload
+continues to release the arm for magazine work.
+
+Across four rapid aim exits on the final build, the peak support elbow
+step was 3.29 mm and the peak wrist step was 1.36 mm. The wrist stayed
+within 0.09 mm of the solved grip target in those windows. A turning
+reload still reached 774 mm away and settled within 0.84 mm of the
+target over the final 139 frames. These measurements come from the
+live draw trace. The game window was unavailable to the recorder.
+
+[Baseline](/home/goose/.cache/tfp-riggs-aim-reentry.8gofvo_q/measurements.json) ·
+[Final aim trace measurements](/home/goose/.cache/tfp-riggs-aim-handoff-final.yL64PbVl/measurements.json) ·
+[Turning reload measurements](/home/goose/.cache/tfp-riggs-aim-handoff-final.yL64PbVl/reload-measurements.json)
