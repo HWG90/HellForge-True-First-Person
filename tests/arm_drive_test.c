@@ -5117,7 +5117,7 @@ static void test_planted_fitted_skin(void) {
   tfp_arm_drive_set_plant_skin(true);
   tfp_arm_drive_set_skin_sink(worlds_of(RIG));
   CHECK(!planted_draw(2816).skin);
-  tfp_arm_drive_set_fitted_skin(true);
+  tfp_arm_drive_set_fitted_skin(true, true);
   CHECK(planted_draw(2832).skin);
 
   TfpGraftLocal grip;
@@ -5130,6 +5130,18 @@ static void test_planted_fitted_skin(void) {
   CHECK(settled.skin && settled.has_reach && settled.left_plant == 1 && !sets && !updates);
   CHECK(hand_trace_gap(settled.left_wrist, settled.grip_target) < .001f);
 
+  const unsigned socket = TFP_GRAFT_RIG_SOCKET;
+  TfpGraftLocal pending = game_locals[socket];
+  pending.position[0] += .029f;
+  put(locals_of(RIG) + 64 * socket, &pending, sizeof pending);
+  tfp_arm_drive_set_rest(2856, TFP_ARM_REST_STAND, 0);
+  CHECK(!tfp_arm_drive_render(WORLD, true));
+  TfpArmHands trace[2];
+  CHECK(tfp_arm_drive_hand_take(trace, 2) == 2 && trace[1].skin && trace[1].has_reach);
+  CHECK(!sets && !updates);
+  CHECK(hand_trace_gap(trace[1].left_wrist, trace[1].grip_target) < .001f);
+  put(locals_of(RIG) + 64 * socket, &game_locals[socket], sizeof pending);
+
   grip.position[0] += .003f;
   put(locals_of(FOREGRIP) + 64, &grip, sizeof grip);
   evaluate_all(FOREGRIP);
@@ -5140,7 +5152,7 @@ static void test_planted_fitted_skin(void) {
     set_ik |= calls[i].unit == GUN && !calls[i].update;
   CHECK(set_ik);
   CHECK(planted_draw(2880).skin);
-  tfp_arm_drive_set_fitted_skin(false);
+  tfp_arm_drive_set_fitted_skin(false, false);
   tfp_arm_drive_set_plant_skin(false);
   tfp_arm_drive_set_skin_sink(0);
   tfp_arm_drive_set_hand_trace(false);
