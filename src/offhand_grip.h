@@ -51,6 +51,7 @@ enum { TFP_OG_UPPER = 0, TFP_OG_FORE = 2, TFP_OG_HAND = 3 };
 #define TFP_OG_REACH_KEEP 1.18  /* ...and one held already is let go only beyond this share (round 26) */
 #define TFP_OG_SHOULDER .21     /* the shoulder comes forward by at most this share of the arm's length (round 26) */
 #define TFP_OG_SHOULDER_MPS .6  /* ...moving by at most this many metres a second */
+#define TFP_OG_RELEASE_MPS 1.3  /* endpoint speed during a handoff from a captured reload pose */
 #define TFP_OG_SHIFT_M .60      /* a target further than this from the hand the body's pose drew is not taken... */
 #define TFP_OG_SHIFT_KEEP_M .75 /* ...and one held already is let go only beyond this (round 36b; not asked while pinned) */
 #define TFP_OG_PI 3.14159265358979323846
@@ -85,6 +86,21 @@ static inline bool tfp_reload_grip_return(TfpReloadGrip *s, bool reloading, uint
   return s->returning;
 }
 
+typedef struct TfpReloadCapture {
+  uint64_t started;
+  bool cue;
+} TfpReloadCapture;
+
+/* Give each recovery cue one attempt. Releasing the reload flag can
+ * leave a few frames of reach, but loss of the target, another action,
+ * or a reach that stalls must hand back to the ordinary blend. */
+static inline bool tfp_reload_capture(TfpReloadCapture *s, bool cue, bool eligible, bool settled, uint64_t tick) {
+  if (cue && !s->cue && eligible && !settled) s->started = tick;
+  s->cue = cue;
+  if (!eligible || settled || tick < s->started || tick - s->started >= 350) s->started = 0;
+  return s->started != 0;
+}
+
 /* What a frame did (TfpOffhandResult.reason). */
 enum {
   TFP_OG_IDLE = 0,     /* nothing wanted and nothing left to undo: the poses are the drive's, untouched */
@@ -114,7 +130,7 @@ typedef struct TfpOffhand {
   bool track_target;      /* follow a confirmed first-person grip directly once the hand is fully planted */
   bool freeze_return;      /* use the three joint poses captured at the start of this reload recovery */
   bool return_frozen, return_owned;
-  double written_shoulder[3];
+  double written_position[3][3];
   TfpGraftMatrix return_base[3];
   bool pose_pole;         /* set by the caller each frame (round 70): the elbow bends to the side the given pose has it on (the
                            * game's own elbow, for the reach with Animated arms off), not to the fixed pole */
@@ -412,8 +428,11 @@ static inline TfpOffhandResult tfp_offhand_step(TfpOffhand *s, TfpGraftMatrix *u
     s->return_base[1] = *fore;
     s->return_base[2] = *hand;
     if (!s->return_owned) {
-      for (unsigned i = 0; i < 3; ++i)
-        s->written_shoulder[i] = upper->values[12 + i] + s->shift[i];
+      for (unsigned i = 0; i < 3; ++i) {
+        s->written_position[0][i] = upper->values[12 + i] + s->shift[i];
+        s->written_position[1][i] = fore->values[12 + i];
+        s->written_position[2][i] = hand->values[12 + i];
+      }
     }
     s->return_owned = true;
   }
@@ -519,7 +538,7 @@ static inline TfpOffhandResult tfp_offhand_step(TfpOffhand *s, TfpGraftMatrix *u
   /* On a reload handoff, measure the step from the actual written shoulder.
    * A correction relative to last frame's source would jump if that source changed. */
   if (s->return_owned)
-    tfp_og_sub(s->written_shoulder, S, s->shift);
+    tfp_og_sub(s->written_position[0], S, s->shift);
   if (limit > 0) {
     double d[3];
     tfp_og_sub(want_shift, s->shift, d);
@@ -529,8 +548,40 @@ static inline TfpOffhandResult tfp_offhand_step(TfpOffhand *s, TfpGraftMatrix *u
       cut = true;
     } else memcpy(s->shift, want_shift, sizeof want_shift);
   }
-  if (s->return_owned)
-    for (unsigned i = 0; i < 3; ++i) s->written_shoulder[i] = S[i] + s->shift[i];
+  double position[3][3];
+  for (unsigned j = 0; j < 3; ++j) memcpy(position[j], L[j].p, sizeof position[j]);
+  for (unsigned i = 0; i < 3; ++i) position[0][i] += s->shift[i];
+  const bool handoff = s->return_owned && s->active && !s->return_frozen && !follow;
+  if (handoff) {
+    /* Bound the combined elbow and wrist travel. The individual joint
+     * limits permit a large endpoint step when both bones turn together. */
+    double delta[3][3], angle[3], travel = 0;
+    for (unsigned j = 0; j < 3; ++j) {
+      tfp_og_sub(position[j], s->written_position[j], delta[j]);
+      travel += tfp_og_len(delta[j]);
+      angle[j] = tfp_og_angle(s->o[j], next[j]);
+    }
+    const double upper_len = fmax(a, tfp_og_len(s->written_position[1]));
+    const double fore_len = fmax(b, tfp_og_len(s->written_position[2]));
+    travel += upper_len * angle[0] + fore_len * (angle[0] + angle[1]);
+    const double step = TFP_OG_RELEASE_MPS * seconds;
+    if (travel > step) {
+      const double fraction = step / travel;
+      most = 0;
+      for (unsigned j = 0; j < 3; ++j) {
+        double limited[3][3];
+        bool held;
+        most = fmax(most, tfp_og_towards(s->o[j], next[j], angle[j] * fraction, limited, &held));
+        memcpy(next[j], limited, sizeof limited);
+        tfp_og_rmul_t(next[j], L[j].r, s->c[j]);
+        for (unsigned i = 0; i < 3; ++i)
+          position[j][i] = s->written_position[j][i] + fraction * delta[j][i];
+      }
+      tfp_og_sub(position[0], S, s->shift);
+      cut = any = true;
+    }
+  }
+  if (s->return_owned) memcpy(s->written_position, position, sizeof position);
   if (follow) out.limit_degrees = 180;
   if (s->shift[0] != 0 || s->shift[1] != 0 || s->shift[2] != 0) any = true;
   out.step_degrees = (float)(most * 180 / TFP_OG_PI), out.weight = (float)w, out.cut = cut;
@@ -551,10 +602,10 @@ static inline TfpOffhandResult tfp_offhand_step(TfpOffhand *s, TfpGraftMatrix *u
     memcpy(s->o[j], next[j], sizeof next[j]);
     for (unsigned i = 0; i < 3; ++i)
       for (unsigned k = 0; k < 3; ++k) m[j]->values[4 * i + k] = (float)now[j].r[i][k];
-    if (s->return_frozen)
+    memcpy(now[j].p, position[j], sizeof position[j]);
+    if (j == 0 || s->return_frozen || handoff)
       for (unsigned i = 0; i < 3; ++i) m[j]->values[12 + i] = (float)now[j].p[i];
   }
-  for (unsigned i = 0; i < 3; ++i) now[0].p[i] += s->shift[i], upper->values[12 + i] = (float)now[0].p[i];
   out.shoulder_m = (float)tfp_og_len(s->shift);
   const TfpOgFrame nf = tfp_og_then(&now[1], &now[0]), nh = tfp_og_then(&now[2], &nf);
   double d[3];

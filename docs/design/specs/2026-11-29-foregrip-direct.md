@@ -4767,3 +4767,43 @@ The joint recovery remains available only through the feel build's
 [Standing measurements](/home/goose/.cache/tfp-riggs-reload-chain.sivOpEdG/reattachment-measurements.json) ·
 [Moving measurements](/home/goose/.cache/tfp-riggs-reload-chain.sivOpEdG/moving-reattachment-measurements.json) ·
 [Crash and rollback receipt](/home/goose/.cache/tfp-riggs-reload-chain.sivOpEdG/mission-stop.json)
+
+#### Hand back the captured arm when a weapon switch starts
+
+The captured pose is scoped to one recovery cue, on the same rig,
+weapon and attachment. It expires after 350 ms, on lost eligibility,
+or at settled contact. A switch during the approach exposed a 44.2 mm
+support-wrist step as the solver returned the arm to the stock pose.
+The elbow moved 30.7 mm in the same release window. The existing
+per-joint angular limits still allowed the combined arm to move that
+far in one frame.
+
+During handoff, a shared limit also bounds the elbow and wrist travel
+from the last drawn arm pose. The switch and camera transitions still
+follow the game's action state. In a fresh Riggs' Room run with the
+fitted Liberator and Animated Arms on, peak wrist and elbow steps in the
+first 120 ms of release were 4.7 and 4.6 mm. The earlier blend measured
+13.3 and 13.6 mm in that run. The pistol attached about 0.71 s after the
+switch hold started, with zero fitted reach writes across 198 measured
+pistol frames. The fitted rifle reacquired its grip after switching back.
+
+On the same build, a complete reload reduced the largest pullback
+from 21.7 mm to zero and settled at the end of reload, 75 ms sooner.
+The turning-and-strafing retest also had zero pullback, with 0.150 mm
+as the largest settled hand or elbow step across 203 drawn samples.
+The trace logs positions to 0.001 mm so rounding does not obscure the
+0.2 mm carry check. These runs were measured from live draw traces.
+The X11 window was unmapped, so the recorder did not produce footage
+for these takes.
+
+A read-only package check in the fresh room found zero references for
+the BR-14 Adjudicator package, two for the Liberator and one for the
+fitted grip. The prior crash preceded any Adjudicator reload sample.
+The next rifle needs a loaded weapon package and an attached grip
+verified before measuring its animation.
+
+[Earlier interrupted reach](/home/goose/.cache/tfp-riggs-reload-interrupt.ohCWQsIf/interruption-measurements.json) ·
+[Limited handoff](/home/goose/.cache/tfp-riggs-reload-handoff.gSfY56cW/interruption-measurements.json) ·
+[Complete reload](/home/goose/.cache/tfp-riggs-reload-handoff.gSfY56cW/reattachment-measurements.json) ·
+[Moving retest](/home/goose/.cache/tfp-riggs-reload-handoff.gSfY56cW/fitted-riggs-moving-reload-on-trial-verdict.json) ·
+[Package check](/home/goose/.cache/tfp-riggs-reload-handoff.gSfY56cW/weapon-package-availability.json)

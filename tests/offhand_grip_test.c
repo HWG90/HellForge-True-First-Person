@@ -1250,6 +1250,29 @@ static void test_fitted_reload_return(void) {
   CHECK(!tfp_reload_grip_return(&reload, false, 820, .07f));
 }
 
+static void test_fitted_reload_capture(void) {
+  TfpReloadCapture capture = {0};
+  CHECK(!tfp_reload_capture(&capture, false, true, false, 100));
+  CHECK(tfp_reload_capture(&capture, true, true, false, 110));
+  CHECK(tfp_reload_capture(&capture, false, true, false, 240));
+  CHECK(!tfp_reload_capture(&capture, false, true, true, 255));
+  CHECK(!tfp_reload_capture(&capture, false, true, false, 272));
+
+  CHECK(tfp_reload_capture(&capture, true, true, false, 500));
+  CHECK(!tfp_reload_capture(&capture, true, false, false, 550));
+  CHECK(!tfp_reload_capture(&capture, true, true, false, 565));
+  CHECK(!tfp_reload_capture(&capture, false, true, false, 580));
+  CHECK(tfp_reload_capture(&capture, true, true, false, 700));
+  CHECK(tfp_reload_capture(&capture, true, true, false, 1049));
+  CHECK(!tfp_reload_capture(&capture, true, true, false, 1050));
+  CHECK(!tfp_reload_capture(&capture, true, true, false, 1070));
+
+  capture = (TfpReloadCapture){0}; /* different rig, rifle or attachment */
+  CHECK(!tfp_reload_capture(&capture, false, true, false, 1080));
+  CHECK(tfp_reload_capture(&capture, true, true, false, 1200));
+  CHECK(!tfp_reload_capture(&capture, true, true, false, 10));
+}
+
 static void test_fitted_reload_chain(void) {
   const Arm ready = model();
   const World initial = world(&ready);
@@ -1289,6 +1312,10 @@ static void test_fitted_reload_chain(void) {
     s.freeze_return = false;
     Arm live = ready;
     live.upper.values[14] -= .10f;
+    double turn[3][3];
+    const double axis[3] = {0, 0, 1}, bone[3] = {UPPER, 0, 0};
+    rotation(axis, -.18, turn);
+    live.fore = matrix(turn, bone);
     Arm arm = live;
     TfpOffhand interrupted = s;
     res = tfp_offhand_step(&interrupted, &arm.upper, &arm.fore, &arm.hand, NULL, false, 0);
@@ -1298,6 +1325,9 @@ static void test_fitted_reload_chain(void) {
     CHECK(degrees(&previous.fore, &arm.fore) <= res.limit_degrees + 1e-4);
     CHECK(gap(world(&arm).u.p, world(&previous).u.p) <= TFP_OG_SHOULDER_MPS * seconds + 1e-6);
     for (unsigned frame = 0; frame < fps; ++frame) {
+      CHECK(gap(world(&arm).h.p, world(&previous).h.p) <= TFP_OG_RELEASE_MPS * seconds + 1e-6);
+      CHECK(gap(world(&arm).f.p, world(&previous).f.p) <= TFP_OG_RELEASE_MPS * seconds + 1e-6);
+      previous = arm;
       arm = live;
       res = tfp_offhand_step(&interrupted, &arm.upper, &arm.fore, &arm.hand, NULL, false, seconds);
     }
@@ -1312,6 +1342,7 @@ static void test_fitted_reload_chain(void) {
 
 int main(void) {
   test_fitted_reload_return();
+  test_fitted_reload_capture();
   test_fitted_reload_chain();
   test_fingers();
   test_fingers_on_bind();
