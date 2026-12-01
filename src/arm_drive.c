@@ -290,6 +290,8 @@ static struct {
     unsigned pole;           /* TFP_REACH_POLE_*: the fixed pole in node 7's frame, the game's elbow side, or down and out from the eye */
     bool anchor_on;          /* round 70: the arm hangs from a shoulder fixed in the camera's frame (anchor_eye: right, forward, up) */
     double anchor_eye[3];
+    bool has_receiver_shoulder;
+    double receiver_shoulder[3];
     TfpGraftMatrix hold_k;
     double along[3];
     float hold_turn, hold_tilt; /* degrees, the last frame's, for the log */
@@ -1992,6 +1994,31 @@ static void vis_begin(const Units *u, bool drive_on) {
 }
 static void hand_trace_reach(const Units *u, const TfpGraftMatrix *root, const TfpGraftMatrix *aim, const TfpGraftMatrix arm[3]);
 
+/* The eye can travel quickly relative to the rifle as it leaves ADS.
+ * Limit shoulder motion in the rifle's frame before solving the
+ * fitted wrist. The wrist can still follow the grip directly. */
+static void follow_reach_shoulder(const Units *u, bool settled, double seconds, double shoulder[3]) {
+  TfpGraftMatrix matrix;
+  if (!world_of(u->weapon, 0, &matrix) || !tfp_graft_rigid(&matrix)) {
+    d.grip.has_receiver_shoulder = false;
+    return;
+  }
+  const TfpOgFrame receiver = tfp_og_frame(&matrix);
+  double rel[3], desired[3], delta[3];
+  tfp_og_sub(shoulder, receiver.p, rel);
+  for (unsigned i = 0; i < 3; ++i) desired[i] = tfp_og_dot(rel, receiver.r[i]);
+  tfp_og_sub(desired, d.grip.receiver_shoulder, delta);
+  const double gap = tfp_og_len(delta), limit = TFP_OG_SHOULDER_MPS * seconds;
+  if (settled && d.grip.has_receiver_shoulder && gap > limit) {
+    for (unsigned i = 0; i < 3; ++i) d.grip.receiver_shoulder[i] += delta[i] * (limit / gap);
+    for (unsigned i = 0; i < 3; ++i) {
+      shoulder[i] = receiver.p[i];
+      for (unsigned j = 0; j < 3; ++j) shoulder[i] += d.grip.receiver_shoulder[j] * receiver.r[j][i];
+    }
+  } else memcpy(d.grip.receiver_shoulder, desired, sizeof desired);
+  d.grip.has_receiver_shoulder = true;
+}
+
 /* The left arm (nodes 10, 12, 13) of the game's own pose reached onto the fitted grip's node in
  * node 7's frame (the rig's presentation root, which nothing of this mod writes), the fingers closed round it; written as the
  * drive writes (the game's record kept for restore() after the draw); only joints that differ. With carry_pose, return the
@@ -2050,6 +2077,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose)
         double w[3], rel[3];
         for (unsigned j = 0; j < 3; ++j)
           w[j] = camera.values[12 + j] + d.grip.anchor_eye[0] * camera.values[j] + d.grip.anchor_eye[1] * camera.values[4 + j] + d.grip.anchor_eye[2] * camera.values[8 + j];
+        follow_reach_shoulder(u, same_grip && d.grip.ik.reaching, seconds, w);
         for (unsigned j = 0; j < 3; ++j) rel[j] = w[j] - root->values[12 + j];
         for (unsigned i = 0; i < 3; ++i) d.grip.ik.anchor[i] = rel[0] * root->values[4 * i] + rel[1] * root->values[4 * i + 1] + rel[2] * root->values[4 * i + 2];
         d.grip.ik.has_anchor = true;
@@ -3078,6 +3106,7 @@ uint64_t tfp_arm_drive_kept_take(void) {
 }
 void tfp_arm_drive_set_reach_shoulder(const double *eye) {
   d.grip.anchor_on = eye != NULL;
+  d.grip.has_receiver_shoulder = false;
   if (eye) memcpy(d.grip.anchor_eye, eye, sizeof d.grip.anchor_eye);
 }
 void tfp_arm_drive_set_grip_pose(const TfpGripPose *pose) {

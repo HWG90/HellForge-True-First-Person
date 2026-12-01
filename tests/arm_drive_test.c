@@ -4150,6 +4150,25 @@ static void test_visible_hand_alone(void) {
     printf("arm drive: visible hand: round 70's reach: %s (%zu characters)\n", arm, strlen(arm));
     CHECK(arm && strlen(arm) < 690 && strstr(arm, "shoulder anchored to the eye, elbow down and out from the eye, hold natural") && strstr(arm, "thumb forward"));
     CHECK(strstr(arm, "root 7 axes X(") && strstr(arm, "; entry root 7(") && strstr(arm, "; written root 7("));
+    /* Reframe the eye while the rifle and grip stay put. The shoulder
+     * moves toward the new pose while the wrist stays on the hold. */
+    {
+      const float start = v.arm[TFP_ARM_VIS_WRITTEN][1][0];
+      TfpGraftMatrix camera, moved;
+      CHECK(read_fake(&f, worlds_of(CAMERA), &camera, sizeof camera));
+      moved = camera;
+      for (unsigned i = 0; i < 3; ++i) moved.values[12 + i] += .08f * camera.values[i];
+      put(worlds_of(CAMERA), &moved, sizeof moved);
+      vis_draw(t += 16, note_drawn);
+      v = vis_take();
+      CHECK(fabsf(v.arm[TFP_ARM_VIS_WRITTEN][1][0] + .08f - start) < .018f);
+      CHECK(v.hand[TFP_ARM_VIS_DRAWN].m < .002f && rig_is_games());
+      for (unsigned i = 0; i < 15; ++i) vis_draw(t += 16, note_drawn);
+      v = vis_take();
+      CHECK(v.arm[TFP_ARM_VIS_WRITTEN][1][0] + .08f - start > .04f);
+      CHECK(v.hand[TFP_ARM_VIS_DRAWN].m < .002f && rig_is_games());
+      put(worlds_of(CAMERA), &camera, sizeof camera);
+    }
     tfp_arm_drive_set_reach_style(TFP_REACH_POLE_FIXED, false, false);
     tfp_arm_drive_set_reach_shoulder(NULL);
     for (int i = 0; i < 120; i++) vis_draw(t += 16, note_drawn);

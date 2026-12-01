@@ -2283,3 +2283,50 @@ about 170 ms after aim exit, while planted carry was still fading in.
 
 [Fitted Liberator sprint and ADS footage](/home/goose/.cache/tfp-fitted-sprint-ads.six0H4FS/liberator-sprint-ads-comparison.mp4) ·
 [Fitted Liberator hand and camera measurements](/home/goose/.cache/tfp-fitted-sprint-ads.six0H4FS/handoff-summary.json)
+
+#### Fitted shoulder motion on ADS exit
+
+Mission 37 repeated both ADS exits on the fitted Liberator at
+60 FPS in 90° Bodycam, with Animated Arms off. Each pass changed
+one input to the fitted reach.
+
+| Fitted reach | Standing support-elbow peak | Crouched support-elbow peak |
+| --- | ---: | ---: |
+| Camera shoulder, camera elbow direction, natural wrist | 46.76 mm | 48.45 mm |
+| Rig shoulder | 0.14 mm | 0.33 mm |
+| Rig elbow direction | 44.72 mm | 48.07 mm |
+| Fixed grip-node wrist orientation | 44.46 mm | 46.38 mm |
+
+The camera moves relative to the rifle as the sights lower.
+Keeping the shoulder fixed to the camera transfers that motion
+into the elbow while the wrist is held by the fitted grip. Using
+the rig's shoulder for the diagnostic removed that motion.
+
+[Shoulder, elbow and wrist isolation measurements](/home/goose/.cache/tfp-ads-reach-isolation.IWIA1uTM/handoff-summary.json)
+
+For a settled fitted grip, the reach now follows its eye-based
+shoulder target at up to 0.6 m/s relative to the receiver. The
+wrist still follows the current fitted hold. A different grip
+or a fresh reach starts from the current shoulder target.
+
+Mission 28 repeated the standing and crouched ADS walks and the
+sprint at 60 FPS and 90° Bodycam. The planted support-elbow peaks
+on ADS exit fell from 46.67 and 47.19 mm to 16.54 and 17.40 mm.
+With Animated Arms off the revised peaks were 16.43 and 16.56 mm.
+The sampled camera stayed in first person, and the support-wrist
+peak step during ADS return was about 3.35 mm with planting active.
+
+The planted poses returned to full carry at 568 and 535 ms, about
+120–134 ms later than in mission 11. The largest gaps to the modeled
+wrist target during that blend were 7.68 and 9.78 mm. After full
+carry the largest sampled gap was 2.05 mm. The fitted reach with
+Animated Arms off tracked its wrist target within 0.1 mm.
+
+An experimental wrist constraint during partial planting brought
+the fitted wrist within 2.17 mm on ADS return. It also introduced
+a 15.42 mm wrist step at the end of the sprint handoff when the
+carry weight reached one. The worktree keeps the shoulder limit.
+
+[Fitted shoulder comparison at half speed](/home/goose/.cache/tfp-ads-shoulder-follow.v5Zet39L/liberator-ads-shoulder-comparison.mp4) ·
+[Shoulder limit measurements](/home/goose/.cache/tfp-ads-shoulder-follow.v5Zet39L/handoff-summary.json) ·
+[Experimental wrist constraint measurements](/home/goose/.cache/tfp-ads-seated-grip.HLDzK2hG/handoff-summary.json)
