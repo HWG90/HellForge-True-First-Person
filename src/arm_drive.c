@@ -2819,13 +2819,20 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
   }
   if (d.plant.arm[0].share == 0) d.plant.support_release = PLANT_SUPPORT_HELD;
   if (d.plant.arm[1].share == 0 || d.plant.arm[1].share == 1) d.plant.trigger_release = false;
-  /* A sidearm reload can swing the pistol around a wrist that is still
-   * on the trigger. Give the upper arm and forearm to the animation while
-   * holding the wrist on the gun until its own contact test releases it. */
-  const bool sidearm_reload = d.grip.one_handed && reloading && !action;
   const float trigger_share = d.plant.arm[1].share;
+  bool trigger_articulates = false;
+  if (trigger_share > 0 && reloading && !action) {
+    trigger_articulates = d.grip.one_handed || d.plant.trigger_reload_arm > 0;
+    if (!trigger_articulates && trigger_share == 1) {
+      /* Some reloads swing the elbow around a wrist that is still on the
+       * trigger. Follow that motion before the wrist needs to let go. */
+      const unsigned upper = joint_of(RIG_RIGHT_SHOULDER), fore = joint_of(RIG_RIGHT_ELBOW);
+      const TfpGraftMatrix held_elbow = tfp_graft_product(&d.plant.locals[fore], &d.plant.locals[upper]);
+      trigger_articulates = !within(&held_elbow, &on_socket[fore], .025f, INFINITY);
+    }
+  }
   d.plant.trigger_reload_arm = trigger_share > 0 ?
-      tfp_arm_weight_step(d.plant.trigger_reload_arm, !sidearm_reload, elapsed) : 0;
+      tfp_arm_weight_step(d.plant.trigger_reload_arm, !trigger_articulates, elapsed) : 0;
   const float reload_arm = d.plant.trigger_reload_arm;
   const float trigger_plant = 1.f - reload_arm * reload_arm * (3.f - 2.f * reload_arm);
   const bool returning = fitted_hold && d.plant.arm[0].share > 0 && previous_support_share < 1 &&

@@ -4801,7 +4801,7 @@ static void test_planted_support_reach(void) {
   tfp_arm_drive_set_hand_trace(false);
 }
 
-static void test_planted_trigger_release(void) {
+static void test_planted_trigger_release(bool one_handed) {
   fresh();
   evaluate_all(CAMERA);
   evaluates_rig = evaluates_tree = true;
@@ -4826,9 +4826,8 @@ static void test_planted_trigger_release(void) {
   put(locals_of(RIG) + 64 * 30, &upper, 64);
   put(locals_of(RIG) + 64 * 32, &fore, 64);
   put(locals_of(RIG) + 64 * 34, &hand, 64);
-  /* A pistol can turn while its wrist stays on the trigger. The elbow
-   * follows the reload pose and the wrist keeps its planted position. */
-  tfp_arm_drive_set_grip(false, true);
+  /* The elbow follows either reload and the wrist keeps its planted position. */
+  tfp_arm_drive_set_grip(false, one_handed);
   reload_flag(true);
   const TfpArmHands first = planted_draw(1860);
   const TfpArmHands articulated = planted_draw(1960);
@@ -5270,7 +5269,8 @@ int main(int argc, char **argv) {
   test_planted_carry();
   test_planted_reload_release();
   test_planted_support_reach();
-  test_planted_trigger_release();
+  test_planted_trigger_release(true);
+  test_planted_trigger_release(false);
   test_planted_trigger_departure();
   test_planted_melee();
   test_planted_fitted_grip();
