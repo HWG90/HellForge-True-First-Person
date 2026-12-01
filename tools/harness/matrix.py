@@ -17,6 +17,7 @@ The phases clamber-low and clamber-high need the body standing facing a ledge (a
 head height or more for the second, about 1.5 m ahead: tools/harness/walk.py to it first); the input is the same, the
 ledge decides which the game does, and the result says which mask the log shows (0x20 a vault held in the native view,
 0x22 a clamber in the head camera). Run them once in each camera style: the style is the log's, not a phase's.
+The stim phase needs missing health or stamina. It checks for HellForge's native stim mask (0x40) in its own log.
 
 Round 26: the aim phases reach full aim. The right button alone is the game's shoulder aim; full aim (the sights on the
 eye, the log's "State: aim in") is the game's other aim mode, switched with the middle button while aiming. The phases
@@ -200,9 +201,10 @@ class _MaskBit:
 # never had it (a drop of 0.6 m off an edge and the game's own landing), and the feel.63 matrix's clamber-low and
 # clamber-high passed with mask 0 only: no ledge was walked to first, and nothing was climbed.
 _TRAVERSED = (_MaskBit(0x20), "no traversal in the log (no control mask with 0x20): nothing was vaulted or climbed")
+_STIMMED = (_MaskBit(0x40), "no stim in the log (no control mask with 0x40)")
 NEEDS = {"dive": [_DIVED], "dive-back": [_DIVED], "prone-swap": [_PRONE, _HEAD], "aim-swap": [_FULL_AIM, _HEAD],
          "stand-up-supine": [_DIVED, _PRONE, _HEAD], "stand-up-prone-head": [_PRONE, _HEAD],
-         "clamber-low": [_TRAVERSED], "clamber-high": [_TRAVERSED]}
+         "clamber-low": [_TRAVERSED], "clamber-high": [_TRAVERSED], "stim": [_STIMMED]}
 # Round 39: phases judged on the traced eye and its slide along the view (reload_slide).
 RELOADS = {"reload", "pistol-reload"}
 SLIDE_M = 0.05      # the eye's offset from the root along the level view may change by this much ...

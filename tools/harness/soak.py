@@ -60,7 +60,7 @@ OVERLAPS = [   # two inputs at once, as a player does
 
 # Round 55C: what an action's stretch of the log has to show for it to have been played (matrix.unplayed's patterns).
 NEEDS = {"dive": [matrix._DIVED], "dive-back": [matrix._DIVED],
-         "clamber-low": [matrix._TRAVERSED], "clamber-high": [matrix._TRAVERSED]}
+         "clamber-low": [matrix._TRAVERSED], "clamber-high": [matrix._TRAVERSED], "stim": [matrix._STIMMED]}
 
 
 # A dive in the head camera writes no Motion: line (the motion runtime is idle without a lease: soak 67-A #228 and

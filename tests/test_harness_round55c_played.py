@@ -139,6 +139,19 @@ class SoakPlayed(unittest.TestCase):
         self.assertTrue(matrix.unplayed("clamber-low", lines_of("feel63-A212-clamber-not-played.log")))
         self.assertEqual(matrix.unplayed("clamber-high", LANDING.read_text().splitlines()), [])
 
+    def test_stim_needs_its_own_action_mask_in_the_matrix_and_soak(self):
+        unrelated = LANDING.read_text().splitlines()
+        result = matrix.judge_played("stim", unrelated, {"pass": True, "notes": []})
+        self.assertEqual((result["pass"], result["played"], result["harness"]), (False, False, True))
+        self.assertIn("0x40", result["notes"][0])
+        self.assertEqual(soak.unplayed("stim", unrelated), result["notes"])
+
+        recorded = (ROOT / "tests/reference/turn/soak62-C-L2760-2815.log").read_text().splitlines()
+        result = matrix.judge_played("stim", recorded, {"pass": True, "notes": []})
+        self.assertTrue(result["pass"])
+        self.assertTrue(result["played"])
+        self.assertEqual(soak.unplayed("stim", recorded), [])
+
 
 NATIVE = "10:00:00.100 View: t=1.0 frames=30 gaps=0 on=1 phase=running kind=6 ads=0 safe=1 eye_step=0.0003"
 PRONE = "10:00:02.900 Motion: action=prone placement=idle>imported(own) x=0.1 softened=1 phase=active"

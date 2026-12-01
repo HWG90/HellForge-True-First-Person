@@ -2626,3 +2626,29 @@ trace precision in both. The camera stayed in first person.
 
 [Quick grenade and return to carry](/home/goose/.cache/tfp-fitted-holster.2pT3fKi5/liberator-grenade-comparison.mp4) ·
 [Hand and camera measurements](/home/goose/.cache/tfp-fitted-holster.2pT3fKi5/holster-summary.json)
+
+#### Fitted carry through a stim
+
+Mission 37 ran two sprints into a stim with the same AR-23
+Liberator and resident Vertical Grip at 90° Bodycam and about
+60 FPS. Both stims asserted mask 0x40. The
+rifle moved to the body on the next sampled frame. The first-person
+view used the head position until the same rifle returned to the
+rig 0.94 s after the initial mask. The two sprints ended on
+different ground, so the footage compares the action sequence and
+return to carry.
+
+Both passes recorded zero missed first-person frames around the
+stim. The camera matrix measured maximum step changes of 20.6 mm
+with planting and 22.8 mm with it off. The support wrist reseated at
+0.267 s in both passes. With planting, the modeled wrist gap
+stayed within 4.01 mm after seating and both arms reached full
+weight 0.970 s after the rifle returned. Both stayed planted
+through the following strafe and pan.
+
+The matrix and soak now require the 0x40 mask in the named stim
+phase. Removing the mask lines from either capture makes it an
+unplayed action, even though the remaining camera trace passes.
+
+[Stim and return to carry](/home/goose/.cache/tfp-fitted-stim.x3ofCmRI/liberator-stim-comparison.mp4) ·
+[Hand and camera measurements](/home/goose/.cache/tfp-fitted-stim.x3ofCmRI/stim-summary.json) · [Matrix verdicts](/home/goose/.cache/tfp-fitted-stim.x3ofCmRI/matrix-stim-verdicts.json)
