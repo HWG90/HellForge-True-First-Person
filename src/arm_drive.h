@@ -515,6 +515,7 @@ void tfp_arm_drive_set_plant_skin(bool on);
 void tfp_arm_drive_set_fitted_plant(bool on);
 void tfp_arm_drive_set_fitted_reload_return(bool on);
 void tfp_arm_drive_set_fitted_reload_chain(bool on);
+void tfp_arm_drive_set_fitted_reload_adaptive(bool on);
 void tfp_arm_drive_set_cover_elbow(bool on);
 void tfp_arm_drive_set_fitted_skin(bool on, bool fit_in_socket);
 void tfp_arm_drive_set_skin_sink(uint64_t rig_worlds);
@@ -596,6 +597,7 @@ typedef struct TfpArmHands {
   float weight, left_plant, right_plant;
   float receiver[6], left_elbow[6], left_wrist[6], right_elbow[6], right_wrist[6];
   float grip_node[3], grip_target[3], grip_solved[3];
+  float native_grip_gap, reload_home_gap, reload_carry_gap;
   bool has_mount_trace;
   float camera_world[6], eye_world[6], root_world[6], socket_world[6], receiver_world[6];
   bool has_camera_sample;

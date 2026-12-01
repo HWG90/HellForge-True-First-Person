@@ -1044,6 +1044,7 @@ static bool plant_stationary, plant_skin_requested, vault_translation_trial;
  * fitted_release=legacy lets the previous fitted-wrist release rule run.
  * fitted_reload=baseline waits until the reload flag clears before reaching.
  * fitted_reload=trial drives the recovering arm from the three poses at the start of the reach.
+ * fitted_reload=adaptive also uses the native carry position to time longer reaches.
  * cover_elbow=legacy uses the previous trigger-side cover blend.
  * fitted_skin=root keeps the previous fit frame for comparison.
  * vault_mount=off hands the full vault transition back to the game.
@@ -1092,7 +1093,9 @@ static void shake_try_poll(uint64_t now) {
   tfp_arm_drive_set_plant_skin(plant_skin_requested);
   tfp_arm_drive_set_fitted_plant(strstr(text, "fitted_release=legacy") == NULL);
   tfp_arm_drive_set_fitted_reload_return(strstr(text, "fitted_reload=baseline") == NULL);
-  tfp_arm_drive_set_fitted_reload_chain(strstr(text, "fitted_reload=trial") != NULL);
+  const bool adaptive_reload = strstr(text, "fitted_reload=adaptive") != NULL;
+  tfp_arm_drive_set_fitted_reload_chain(adaptive_reload || strstr(text, "fitted_reload=trial") != NULL);
+  tfp_arm_drive_set_fitted_reload_adaptive(adaptive_reload);
   tfp_arm_drive_set_cover_elbow(strstr(text, "cover_elbow=legacy") == NULL);
   tfp_render_slot_set_skin_carry_guard(!raw_skin);
   const bool fitted = strstr(text, "fitted_skin=off") == NULL;
@@ -1652,6 +1655,9 @@ static void arms_tick(void) {
             at += snprintf(line + at, sizeof line - (size_t)at, " %s=%.6f,%.6f,%.6f", names_grip[p],
                            (double)grip[p][0], (double)grip[p][1], (double)grip[p][2]);
           }
+          if (!sample->written && sample->has_grip && isfinite(sample->native_grip_gap) && at >= 0 && (size_t)at < sizeof line)
+            snprintf(line + at, sizeof line - (size_t)at, " native_grip_gap=%.6f reload_home_gap=%.6f reload_carry_gap=%.6f",
+                     (double)sample->native_grip_gap, (double)sample->reload_home_gap, (double)sample->reload_carry_gap);
           say("%s melee=%d fire_down=%d", line, sample->melee, sample->fire_down);
           if (sample->has_mount_trace) {
             const char *const labels[] = {"camera", "eye", "root", "socket", "receiver"};

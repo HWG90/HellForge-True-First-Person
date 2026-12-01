@@ -160,6 +160,7 @@ static struct {
 static bool fitted_plant = true;
 static bool fitted_reload_return;
 static bool fitted_reload_chain;
+static bool fitted_reload_adaptive;
 static bool cover_elbow = true;
 typedef struct Api { uint64_t set_local, update_unit; } Api;
 enum { VAULT_ROOT_SLOT = TFP_GRAFT_JOINTS, OWNED_LOCALS = TFP_GRAFT_JOINTS + 1 };
@@ -261,6 +262,8 @@ static struct {
     TfpOffhand ik;
     TfpReloadGrip reload;
     TfpReloadCapture reload_capture;
+    float reload_home;
+    float reload_wrist_home[3];
     uint32_t reload_rig, reload_weapon, reload_grip, reload_node;
     uint64_t at;     /* the clock at the last frame it saw (0: none) */
     uintptr_t rig;
@@ -365,6 +368,8 @@ static struct {
     float written[3];        /* rig node 13 after this mod's writes */
     float entry_m, entry_own_m; /* round 67b: this draw's game pose of rig node 13 from the grip's node and from the gun's own
                                  * IK_left (INFINITY: not measured) */
+    bool has_entry_wrist;
+    float entry_wrist[3];     /* native support wrist relative to the receiver, before any of this mod's writes */
     VisArm arm[ARM_UNITS];   /* each arm unit's bone on the rig's left hand */
     unsigned arm_count;
     TfpArmDriveVisible seen;
@@ -1296,6 +1301,7 @@ static double grip_clock(uintptr_t rig, bool alone) {
     if (other || (d.grip.at && (!d.now || d.now < d.grip.at || d.now - d.grip.at > 250))) {
       tfp_offhand_reset(&d.grip.ik), grip_unlatch(), grip_track_reset(), d.grip.finger_weight = 0;
       d.grip.reload_capture = (TfpReloadCapture){0};
+      d.grip.reload_home = 0;
     }
     d.grip.rig = rig;
   } else seconds = (double)(d.now - d.grip.at) / 1000;
@@ -2104,7 +2110,8 @@ static void vis_begin(const Units *u, bool drive_on) {
   TfpArmDriveVisible *v = &d.vis.seen;
   uintptr_t rig_worlds, gun_worlds;
   uint32_t why;
-  d.vis.on = false, d.vis.has_written = false, d.vis.grip = 0, d.vis.entry_m = d.vis.entry_own_m = INFINITY;
+  d.vis.on = false, d.vis.has_written = false, d.vis.has_entry_wrist = false;
+  d.vis.grip = 0, d.vis.entry_m = d.vis.entry_own_m = INFINITY;
   v->frames++, v->drive_frames += drive_on, v->reach_on = d.visible_hand;
   /* round 73: the gun's units as the game left them (the float), whether or not a grip is fitted */
   d.vis.tree_on = !u->gun_away && u->weapon, d.vis.world = u->world, d.vis.rig = u->rig, d.vis.rig_ref = u->rig_ref;
@@ -2122,8 +2129,16 @@ static void vis_begin(const Units *u, bool drive_on) {
   const int fitted = gik_choose(u, &grip, &grip_ref, &grip_node);
   TfpGraftMatrix hand, own;
   if (fitted >= 0 && rd(rig_worlds + 64 * RIG_HAND, &hand, sizeof hand) && tfp_graft_rigid(&hand) &&
-      ptr(u->weapon + L_UNIT_WORLDS, &gun_worlds) && grip_node_world(u->weapon, gun_worlds, d.gik.node, &own) && tfp_graft_rigid(&own))
-    d.vis.entry_own_m = grip_gap(hand.values + 12, own.values + 12);
+      ptr(u->weapon + L_UNIT_WORLDS, &gun_worlds)) {
+    if (grip_node_world(u->weapon, gun_worlds, d.gik.node, &own) && tfp_graft_rigid(&own))
+      d.vis.entry_own_m = grip_gap(hand.values + 12, own.values + 12);
+    TfpGraftMatrix receiver;
+    if (fitted_reload_adaptive && fitted == 1 && rd(gun_worlds, &receiver, sizeof receiver) && tfp_graft_rigid(&receiver)) {
+      const TfpGraftMatrix wrist = tfp_graft_relative(&hand, &receiver);
+      memcpy(d.vis.entry_wrist, wrist.values + 12, sizeof d.vis.entry_wrist);
+      d.vis.has_entry_wrist = true;
+    }
+  }
   if (fitted != 1) { v->no_grip++; return; }
   d.vis.on = true, d.vis.rig = u->rig, d.vis.rig_ref = u->rig_ref, d.vis.rig_worlds = rig_worlds, d.vis.camera = u->camera, d.vis.camera_ref = u->camera_ref;
   d.vis.body = u->body, d.vis.body_ref = u->body_ref;
@@ -2192,13 +2207,22 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
       d.vis.grip_ref != d.grip.reload_grip || d.vis.grip_node != d.grip.reload_node) {
     d.grip.reload = (TfpReloadGrip){0};
     d.grip.reload_capture = (TfpReloadCapture){0};
+    d.grip.reload_home = 0;
     d.grip.reload_rig = u->rig_ref;
     d.grip.reload_weapon = u->weapon_ref;
     d.grip.reload_grip = d.vis.grip_ref;
     d.grip.reload_node = d.vis.grip_node;
   }
+  if (fitted_reload_adaptive && fitted && reload_allowed && !reloading && same_grip &&
+      d.vis.has_entry_wrist && isfinite(d.vis.entry_m) && d.vis.entry_m <= TFP_ARM_VIS_LET_GO_M) {
+    d.grip.reload_home = d.vis.entry_m;
+    memcpy(d.grip.reload_wrist_home, d.vis.entry_wrist, sizeof d.grip.reload_wrist_home);
+  }
+  const float carry_gap = d.vis.has_entry_wrist && d.grip.reload_home > 0
+      ? grip_gap(d.vis.entry_wrist, d.grip.reload_wrist_home) : INFINITY;
+  const float approach = tfp_reload_grip_approach(d.grip.reload_home, carry_gap);
   const bool returning = tfp_reload_grip_return(&d.grip.reload, fitted_reload_return && fitted && reloading && reload_allowed,
-                                               d.now, d.vis.entry_m);
+                                               d.now, d.vis.entry_m, approach);
   bool wanted = fitted && (!d.grip.action || returning);
   /* round 67b: the game has the hand elsewhere (an action it does not flag: an ammo check, a melee, a throw or stim with
    * put-away off, a climb, an emote): its own pose at the hook's entry is far from the grip and from the gun's own IK_left
@@ -2563,6 +2587,10 @@ static void hand_sample(const Units *u, bool written) {
                        .animated = d.on, .written = written, .weight = d.on && !d.plant.on ? d.weight : 0,
                        .planted = d.on && d.plant.on, .left_plant = d.plant.arm[0].share,
                        .right_plant = d.plant.arm[1].share, .fire_down = shake.fire};
+  sample.native_grip_gap = d.vis.entry_own_m;
+  sample.reload_home_gap = d.grip.reload_home;
+  sample.reload_carry_gap = d.vis.has_entry_wrist && d.grip.reload_home > 0
+      ? grip_gap(d.vis.entry_wrist, d.grip.reload_wrist_home) : INFINITY;
   sample.has_vault_mount = written && (d.owned & VAULT_ROOT_BIT);
   if (sample.has_vault_mount) {
     memcpy(sample.vault_offset, d.vault.offset, sizeof sample.vault_offset);
@@ -3562,6 +3590,7 @@ void tfp_arm_drive_set_plant_skin(bool on) { plant_skin.requested = on; }
 void tfp_arm_drive_set_fitted_plant(bool on) { fitted_plant = on; }
 void tfp_arm_drive_set_fitted_reload_return(bool on) { fitted_reload_return = on; }
 void tfp_arm_drive_set_fitted_reload_chain(bool on) { fitted_reload_chain = on; }
+void tfp_arm_drive_set_fitted_reload_adaptive(bool on) { fitted_reload_adaptive = on; }
 void tfp_arm_drive_set_cover_elbow(bool on) { cover_elbow = on; }
 void tfp_arm_drive_set_fitted_skin(bool on, bool fit_in_socket) {
   plant_skin.fitted = on, plant_skin.fit_in_socket = fit_in_socket;

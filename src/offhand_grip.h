@@ -67,7 +67,17 @@ typedef struct TfpReloadGrip {
   bool returning;
 } TfpReloadGrip;
 
-static inline bool tfp_reload_grip_return(TfpReloadGrip *s, bool reloading, uint64_t tick, float gap) {
+#define TFP_RELOAD_GRIP_APPROACH_M .105f
+
+/* Allow a longer fitted reach once the wrist is also near its sampled
+ * native carry position. This filters out close passes during magazine work. */
+static inline float tfp_reload_grip_approach(float home, float carry_gap) {
+  return carry_gap >= 0 && carry_gap <= .09f && isfinite(home)
+      ? fmaxf(TFP_RELOAD_GRIP_APPROACH_M, fminf(.16f, home - .01f))
+      : TFP_RELOAD_GRIP_APPROACH_M;
+}
+
+static inline bool tfp_reload_grip_return(TfpReloadGrip *s, bool reloading, uint64_t tick, float gap, float approach) {
   if (!reloading || !tick || !isfinite(gap) || gap < 0) {
     *s = (TfpReloadGrip){0};
     return false;
@@ -78,7 +88,7 @@ static inline bool tfp_reload_grip_return(TfpReloadGrip *s, bool reloading, uint
   if (!s->returning) {
     if (s->away < 100)
       s->away = gap >= .28f && s->gap >= .28f ? s->away + elapsed : 0;
-    else if (elapsed && gap <= .105f && gap < s->gap)
+    else if (elapsed && gap <= approach && gap < s->gap)
       s->returning = true;
   }
   s->tick = tick;

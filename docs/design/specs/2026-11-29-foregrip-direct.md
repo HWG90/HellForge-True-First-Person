@@ -4807,3 +4807,64 @@ verified before measuring its animation.
 [Complete reload](/home/goose/.cache/tfp-riggs-reload-handoff.gSfY56cW/reattachment-measurements.json) ·
 [Moving retest](/home/goose/.cache/tfp-riggs-reload-handoff.gSfY56cW/fitted-riggs-moving-reload-on-trial-verdict.json) ·
 [Package check](/home/goose/.cache/tfp-riggs-reload-handoff.gSfY56cW/weapon-package-availability.json)
+
+#### Check the native arm path and the Adjudicator
+
+With Animated Arms off, the Liberator's complete reload lost the
+22.9 mm pullback and settled at the flag change, 91 ms earlier. A
+late switch to the pistol reduced the largest support-wrist step
+from 13.1 to 4.7 mm and the elbow step from 13.3 to 3.5 mm. None of
+the 200 measured pistol frames carried a fitted reach.
+
+The harness's normal package loader brought the Adjudicator's
+weapon package from zero to one reference. A separate spawn and
+equip then verified the owned rifle and the 13-node Vertical Grip.
+The fitted reach ran on both Animated Arms paths. The wrist settled
+about 210 ms after reload, and chain capture made no repeatable
+difference. The smallest native wrist-to-grip gap during reload
+was about 120 mm, above the existing 105 mm cue. The Liberator
+passed within 70 mm, which is why the same cue works there.
+
+A trial using proximity to the gun's native IK marker also started
+too late on the Adjudicator. At rest that marker was about 164 mm
+from the native wrist. The receiver-relative wrist position at
+settled carry gives a directly measured reference for timing the
+longer fitted reach.
+
+[Liberator complete reload](/home/goose/.cache/tfp-riggs-arms-off.fY7UHUf6/reattachment-measurements.json) ·
+[Liberator interrupted reload](/home/goose/.cache/tfp-riggs-arms-off.fY7UHUf6/interruption-measurements.json) ·
+[Adjudicator package](/home/goose/.cache/tfp-riggs-arms-off.fY7UHUf6/adjudicator-package-result.json) ·
+[Fitted Adjudicator](/home/goose/.cache/tfp-riggs-arms-off.fY7UHUf6/adjudicator-spawn.json) ·
+[Adjudicator comparisons](/home/goose/.cache/tfp-riggs-arms-off.fY7UHUf6/adjudicator-reattachment-measurements.json) ·
+[IK marker comparison](/home/goose/.cache/tfp-riggs-adaptive-reload.21JYXPZd/recovery-cue-measurements.json)
+
+#### Time longer reaches from the observed carry pose
+
+The adaptive trial samples the native wrist in the receiver's frame
+while a fitted hold is settled. It keeps that reference for the same
+rig, weapon and attachment into reload. Once the hand has departed for
+magazine work, a longer fitted reach can start as it approaches its
+usual carry position and comes closer to the attachment than it was
+at rest. Missing or unproved carry data uses the original 105 mm cue.
+The existing release and handoff limits still apply.
+
+In the fitted Adjudicator comparisons, the native and fitted positions
+at rest differed by about 159 mm. The new cue fired 93 ms before reload
+ended with the wrist 68 mm from native carry. The fixed cue enabled
+the fitted reach about 9 ms after reload. Stable contact within 20 mm
+of the grip moved from 202 to 25 ms after reload with Animated Arms on,
+and from 211 to 32 ms with it off. The peak wrist step near reload exit
+increased by 1.4 to 1.8 mm. The peak magazine excursion and settled
+grip offset stayed within 0.1 mm of the comparison.
+
+The fitted Liberator settled 34 ms before reload ended, up from
+18 ms before, with zero measured pullback in both takes. A late
+switch to the pistol after re-equipping the verified Liberator kept
+the peak support-wrist step to 4.4 mm. The pistol carried no fitted
+reach in 200 measured frames. The cue remains behind the feel build's
+`fitted_reload=adaptive` switch pending wider weapon and visual checks.
+
+[Adjudicator measurements](/home/goose/.cache/tfp-riggs-carry-cue.0Gvnm7xY/adjudicator-reattachment-measurements.json) ·
+[Liberator measurements](/home/goose/.cache/tfp-riggs-carry-cue.0Gvnm7xY/reattachment-measurements.json) ·
+[Carry and cue distances](/home/goose/.cache/tfp-riggs-carry-cue.0Gvnm7xY/recovery-cue-measurements.json) ·
+[Late-switch measurements](/home/goose/.cache/tfp-riggs-carry-cue.0Gvnm7xY/adaptive-interruption-measurements.json)

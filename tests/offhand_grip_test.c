@@ -1227,27 +1227,27 @@ static void test_thumb_forward_on_bind(void) {
 
 static void test_fitted_reload_return(void) {
   TfpReloadGrip reload = {0};
-  CHECK(!tfp_reload_grip_return(&reload, true, 100, .10f));
-  CHECK(!tfp_reload_grip_return(&reload, true, 120, .08f));
-  CHECK(!tfp_reload_grip_return(&reload, true, 140, .34f));
-  CHECK(!tfp_reload_grip_return(&reload, true, 160, .35f));
-  CHECK(!tfp_reload_grip_return(&reload, true, 180, .10f));
+  CHECK(!tfp_reload_grip_return(&reload, true, 100, .10f, TFP_RELOAD_GRIP_APPROACH_M));
+  CHECK(!tfp_reload_grip_return(&reload, true, 120, .08f, TFP_RELOAD_GRIP_APPROACH_M));
+  CHECK(!tfp_reload_grip_return(&reload, true, 140, .34f, TFP_RELOAD_GRIP_APPROACH_M));
+  CHECK(!tfp_reload_grip_return(&reload, true, 160, .35f, TFP_RELOAD_GRIP_APPROACH_M));
+  CHECK(!tfp_reload_grip_return(&reload, true, 180, .10f, TFP_RELOAD_GRIP_APPROACH_M));
 
   /* The reload has to take the hand away before the fitted reach can resume. */
   for (uint64_t tick = 200; tick <= 360; tick += 20)
-    CHECK(!tfp_reload_grip_return(&reload, true, tick, .45f));
-  CHECK(!tfp_reload_grip_return(&reload, true, 380, .14f));
-  CHECK(tfp_reload_grip_return(&reload, true, 400, .104f));
-  CHECK(tfp_reload_grip_return(&reload, true, 420, .069f));
-  CHECK(tfp_reload_grip_return(&reload, true, 440, .137f));
-  CHECK(!tfp_reload_grip_return(&reload, true, 460, .18f));
-  CHECK(!tfp_reload_grip_return(&reload, true, 480, .10f));
+    CHECK(!tfp_reload_grip_return(&reload, true, tick, .45f, TFP_RELOAD_GRIP_APPROACH_M));
+  CHECK(!tfp_reload_grip_return(&reload, true, 380, .14f, TFP_RELOAD_GRIP_APPROACH_M));
+  CHECK(tfp_reload_grip_return(&reload, true, 400, .104f, TFP_RELOAD_GRIP_APPROACH_M));
+  CHECK(tfp_reload_grip_return(&reload, true, 420, .069f, TFP_RELOAD_GRIP_APPROACH_M));
+  CHECK(tfp_reload_grip_return(&reload, true, 440, .137f, TFP_RELOAD_GRIP_APPROACH_M));
+  CHECK(!tfp_reload_grip_return(&reload, true, 460, .18f, TFP_RELOAD_GRIP_APPROACH_M));
+  CHECK(!tfp_reload_grip_return(&reload, true, 480, .10f, TFP_RELOAD_GRIP_APPROACH_M));
 
   for (uint64_t tick = 500; tick <= 660; tick += 20)
-    CHECK(!tfp_reload_grip_return(&reload, true, tick, .45f));
-  CHECK(!tfp_reload_grip_return(&reload, true, 780, .10f));
-  CHECK(!tfp_reload_grip_return(&reload, true, 800, NAN));
-  CHECK(!tfp_reload_grip_return(&reload, false, 820, .07f));
+    CHECK(!tfp_reload_grip_return(&reload, true, tick, .45f, TFP_RELOAD_GRIP_APPROACH_M));
+  CHECK(!tfp_reload_grip_return(&reload, true, 780, .10f, TFP_RELOAD_GRIP_APPROACH_M));
+  CHECK(!tfp_reload_grip_return(&reload, true, 800, NAN, TFP_RELOAD_GRIP_APPROACH_M));
+  CHECK(!tfp_reload_grip_return(&reload, false, 820, .07f, TFP_RELOAD_GRIP_APPROACH_M));
 }
 
 static void test_fitted_reload_capture(void) {
@@ -1271,6 +1271,23 @@ static void test_fitted_reload_capture(void) {
   CHECK(!tfp_reload_capture(&capture, false, true, false, 1080));
   CHECK(tfp_reload_capture(&capture, true, true, false, 1200));
   CHECK(!tfp_reload_capture(&capture, true, true, false, 10));
+}
+
+static void test_adaptive_reload_return(void) {
+  TfpReloadGrip reload = {0};
+  for (uint64_t tick = 100; tick <= 240; tick += 20)
+    CHECK(!tfp_reload_grip_return(&reload, true, tick, .46f, tfp_reload_grip_approach(.153f, .32f)));
+
+  /* A closer pass during magazine work is still far below the stock grip. */
+  CHECK(!tfp_reload_grip_return(&reload, true, 260, .18f, tfp_reload_grip_approach(.153f, .12f)));
+  CHECK(!tfp_reload_grip_return(&reload, true, 280, .13f, tfp_reload_grip_approach(.153f, .12f)));
+  CHECK(!tfp_reload_grip_return(&reload, true, 300, .25f, tfp_reload_grip_approach(.153f, .12f)));
+  CHECK(!tfp_reload_grip_return(&reload, true, 320, .147f, tfp_reload_grip_approach(.153f, .08f)));
+  CHECK(tfp_reload_grip_return(&reload, true, 340, .139f, tfp_reload_grip_approach(.153f, .06f)));
+  CHECK(tfp_reload_grip_return(&reload, true, 360, .152f, tfp_reload_grip_approach(.153f, .00f)));
+  CHECK(tfp_reload_grip_approach(0, .06f) == TFP_RELOAD_GRIP_APPROACH_M);
+  CHECK(tfp_reload_grip_approach(.153f, INFINITY) == TFP_RELOAD_GRIP_APPROACH_M);
+  CHECK(tfp_reload_grip_approach(.23f, .06f) == .16f);
 }
 
 static void test_fitted_reload_chain(void) {
@@ -1343,6 +1360,7 @@ static void test_fitted_reload_chain(void) {
 int main(void) {
   test_fitted_reload_return();
   test_fitted_reload_capture();
+  test_adaptive_reload_return();
   test_fitted_reload_chain();
   test_fingers();
   test_fingers_on_bind();
