@@ -2240,3 +2240,46 @@ returned to full carry.
 [Railgun reload comparison at half speed](/home/goose/.cache/tfp-trigger-departure-final60.MdvVLVYs/railgun-reload-comparison.mp4) ·
 [60 FPS reload measurements](/home/goose/.cache/tfp-trigger-departure-final60.MdvVLVYs/swap-and-reload-summary.json) ·
 [30 FPS reload measurements](/home/goose/.cache/tfp-trigger-departure-30.q6oTrz7q/swap-and-reload-summary.json)
+
+#### Sprint and ADS in the harness profile's 90° Bodycam view
+
+Mission 39 compared the stock Liberator with Animated Arms on and
+off at 60 FPS. Each pass entered and left a forward sprint, then
+entered full ADS standing and crouched. It strafed and panned in
+both ADS stances before returning to hip carry. The game identified
+each action, and the regular first-person camera remained active
+through the sampled transitions.
+
+With planting active, both carry weights reached zero during each
+action and returned to full carry about 300 ms after it ended.
+Both wrists and elbows stayed fixed relative to the rifle in the
+sampled entry and exit windows, with either arm setting. The rifle
+moved relative to the camera during the transitions. Its largest
+sampled step on crouched ADS exit was 44 mm with planting and
+42 mm with Animated Arms off.
+
+[Stock Liberator sprint and ADS footage](/home/goose/.cache/tfp-sprint-ads-handoffs.xl7cLy9B/liberator-sprint-ads-comparison.mp4) ·
+[Stock Liberator hand and camera measurements](/home/goose/.cache/tfp-sprint-ads-handoffs.xl7cLy9B/handoff-summary.json)
+
+Mission 11 repeated those passes with the same build and a real
+Vertical Grip. The fitted attachment had 13 nodes and used grip
+node 8. The camera remained on the regular first-person path in
+the sampled action windows, and the trigger wrist and elbow held
+their receiver-relative positions at trace precision.
+
+| Action | Peak support-elbow step at exit, planting active | Animated Arms off | Full carry after exit |
+| --- | ---: | ---: | ---: |
+| Sprint | 8.62 mm | 7.00 mm | 0.301 s |
+| Standing ADS | 46.67 mm | 47.14 mm | 0.434 s |
+| Crouched ADS | 47.19 mm | 47.47 mm | 0.418 s |
+
+The stock in-game support pose at entry was steady relative to the
+receiver during the ADS exits. The elbow excursion appeared after
+the fitted reach wrote the pose, in both arm settings. The attachment
+node stayed fixed relative to the receiver and the drawn support
+wrist stayed within 3 mm of the modeled grip target during the
+first 230 ms after aim exit. The largest fitted elbow steps occurred
+about 170 ms after aim exit, while planted carry was still fading in.
+
+[Fitted Liberator sprint and ADS footage](/home/goose/.cache/tfp-fitted-sprint-ads.six0H4FS/liberator-sprint-ads-comparison.mp4) ·
+[Fitted Liberator hand and camera measurements](/home/goose/.cache/tfp-fitted-sprint-ads.six0H4FS/handoff-summary.json)
