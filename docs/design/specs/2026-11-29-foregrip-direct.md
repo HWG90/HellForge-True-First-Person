@@ -4416,6 +4416,45 @@ continuity, write-point, guarded-write and Python tests passed.
 [Default prone support replay](/home/goose/.cache/tfp-entry-default.78k50zxo/default-support-verdict.json) ·
 [Full-scope swap](/home/goose/.cache/tfp-entry-default.78k50zxo/default-aimed-swap-verdict.json)
 
+#### Prone holster and re-entry while aim is held
+
+The installed rig-entry build ran at 120 FPS in Bodycam with the
+holster approach and projected clearance enabled. The prone Liberator
+and MG-43 both attached, and the largest camera step across the whole
+swap pair was 28.7 mm over 591 draws with zero gaps. The earlier run
+with the approach off reached 382 mm. The starting terrain pose
+differed, so this is a second live replay of the same action.
+
+With the re-hide test active, render preparation re-hid all 29 local
+armor meshes that reappeared at the Hyena's full-scope exit. The draw
+verified all 30 watched meshes hidden. The camera still advanced
+81 mm on that exit to clear the body. Later in the same take, the
+Peacemaker attached with aim held. The actual eye went to the rig's
+raw eye for one frame and came back 93 mm at the next draw. The head
+setter before attachment was still out of full aim. The incoming
+setter already applied its aim-entry continuity correction.
+
+[Prone holster trial](/home/goose/.cache/tfp-weapon-exits.75djpqic/default-support-verdict.json) ·
+[Full-scope aim and armor trace](/home/goose/.cache/tfp-weapon-exits.75djpqic/default-aimed-swap-trace.log)
+
+The next Feel build enabled the holster approach and projected clearance
+by default. It also applies the existing aim-entry rule to the rig's
+first draw when the previous head-camera sample was hip. The
+`swap_clear_off.txt` flag restores the previous holster path for comparison.
+
+The default prone Liberator and MG-43 replay peaked at 31.2 mm per draw
+and 32.1 mm in change of step, with zero gaps. With aim held through the
+Hyena-to-Peacemaker swap, the sidearm attachment peaked at 7.8 mm and
+the draw restored the corrected eye. The scope exit from 45° to 90°
+still stepped 81.9 mm. The window recorder could not attach, so these
+measurements come from the renderer trace. HellForge loaded the tested
+DLL on a normal launch and returned to the ship with matching settings
+and locked-view checksums.
+
+[Default prone support replay](/home/goose/.cache/tfp-holster-default.k2w6hpi8/default-support-verdict.json) ·
+[Default held-aim replay](/home/goose/.cache/tfp-holster-default.k2w6hpi8/holster-aimed-verdict.json) ·
+[Installed build receipt](/home/goose/.cache/tfp-holster-default.k2w6hpi8/promoted-loader.log)
+
 [Stock Liberator comparison at quarter speed](/home/goose/.cache/tfp-dev-room-vault-turn.JVzKU7Mt/liberator-vault-turn-comparison.mp4) ·
 [Per-draw movement from the live captures](/home/goose/.cache/tfp-dev-room-vault-turn.JVzKU7Mt/room-turn-measurements.json) ·
 [Equipped weapon identity](/home/goose/.cache/tfp-dev-room-vault-turn.JVzKU7Mt/room-liberator.json) ·

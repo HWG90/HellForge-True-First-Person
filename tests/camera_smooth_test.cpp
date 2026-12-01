@@ -232,6 +232,15 @@ int main() {
     g.native(0, true); W.apply(g.s, 0);
     clock_ms += 4;
     std::memcpy(reinterpret_cast<void *>(poses + 0x30), raw, sizeof raw);
+    CHECK(tfp_camera_draw_entry_begin(world, camera, &entry));
+    CHECK(tfp_camera_draw_entry_end(&entry));
+    g.frame(5);
+    CHECK(g.world_step < .02f);
+
+    g.hip(); g.s.aim = 1; g.frame(8.3);
+    g.native(0, true); W.apply(g.s, 0);
+    clock_ms += 4;
+    std::memcpy(reinterpret_cast<void *>(poses + 0x30), raw, sizeof raw);
     CHECK(!tfp_camera_draw_entry_begin(world, camera, &entry));
     g.native(); W.apply(g.s, 0);
     CHECK(tfp_camera_draw_entry_begin(world, camera, &entry));

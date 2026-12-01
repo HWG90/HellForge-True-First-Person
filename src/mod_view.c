@@ -2236,6 +2236,17 @@ static void start(void) {
           tfp_camera_set_swap_clear_project(true);
           say("Test: swap_clear_project_on.txt: project head clearance for raised hip draws in Stable and Bodycam");
         }
+#ifdef TFP_FEEL
+        strcpy(slash + 1, "swap_clear_off.txt");
+        FILE *swap_clear_off_file = fopen(parts_path, "r");
+        const bool swap_clearance = swap_clear_off_file == NULL;
+        if (swap_clear_off_file) {
+          fclose(swap_clear_off_file);
+          say("Test: swap_clear_off.txt: skip the holster approach and projected clearance");
+        }
+        tfp_camera_set_swap_clear_lead(swap_clearance);
+        tfp_camera_set_swap_clear_project(swap_clearance);
+#endif
         strcpy(slash + 1, "vault_uphill_on.txt");
         FILE *uphill_file = fopen(parts_path, "r");
         if (uphill_file) {

@@ -2871,7 +2871,9 @@ static bool draw_entry_pose(Policy *p, double tick, TfpCameraDrawEntry *entry) {
       || !veil_eye_known || veil_eye_tick != smooth.tick || p->draw_entry_tick == smooth.tick
       || !(age > 0 && age <= 50.0) || p->lock_off_foot || p->lock_down || tick < lock_down_until
       || !top(p, &kind) || kind != 6 || owner_status(p, false) != OK || !dispatch_owned(p)
-      || !p->safe || p->control_mask != 0 || p->full_ads || p->shoulder || p->fire
+      /* Match the setter's aim-entry edge. Held aim can start as the new
+       * rig attaches while the last head-camera sample was still hip. */
+      || !p->safe || p->control_mask != 0 || (p->full_ads && smooth.quiet) || p->shoulder || p->fire
       || !value(p->c.avatar_owner + B_AVATAR_PHYSICS + (uint64_t)p->c.avatar_index * B_AVATAR_PHYSICS_STRIDE, physics)
       || (physics & 0x10) || !on_foot(p)
       || !direct_camera_parent(p, &ignored, rig_eye, &parent, NULL)
