@@ -347,6 +347,23 @@ static void say(const char *format, ...) {
   va_end(args);
   hf->log(owner, "%s", line);
 }
+#ifdef TFP_FEEL
+typedef uint64_t (*TfpStartAbility)(void *, uint32_t, uint32_t, uint32_t, float, uint64_t, uint64_t);
+static TfpStartAbility start_ability_original;
+
+static uint64_t start_ability(void *manager, uint32_t entity, uint32_t ability, uint32_t mode, float speed, uint64_t s6, uint64_t s7) {
+  const uint64_t result = start_ability_original(manager, entity, ability, mode, speed, s6, s7);
+  /* The game starts these two firearm bashes on the avatar, regardless
+   * of the key or controller binding that requested the strike. */
+  if (mode == 1 && (ability == 81 || ability == 82) && GetCurrentThreadId() == tick_thread &&
+      !InterlockedCompareExchange(&closing, 0, 0)) {
+    const uint64_t now = GetTickCount64();
+    if (tfp_arm_drive_native_melee(entity, now) && hand_trace)
+      say("HandAbility: tick=%llu entity=%u ability=%u mode=%u", (unsigned long long)now, entity, ability, mode);
+  }
+  return result;
+}
+#endif
 /* ---- round 57: start-up breadcrumbs (src/start_trace.h, docs/design/START-TRACE.md) ---------------------------------
  * start-progress.txt in the mod's own user folder (the settings' folder, %LOCALAPPDATA%\Goose\HellForge\TrueFirstPerson,
  * which HellForge redirects under Documents\HellForge\userdata; never the game folder). */
@@ -2164,6 +2181,10 @@ static void start(void) {
           fclose(melee_off);
           tfp_arm_drive_set_plant_melee(false);
           say("Test: plant_melee_off.txt: the planted hold stays on the game's weapon socket during melee");
+        } else if (hf->size < offsetof(HfApi, hook_function) + sizeof hf->hook_function || !hf->hook_function ||
+                   hf->hook_function(owner, "StartAbility", (void *)start_ability, (void **)&start_ability_original, 0) != 0) {
+          tfp_arm_drive_set_plant_melee(false);
+          say("Arms: the native melee signal is unavailable");
         }
         { /* round 85: Animated arms on before the preparation (src/write_point.h tfp_write_point_animated_asked) */
           strcpy(slash + 1, "animated_prepare_on.txt");

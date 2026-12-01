@@ -589,6 +589,8 @@ void tfp_arm_drive_set_hand_trace(bool on);
 unsigned tfp_arm_drive_hand_take(TfpArmHands *out, unsigned max);
 void tfp_arm_drive_set_planted(bool on, unsigned stance, bool learn);
 void tfp_arm_drive_set_plant_melee(bool on);
+/* Called on the game thread when the local avatar plays a native firearm strike. */
+bool tfp_arm_drive_native_melee(uint32_t avatar, uint64_t now);
 void tfp_arm_drive_stats(TfpArmDriveStats *out);
 /* Round 85 (docs/design/specs/2026-11-29-foregrip-direct.md "Round 85"; src/arm_anchor.h): the drive's copy of the body's arms
  * (Animated arms on) hung from shoulders fixed in the camera's frame. on: each arm's hand keeps the copy's pose in node 7's frame,

@@ -3169,3 +3169,37 @@ for the isolated prototype in commit `2027ce2`.
 
 [Matched slope and deliberate melee traces](/home/goose/.cache/tfp-landing-guard.ZIrq2KOE/body-landing-summary.json) ·
 [Mission 50 false swings](/home/goose/.cache/tfp-keep-cover-root.07VZYVUq/obstacle-summary.json)
+
+#### Require the game's melee event before animating a planted firearm
+
+The avatar's general action slot stayed at zero during five
+visible strikes in mission 39. The ability-start trace on the
+next mission recorded the local avatar's native IDs 82 for the
+AR-23 Liberator and 81 for the P-2 Peacemaker, in each case before
+the overlay began. Burst fire and reload used separate native
+abilities. The recorded downhill pass started neither strike ID.
+
+The arm drive now requires a recent strike event from the same
+local avatar and world. The existing pose calculation still
+determines the motion of an authorized swing. A fixture stages
+the same body swipe with and without the event, verifies that
+another avatar's event is ignored, and checks that the native
+cover motion retains priority. The new fixture fails without
+the native gate. The arm-drive and arm-weight suites passed.
+The tested build also rebuilt byte for byte.
+
+On mission 150 all nine deliberate strikes played with both
+wrists planted. The Liberator in Bodycam began the overlay
+16–18 ms after the event, the Peacemaker in Stable in 1 ms,
+and the MG-43 Machine Gun in Bodycam in 17 ms. The Liberator
+kept both wrists on the rifle through the sustained burst. The
+reload freed and replanted the support hand. A separate 0.79 m
+descent from the platform kept both hands on the rifle and
+produced zero melee events or overlays. The console log also
+yielded the seed for the original dome route on mission 50.
+
+[Initial avatar action trace](/home/goose/.cache/tfp-native-melee-signal.7Mz9fhXO/native-actions.json) ·
+[Native ability discovery](/home/goose/.cache/tfp-native-ability.mWP9o54m/native-abilities.json) ·
+[Candidate checks](/home/goose/.cache/tfp-native-melee-gate.ZPbkWyom/verified-native-melee.json) ·
+[Half-speed Liberator and Peacemaker footage](/home/goose/.cache/tfp-native-melee-gate.ZPbkWyom/native-firearm-melee.mp4) ·
+[Original landing replay receipt](/home/goose/.cache/tfp-native-melee-gate.ZPbkWyom/original-landing-replay.json)

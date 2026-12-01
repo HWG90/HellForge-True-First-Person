@@ -4965,7 +4965,7 @@ static void test_planted_trigger_cover(float bend) {
   tfp_arm_drive_set_hand_trace(false);
 }
 
-static void test_planted_melee(bool cover) {
+static void test_planted_melee(bool cover, bool native_strike) {
   fresh();
   evaluate_all(CAMERA);
   evaluates_rig = evaluates_tree = true;
@@ -4988,6 +4988,16 @@ static void test_planted_melee(bool cover) {
   const TfpGraftMatrix turn = {.values = {0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, .40f, 0, 0, 1}};
   const TfpGraftMatrix strike = tfp_graft_product(&turn, &weapon);
   put(worlds_of(BODY) + 64 * SOCKET, &strike, sizeof strike);
+  CHECK(!tfp_arm_drive_native_melee(102, 1912)); /* another avatar's action */
+  if (native_strike) CHECK(tfp_arm_drive_native_melee(101, 1912));
+  if (!native_strike) {
+    const TfpArmHands movement = planted_draw(1920);
+    CHECK(!movement.melee && movement.left_plant == 1 && movement.right_plant == 1);
+    CHECK(hand_trace_gap(rest.receiver, movement.receiver) < 1e-4f);
+    tfp_arm_drive_set_plant_melee(false);
+    tfp_arm_drive_set_hand_trace(false);
+    return;
+  }
   if (cover) {
     TfpGraftLocal contact = tfp_graft_bend_z(game_locals[TFP_GRAFT_RIG_SOCKET], 2.0f);
     contact.position[1] += .006f;
@@ -5020,6 +5030,7 @@ static void test_planted_melee(bool cover) {
   put(worlds_of(BODY) + 64 * SOCKET, &strike, sizeof strike);
   evaluate_all(RIG);
   evaluate_all(GUN);
+  CHECK(tfp_arm_drive_native_melee(101, 2430));
   tfp_arm_drive_set_rest(2440, TFP_ARM_REST_STAND, 0);
   const TfpArmDriveStats before = stats();
   CHECK(!tfp_arm_drive_render(WORLD, true));
@@ -5093,6 +5104,7 @@ static void test_planted_fitted_grip(void) {
   const TfpGraftMatrix turn = {.values = {0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, .40f, 0, 0, 1}};
   const TfpGraftMatrix strike = tfp_graft_product(&turn, &body_now[84]);
   put(worlds_of(BODY) + 64 * 84, &strike, sizeof strike);
+  CHECK(tfp_arm_drive_native_melee(101, 2838));
   const TfpArmHands swung = planted_draw(2840);
   CHECK(swung.left_plant == 0 && swung.right_plant == 1 && swung.melee);
   CHECK(hand_trace_gap(held.right_wrist, swung.right_wrist) < 1e-4f);
@@ -5359,8 +5371,9 @@ int main(int argc, char **argv) {
   test_planted_trigger_departure();
   test_planted_trigger_cover(90);
   test_planted_trigger_cover(10);
-  test_planted_melee(false);
-  test_planted_melee(true);
+  test_planted_melee(false, true);
+  test_planted_melee(true, true);
+  test_planted_melee(false, false);
   test_planted_fitted_grip();
   test_leave_native_view();
   test_put_back_keeps_game_writes();

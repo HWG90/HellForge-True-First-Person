@@ -133,7 +133,7 @@ typedef struct Part { uint32_t ref, depth; uintptr_t object, parent; } Part;   /
 typedef struct Tree { Part units[TREE_UNITS]; unsigned count; } Tree;
 typedef struct Units {
   uintptr_t world, body, rig, weapon, avatar_owner, camera;
-  uint32_t body_ref, rig_ref, weapon_ref, avatar_index, camera_ref; /* camera: the game's camera unit on the rig's eye (round 67, the probe) */
+  uint32_t body_ref, rig_ref, weapon_ref, avatar, avatar_index, camera_ref; /* camera: the game's camera unit on the rig's eye (round 67, the probe) */
   bool gun_away; /* only ever true in a hold: no live gun on the rig's socket (weapon may then be 0) */
 } Units;
 typedef struct PlantMelee {
@@ -381,6 +381,9 @@ static struct {
     PlantMelee melee;
   } plant;
   bool plant_melee_on;
+  uint64_t melee_started; /* local avatar's native firearm melee ability */
+  uintptr_t melee_world;
+  uint32_t melee_avatar;
   struct { uintptr_t rig, glove; uint32_t rig_ref, glove_ref, glove_node; unsigned arms; uintptr_t arm[ARM_UNITS]; uint32_t arm_ref[ARM_UNITS]; } watch; /* round 74: the last draw's reach units (src/copy_watch.h, src/skin_patch.h) */
 } d;
 
@@ -736,7 +739,7 @@ static bool restore(void) { return restore_with(true); }
  * they set gun_away instead. s may then be a player snapshot, whose weapon_unit is 0. */
 static uint32_t prove(uintptr_t world, const TfpSnapshot *s, bool hold, Units *out) {
   Units u = {.world = world, .body_ref = s->body, .rig_ref = s->viewmodel, .weapon_ref = s->weapon_unit,
-             .avatar_owner = s->avatar_owner, .avatar_index = s->avatar_index};
+             .avatar_owner = s->avatar_owner, .avatar = s->avatar, .avatar_index = s->avatar_index};
   uintptr_t unit_world, names, links, parent, external, rig_worlds, camera, context = s->context;
   uint64_t resource;
   uint32_t count, socket, eye, link, camera_ref;
@@ -2592,8 +2595,18 @@ void tfp_arm_drive_set_planted(bool on, unsigned stance, bool learn) {
   d.plant.on = on, d.plant.stance = stance, d.plant.learn = learn;
 }
 void tfp_arm_drive_set_plant_melee(bool on) {
-  if (!on) memset(&d.plant.melee, 0, sizeof d.plant.melee);
+  if (!on) {
+    memset(&d.plant.melee, 0, sizeof d.plant.melee);
+    d.melee_started = 0;
+  }
   d.plant_melee_on = on;
+}
+bool tfp_arm_drive_native_melee(uint32_t avatar, uint64_t now) {
+  if (!d.plant_melee_on || !d.bound || !avatar || d.units.avatar != avatar) return false;
+  d.melee_started = now;
+  d.melee_world = d.units.world;
+  d.melee_avatar = avatar;
+  return true;
 }
 
 static unsigned plant_side(unsigned joint) {
@@ -3001,7 +3014,13 @@ static bool plant_melee(const Units *u, bool action, bool reloading, TfpGraftLoc
      * sideways. Only supply motion for a swing the native socket omits. */
     const bool mount_still = within(&mount, &melee->previous_mount, .00012f * (float)elapsed, .030f * (float)elapsed);
     melee->previous_mount = mount;
-    if (!melee->began && mount_still && speed >= 4.5f && distance > .14f && angle > 18.f) melee->began = d.now;
+    /* The ability may start after the tick that supplied this draw's time. */
+    const bool native_strike = d.melee_started && u->avatar == d.melee_avatar && u->world == d.melee_world &&
+        (d.now >= d.melee_started ? d.now - d.melee_started <= 500 : d.melee_started - d.now <= 35);
+    if (!melee->began && native_strike && mount_still && speed >= 4.5f && distance > .14f && angle > 18.f) {
+      melee->began = d.now;
+      d.melee_started = 0;
+    }
     if (!melee->began && speed < .3f) {
       if (!melee->quiet_since) melee->quiet_since = d.now;
       if (d.now - melee->quiet_since >= 240) melee->rest = sample;
@@ -3569,7 +3588,7 @@ bool tfp_arm_drive_render(uint64_t world, bool game_thread) {
     d.stats.draw.sock_m = 0; /* not driven: no socket was written, so the Trace row's sock= reads 0 with arms=0 */
   } else if (d.gik.alone && gik_alone_frame(world)) return d.owned != 0; /* round 67: the reach's joints go back after the draw */
   /* Not driven: nothing of the binding is kept, and what is written goes back to the game's values. */
-  d.plant.at = 0;
+  d.plant.at = d.melee_started = 0;
   d.plant.support_release = PLANT_SUPPORT_HELD;
   d.plant.trigger_release = false;
   for (unsigned side = 0; side < 2; ++side) d.plant.arm[side].share = 0, d.plant.arm[side].still_since = 0;
