@@ -3,6 +3,7 @@
  * retail file. Owned native-weapon DoF maxima only; no global effect, lens or
  * transform writes. See docs/translation/BLUR-HELPER-TRANSLATION.md. */
 #include "blur_helper.h"
+#include "presentation_registry.h"
 #include <math.h>
 #include <stdatomic.h>
 #include <string.h>
@@ -217,8 +218,18 @@ static bool owner(Policy *p, bool capture) {
   if (capture) {
     p->controller = controller; p->descriptor = descriptor; p->registry = registry; p->units = units; p->generations = generations; p->body_object = object;
     memcpy(p->descriptor_bytes, d, 20);
-  } else if (controller != p->controller || descriptor != p->descriptor || registry != p->registry || units != p->units
-      || generations != p->generations || object != p->body_object || memcmp(d, p->descriptor_bytes, 20) != 0) return false;
+  } else {
+    if (controller != p->controller || descriptor != p->descriptor || registry != p->registry ||
+        object != p->body_object || memcmp(d, p->descriptor_bytes, 20) != 0) return false;
+    if (units != p->units || generations != p->generations) {
+      const TfpPresentationTables tables = {.units = units, .capacity = capacity, .generations = generations};
+      uint64_t confirmed_registry;
+      if (!tfp_presentation_tables_match(read, registry, &tables) ||
+          !pointer(c->exe + B_EXE_REGISTRY, &confirmed_registry) || confirmed_registry != registry) return false;
+      p->units = units;
+      p->generations = generations;
+    }
+  }
   /* The per-weapon blur filter serves both hip and ADS. Inhibited actions,
    * seated state and the unknown controller guard retain native effects. */
   p->safe = (mask == 0 || mask == 2) && controls[L_CONTROL_GUARD] == 0 && (flags[L_FLAG_SEATED] & 4) == 0;

@@ -495,18 +495,21 @@ static std::vector<Loss> losses() {
       {"controller moved", {A_G_CONTROLLER, 0}, address_value(A_SPARE, 0x1000)}, {"controller null", {A_G_CONTROLLER, 0}, raw_value(0, 8)}, {"count", {A_OWNER, 0x6C}, raw_value(0)},
       {"descriptor moved", {A_OWNER, 0x110}, address_value(A_SPARE, 0x2000)}, {"descriptor avatar", {A_DESCRIPTOR, 8}, raw_value(0x999)}, {"descriptor body", {A_DESCRIPTOR, 12}, raw_value(0x400009)},
       {"descriptor other bytes", {A_DESCRIPTOR, 16}, raw_value(7)}, {"registry moved", {A_E_REGISTRY, 0}, address_value(A_SPARE, 0x2800)}, {"capacity", {A_REGISTRY, 0x98}, raw_value(3)},
-      {"generations moved", {A_REGISTRY, 0xA0}, address_value(A_SPARE, 0x2400)}, {"generation byte", {A_GENERATIONS, 3}, raw_value(2, 1)}, {"units moved", {A_REGISTRY, 0x88}, address_value(A_SPARE, 0x2600)},
+      {"relocated generation differs", {A_REGISTRY, 0xA0}, address_value(A_SPARE, 0x2400)}, {"generation byte", {A_GENERATIONS, 3}, raw_value(2, 1)}, {"relocated body differs", {A_REGISTRY, 0x88}, address_value(A_SPARE, 0x2600)},
       {"unit object", {A_UNITS, 24}, address_value(A_BODY1)}, {"unit null", {A_UNITS, 24}, raw_value(0, 8)},
       {"table moved", {A_API_ROOT, 0x20}, address_value(A_API_OTHER)}, {"getter", {A_API, 0x78}, raw_value(0x10000, 8)}, {"slot foreign", {A_API, 0x80}, slot_value(SLOT_FOREIGN)},
       {"api root", {A_G_API_ROOT, 0}, raw_value(8, 8)}};
 }
 static void script_owner_lost(Run &r, int which, int state) {
   now(60);
-  // The moved copies are valid where they are: only the pointer differs from the one captured.
+  // Descriptor and registry copies preserve their contents. The moved tables
+  // contain a changed unit or generation, which is still a loss on this build.
   for (int w = 0; w < 2; ++w) {
     std::memcpy(reinterpret_cast<void *>(W[w].a[A_SPARE] + 0x2000), reinterpret_cast<void *>(W[w].a[A_DESCRIPTOR]), 20);
     std::memcpy(reinterpret_cast<void *>(W[w].a[A_SPARE] + 0x2400), reinterpret_cast<void *>(W[w].a[A_GENERATIONS]), 16);
     std::memcpy(reinterpret_cast<void *>(W[w].a[A_SPARE] + 0x2600), reinterpret_cast<void *>(W[w].a[A_UNITS]), 128);
+    World::put<uint8_t>(W[w].a[A_SPARE] + 0x2403, 2);
+    World::put(W[w].a[A_SPARE] + 0x2600 + 3 * 8, W[w].a[A_BODY1]);
     std::memcpy(reinterpret_cast<void *>(W[w].a[A_SPARE] + 0x2800), reinterpret_cast<void *>(W[w].a[A_REGISTRY]), 0x100);
   }
   const Loss loss = losses()[which];

@@ -318,8 +318,8 @@ static void script_owner_lost(Run &r, int what) {
   case 12: r.poke(A_DESCRIPTOR, 0, bytes_value(1, 1)); break;      // a descriptor byte the helper does not interpret
   case 13: r.poke(A_DESCRIPTOR, 19, bytes_value(1, 1)); break;
   case 14: r.poke(A_OWNER, 0x110, address_value(A_DESCRIPTOR, 0x100)); for (int w = 0; w < 2; ++w) { World::put<uint32_t>(W[w].a[A_DESCRIPTOR] + 0x108, 0x333); World::put<uint32_t>(W[w].a[A_DESCRIPTOR] + 0x10c, 0x400003); } break; // the same descriptor at another address
-  case 15: r.poke(A_REGISTRY, 0x88, address_value(A_ANIM_GRAPH)); break; // another unit table
-  case 16: r.poke(A_REGISTRY, 0xA0, address_value(A_ANIM_GRAPH)); break;
+  case 15: r.poke(A_REGISTRY, 0x88, bytes_value(8, 8)); break; // invalid unit table address
+  case 16: r.poke(A_REGISTRY, 0xA0, bytes_value(8, 8)); break; // invalid generation table address
   case 17: r.poke(A_E_REGISTRY, 0, address_value(A_ANIM_GRAPH)); break;
   case 18: r.poke(A_UNITS, 4 * 8, address_value(A_FPS)); break;   // the camera reference names another object
   case 19: r.poke(A_API_ROOT, 0x20, address_value(A_API, 8)); break; // the API table moved

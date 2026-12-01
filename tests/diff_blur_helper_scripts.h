@@ -173,11 +173,9 @@ static void script_rows(Run &r) {
   r.set(A_GENERATIONS, 5, bytes_value(2, 1)); r.set(A_REGISTRY, 0x98, bytes_value(5)); r.validate(); r.set(A_REGISTRY, 0x98, bytes_value(6)); r.validate();
   r.body = (2u << 22) | 0x3fffffu; r.validate();
 }
-// The same content at another address: every captured address is part of the proof, not only what it holds.
+// The same content at another address: verify which owners must retain their addresses.
 static void script_copies(Run &r) {
   r.top(6);
-  r.set(A_SPARE, 0x1000 + 3 * 8, address_value(A_BODY));                                   // units
-  r.set(A_SPARE, 0x1100 + 3, bytes_value(1, 1));                                            // generations
   r.set(A_SPARE, 0x1200 + 0x98, bytes_value(16)); r.set(A_SPARE, 0x1200 + 0x88, address_value(A_UNITS)); r.set(A_SPARE, 0x1200 + 0xA0, address_value(A_GENERATIONS)); // registry
   r.set(A_SPARE, 0x1300 + 8, bytes_value(AVATAR)); r.set(A_SPARE, 0x1300 + 12, bytes_value(BODY_UNIT)); // descriptor
   r.set(A_SPARE, 0x1500 + 8, bytes_value(16)); r.set(A_SPARE, 0x1500 + 12, bytes_value(17)); // parameter rows
@@ -186,8 +184,7 @@ static void script_copies(Run &r) {
   for (uint64_t at = 0; at < 0x100; at += 8) r.snapshot({A_SPARE, 0x1800 + at}, 8);
   for (int w = 0; w < 2; ++w) std::memcpy(reinterpret_cast<void *>(W[w].a[A_SPARE] + 0x1800), reinterpret_cast<void *>(W[w].a[A_PROVIDER]), 0x100); // provider
   struct Case { Change c; uint32_t error; };
-  const Case cases[] = {{P("units", A_REGISTRY, 0x88, A_SPARE, 0x1000), OWNER_MISMATCH}, {P("generations", A_REGISTRY, 0xA0, A_SPARE, 0x1100), OWNER_MISMATCH},
-                        {P("registry", A_E_REGISTRY, 0, A_SPARE, 0x1200), OWNER_MISMATCH}, {P("descriptor", A_OWNER, 0x110, A_SPARE, 0x1300), OWNER_MISMATCH},
+  const Case cases[] = {{P("registry", A_E_REGISTRY, 0, A_SPARE, 0x1200), OWNER_MISMATCH}, {P("descriptor", A_OWNER, 0x110, A_SPARE, 0x1300), OWNER_MISMATCH},
                         {P("controller", A_G_CONTROLLER, 0, A_SPARE, 0x1400), OWNER_MISMATCH}, {P("parameter rows", A_POOL, 0x298, A_SPARE, 0x1500), UNIT_MISMATCH},
                         {P("parameter descriptor array", A_POOL, 0x290, A_SPARE, 0x1600), OK}, {P("parameter descriptor", A_PDESCS, 8, A_SPARE, 0x1700), UNIT_MISMATCH},
                         {P("provider", A_SYSTEM, 0xDC8, A_SPARE, 0x1800), API_MISMATCH}};
@@ -520,6 +517,44 @@ static void script_translation_only(Run &r) {
   // Both again: the refused calls left nothing behind (no generation consumed, nothing recorded).
   r.validate(); r.expect(r.result == 1, "valid"); r.begin(); r.expect(r.result == 1 && r.gen == 1, "the first generation is still 1"); r.sample(); r.end(r.gen);
 }
+static void script_registry_relocation(Run &r) {
+  r.top(6);
+  r.write_config(1);
+  const auto &world = W[1];
+  const auto config = reinterpret_cast<const TfpBlurConfig *>(world.a[A_IO] + IO_CONFIG);
+  auto generation = reinterpret_cast<uint64_t *>(world.a[A_IO] + IO_GENERATION);
+  call_text = "blur across registry storage relocation";
+  if (tfp_blur_begin(config, generation) != 1) fail("blur did not arm (%u)", tfp_blur_error());
+  const uint64_t units = world.a[A_SPARE] + 0x1000, generations = world.a[A_SPARE] + 0x1100;
+  std::memcpy(reinterpret_cast<void *>(units), reinterpret_cast<void *>(world.a[A_UNITS]), 128);
+  std::memcpy(reinterpret_cast<void *>(generations), reinterpret_cast<void *>(world.a[A_GENERATIONS]), 16);
+  const auto stats = [&] {
+    const auto out = reinterpret_cast<TfpBlurStats *>(world.a[A_IO] + IO_STATS);
+    *out = {};
+    out->size = sizeof *out;
+    out->abi = 1;
+    if (tfp_blur_read_stats(*generation, out) != 1) fail("could not read the armed lease statistics");
+    return *out;
+  };
+  const auto frame = [&] {
+    tfp_blur_setter_from(world.a[A_GAME] + HERE.call + 3, reinterpret_cast<void *>(world.a[A_PROVIDER]),
+                         PACKED_B, H_FAR, reinterpret_cast<void *>(world.variant()));
+  };
+  frame();
+  const auto before = stats();
+  if (before.armed != 1 || before.replaced == 0) fail("blur was not active before the move");
+  World::put(world.a[A_REGISTRY] + 0x88, units);
+  World::put(world.a[A_REGISTRY] + 0xA0, generations);
+  frame();
+  const auto after = stats();
+  if (tfp_blur_error() != TFP_BLUR_OK || after.armed != 1 || after.replaced != before.replaced + 1)
+    fail("blur stopped after the tables moved (%u)", tfp_blur_error());
+  World::put<uint8_t>(generations + 3, 2);
+  frame();
+  if (tfp_blur_error() != TFP_BLUR_OWNER_MISMATCH || stats().armed != 0)
+    fail("blur accepted a new body generation (%u)", tfp_blur_error());
+  if (tfp_blur_end(*generation) != 1) fail("could not end the lease");
+}
 // tfp_blur_reset_for_tests: after a lease with frames, the translation is again as the original at start-up.
 static void script_reset(Run &r) {
   r.top(6);
@@ -627,6 +662,7 @@ static void register_scripts() {
   add("parameter lists: 22 keys, 512 keys, wrong types, duplicates, no source, two sources", script_schema);
   add("pool probing, component map bounds, image headers", script_pool);
   add("checks only the translation makes", script_translation_only);
+  add("registry storage relocation with the same body", script_registry_relocation);
   add("after tfp_blur_reset_for_tests", script_reset);
   for (const Change &c : all_changes()) add("change: " + c.name + " [" + A_NAMES[c.at.id] + "+" + std::to_string(c.at.offset) + "]", [=](Run &r) { script_change(r, c); });
   const char *probes[] = {"validate, normal request, two sources", "validate, first-person request", "begin", "begin, two sources", "replaced frame, two sources", "end", "read_stats",

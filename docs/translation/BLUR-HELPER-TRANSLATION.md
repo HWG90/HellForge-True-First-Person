@@ -111,6 +111,12 @@ Nothing of retail's behaviour is dropped: the file has no retired exports or unr
 
 `tfp_blur_reset_for_tests` and `tfp_blur_set_host` are not in retail. The reset keeps the host and clears the calling thread's probe pointer only.
 
+Build 25480438 can relocate the unit and generation tables inside the active
+registry. The blur helper accepts the new addresses after confirming the
+original body object and closing the registry header and address. The
+translation-only relocation test also verifies that a changed generation
+releases the blur lease.
+
 Retail oddities kept as they are (each is compared in section 6): a begin whose second generation write fails returns 0 with error 1 after the generation was consumed and the original setter recorded (cpp:453); in `apply_immediately` a failed `source` sets error 8 but begin then reports 7 (cpp:355-357, 470); `ReadStats` returns 0 without an error code when its final write fails (cpp:489); validate may be answered with kind 4, begin never.
 
 ## 5. Open
@@ -158,7 +164,7 @@ The return value; the full ordered record of what the helper did: every memory r
 | parameter lists: the fixture's 22 keys, 512, 513, 3, 2, 1 keys, wrong types, duplicates, missing keys; nine ways to have no source (error 18); two components, the same one twice, one list for two, fewer or more components under an armed helper | 1 |
 | pool probing (wrap, empty bucket, full table, the 4096th and 4097th probe, 32-bit product, descriptor 65535), the component map (own bucket, long chain, largest map, chain against the row count), image headers at 64, 200, 4096 | 1 |
 | one change of the game's memory, 205 of them (owner, request, provider identity, slot, pool, component map, parameter list, image headers, code bytes first and last, variant): before validate and begin, under an armed helper for three frames, healed, and between two frames with both components | 205 |
-| the same content at another address (units, generations, registry, descriptor, controller, parameter rows, descriptor array, descriptor, provider object): each captured address is part of the proof; ring positions 31 and 32 | 1 |
+| the same content at another address (registry, descriptor, controller, parameter rows, descriptor array, descriptor, provider object), plus ring positions 31 and 32 | 1 |
 | after `tfp_blur_reset_for_tests`; the translation-only checks below | 2 |
 | seeded random walks, 3,000 steps each, mixing frames of every kind, the 205 changes, healing, control calls with right and wrong tokens, reads failing by place and by number, changes during forwarded calls, the swap seams and pin failures | 16 |
 | probes (11 calls: validate with either request, begin with one and two components, a replaced frame, end, read_stats, a begin rolled back, a frame with an unsafe mask, end over a foreign slot value, a frame of another parameter): for every single read the call makes, one run in which that read fails and heals, one in which it stays unreadable to the end of the call, and one for each of the 205 changes arriving just before that read; then frames, healing, end and a full healthy round | 525,791 runs |

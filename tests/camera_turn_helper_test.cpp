@@ -28,6 +28,25 @@ int main() {
   W.build(HERE); // the world, as camera_smooth_main sets it up
   W.native_value = W.a[A_EXE] + HERE.setter; W.hook_value = reinterpret_cast<uint64_t>(&hook_marker);
   const float LOOK = .2f;
+  {
+    fresh(true, true, true);
+    Game g; g.pose(1, 2, 0, LOOK); g.look(LOOK, 0); g.hip(); g.begin();
+    standing(g, 12, 8, false);
+    uint64_t units[16];
+    uint8_t generations[16];
+    std::memcpy(units, reinterpret_cast<void *>(W.a[A_UNITS]), sizeof units);
+    std::memcpy(generations, reinterpret_cast<void *>(W.a[A_GENERATIONS]), sizeof generations);
+    World::put(W.a[A_REGISTRY] + 0x88, reinterpret_cast<uint64_t>(units));
+    World::put(W.a[A_REGISTRY] + 0xA0, reinterpret_cast<uint64_t>(generations));
+    g.frame(8);
+    CHECK(g.forwarded_own && tfp_camera_error() == TFP_CAMERA_OK);
+    units[4] = W.a[A_BODY];
+    g.frame(8);
+    CHECK(!g.forwarded_own && tfp_camera_error() == TFP_CAMERA_OWNER_MISMATCH);
+    g.end();
+    World::put(W.a[A_REGISTRY] + 0x88, W.a[A_UNITS]);
+    World::put(W.a[A_REGISTRY] + 0xA0, W.a[A_GENERATIONS]);
+  }
   // ---- 1. The dive-swap of soak 60 (19:34:53.811): out of the native view the game's direction is 29 degrees off the
   // one shown the frame before, and 39.5 off again on the way back in. At 8, 16.7 and 33 ms a frame. ----
   for (double dt : {8.0, 16.7, 33.0}) {

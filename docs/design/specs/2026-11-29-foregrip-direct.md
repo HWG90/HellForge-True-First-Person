@@ -4184,6 +4184,34 @@ registry-migration regression test.
 [Animated Arms off comparison](/home/goose/.cache/tfp-dev-room-native-arms.XDV3oDWp/liberator-native-arms-vault-comparison.mp4) ·
 [Animated Arms off and sidearm measurements](/home/goose/.cache/tfp-dev-room-native-arms.XDV3oDWp/room-turn-measurements.json)
 
+#### Keep first person active when the registry tables move
+
+The camera, FOV and blur helpers now accept a backing-table move inside
+the same registry after confirming the original body reference and
+object, descriptor and controller. The camera helper also resolves the
+original camera-unit reference and object. Each helper closes the table
+header and checks the registry address before retaining the lease.
+Fixtures cover a stable relocation, a camera or body identity change,
+a changed generation and a table move during validation.
+
+In Developer Section at 120 FPS, the registry moved as the stock
+AR-23 Liberator approached the return vault. The camera stayed in
+the native view through the event, the same rifle stayed attached,
+and the next 120-frame sample reported zero frame gaps and zero FOV
+jump. The Liberator remained attached through the return vault,
+the support rack and the trip back to the range. The run reached
+the point where the earlier build exited with FOV code 7.
+
+The captured northbound sprint vault used Animated Arms and the opt-in
+rotation correction. The player root rose 1.052 m. Across 26 paired
+draws near release, the largest step of the corrected receiver
+relative to the camera was 1.70 degrees and 20.36 mm.
+
+[Live registry move](/home/goose/.cache/tfp-registry-presentation.2IIgjisq/registry-move-live.log) ·
+[Return route](/home/goose/.cache/tfp-registry-presentation.2IIgjisq/registry-resumed.log) ·
+[Liberator vault footage](/home/goose/.cache/tfp-registry-presentation.2IIgjisq/registry-resumed-vault.mp4) ·
+[Vault measurements](/home/goose/.cache/tfp-registry-presentation.2IIgjisq/registry-vault-measurements.json)
+
 [Stock Liberator comparison at quarter speed](/home/goose/.cache/tfp-dev-room-vault-turn.JVzKU7Mt/liberator-vault-turn-comparison.mp4) ·
 [Per-draw movement from the live captures](/home/goose/.cache/tfp-dev-room-vault-turn.JVzKU7Mt/room-turn-measurements.json) ·
 [Equipped weapon identity](/home/goose/.cache/tfp-dev-room-vault-turn.JVzKU7Mt/room-liberator.json) ·

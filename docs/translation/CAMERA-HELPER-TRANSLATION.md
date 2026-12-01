@@ -122,6 +122,12 @@ I found no place where a retired feature changes an output on the normal path.
 
 `tfp_camera_reset_for_tests` and `tfp_camera_set_host` are not in retail. The reset keeps the host and clears the calling thread's probe pointer only.
 
+Build 25480438 can relocate the unit and generation tables inside the active
+registry. The camera helper resolves the original body and camera references
+from the new tables and checks the registry header and address again before
+accepting them. The camera turn fixture covers a live lease through a move and
+rejection when the camera reference resolves to a different object.
+
 ## 5. Open
 
 1. **`L_FLAG_FIRE` (flag byte 12, bit 0x40)**, c:57 and c:363, cpp:292. No file here reads that bit on this build. It only sets `Policy.fire`, which nothing reads after the kick was dropped, so a wrong value cannot change an output.

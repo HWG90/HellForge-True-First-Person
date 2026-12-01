@@ -18,6 +18,7 @@
 #include "camera_vehicle.h"
 #include "camera_clear.h"
 #include "camera_math.h"
+#include "presentation_registry.h"
 #include "trace_edges.h"
 #include <stdatomic.h>
 
@@ -514,26 +515,29 @@ static bool orthonormal(const float *right, const float *forward, const float *u
       && fabsf(dot3(right, forward)) < .02f && fabsf(dot3(right, up)) < .02f && fabsf(dot3(forward, up)) < .02f
       && dot3(cross, up) > .98f;
 }
-/* cpp:245-252. capacity 0 = read it from the registry (retail's default argument). */
-static bool resolve(const Policy *p, uint32_t ref, uint64_t *object, uint32_t capacity) {
+/* cpp:245-252. Resolve both reads against one pair of tables. */
+static bool resolve_at(uint64_t units, uint64_t generations, uint32_t capacity, uint32_t ref, uint64_t *object) {
   const uint32_t index = ref & 0x3fffff; uint8_t first = 0, last = 0; uint64_t again = 0;
-  return (capacity || value(p->registry + L_REGISTRY_CAPACITY, capacity)) && capacity > 0 && capacity <= 0x400000 && index < capacity
-      && value(p->generations + index, first) && first == (uint8_t)(ref >> 22)
-      && pointer(p->units + (uint64_t)index*8, object)
-      && value(p->generations + index, last) && last == first
-      && pointer(p->units + (uint64_t)index*8, &again) && again == *object;
+  return capacity > 0 && capacity <= 0x400000 && index < capacity
+      && value(generations + index, first) && first == (uint8_t)(ref >> 22)
+      && pointer(units + (uint64_t)index*8, object)
+      && value(generations + index, last) && last == first
+      && pointer(units + (uint64_t)index*8, &again) && again == *object;
+}
+static bool resolve(const Policy *p, uint32_t ref, uint64_t *object, uint32_t capacity) {
+  return (capacity || value(p->registry + L_REGISTRY_CAPACITY, capacity))
+      && resolve_at(p->units, p->generations, capacity, ref, object);
 }
 /* cpp:253-258 */
-typedef struct RegistryBlock { uint64_t units, padding; uint32_t capacity, padding2; uint64_t generations; } RegistryBlock;
-_Static_assert(sizeof(RegistryBlock) == 32, "registry read span");
-static bool registry_block(uint64_t registry, RegistryBlock *b) {
+static bool registry_block(uint64_t registry, TfpPresentationTables *b) {
   return read(registry + L_REGISTRY_BLOCK, b, sizeof *b) && b->units >= 65536 && b->units < HIGH
       && b->generations >= 65536 && b->generations < HIGH && b->capacity > 0 && b->capacity <= 0x400000;
 }
 /* cpp:259-308 */
 static bool owner(Policy *p, bool capture) {
-  const TfpCameraConfig *c = &p->c; uint64_t ctx = 0, camera = 0, avatar_owner = 0, controller = 0, descriptor = 0, registry = 0, units = 0, generations = 0;
-  uint32_t count = 0, camera_unit = 0; uint8_t d[20] = {0}, flags[24] = {0}, controls[6] = {0}, context[12] = {0}; RegistryBlock block; memset(&block, 0, sizeof block);
+  const TfpCameraConfig *c = &p->c; uint64_t ctx = 0, camera = 0, avatar_owner = 0, controller = 0, descriptor = 0, registry = 0;
+  uint32_t count = 0, camera_unit = 0; uint8_t d[20] = {0}, flags[24] = {0}, controls[6] = {0}, context[12] = {0};
+  TfpPresentationTables block;
   if (!pointer(c->game + B_GAME_CONTEXT, &ctx) || ctx != c->context || !read(ctx, context, sizeof context)) return false;
   memcpy(&camera, context + L_CONTEXT_CAMERA, 8); if (camera != c->camera) return false;
   memcpy(&camera_unit, context + L_CONTEXT_UNIT, 4); if (camera_unit != c->camera_unit) return false;
@@ -543,21 +547,27 @@ static bool owner(Policy *p, bool capture) {
       || !pointer(avatar_owner + L_AVATAR_ROWS + (uint64_t)c->avatar_index*8, &descriptor) || !read(descriptor, d, 20)
       || !read(avatar_owner + B_AVATAR_FLAGS + (uint64_t)c->avatar_index*B_AVATAR_STRIDE, flags, 24)
       || !pointer(c->exe + B_EXE_REGISTRY, &registry) || !registry_block(registry, &block)) return false;
-  units = block.units; generations = block.generations;
   uint32_t avatar = 0, body = 0, mask = 0; memcpy(&avatar, d + 8, 4); memcpy(&body, d + 12, 4); memcpy(&mask, controls, 4);
   p->control_mask = mask;
   if (avatar != c->avatar || body != c->body) return false;
-  if (capture) { p->controller = controller; p->descriptor = descriptor; p->registry = registry; p->units = units; p->generations = generations; memcpy(p->descriptor_bytes, d, 20); }
-  else if (controller != p->controller || descriptor != p->descriptor || registry != p->registry || units != p->units
-      || generations != p->generations || memcmp(d, p->descriptor_bytes, 20) != 0) return false;
+  if (!capture && (controller != p->controller || descriptor != p->descriptor || registry != p->registry ||
+      memcmp(d, p->descriptor_bytes, 20) != 0)) return false;
   uint64_t body_object = 0, camera_object = 0;
-  if (!resolve(p, c->body, &body_object, block.capacity) || !resolve(p, c->camera_unit, &camera_object, block.capacity)) return false;
-  /* Both references used the single bounded header read. Close that header
-   * after their generation/object double-checks; never reuse a changed bound. */
-  RegistryBlock closing; memset(&closing, 0, sizeof closing);
-  if (!registry_block(registry, &closing) || closing.units != block.units || closing.generations != block.generations || closing.capacity != block.capacity) return false;
-  if (capture) { p->body_object = body_object; p->camera_object = camera_object; }
-  else if (body_object != p->body_object || camera_object != p->camera_object) return false;
+  if (!resolve_at(block.units, block.generations, block.capacity, c->body, &body_object) ||
+      !resolve_at(block.units, block.generations, block.capacity, c->camera_unit, &camera_object) ||
+      !tfp_presentation_tables_match(read, registry, &block)) return false;
+  if (!capture && (body_object != p->body_object || camera_object != p->camera_object)) return false;
+  if (!capture && (block.units != p->units || block.generations != p->generations)) {
+    uint64_t confirmed;
+    if (!pointer(c->exe + B_EXE_REGISTRY, &confirmed) || confirmed != registry) return false;
+  }
+  p->units = block.units;
+  p->generations = block.generations;
+  if (capture) {
+    p->controller = controller; p->descriptor = descriptor; p->registry = registry;
+    p->body_object = body_object; p->camera_object = camera_object;
+    memcpy(p->descriptor_bytes, d, 20);
+  }
   p->fire = (flags[L_FLAG_FIRE] & 0x40) != 0; p->full_ads = controls[L_CONTROL_AIM] != 0; p->shoulder = !p->full_ads && (flags[L_FLAG_SHOULDER_A] & 4) != 0 && (flags[L_FLAG_SHOULDER_B] & 32) != 0;
   const bool seated = (flags[L_FLAG_SEATED] & 4) != 0, available = controls[L_CONTROL_GUARD] == 0 && !seated;
   p->safe = (mask == 0 || mask == 2) && available;

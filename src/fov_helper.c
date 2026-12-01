@@ -8,6 +8,7 @@
  * the retail file. What differs is in docs/translation/FOV-HELPER-TRANSLATION.md. */
 #include "fov_helper.h"
 #include "fov_lock.h"
+#include "presentation_registry.h"
 #include <math.h>
 #include <stdatomic.h>
 #include <string.h>
@@ -357,8 +358,18 @@ static bool owner(Policy *p, bool capture) {
   if (capture) {
     p->controller = controller; p->descriptor = descriptor; p->registry = registry; p->units = units; p->generations = generations; p->body_object = object;
     memcpy(p->descriptor_bytes, d, 20);
-  } else if (controller != p->controller || descriptor != p->descriptor || registry != p->registry || units != p->units
-      || generations != p->generations || object != p->body_object || memcmp(d, p->descriptor_bytes, 20) != 0) return false;
+  } else {
+    if (controller != p->controller || descriptor != p->descriptor || registry != p->registry ||
+        object != p->body_object || memcmp(d, p->descriptor_bytes, 20) != 0) return false;
+    if (units != p->units || generations != p->generations) {
+      const TfpPresentationTables tables = {.units = units, .capacity = capacity, .generations = generations};
+      uint64_t confirmed_registry;
+      if (!tfp_presentation_tables_match(read, registry, &tables) ||
+          !pointer(c->exe + B_EXE_REGISTRY, &confirmed_registry) || confirmed_registry != registry) return false;
+      p->units = units;
+      p->generations = generations;
+    }
+  }
   /* Current normal aim is the agreeing82/125 pair, independent of legacy48.
    * Full native ADS always wins, even while those shoulder flags linger. */
   p->full_ads = controls[L_CONTROL_AIM] != 0;

@@ -101,6 +101,12 @@ Only the `NADSF_FIXTURE` seams (section 1). Nothing else: the FirdPerson policy 
 
 `tfp_fov_reset_for_tests` and `tfp_fov_set_host` are not in retail. The reset keeps the host and clears the calling thread's probe pointer only.
 
+Build 25480438 can relocate the unit and generation tables inside the active
+registry. The FOV helper accepts the new addresses after the body reference
+resolves to the original object and a closing read confirms the registry
+header and address. The FOV lock fixture covers a stable move, a replaced body
+and a move that changes the header during validation.
+
 ## 5. Open
 
 1. **Fixture path versus game path.** The reference in the differential test is the retail file compiled with `NADSF_FIXTURE`, which compares the slot with `fixture_target`, leaves out `executable(getter)` and the pin of the executable, and uses the fixture clock. The C has the game path. The three checks the fixture build lacks are tested on the translation alone (section 6).

@@ -23,9 +23,14 @@ static int checks, failed;
 
 static World W;
 static double seconds_now = 100; static bool clock_ok = true; static uint64_t clock_reads;
+static bool tear_registry_on_close;
 static struct { float radians; void *camera; bool seen; } sent;
 static void hook_marker() {}
 static bool host_read(void *, uint64_t at, void *out, size_t length) {
+  if (tear_registry_on_close && at == W.a[A_REGISTRY] + 0x88 && length == 32) {
+    tear_registry_on_close = false;
+    World::put<uint64_t>(at, W.a[A_UNITS]);
+  }
   struct iovec local = {out, length}, remote = {reinterpret_cast<void *>(at), length};
   return process_vm_readv(getpid(), &local, 1, &remote, 1, 0) == static_cast<ssize_t>(length);
 }
@@ -137,6 +142,30 @@ int main() {
     CHECK(frame(dt, true) == NATIVE && frame(dt) == base); // another camera: the game's value
     CHECK(stats().applied == 0 && stats().shown_radians == 0 && stats().game_radians == NATIVE);
     tfp_fov_end(gen);
+  }
+  {
+    // Keep the hip lens through a storage move, then reject a different body
+    // in that storage or a move that is still changing during validation.
+    const uint64_t units = W.a[A_SPARE] + 0x2600, generations = W.a[A_SPARE] + 0x2400;
+    std::memcpy(reinterpret_cast<void *>(units), reinterpret_cast<void *>(W.a[A_UNITS]), 128);
+    std::memcpy(reinterpret_cast<void *>(generations), reinterpret_cast<void *>(W.a[A_GENERATIONS]), 16);
+    for (bool tear : {false, true}) {
+      fresh();
+      CHECK(frame(dt) == base);
+      World::put(W.a[A_REGISTRY] + 0x88, units);
+      World::put(W.a[A_REGISTRY] + 0xA0, generations);
+      if (tear) tear_registry_on_close = true;
+      else {
+        CHECK(frame(dt) == base && tfp_fov_error() == TFP_FOV_OK);
+        World::put(units + 3 * 8, W.a[A_BODY1]);
+      }
+      CHECK(frame(dt) == NATIVE && tfp_fov_error() == TFP_FOV_OWNER_MISMATCH);
+      CHECK(!tear_registry_on_close);
+      tfp_fov_end(gen);
+      World::put(units + 3 * 8, W.a[A_BODY]);
+      World::put(W.a[A_REGISTRY] + 0x88, W.a[A_UNITS]);
+      World::put(W.a[A_REGISTRY] + 0xA0, W.a[A_GENERATIONS]);
+    }
   }
   // ---- 2. The glide in runs on the frame's own clock: the binder gives its time once a tick (here it stands still
   // for the whole glide), and the field of view still moves in every rendered frame, by the 80 ms time constant. ----
