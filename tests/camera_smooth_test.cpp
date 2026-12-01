@@ -293,9 +293,16 @@ int main() {
     fresh(true, true, true);
     Game g; g.pose(0, 0, 0, 0); g.look(0, 0); g.hip(); g.begin();
     TfpCameraTraceRow rows[64];
+    TfpCameraDrawSample draw{};
+    tfp_camera_set_draw_sample(true);
+    CHECK(!tfp_camera_draw_sample(0x400004, &draw));
     standing(g, 12, 33.3, false);
     CHECK(tfp_camera_trace_read(rows, 64) == 0); // no edge: nothing
+    CHECK(!tfp_camera_draw_sample(0x400004, &draw));
     standing(g, 10, 33.3, true);
+    CHECK(tfp_camera_draw_sample(0x400004, &draw) && draw.mask == 0 && draw.age_ms == 0);
+    CHECK(!tfp_camera_draw_sample(0x400003, &draw));
+    const uint64_t last_draw = draw.sequence;
     tfp_camera_trace_edge();
     uint32_t count = tfp_camera_trace_read(rows, 64);
     CHECK(count == 6 && rows[0].ms < -160 && rows[5].ms <= 0 && rows[5].kind == 6 && rows[5].source == 2);
@@ -310,11 +317,17 @@ int main() {
     CHECK(std::fabs(rows[0].axes[0] * rows[0].axes[0] + rows[0].axes[1] * rows[0].axes[1] + rows[0].axes[2] * rows[0].axes[2] - 1) < 1e-4f);
     float eye_distance = 0; for (int i = 0; i < 3; ++i) eye_distance += (rows[0].eye[i] - g.shown[i]) * (rows[0].eye[i] - g.shown[i]);
     CHECK(std::sqrt(eye_distance) < 1e-4f && std::fabs(rows[0].wanted[1] - rows[0].eye[1]) > .15f && rows[0].entry_ease == 1);
+    CHECK(tfp_camera_draw_sample(0x400004, &draw) && draw.sequence > last_draw && draw.mask == 2);
+    CHECK(std::memcmp(draw.shown, rows[0].eye, 12) == 0 && std::memcmp(draw.wanted, rows[0].wanted, 12) == 0);
+    clock_ms += 51;
+    CHECK(!tfp_camera_draw_sample(0x400004, &draw));
+    clock_ms -= 51;
     standing(g, 30, 33.3, true, 2);
     count = tfp_camera_trace_read(rows, 64);
     CHECK(count == 14 && rows[count - 1].ms <= 500 && rows[count - 1].ms > 466); // 500 ms after the edge, no more
     CHECK(tfp_camera_trace_read(rows, 64) == 0);
     standing(g, 3, 33.3, false, 2); // a change of camera: its first frame says kind 4, source 1, and a correction
+    CHECK(!tfp_camera_draw_sample(0x400004, &draw));
     tfp_camera_trace_edge();
     count = tfp_camera_trace_read(rows, 64);
     CHECK(count == 6 && rows[5].kind == 4 && rows[5].source == 1 && rows[2].kind == 6);
@@ -325,6 +338,7 @@ int main() {
     count = tfp_camera_trace_read(rows, 64);
     CHECK(count == 1 && (rows[0].what & TFP_CAMERA_TRACE_QUIET) && !(rows[0].what & TFP_CAMERA_TRACE_START));
     g.end();
+    CHECK(!tfp_camera_draw_sample(0x400004, &draw));
     fresh(true, true, true); // the continuity's first frame says so, and only that one
     Game first; first.pose(0, 0, 0, 0); first.look(0, 0); first.hip(); first.begin();
     standing(first, 3, 33.3, true);

@@ -2447,6 +2447,8 @@ static void hand_sample(const Units *u, bool written) {
     shake_vector(&rig_root, sample.root_world);
     shake_vector(&rig_socket, sample.socket_world);
     shake_vector(&receiver, sample.receiver_world);
+    if (!written && d.host.camera_sample)
+      sample.has_camera_sample = d.host.camera_sample(u->camera_ref, &sample.camera_sample);
   }
   static const uint32_t nodes[] = {RIG_ELBOW, RIG_HAND, RIG_RIGHT_ELBOW, RIG_RIGHT_HAND};
   float *const limbs[] = {sample.left_elbow, sample.left_wrist, sample.right_elbow, sample.right_wrist};

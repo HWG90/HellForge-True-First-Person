@@ -350,6 +350,14 @@ static float trace_parent[9]; static double trace_parent_tick = -1;
  * calls smooth_present; see TfpCameraTraceRow). Policy lock. */
 static struct { float added[3], view[3]; bool ran, off_foot; } trace_damp;
 static struct { TraceFrame frames[TRACE_RING]; uint64_t head, sent; double edge, until; float last[3]; double last_tick; bool last_known, open; } trace;
+static _Atomic bool draw_sample_on;
+/* Report only a setter already completed on the render preparation thread.
+ * Thread-local storage also avoids taking the policy lock from the renderer. */
+static _Thread_local struct {
+  TfpCameraDrawSample sample;
+  uint64_t generation;
+  double tick;
+} draw_sample;
 static TfpTraceSelf trace_self; /* the window the eye opens itself (src/trace_edges.h); policy lock */
 /* The native eye is not remembered for its weapon while it is being moved about (set in the native view). */
 static float eye_watch[3]; static bool eye_watch_known; static double eye_unsettled_until;
@@ -1912,12 +1920,15 @@ void tfp_camera_setter_from(uint64_t caller, void *camera, uint32_t unit, const 
   bool seat_frame = false; /* round 38: this frame is an exosuit's or vehicle's seat (seat_present) */
   bool clear_ran = false; float clear_meant = 0; /* round 44: the push was asked in this frame; how far in front it meant the eye */
   bool seat_handled = false, seat_native_glide = false; /* round 38: the glide out looked at this frame (seat_back, seat_native); it glided a native one */
+  const bool sample_draw = atomic_load_explicit(&draw_sample_on, memory_order_relaxed) &&
+      atomic_load_explicit(&trace_on, memory_order_relaxed);
   const float seen_before[3] = {veil_eye_last[0], veil_eye_last[1], veil_eye_last[2]}; /* round 32: the eye the last frame handed over */
   const double seen_before_tick = veil_eye_tick; const bool seen_before_known = veil_eye_known;
   double frame_tick = 0; policy.why = TFP_CAMERA_WHY_NONE; policy.lock_down = false; policy.head_far = false; policy.lock_ragdoll = false;
   if (entered_generation && entered_generation == atomic_load_explicit(&callback_generation, memory_order_acquire)
       && atomic_load_explicit(&armed, memory_order_acquire) && (uint64_t)(uintptr_t)camera == policy.c.camera && unit == policy.c.camera_unit) {
     diagnostics_changed = true;
+    if (sample_draw) draw_sample.generation = 0;
     uint32_t kind = 0; const double tick = now(); frame_tick = tick;
     if (policy.native6_seen && (tick < policy.native6_at || tick-policy.native6_at > policy.c.max_gap_ms)) policy.native6_seen = false;
     const bool known_kind = top(&policy, &kind);
@@ -2434,6 +2445,16 @@ void tfp_camera_setter_from(uint64_t caller, void *camera, uint32_t unit, const 
     if (lock_kind != 6 && (!veil_clear || output != adjusted)) atomic_fetch_add_explicit(&veil_behind, 1, memory_order_relaxed);
   }
   atomic_fetch_add_explicit(&forwarded, 1, memory_order_relaxed); call_original(camera, unit, output);
+  if (sample_draw && diagnostics_changed && lock_shown && lock_kind == 6 && trace.head) {
+    const TraceFrame *frame = &trace.frames[(trace.head-1) % TRACE_RING];
+    if (frame->tick == frame_tick && frame->source == SMOOTH_NATIVE) {
+      draw_sample.sample = (TfpCameraDrawSample){.sequence = trace.head, .camera_unit = unit, .mask = policy.control_mask};
+      memcpy(draw_sample.sample.wanted, frame->wanted, 12);
+      memcpy(draw_sample.sample.shown, frame->eye, 12);
+      draw_sample.tick = frame_tick;
+      draw_sample.generation = entered_generation;
+    }
+  }
   if (diagnostics_changed) publish_diagnostics(&policy);
   policy_release();
 }
@@ -2793,6 +2814,22 @@ void tfp_camera_trace_draw(float sock_m, uint32_t arms) {
   if (trace.head) { TraceFrame *frame = &trace.frames[(trace.head-1) % TRACE_RING]; frame->sock = sock_m == sock_m ? sock_m : 0; frame->arms = arms; }
   policy_release();
 }
+void tfp_camera_set_draw_sample(bool on) {
+  draw_sample.generation = 0;
+  atomic_store_explicit(&draw_sample_on, on, memory_order_relaxed);
+}
+bool tfp_camera_draw_sample(uint32_t camera_unit, TfpCameraDrawSample *out) {
+  if (!out || !atomic_load_explicit(&draw_sample_on, memory_order_relaxed) || !atomic_load_explicit(&trace_on, memory_order_relaxed) ||
+      !atomic_load_explicit(&armed, memory_order_acquire) ||
+      !draw_sample.generation || draw_sample.generation != atomic_load_explicit(&callback_generation, memory_order_acquire) ||
+      draw_sample.sample.camera_unit != camera_unit)
+    return false;
+  const double age = now() - draw_sample.tick;
+  if (!(age >= 0 && age <= 50)) return false;
+  *out = draw_sample.sample;
+  out->age_ms = age;
+  return true;
+}
 void tfp_camera_last_kick(float out[3]) {
   TfpQ q = lock_last_kick;
   if (q.w < 0) q.x = -q.x, q.y = -q.y, q.z = -q.z, q.w = -q.w;
@@ -2878,7 +2915,8 @@ void tfp_camera_reset_for_tests(void) {
   atomic_store(&seat_in_metres, 0); atomic_store(&seat_out_metres, 0);
   for (unsigned i = 0; i < 3; ++i) atomic_store(&seat_offset[i], 0);
   for (unsigned i = 0; i < 6; ++i) atomic_store(&seat_hand[i], 0);
-  memset(&smooth, 0, sizeof smooth); memset(&trace, 0, sizeof trace); memset(&trace_self, 0, sizeof trace_self); eye_watch_known = false; eye_unsettled_until = 0;
+  memset(&smooth, 0, sizeof smooth); memset(&trace, 0, sizeof trace); memset(&trace_self, 0, sizeof trace_self); tfp_camera_set_draw_sample(false);
+  eye_watch_known = false; eye_unsettled_until = 0;
   memset(&smooth_watch, 0, sizeof smooth_watch); atomic_store(&smooth_event, 0); memset(&trace_damp, 0, sizeof trace_damp); memset(&smooth_root, 0, sizeof smooth_root); memset(&damp_climb, 0, sizeof damp_climb);
   atomic_store(&settle_arm, 0); atomic_store(&settle_on, 0); settle_armed_at = 0;
   atomic_store(&original, 0);

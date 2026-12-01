@@ -1554,6 +1554,13 @@ static void arms_tick(void) {
             }
             say("%s", line);
           }
+          if (sample->has_camera_sample) {
+            const TfpCameraDrawSample *camera = &sample->camera_sample;
+            say("MountView: frame=%llu camera=%u sequence=%llu age_ms=%.3f mask=%08x wanted=%.4f,%.4f,%.4f shown=%.4f,%.4f,%.4f",
+                (unsigned long long)sample->frame, camera->camera_unit, (unsigned long long)camera->sequence,
+                camera->age_ms, camera->mask, (double)camera->wanted[0], (double)camera->wanted[1], (double)camera->wanted[2],
+                (double)camera->shown[0], (double)camera->shown[1], (double)camera->shown[2]);
+          }
         }
     }
 #endif
@@ -2205,6 +2212,7 @@ static void start(void) {
           *arm_switches[i] = arm_file != NULL;
         }
         tfp_arm_drive_set_hand_trace(hand_trace);
+        tfp_camera_set_draw_sample(hand_trace);
         if (hand_trace) say("Test: hand_trace.txt: both wrists and elbows relative to the receiver, receiver relative to the camera, at entry and after the arm drive's writes");
         strcpy(slash + 1, "plant_melee_off.txt");
         FILE *melee_off = fopen(parts_path, "r");

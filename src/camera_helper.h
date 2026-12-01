@@ -476,4 +476,14 @@ void tfp_camera_trace_edge(void);
  * last call, before it reads the rows. A frame nobody spoke for says arms 0. The log only. */
 void tfp_camera_trace_draw(float sock_m, uint32_t arms);
 uint32_t tfp_camera_trace_read(TfpCameraTraceRow *rows, uint32_t capacity);
+/* The last accepted native eye forwarded on this thread during tracing.
+ * The age is measured when read, before the render preparation. */
+typedef struct TfpCameraDrawSample {
+  uint64_t sequence;
+  double age_ms;
+  uint32_t camera_unit, mask;
+  float wanted[3], shown[3];
+} TfpCameraDrawSample;
+void tfp_camera_set_draw_sample(bool on);
+bool tfp_camera_draw_sample(uint32_t camera_unit, TfpCameraDrawSample *out);
 #endif

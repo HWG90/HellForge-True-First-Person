@@ -10,6 +10,7 @@
 #define TFP_ARM_DRIVE_H
 #include "arm_graft.h"
 #include "backend.h"
+#include "camera_helper.h"
 #include "plant_skin.h"
 
 /* Why a primary render was not driven (the stats' `reason`, and tfp_arm_drive_reason_name). */
@@ -106,6 +107,7 @@ typedef struct TfpArmDriveHost {
    *   update_unit: WorldAPI+0x100, exe+0x336530: void(world, uint32 unit) */
   bool (*set_local)(void *user, uint64_t function, uint32_t unit, uint32_t node, const TfpGraftLocal *local);
   bool (*update_unit)(void *user, uint64_t function, uint64_t world, uint32_t unit);
+  bool (*camera_sample)(uint32_t camera_unit, TfpCameraDrawSample *out);
 } TfpArmDriveHost;
 
 /* Once, before anything else. The struct is copied. */
@@ -593,6 +595,8 @@ typedef struct TfpArmHands {
   float grip_node[3], grip_target[3], grip_solved[3];
   bool has_mount_trace;
   float camera_world[6], eye_world[6], root_world[6], socket_world[6], receiver_world[6];
+  bool has_camera_sample;
+  TfpCameraDrawSample camera_sample;
 } TfpArmHands;
 void tfp_arm_drive_set_hand_trace(bool on);
 unsigned tfp_arm_drive_hand_take(TfpArmHands *out, unsigned max);
