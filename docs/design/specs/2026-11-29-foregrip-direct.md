@@ -4702,3 +4702,24 @@ settles.
 [Reload comparison at quarter speed](/home/goose/.cache/tfp-riggs-reload-fix.vqVxTNV0/fitted-liberator-reload-arms-on.mp4) ·
 [Verified reload measurements](/home/goose/.cache/tfp-riggs-reload-fix.vqVxTNV0/reattachment-measurements.json) ·
 [Spawned Liberator and grip](/home/goose/.cache/tfp-riggs-reload-fix.vqVxTNV0/fitted-spawn.json)
+
+#### Drive the last part of the fitted reach from the mod
+
+A second trial captured the departing pose and gave the offhand a
+160 ms path to the fitted grip, with the existing joint speed limits.
+In Riggs' Room with Animated Arms on, the wrist initially followed
+the new path closer to the grip. It then pulled back farther at the
+end of the reload. The peak wrist-to-grip gap rose from 62.1 to
+67.2 mm and the largest per-frame wrist step rose from 6.7 to 7.6 mm.
+The wrist settled within 20 mm at 75 ms, down from 84 ms. These were
+single takes on the same fitted Liberator. The trial was discarded.
+
+Over the last 77 ms of the trial reload, the grip node moved 0.1 mm
+and the desired contact point moved 1.3 mm. The solve moved the wrist
+46.4 mm before the result was written to the rig. The next experiment
+needs the shoulder, elbow and wrist as a chain so the final reach can
+be driven independently of the changing native pose.
+
+[Quarter-speed comparison](/home/goose/.cache/tfp-riggs-wrist-path.j8Lf0IXT/fitted-liberator-reload-arms-on.mp4) ·
+[Measured reloads](/home/goose/.cache/tfp-riggs-wrist-path.j8Lf0IXT/reattachment-measurements.json) ·
+[Trial patch](/home/goose/.cache/tfp-riggs-wrist-path.j8Lf0IXT/owned-wrist-path.patch)
