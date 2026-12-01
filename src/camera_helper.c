@@ -1,6 +1,7 @@
 /* native/first_person/native_ads_camera.cpp (0.5.41-smooth.66, 1,304 lines)
- * in C11, for build 25480438. Native FPV is forwarded exactly. Qualified
- * normal-camera eye correction only. No Unit writes.
+ * in C11, for build 25480438. The early path forwards native FPV exactly
+ * and qualifies ordinary-camera eye correction. The later Feel path adds
+ * continuity and an opt-in render-scope camera entry trial.
  *
  * A translation, not a rewrite: every check, its order, every reset, counter
  * and expression is retail's. "cpp:a-b" above a function is its line range in
@@ -111,6 +112,7 @@
 #define L_SCENE_SHIP        3      /* same; action.c (which also accepts 4; retail's helper accepts 3 only, kept) */
 #define L_CONTEXT_CAMERA    0      /* layout; backend.c (camera pointer at context+0) */
 #define L_CONTEXT_UNIT      8      /* layout; backend.c (camera unit at context+8) */
+#define L_CONTEXT_WORLD     0x180  /* layout; backend.c (local camera's world) */
 #define L_CONTROL_AIM       4      /* layout; snapshot.c controller byte 4 (bytes 0-3 are the mask) */
 #define L_CONTROL_GUARD     5      /* layout; snapshot.c controller byte 5 */
 #define L_ANIM_GRAPH        0x28   /* layout; action.c (instance+0x28) */
@@ -183,6 +185,7 @@ typedef struct Policy {
   bool hold_seated, seated_now, anchor_ads, native_full_ads, ads_gap_active; double ads_gap_started; uint32_t ads_gap_frames, ads_learned; double last_native_tick; uint32_t exit_holds;
   float head_apart; /* beyond retail: head to neck on a body that is down, for the Dead line */
   bool lock_now, lock_off_foot; /* beyond retail: this frame is held by the camera lock; the body is not on foot */
+  double draw_entry_tick; /* the last head setter already carried through a rig-attachment draw */
   /* Beyond retail, lock frames: the avatar's ragdoll flag; the head is beyond walking range of the unit root; the
    * body is down (tfp_camera_down_stats); the animation chain was read this frame; which proof refused the frame. */
   bool lock_ragdoll, head_far, lock_down, foot_sampled; uint32_t why;
@@ -2841,6 +2844,77 @@ bool tfp_camera_draw_sample(uint32_t camera_unit, TfpCameraDrawSample *out) {
   out->age_ms = age;
   return true;
 }
+
+static bool draw_entry_current(const TfpCameraDrawEntry *entry) {
+  uint64_t current;
+  uint32_t node;
+  return pointer(entry->context_slot, &current) && current == entry->context
+      && pointer(entry->context + L_CONTEXT_CAMERA, &current) && current == entry->camera
+      && pointer(entry->context + L_CONTEXT_WORLD, &current) && current == entry->world
+      && pointer(entry->camera + L_CAMERA_GRAPH, &current) && current == entry->graph
+      && value(entry->camera + L_CAMERA_NODE, node) && node == 0
+      && pointer(entry->graph + L_GRAPH_WORLDS, &current) && current == entry->poses;
+}
+
+/* The previous head eye is still the continuity filter's source, but the
+ * render camera already contains the attached rig eye. Carry the former
+ * with the body to this draw. The next setter runs the normal handoff. */
+static bool draw_entry_pose(Policy *p, double tick, TfpCameraDrawEntry *entry) {
+  uint32_t kind;
+  uint8_t physics;
+  uint64_t root_poses;
+  float root[16], camera_pose[16], rig_eye[3];
+  ParentProof parent;
+  TfpQ ignored;
+  const double age = tick - smooth.tick;
+  if (!p->presentation_enabled || !smooth.known || !smooth.placed || smooth.source != SMOOTH_HEAD
+      || !veil_eye_known || veil_eye_tick != smooth.tick || p->draw_entry_tick == smooth.tick
+      || !(age > 0 && age <= 50.0) || p->lock_off_foot || p->lock_down || tick < lock_down_until
+      || !top(p, &kind) || kind != 6 || owner_status(p, false) != OK || !dispatch_owned(p)
+      || !p->safe || p->control_mask != 0 || p->full_ads || p->shoulder || p->fire
+      || !value(p->c.avatar_owner + B_AVATAR_PHYSICS + (uint64_t)p->c.avatar_index * B_AVATAR_PHYSICS_STRIDE, physics)
+      || (physics & 0x10) || !on_foot(p)
+      || !direct_camera_parent(p, &ignored, rig_eye, &parent, NULL)
+      || !pointer(p->body_object + L_UNIT_WORLDS, &root_poses) || !value(root_poses, root)
+      || !orthonormal(root, root + 4, root + 8) || !(distance(root + 12, smooth.root) <= .08f)
+      || !pointer(entry->camera + L_CAMERA_GRAPH, &entry->graph) || entry->graph != p->camera_object + L_UNIT_GRAPH
+      || !pointer(entry->graph + L_GRAPH_WORLDS, &entry->poses) || (entry->poses & 15) || !value(entry->poses, camera_pose)
+      || !orthonormal(camera_pose, camera_pose + 4, camera_pose + 8)
+      || !(distance(camera_pose + 12, rig_eye) <= .012f)) return false;
+
+  memcpy(entry->raw, camera_pose + 12, sizeof entry->raw);
+  for (unsigned i = 0; i < 3; ++i) entry->held[i] = veil_eye_last[i] + (root[12+i] - smooth.root[i]);
+  const float correction = distance(entry->raw, entry->held);
+  float current[3];
+  return correction >= .03f && correction <= .32f && parent_current(p, &parent)
+      && draw_entry_current(entry) && value(entry->poses + L_MATRIX_POSITION, current)
+      && memcmp(current, entry->raw, sizeof current) == 0;
+}
+
+bool tfp_camera_draw_entry_begin(uint64_t world, uint64_t camera, TfpCameraDrawEntry *entry) {
+  if (!world || !camera || !atomic_load_explicit(&armed, memory_order_acquire)
+      || !atomic_load_explicit(&lock_on, memory_order_relaxed) || !atomic_load_explicit(&smooth_on, memory_order_relaxed)) return false;
+  policy_acquire();
+  *entry = (TfpCameraDrawEntry){.context_slot=policy.c.game + B_GAME_CONTEXT, .context=policy.c.context, .world=world, .camera=camera};
+  uint64_t current;
+  const bool held = atomic_load_explicit(&armed, memory_order_acquire) && camera == policy.c.camera
+      && pointer(entry->context + L_CONTEXT_WORLD, &current) && current == world
+      && draw_entry_pose(&policy, now(), entry)
+      && host.write(host.user, (void *)(uintptr_t)(entry->poses + L_MATRIX_POSITION), entry->held, sizeof entry->held);
+  if (held) policy.draw_entry_tick = smooth.tick;
+  policy_release();
+  return held;
+}
+
+bool tfp_camera_draw_entry_end(const TfpCameraDrawEntry *entry) {
+  float current[3];
+  const uint64_t position = entry->poses + L_MATRIX_POSITION;
+  if (!draw_entry_current(entry) || !value(position, current)) return false;
+  /* The renderer may have re-evaluated the camera. Keep any newer pose. */
+  if (memcmp(current, entry->held, sizeof current) != 0) return false;
+  return host.write(host.user, (void *)(uintptr_t)position, entry->raw, sizeof entry->raw);
+}
+
 void tfp_camera_last_kick(float out[3]) {
   TfpQ q = lock_last_kick;
   if (q.w < 0) q.x = -q.x, q.y = -q.y, q.z = -q.z, q.w = -q.w;

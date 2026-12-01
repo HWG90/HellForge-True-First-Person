@@ -1,14 +1,13 @@
 /* Round 28 (docs/design/specs/2026-11-25-performance.md): the copy behind host_write in src/wire_win.c.
  *
  * Up to 0.6.0-feel.53 host_write was WriteProcessMemory(GetCurrentProcess()), as retail's helper DLLs did: under Wine
- * every call is a wineserver round trip (about 5 us idle, more under load: the path the mouse-lag note blames). Every
- * place that calls it hands the address of the mod's own memory (the audit in the spec above), so the copy is a plain
- * memcpy, guarded as the mod's other guarded paths are (host_cas32 in wire_win.c, src/slot_atomic.c): the copy runs in
+ * every call is a wineserver round trip (about 5 us idle, more under load: the path the mouse-lag note blames).
+ * This is a plain memcpy, guarded as the mod's other guarded paths are (host_cas32, src/slot_atomic.c): the copy runs in
  * a function called through a volatile pointer inside __try, so the compiler keeps it inside the guarded scope and an
  * address that faults answers false instead of crashing the game, as WriteProcessMemory answered FALSE.
  *
- * Game memory is not written here: ops_write (hf->write) and the warp glow's mode word keep their own paths. Windows
- * only: the DLL and tests/host_write_test.c. */
+ * Callers generally pass mod-owned buffers. The draw-entry trial validates the live camera graph before writing or
+ * restoring its translation. Windows only: the DLL and tests/host_write_test.c. */
 #ifndef TFP_GUARDED_COPY_H
 #define TFP_GUARDED_COPY_H
 #include <windows.h>

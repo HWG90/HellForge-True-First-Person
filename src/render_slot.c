@@ -86,8 +86,15 @@ static unsigned depth;                   /* game thread only */
 static char contract_text[200];
 static void (*visibility_probe)(uint64_t world, bool prepare);
 static void (*camera_probe)(uint64_t world, uint64_t camera);
+static bool camera_entry_trial;
+static unsigned camera_entries, camera_entry_restores; /* game thread */
 void tfp_render_slot_set_visibility_probe(void (*probe)(uint64_t world, bool prepare)) { visibility_probe = probe; }
 void tfp_render_slot_set_camera_probe(void (*probe)(uint64_t world, uint64_t camera)) { camera_probe = probe; }
+void tfp_render_slot_set_camera_entry_trial(bool on) { camera_entry_trial = on; }
+void tfp_render_slot_camera_entry_totals(unsigned *held, unsigned *restored) {
+  *held = camera_entries;
+  *restored = camera_entry_restores;
+}
 
 static void render_thunk(void *world, void *camera, void *viewport, const float *optional4, void *opaque5, const void *opaque6, uint32_t opaque7,
                          uint32_t opaque8);
@@ -903,7 +910,8 @@ static __declspec(noinline) void render_thunk(void *world, void *camera, void *v
                                               uint32_t opaque7, uint32_t opaque8) {
   const uint64_t from = (uint64_t)(uintptr_t)_ReturnAddress();
   const RenderWorld original = (RenderWorld)(uintptr_t)hook.original; /* set before the slot ever held this function */
-  bool acted = false;
+  bool acted = false, eye_held = false;
+  TfpCameraDrawEntry eye;
   TfpWritePointDraw drawn = {false, false, false};
   InterlockedIncrement(&inflight);
   InterlockedIncrement(&calls);
@@ -923,11 +931,15 @@ static __declspec(noinline) void render_thunk(void *world, void *camera, void *v
       tfp_copy_watch_point(TFP_CW_DRAW);
       tfp_write_point_set(&wp, tfp_render_slot_point());
       drawn = tfp_write_point_draw_begin(&wp, (uint64_t)(uintptr_t)world, &drive_ops);
+      if (camera_entry_trial && tfp_camera_draw_entry_begin((uint64_t)(uintptr_t)world, (uint64_t)(uintptr_t)camera, &eye)) {
+        eye_held = true;
+        ++camera_entries;
+      }
       if (camera_probe) camera_probe((uint64_t)(uintptr_t)world, (uint64_t)(uintptr_t)camera);
       InterlockedIncrement(&miss_draws);
       if (drawn.missed) InterlockedIncrement(&miss_missed);
       acted = drawn.acted;
-      if (!acted) depth = 0;
+      if (!acted && !eye_held) depth = 0;
     }
   }
   /* An exception of the engine's own passes through; the game's values still go back and the count still comes down. */
@@ -938,8 +950,9 @@ static __declspec(noinline) void render_thunk(void *world, void *camera, void *v
     if (acted) stamp(4), tfp_copy_watch_point(TFP_CW_DRAW_RETURN);
     if (acted && apply_wanted && skin_hooked && InterlockedCompareExchange(&skin_on, 0, 0)) skin_probe_frame(0, true); /* round 81 (lever) */
     if (from == tfp_win_game() + B_GAME_PRIMARY_RETURN) InterlockedIncrement64(&skin_frame); /* round 74: the next frame's messages */
+    if (eye_held && tfp_camera_draw_entry_end(&eye)) ++camera_entry_restores;
     tfp_write_point_draw_end(&wp, &drawn, &drive_ops);
-    if (acted) depth = 0;
+    if (acted || eye_held) depth = 0;
     InterlockedDecrement(&inflight);
   }
 }

@@ -91,7 +91,7 @@ typedef struct TfpCameraHost {
    * `desired` when it holds `expected`; *observed = the value found. False
    * only when the operation itself faulted (retail's __except). */
   bool (*cas)(void *user, uint64_t slot, uint64_t expected, uint64_t desired, uint64_t *observed);
-  /* WriteProcessMemory on this process: all `length` bytes written, or false. */
+  /* Guarded copy on this process: true when all `length` bytes were written. */
   bool (*write)(void *user, void *out, const void *data, size_t length);
   /* GetModuleHandleExW(FROM_ADDRESS|PIN) for the module holding `address`. */
   bool (*pin)(void *user, uint64_t address);
@@ -486,4 +486,13 @@ typedef struct TfpCameraDrawSample {
 } TfpCameraDrawSample;
 void tfp_camera_set_draw_sample(bool on);
 bool tfp_camera_draw_sample(uint32_t camera_unit, TfpCameraDrawSample *out);
+
+/* Trial: hold the evaluated world eye for the draw that attaches the local
+ * camera to the rig before its first corrected position setter. Game thread. */
+typedef struct TfpCameraDrawEntry {
+  uint64_t context_slot, context, world, camera, graph, poses;
+  float raw[3], held[3];
+} TfpCameraDrawEntry;
+bool tfp_camera_draw_entry_begin(uint64_t world, uint64_t camera, TfpCameraDrawEntry *entry);
+bool tfp_camera_draw_entry_end(const TfpCameraDrawEntry *entry);
 #endif

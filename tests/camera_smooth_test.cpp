@@ -203,6 +203,46 @@ int main() {
   W.build(HERE);
   W.native_value = W.a[A_EXE] + HERE.setter; W.hook_value = reinterpret_cast<uint64_t>(&hook_marker);
 
+  // The first attached draw can precede the first native setter.
+  {
+    fresh(true, true);
+    Game g; g.pose(3, -2, .5f, .2f); g.look(.2f, 0); g.hip(); g.begin();
+    const uint64_t world = W.a[A_SETTINGS], camera = W.a[A_CAMERA], poses = W.a[A_CAM_WORLDS];
+    const auto *rendered = reinterpret_cast<const float *>(poses + 0x30);
+    World::put<uint64_t>(W.a[A_CONTEXT] + 0x180, world);
+    standing(g, 3, 8.3, false);
+    g.eye[1] -= .16f;
+    g.native(); W.apply(g.s, 0);
+    clock_ms += 4;
+    float raw[3]; std::memcpy(raw, g.s.rig + 12, sizeof raw);
+    std::memcpy(reinterpret_cast<void *>(poses + 0x30), raw, sizeof raw);
+    TfpCameraDrawEntry entry{};
+    CHECK(!tfp_camera_draw_entry_begin(world + 8, camera, &entry));
+    CHECK(std::memcmp(rendered, raw, sizeof raw) == 0);
+    CHECK(tfp_camera_draw_entry_begin(world, camera, &entry));
+    CHECK(std::memcmp(rendered, g.shown, sizeof raw) == 0);
+    CHECK(tfp_camera_draw_entry_end(&entry));
+    CHECK(std::memcmp(rendered, raw, sizeof raw) == 0);
+    CHECK(!tfp_camera_draw_entry_begin(world, camera, &entry));
+    g.frame(5);
+    CHECK(!tfp_camera_draw_entry_begin(world, camera, &entry));
+    CHECK(g.world_step < .02f);
+
+    g.hip(); g.frame(8.3);
+    g.native(0, true); W.apply(g.s, 0);
+    clock_ms += 4;
+    std::memcpy(reinterpret_cast<void *>(poses + 0x30), raw, sizeof raw);
+    CHECK(!tfp_camera_draw_entry_begin(world, camera, &entry));
+    g.native(); W.apply(g.s, 0);
+    CHECK(tfp_camera_draw_entry_begin(world, camera, &entry));
+    World::put<float>(poses + 0x30, raw[0] + .04f);
+    CHECK(!tfp_camera_draw_entry_end(&entry));
+    CHECK(rendered[0] == raw[0] + .04f);
+    g.end();
+    g.s.camera_split = true;
+    W.apply(g.s, 0);
+  }
+
   // ---- 1. The rig re-seated in one frame during a swap (mask 2): 0.218 m back, as in the game. ----
   for (int smooth = 1; smooth >= 0; --smooth) {
     fresh(true, smooth != 0);

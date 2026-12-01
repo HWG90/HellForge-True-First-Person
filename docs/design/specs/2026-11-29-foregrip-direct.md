@@ -4307,6 +4307,37 @@ over the same interval.
 [Primary-draw measurements](/home/goose/.cache/tfp-primary-draw.olHog22p/primary-draw-measurements.json) ·
 [Raw draw and corrected setter timing](/home/goose/.cache/tfp-primary-draw.olHog22p/raw-eye-handoff.log)
 
+#### Carry the eye across the rig attachment
+
+`draw_entry_on.txt` enables a trial in the Feel build. The primary draw
+uses the last corrected head eye, translated with the body root, when the
+local camera has attached to the rig and its evaluated eye still matches
+the raw rig eye. The helper checks the on-foot state, the camera request,
+the rig link, the draw's world and camera, and the age of the last setter.
+It writes only the world translation for that draw. On return it restores
+the original translation if the camera still holds the trial's value.
+The setter then continues the regular handoff.
+
+In the fitted Hyena ↔ Peacemaker replay the largest re-entry step was
+20.4 mm, with a largest change in step of 8.0 mm. Before the trial those
+were 206.0 and 404.5 mm. With the stock Liberator ↔ Peacemaker they were
+11.0 and 3.0 mm. All six accepted trial writes in the mission were
+restored. These are camera samples at the primary draw. The X11 capture
+could not attach during this run. The Hyena aim check reached shoulder
+aim. Full-scope behavior still needs a replay.
+
+The outgoing swap still jumped by up to 187 mm in a draw. The ordinary
+camera's first corrected setter had already run 1.8 ms before that draw,
+which still contained the raw head-eye position. The next draw could
+still contain the raw eye after a second corrected setter. The two sides
+of the handoff therefore need different guards: wait for the rig link on
+entry and identify the overwritten head eye on exit. The trial remains
+off by default and the test installation was restored.
+
+[Hyena and Liberator draw measurements](/home/goose/.cache/tfp-camera-entry.8ks2kv1w/entry-and-exit-measurements.json) ·
+[Fitted Hyena swap trace](/home/goose/.cache/tfp-camera-entry.8ks2kv1w/hyena-swap-trace.log) ·
+[Stock Liberator swap trace](/home/goose/.cache/tfp-camera-entry.8ks2kv1w/liberator-swap-trace.log)
+
 [Stock Liberator comparison at quarter speed](/home/goose/.cache/tfp-dev-room-vault-turn.JVzKU7Mt/liberator-vault-turn-comparison.mp4) ·
 [Per-draw movement from the live captures](/home/goose/.cache/tfp-dev-room-vault-turn.JVzKU7Mt/room-turn-measurements.json) ·
 [Equipped weapon identity](/home/goose/.cache/tfp-dev-room-vault-turn.JVzKU7Mt/room-liberator.json) ·

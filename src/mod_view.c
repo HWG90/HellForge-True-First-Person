@@ -796,6 +796,7 @@ typedef struct DrawViewSample {
 } DrawViewSample;
 static DrawViewSample draw_view_samples[16];
 static unsigned draw_view_count;
+static bool draw_entry_trial;
 
 static void draw_view_sample(uint64_t world, uint64_t camera) {
   static uint64_t frame;
@@ -827,6 +828,15 @@ static void draw_view_sample(uint64_t world, uint64_t camera) {
 }
 
 static void draw_view_note(void) {
+  if (draw_entry_trial) {
+    static unsigned reported;
+    unsigned held, restored;
+    tfp_render_slot_camera_entry_totals(&held, &restored);
+    if (held != reported) {
+      say("DrawEntry: held=%u restored=%u", held, restored);
+      reported = held;
+    }
+  }
   for (unsigned i = 0; i < draw_view_count; ++i) {
     const DrawViewSample *sample = &draw_view_samples[i];
     say("DrawView: frame=%llu tick=%.3f world=%llx camera=%llx eye=(%.5f %.5f %.5f) fov=%.6f",
@@ -1086,6 +1096,7 @@ static void arms_start(void) {
   tfp_render_slot_setup(hf);
   if (head_draw_probe_on) tfp_render_slot_set_visibility_probe(head_draw_sample);
   if (hand_trace) tfp_render_slot_set_camera_probe(draw_view_sample);
+  tfp_render_slot_set_camera_entry_trial(draw_entry_trial);
   tfp_arm_drive_set_bend(arms_bend);
   tfp_arm_drive_set_reach_style(TFP_REACH_POLE, TFP_REACH_NATURAL_HOLD, TFP_REACH_THUMB_FORWARD); /* round 70 */
   {
@@ -2276,6 +2287,13 @@ static void start(void) {
         tfp_camera_set_draw_sample(hand_trace || vault_translation_trial);
         if (vault_translation_trial) say("Test: vault_mount_on.txt: follow the drawn camera's translation through a native vault reset");
         if (hand_trace) say("Test: hand_trace.txt: both wrists and elbows relative to the receiver, receiver relative to the camera, at entry and after the arm drive's writes");
+        strcpy(slash + 1, "draw_entry_on.txt");
+        FILE *draw_entry_file = fopen(parts_path, "r");
+        draw_entry_trial = draw_entry_file != NULL;
+        if (draw_entry_file) {
+          fclose(draw_entry_file);
+          say("Test: draw_entry_on.txt: carry the head eye through the first rig-attached draw");
+        }
         strcpy(slash + 1, "plant_melee_off.txt");
         FILE *melee_off = fopen(parts_path, "r");
         if (melee_off) {

@@ -8,12 +8,13 @@ that step from one frame to the next (a pop shows here; an ease does not), and t
 A window is called a pop when the step changes by more than POP_M between two frames.
 
 The game can set the camera twice in one frame (seen on the frame the view leaves the native view: kind 6, then
-kind 4, 0.7 ms apart). Those are two Trace rows of one frame; the later one is what is drawn and is the one kept.
+kind 4, 0.7 ms apart). Those are two setter samples of one frame; the reader keeps the later call.
 Read as two frames, the second "stands still" and the body's own travel on the next frame reads as a pop.
 A row is the same frame again only when it comes under SAME_FRAME_MS after that frame's FIRST row and either its
 kind differs or its eye is where the kept row's is. The time alone does not say it: above 200 frames a second every
 frame is under 5 ms after the one before, and measured against the row just kept a whole window became one row.
-With hand tracing enabled, DrawView rows also give the evaluated camera and lens at the primary draw.
+With hand tracing enabled, DrawView rows give the evaluated camera and lens at the primary draw. Use them to
+check whether the draw received the forwarded eye.
 """
 import re
 import sys
