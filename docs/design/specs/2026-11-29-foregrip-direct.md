@@ -2780,3 +2780,31 @@ passes, outside the captured view.
 [Directional Shield comparison](/home/goose/.cache/tfp-directional-native-sidearm.JWnOIUGM/directional-shield-comparison.mp4) ·
 [Shield visibility and attachment evidence](/home/goose/.cache/tfp-directional-native-sidearm.JWnOIUGM/directional-verification.json) ·
 [Reload wrist in eye space](/home/goose/.cache/tfp-directional-native-sidearm.JWnOIUGM/directional-motion-space.json)
+
+#### Stock Liberator turns, strafes and reload at 120°
+
+Mission 110 drew an AR-23 Liberator with its stock fore-end on the regular
+first-person rig. The 60 FPS comparison used the same pan, strafe, and
+forward/backward inputs in all three passes. Animated Arms was on. The
+first pass selected the third-person arm copy with `plant=off`. The
+other passes used the default planted hold in Stable and Bodycam.
+
+| Carry pass | Written samples | Largest left/right elbow step relative to the rifle | Largest left/right wrist step relative to the rifle |
+| --- | ---: | ---: | ---: |
+| Copied, Stable | 462 | 19.46 / 19.64 mm | 5.17 / 0.24 mm |
+| Planted, Stable | 452 | 0 / 0 mm | 0 / 0 mm |
+| Planted, Bodycam | 457 | 0 / 0 mm | 0 / 0 mm |
+
+Both arms held full planting weight throughout their two movement passes
+and were steady at trace precision. The rifle still travelled up to 41 mm
+relative to the eye in Stable and 34 mm in Bodycam. The game confirmed a
+reload in the Stable action pass. The support arm released for the
+magazine change, the trigger wrist stayed on the grip, and both arms
+were fully planted again before shoulder aim. The largest support elbow
+and wrist steps during reload matched the incoming game pose at trace
+precision on the same frames. The camera reported zero missed
+first-person frames across the four captures.
+
+[Turn and strafe comparison](/home/goose/.cache/tfp-liberator-plant-current.8g4wyoy3/liberator-carry-comparison.mp4) ·
+[Reload and return to carry](/home/goose/.cache/tfp-liberator-plant-current.8g4wyoy3/liberator-planted-reload.mp4) ·
+[Receiver-relative measurements](/home/goose/.cache/tfp-liberator-plant-current.8g4wyoy3/verified-carry.json)
