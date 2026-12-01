@@ -3499,3 +3499,41 @@ their pre-test checksums. The game was focused on DP-1 at the ship.
 [Matched grip, camera and elbow measurements](/home/goose/.cache/tfp-fitted-contact.h85B4tGF/verified-contact.json) ·
 [Fitted Liberator at half speed](/home/goose/.cache/tfp-fitted-contact.h85B4tGF/vertical-grip-cover.mp4) ·
 [Loader receipt](/home/goose/.cache/tfp-fitted-contact.h85B4tGF/promotion/promoted-loader.log)
+
+#### Ease the trigger elbow as the rifle turns into cover
+
+The former cover blend started after the support reach moved far
+enough to signal a release. The native rifle could already be
+turned 47 degrees before the trigger elbow started catching up.
+The draw now starts the bend as the native mount turns away from
+its learned pose, while the trigger wrist remains seated. The
+cover blend weight takes at least 240 ms to traverse its full
+range at normal frame intervals. The arm solve follows a continuous
+bend around the shoulder-to-wrist line in the receiver frame.
+This handles the case where the blended elbow guide crosses that
+line and would otherwise jump to the other side.
+
+The timing-only build ran an open-terrain control. The first
+fixture showed a 396 mm elbow jump when the held and native arm
+planes were opposite. The guided bend passed the regression with
+16 and 33 ms frame intervals. Both arm-drive recordings and the
+skin patch suite passed.
+
+The Liberator with Vertical Grip replayed a wall approach,
+simultaneous turn and strafe, and a retreat on mission 79 at
+120-degree field of view and 60 FPS. The previous blend had a
+camera-relative trigger-elbow step of 103–108 mm in Bodycam and
+98 mm in Stable. The guided blend measured 32–34 mm in Bodycam
+and 32 mm in Stable. Native entry peaks were 26–28 mm over the
+same passes. The trigger wrist had zero step at trace precision.
+The support wrist's largest step was 0.1 mm in either mode.
+An additional pass registered native aim, reload and sprint and
+returned to the planted hold. Its camera check passed with zero
+misses. The tested DLL loaded on the normal profile. The user
+settings matched their pre-test checksums and the game was
+focused on DP-1 at the ship.
+
+[Open-terrain control](/home/goose/.cache/tfp-cover-elbow.q613jkxZ/trigger-elbow-summary.json) ·
+[Matched cover measurements](/home/goose/.cache/tfp-cover-arc.6ri1ThWS/verified-elbow.json) ·
+[Half-speed wall comparison](/home/goose/.cache/tfp-cover-arc.6ri1ThWS/trigger-elbow-cover.mp4) ·
+[Loader receipt](/home/goose/.cache/tfp-cover-arc.6ri1ThWS/promotion/promoted-loader.log)
