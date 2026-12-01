@@ -2511,3 +2511,31 @@ passes travelled 1.32 and 1.53 m during the reload itself.
 
 [Standing and strafing bursts and reloads at half speed](/home/goose/.cache/tfp-redeemer-sidearm.7OiP8bBe/redeemer-burst-and-reload.mp4) ·
 [Redeemer burst and reload verification](/home/goose/.cache/tfp-redeemer-sidearm.7OiP8bBe/redeemer-verification.json)
+
+#### Recheck fitted carry through rapid stance changes
+
+Mission 39 tested the AR-23 Liberator with the resident 13-node
+Vertical Grip on node 8 at 90° Bodycam and about 60 FPS. The
+ordinary passes crouched, strafed and panned, went prone, crawled
+with pans, and rose. The quick passes entered prone about 418 ms
+after crouch and rose about 568 ms later. Both sequences ran with
+planting enabled and disabled. An earlier rehearsal completed the
+planted pass and stopped when the harness refused an ambiguous
+position reset. The paired replay used out-and-back movement.
+
+| Planted sequence | Maximum modeled wrist gap | Largest support-wrist step relative to the rifle |
+| --- | ---: | ---: |
+| Ordinary | 3.68 mm | 2.09 mm |
+| Quick | 3.48 mm | 0.49 mm |
+
+The trigger wrist stayed fixed relative to the rifle at trace
+precision in both sequences. Full planting returned within 0.57 s
+of each ordinary transition. In the quick sequence the arms were
+still settling when the next transition started. The wrist stayed
+seated and full planting returned 0.569 s after rising. The
+largest camera step for each transition matched the corresponding
+planting-off pass within 0.02 mm, and the camera stayed on the
+regular first-person rig throughout.
+
+[Paired stance footage](/home/goose/.cache/tfp-liberator-stance-paired.Arb22tww/liberator-stance-comparison.mp4) ·
+[Grip, stance and camera measurements](/home/goose/.cache/tfp-liberator-stance-paired.Arb22tww/stance-summary.json)
