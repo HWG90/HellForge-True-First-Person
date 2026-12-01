@@ -599,7 +599,7 @@ typedef struct TfpArmHands {
   bool has_camera_sample;
   TfpCameraDrawSample camera_sample;
   bool has_vault_mount;
-  float vault_offset[3];
+  float vault_offset[3], vault_turn_degrees;
 } TfpArmHands;
 void tfp_arm_drive_set_hand_trace(bool on);
 unsigned tfp_arm_drive_hand_take(TfpArmHands *out, unsigned max);

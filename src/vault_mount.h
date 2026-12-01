@@ -1,6 +1,7 @@
 #ifndef TFP_VAULT_MOUNT_H
 #define TFP_VAULT_MOUNT_H
 #include <math.h>
+#include "arm_graft.h"
 #include "camera_helper.h"
 
 /* The game can evaluate the camera unit again after the setter. Use
@@ -12,6 +13,45 @@ typedef struct TfpVaultMount {
   uint32_t mask;
   float shown_from_rig[3], receiver_from_rig[3], target_baseline[3];
 } TfpVaultMount;
+
+typedef struct TfpVaultTurn {
+  uint64_t tick, released, began;
+  uint32_t mask;
+  TfpGraftMatrix previous, correction;
+} TfpVaultTurn;
+
+/* The sprint pose can be released during render preparation, before the
+ * forwarded camera sample sees the action end. Use the current controller
+ * mask and the evaluated root relative to the rig eye. Decay the local
+ * rotation about the root's own pivot so the game's translation still runs. */
+static inline bool tfp_vault_turn_step(TfpVaultTurn *state, uint64_t tick, uint32_t mask,
+                                       const TfpGraftMatrix *root, const TfpGraftMatrix *eye, TfpGraftMatrix *out) {
+  if (!tick || tick < state->tick || tick - state->tick > 80 || (mask != 0 && mask != 0x20))
+    *state = (TfpVaultTurn){0};
+  if (!tick || (mask != 0 && mask != 0x20)) return false;
+
+  TfpGraftMatrix pose = tfp_graft_relative(root, eye);
+  pose.values[12] = pose.values[13] = pose.values[14] = 0;
+  if (mask == 0x20) state->released = state->began = 0;
+  else if (state->mask == 0x20) state->released = tick;
+  if (!state->began && state->released && tick - state->released <= 70) {
+    TfpGraftMatrix correction = tfp_graft_relative(&state->previous, &pose);
+    const float cosine = (correction.values[0] + correction.values[5] + correction.values[10] - 1) / 2;
+    if (cosine <= .9781476f && cosine >= .7071068f) { /* a sudden turn between 12 and 45 degrees */
+      state->began = tick;
+      state->correction = correction;
+    }
+  }
+  state->tick = tick, state->mask = mask, state->previous = pose;
+  if (!state->began || tick - state->began >= 120) return false;
+
+  const TfpGraftLocal identity = {.basis = {1, 0, 0, 0, 1, 0, 0, 0, 1}};
+  const float t = (float)(tick - state->began) / 120;
+  TfpGraftLocal rotation;
+  if (!tfp_graft_mix(&identity, &state->correction, 1 - t*t*(3 - 2*t), &rotation)) return false;
+  *out = tfp_graft_local_matrix(&rotation);
+  return true;
+}
 
 static inline bool tfp_vault_mount_step(TfpVaultMount *state, const TfpCameraDrawSample *camera,
                                        const float drawn_eye[3], const float rig_eye[3], const float receiver[3], float offset[3]) {

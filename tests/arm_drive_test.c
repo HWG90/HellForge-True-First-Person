@@ -14,6 +14,7 @@
 #include "game_ik.h"
 #include "snapshot.h"
 #include "private_arms.h"
+#include "vault_mount.h"
 #include <stdlib.h>
 
 static unsigned checks;
@@ -239,7 +240,7 @@ static TfpGraftMatrix vault_world(uint32_t unit, uint32_t node) {
   return matrix;
 }
 
-static void test_vault_mount(bool animated) {
+static void vault_setup(bool animated) {
   fresh();
   vault_fixture = true;
   evaluates_rig = evaluates_tree = evaluates_glove = true;
@@ -258,6 +259,11 @@ static void test_vault_mount(bool animated) {
   vault_camera = (TfpCameraDrawSample){.sequence = 1, .tick_ms = 1000, .camera_unit = CAMERA, .mask = 0x20};
   memcpy(vault_camera.shown, eye.values + 12, 12);
   memcpy(vault_camera.wanted, vault_camera.shown, 12);
+}
+
+static void test_vault_mount(bool animated) {
+  vault_setup(animated);
+  const TfpGraftMatrix eye = vault_world(RIG, TFP_GRAFT_RIG_EYE);
   CHECK(!tfp_arm_drive_render(WORLD, true));
   vault_camera.mask = 0;
   vault_camera.tick_ms += 8, ++vault_camera.sequence;
@@ -295,6 +301,78 @@ static void test_vault_mount(bool animated) {
   CHECK(vault_world(GUN, 0).values[14] == rifle.values[14] && vault_world(OPTIC, 0).values[14] == sight.values[14]);
   CHECK(vault_world(GLOVE, 0).values[14] == glove.values[14]);
   CHECK(vault_world(RIG, 13).values[14] == left.values[14] && vault_world(RIG, 34).values[14] == right.values[14]);
+}
+
+static void test_vault_turn(bool animated, unsigned frame_ms) {
+  vault_setup(animated);
+  uintptr_t controls;
+  CHECK(read_fake(&f, memory.game + FP_CONTROLLER, &controls, sizeof controls));
+  const unsigned root = TFP_GRAFT_RIG_ROOT;
+  const TfpGraftMatrix prior_root = vault_world(RIG, root);
+  const TfpGraftMatrix prior_rifle = vault_world(GUN, 0);
+  const TfpGraftMatrix prior_optic = vault_world(OPTIC, 0);
+  const TfpGraftMatrix prior_glove = vault_world(GLOVE, 0);
+  const TfpGraftMatrix prior_left = vault_world(RIG, 13), prior_right = vault_world(RIG, 34);
+  const TfpGraftMatrix prior_eye = vault_world(RIG, TFP_GRAFT_RIG_EYE), camera = vault_world(CAMERA, 0);
+  tfp_arm_drive_set_rest(1000, TFP_ARM_REST_NONE, 0);
+  n32(controls, 0x20);
+  CHECK(!tfp_arm_drive_render(WORLD, true));
+
+  /* The raw presentation root snaps around its own origin as the vault ends.
+   * The forwarded sample still has the previous frame's vault mask. */
+  TfpGraftLocal original;
+  CHECK(read_fake(&f, locals_of(RIG) + root * 64, &original, sizeof original));
+  const TfpGraftLocal game = tfp_graft_bend_z(original, 24.2f);
+  put(locals_of(RIG) + root * 64, &game, sizeof game);
+  evaluate_all(RIG);
+  evaluate_all(GUN);
+  evaluate_all(OPTIC);
+  evaluate_all(GLOVE);
+  const TfpGraftMatrix game_root = vault_world(RIG, root), game_rifle = vault_world(GUN, 0);
+  n32(controls, 0);
+  tfp_arm_drive_set_rest(1000 + frame_ms, TFP_ARM_REST_NONE, 0);
+  CHECK(tfp_arm_drive_render(WORLD, true) && stats().owned == 1);
+  const TfpGraftMatrix prior[] = {prior_root, prior_rifle, prior_optic, prior_glove, prior_left, prior_right, prior_eye, camera};
+  const TfpGraftMatrix shown[] = {vault_world(RIG, root), vault_world(GUN, 0), vault_world(OPTIC, 0), vault_world(GLOVE, 0),
+                                  vault_world(RIG, 13), vault_world(RIG, 34), vault_world(RIG, TFP_GRAFT_RIG_EYE), vault_world(CAMERA, 0)};
+  for (unsigned n = 0; n < sizeof prior / sizeof prior[0]; ++n)
+    for (unsigned i = 0; i < 16; ++i) CHECK(fabsf(prior[n].values[i] - shown[n].values[i]) < .0001f);
+  tfp_arm_drive_after_render();
+  const TfpGraftMatrix restored = vault_world(GUN, 0);
+  CHECK(!memcmp(&restored, &game_rifle, sizeof restored));
+
+  float last = 0;
+  for (unsigned ms = frame_ms; ms < 120; ms += frame_ms) {
+    tfp_arm_drive_set_rest(1000 + frame_ms + ms, TFP_ARM_REST_NONE, 0);
+    CHECK(tfp_arm_drive_render(WORLD, true) && stats().owned == 1);
+    const TfpGraftMatrix root_now = vault_world(RIG, root);
+    const TfpGraftMatrix moved = tfp_graft_relative(&root_now, &prior_root);
+    const float fraction = fabsf(moved.values[1]);
+    CHECK(fraction > last && fraction < sinf(24.2f * .017453293f));
+    last = fraction;
+    tfp_arm_drive_after_render();
+  }
+  tfp_arm_drive_set_rest(1000 + frame_ms + 120, TFP_ARM_REST_NONE, 0);
+  CHECK(!tfp_arm_drive_render(WORLD, true) && !stats().owned);
+  const TfpGraftMatrix finished = vault_world(RIG, root);
+  CHECK(!memcmp(&finished, &game_root, sizeof finished));
+}
+
+static void test_vault_turn_gates(void) {
+  const TfpGraftMatrix turn = tfp_graft_local_matrix(&(TfpGraftLocal){
+    .basis = {.91355f, .40674f, 0, -.40674f, .91355f, 0, 0, 0, 1}
+  });
+  TfpVaultTurn state = {0};
+  TfpGraftMatrix out;
+  CHECK(!tfp_vault_turn_step(&state, 1000, 0, &ID, &ID, &out));
+  CHECK(!tfp_vault_turn_step(&state, 1008, 0, &turn, &ID, &out));
+  CHECK(!tfp_vault_turn_step(&state, 1016, 0x20, &ID, &ID, &out));
+  CHECK(!tfp_vault_turn_step(&state, 1024, 0, &turn, &turn, &out)); /* deliberate eye turn */
+  CHECK(!tfp_vault_turn_step(&state, 1032, 0x20, &ID, &ID, &out));
+  CHECK(!tfp_vault_turn_step(&state, 1040, 2, &ID, &ID, &out)); /* weapon swap */
+  CHECK(!tfp_vault_turn_step(&state, 1048, 0, &turn, &ID, &out));
+  CHECK(!tfp_vault_turn_step(&state, 1056, 0x20, &ID, &ID, &out));
+  CHECK(!tfp_vault_turn_step(&state, 1156, 0, &turn, &ID, &out)); /* missed draws */
 }
 
 /* What the retired maths asks for: bound on the frame, the body's socket aligned to the rig's own socket
@@ -5697,6 +5775,10 @@ int main(int argc, char **argv) {
   load(argv[1]);
   test_vault_mount(true);
   test_vault_mount(false);
+  test_vault_turn(true, 8);
+  test_vault_turn(true, 33);
+  test_vault_turn(false, 8);
+  test_vault_turn_gates();
   test_off_and_idle();
   test_shake_trace();
   test_hand_trace();

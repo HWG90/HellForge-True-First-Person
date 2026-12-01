@@ -4114,3 +4114,40 @@ were restored and their original checksums verified.
 [Room flag readback](/home/goose/.cache/tfp-dev-room.oO7Tf8Hl/room-trial-zone.log) ·
 [Walking and sprint-vault measurements](/home/goose/.cache/tfp-dev-room.oO7Tf8Hl/verified-mounts.json) ·
 [Gun Range Lane 1 sprint vault](/home/goose/.cache/tfp-dev-room.oO7Tf8Hl/developer-section-sprint-vault.mp4)
+
+#### Ease the sprint-vault rotation around the presentation root
+
+The older camera sample still reported a vault on the draw
+where the fitted Liberator's presentation root turned
+24.7 degrees. The current controller had already cleared
+its vault flag. The rotational trial samples the current
+controller at render preparation and checks the evaluated
+presentation root relative to the rig eye. A jump between
+12 and 45 degrees in the first 70 ms after a vault starts a
+120 ms release of the local rotation correction.
+
+The correction rotates around the native presentation pivot
+and uses the existing draw transaction for the two arms,
+rifle, and attachments. The synthetic fixtures exercise
+30 and 120 FPS and both Animated Arms settings. They check
+the camera and rig eye, both wrists, the weapon, glove,
+optic, and restoration of the original poses after the draw.
+They also cover an ordinary turn, a shared camera turn at
+vault exit, a weapon swap, and a gap between draws.
+
+In Developer Section at 120 FPS, the rack supplied the stock
+AR-23 Liberator. Animated Arms was on for the matched sprint
+vaults. With the rotation and translation trial disabled,
+the largest receiver step relative to the camera was
+24.10 degrees and 88.04 mm. The two enabled runs peaked
+at 1.65 and 1.58 degrees, and 21.07 and 20.20 mm. Each
+used 14 rotation writes. The walking vault under the same
+trial settings peaked at 0.65 degrees and 3.30 mm with
+zero rotation writes. Live Animated Arms off verification
+is still pending after navigation and focus interrupted the
+comparison. The correction remains an opt-in trial.
+
+[Stock Liberator comparison at quarter speed](/home/goose/.cache/tfp-dev-room-vault-turn.JVzKU7Mt/liberator-vault-turn-comparison.mp4) ·
+[Per-draw movement from the live captures](/home/goose/.cache/tfp-dev-room-vault-turn.JVzKU7Mt/room-turn-measurements.json) ·
+[Equipped weapon identity](/home/goose/.cache/tfp-dev-room-vault-turn.JVzKU7Mt/room-liberator.json) ·
+[Candidate load receipt](/home/goose/.cache/tfp-dev-room-vault-turn.JVzKU7Mt/room-trial-loader.log)

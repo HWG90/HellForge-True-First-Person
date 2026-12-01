@@ -1563,8 +1563,9 @@ static void arms_tick(void) {
                 (double)camera->shown[0], (double)camera->shown[1], (double)camera->shown[2]);
           }
           if (sample->has_vault_mount)
-            say("VaultMount: frame=%llu offset=%.5f,%.5f,%.5f", (unsigned long long)sample->frame,
-                (double)sample->vault_offset[0], (double)sample->vault_offset[1], (double)sample->vault_offset[2]);
+            say("VaultMount: frame=%llu offset=%.5f,%.5f,%.5f turn=%.3f", (unsigned long long)sample->frame,
+                (double)sample->vault_offset[0], (double)sample->vault_offset[1], (double)sample->vault_offset[2],
+                (double)sample->vault_turn_degrees);
         }
     }
 #endif
