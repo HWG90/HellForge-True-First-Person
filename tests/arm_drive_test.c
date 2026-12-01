@@ -4740,6 +4740,8 @@ static void test_planted_skin(void) {
   for (uint64_t time = 1000; time <= 2000; time += 80) planted_draw(time);
   tfp_arm_drive_set_early_point(true);
   tfp_arm_drive_set_plant_skin(true);
+  tfp_arm_drive_set_game_ik(true);
+  tfp_arm_drive_set_piece_drop(.07f, 0, 0);
   tfp_arm_drive_set_skin_sink(worlds_of(RIG));
   tfp_arm_drive_set_planted(true, TFP_ARM_REST_STAND, false);
 
