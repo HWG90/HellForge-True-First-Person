@@ -3211,3 +3211,44 @@ matched the pre-test settings.
 
 [Installed checksums](/home/goose/.cache/tfp-native-melee-gate.ZPbkWyom/promotion/promoted.sha256) ·
 [Native listener on the normal profile](/home/goose/.cache/tfp-native-melee-gate.ZPbkWyom/promotion/promoted-melee-signal.log)
+
+#### Locate the remaining cover-turn step within the frame
+
+Mission 35 replayed the same walk into cover and strafing turns
+with the stock Liberator at 60 FPS in Bodycam. Each run began at
+the same position and within half a degree of the baseline
+heading. The planted runs retained the trigger grip through the
+turns. The support grip released and returned during the game's
+cover animation.
+
+The restore probe observed 153 frames of actual arm writes in the
+default path. All 153 restored the game joint records without a
+second rig evaluation. Forcing that path explicitly gave a peak
+camera-relative receiver step of 14.61 mm versus 14.72 mm in the
+default run. Forcing a full rig and attachment refresh after the
+draw gave 15.15 mm. Neither restore mode moved the sampled rig
+root or receiver after the draw.
+
+At 3.26 seconds in the default run, the incoming receiver stepped
+2.64 mm from the previous frame. The arm write changed the
+receiver by 12.78 mm and rotated the rig root by 2.75 degrees with
+the camera stationary. The same turn with Animated Arms off
+stepped 13.68 mm on the following frame, and its largest step over
+the route was 13.80 mm. That traces most of the motion to a native
+rig transition that the arm evaluation can expose a frame early.
+A write at primary draw still evaluated the root and measured
+15.10 mm at its write point. The existing draw is too late to
+reliably show the planted sleeve pose.
+
+The diagnostic fixture verified that both restore modes return
+the same native joint locals. The full fixture run passed in both
+frame timings. The instrumentation and redundant override remain
+on diagnostic commit `0717dcf`. The next carry-path comparison
+should hold the game receiver fixed for the draw and check whether
+the renderer can take the solved arm pose in that receiver's
+frame without re-evaluating the weapon tree. Native cover, reload,
+recoil, and melee remain controls for that experiment.
+
+[Matched receiver and restore traces](/home/goose/.cache/tfp-cover-restore.eOgZpGqz/cover-mount-summary.json) ·
+[Half-speed restore comparison](/home/goose/.cache/tfp-cover-restore.eOgZpGqz/liberator-cover-restore.mp4) ·
+[Half-speed write-point comparison](/home/goose/.cache/tfp-cover-restore.eOgZpGqz/liberator-cover-draw.mp4)
