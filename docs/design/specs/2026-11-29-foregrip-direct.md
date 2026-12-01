@@ -3113,3 +3113,36 @@ view and placement settings matched their pre-test checksums.
 
 [Installed checksums](/home/goose/.cache/tfp-cover-melee-gate.X4A8tct4/promotion/promoted.sha256) ·
 [Loader receipt](/home/goose/.cache/tfp-cover-melee-gate.X4A8tct4/promotion/promoted-loader.log)
+
+#### The regular rig's pending root and cover timing
+
+On mission 50 the stock Liberator replay returned repeatedly to the
+same dome and slope. The arm refresh evaluated the pending
+placement and root locals. Their product against the previously
+evaluated view predicted the written root within the trace's
+precision. In Bodycam the largest root refresh rotated it 3.60°
+and moved the receiver 9.97 mm during that frame's write.
+Stable reproduced the same mechanism at 3.67° and 10.70 mm.
+The game-arm controls at the same starting coordinates showed no
+within-write changes.
+
+The trial correction expressed the shoulders and weapon socket
+against the pending root while preserving their evaluated
+position for the current draw. A fixture with 5° staged above the
+arms preserved both grips. The live correction also removed the
+receiver shift during the largest observed root refreshes.
+However, the next incoming poses could jump further. The maximum
+visible receiver step was 24.86 mm in the trial, compared with
+10.56 mm with game arms and 10.97 mm before correction when
+false melee frames are excluded. The trial remains isolated in
+commit `a168f0b`.
+
+Each of four planted cover replays also produced a false swing
+near the end of the descent after retreating. At onset the camera
+had descended by 29–32 mm in one 60 FPS frame and by 36–42 mm in
+the preceding frame. The game-arm controls showed the descent
+without the extra swing. This is distinct from the pending
+root bump during the turn at the cover.
+
+[Matched mount traces](/home/goose/.cache/tfp-keep-cover-root.07VZYVUq/cover-mount-summary.json) ·
+[Cover replay at half speed](/home/goose/.cache/tfp-keep-cover-root.07VZYVUq/liberator-cover-timing.mp4)
