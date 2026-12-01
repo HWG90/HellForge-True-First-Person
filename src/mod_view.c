@@ -1042,6 +1042,7 @@ static bool plant_stationary, plant_skin_requested, vault_translation_trial;
  * plant_skin=raw skips the binding check for comparisons.
  * fitted_skin=off skips the skin copy for fitted grips.
  * fitted_release=legacy lets the previous fitted-wrist release rule run.
+ * fitted_reload=baseline waits until the reload flag clears before reaching.
  * cover_elbow=legacy uses the previous trigger-side cover blend.
  * fitted_skin=root keeps the previous fit frame for comparison.
  * vault_mount=off hands the full vault transition back to the game.
@@ -1089,6 +1090,7 @@ static void shake_try_poll(uint64_t now) {
   }
   tfp_arm_drive_set_plant_skin(plant_skin_requested);
   tfp_arm_drive_set_fitted_plant(strstr(text, "fitted_release=legacy") == NULL);
+  tfp_arm_drive_set_fitted_reload_return(strstr(text, "fitted_reload=baseline") == NULL);
   tfp_arm_drive_set_cover_elbow(strstr(text, "cover_elbow=legacy") == NULL);
   tfp_render_slot_set_skin_carry_guard(!raw_skin);
   const bool fitted = strstr(text, "fitted_skin=off") == NULL;
@@ -2206,6 +2208,7 @@ static void start(void) {
   tfp_camera_set_clear(true); /* round 44: the head camera's eye kept in front of the head (src/camera_clear.h); clear_off.txt below */
 #ifdef TFP_FEEL
   tfp_arm_drive_set_plant_melee(true);
+  tfp_arm_drive_set_fitted_reload_return(true);
   swap_exit_supported = true;
   tfp_camera_set_scope_exit(true);
   tfp_camera_set_low_hip_exit(true);

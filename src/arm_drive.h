@@ -513,6 +513,7 @@ unsigned tfp_arm_drive_watch_targets(uint64_t out[2]);
 unsigned tfp_arm_drive_skin_worlds(uint64_t *out, unsigned max);
 void tfp_arm_drive_set_plant_skin(bool on);
 void tfp_arm_drive_set_fitted_plant(bool on);
+void tfp_arm_drive_set_fitted_reload_return(bool on);
 void tfp_arm_drive_set_cover_elbow(bool on);
 void tfp_arm_drive_set_fitted_skin(bool on, bool fit_in_socket);
 void tfp_arm_drive_set_skin_sink(uint64_t rig_worlds);

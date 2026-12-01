@@ -55,6 +55,36 @@ enum { TFP_OG_UPPER = 0, TFP_OG_FORE = 2, TFP_OG_HAND = 3 };
 #define TFP_OG_SHIFT_KEEP_M .75 /* ...and one held already is let go only beyond this (round 36b; not asked while pinned) */
 #define TFP_OG_PI 3.14159265358979323846
 
+/* The magazine animation can bring the wrist back past the fitted
+ * grip before clearing the reload flag. Watch for a sustained departure
+ * and an approach to the grip, then allow the usual drawn reach. A
+ * new departure yields to the animation again. */
+typedef struct TfpReloadGrip {
+  uint64_t tick;
+  unsigned away;
+  float gap;
+  bool returning;
+} TfpReloadGrip;
+
+static inline bool tfp_reload_grip_return(TfpReloadGrip *s, bool reloading, uint64_t tick, float gap) {
+  if (!reloading || !tick || !isfinite(gap) || gap < 0) {
+    *s = (TfpReloadGrip){0};
+    return false;
+  }
+  if (tick < s->tick || tick - s->tick > 80) *s = (TfpReloadGrip){0};
+  const unsigned elapsed = s->tick ? (unsigned)(tick - s->tick) : 0;
+  if (s->returning && gap > .17f) s->returning = false, s->away = 0;
+  if (!s->returning) {
+    if (s->away < 100)
+      s->away = gap >= .28f && s->gap >= .28f ? s->away + elapsed : 0;
+    else if (elapsed && gap <= .105f && gap < s->gap)
+      s->returning = true;
+  }
+  s->tick = tick;
+  s->gap = gap;
+  return s->returning;
+}
+
 /* What a frame did (TfpOffhandResult.reason). */
 enum {
   TFP_OG_IDLE = 0,     /* nothing wanted and nothing left to undo: the poses are the drive's, untouched */

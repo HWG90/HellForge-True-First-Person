@@ -1225,7 +1225,33 @@ static void test_thumb_forward_on_bind(void) {
          degrees_between(chord, fwd), t.chord, TFP_GF_THUMB_LEAN_DEGREES, t.tip_m * 100, t.tip_along * 100, body.tip_along * 100);
 }
 
+static void test_fitted_reload_return(void) {
+  TfpReloadGrip reload = {0};
+  CHECK(!tfp_reload_grip_return(&reload, true, 100, .10f));
+  CHECK(!tfp_reload_grip_return(&reload, true, 120, .08f));
+  CHECK(!tfp_reload_grip_return(&reload, true, 140, .34f));
+  CHECK(!tfp_reload_grip_return(&reload, true, 160, .35f));
+  CHECK(!tfp_reload_grip_return(&reload, true, 180, .10f));
+
+  /* The reload has to take the hand away before the fitted reach can resume. */
+  for (uint64_t tick = 200; tick <= 360; tick += 20)
+    CHECK(!tfp_reload_grip_return(&reload, true, tick, .45f));
+  CHECK(!tfp_reload_grip_return(&reload, true, 380, .14f));
+  CHECK(tfp_reload_grip_return(&reload, true, 400, .104f));
+  CHECK(tfp_reload_grip_return(&reload, true, 420, .069f));
+  CHECK(tfp_reload_grip_return(&reload, true, 440, .137f));
+  CHECK(!tfp_reload_grip_return(&reload, true, 460, .18f));
+  CHECK(!tfp_reload_grip_return(&reload, true, 480, .10f));
+
+  for (uint64_t tick = 500; tick <= 660; tick += 20)
+    CHECK(!tfp_reload_grip_return(&reload, true, tick, .45f));
+  CHECK(!tfp_reload_grip_return(&reload, true, 780, .10f));
+  CHECK(!tfp_reload_grip_return(&reload, true, 800, NAN));
+  CHECK(!tfp_reload_grip_return(&reload, false, 820, .07f));
+}
+
 int main(void) {
+  test_fitted_reload_return();
   test_fingers();
   test_fingers_on_bind();
   test_thumb_straight_on_bind();

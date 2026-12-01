@@ -158,6 +158,7 @@ static struct {
   TfpGraftMatrix rig_drawn[TFP_GRAFT_RIG_NODES];
 } plant_skin;
 static bool fitted_plant = true;
+static bool fitted_reload_return;
 static bool cover_elbow = true;
 typedef struct Api { uint64_t set_local, update_unit; } Api;
 enum { VAULT_ROOT_SLOT = TFP_GRAFT_JOINTS, OWNED_LOCALS = TFP_GRAFT_JOINTS + 1 };
@@ -257,6 +258,8 @@ static struct {
   struct {
     bool on, one_handed, ready;
     TfpOffhand ik;
+    TfpReloadGrip reload;
+    uint32_t reload_rig, reload_weapon, reload_grip, reload_node;
     uint64_t at;     /* the clock at the last frame it saw (0: none) */
     uintptr_t rig;
     /* The first-person reach can follow this attachment directly after it has settled on it. */
@@ -2163,7 +2166,8 @@ static void follow_reach_shoulder(const Units *u, bool settled, double seconds, 
  * node 7's frame (the rig's presentation root, which nothing of this mod writes), the fingers closed round it; written as the
  * drive writes (the game's record kept for restore() after the draw); only joints that differ. With carry_pose, return the
  * fitted hold for the carry solver and let the drive own the writes and restoration. */
-static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose, bool update_mounts, bool fit_in_socket) {
+static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose, bool update_mounts, bool fit_in_socket,
+                        bool fitted_reload) {
   static TfpGraftLocal current[TFP_GRAFT_RIG_NODES], base[TFP_GRAFT_JOINTS], target[TFP_GRAFT_JOINTS];
   static TfpGraftMatrix rig_now[TFP_GRAFT_RIG_NODES];
   const TfpGraft *m = &d.map;
@@ -2179,7 +2183,18 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
     return;
   if (!d.grip.ready) tfp_offhand_reset(&d.grip.ik), d.grip.ready = true;
   const double seconds = grip_clock(u->rig, true);
-  bool wanted = d.grip.on && !d.grip.one_handed && !u->gun_away && u->weapon && !d.grip.action && d.vis.on && d.vis.gun == u->weapon;
+  const bool fitted = d.grip.on && !d.grip.one_handed && !u->gun_away && u->weapon && d.vis.on && d.vis.gun == u->weapon;
+  if (u->rig_ref != d.grip.reload_rig || u->weapon_ref != d.grip.reload_weapon ||
+      d.vis.grip_ref != d.grip.reload_grip || d.vis.grip_node != d.grip.reload_node) {
+    d.grip.reload = (TfpReloadGrip){0};
+    d.grip.reload_rig = u->rig_ref;
+    d.grip.reload_weapon = u->weapon_ref;
+    d.grip.reload_grip = d.vis.grip_ref;
+    d.grip.reload_node = d.vis.grip_node;
+  }
+  const bool returning = tfp_reload_grip_return(&d.grip.reload, fitted_reload_return && fitted && fitted_reload,
+                                               d.now, d.vis.entry_m);
+  bool wanted = fitted && (!d.grip.action || returning);
   /* round 67b: the game has the hand elsewhere (an action it does not flag: an ammo check, a melee, a throw or stim with
    * put-away off, a climb, an emote): its own pose at the hook's entry is far from the grip and from the gun's own IK_left
    * (not measured: far). Eased out like any other let-go; taken again once the game brings the hand back. */
@@ -3361,7 +3376,7 @@ static uint32_t drive(const Units *u, bool action, bool reloading, uint32_t mask
     const TfpGraftLocal *pose = base;
     if (d.vis.on || d.grip.ik.active || d.grip.finger_weight > 0) {
       memcpy(fitted, base, sizeof fitted);
-      reach_alone(u, &a, fitted, !skin_carry, allow_fitted && plant_skin.fit_in_socket);
+      reach_alone(u, &a, fitted, !skin_carry, allow_fitted && plant_skin.fit_in_socket, reloading && !action);
       pose = fitted;
     }
     plant_pose(u, action, reloading, pose, target);
@@ -3535,6 +3550,7 @@ unsigned tfp_arm_drive_skin_worlds(uint64_t *out, unsigned max) {
 }
 void tfp_arm_drive_set_plant_skin(bool on) { plant_skin.requested = on; }
 void tfp_arm_drive_set_fitted_plant(bool on) { fitted_plant = on; }
+void tfp_arm_drive_set_fitted_reload_return(bool on) { fitted_reload_return = on; }
 void tfp_arm_drive_set_cover_elbow(bool on) { cover_elbow = on; }
 void tfp_arm_drive_set_fitted_skin(bool on, bool fit_in_socket) {
   plant_skin.fitted = on, plant_skin.fit_in_socket = fit_in_socket;
@@ -3843,7 +3859,9 @@ static bool gik_alone_frame(uint64_t world) {
    * after the reach's update of the rig the gun hangs on */
   if (d.gun_updated && keep_gun_together(&u, &a) < 0) return false;
   const uint64_t joints = d.stats.joints;
-  reach_alone(&u, &a, NULL, true, false);
+  const bool fitted_reload = s.reloading && !d.hold && !s.aiming && !s.shoulder_aim && !s.seated &&
+                             !s.weapon_transition && s.weapon_ready;
+  reach_alone(&u, &a, NULL, true, false, fitted_reload);
   if (d.stats.joints != joints && keep_gun_together(&u, &a) < 0) return false;
   TfpGraftMatrix turn;
   const bool turned = vault_turn(&u, mask, &turn);

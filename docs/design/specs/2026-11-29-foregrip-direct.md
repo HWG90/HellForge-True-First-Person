@@ -4668,3 +4668,37 @@ weapon. The room's original archive was restored after the run.
 [Mission measurements](/home/goose/.cache/tfp-prone-swap-combined.jYgLcUaD/exit-measurements.json) ·
 [Mission video at quarter speed](/home/goose/.cache/tfp-prone-swap-combined.jYgLcUaD/stable-liberator-laser-arms-on-root110-baseline-vs-trial.mp4) ·
 [Room fitted weapon](/home/goose/.cache/tfp-riggs-prone.6JRbUfcj/fitted-spawn.json)
+
+#### Begin reaching for the fitted grip during reload recovery
+
+A spawned Liberator with the standard Vertical Grip reproduced
+the late grab in Riggs' Developer Section. The native wrist came
+within 69 mm of the fitted node about 108 ms before the reload flag
+cleared, then moved back to its stock pose. The drawn fitted reach
+began one frame after the flag cleared.
+
+The fitted reach can now start during reload recovery on the same rig,
+weapon and attachment. It waits until the wrist has been at least
+280 mm away for 100 ms and then approaches within 105 mm of the fitted
+node. The reach uses the regular joint limits and yields again if the
+native wrist moves beyond 170 mm. The magazine animation and the
+weapon's native IK target follow their normal path.
+
+The Bodycam room comparison used the same owned fitted rifle throughout:
+
+| Animated Arms | Peak wrist gap near reload end | Stable within 20 mm after reload |
+| --- | ---: | ---: |
+| On | 135.0 to 59.1 mm | 177 to 75 ms |
+| Off | 131.4 to 59.4 mm | 194 to 83 ms |
+
+The fitted reach started roughly 185 ms before the flag cleared. Peak
+support-wrist travel during the magazine work stayed about 778 mm,
+and the settled wrist-to-grip offset stayed at 11.4 mm. A second
+candidate using the stock IK position as an earlier cue started at
+the same point in the measured takes. The earlier fitted approach is
+the retained change. A smaller pullback still appears before the grab
+settles.
+
+[Reload comparison at quarter speed](/home/goose/.cache/tfp-riggs-reload-fix.vqVxTNV0/fitted-liberator-reload-arms-on.mp4) ·
+[Verified reload measurements](/home/goose/.cache/tfp-riggs-reload-fix.vqVxTNV0/reattachment-measurements.json) ·
+[Spawned Liberator and grip](/home/goose/.cache/tfp-riggs-reload-fix.vqVxTNV0/fitted-spawn.json)
