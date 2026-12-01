@@ -3377,3 +3377,42 @@ changing the default.
 [Matched weapon and camera measurements](/home/goose/.cache/tfp-skin-weapon-matrix.Qwr9fLSx/weapon-summary.json) ·
 [Half-speed Laser Cannon and Recoilless Rifle comparisons](/home/goose/.cache/tfp-skin-weapon-matrix.Qwr9fLSx/weapon-carry-and-reloads.mp4) ·
 [Rebuild comparison](/home/goose/.cache/tfp-skin-weapon-matrix.Qwr9fLSx/runtime-binary-proof.txt)
+
+#### Keep a previous pose off the new weapon during a swap
+
+The early renderer can still be using the previous frame's arm
+palette when the same rig starts drawing a different weapon. The
+planted palette now includes the rig and weapon unit identities.
+At the main scene update, after native animation and before the
+worker copies, the game thread supplies the current ready binding.
+Workers only reuse the planted palette when the binding and scene
+frame agree. A transition without a ready local weapon leaves the
+message's native matrices in place.
+
+The first live version compared the scene argument to the entity
+table's world and rejected all planted refills. The corrected
+version compares the argument to the rig's proven render world.
+The fixture separates those worlds and covers a weapon unit
+replacement on the same rig, a pending camera request, and a
+reload. The arm-drive and skin fixtures passed. The separate
+view-only build has existing compile errors in both source trees.
+The feel DLL is the one used by the live harness.
+
+Mission 155 replayed the same rapid Liberator and Peacemaker inputs
+with the binding check bypassed and enforced. Both passes registered
+four weapon changes, retained all 369 verified carry refills, and
+passed the camera checks with zero misses. The bypassed pass applied
+three refills without a matching ready binding. The enforced pass
+skipped three and applied zero unverified refills. The held wrists
+had zero receiver-relative step at trace precision.
+
+The EAT-17 was spent and the game automatically drew the fitted
+Liberator on both runs. The bypassed run applied five unverified
+refills. The guarded replay encountered no rejected refill and
+applied zero unverified refills. Both camera traces passed with
+zero misses, including the temporary head-based first-person view.
+The guard is merged into the opt-in prototype.
+
+[Matched swap and launcher traces](/home/goose/.cache/tfp-skin-scene.Z7Ock4AP/swap-summary.json) ·
+[Half-speed swap and launcher comparison](/home/goose/.cache/tfp-skin-scene.Z7Ock4AP/weapon-swap-comparison.mp4) ·
+[First live guard trial](/home/goose/.cache/tfp-skin-identity.CHCRkMnv/swap-summary.json)
