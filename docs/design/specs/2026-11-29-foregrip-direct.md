@@ -5036,3 +5036,28 @@ wrist positions relative to the rifle through the recovery.
 [Matched baseline and release control](/home/goose/.cache/tfp-riggs-aim-reload-flag.vhLrX0Gp/aimed-reload-measurements.json) ·
 [Native end-frame capture](/home/goose/.cache/tfp-riggs-aim-reload-capture.KwiKfkJR/aimed-reload-measurements.json) ·
 [Receiver-relative shoulder experiment](/home/goose/.cache/tfp-riggs-aim-reload-steady-shoulder.8nTXlZN2/aimed-reload-measurements.json)
+
+#### Guide the wrist back to the fitted grip after an aimed reload
+
+Save the settled support-arm pose in the fitted grip’s coordinates.
+When the reload ends, start at the drawn wrist and solve the arm along
+a direct path back to the saved wrist position. Limit joint rotation
+and elbow travel per frame. Releasing aim during that reach keeps the
+same path while the weapon and grip are still bound. The ordinary
+release can resume from the last displayed pose if the reach loses
+ownership. The game supplies the magazine motion during the reload.
+
+Riggs’ Room draw traces at 120 FPS showed no measured wrist pullback
+for either fitted rifle when aim stayed held. The Liberator’s wrist
+settled in 370 ms with Animated Arms on and 369 ms with it off, down
+from 595 ms with Animated Arms on before the change. Releasing aim
+286 ms into the return settled in 370 ms. The fitted Adjudicator settled
+in 303 ms. The support wrist still traveled 778 mm for magazine work on
+the Liberator and 467 mm on the Adjudicator. When aim was released
+during the Liberator reload, the existing reach settled in 134 ms
+with 21.6 mm of pullback. These runs measured joint poses in the draw
+trace. The new runs have no matching video.
+
+[Liberator draw measurements](/home/goose/.cache/tfp-riggs-aim-reload-continuity.x78sjcsJ/aimed-reload-measurements.json) ·
+[Liberator joint steps](/home/goose/.cache/tfp-riggs-aim-reload-continuity.x78sjcsJ/aimed-reload-joint-steps.json) ·
+[Adjudicator draw measurements](/home/goose/.cache/tfp-riggs-aim-reload-continuity.x78sjcsJ/adjudicator/aimed-reload-measurements.json)

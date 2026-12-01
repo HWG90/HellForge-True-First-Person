@@ -263,6 +263,12 @@ static struct {
     TfpReloadGrip reload;
     TfpReloadGripRetention reload_retention;
     TfpReloadCapture reload_capture;
+    struct {
+      TfpGraftMatrix hold[3], from[3], drawn[3]; /* shoulder in grip space, elbow and wrist in parent space */
+      uint64_t started;
+      float progress;
+      bool has_hold, departed, planted;
+    } aim_reload;
     float reload_home;
     float reload_wrist_home[3];
     uint32_t reload_rig, reload_weapon, reload_grip, reload_node;
@@ -1302,6 +1308,7 @@ static double grip_clock(uintptr_t rig, bool alone) {
     if (other || (d.grip.at && (!d.now || d.now < d.grip.at || d.now - d.grip.at > 250))) {
       tfp_offhand_reset(&d.grip.ik), grip_unlatch(), grip_track_reset(), d.grip.finger_weight = 0;
       d.grip.reload_capture = (TfpReloadCapture){0};
+      memset(&d.grip.aim_reload, 0, sizeof d.grip.aim_reload);
       d.grip.reload_retention = TFP_RELOAD_GRIP_IDLE;
       d.grip.reload_home = 0;
     }
@@ -2184,12 +2191,115 @@ static void follow_reach_shoulder(const Units *u, bool settled, double seconds, 
   d.grip.has_receiver_shoulder = true;
 }
 
+static TfpGraftMatrix reach_wrist(const TfpGraftMatrix arm[3]) {
+  const TfpGraftMatrix elbow = tfp_graft_product(&arm[1], &arm[0]);
+  return tfp_graft_product(&arm[2], &elbow);
+}
+
+/* Interpolate the wrist in grip space and solve the blended shoulder and
+ * elbow to it. Interpolating the rotations alone can send the wrist in
+ * the opposite direction before it reaches the grip. */
+static bool aimed_reload_pose(const TfpGraftMatrix from[3], const TfpGraftMatrix to[3],
+                              float share, TfpGraftMatrix arm[3]) {
+  if (share == 0 || share == 1) {
+    memcpy(arm, share == 0 ? from : to, 3 * sizeof *arm);
+    return true;
+  }
+  for (unsigned i = 0; i < 3; ++i)
+    if (!mix(&from[i], &to[i], share, &arm[i])) return false;
+  const TfpGraftMatrix start = reach_wrist(from), end = reach_wrist(to);
+  TfpGraftMatrix wrist;
+  if (!mix(&start, &end, share, &wrist)) return false;
+  const TfpOgFrame local[3] = {tfp_og_frame(&arm[0]), tfp_og_frame(&arm[1]), tfp_og_frame(&arm[2])};
+  const TfpOgFrame elbow = tfp_og_then(&local[1], &local[0]), goal = tfp_og_frame(&wrist);
+  const double upper = tfp_og_len(local[1].p), fore = tfp_og_len(local[2].p);
+  if (!(upper > 1e-4) || !(fore > 1e-4)) return false;
+  TfpOffhand solve = {.has_pole = true};
+  tfp_og_sub(elbow.p, local[0].p, solve.pole);
+  tfp_og_full(&solve, local, local[0].p, local[0].p, elbow.p, upper, fore, &goal, 0, 1);
+  if (!solve.has_full) return false;
+  for (unsigned i = 0; i < 3; ++i) {
+    arm[0].values[12 + i] += (float)solve.full_shift[i];
+    for (unsigned row = 0; row < 3; ++row)
+      for (unsigned col = 0; col < 3; ++col)
+        arm[i].values[4 * row + col] = (float)solve.full[i][row][col];
+  }
+  const TfpGraftMatrix placed = reach_wrist(arm);
+  return grip_gap(placed.values + 12, wrist.values + 12) < .001f;
+}
+
+/* Advance the wrist path only as far as the arm can turn this frame.
+ * Keep the last drawn chain on the ordinary solver's books so that a
+ * canceled reach can yield from the pose that was actually displayed. */
+static bool aimed_reload_reach(const TfpGraftMatrix *mount, double seconds, TfpGraftMatrix arm[3],
+                                TfpGraftMatrix *aim, TfpOffhandResult *result) {
+  TfpOffhand *ik = &d.grip.ik;
+  if (d.grip.aim_reload.departed) {
+    if (!tfp_graft_rigid(&arm[0]) || !tfp_graft_rigid(&arm[1]) || !tfp_graft_rigid(&arm[2])) return false;
+    memcpy(d.grip.aim_reload.from, arm, sizeof d.grip.aim_reload.from);
+    d.grip.aim_reload.from[0] = tfp_graft_relative(&arm[0], mount);
+    memcpy(d.grip.aim_reload.drawn, d.grip.aim_reload.from, sizeof d.grip.aim_reload.drawn);
+    d.grip.aim_reload.progress = 0;
+    d.grip.aim_reload.started = d.now;
+    d.grip.aim_reload.departed = false;
+    seconds = 0;
+  }
+  if (!d.grip.aim_reload.started || d.now - d.grip.aim_reload.started >= 500) {
+    d.grip.aim_reload.started = 0;
+    return false;
+  }
+  const TfpGraftMatrix end = reach_wrist(d.grip.aim_reload.hold);
+  const TfpGraftMatrix start = reach_wrist(d.grip.aim_reload.from);
+  const double duration = fmax(.23, 1.5 * grip_gap(start.values + 12, end.values + 12) / TFP_OG_RELEASE_MPS);
+  const float previous = d.grip.aim_reload.progress;
+  float next = fminf(1, previous + (float)(seconds / duration));
+  const float limit = (float)fmin(TFP_OG_TURN_DPS * seconds, TFP_OG_TURN_CAP);
+  TfpGraftMatrix pose[3];
+  memcpy(pose, d.grip.aim_reload.drawn, sizeof pose);
+  const TfpGraftMatrix previous_elbow = tfp_graft_product(&pose[1], &pose[0]);
+  for (unsigned attempt = 0; next > previous && attempt < 6; ++attempt) {
+    const float share = next * next * (3 - 2 * next);
+    TfpGraftMatrix proposed[3];
+    if (aimed_reload_pose(d.grip.aim_reload.from, d.grip.aim_reload.hold, share, proposed) &&
+        within(&proposed[0], &pose[0], INFINITY, limit) && within(&proposed[1], &pose[1], INFINITY, limit) &&
+        within(&proposed[2], &pose[2], INFINITY, limit)) {
+      const TfpGraftMatrix elbow = tfp_graft_product(&proposed[1], &proposed[0]);
+      if (grip_gap(elbow.values + 12, previous_elbow.values + 12) <= TFP_OG_RELEASE_MPS * seconds) {
+        memcpy(pose, proposed, sizeof pose);
+        d.grip.aim_reload.progress = next;
+        break;
+      }
+    }
+    next = .5f * (next + previous);
+  }
+  memcpy(d.grip.aim_reload.drawn, pose, sizeof pose);
+  *aim = tfp_graft_product(&end, mount);
+  pose[0] = tfp_graft_product(&pose[0], mount);
+  for (unsigned i = 0; i < 3; ++i) {
+    const TfpOgFrame native = tfp_og_frame(&arm[i]), drawn = tfp_og_frame(&pose[i]);
+    memcpy(ik->o[i], drawn.r, sizeof drawn.r);
+    memcpy(ik->full[i], drawn.r, sizeof drawn.r);
+    memcpy(ik->written_position[i], drawn.p, sizeof drawn.p);
+    tfp_og_rmul_t(drawn.r, native.r, ik->c[i]);
+    if (!i) tfp_og_sub(drawn.p, native.p, ik->shift);
+    arm[i] = pose[i];
+  }
+  memcpy(ik->full_shift, ik->shift, sizeof ik->shift);
+  const float progress = d.grip.aim_reload.progress;
+  ik->weight = progress, ik->eased = progress * progress * (3 - 2 * progress);
+  ik->active = ik->has_full = ik->return_owned = ik->reaching = true;
+  const bool settled = progress >= 1;
+  if (settled) d.grip.aim_reload.started = 0, d.grip.aim_reload.planted = true;
+  *result = (TfpOffhandResult){.reason = settled ? TFP_OG_HELD : TFP_OG_EASING, .weight = (float)ik->eased};
+  return true;
+}
+
 /* The left arm (nodes 10, 12, 13) of the game's own pose reached onto the fitted grip's node in
  * node 7's frame (the rig's presentation root, which nothing of this mod writes), the fingers closed round it; written as the
  * drive writes (the game's record kept for restore() after the draw); only joints that differ. With carry_pose, return the
  * fitted hold for the carry solver and let the drive own the writes and restoration. */
 static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose, bool update_mounts, bool fit_in_socket,
-                        bool reloading, bool reload_allowed) {
+                        bool reloading, bool reload_allowed, bool aiming) {
   static TfpGraftLocal current[TFP_GRAFT_RIG_NODES], base[TFP_GRAFT_JOINTS], target[TFP_GRAFT_JOINTS];
   static TfpGraftMatrix rig_now[TFP_GRAFT_RIG_NODES];
   const TfpGraft *m = &d.map;
@@ -2211,6 +2321,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
     d.grip.reload = (TfpReloadGrip){0};
     d.grip.reload_retention = TFP_RELOAD_GRIP_IDLE;
     d.grip.reload_capture = (TfpReloadCapture){0};
+    memset(&d.grip.aim_reload, 0, sizeof d.grip.aim_reload);
     d.grip.reload_home = 0;
     d.grip.reload_rig = u->rig_ref;
     d.grip.reload_weapon = u->weapon_ref;
@@ -2235,6 +2346,19 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
    * put-away off, a climb, an emote): its own pose at the hook's entry is far from the grip and from the gun's own IK_left
    * (not measured: far). Eased out like any other let-go; taken again once the game brings the hand back. */
   if (wanted && !native_hand_with_gun()) wanted = false, v->let_go++;
+  const bool aimed = aiming && fitted && fitted_reload_return;
+  const bool recovery = fitted && fitted_reload_return && reload_allowed &&
+                       (d.grip.aim_reload.started || d.grip.aim_reload.planted);
+  if ((!aimed && !recovery) || (!reloading && !wanted)) {
+    d.grip.aim_reload.has_hold = d.grip.aim_reload.departed = d.grip.aim_reload.planted = false;
+    d.grip.aim_reload.started = 0;
+  } else if (reloading) {
+    d.grip.aim_reload.started = 0;
+    d.grip.aim_reload.planted = false;
+    if (!aimed) d.grip.aim_reload.has_hold = d.grip.aim_reload.departed = false;
+    else if (d.grip.aim_reload.has_hold && isfinite(d.vis.entry_m) && d.vis.entry_m >= .28f)
+      d.grip.aim_reload.departed = true;
+  }
   if (!wanted && !d.grip.ik.active && !(d.grip.ik.weight > 0) && !(d.grip.finger_weight > 0)) {
     tfp_reload_capture(&d.grip.reload_capture, returning, false, false, d.now);
     return;
@@ -2252,9 +2376,10 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   if (fit_in_socket && tfp_plant_skin_parent(&base[TFP_GRAFT_JOINTS - 1], &rig_now[TFP_GRAFT_RIG_SOCKET], &draw_parent))
     root = &draw_parent;
   bool have = wanted && world_of(d.vis.grip, d.vis.grip_node, &grip) && tfp_graft_rigid(root);
-  /* With Animated Arms off, the fitted grip itself drives the settled
-   * wrist. The elbow may move with the camera and can still bend to reach it. */
-  const bool keep_hold = !d.on && !carry_pose && same_grip && d.grip.natural_hold && d.grip.has_hold &&
+  /* The fitted grip drives a settled wrist with Animated Arms off or
+   * after an aimed reload. The elbow can still bend to reach it. */
+  const bool keep_hold = ((!d.on && !carry_pose) || d.grip.aim_reload.planted) &&
+                         same_grip && d.grip.natural_hold && d.grip.has_hold &&
                          d.grip.ik.reaching && d.grip.ik.eased >= 1;
   d.grip.has_hold = d.grip.has_along = false, d.grip.ik.has_anchor = d.grip.ik.has_pole = false;
   if (have) { /* round 68: the hand's pose on the grip (src/grip_pose.h), not the node's own turn */
@@ -2327,13 +2452,37 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   d.grip.ik.track_target = have && same_grip;
   d.grip.ik.freeze_return = tfp_reload_capture(&d.grip.reload_capture, returning,
       fitted_reload_chain && have && reload_allowed && (!d.grip.action || returning), same_grip, d.now);
-  const TfpOffhandResult r = tfp_offhand_step(&d.grip.ik, &arm[0], &arm[1], &arm[2], have ? &aim : NULL, have, seconds);
+  TfpOffhandResult r;
+  TfpGraftMatrix mount;
+  bool have_mount = false, aimed_path = false;
+  if ((aimed || recovery) && !reloading && have) {
+    mount = tfp_graft_relative(&grip, root);
+    have_mount = tfp_graft_rigid(&mount);
+    aimed_path = have_mount && (d.grip.aim_reload.departed || d.grip.aim_reload.started) &&
+                 aimed_reload_reach(&mount, seconds, arm, &aim, &r);
+  }
+  if (!aimed_path) {
+    if (!reloading) d.grip.aim_reload.departed = false, d.grip.aim_reload.started = 0;
+    r = tfp_offhand_step(&d.grip.ik, &arm[0], &arm[1], &arm[2], have ? &aim : NULL, have, seconds);
+  }
   if (have && r.reason == TFP_OG_HELD) {
     d.grip.settled_grip = d.vis.grip;
     d.grip.settled_grip_ref = d.vis.grip_ref;
     d.grip.settled_grip_node = d.vis.grip_node;
     d.grip.settled_weapon_ref = u->weapon_ref;
     if (carry_pose) d.grip.settled_grip_pose = tfp_graft_relative(&grip, root);
+    if (have_mount && (aimed_path || r.to_target_m <= .002f)) {
+      memcpy(d.grip.aim_reload.hold, arm, sizeof d.grip.aim_reload.hold);
+      d.grip.aim_reload.hold[0] = tfp_graft_relative(&arm[0], &mount);
+      d.grip.aim_reload.has_hold = true;
+    }
+    if (aimed_path) {
+      d.grip.hold_k = reach_wrist(d.grip.aim_reload.hold);
+      d.grip.has_hold = true;
+      const TfpGraftMatrix shoulder = tfp_graft_product(&arm[0], root);
+      double at[3] = {shoulder.values[12], shoulder.values[13], shoulder.values[14]};
+      follow_reach_shoulder(u, false, seconds, at);
+    }
   }
   if (have) hand_trace_reach(u, root, &aim, arm);
   tfp_graft_set_local(&target[TFP_OG_UPPER], &arm[0]), tfp_graft_set_local(&target[TFP_OG_FORE], &arm[1]), tfp_graft_set_local(&target[TFP_OG_HAND], &arm[2]);
@@ -3029,6 +3178,9 @@ static void plant_pose(const Units *u, bool action, bool aiming, bool reloading,
 
   static const unsigned wrists[2] = {RIG_HAND - 10, RIG_RIGHT_HAND - 10};
   const bool ready = !action && !reloading && d.plant.stance;
+  /* If aim was released during a fitted reload return, finish that
+   * reach before blending the support arm into the learned carry. */
+  if (d.grip.aim_reload.started) d.plant.arm[0].share = 0;
   if (ready) {
     const bool fitted = d.vis.on && d.grip.on && !d.grip.one_handed;
     const uintptr_t grip = fitted ? d.vis.grip : 0;
@@ -3139,7 +3291,8 @@ static void plant_pose(const Units *u, bool action, bool aiming, bool reloading,
     const bool keep_trigger = reloading && !action && side == 1 && d.plant.arm[side].share == 1 &&
                               m <= .020f && degrees <= 12.f && !early_departure;
     if (side && reloading && !keep_trigger && holding) d.plant.trigger_release = true;
-    const bool keep = (ready && (side ? near : (near || fitted_contact) && d.plant.support_release == PLANT_SUPPORT_HELD)) || keep_trigger;
+    const bool keep = (ready && (side ? near : !d.grip.aim_reload.started &&
+                       (near || fitted_contact) && d.plant.support_release == PLANT_SUPPORT_HELD)) || keep_trigger;
     /* Yield quickly for the action. Give the elbow time to settle back into carry, especially after ADS. */
     const float step_ms = keep ? elapsed * (TFP_ARM_WEIGHT_MS / PLANT_RETURN_MS) : elapsed;
     d.plant.arm[side].share = tfp_arm_weight_step(d.plant.arm[side].share, !keep, step_ms);
@@ -3434,7 +3587,7 @@ static uint32_t drive(const Units *u, bool action, bool aiming, bool reloading, 
     const TfpGraftLocal *pose = base;
     if (d.vis.on || d.grip.ik.active || d.grip.finger_weight > 0) {
       memcpy(fitted, base, sizeof fitted);
-      reach_alone(u, &a, fitted, !skin_carry, allow_fitted && plant_skin.fit_in_socket, reloading, !action);
+      reach_alone(u, &a, fitted, !skin_carry, allow_fitted && plant_skin.fit_in_socket, reloading, !action, aiming);
       pose = fitted;
     }
     plant_pose(u, action, aiming, reloading, pose, target);
@@ -3919,8 +4072,9 @@ static bool gik_alone_frame(uint64_t world) {
    * after the reach's update of the rig the gun hangs on */
   if (d.gun_updated && keep_gun_together(&u, &a) < 0) return false;
   const uint64_t joints = d.stats.joints;
-  const bool reload_allowed = !d.hold && !s.aiming && !s.shoulder_aim && !s.seated && !s.weapon_transition && s.weapon_ready;
-  reach_alone(&u, &a, NULL, true, false, s.reloading, reload_allowed);
+  const bool ready = !d.hold && !s.seated && !s.weapon_transition && s.weapon_ready;
+  const bool aiming = s.aiming || s.shoulder_aim;
+  reach_alone(&u, &a, NULL, true, false, s.reloading, ready && !aiming, ready && aiming);
   if (d.stats.joints != joints && keep_gun_together(&u, &a) < 0) return false;
   TfpGraftMatrix turn;
   const bool turned = vault_turn(&u, mask, &turn);
@@ -3991,6 +4145,8 @@ bool tfp_arm_drive_render(uint64_t world, bool game_thread) {
     d.stats.draw.sock_m = 0; /* not driven: no socket was written, so the Trace row's sock= reads 0 with arms=0 */
   } else if (d.gik.alone && gik_alone_frame(world)) return d.owned != 0; /* round 67: the reach's joints go back after the draw */
   /* Not driven: nothing of the binding is kept, and what is written goes back to the game's values. */
+  d.grip.aim_reload.has_hold = d.grip.aim_reload.departed = d.grip.aim_reload.planted = false;
+  d.grip.aim_reload.started = 0;
   d.plant.at = d.melee_started = 0;
   d.plant.support_following = false;
   d.plant.support_release = PLANT_SUPPORT_HELD;

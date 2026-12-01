@@ -5631,6 +5631,52 @@ static void test_planted_fitted_grip(void) {
   CHECK(!memcmp(&restored, &lowered, sizeof restored));
   put(locals_of(RIG) + 64 * 10, &game_locals[10], sizeof lowered);
   CHECK(rig_is_games());
+
+  /* The aimed reload returns to the fitted hold, even as the native
+   * animation is still moving the support arm behind it. */
+  tfp_arm_drive_set_fitted_reload_return(true);
+  put(AVATAR + FP_AVATAR_FLAGS + 6, (uint8_t[]){1}, 1);
+  tfp_arm_drive_set_planted(true, TFP_ARM_REST_NONE, false);
+  for (uint64_t now = 6308; now <= 6804; now += 16) prior = planted_draw(now);
+  const TfpArmHands aimed_hold = prior;
+  CHECK(aimed_hold.has_reach && hand_trace_gap(aimed_hold.left_wrist, aimed_hold.grip_target) < .001f);
+  reload_flag(true);
+  TfpGraftLocal magazine_reach = game_locals[13];
+  magazine_reach.position[1] += .55f;
+  put(locals_of(RIG) + 64 * 13, &magazine_reach, sizeof magazine_reach);
+  for (uint64_t now = 6820; now <= 7156; now += 16) {
+    const TfpArmHands reloading = planted_draw(now);
+    CHECK(reloading.reloading && !reloading.has_reach);
+  }
+  put(locals_of(RIG) + 64 * 13, &game_locals[13], sizeof magazine_reach);
+  const TfpArmHands reload_end = planted_draw(7172);
+  reload_flag(false);
+  prior = planted_draw(7188);
+  CHECK(!prior.reloading && prior.has_reach);
+  CHECK(hand_trace_gap(prior.left_wrist, reload_end.left_wrist) < .0002f);
+  CHECK(hand_trace_gap(prior.left_elbow, reload_end.left_elbow) < .0002f);
+  for (uint64_t now = 7204; now <= 7556; now += 16) {
+    if (now == 7284) {
+      CHECK(hand_trace_gap(prior.left_wrist, prior.grip_target) > .01f);
+      put(AVATAR + FP_AVATAR_FLAGS + 6, (uint8_t[]){0}, 1);
+      tfp_arm_drive_set_planted(true, TFP_ARM_REST_STAND, true);
+    }
+    TfpGraftLocal native = game_locals[13];
+    native.position[1] += .08f * sinf((float)(now - 7188) * .02f);
+    put(locals_of(RIG) + 64 * 13, &native, sizeof native);
+    const TfpArmHands next = planted_draw(now);
+    CHECK(next.has_reach && hand_trace_gap(next.grip_target, aimed_hold.grip_target) < .001f);
+    CHECK(hand_trace_gap(next.left_wrist, next.grip_target) <=
+          hand_trace_gap(prior.left_wrist, prior.grip_target) + .001f);
+    CHECK(hand_trace_gap(next.left_wrist, prior.left_wrist) < .023f);
+    CHECK(hand_trace_gap(next.left_elbow, prior.left_elbow) < .022f);
+    prior = next;
+  }
+  CHECK(hand_trace_gap(prior.left_wrist, prior.grip_target) < .001f);
+  put(locals_of(RIG) + 64 * 13, &game_locals[13], sizeof magazine_reach);
+  put(AVATAR + FP_AVATAR_FLAGS + 6, (uint8_t[]){0}, 1);
+  tfp_arm_drive_set_fitted_reload_return(false);
+  CHECK(rig_is_games());
   tfp_arm_drive_set_hand_trace(false);
 }
 
