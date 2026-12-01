@@ -2819,3 +2819,30 @@ directory.
 
 [Build and configuration checksums](/home/goose/.cache/tfp-liberator-plant-current.8g4wyoy3/promotion/promoted.sha256) ·
 [Loader receipt](/home/goose/.cache/tfp-liberator-plant-current.8g4wyoy3/promotion/promoted-loader.log)
+
+#### Discarding the EAT-17 and returning to the Liberator
+
+Mission 484 used the installed regular rig at 120° and 60 FPS. In
+Bodycam and Stable, the harness picked up a fresh EAT-17 Expendable
+Anti-Tank in the support slot and confirmed the receiver was on the
+first-person rig. The replay panned and strafed with the launcher,
+fired once, then panned and strafed after the Liberator came back.
+The game cleared the support slot and drew the same Liberator in
+both passes without a manual weapon selection.
+
+The wrists and elbows held their receiver-relative poses at trace
+precision across the 146 Bodycam and 147 Stable samples before
+firing. The last launcher sample and first Liberator sample were
+318 ms apart in both passes. The rifle returned to full planting
+551 ms after its first sample in Bodycam and 552 ms in Stable.
+Both wrists and elbows remained fixed relative to the Liberator
+through all 142 settled samples in each pass.
+
+The traces show about 302 ms on the head camera at the handoff.
+The largest eye step in that interval was 32.2 mm in Bodycam
+and 29.2 mm in Stable. The largest measured turn per frame during
+the handoff was 0.47° and 0.27°, respectively. The footage shows
+the launcher discharge and the Liberator settling into view.
+
+[EAT-17 discharge and automatic draw](/home/goose/.cache/tfp-disposable-launcher.__34au2a/eat17-fire-and-draw.mp4) ·
+[Inventory, arm and camera measurements](/home/goose/.cache/tfp-disposable-launcher.__34au2a/disposable-summary.json)
