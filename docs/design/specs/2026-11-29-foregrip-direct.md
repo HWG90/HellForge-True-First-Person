@@ -3923,3 +3923,59 @@ and matching saved settings.
 [Offline presentation replay](/home/goose/.cache/tfp-vault-mount-ab.pbk07vwO/paired-new-vaults.json) ·
 [Rock-ledge control](/home/goose/.cache/tfp-vault-mount-ab.pbk07vwO/paired-original-vault.json) ·
 [Restored build receipt](/home/goose/.cache/tfp-vault-mount-ab.pbk07vwO/verified-normal-loader.log)
+
+#### Match the arm draw to the forwarded camera
+
+With `hand_trace.txt` enabled, `MountView` records the last
+accepted native camera setter that completed on the arm draw's
+thread. The sample contains the setter sequence, age, traversal
+mask, target eye and forwarded eye. The probe checks the current
+camera unit and lease generation. It discards the sample at a
+non-native setter, after lease loss, or when the sample is over
+50 ms old. The camera math and arm writes have no new behavior.
+
+In 120 FPS mission 185, all 147 arm draws in the five recorded
+vault-exit windows paired with distinct setter samples. The
+newest sample was available within 3.44 ms of the setter in each
+draw. The old city route missed its ledge on this instance. The
+rubble and sloped-wall routes supplied the vaults. The rubble
+starts settled at different heights across the arms settings.
+Their step sizes do not isolate the effect of Animated Arms.
+
+The second rubble exit with Animated Arms off showed a 101.94 mm
+rifle step at release plus 25 ms. The forwarded eye still agreed
+with the camera target, which was 95.90 mm from the rig eye.
+The next draw, at plus 34 ms, was the first to report a 102.80 mm
+camera correction. Applying only that correction would miss the
+first draw of the visible drop.
+
+An offline replay triggers on the change between the forwarded
+eye and the current rig eye while the receiver remains stable
+relative to the rig eye. It briefly carries the target-to-rig
+difference, blends that difference to zero over 90 ms, and lets the
+existing camera correction run its course. The peak step on the
+new input falls from 101.94 to 1.68 mm. The revised replay keeps
+the earlier six results at 5.20 mm or less, and leaves the
+73.02 mm rotational control and four smaller new exits unchanged.
+No translation was applied in the running game.
+
+The recorded rig hierarchy places the weapon socket and both
+arms below presentation root 7. Camera eye 50 is on a separate
+branch. A draw-time translation at 7 can move the visible pieces
+together if the renderer accepts the weapon and skin transforms in
+the same draw. A trial still needs that proof and must restore the
+local pose as soon as the draw returns.
+
+The camera suite passed 733 checks, including the sample's
+identity, expiry and invalidation. Both arm-drive fixture sets
+passed. The harness verified the diagnostic DLL at load and
+restored the normal DLL and settings. The normal profile reached
+the ship with focus on DP-1.
+
+[Paired setter and render samples](/home/goose/.cache/tfp-vault-presentation-order.uxQt1oP5/verified-render-order.json) ·
+[New offline result](/home/goose/.cache/tfp-vault-presentation-order.uxQt1oP5/replay-earlier-signal.json) ·
+[Prior cases replayed on the revised model](/home/goose/.cache/tfp-vault-presentation-order.uxQt1oP5/earlier-signal-archived.json) ·
+[Recorded first-person rig branches](/home/goose/.cache/tfp-vault-presentation-order.uxQt1oP5/rig-branches.json) ·
+[Rubble vault at one-eighth speed](/home/goose/.cache/tfp-vault-presentation-order.uxQt1oP5/one-draw-vault-delay.mp4) ·
+[Diagnostic load receipt](/home/goose/.cache/tfp-vault-presentation-order.uxQt1oP5/verified-diagnostic-loader.log) ·
+[Normal load receipt](/home/goose/.cache/tfp-vault-presentation-order.uxQt1oP5/verified-normal-loader.log)
