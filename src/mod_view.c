@@ -958,7 +958,10 @@ static bool plant_stationary;
 /* Round 78 lever (feel build, a test): shake_try.txt in the user's folder (beside locked_view.json), read once a second:
  * words style=bodycam|stable|user and arms=on|off|user override the camera style and Animated arms live; fire=off: sustained
  * fire does not hide the arm copy (src/arm_weight.h tfp_arm_fire_step). plant=off restores the arm copy for comparisons.
- * plant_stationary=on requires ground speed near zero when learning planted carry. */
+ * plant_stationary=on requires ground speed near zero when learning planted carry.
+ * plant_skin=on presents eligible planted arms through the existing skin copy.
+ * fitted_skin=on uses the evaluated socket for a fitted grip with settled native IK.
+ * fitted_skin=root keeps the previous fit frame for comparison. */
 static void shake_try_poll(uint64_t now) {
   static uint64_t next;
   static char told[96] = "";
@@ -976,6 +979,9 @@ static void shake_try_poll(uint64_t now) {
   shake_fire_off = strstr(text, "fire=off") != NULL;
   plant_carry = strstr(text, "plant=off") == NULL;
   plant_stationary = strstr(text, "plant_stationary=on") != NULL;
+  tfp_arm_drive_set_plant_skin(strstr(text, "plant_skin=on") != NULL);
+  const bool fitted_socket = strstr(text, "fitted_skin=on") != NULL;
+  tfp_arm_drive_set_fitted_skin(fitted_socket || strstr(text, "fitted_skin=root"), fitted_socket);
   arms_live = shake_arms >= 0 ? shake_arms == 1 : arms_option;
   for (char *c = text; *c; ++c) if (*c == '\r' || *c == '\n') *c = ' ';
   if (strcmp(text, told)) {
@@ -1498,10 +1504,10 @@ static void arms_tick(void) {
           static const char *const names[] = {"receiver", "left_elbow", "left_wrist", "right_elbow", "right_wrist"};
           const float *const poses[] = {sample->receiver, sample->left_elbow, sample->left_wrist, sample->right_elbow, sample->right_wrist};
           char line[640];
-          int at = snprintf(line, sizeof line, "Hands: frame=%llu tick=%llu weapon=%u animated=%d weight=%.2f point=%s plant=%d share=%.2f,%.2f",
+          int at = snprintf(line, sizeof line, "Hands: frame=%llu tick=%llu weapon=%u animated=%d weight=%.2f point=%s plant=%d share=%.2f,%.2f skin=%d",
                             (unsigned long long)sample->frame, (unsigned long long)sample->now, sample->weapon,
                             sample->animated, (double)sample->weight, sample->written ? "written" : "entry", sample->planted,
-                            (double)sample->left_plant, (double)sample->right_plant);
+                            (double)sample->left_plant, (double)sample->right_plant, sample->skin);
           for (unsigned p = 0; p < sizeof names / sizeof *names && at >= 0 && (size_t)at < sizeof line; ++p) {
             const float *pose = poses[p];
             at += snprintf(line + at, sizeof line - (size_t)at, " %s=%.4f,%.4f,%.4f/%.2f,%.2f,%.2f", names[p],

@@ -101,6 +101,7 @@
 #define L_CONTEXT_CAMERA_UNIT 8   /* src/backend.c:158 */
 
 enum { TREE_UNITS = 32, ARM_UNITS = 6, BEND_DEGREES = 70, DROP_NODES = 16 };
+_Static_assert(ARM_UNITS + 1 == TFP_ARM_SKIN_MESHES, "room for the rig and each arm mesh");
 typedef struct DropNode { uint32_t ref, node; uintptr_t object; TfpGraftLocal game, written; } DropNode; /* round 80b */
 /* The resting weapon pose (arm_drive.h tfp_arm_drive_set_rest). A measurement: at rest for REST_MS (graft:269, the
  * retired resting hip's 350 ms) with both hands within STILL_* and the same layer states; one per stretch of
@@ -149,6 +150,12 @@ typedef struct PlantArm {
   float share;
   TfpGraftMatrix candidate, wrist;
 } PlantArm;
+static struct {
+  bool requested, fitted, fit_in_socket;
+  uint64_t sink;
+  TfpArmSkinFrame frame;
+  TfpGraftMatrix rig_drawn[TFP_GRAFT_RIG_NODES];
+} plant_skin;
 typedef struct Api { uint64_t set_local, update_unit; } Api;
 typedef struct VisArm { uintptr_t object; uint32_t ref, nodes, node; } VisArm; /* round 67: an arm unit and its bone on the rig's left hand (UINT32_MAX: none) */
 /* The support hand (offhand_grip.h): the grip nodes of one of the gun's units, read once per unit. GRIP_PIN_M: the body's
@@ -1634,6 +1641,7 @@ static bool gik_restore(void) {
   if (!api(&a) || !ptr(d.gik.object + L_UNIT_LOCALS, &locals) || !rd(locals + 64 * (uintptr_t)d.gik.own_node, &now, sizeof now)) return false;
   const TfpGraftLocal game = tfp_graft_underlying(true, &d.gik.original, &d.gik.applied, now);
   if (memcmp(&game, &now, 48)) {
+    d.gun_updated = true;
     if (!d.host.set_local(d.host.user, a.set_local, d.gik.ref, d.gik.own_node, &game) || !update(&a, world, d.gik.ref)) return false;
     d.grip.seen.ik_writes++;
   }
@@ -1674,7 +1682,7 @@ static int gik_choose(const Units *u, uintptr_t *object, uint32_t *ref, uint32_t
 }
 /* One driven frame, after grip_frame has said whether the hand is held and on which node (round 63: or alone, with the
  * drive off: gik_alone_frame). */
-static void gik_frame(const Units *u, const Api *a) {
+static void gik_frame(const Units *u, const Api *a, bool settle_for_skin) {
   TfpArmDriveGrip *seen = &d.grip.seen;
   double seconds = 0;
   if (d.now && d.gik.at && d.now > d.gik.at && d.now - d.gik.at <= 250) seconds = (double)(d.now - d.gik.at) / 1000;
@@ -1767,9 +1775,18 @@ static void gik_frame(const Units *u, const Api *a) {
     seen->ik_why = why == TFP_GIK_NONE ? TFP_GIK_UNREAD : why, seen->ik_share = 0;
     return;
   }
+  /* A seated target can change by rounding alone when the attachment and
+   * gun are transformed into world space and back. Keep the evaluated
+   * record until the target has really moved, measured from the held
+   * record each frame so small changes cannot accumulate unnoticed. */
+  if (settle_for_skin && want && share == 1 && d.gik.cross == 1 && d.gik.owned && !memcmp(&now, &d.gik.applied, 48)) {
+    const TfpGraftMatrix held = tfp_graft_local_matrix(&now), next = tfp_graft_local_matrix(&out);
+    if (within(&held, &next, .0001f, .1f)) out = now, d.gik.shown = held;
+  }
   if (!d.gik.owned) d.gik.object = u->weapon, d.gik.ref = u->weapon_ref, d.gik.world = u->world, d.gik.own_node = d.gik.node, d.gik.own_parent = d.gik.parent;
   d.gik.original = game;
   if (memcmp(&now, &out, 48)) {
+    d.gun_updated = true;
     if (!d.host.set_local(d.host.user, a->set_local, u->weapon_ref, d.gik.node, &out)) {
       seen->ik_why = TFP_GIK_FAULT, seen->ik_share = 0;
       return;
@@ -1778,7 +1795,6 @@ static void gik_frame(const Units *u, const Api *a) {
     d.gik.applied = out, d.gik.owned = true;
     seen->ik_writes++;
     if (!update(a, u->world, u->weapon_ref)) { seen->ik_why = TFP_GIK_FAULT, seen->ik_share = (float)share; return; }
-    d.gun_updated = true; /* round 73: the gun alone was evaluated again: its attachments follow (keep_gun_together) */
   } else d.gik.applied = out, d.gik.owned = true;
   const float *g = d.gik.target.values + 12, *o = game.position;
   seen->ik_m = sqrtf((g[0] - o[0]) * (g[0] - o[0]) + (g[1] - o[1]) * (g[1] - o[1]) + (g[2] - o[2]) * (g[2] - o[2]));
@@ -2031,7 +2047,7 @@ static void follow_reach_shoulder(const Units *u, bool settled, double seconds, 
  * node 7's frame (the rig's presentation root, which nothing of this mod writes), the fingers closed round it; written as the
  * drive writes (the game's record kept for restore() after the draw); only joints that differ. With carry_pose, return the
  * fitted hold for the carry solver and let the drive own the writes and restoration. */
-static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose) {
+static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose, bool update_mounts, bool fit_in_socket) {
   static TfpGraftLocal current[TFP_GRAFT_RIG_NODES], base[TFP_GRAFT_JOINTS], target[TFP_GRAFT_JOINTS];
   static TfpGraftMatrix rig_now[TFP_GRAFT_RIG_NODES];
   const TfpGraft *m = &d.map;
@@ -2055,14 +2071,17 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose)
   if (!wanted && !d.grip.ik.active && !(d.grip.ik.weight > 0) && !(d.grip.finger_weight > 0)) return;
   /* round 73: the gun's units where the rig now puts them before the grip is read: the game's own evaluation of them can be from
    * before the rig last moved, and the reach's update of the rig brings the gun along but not its attachments (the float) */
-  if (keep_gun_together(u, a) < 0) return;
+  if (update_mounts && keep_gun_together(u, a) < 0) return;
   if (!ptr(u->rig + L_UNIT_LOCALS, &locals) || locals != d.locals || !ptr(u->rig + L_UNIT_WORLDS, &rig_worlds) || !rd(locals, current, sizeof current) ||
       !rd(rig_worlds, rig_now, sizeof rig_now))
     return;
   for (unsigned i = 0; i < d.joints; ++i)
     base[i] = target[i] = carry_pose ? carry_pose[i] : current[m->fp[i]];
-  TfpGraftMatrix grip, aim;
-  bool have = wanted && world_of(d.vis.grip, d.vis.grip_node, &grip) && tfp_graft_rigid(&rig_now[TFP_GRAFT_RIG_ROOT]);
+  TfpGraftMatrix draw_parent, grip, aim;
+  const TfpGraftMatrix *root = &rig_now[TFP_GRAFT_RIG_ROOT];
+  if (fit_in_socket && tfp_plant_skin_parent(&base[TFP_GRAFT_JOINTS - 1], &rig_now[TFP_GRAFT_RIG_SOCKET], &draw_parent))
+    root = &draw_parent;
+  bool have = wanted && world_of(d.vis.grip, d.vis.grip_node, &grip) && tfp_graft_rigid(root);
   d.grip.has_hold = d.grip.has_along = false, d.grip.ik.has_anchor = d.grip.ik.has_pole = false;
   if (have) { /* round 68: the hand's pose on the grip (src/grip_pose.h), not the node's own turn */
     TfpGraftMatrix k;
@@ -2073,7 +2092,6 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose)
     { /* round 70: the shoulder the arm hangs from, fixed in the camera's frame: the placement moves the rig's root, and with it
        * the rig's own shoulder (34 cm right and level with the eye at round 69's placement: the arm came from the right) */
       TfpGraftMatrix camera;
-      const TfpGraftMatrix *root = &rig_now[TFP_GRAFT_RIG_ROOT];
       const bool seen = u->camera && world_of(u->camera, 0, &camera) && tfp_graft_rigid(&camera);
       if (seen && d.grip.pole == TFP_REACH_POLE_EYE) { /* down and a little out as the eye sees it, in node 7's frame */
         static const double hint[3] = {-.35, -.15, -.92};
@@ -2114,14 +2132,14 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose)
     }
     if (d.grip.thumb_forward) { /* round 70: the gun's forward in the hand's frame, for the straight thumb */
       uintptr_t gun_worlds;
-      TfpGraftMatrix root;
-      if (ptr(u->weapon + L_UNIT_WORLDS, &gun_worlds) && rd(gun_worlds, &root, sizeof root) && tfp_graft_rigid(&root)) {
+      TfpGraftMatrix gun_root;
+      if (ptr(u->weapon + L_UNIT_WORLDS, &gun_worlds) && rd(gun_worlds, &gun_root, sizeof gun_root) && tfp_graft_rigid(&gun_root)) {
         for (unsigned j = 0; j < 3; ++j)
-          d.grip.along[j] = (double)root.values[4] * hold.values[4 * j] + (double)root.values[5] * hold.values[4 * j + 1] + (double)root.values[6] * hold.values[4 * j + 2];
+          d.grip.along[j] = (double)gun_root.values[4] * hold.values[4 * j] + (double)gun_root.values[5] * hold.values[4 * j + 1] + (double)gun_root.values[6] * hold.values[4 * j + 2];
         d.grip.has_along = true;
       }
     }
-    aim = tfp_graft_relative(&hold, &rig_now[TFP_GRAFT_RIG_ROOT]), have = tfp_graft_rigid(&aim);
+    aim = tfp_graft_relative(&hold, root), have = tfp_graft_rigid(&aim);
   }
   TfpGraftMatrix arm[3] = {tfp_graft_local_matrix(&target[TFP_OG_UPPER]), tfp_graft_local_matrix(&target[TFP_OG_FORE]),
                            tfp_graft_local_matrix(&target[TFP_OG_HAND])};
@@ -2136,9 +2154,9 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose)
     d.grip.settled_grip_ref = d.vis.grip_ref;
     d.grip.settled_grip_node = d.vis.grip_node;
     d.grip.settled_weapon_ref = u->weapon_ref;
-    if (carry_pose) d.grip.settled_grip_pose = tfp_graft_relative(&grip, &rig_now[TFP_GRAFT_RIG_ROOT]);
+    if (carry_pose) d.grip.settled_grip_pose = tfp_graft_relative(&grip, root);
   }
-  if (have) hand_trace_reach(u, &rig_now[TFP_GRAFT_RIG_ROOT], &aim, arm);
+  if (have) hand_trace_reach(u, root, &aim, arm);
   tfp_graft_set_local(&target[TFP_OG_UPPER], &arm[0]), tfp_graft_set_local(&target[TFP_OG_FORE], &arm[1]), tfp_graft_set_local(&target[TFP_OG_HAND], &arm[2]);
   if (have) {
     d.grip.finger_weight = r.weight, d.grip.vertical = grip_vertical(u->weapon, grip.values + 4);
@@ -2401,6 +2419,7 @@ static void hand_sample(const Units *u, bool written) {
                        .planted = d.on && d.plant.on, .left_plant = d.plant.arm[0].share,
                        .right_plant = d.plant.arm[1].share, .fire_down = shake.fire};
   sample.melee = written && sample.planted && d.plant.melee.written;
+  sample.skin = written && plant_skin.frame.rig_worlds;
   const TfpGraftMatrix in_view = tfp_graft_relative(&receiver, &camera);
   shake_vector(&in_view, sample.receiver);
   TfpGraftMatrix rig_eye, rig_root, rig_socket;
@@ -2418,7 +2437,8 @@ static void hand_sample(const Units *u, bool written) {
   float *const limbs[] = {sample.left_elbow, sample.left_wrist, sample.right_elbow, sample.right_wrist};
   for (unsigned i = 0; i < sizeof nodes / sizeof *nodes; ++i) {
     TfpGraftMatrix joint;
-    if (!world_of(u->rig, nodes[i], &joint)) return;
+    if (written && plant_skin.frame.rig_worlds) joint = plant_skin.rig_drawn[nodes[i]];
+    else if (!world_of(u->rig, nodes[i], &joint)) return;
     const TfpGraftMatrix on_receiver = tfp_graft_relative(&joint, &receiver);
     shake_vector(&on_receiver, limbs[i]);
   }
@@ -3055,6 +3075,44 @@ static bool plant_melee(const Units *u, bool action, bool reloading, TfpGraftLoc
   return true;
 }
 
+/* Build a palette for the regular rig and its proven appearance units.
+ * A graph we cannot account for leaves the frame on the usual drive. */
+static bool plant_skin_prepare(const Units *u, uintptr_t rig_worlds, const TfpGraftLocal *target) {
+  static TfpGraftMatrix rig_native[TFP_GRAFT_RIG_NODES];
+  static TfpGraftMatrix native[TFP_SKIN_EARLY_NODES], drawn[TFP_SKIN_EARLY_NODES];
+  static uint32_t links[TFP_SKIN_EARLY_NODES];
+  TfpArmSkinFrame *frame = &plant_skin.frame;
+  uint64_t moved = 0;
+  if (!rd(rig_worlds, rig_native, sizeof rig_native) ||
+      !tfp_plant_skin_rig(&d.map, target, rig_native, plant_skin.rig_drawn, &moved))
+    return false;
+  const TfpGraftMatrix *socket = &rig_native[TFP_GRAFT_RIG_SOCKET];
+  tfp_skin_early_keep(&frame->mesh[0].pose, (const uint8_t *)rig_native, (const uint8_t *)plant_skin.rig_drawn,
+                      TFP_GRAFT_RIG_NODES, socket, socket);
+  frame->mesh[0].worlds = rig_worlds;
+  for (unsigned i = 0; i < ARM_UNITS; i++) {
+    TfpArmSkinMesh *mesh = &frame->mesh[i + 1];
+    mesh->worlds = 0;
+    if (i >= d.arm_count) continue;
+    const uintptr_t object = unit(d.arms[i]);
+    uintptr_t parent, world, external, worlds, graph;
+    uint32_t count;
+    if (!object || !ptr(object + L_UNIT_PARENT, &parent) || parent != u->rig ||
+        !ptr(object + L_UNIT_WORLD, &world) || world != u->world ||
+        !ptr(object + L_UNIT_EXTERNAL, &external) || external != rig_worlds)
+      continue;
+    if (!u32(object + L_UNIT_NODES, &count) || !count || count > TFP_SKIN_EARLY_NODES ||
+        !ptr(object + L_UNIT_WORLDS, &worlds) || !ptr(object + L_UNIT_LINKS, &graph) ||
+        !rd(graph, links, count * sizeof *links) || !rd(worlds, native, count * sizeof *native) ||
+        !tfp_plant_skin_mesh(links, count, rig_native, plant_skin.rig_drawn, moved, native, drawn))
+      return false;
+    tfp_skin_early_keep(&mesh->pose, (const uint8_t *)native, (const uint8_t *)drawn, count, socket, socket);
+    mesh->worlds = worlds;
+  }
+  frame->rig_worlds = rig_worlds;
+  return true;
+}
+
 static uint32_t drive(const Units *u, bool action, bool reloading) {
   static TfpGraftMatrix body[TFP_GRAFT_BODY_NODES], poses[TFP_GRAFT_JOINTS];
   static TfpGraftLocal current[TFP_GRAFT_RIG_NODES], base[TFP_GRAFT_JOINTS], target[TFP_GRAFT_JOINTS];
@@ -3084,6 +3142,7 @@ static uint32_t drive(const Units *u, bool action, bool reloading) {
   if (!ptr(u->rig + L_UNIT_LOCALS, &locals) || locals != d.locals || !ptr(u->rig + L_UNIT_WORLDS, &rig_worlds) || !rd(locals, current, sizeof current) ||
       (!d.bend && !d.plant.on && !body_matrices(u->body, body)))
     return TFP_ARM_READ;
+  bool skin_carry = false;
   static TfpGraftMatrix rig_now[TFP_GRAFT_RIG_NODES]; /* the rig in the world as the game seated it for this frame */
   if (!d.bend && !d.plant.on) { /* the arms are seen in the view's frame (src/arm_graft.h tfp_graft_view) */
     if (!rd(rig_worlds, rig_now, sizeof rig_now)) return TFP_ARM_READ;
@@ -3095,12 +3154,17 @@ static uint32_t drive(const Units *u, bool action, bool reloading) {
     target[0] = tfp_graft_bend_z(base[0], BEND_DEGREES);
   } else if (d.plant.on) {
     d.grip.held = d.grip.measure = d.gun_updated = false;
-    if (d.gik.on || d.gik.owned) gik_frame(u, &a);
+    const bool want_skin = plant_skin.requested && plant_skin.sink == rig_worlds && d.early_point && d.plant.stance &&
+        !action && !reloading && !u->gun_away && !d.owned;
+    const bool allow_fitted = want_skin && plant_skin.fitted;
+    if (d.gik.on || d.gik.owned) gik_frame(u, &a, allow_fitted);
+    const bool settled_ik = allow_fitted && d.gik.progress == 1 && d.gik.cross == 1 && d.grip.seen.ik_why == TFP_GIK_NONE;
+    skin_carry = want_skin && (!d.gik.owned || settled_ik) && !d.gun_updated;
     static TfpGraftLocal fitted[TFP_GRAFT_JOINTS];
     const TfpGraftLocal *pose = base;
     if (d.vis.on || d.grip.ik.active || d.grip.finger_weight > 0) {
       memcpy(fitted, base, sizeof fitted);
-      reach_alone(u, &a, fitted);
+      reach_alone(u, &a, fitted, !skin_carry, allow_fitted && plant_skin.fit_in_socket);
       pose = fitted;
     }
     plant_pose(u, action, reloading, pose, target);
@@ -3114,7 +3178,7 @@ static uint32_t drive(const Units *u, bool action, bool reloading) {
     d.grip.measure = false; /* grip_frame says, when it runs */
     if (d.grip.on || d.grip.ik.active || d.grip.ik.weight > 0 || d.grip.finger_weight > 0) grip_frame(u, body, target);
     d.gun_updated = false;
-    if (d.gik.on || d.gik.owned) gik_frame(u, &a); /* round 42b: the game's IK target, after grip_frame said what is held */
+    if (d.gik.on || d.gik.owned) gik_frame(u, &a, false); /* round 42b: the game's IK target, after grip_frame said what is held */
     /* For the log (stats.draw.sock_m): the socket as it is about to be drawn less the game's own, along the view.
      * Both are locals of the socket's parent (the rig's root, which the drive does not write), so the difference
      * goes through that node's axes into the world and onto the forward axis of the rig's eye. */
@@ -3135,6 +3199,17 @@ static uint32_t drive(const Units *u, bool action, bool reloading) {
       if (shake.on) shake_sample(rig_now, body, &source, &target[socket], &base[socket]); /* round 78 */
     }
   }
+  const bool prepare_skin = skin_carry && !d.plant.melee.written;
+  if (prepare_skin) {
+    if (!drop_pieces(&a, u->world, u->rig, rig_worlds)) return TFP_ARM_FAULT;
+    if (plant_skin_prepare(u, rig_worlds, target)) {
+      vis_measure(TFP_ARM_VIS_WRITTEN);
+      vis_float(TFP_ARM_VIS_WRITTEN);
+      hand_sample(u, true);
+      return TFP_ARM_NONE;
+    }
+  }
+  if (skin_carry && d.vis.on && keep_gun_together(u, &a) < 0) return TFP_ARM_FAULT;
   Tree tree = {0};
   bool changed = false;
   for (unsigned i = 0; i < d.joints; ++i) {
@@ -3159,7 +3234,7 @@ static uint32_t drive(const Units *u, bool action, bool reloading) {
     if (weapon <= 0) return weapon ? TFP_ARM_FAULT : TFP_ARM_TREE;
   }
   if (!d.bend && !changed && d.gun_updated && keep_gun_together(u, &a) < 0) return TFP_ARM_FAULT; /* round 73: gik_frame's update of the gun when no joint changed */
-  if (!d.bend && !drop_pieces(&a, u->world, u->rig, rig_worlds)) return TFP_ARM_FAULT; /* round 80b */
+  if (!d.bend && !prepare_skin && !drop_pieces(&a, u->world, u->rig, rig_worlds)) return TFP_ARM_FAULT; /* round 80b */
   vis_measure(TFP_ARM_VIS_WRITTEN); /* round 67: the probe's second point, as the draw is forwarded */
   vis_float(TFP_ARM_VIS_WRITTEN);
   hand_sample(u, true);
@@ -3244,6 +3319,14 @@ unsigned tfp_arm_drive_skin_worlds(uint64_t *out, unsigned max) {
   for (unsigned i = 0; i < d.watch.arms && n < max; ++i)
     if (unit(d.watch.arm_ref[i]) == d.watch.arm[i] && ptr(d.watch.arm[i] + L_UNIT_WORLDS, &worlds) && worlds) out[n++] = worlds;
   return n;
+}
+void tfp_arm_drive_set_plant_skin(bool on) { plant_skin.requested = on; }
+void tfp_arm_drive_set_fitted_skin(bool on, bool fit_in_socket) {
+  plant_skin.fitted = on, plant_skin.fit_in_socket = fit_in_socket;
+}
+void tfp_arm_drive_set_skin_sink(uint64_t rig_worlds) { plant_skin.sink = rig_worlds; }
+const TfpArmSkinFrame *tfp_arm_drive_skin_pose(void) {
+  return plant_skin.frame.rig_worlds ? &plant_skin.frame : NULL;
 }
 /* ---- round 82: the private arms (src/private_arms.h; arm_drive.h tfp_arm_drive_private_frame) ---- */
 static struct { uint32_t ref; TfpArmPrivateStats st; } pv;
@@ -3520,12 +3603,12 @@ static bool gik_alone_frame(uint64_t world) {
   hand_sample(&u, false);
   d.grip.seen.ik_alone++;
   d.gun_updated = false;
-  gik_frame(&u, &a);
+  gik_frame(&u, &a, false);
   /* round 73: the gun's units together before the reach reads the grip (gik_frame's update moves the gun alone), and again
    * after the reach's update of the rig the gun hangs on */
   if (d.gun_updated && keep_gun_together(&u, &a) < 0) return false;
   const uint64_t joints = d.stats.joints;
-  reach_alone(&u, &a, NULL);
+  reach_alone(&u, &a, NULL, true, false);
   if (d.stats.joints != joints && keep_gun_together(&u, &a) < 0) return false;
   vis_measure(TFP_ARM_VIS_WRITTEN);
   vis_float(TFP_ARM_VIS_WRITTEN);
@@ -3534,6 +3617,7 @@ static bool gik_alone_frame(uint64_t world) {
 }
 bool tfp_arm_drive_render(uint64_t world, bool game_thread) {
   d.vis.on = d.vis.tree_on = false; /* the probe measures only a draw it began (vis_begin) */
+  plant_skin.frame.rig_worlds = 0;
   if (!d.has_host || (!d.on && !d.gik.alone && !d.owned && !d.gik.owned && !d.drop.count)) return false;
   if (!game_thread) {
     if (d.on) refused(TFP_ARM_THREAD);

@@ -158,7 +158,12 @@ typedef void (*SkinCopy)(void *, void *, const int32_t *, uint32_t);
  * the moved nodes relative to the rig's node 7 (early_buf, by frame); on the next frame each worker message of those meshes is
  * refilled from them in the detour, right after the copy appended it, on the rig's node 7 as the worker finds it. */
 enum { EARLY_NODES = 256 };
-typedef struct EarlyFrame { volatile LONG64 frame; uint64_t rig_worlds; struct { uint64_t worlds; TfpSkinEarly e; } mesh[8]; } EarlyFrame;
+typedef struct EarlyFrame {
+  volatile LONG64 frame;
+  uint64_t rig_worlds;
+  unsigned anchor_node;
+  TfpArmSkinMesh mesh[8];
+} EarlyFrame;
 static EarlyFrame early_buf[2];
 static uint8_t early_game[8][EARLY_NODES * 64];
 static uint64_t early_game_worlds[8];
@@ -177,8 +182,8 @@ static void early_refill(uint8_t *node, uint64_t worlds) {
     TfpGraftMatrix root;
     uint32_t n = 0;
     __try { /* the worker's own message and the rig's live worlds; a fault leaves the game's message as it is */
-      memcpy(&root, (const void *)(uintptr_t)(b->rig_worlds + 64 * (uint64_t)TFP_GRAFT_RIG_ROOT), 64);
-      n = tfp_skin_early_refill(node, &b->mesh[i].e, &root);
+      memcpy(&root, (const void *)(uintptr_t)(b->rig_worlds + 64 * (uint64_t)b->anchor_node), 64);
+      n = tfp_skin_early_refill(node, &b->mesh[i].pose, &root);
     } __except (EXCEPTION_EXECUTE_HANDLER) { n = 0; }
     InterlockedIncrement(n ? &early_patched : &early_left);
     return;
@@ -487,22 +492,34 @@ static void early_take_game(void) {
   early_rig = rig;
 }
 /* after the write: the moved nodes relative to node 7 kept for the next frame's workers */
-static void early_publish(void) {
+static void early_publish(const TfpArmSkinFrame *carry) {
   if (!early_on || !early_rig) return;
   const LONG64 frame = InterlockedCompareExchange64(&skin_frame, 0, 0);
   EarlyFrame *b = &early_buf[frame & 1];
   static uint8_t reach[EARLY_NODES * 64];
   TfpGraftMatrix root;
   InterlockedExchange64(&b->frame, 0);
+  if (carry) {
+    b->rig_worlds = carry->rig_worlds;
+    b->anchor_node = TFP_GRAFT_RIG_SOCKET;
+    for (unsigned i = 0; i < TFP_ARM_SKIN_MESHES; i++) {
+      b->mesh[i].worlds = carry->mesh[i].worlds;
+      if (b->mesh[i].worlds) b->mesh[i].pose = carry->mesh[i].pose;
+    }
+    b->mesh[TFP_ARM_SKIN_MESHES].worlds = 0;
+    InterlockedExchange64(&b->frame, frame);
+    return;
+  }
   if (!tfp_win_read(early_rig + 64 * (uint64_t)TFP_GRAFT_RIG_ROOT, &root, 64)) return;
   LONG kept = 0;
   for (int g = 0; g < 8; g++) {
     b->mesh[g].worlds = 0;
     if (!early_game_worlds[g] || !tfp_win_read(early_game_worlds[g], reach, (size_t)early_game_nodes[g] * 64)) continue;
-    const uint32_t moved = tfp_skin_early_keep(&b->mesh[g].e, early_game[g], reach, early_game_nodes[g], &early_game_root, &root);
+    const uint32_t moved = tfp_skin_early_keep(&b->mesh[g].pose, early_game[g], reach, early_game_nodes[g], &early_game_root, &root);
     if (moved) b->mesh[g].worlds = early_game_worlds[g], kept += (LONG)moved;
   }
   b->rig_worlds = early_rig;
+  b->anchor_node = TFP_GRAFT_RIG_ROOT;
   InterlockedExchangeAdd(&early_kept_nodes, kept);
   InterlockedExchange64(&b->frame, frame);
 }
@@ -550,16 +567,18 @@ static bool ops_render(void *user, uint64_t world) {
   QueryPerformanceCounter(&t0);
   tfp_copy_watch_point(TFP_CW_WRITE);
   early_take_game(); /* round 81: the reach's meshes as the game left them */
+  tfp_arm_drive_set_skin_sink(early_rig);
   const bool after = tfp_arm_drive_render(world, true);
+  const TfpArmSkinFrame *carry = tfp_arm_drive_skin_pose();
   tfp_arm_drive_private_frame(world); /* round 82: the private arms (src/private_arms.h) posed from the rig, after the drive; nothing without one */
-  if (after) early_publish();
+  if (after || carry) early_publish(carry);
   if (after && apply_wanted && skin_hooked && InterlockedCompareExchange(&skin_on, 0, 0)) skin_probe_frame(world, false); /* round 81 (lever), before the refill */
   if (after) skin_patch_frame(), skin_keep_frame(); /* round 74: the game's messages of the reach's meshes carry the reach too */
   QueryPerformanceCounter(&t1);
   const LONG64 spent = t1.QuadPart - t0.QuadPart; /* what the arm drive costs this frame, for the Arms line */
   cost_total += spent, cost_count++;
   if (spent > cost_max) cost_max = spent;
-  return after;
+  return after || carry;
 }
 static void ops_after_draw(void *user) { (void)user; tfp_arm_drive_after_draw(); }
 static void ops_after_render(void *user) { (void)user; tfp_arm_drive_after_render(); skin_after_put_back(); tfp_copy_watch_point(TFP_CW_PUT_BACK); }

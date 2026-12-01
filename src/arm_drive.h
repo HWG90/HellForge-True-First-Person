@@ -10,6 +10,7 @@
 #define TFP_ARM_DRIVE_H
 #include "arm_graft.h"
 #include "backend.h"
+#include "plant_skin.h"
 
 /* Why a primary render was not driven (the stats' `reason`, and tfp_arm_drive_reason_name). */
 enum {
@@ -506,6 +507,10 @@ bool tfp_arm_drive_keep_written(void);
 unsigned tfp_arm_drive_watch_targets(uint64_t out[2]);
 /* Round 74 (src/skin_patch.h): the world arrays of the rig and its arm units (the reach's meshes); the count. */
 unsigned tfp_arm_drive_skin_worlds(uint64_t *out, unsigned max);
+void tfp_arm_drive_set_plant_skin(bool on);
+void tfp_arm_drive_set_fitted_skin(bool on, bool fit_in_socket);
+void tfp_arm_drive_set_skin_sink(uint64_t rig_worlds);
+const TfpArmSkinFrame *tfp_arm_drive_skin_pose(void);
 uint64_t tfp_arm_drive_kept_take(void);
 /* Round 82 (src/private_arms.h, a prototype behind private_arms.txt): the private arms unit (its 32-bit reference; 0: none).
  * tfp_arm_drive_private_frame, at the drive's write point after the drive (src/render_slot.c ops_render), sets its records
@@ -578,7 +583,7 @@ unsigned tfp_arm_drive_shake_take(TfpArmShake *out, unsigned max);
 typedef struct TfpArmHands {
   uint64_t now, frame;
   uint32_t weapon;
-  bool animated, written, planted, melee, has_grip, has_reach, fire_down;
+  bool animated, written, planted, melee, has_grip, has_reach, fire_down, skin;
   float weight, left_plant, right_plant;
   float receiver[6], left_elbow[6], left_wrist[6], right_elbow[6], right_wrist[6];
   float grip_node[3], grip_target[3], grip_solved[3];

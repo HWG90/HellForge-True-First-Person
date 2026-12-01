@@ -4730,6 +4730,64 @@ static void test_planted_carry(void) {
   tfp_arm_drive_set_hand_trace(false);
 }
 
+static void test_planted_skin(void) {
+  fresh();
+  evaluate_all(CAMERA);
+  evaluates_rig = evaluates_tree = true;
+  tfp_arm_drive_set_hand_trace(true);
+  tfp_arm_drive_set_planted(true, TFP_ARM_REST_STAND, true);
+  tfp_arm_drive_set(true, true, 1);
+  for (uint64_t time = 1000; time <= 2000; time += 80) planted_draw(time);
+  tfp_arm_drive_set_early_point(true);
+  tfp_arm_drive_set_plant_skin(true);
+  tfp_arm_drive_set_game_ik(true);
+  tfp_arm_drive_set_piece_drop(.07f, 0, 0);
+  tfp_arm_drive_set_skin_sink(worlds_of(RIG));
+  tfp_arm_drive_set_planted(true, TFP_ARM_REST_STAND, false);
+
+  /* Give the game a new left wrist and then stage a socket local that
+   * its world transforms have yet to evaluate. */
+  TfpGraftLocal local = game_locals[13];
+  local.position[1] += .013f;
+  put(locals_of(RIG) + 64 * 13, &local, 64);
+  evaluate_all(RIG);
+  evaluate_all(GUN);
+  local = game_locals[TFP_GRAFT_RIG_SOCKET];
+  local.position[0] += .029f;
+  put(locals_of(RIG) + 64 * TFP_GRAFT_RIG_SOCKET, &local, 64);
+  TfpGraftMatrix native[TFP_GRAFT_RIG_NODES], after[TFP_GRAFT_RIG_NODES];
+  CHECK(read_fake(&f, worlds_of(RIG), native, sizeof native));
+  evaluate_all(GLOVE);
+  forget_calls();
+  tfp_arm_drive_set_rest(2040, TFP_ARM_REST_STAND, 0);
+  CHECK(!tfp_arm_drive_render(WORLD, true));
+  CHECK(!sets && !updates);
+  CHECK(read_fake(&f, worlds_of(RIG), after, sizeof after) && !memcmp(native, after, sizeof native));
+  TfpArmHands rows[2];
+  CHECK(tfp_arm_drive_hand_take(rows, 2) == 2 && rows[1].skin && rows[1].right_plant == 1);
+  CHECK(!memcmp(rows[0].receiver, rows[1].receiver, sizeof rows[0].receiver));
+  const TfpArmSkinFrame *frame = tfp_arm_drive_skin_pose();
+  CHECK(frame && frame->rig_worlds == worlds_of(RIG));
+  const TfpSkinEarly *rig = &frame->mesh[0].pose;
+  CHECK(!rig->mask[TFP_GRAFT_RIG_ROOT] && !rig->mask[TFP_GRAFT_RIG_SOCKET] && !rig->mask[TFP_GRAFT_RIG_EYE]);
+  CHECK(rig->nodes && rig->mask[13]);
+  const TfpSkinEarly *glove = NULL;
+  for (unsigned i = 1; i < TFP_ARM_SKIN_MESHES; i++)
+    if (frame->mesh[i].worlds == worlds_of(GLOVE)) glove = &frame->mesh[i].pose;
+  CHECK(glove && glove->mask[0] && !glove->mask[1]);
+  CHECK(hand_trace_gap(glove->rel[0].values + 12, rig->rel[13].values + 12) < 1e-5f);
+  tfp_arm_drive_after_render();
+  CHECK(!sets && !updates);
+
+  reload_flag(true);
+  tfp_arm_drive_set_rest(2080, TFP_ARM_REST_STAND, 0);
+  if (tfp_arm_drive_render(WORLD, true)) tfp_arm_drive_after_render();
+  CHECK(!tfp_arm_drive_skin_pose());
+  tfp_arm_drive_set_plant_skin(false);
+  tfp_arm_drive_set_skin_sink(0);
+  tfp_arm_drive_set_hand_trace(false);
+}
+
 static void test_planted_reload_release(void) {
   fresh();
   evaluate_all(CAMERA);
@@ -5036,6 +5094,67 @@ static void test_planted_melee(bool cover, bool native_strike) {
   CHECK(!tfp_arm_drive_render(WORLD, true));
   CHECK(stats().frames == before.frames + 1 && stats().joints == before.joints);
   tfp_arm_drive_set_plant_melee(false);
+  tfp_arm_drive_set_hand_trace(false);
+}
+
+static void test_planted_fitted_skin(void) {
+  float ahead[3];
+  forward_of_socket(.12f, -.04f, ahead);
+  visible_world(ahead, true);
+  tree_records(GUN, worlds_of(RIG), TFP_GRAFT_RIG_SOCKET, 4);
+  tree_records(FOREGRIP, worlds_of(GUN), 1, 2);
+  tree_records(OPTIC, worlds_of(GUN), 1, 2);
+  evaluates_tree = cascades_rig = true;
+  evaluate_all(CAMERA);
+  tfp_arm_drive_set(true, true, 1);
+  tfp_arm_drive_set_grip(true, false);
+  tfp_arm_drive_set_game_ik(true);
+  tfp_arm_drive_set_planted(true, TFP_ARM_REST_STAND, true);
+  tfp_arm_drive_set_hand_trace(true);
+  for (uint64_t now = 1000; now < 2800; now += 16) planted_draw(now);
+  CHECK(planted_draw(2800).left_plant == 1);
+  tfp_arm_drive_set_early_point(true);
+  tfp_arm_drive_set_plant_skin(true);
+  tfp_arm_drive_set_skin_sink(worlds_of(RIG));
+  CHECK(!planted_draw(2816).skin);
+  tfp_arm_drive_set_fitted_skin(true, true);
+  CHECK(planted_draw(2832).skin);
+
+  TfpGraftLocal grip;
+  CHECK(read_fake(&f, locals_of(FOREGRIP) + 64, &grip, sizeof grip));
+  grip.position[0] += .000035f;
+  put(locals_of(FOREGRIP) + 64, &grip, sizeof grip);
+  evaluate_all(FOREGRIP);
+  forget_calls();
+  const TfpArmHands settled = planted_draw(2848);
+  CHECK(settled.skin && settled.has_reach && settled.left_plant == 1 && !sets && !updates);
+  CHECK(hand_trace_gap(settled.left_wrist, settled.grip_target) < .001f);
+
+  const unsigned socket = TFP_GRAFT_RIG_SOCKET;
+  TfpGraftLocal pending = game_locals[socket];
+  pending.position[0] += .029f;
+  put(locals_of(RIG) + 64 * socket, &pending, sizeof pending);
+  tfp_arm_drive_set_rest(2856, TFP_ARM_REST_STAND, 0);
+  CHECK(!tfp_arm_drive_render(WORLD, true));
+  TfpArmHands trace[2];
+  CHECK(tfp_arm_drive_hand_take(trace, 2) == 2 && trace[1].skin && trace[1].has_reach);
+  CHECK(!sets && !updates);
+  CHECK(hand_trace_gap(trace[1].left_wrist, trace[1].grip_target) < .001f);
+  put(locals_of(RIG) + 64 * socket, &game_locals[socket], sizeof pending);
+
+  grip.position[0] += .003f;
+  put(locals_of(FOREGRIP) + 64, &grip, sizeof grip);
+  evaluate_all(FOREGRIP);
+  forget_calls();
+  CHECK(!planted_draw(2864).skin);
+  bool set_ik = false;
+  for (unsigned i = 0; i < call_count; i++)
+    set_ik |= calls[i].unit == GUN && !calls[i].update;
+  CHECK(set_ik);
+  CHECK(planted_draw(2880).skin);
+  tfp_arm_drive_set_fitted_skin(false, false);
+  tfp_arm_drive_set_plant_skin(false);
+  tfp_arm_drive_set_skin_sink(0);
   tfp_arm_drive_set_hand_trace(false);
 }
 
@@ -5364,6 +5483,7 @@ int main(int argc, char **argv) {
   test_shake_trace();
   test_hand_trace();
   test_planted_carry();
+  test_planted_skin();
   test_planted_reload_release();
   test_planted_support_reach();
   test_planted_trigger_release(true);
@@ -5375,6 +5495,7 @@ int main(int argc, char **argv) {
   test_planted_melee(true, true);
   test_planted_melee(false, false);
   test_planted_fitted_grip();
+  test_planted_fitted_skin();
   test_leave_native_view();
   test_put_back_keeps_game_writes();
   test_drive();
