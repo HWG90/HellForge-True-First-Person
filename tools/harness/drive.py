@@ -280,8 +280,13 @@ class Input:
             command = ["bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--ro-bind", "/usr/bin/false",
                        str(server), "--bind", scratch, scratch, "--chdir", scratch, "--", str(server.with_name("wine")),
                        "Z:" + str(self.executable)]
-            result = subprocess.run(command, env=env, capture_output=True, text=True, timeout=120)
             report = Path(scratch) / "result.txt"
+            for attempt in range(2):
+                result = subprocess.run(command, env=env, capture_output=True, text=True, timeout=120)
+                # win_input rejects an unfocused window with status 5 before playing any events.
+                if attempt or result.returncode != 5 or not self.check_focus or not focus():
+                    break
+                report.unlink(missing_ok=True)
             text = report.read_text() if report.is_file() else ""
         time.sleep(max(0.0, total - (time.monotonic() - started)))  # a trailing wait is part of the script
         if result.returncode in (0, 4):   # 4: played, some events refused; what was kept may be down

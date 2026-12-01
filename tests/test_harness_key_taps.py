@@ -3,6 +3,8 @@
 import sys
 import unittest
 from pathlib import Path
+from subprocess import CompletedProcess
+from unittest.mock import patch
 
 HARNESS = Path(__file__).resolve().parents[1] / "tools" / "harness"
 sys.path.insert(0, str(HARNESS))
@@ -64,6 +66,35 @@ class Tap(unittest.TestCase):
     def test_a_tapped_key_is_not_left_held(self):
         self.assertEqual(drive.held_after("down right; keep right; tap u 20"), {"right"})
         self.assertEqual(drive.held_after("tap right 20", {"right"}), set())
+
+
+class InputFocus(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(patch.object(drive, "_helper", return_value=Path("/tmp/win-input.exe")))
+        self.enterContext(patch.object(drive, "_wine_session", return_value=({}, Path("/tmp/wineserver"))))
+        self.enterContext(patch.object(drive, "has_focus", return_value=True))
+        self.enterContext(patch.object(drive.time, "sleep"))
+        self.focus = self.enterContext(patch.object(drive, "focus", return_value=True))
+        self.run_helper = self.enterContext(patch.object(drive.subprocess, "run"))
+
+    def test_reacquires_focus_if_the_helper_rejected_all_events(self):
+        self.run_helper.side_effect = [CompletedProcess([], 5), CompletedProcess([], 0)]
+
+        device = drive.Input()
+        device.run("down right; keep right")
+
+        self.focus.assert_called_once_with()
+        self.assertEqual(self.run_helper.call_count, 2)
+        self.assertEqual(device.held, {"right"})
+
+    def test_does_not_repeat_after_the_helper_may_have_sent_events(self):
+        self.run_helper.return_value = CompletedProcess([], 4, stderr="")
+
+        with self.assertRaisesRegex(drive.DriveError, r"failed \(4\)"):
+            drive.Input().run("tap u 20")
+
+        self.focus.assert_not_called()
+        self.assertEqual(self.run_helper.call_count, 1)
 
 
 if __name__ == "__main__":
