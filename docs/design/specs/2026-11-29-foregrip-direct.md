@@ -2330,3 +2330,37 @@ carry weight reached one. The worktree keeps the shoulder limit.
 [Fitted shoulder comparison at half speed](/home/goose/.cache/tfp-ads-shoulder-follow.v5Zet39L/liberator-ads-shoulder-comparison.mp4) ·
 [Shoulder limit measurements](/home/goose/.cache/tfp-ads-shoulder-follow.v5Zet39L/handoff-summary.json) ·
 [Experimental wrist constraint measurements](/home/goose/.cache/tfp-ads-seated-grip.HLDzK2hG/handoff-summary.json)
+
+#### Finish carry with the seated wrist pose
+
+When a fixed fitted grip is seated at the start of a return, the
+support arm keeps the fitted wrist through the joint blend. The
+blend finishes after the shoulder catches up and the modeled wrist
+stays within 1 mm and 1° for 80 ms. The final drawn joints and wrist
+become the planted pose for subsequent frames.
+
+An intermediate replay in mission 3 brought the sprint-lock step
+below 1 mm. It still froze a moving target too early. The modeled
+wrist was 25 mm from that frozen pose by the end of the standing
+ADS return. Mission 454 repeated the sprint, standing ADS, crouched
+ADS, moving reload and the sprint again with settled capture enabled.
+Both missions ran at 60 FPS in 90° Bodycam on the fitted Liberator.
+
+| Transition | Time to full support carry | Wrist step when carry locked | Largest seated blend gap |
+| --- | ---: | ---: | ---: |
+| Sprint | 0.635 s | 0.14 mm | 0.00 mm |
+| Standing ADS | 0.601 s | 0.00 mm | 0.00 mm |
+| Crouched ADS | 0.586 s | 0.00 mm | 0.00 mm |
+| Repeat sprint | 0.636 s | 0.10 mm | 0.10 mm |
+
+The modeled wrist gap over the full sampled ADS returns was at
+most 2.13 mm. The previous shoulder-only build reached 9.78 mm.
+The support elbow still peaked at about 17 mm per frame on ADS
+exit. The reload freed the support hand and kept the trigger
+hand planted. The support pose locked at 0.418 seconds after
+reload end and stayed within 0.52 mm of the fitted target in the
+sampled full-carry window.
+
+[Sprint and ADS comparison at half speed](/home/goose/.cache/tfp-fitted-carry-settled.3mxo0xS9/liberator-carry-handoff-comparison.mp4) ·
+[Settled carry measurements](/home/goose/.cache/tfp-fitted-carry-settled.3mxo0xS9/handoff-summary.json) ·
+[Earlier capture measurements](/home/goose/.cache/tfp-fitted-carry-rebase.Cgqf79TP/handoff-summary.json)

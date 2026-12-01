@@ -5006,6 +5006,48 @@ static void test_planted_fitted_grip(void) {
   for (uint64_t now = 2896; now < 3680; now += 16) planted_draw(now);
   const TfpArmDriveVisible released = vis_take();
   CHECK(released.hand[TFP_ARM_VIS_WRITTEN].m > .10f && rig_is_games());
+
+  tfp_arm_drive_set_grip(true, false);
+  for (uint64_t now = 3700; now < 4700; now += 16) planted_draw(now);
+  const TfpArmHands before_return = planted_draw(4700);
+  CHECK(before_return.left_plant == 1 && before_return.has_reach);
+  /* Shift the modeled wrist while keeping this same grip fixed. The
+   * transition back to carry must retain the final drawn pose. */
+  TfpGraftMatrix receiver, grip;
+  CHECK(read_fake(&f, worlds_of(GUN), &receiver, sizeof receiver));
+  CHECK(read_fake(&f, worlds_of(FOREGRIP) + 64, &grip, sizeof grip));
+  const TfpGraftMatrix local_grip = tfp_graft_relative(&grip, &receiver);
+  double axes[3][3];
+  CHECK(tfp_grip_frame(&local_grip, axes));
+  TfpGripPose shifted = TFP_GRIP_POSE_NODE;
+  shifted.at[0] = .020;
+  for (unsigned i = 0; i < 3; ++i) {
+    shifted.x[i] = shifted.z[i] = 0;
+    for (unsigned j = 0; j < 3; ++j) {
+      shifted.x[i] += local_grip.values[j] * axes[i][j];
+      shifted.z[i] += local_grip.values[8 + j] * axes[i][j];
+    }
+  }
+  tfp_arm_drive_set_planted(true, TFP_ARM_REST_NONE, false);
+  tfp_arm_drive_set_grip_pose(&shifted);
+  for (uint64_t now = 4716; now < 5084; now += 16) planted_draw(now);
+  TfpArmHands prior = planted_draw(5084);
+  CHECK(prior.left_plant == 0 && prior.has_reach);
+  CHECK(hand_trace_gap(prior.grip_node, before_return.grip_node) < 1e-4f);
+  CHECK(hand_trace_gap(prior.grip_target, before_return.grip_target) > .019f);
+  tfp_arm_drive_set_planted(true, TFP_ARM_REST_STAND, true);
+  for (uint64_t now = 5100; now <= 5644; now += 16) {
+    if (now >= 5324 && now <= 5484) {
+      shifted.at[0] += .0015;
+      tfp_arm_drive_set_grip_pose(&shifted);
+    }
+    const TfpArmHands next = planted_draw(now);
+    CHECK(next.has_reach && hand_trace_gap(next.left_wrist, next.grip_target) < .002f);
+    CHECK(hand_trace_gap(prior.left_wrist, next.left_wrist) < .0025f);
+    if (now <= 5548) CHECK(next.left_plant < 1);
+    prior = next;
+  }
+  CHECK(prior.left_plant == 1 && rig_is_games());
   tfp_arm_drive_set_hand_trace(false);
 }
 
