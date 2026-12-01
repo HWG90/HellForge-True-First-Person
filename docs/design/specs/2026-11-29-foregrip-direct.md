@@ -3146,3 +3146,26 @@ root bump during the turn at the cover.
 
 [Matched mount traces](/home/goose/.cache/tfp-keep-cover-root.07VZYVUq/cover-mount-summary.json) ·
 [Cover replay at half speed](/home/goose/.cache/tfp-keep-cover-root.07VZYVUq/liberator-cover-timing.mp4)
+
+#### Distinguish a landing from deliberate melee
+
+The landing prototype uses sustained downward movement of the
+native body root to identify a fall and its immediate landing.
+The fixture injects the same body swing during that interval
+and after settling. It suppresses the first swing and plays the
+second with the trigger wrist seated. The arm-drive and arm-weight
+suites passed. Both motions use the existing first-person rig.
+
+Mission 43 tested the stock Liberator. A matched backward walk
+down the same slope reached 3.56 m/s downward with the guard
+disabled and 4.17 m/s with it enabled. Both runs had zero melee
+frames. Other descent routes with the guard disabled reached
+7.57 m/s without reproducing the cover-route false trigger.
+With the guard enabled, two standing strikes and one turning
+strafe strike played. Each retained both grips. The comparison
+establishes that those intentional strikes still play. The
+false swing from mission 50 remains the live acceptance case
+for the isolated prototype in commit `2027ce2`.
+
+[Matched slope and deliberate melee traces](/home/goose/.cache/tfp-landing-guard.ZIrq2KOE/body-landing-summary.json) ·
+[Mission 50 false swings](/home/goose/.cache/tfp-keep-cover-root.07VZYVUq/obstacle-summary.json)
