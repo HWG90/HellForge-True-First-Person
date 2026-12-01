@@ -4955,3 +4955,30 @@ measured pullback. The adaptive mode remains opt-in.
 [Plasma hold and strafe measurements](/home/goose/.cache/tfp-riggs-node-retention.bhanYkm7/reload-hold-measurements.json) ·
 [Liberator release and return](/home/goose/.cache/tfp-riggs-node-retention.bhanYkm7/reattachment-measurements.json) ·
 [Adjudicator release and return](/home/goose/.cache/tfp-riggs-node-retention.bhanYkm7/adjudicator-reattachment-measurements.json)
+
+#### Keep the settled wrist on the fitted grip with Animated Arms off
+
+In Riggs’ Room, a fitted Liberator stayed fully planted through 717
+frames of turns, pitch changes and strafes with Animated Arms on.
+Both wrists stayed within 0.12 mm of their opening positions relative
+to the rifle in Bodycam and Stable. With Animated Arms off, the trigger
+wrist still stayed within 0.11 mm. The fitted support wrist moved
+9.59 mm as the natural hold recalculated its angle from the elbow.
+
+The settled reach now keeps its wrist offset relative to the fitted
+attachment while it owns the same grip. The left elbow and shoulder
+can still move with the view. A grip change or a new grip-pose setting
+qualifies a new hold. The normal release and reach remain responsible
+for reload and other actions.
+
+The new Bodycam take had 715 written frames. The fitted support wrist
+stayed within 0.15 mm of its opening position and no rotation change
+was resolved by the trace. The left elbow still moved about 39 mm
+relative to the weapon through the input sequence. During a separate
+turning reload the support wrist moved 775 mm away for magazine work
+and settled within 0.10 mm of the fitted target after the reload.
+
+[Bodycam and Stable baseline measurements](/home/goose/.cache/tfp-riggs-regular-carry.gu0cj4pl/measurements.json) ·
+[Before and after recording](/home/goose/.cache/tfp-riggs-fixed-native-grip.1sfxmz1t/regular-grip-comparison.mp4) ·
+[New hold measurements](/home/goose/.cache/tfp-riggs-fixed-native-grip.1sfxmz1t/measurements.json) ·
+[Reload release and return](/home/goose/.cache/tfp-riggs-fixed-native-grip.1sfxmz1t/reload-and-return.json)

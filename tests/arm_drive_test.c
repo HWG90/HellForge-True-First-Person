@@ -4317,6 +4317,8 @@ static void test_visible_hand_alone(void) {
      * moves toward the new pose while the wrist stays on the hold. */
     {
       const float start = v.arm[TFP_ARM_VIS_WRITTEN][1][0];
+      float hold[12];
+      memcpy(hold, v.frame[1], sizeof hold);
       TfpGraftMatrix camera, moved;
       CHECK(read_fake(&f, worlds_of(CAMERA), &camera, sizeof camera));
       moved = camera;
@@ -4330,6 +4332,8 @@ static void test_visible_hand_alone(void) {
       v = vis_take();
       CHECK(v.arm[TFP_ARM_VIS_WRITTEN][1][0] + .08f - start > .04f);
       CHECK(v.hand[TFP_ARM_VIS_DRAWN].m < .002f && rig_is_games());
+      CHECK(vis_gap(v.frame[1], hold) < .001f && vis_rows_degrees(v.frame[1], hold) < .1f);
+      CHECK(vis_gap(v.frame[4], hold) < .001f && vis_rows_degrees(v.frame[4], hold) < .5f);
       put(worlds_of(CAMERA), &camera, sizeof camera);
     }
     tfp_arm_drive_set_reach_style(TFP_REACH_POLE_FIXED, false, false);

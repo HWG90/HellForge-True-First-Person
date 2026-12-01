@@ -2252,6 +2252,10 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   if (fit_in_socket && tfp_plant_skin_parent(&base[TFP_GRAFT_JOINTS - 1], &rig_now[TFP_GRAFT_RIG_SOCKET], &draw_parent))
     root = &draw_parent;
   bool have = wanted && world_of(d.vis.grip, d.vis.grip_node, &grip) && tfp_graft_rigid(root);
+  /* With Animated Arms off, the fitted grip itself drives the settled
+   * wrist. The elbow may move with the camera and can still bend to reach it. */
+  const bool keep_hold = !d.on && !carry_pose && same_grip && d.grip.natural_hold && d.grip.has_hold &&
+                         d.grip.ik.reaching && d.grip.ik.eased >= 1;
   d.grip.has_hold = d.grip.has_along = false, d.grip.ik.has_anchor = d.grip.ik.has_pole = false;
   if (have) { /* round 68: the hand's pose on the grip (src/grip_pose.h), not the node's own turn */
     TfpGraftMatrix k;
@@ -2288,7 +2292,10 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
         if (tfp_og_elbow_at(w, p, tfp_og_len(ua), tfp_og_len(fa), pole, e)) memcpy(elbow, e, sizeof elbow);
       }
     }
-    if (d.grip.natural_hold && tfp_graft_rigid(&rig_now[RIG_ELBOW])) {
+    if (keep_hold) {
+      hold = tfp_graft_product(&d.grip.hold_k, &grip);
+      d.grip.has_hold = true;
+    } else if (d.grip.natural_hold && tfp_graft_rigid(&rig_now[RIG_ELBOW])) {
       /* round 70: the hand turned about the handle to the game's own elbow (src/grip_hold.h); the handle in the hand's frame */
       double at[3], up[3], turn, tilt;
       if (posed) tfp_grip_pose_in_hand(&d.grip.k, tfp_gf_handle_at, 1, at), tfp_grip_pose_in_hand(&d.grip.k, tfp_gf_handle_up, 0, up);
@@ -3704,7 +3711,7 @@ void tfp_arm_drive_set_reach_shoulder(const double *eye) {
 }
 void tfp_arm_drive_set_grip_pose(const TfpGripPose *pose) {
   if (pose) d.grip.pose = *pose;
-  d.grip.pose_on = pose != NULL, d.grip.has_k = false;
+  d.grip.pose_on = pose != NULL, d.grip.has_k = false, d.grip.has_hold = false;
 }
 void tfp_arm_drive_grip_take(TfpArmDriveGrip *out) {
   *out = d.grip.seen;
