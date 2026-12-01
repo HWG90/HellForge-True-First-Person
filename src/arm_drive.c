@@ -157,6 +157,7 @@ static struct {
   TfpGraftMatrix rig_drawn[TFP_GRAFT_RIG_NODES];
 } plant_skin;
 static bool fitted_plant = true;
+static bool cover_elbow = true;
 typedef struct Api { uint64_t set_local, update_unit; } Api;
 typedef struct VisArm { uintptr_t object; uint32_t ref, nodes, node; } VisArm; /* round 67: an arm unit and its bone on the rig's left hand (UINT32_MAX: none) */
 /* The support hand (offhand_grip.h): the grip nodes of one of the gun's units, read once per unit. GRIP_PIN_M: the body's
@@ -374,6 +375,9 @@ static struct {
     PlantSupportRelease support_release;
     float support_previous_m, support_departure_ms, support_stance_share;
     float trigger_previous_m, trigger_departure_ms, trigger_offset_ms, trigger_reload_arm, trigger_cover_arm;
+    TfpGraftMatrix trigger_mount;
+    double trigger_bend[3];
+    bool has_trigger_bend;
     unsigned stance, planted_stance;
     uint64_t at, support_return_at, support_free_at;
     Units units;
@@ -2646,6 +2650,7 @@ static void store_plant_locals(unsigned side, const TfpGraftLocal *pose, const T
 static const float PLANT_RETURN_MS = 300.f;
 static const float PLANT_REACH_RELEASE_MS = 220.f;
 static const float PLANT_TRIGGER_ELBOW_MS = 200.f;
+static const float PLANT_COVER_ELBOW_MS = 240.f;
 
 static bool plant_wrist_still(PlantArm *arm, const TfpGraftMatrix *wrist, uint64_t settle_ms) {
   if (!arm->still_since || !within(wrist, &arm->candidate, .006f, 6.f)) {
@@ -2690,8 +2695,51 @@ static bool follow_plant_support(const TfpGraftMatrix *socket, float elapsed, do
   return lagging;
 }
 
+/* Keep the elbow bend on a continuous arc around the fixed trigger wrist.
+ * The blended pole can cross the reach line and appear on the opposite
+ * side. Bound that turn in the receiver frame before solving the arm. */
+static bool follow_cover_elbow(const TfpGraftMatrix *socket, float elapsed, const double shoulder[3],
+                               const double wrist[3], double pole[3]) {
+  const TfpOgFrame mount = tfp_og_frame(socket);
+  double axis[3], current[3] = {0}, desired[3];
+  tfp_og_sub(wrist, shoulder, axis);
+  const double length = tfp_og_len(axis);
+  if (length < 1e-6) return false;
+  for (unsigned i = 0; i < 3; ++i) axis[i] /= length;
+  if (!d.plant.has_trigger_bend) {
+    const unsigned upper = joint_of(RIG_RIGHT_SHOULDER), fore = joint_of(RIG_RIGHT_ELBOW);
+    const TfpGraftMatrix elbow = tfp_graft_product(&d.plant.locals[fore], &d.plant.locals[upper]);
+    for (unsigned i = 0; i < 3; ++i)
+      d.plant.trigger_bend[i] = elbow.values[12 + i] - d.plant.locals[upper].values[12 + i];
+  }
+  for (unsigned i = 0; i < 3; ++i)
+    for (unsigned j = 0; j < 3; ++j) current[i] += d.plant.trigger_bend[j] * mount.r[j][i];
+  const double along = tfp_og_dot(current, axis), target_along = tfp_og_dot(pole, axis);
+  for (unsigned i = 0; i < 3; ++i) {
+    current[i] -= along * axis[i];
+    desired[i] = pole[i] - target_along * axis[i];
+  }
+  const double have = tfp_og_len(current), want = tfp_og_len(desired);
+  if (have < 1e-6) return false;
+  for (unsigned i = 0; i < 3; ++i) current[i] /= have;
+  double tangent[3];
+  tfp_og_cross(axis, current, tangent);
+  const double across = tfp_og_dot(desired, tangent), forward = tfp_og_dot(desired, current);
+  double turn = want < 1e-6 ? 0 : atan2(across, forward);
+  if (forward < 0 && fabs(across) <= want * .001)
+    turn = tangent[2] > 0 ? -TFP_OG_PI : TFP_OG_PI; /* prefer down at the exact opposite bend */
+  const double limit = elapsed * (620. * TFP_OG_PI / 180000.);
+  const double step = fmin(limit, fmax(-limit, turn));
+  const double along_bend = cos(step), around_bend = sin(step);
+  for (unsigned i = 0; i < 3; ++i) pole[i] = along_bend * current[i] + around_bend * tangent[i];
+  for (unsigned i = 0; i < 3; ++i) d.plant.trigger_bend[i] = tfp_og_dot(pole, mount.r[i]);
+  d.plant.has_trigger_bend = true;
+  return fabs(turn) > limit;
+}
+
 /* Independent shoulder and forearm blends can move the wrist off the grip.
- * Use the blended shoulder and elbow to solve to the intended wrist. */
+ * Use the blended shoulder and elbow to solve to the intended wrist.
+ * A nonnegative interval follows the support guides or the trigger bend. */
 static bool plant_arm_to_wrist(unsigned side, const TfpGraftMatrix *wrist, const TfpGraftMatrix *socket, TfpGraftLocal *target,
                               float follow_ms, bool keep_extension) {
   static const unsigned bones[2][3] = {{10, RIG_ELBOW, RIG_HAND}, {RIG_RIGHT_SHOULDER, RIG_RIGHT_ELBOW, RIG_RIGHT_HAND}};
@@ -2707,9 +2755,10 @@ static bool plant_arm_to_wrist(unsigned side, const TfpGraftMatrix *wrist, const
   double shoulder[3], guide[3];
   memcpy(shoulder, local[0].p, sizeof shoulder);
   memcpy(guide, elbow.p, sizeof guide);
-  const bool lagging = follow_ms >= 0 && follow_plant_support(socket, follow_ms, shoulder, guide);
+  bool lagging = !side && follow_ms >= 0 && follow_plant_support(socket, follow_ms, shoulder, guide);
   TfpOffhand reach = {.has_pole = true, .has_anchor = true};
   tfp_og_sub(guide, shoulder, reach.pole);
+  if (side && follow_ms >= 0) lagging = follow_cover_elbow(socket, follow_ms, shoulder, goal.p, reach.pole);
   double stretch = TFP_OG_STRETCH;
   if (keep_extension) {
     /* The planted trigger arm may already be almost straight. Starting
@@ -2759,6 +2808,7 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
   if (!d.plant.at) {
     d.plant.support_departure_ms = d.plant.trigger_departure_ms = d.plant.trigger_offset_ms = 0;
     d.plant.trigger_cover_arm = 0;
+    d.plant.has_trigger_bend = false;
   }
   d.plant.at = d.now;
   if (u->gun_away || !u->weapon || !d.now) {
@@ -2772,6 +2822,7 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
     d.plant.trigger_offset_ms = 0;
     d.plant.trigger_reload_arm = 0;
     d.plant.trigger_cover_arm = 0;
+    d.plant.has_trigger_bend = false;
     d.plant.support_stance_share = 0;
     return;
   }
@@ -2838,7 +2889,7 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
       if (!side) {
         d.plant.has_support_grip = fitted_hold;
         if (fitted_hold) d.plant.support_grip = fitted_pose;
-      }
+      } else d.plant.trigger_mount = socket;
     }
     const bool holding = d.plant.arm[side].share > 0;
     float m, degrees;
@@ -2922,16 +2973,23 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
   d.plant.trigger_reload_arm = trigger_share > 0 ?
       tfp_arm_weight_step(d.plant.trigger_reload_arm, !trigger_articulates, articulation_ms) : 0;
   /* The game can turn the rifle aside at cover while leaving the trigger
-   * wrist seated. Let the elbow follow that pose during the support reach
-   * so the shoulder doesn't swing into view with the receiver. */
+   * wrist seated. Start following that bend as the mount turns, before
+   * the support reach would otherwise start the elbow blend. */
   float cover_arm = 0;
-  if (trigger_share > 0 && ready && (fitted_cover || d.plant.support_release == PLANT_SUPPORT_REACH)) {
+  if (trigger_share > 0 && ready) {
     const unsigned upper = joint_of(RIG_RIGHT_SHOULDER), fore = joint_of(RIG_RIGHT_ELBOW);
     const TfpGraftMatrix held_elbow = tfp_graft_product(&d.plant.locals[fore], &d.plant.locals[upper]);
     const float gap = grip_gap(held_elbow.values + 12, on_socket[fore].values + 12);
-    cover_arm = fminf(1.f, fmaxf(0.f, (gap - .025f) / .140f));
+    const float elbow_share = fminf(1.f, fmaxf(0.f, (gap - .025f) / .140f));
+    if (fitted_cover || d.plant.support_release == PLANT_SUPPORT_REACH) cover_arm = elbow_share;
+    else if (cover_elbow && elbow_share > 0 && trigger_share == 1 && !d.grip.one_handed &&
+             within(&on_socket[wrists[1]], &d.plant.arm[1].wrist, .025f, 16.f)) {
+      float distance, turn;
+      apart(&socket, &d.plant.trigger_mount, &distance, &turn);
+      cover_arm = fminf(elbow_share, fmaxf(0.f, (turn - 7.f) / 29.f));
+    }
   }
-  const float cover_step = fminf(elapsed, 20.f) / 100.f;
+  const float cover_step = cover_elbow && ready ? fminf(elapsed, 40.f) / PLANT_COVER_ELBOW_MS : fminf(elapsed, 20.f) / 100.f;
   d.plant.trigger_cover_arm = trigger_share > 0 ?
       d.plant.trigger_cover_arm + fminf(cover_step, fmaxf(-cover_step, cover_arm - d.plant.trigger_cover_arm)) : 0;
   const float articulated_arm = fmaxf(d.plant.trigger_reload_arm, d.plant.trigger_cover_arm);
@@ -2998,11 +3056,16 @@ static void plant_pose(const Units *u, bool action, bool reloading, const TfpGra
     const TfpGraftMatrix elbow = tfp_graft_product(&d.plant.locals[joint_of(RIG_ELBOW)], &d.plant.locals[joint_of(10)]);
     d.plant.arm[0].wrist = tfp_graft_product(&d.plant.locals[wrists[0]], &elbow);
   }
-  if (d.plant.trigger_release || articulated_arm > 0) {
+  const bool cover_bend = cover_elbow && ready && trigger_share == 1 &&
+                          (d.plant.trigger_cover_arm > 0 || d.plant.has_trigger_bend);
+  bool bend_lagging = false;
+  if (d.plant.trigger_release || articulated_arm > 0 || cover_bend) {
     TfpGraftMatrix wrist;
     if (mix(&on_socket[wrists[1]], &d.plant.arm[1].wrist, trigger_share, &wrist))
-      plant_arm_to_wrist(1, &wrist, &socket, target, -1.f, d.plant.trigger_cover_arm > 0);
+      bend_lagging = plant_arm_to_wrist(1, &wrist, &socket, target, cover_bend ? fminf(elapsed, 40.f) : -1.f,
+                                       d.plant.trigger_cover_arm > 0 || cover_bend);
   }
+  if (!cover_bend || (!bend_lagging && d.plant.trigger_cover_arm == 0)) d.plant.has_trigger_bend = false;
 }
 
 /* The body shows the swing even when the first-person rig holds still. Carry
@@ -3331,6 +3394,7 @@ unsigned tfp_arm_drive_skin_worlds(uint64_t *out, unsigned max) {
 }
 void tfp_arm_drive_set_plant_skin(bool on) { plant_skin.requested = on; }
 void tfp_arm_drive_set_fitted_plant(bool on) { fitted_plant = on; }
+void tfp_arm_drive_set_cover_elbow(bool on) { cover_elbow = on; }
 void tfp_arm_drive_set_fitted_skin(bool on, bool fit_in_socket) {
   plant_skin.fitted = on, plant_skin.fit_in_socket = fit_in_socket;
 }

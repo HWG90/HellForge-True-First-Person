@@ -5036,17 +5036,69 @@ static void test_planted_trigger_cover(float bend) {
   const TfpArmHands first = planted_draw(1880);
   const bool extended = bend < 20;
   CHECK(hand_trace_gap(carry.right_elbow, first.right_elbow) < (extended ? .018f : .08f));
-  for (uint64_t t = 1900; t <= 2160; t += 20) {
+  TfpArmHands previous = first;
+  for (uint64_t t = 1900; t <= 2360; t += 20) {
     const TfpArmHands leaning = planted_draw(t);
     CHECK(leaning.right_plant == 1 && hand_trace_gap(carry.right_wrist, leaning.right_wrist) < .001f);
+    CHECK(hand_trace_gap(previous.right_elbow, leaning.right_elbow) < .070f);
     if (extended) CHECK(hand_trace_gap(carry.right_elbow, leaning.right_elbow) < .018f);
-    else if (t >= 1980) CHECK(hand_trace_gap(carry.right_elbow, leaning.right_elbow) > .35f);
+    else if (t >= 2320) CHECK(hand_trace_gap(carry.right_elbow, leaning.right_elbow) > .35f);
+    previous = leaning;
   }
   put(locals_of(RIG) + 64 * 13, &game_locals[13], 64);
-  for (uint64_t t = 2180; t < 2700; t += 20) planted_draw(t);
-  const TfpArmHands home = planted_draw(2700);
+  for (uint64_t t = 2380; t < 3160; t += 20) planted_draw(t);
+  const TfpArmHands home = planted_draw(3160);
   CHECK(home.left_plant == 1 && home.right_plant == 1);
   CHECK(hand_trace_gap(carry.right_elbow, home.right_elbow) < .001f);
+  tfp_arm_drive_set_hand_trace(false);
+}
+
+static void test_planted_early_cover(uint64_t frame_ms) {
+  fresh();
+  evaluate_all(CAMERA);
+  evaluates_rig = evaluates_tree = true;
+  tfp_arm_drive_set_hand_trace(true);
+  tfp_arm_drive_set_planted(true, TFP_ARM_REST_STAND, true);
+  tfp_arm_drive_set(true, true, 1);
+
+  TfpGraftLocal fore = REST, hand = REST;
+  fore.position[0] = hand.position[0] = .28f;
+  const TfpGraftLocal held_fore = tfp_graft_bend_z(fore, 90), held_hand = tfp_graft_bend_z(hand, -90);
+  put(locals_of(RIG) + 64 * 30, &REST, 64);
+  put(locals_of(RIG) + 64 * 32, &held_fore, 64);
+  put(locals_of(RIG) + 64 * 34, &held_hand, 64);
+  for (uint64_t t = 1000; t < 1840; t += 40) planted_draw(t);
+  const TfpArmHands carry = planted_draw(1840);
+  CHECK(carry.left_plant == 1 && carry.right_plant == 1);
+
+  /* Both wrists remain in the receiver's frame when the mount turns.
+   * The right elbow follows its native change before a support release. */
+  const unsigned socket = TFP_GRAFT_RIG_SOCKET;
+  const TfpGraftLocal rest = game_locals[socket], turned = tfp_graft_bend_z(rest, 45);
+  const TfpGraftMatrix rest_mount = tfp_graft_local_matrix(&rest), turned_mount = tfp_graft_local_matrix(&turned);
+  put(locals_of(RIG) + socket * 64, &turned, sizeof turned);
+  const TfpGraftLocal leaning_upper = tfp_graft_bend_z(REST, 90);
+  TfpGraftLocal root[2] = {game_locals[10], leaning_upper};
+  static const unsigned joints[] = {10, 30};
+  for (unsigned side = 0; side < 2; ++side) {
+    const TfpGraftMatrix original = tfp_graft_local_matrix(&root[side]);
+    const TfpGraftMatrix in_mount = tfp_graft_relative(&original, &rest_mount);
+    const TfpGraftMatrix posed = tfp_graft_product(&in_mount, &turned_mount);
+    tfp_graft_set_local(&root[side], &posed);
+    put(locals_of(RIG) + joints[side] * 64, &root[side], sizeof root[side]);
+  }
+  const TfpGraftLocal leaning_fore = tfp_graft_bend_z(fore, -90);
+  put(locals_of(RIG) + 64 * 32, &leaning_fore, 64);
+  put(locals_of(RIG) + 64 * 34, &hand, 64);
+  TfpArmHands previous = carry;
+  for (uint64_t t = 1840 + frame_ms; t <= 2340; t += frame_ms) {
+    const TfpArmHands next = planted_draw(t);
+    CHECK(next.left_plant == 1 && next.right_plant == 1);
+    CHECK(hand_trace_gap(carry.right_wrist, next.right_wrist) < .001f);
+    CHECK(hand_trace_gap(previous.right_elbow, next.right_elbow) < .004f * (float)frame_ms);
+    previous = next;
+  }
+  CHECK(hand_trace_gap(carry.right_elbow, previous.right_elbow) > .35f);
   tfp_arm_drive_set_hand_trace(false);
 }
 
@@ -5575,6 +5627,8 @@ int main(int argc, char **argv) {
   test_planted_trigger_departure();
   test_planted_trigger_cover(90);
   test_planted_trigger_cover(10);
+  test_planted_early_cover(16);
+  test_planted_early_cover(33);
   test_planted_melee(false, true);
   test_planted_melee(true, true);
   test_planted_melee(false, false);
