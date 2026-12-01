@@ -4081,3 +4081,36 @@ placed on DP-1 at launch with its normal idle behavior.
 [Vault camera and rifle measurements](/home/goose/.cache/tfp-vault-animated-fitted.BlULNrlA/measured-progress.json) ·
 [Fitted hand recovery](/home/goose/.cache/tfp-vault-animated-fitted.BlULNrlA/fitted-vault-summary.json) ·
 [Trial load receipt](/home/goose/.cache/tfp-vault-animated-fitted.BlULNrlA/verified-trial-loader.log)
+
+#### Reproduce the sprint vault in Developer Section
+
+Developer Section 0.3.0 builds the range in the ship scene.
+With the shipped configuration, TFPV waits at its normal
+on-foot check. The room reports avatar flag bit 2 set in its
+combat area. A temporary copy with the room's documented
+`ship_turn = 25` option cleared that bit and TFPV entered the
+native first-person request. Cycling secondary and primary,
+followed by aiming once, left the rifle attached to the
+first-person rig. The trace identified the equipped weapon as
+the BR-14 Adjudicator.
+
+Gun Range Lane 1 has a fixed vault at its shooting bench.
+From the room spawn, face north and sprint toward the range
+gate, then pass the return pad on the right. The forward
+crossing started near camera position (2.57, 79.62, 521.80),
+facing north. The return crossed the same bench southbound.
+The vault flag held for 469 and 534 ms, respectively, and each
+crossing raised the player root about one metre.
+
+At 30 FPS, the sprint crossing raised the root one metre and
+reproduced a 24.16-degree step at the presentation root and
+rifle socket. The camera turned 0.11 degrees on that draw.
+The rifle moved 30.06 mm relative to the camera. This supplies
+a fixed crossing for testing the mount handoff across weapons
+and frame rates. The installed room archive and mod settings
+were restored and their original checksums verified.
+
+[Native entry and weapon attachment](/home/goose/.cache/tfp-dev-room.oO7Tf8Hl/room-trial-rig.log) ·
+[Room flag readback](/home/goose/.cache/tfp-dev-room.oO7Tf8Hl/room-trial-zone.log) ·
+[Walking and sprint-vault measurements](/home/goose/.cache/tfp-dev-room.oO7Tf8Hl/verified-mounts.json) ·
+[Gun Range Lane 1 sprint vault](/home/goose/.cache/tfp-dev-room.oO7Tf8Hl/developer-section-sprint-vault.mp4)
