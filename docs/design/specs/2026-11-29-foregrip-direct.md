@@ -5546,3 +5546,41 @@ pre-install copies.
 [Loader receipt](/home/goose/.cache/tfp-riggs-scoped-to-sidearm.65dmGus9/promoted-loader.log) ·
 [Installed checksums](/home/goose/.cache/tfp-riggs-scoped-to-sidearm.65dmGus9/promoted.sha256) ·
 [Rollback checksums](/home/goose/.cache/tfp-riggs-scoped-to-sidearm.65dmGus9/pre-install/sha256sums)
+
+### Trial the Adjudicator’s last step onto its fitted grip
+
+At 120 FPS in Riggs’ Room, the installed build drew the fitted
+Adjudicator’s wrist 41–44 mm from its settled carry pose on the first
+draw after reload. The wrist took 175–201 ms to stay within 5 mm of
+that pose for 110 ms. The fitted return already starts about 100 ms
+before this flag edge. A saved grip path from that cue settled
+sooner, with a larger gap on the flag edge. An ease-out path from
+the same cue reduced the moving gap to 42.6 mm and the moving settle
+time to 84 ms. Its standing and Animated Arms off gaps were still
+63–65 mm.
+
+The final trial guides the hip wrist from the last displayed chain
+only after the reload clears, after a verified forward return and
+with more than 25 mm still to travel. It uses the saved fitted grip
+and the same endpoint speed limit. Across the three hip replays the
+wrist settled in 101–109 ms. The flag-edge gaps were 47–48 mm.
+
+The standing and Animated Arms off captures showed early wrist
+steps of 27.9 and 25.6 mm respectively. They occurred about 92–94 ms
+before the flag edge, during the captured reach that precedes the
+new exit handoff. The previous build’s matched peaks were about
+14 mm. The existing combined endpoint limit runs after the captured
+reach yields. This trial remains on its experimental branch while
+that earlier part of the return is investigated.
+
+The same DLL brought the fitted Liberator within 5 mm of its
+turning carry pose 8 ms after reload, after a 7.4 mm flag-edge gap.
+The fitted Punisher Plasma stayed within 2 mm of its target for
+298 of 299 reload draws. Its maximum gap was 2.11 mm and the
+retained foregrip completed its 140 mm travel.
+
+[Early saved path](/home/goose/.cache/tfp-riggs-adjudicator-hip-return.EaIROFrO/adjudicator-hip-return-measurements.json) ·
+[Ease out from the return cue](/home/goose/.cache/tfp-riggs-adjudicator-hip-return.EaIROFrO/adjudicator-hip-return-easeout.json) ·
+[Reload exit measurements](/home/goose/.cache/tfp-riggs-adjudicator-hip-return.EaIROFrO/adjudicator-hip-return-exit.json) ·
+[Moving comparison](/home/goose/.cache/tfp-riggs-adjudicator-hip-return.EaIROFrO/adjudicator-hip-return-exit.mp4) ·
+[Fitted Liberator and Plasma controls](/home/goose/.cache/tfp-riggs-adjudicator-hip-return.EaIROFrO/other-fitted-controls.json)
