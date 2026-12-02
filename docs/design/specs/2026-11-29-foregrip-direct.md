@@ -5219,3 +5219,32 @@ exit.
 [Liberator sprint comparison](/home/goose/.cache/tfp-riggs-sprint-carry.Q5ebvJPG/sprint-shoulder-comparison.mp4) ·
 [Adjudicator sprint](/home/goose/.cache/tfp-riggs-sprint-carry.Q5ebvJPG/adjudicator-sprint.mp4) ·
 [Sprint-phase measurements](/home/goose/.cache/tfp-riggs-sprint-carry.Q5ebvJPG/sprint-phase-measurements.json)
+
+#### Keep planted Animated Arms through sprint while contact holds
+
+Keep each already planted arm in receiver space through a standing
+sprint while it still holds the same weapon. The fitted support arm
+uses the verified grip and reach. The trigger arm uses the wrist's
+distance and rotation relative to its planted pose. The sprint
+allowance ends when another action takes over, contact is lost, or
+draw timing is discontinuous. It never retains a one-handed
+weapon's free arm.
+
+In the final Bodycam replay of the fitted Liberator, the largest
+support-elbow step relative to the rifle went from 7.13 to 0.12 mm
+during sprint and from 3.91 to 0.07 mm on exit. Both hands stayed
+planted through all 77 sprint draws. Earlier candidate replays of
+the fitted Liberator in Bodycam and Stable and the fitted Adjudicator
+in Bodycam held both arms with a peak step of 0.14 mm across sprint
+and exit. Rifle motion continued through the transition.
+
+The Animated Arms off control stayed below 1.3 mm in sprint. In the
+aimed partial reload after a sprint, the support hand released for
+magazine work and settled on the Liberator's grip 135 ms after the
+reload flag cleared, with no measured pullback or lost contact
+once it started the return.
+
+[Half-speed sprint comparison](/home/goose/.cache/tfp-riggs-sprint-animated.FhznWdwb/animated-sprint-comparison.mp4) ·
+[Candidate replays](/home/goose/.cache/tfp-riggs-sprint-animated.FhznWdwb/sprint-phase-measurements.json) ·
+[Final build replay](/home/goose/.cache/tfp-riggs-sprint-animated-final.vrxLjngv/sprint-phase-measurements.json) ·
+[Reload measurements](/home/goose/.cache/tfp-riggs-sprint-animated.FhznWdwb/aimed-reload-measurements.json)

@@ -3235,6 +3235,8 @@ static void plant_pose(const Units *u, bool action, bool aiming, bool reloading,
 
   static const unsigned wrists[2] = {RIG_HAND - 10, RIG_RIGHT_HAND - 10};
   const bool ready = !action && !reloading && d.plant.stance;
+  const bool sprint_carry = d.sprinting && !action && !aiming && !reloading &&
+                            d.plant.planted_stance == TFP_ARM_REST_STAND && elapsed > 0 && elapsed <= 80;
   /* If aim was released during a fitted reload return, finish that
    * reach before blending the support arm into the learned carry. */
   if (d.grip.aim_reload.started) d.plant.arm[0].share = 0;
@@ -3257,13 +3259,14 @@ static void plant_pose(const Units *u, bool action, bool aiming, bool reloading,
                       d.grip.settled_grip_ref == d.plant.fitted_ref && d.grip.settled_grip_node == d.plant.fitted_node &&
                       d.grip.settled_weapon_ref == u->weapon_ref;
   const bool fitted_hold = ready && fitted;
+  const bool fitted_available = fitted_hold || (sprint_carry && fitted);
   TfpGraftMatrix fitted_pose;
-  if (fitted_hold) fitted_pose = tfp_graft_relative(&d.grip.settled_grip_pose, &socket);
-  const bool fitted_moving = fitted_hold && d.plant.has_support_grip && !within(&fitted_pose, &d.plant.support_grip, .003f, 2.f);
+  if (fitted_available) fitted_pose = tfp_graft_relative(&d.grip.settled_grip_pose, &socket);
+  const bool fitted_moving = fitted_available && d.plant.has_support_grip && !within(&fitted_pose, &d.plant.support_grip, .003f, 2.f);
   /* The natural hold rotates around the handle as its elbow input moves.
    * That can move the proposed wrist well away from the planted wrist
    * while the reach still has the same fixed grip. */
-  const bool fitted_contact = fitted_plant && fitted_hold && d.plant.has_support_grip && !fitted_moving && d.grip.has_hold;
+  const bool fitted_contact = fitted_plant && fitted_available && d.plant.has_support_grip && !fitted_moving && d.grip.has_hold;
   /* Drop the learned stance, but blend its drawn arm out while the same
    * fixed grip is still held. A stance change can alter the elbow much
    * more than it alters the wrist. */
@@ -3348,8 +3351,15 @@ static void plant_pose(const Units *u, bool action, bool aiming, bool reloading,
     const bool keep_trigger = reloading && !action && side == 1 && d.plant.arm[side].share == 1 &&
                               m <= .020f && degrees <= 12.f && !early_departure;
     if (side && reloading && !keep_trigger && holding) d.plant.trigger_release = true;
+    /* Sprint can move the rifle with both hands still on it. Retain an
+     * already planted arm while its contact still qualifies. */
+    const bool sprint_near = m <= .025f && degrees <= 16.f;
+    const bool sprint_contact = side ? sprint_near : !d.grip.one_handed &&
+                               (d.plant.has_support_grip ? fitted_contact : sprint_near);
+    const bool keep_sprint = sprint_carry && d.plant.arm[side].share == 1 && sprint_contact &&
+                             (side || d.plant.support_release == PLANT_SUPPORT_HELD);
     const bool keep = (ready && (side ? near : !d.grip.aim_reload.started &&
-                       (near || fitted_contact) && d.plant.support_release == PLANT_SUPPORT_HELD)) || keep_trigger;
+                       (near || fitted_contact) && d.plant.support_release == PLANT_SUPPORT_HELD)) || keep_trigger || keep_sprint;
     /* Yield quickly for the action. Give the elbow time to settle back into carry, especially after ADS. */
     const float step_ms = keep ? elapsed * (TFP_ARM_WEIGHT_MS / PLANT_RETURN_MS) : elapsed;
     d.plant.arm[side].share = tfp_arm_weight_step(d.plant.arm[side].share, !keep, step_ms);

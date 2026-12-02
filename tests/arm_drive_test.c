@@ -5490,12 +5490,19 @@ static void test_planted_fitted_contact(bool enabled) {
     put(locals_of(RIG) + 64 * 13, &game_locals[13], sizeof game_locals[13]);
     put(locals_of(RIG) + 64 * 10, &game_locals[10], sizeof game_locals[10]);
     for (uint64_t now = 3568; now < 4640; now += 16) planted_draw(now);
-    CHECK(planted_draw(4640).left_plant == 1);
+    const TfpArmHands standing = planted_draw(4640);
+    CHECK(standing.left_plant == 1);
 
+    tfp_arm_drive_set_planted(true, TFP_ARM_REST_NONE, false);
+    tfp_arm_drive_set_sprinting(true);
+    const TfpArmHands sprint = planted_draw(4656);
+    CHECK(sprint.left_plant == 1 && sprint.right_plant == 1 && sprint.has_reach);
+    CHECK(hand_trace_gap(standing.left_elbow, sprint.left_elbow) < .001f);
     reload_flag(true);
-    const TfpArmHands released = planted_draw(4656);
+    const TfpArmHands released = planted_draw(4672);
     CHECK(released.left_plant < 1 && !released.has_reach);
     reload_flag(false);
+    tfp_arm_drive_set_sprinting(false);
   }
   tfp_arm_drive_set_fitted_plant(true);
   tfp_arm_drive_set_hand_trace(false);
