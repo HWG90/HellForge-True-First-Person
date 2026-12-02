@@ -1312,12 +1312,12 @@ static void test_reload_retains_settled_grip(void) {
   }
 }
 
-static void test_fitted_reload_chain(void) {
+static void test_fitted_reload_chain(double travel) {
   const Arm ready = model();
   const World initial = world(&ready);
   double contact[3];
   memcpy(contact, initial.h.p, sizeof contact);
-  contact[2] += .10;
+  contact[2] += travel;
   const TfpGraftMatrix target = target_at(contact, initial.h.r);
   for (unsigned fps = 30; fps <= 120; fps *= 2) {
     const double seconds = 1.0 / fps;
@@ -1325,7 +1325,7 @@ static void test_fitted_reload_chain(void) {
     tfp_offhand_reset(&s);
     s.has_anchor = s.pinned = s.freeze_return = true;
     memcpy(s.anchor, SHOULDER, sizeof s.anchor);
-    double last_gap = .10;
+    double last_gap = travel;
     Arm previous = ready;
     TfpOffhandResult res = {0};
     for (unsigned frame = 0; frame < fps / 3; ++frame) {
@@ -1342,6 +1342,9 @@ static void test_fitted_reload_chain(void) {
       const World pose = world(&arm);
       const double error = gap(pose.h.p, contact);
       CHECK(error <= last_gap + 1e-5);
+      const World prior = world(&previous);
+      CHECK(gap(pose.h.p, prior.h.p) <= TFP_OG_RELEASE_MPS * seconds + 1e-6);
+      CHECK(gap(pose.f.p, prior.f.p) <= TFP_OG_RELEASE_MPS * seconds + 1e-6);
       CHECK(degrees(&previous.upper, &arm.upper) <= res.limit_degrees + 1e-4);
       CHECK(degrees(&previous.fore, &arm.fore) <= res.limit_degrees + 1e-4);
       CHECK(degrees(&previous.hand, &arm.hand) <= res.limit_degrees + 1e-4);
@@ -1386,7 +1389,8 @@ int main(void) {
   test_fitted_reload_capture();
   test_adaptive_reload_return();
   test_reload_retains_settled_grip();
-  test_fitted_reload_chain();
+  test_fitted_reload_chain(.10);
+  test_fitted_reload_chain(.22);
   test_fingers();
   test_fingers_on_bind();
   test_thumb_straight_on_bind();

@@ -51,7 +51,7 @@ enum { TFP_OG_UPPER = 0, TFP_OG_FORE = 2, TFP_OG_HAND = 3 };
 #define TFP_OG_REACH_KEEP 1.18  /* ...and one held already is let go only beyond this share (round 26) */
 #define TFP_OG_SHOULDER .21     /* the shoulder comes forward by at most this share of the arm's length (round 26) */
 #define TFP_OG_SHOULDER_MPS .6  /* ...moving by at most this many metres a second */
-#define TFP_OG_RELEASE_MPS 1.3  /* endpoint speed during a handoff from a captured reload pose */
+#define TFP_OG_RELEASE_MPS 1.3  /* endpoint speed during a captured reload reach and its handoff */
 #define TFP_OG_SHIFT_M .60      /* a target further than this from the hand the body's pose drew is not taken... */
 #define TFP_OG_SHIFT_KEEP_M .75 /* ...and one held already is let go only beyond this (round 36b; not asked while pinned) */
 #define TFP_OG_PI 3.14159265358979323846
@@ -436,6 +436,60 @@ static inline void tfp_og_full(TfpOffhand *s, const TfpOgFrame L[3], const doubl
   for (unsigned i = 0; i < 3; ++i) s->full_shift[i] = s->has_anchor ? S2[i] - S_pose[i] : dir[i] * forward; /* round 70: and to the anchor */
   s->has_full = true;
 }
+static inline bool tfp_og_within_endpoint_step(const TfpOgFrame pose[3], const TfpOgFrame *elbow,
+                                               const TfpOgFrame *wrist, double limit) {
+  const TfpOgFrame next_elbow = tfp_og_then(&pose[1], &pose[0]);
+  const TfpOgFrame next_wrist = tfp_og_then(&pose[2], &next_elbow);
+  double d[3];
+  tfp_og_sub(next_elbow.p, elbow->p, d);
+  if (tfp_og_len(d) > limit) return false;
+  tfp_og_sub(next_wrist.p, wrist->p, d);
+  return tfp_og_len(d) <= limit;
+}
+
+/* During capture the three bone rotations can reinforce each other.
+ * Check their actual endpoint step before shortening the pose. */
+static inline bool tfp_og_bound_captured_step(const TfpOffhand *s, double next[3][3][3], double position[3][3],
+                                              double limit, double *most) {
+  TfpOgFrame previous[3], proposed[3], accepted[3];
+  for (unsigned j = 0; j < 3; ++j) {
+    memcpy(previous[j].r, s->o[j], sizeof previous[j].r);
+    memcpy(previous[j].p, s->written_position[j], sizeof previous[j].p);
+    memcpy(proposed[j].r, next[j], sizeof proposed[j].r);
+    memcpy(proposed[j].p, position[j], sizeof proposed[j].p);
+  }
+  const TfpOgFrame elbow = tfp_og_then(&previous[1], &previous[0]);
+  const TfpOgFrame wrist = tfp_og_then(&previous[2], &elbow);
+  if (tfp_og_within_endpoint_step(proposed, &elbow, &wrist, limit)) return false;
+
+  double angles[3], delta[3][3];
+  for (unsigned j = 0; j < 3; ++j) {
+    angles[j] = tfp_og_angle(previous[j].r, proposed[j].r);
+    tfp_og_sub(proposed[j].p, previous[j].p, delta[j]);
+  }
+  memcpy(accepted, previous, sizeof accepted);
+  double low = 0, high = 1;
+  for (unsigned attempt = 0; attempt < 8; ++attempt) {
+    const double fraction = .5 * (low + high);
+    TfpOgFrame sample[3];
+    for (unsigned j = 0; j < 3; ++j) {
+      bool held;
+      tfp_og_towards(previous[j].r, proposed[j].r, fraction * angles[j], sample[j].r, &held);
+      for (unsigned i = 0; i < 3; ++i) sample[j].p[i] = previous[j].p[i] + fraction * delta[j][i];
+    }
+    if (tfp_og_within_endpoint_step(sample, &elbow, &wrist, limit)) {
+      low = fraction;
+      memcpy(accepted, sample, sizeof accepted);
+    } else high = fraction;
+  }
+  for (unsigned j = 0; j < 3; ++j) {
+    memcpy(next[j], accepted[j].r, sizeof accepted[j].r);
+    memcpy(position[j], accepted[j].p, sizeof accepted[j].p);
+  }
+  *most = low * fmax(angles[0], fmax(angles[1], angles[2]));
+  return true;
+}
+
 /* One frame. upper, fore, hand: the drive's locals of rig nodes 10, 12, 13 (of node 7, 10 and 12), changed in place
  * when a correction is in force (the three rotations, and the upper arm's position by the shoulder's move). target:
  * the grip in node 7's frame, NULL for none. wanted: the hand is to be on the target (the caller's conditions:
@@ -589,7 +643,12 @@ static inline TfpOffhandResult tfp_offhand_step(TfpOffhand *s, TfpGraftMatrix *u
   for (unsigned j = 0; j < 3; ++j) memcpy(position[j], L[j].p, sizeof position[j]);
   for (unsigned i = 0; i < 3; ++i) position[0][i] += s->shift[i];
   const bool handoff = s->return_owned && s->active && !s->return_frozen && !follow;
-  if (handoff) {
+  if (s->return_frozen && s->active && !follow && seconds > 0 &&
+      tfp_og_bound_captured_step(s, next, position, TFP_OG_RELEASE_MPS * seconds, &most)) {
+    for (unsigned j = 0; j < 3; ++j) tfp_og_rmul_t(next[j], L[j].r, s->c[j]);
+    tfp_og_sub(position[0], S, s->shift);
+    cut = any = true;
+  } else if (handoff) {
     /* Bound the combined elbow and wrist travel. The individual joint
      * limits permit a large endpoint step when both bones turn together. */
     double delta[3][3], angle[3], travel = 0;

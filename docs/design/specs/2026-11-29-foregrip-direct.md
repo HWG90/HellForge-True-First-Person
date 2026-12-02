@@ -5584,3 +5584,36 @@ retained foregrip completed its 140 mm travel.
 [Reload exit measurements](/home/goose/.cache/tfp-riggs-adjudicator-hip-return.EaIROFrO/adjudicator-hip-return-exit.json) ·
 [Moving comparison](/home/goose/.cache/tfp-riggs-adjudicator-hip-return.EaIROFrO/adjudicator-hip-return-exit.mp4) ·
 [Fitted Liberator and Plasma controls](/home/goose/.cache/tfp-riggs-adjudicator-hip-return.EaIROFrO/other-fitted-controls.json)
+
+### Finish the regular hip reload from the last drawn arm
+
+The captured reach checks the wrist and elbow travel calculated from
+the proposed joint poses. If either endpoint would move too far, the
+solver shortens that draw’s step. It uses the original grip target and
+joint limits. A forward regrip that is already in motion can use the
+elapsed time on the first draw after reload. The normal handoff starts
+from the last arm pose drawn onto the same verified fitting.
+
+The arm drive records whether the current reload used aim before it
+chooses the return path. In a hip replay immediately after a scoped
+reload, the old saved aim state had left a 101 mm support-wrist gap on
+the flag edge. With the current reload choosing its own path, that gap
+was 42.1 mm and the wrist settled in 93 ms.
+
+The other fitted Adjudicator hip replays settled within 5 mm of carry
+in 99–101 ms, compared with 175–201 ms in the installed controls.
+Flag-edge gaps were 42–47 mm, compared with 41–44 mm in those controls.
+The scoped return settled in 111 ms. The largest raw support-wrist
+step in the hip cases was 18.0 mm. The earlier captured reach had
+shown isolated steps of 25.6 and 27.9 mm. The measurements include
+the actual draw intervals and the peaks scaled to 120 Hz.
+
+The fitted Adjudicator could fire before the reload finished and
+settled on the grip within 143 ms of cancellation. A fitted Liberator
+turning strafe settled within 5 mm after 8 ms. The fitted Punisher
+Plasma retained its grip within 2 mm for all 298 reload draws while
+the foregrip travelled 140 mm.
+
+[Adjudicator turning strafe comparison](/home/goose/.cache/tfp-riggs-actual-reload-step.xiyeU0kJ/adjudicator-regular-turning-comparison.mp4) ·
+[Timing and fitted controls](/home/goose/.cache/tfp-riggs-actual-reload-step.xiyeU0kJ/measurement.json) ·
+[Qualification checks](/home/goose/.cache/tfp-riggs-actual-reload-step.xiyeU0kJ/install-gate.json)
