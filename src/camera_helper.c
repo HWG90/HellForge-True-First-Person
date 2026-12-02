@@ -2941,6 +2941,7 @@ static void note_head_draw(Policy *p, double tick, TfpCameraDrawEntry *entry) {
   const float height = veil_eye_last[2] - smooth.root[2];
   float pose[16];
   if (!p->presentation_enabled || !p->lock_now || p->lock_off_foot || p->lock_down || p->control_mask != 2
+      || p->full_ads || p->ads_gap_active
       || !smooth.known || smooth.source != SMOOTH_HEAD || !veil_eye_known || veil_eye_tick != smooth.tick
       || !(height >= .20f && height <= 2.1f) || !(tick >= smooth.tick && tick-smooth.tick <= 25.0)
       || !read_draw_entry_pose(p, entry, pose) || distance(pose + 12, veil_eye_last) > .045f || !draw_entry_current(entry)) {
@@ -2958,7 +2959,9 @@ static void note_head_draw(Policy *p, double tick, TfpCameraDrawEntry *entry) {
  * head-camera setter. Continue the displayed pace through that draw. */
 static bool pace_draw_entry(Policy *p, double tick, TfpCameraDrawEntry *entry) {
   const double dt = tick-draw_move.head_at, previous_dt = draw_move.step_ms;
-  if (p->full_ads || p->native_full_ads || p->ads_gap_active || !same_draw_motion(p, entry)
+  /* The outgoing rig can have last drawn in full aim. Use the current
+   * aim state and the intervening unscoped head draws for the new rig. */
+  if (p->full_ads || p->ads_gap_active || !same_draw_motion(p, entry)
       || !(dt >= 3.0 && dt <= 26.0 && previous_dt >= 3.0 && previous_dt <= 26.0)) return false;
   float ahead[3], forward = 0;
   for (unsigned i = 0; i < 3; ++i) {

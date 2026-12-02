@@ -264,7 +264,11 @@ int main() {
   // A moving swap evaluates one head setter between primary draws,
   // then attaches the rig after another body update. The displayed eye
   // should keep its earlier pace and recover the offset on native draws.
-  for (float stride : {.014f, .035f, .070f}) {
+  const struct { float stride; bool scoped; } moving_draws[] = {
+    {.014f, false}, {.035f, false}, {.070f, false}, {.055f, true},
+  };
+  for (const auto &scenario : moving_draws) {
+    const float stride = scenario.stride;
     fresh(true, true);
     Game g; g.pose(3, -2, .5f, .2f); g.look(.2f, 0); g.hip(); g.begin();
     const uint64_t world = W.a[A_SETTINGS], camera = W.a[A_CAMERA], poses = W.a[A_CAM_WORLDS];
@@ -273,6 +277,11 @@ int main() {
     const float height = stride < .02f ? .52f : 1.5f;
     const double frame_ms = stride > .05f ? 16.5 : 8.0;
     g.pose(3, -2, .5f, .2f, height);
+    if (scenario.scoped) {
+      // The outgoing rifle was scoped. The incoming sidearm attaches after
+      // several hip head-camera draws with the scope already released.
+      for (int i = 0; i < 5; ++i) { g.native(0, true); g.frame(frame_ms); }
+    }
     for (int i = 0; i < 5; ++i) { g.hip(2); g.frame(frame_ms); }
     TfpCameraDrawEntry entry{};
     std::memcpy(rendered, g.shown, 12);

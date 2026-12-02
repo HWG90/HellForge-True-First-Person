@@ -5501,3 +5501,48 @@ copies. The previous DLL is backed up alongside them.
 [Loader receipt](/home/goose/.cache/tfp-riggs-draw-60.fa4Xrun4/promoted-loader.log) ·
 [Installed checksum receipt](/home/goose/.cache/tfp-riggs-draw-60.fa4Xrun4/promoted.sha256) ·
 [Rollback checksum receipt](/home/goose/.cache/tfp-riggs-draw-60.fa4Xrun4/pre-install/sha256sums)
+
+### Pace the sidearm attachment after a scoped swap
+
+The 112.9 mm step in the sidearm direction came at the first
+rig-attached draw, 719 ms after the scope closed. The last native
+rig had been scoped, so its stored aim state still vetoed pacing.
+The incoming rig now uses the current aim state and recent head
+draws. Full aim and an active scope-to-head anchor both exclude a
+draw from movement history. The draw still requires a verified rig
+parent and consecutive eligible history before applying a correction.
+
+Two fitted Liberator replays in Riggs’ Room at 60 FPS brought the
+first sidearm step to 62.2 and 57.2 mm, with preceding steps of 58.8
+and 54.1 mm. The peaks through the following five draws were 83.8
+and 87.6 mm. The earlier build stepped 112.9 mm on the attach. The
+minimum scope field of view was 88.46° in all three takes. The
+unscoped standing swap stayed within 3 mm of the earlier build’s
+peaks in both directions.
+
+Holding aim through the sidearm draw let the sidearm re-enter aim
+and used one temporary draw hold at that attachment. A stationary
+scoped swap stepped 2.8 mm onto the sidearm and 1.0 mm back onto the
+rifle. Each stationary attachment used one hold.
+
+At 120 FPS the first sidearm step was 28.8 mm, after a preceding
+27.2 mm step. The peak was 38.2 mm against the earlier build’s
+57.3 mm. The fitted Liberator return peaked at 40.9 mm, versus
+41.7 mm before the change. The minimum scope field of view differed
+by 0.01°. Each temporary camera write was restored after the draw.
+The camera regression test fails on the old build when scoped play
+precedes the same head-camera transition.
+
+[Sidearm attachment comparison](/home/goose/.cache/tfp-riggs-scoped-to-sidearm.65dmGus9/scope-to-sidearm-comparison.mp4) ·
+[Draw measurements](/home/goose/.cache/tfp-riggs-scoped-to-sidearm.65dmGus9/scoped-sidearm-measurements.json)
+
+Both trial sessions quit cleanly and restored the test files. The
+prior ordinary session had produced a crash dump on quit before
+either trial started. The regular HellForge profile then loaded DLL
+`03ba83244acbf2a502091d9d0e0f8b89a18506dc99ac75bf0dbc4c42bb5836a9`
+and reached the ship with both settings files matching their
+pre-install copies.
+
+[Loader receipt](/home/goose/.cache/tfp-riggs-scoped-to-sidearm.65dmGus9/promoted-loader.log) ·
+[Installed checksums](/home/goose/.cache/tfp-riggs-scoped-to-sidearm.65dmGus9/promoted.sha256) ·
+[Rollback checksums](/home/goose/.cache/tfp-riggs-scoped-to-sidearm.65dmGus9/pre-install/sha256sums)
