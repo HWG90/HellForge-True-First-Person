@@ -249,3 +249,29 @@ end each time, the save and the backend profile the same as before the session).
   284 to 296 refused a second until the swap). So the fix ends the stale arm list at the change, and the pieces are
   held again at the swap as before; what it does not do is stop the refusals in between, which are the game's (no
   pieces on the rig yet).
+
+## Lower-body silhouette with fitted plasma weapons
+
+Riggs’ Room reproduced a dark shape rising beside the left forearm
+with the fitted SG-8P Punisher Plasma while crouched at 120° FOV and
+about 25° downward pitch. The appearance receipt identified the
+two left-leg units on the player’s body. Turning off their camera
+passes removed the shape. The right-leg and hip comparisons left
+the knee visible. Restoring the original flags brought it back.
+
+The PLAS-1 Scorcher, PLAS-101 Purifier and AR-23 Liberator showed
+the same left-knee silhouette at the matched view. Each weapon was
+spawned with the verified Vertical Grip. The camera-pass comparison
+kept the rifle and both arms visible. The Punisher Plasma was also
+recorded in standing, crouch, prone, reload, weapon swap, full aim
+and sprint replays. The geometry identified by the masking test
+is part of the normal lower-body presentation.
+
+The December 1 Discord report remains open. The reporter’s
+screenshot requires a signed-in session, so the controlled
+reproduction still needs to be matched to their image and setup.
+
+[Four-weapon comparison](/home/goose/.cache/tfp-riggs-plasma-geometry.Eh7LagGm/plasma-crouch-comparison.png) ·
+[Punisher Plasma mask sequence](/home/goose/.cache/tfp-riggs-plasma-geometry.Eh7LagGm/crouch-mask.mkv) ·
+[Visibility receipts](/home/goose/.cache/tfp-riggs-plasma-geometry.Eh7LagGm/plasma-geometry-measurements.json) ·
+[Discord report](https://discord.com/channels/1555635878775361606/1574781605258469456/1577364418017103976)
