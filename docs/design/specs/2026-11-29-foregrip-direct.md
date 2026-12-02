@@ -5617,3 +5617,12 @@ the foregrip travelled 140 mm.
 [Adjudicator turning strafe comparison](/home/goose/.cache/tfp-riggs-actual-reload-step.xiyeU0kJ/adjudicator-regular-turning-comparison.mp4) ·
 [Timing and fitted controls](/home/goose/.cache/tfp-riggs-actual-reload-step.xiyeU0kJ/measurement.json) ·
 [Qualification checks](/home/goose/.cache/tfp-riggs-actual-reload-step.xiyeU0kJ/install-gate.json)
+
+The locally installed regular DLL loaded with SHA-256
+`545208900336e7227590cd08d6784ad2d4c79290c594d04f62ab76237750a8e5`.
+The normal harness reached the ship and matched both installed settings
+files against their pre-install copies.
+
+[Loader receipt](/home/goose/.cache/tfp-riggs-actual-reload-step.xiyeU0kJ/promoted-loader.log) ·
+[Installed checksums](/home/goose/.cache/tfp-riggs-actual-reload-step.xiyeU0kJ/promoted.sha256) ·
+[Rollback checksums](/home/goose/.cache/tfp-riggs-actual-reload-step.xiyeU0kJ/pre-install/sha256sums)
