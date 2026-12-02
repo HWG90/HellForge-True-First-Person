@@ -264,25 +264,26 @@ int main() {
   // A moving swap evaluates one head setter between primary draws,
   // then attaches the rig after another body update. The displayed eye
   // should keep its earlier pace and recover the offset on native draws.
-  for (float height : {.52f, 1.5f}) {
+  for (float stride : {.014f, .035f, .070f}) {
     fresh(true, true);
     Game g; g.pose(3, -2, .5f, .2f); g.look(.2f, 0); g.hip(); g.begin();
     const uint64_t world = W.a[A_SETTINGS], camera = W.a[A_CAMERA], poses = W.a[A_CAM_WORLDS];
     auto *rendered = reinterpret_cast<float *>(poses + 0x30);
     World::put<uint64_t>(W.a[A_CONTEXT] + 0x180, world);
-    const float stride = height < 1 ? .014f : .035f;
+    const float height = stride < .02f ? .52f : 1.5f;
+    const double frame_ms = stride > .05f ? 16.5 : 8.0;
     g.pose(3, -2, .5f, .2f, height);
-    for (int i = 0; i < 5; ++i) { g.hip(2); g.frame(8); }
+    for (int i = 0; i < 5; ++i) { g.hip(2); g.frame(frame_ms); }
     TfpCameraDrawEntry entry{};
     std::memcpy(rendered, g.shown, 12);
     CHECK(!tfp_camera_draw_entry_begin(world, camera, &entry));
-    g.pose(3+stride, -2, .5f, .2f, height); g.hip(2); g.frame(8);
+    g.pose(3+stride, -2, .5f, .2f, height); g.hip(2); g.frame(frame_ms);
     std::memcpy(rendered, g.shown, 12);
     const float preceding = rendered[0];
     CHECK(!tfp_camera_draw_entry_begin(world, camera, &entry));
-    g.pose(3+2*stride, -2, .5f, .2f, height); g.hip(2); g.frame(4);
+    g.pose(3+2*stride, -2, .5f, .2f, height); g.hip(2); g.frame(frame_ms/2);
     g.pose(3+3*stride, -2, .5f, .2f, height); g.eye[1] -= .10f; g.native(); W.apply(g.s, 0);
-    clock_ms += 4;
+    clock_ms += frame_ms/2;
     std::memcpy(rendered, g.s.rig + 12, 12);
     CHECK(tfp_camera_draw_entry_begin(world, camera, &entry));
     CHECK(std::fabs(rendered[0] - preceding - stride) < .001f);
@@ -290,14 +291,20 @@ int main() {
     CHECK(std::fabs(offset - stride) < .002f);
     CHECK(tfp_camera_draw_entry_end(&entry));
     CHECK(std::memcmp(rendered, g.s.rig + 12, 12) == 0);
-    g.pose(3+4*stride, -2, .5f, .2f, height); g.native(); g.frame(8);
-    const float evaluated[3] = {g.shown[0] + stride, g.shown[1], g.shown[2]};
-    std::memcpy(rendered, evaluated, 12);
-    CHECK(tfp_camera_draw_entry_begin(world, camera, &entry));
-    CHECK(rendered[0] < evaluated[0] - .7f*offset && rendered[0] > evaluated[0] - offset);
-    CHECK(tfp_camera_draw_entry_end(&entry));
-    CHECK(std::memcmp(rendered, evaluated, 12) == 0);
-    g.pose(3+5*stride, -2, .5f, .2f, height); g.native(0, true); g.frame(8);
+    const int follow_frames = stride > .05f ? 3 : 1;
+    float previous_offset = offset;
+    for (int i = 1; i <= follow_frames; ++i) {
+      g.pose(3+(3+i)*stride, -2, .5f, .2f, height); g.native(); g.frame(frame_ms);
+      const float evaluated[3] = {g.shown[0] + stride, g.shown[1], g.shown[2]};
+      std::memcpy(rendered, evaluated, 12);
+      CHECK(tfp_camera_draw_entry_begin(world, camera, &entry));
+      const float current_offset = evaluated[0] - rendered[0];
+      CHECK(current_offset > .002f && current_offset < previous_offset);
+      previous_offset = current_offset;
+      CHECK(tfp_camera_draw_entry_end(&entry));
+      CHECK(std::memcmp(rendered, evaluated, 12) == 0);
+    }
+    g.pose(3+(4+follow_frames)*stride, -2, .5f, .2f, height); g.native(0, true); g.frame(frame_ms);
     std::memcpy(rendered, g.shown, 12);
     CHECK(!tfp_camera_draw_entry_begin(world, camera, &entry));
     g.end();

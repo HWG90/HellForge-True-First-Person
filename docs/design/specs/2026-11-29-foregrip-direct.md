@@ -5459,3 +5459,45 @@ Liberator and the already equipped sidearm.
 [Prone swap footage](/home/goose/.cache/tfp-riggs-moving-draw-follow.tnlSuBxH/prone-camera-handoff.mp4) ·
 [Standing swap footage](/home/goose/.cache/tfp-riggs-moving-draw-follow.tnlSuBxH/standing-camera-handoff.mp4) ·
 [Per-draw measurements](/home/goose/.cache/tfp-riggs-moving-draw-follow.tnlSuBxH/draw-pace-measurements.json)
+
+### Match the handoff to the draw interval
+
+At 60 FPS, the first fitted Liberator draw during a standing strafe
+covered 137.8 mm, with surrounding steps of about 69.8 mm. The
+initial 50 mm correction limit refused that step. The handoff now
+accepts an offset consistent with the measured pace, bounded to
+95 mm. It fades the offset over four recent draw intervals within
+a 42–96 ms window. The follow-up draws can accept an evaluated
+camera pose farther ahead of the setter when its direction and
+distance agree with the observed body movement.
+
+In matched 60 FPS Riggs’ Room captures, the prone return peak fell
+from 52.8 to 32.4 mm. The standing return’s first step was 71.1 mm
+and the peak across the next five draws was 90.1 mm. A standing
+repeat peaked at 90.5 mm. In the scoped case, the return from the
+sidearm peaked at 86.1 mm after a 137.6 mm control. The earlier
+handoff from full aim to the sidearm still peaked at 112.9 mm.
+Both scoped takes recorded entry and exit at the same minimum
+field of view. The stationary prone return used a single temporary
+draw hold.
+
+The same DLL repeated the prone, standing, and scoped returns at
+120 FPS. The prone peak was 15.7 mm after a 27.1 mm control. The
+standing peak was 44.3 mm after a 69.2 mm control. The scoped return
+peaked at 41.7 mm. Every temporary camera write was restored after
+its draw in both frame-rate trials.
+
+[Prone swap at 60 FPS](/home/goose/.cache/tfp-riggs-draw-60.fa4Xrun4/prone-60-handoff.mp4) ·
+[Standing swap at 60 FPS](/home/goose/.cache/tfp-riggs-draw-60.fa4Xrun4/standing-60-handoff.mp4) ·
+[Scoped swap at 60 FPS](/home/goose/.cache/tfp-riggs-draw-60.fa4Xrun4/scoped-swap-60-handoff.mp4) ·
+[Per-draw measurements at 60 FPS](/home/goose/.cache/tfp-riggs-draw-60.fa4Xrun4/draw-60-measurements.json) ·
+[Per-draw measurements at 120 FPS](/home/goose/.cache/tfp-riggs-draw-60.fa4Xrun4/adaptive120/draw-pace-measurements.json)
+
+The regular HellForge profile loaded DLL
+`9b6d7629b3f29fa05bcb7b3f3e29adbc3df1474dd405e430e8d1f63cab58e269`
+and reached the ship. Both settings files matched their pre-install
+copies. The previous DLL is backed up alongside them.
+
+[Loader receipt](/home/goose/.cache/tfp-riggs-draw-60.fa4Xrun4/promoted-loader.log) ·
+[Installed checksum receipt](/home/goose/.cache/tfp-riggs-draw-60.fa4Xrun4/promoted.sha256) ·
+[Rollback checksum receipt](/home/goose/.cache/tfp-riggs-draw-60.fa4Xrun4/pre-install/sha256sums)

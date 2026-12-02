@@ -313,7 +313,7 @@ static float veil_eye_last[3]; static double veil_eye_tick; static bool veil_eye
 static struct {
   uint64_t world, camera, context;
   uint32_t body;
-  double head_at, step_ms, follow_at, follow_last;
+  double head_at, step_ms, follow_at, follow_last, follow_ms;
   float eye[3], step[3], offset[3], speed;
 } draw_move;
 static atomic_bool draw_move_follow;
@@ -2969,7 +2969,7 @@ static bool pace_draw_entry(Policy *p, double tick, TfpCameraDrawEntry *entry) {
   const float last_step = sqrtf(draw_move.step[0]*draw_move.step[0] + draw_move.step[1]*draw_move.step[1] + draw_move.step[2]*draw_move.step[2]);
   const float expected_step = last_step * (float)(dt / previous_dt);
   const float extra = shown_step - expected_step;
-  if (!(last_step > .004f && extra >= .005f && extra <= fminf(.05f, 1.4f*expected_step)
+  if (!(last_step > .004f && extra >= .005f && extra <= fminf(.095f, 1.4f*expected_step)
       && forward >= .85f*shown_step*last_step)) return false;
   float paced[3];
   for (unsigned i = 0; i < 3; ++i) paced[i] = entry->held[i] - ahead[i] * (extra/shown_step);
@@ -2980,6 +2980,8 @@ static bool pace_draw_entry(Policy *p, double tick, TfpCameraDrawEntry *entry) {
   }
   draw_move.speed = last_step / (float)previous_dt;
   draw_move.follow_at = draw_move.follow_last = tick;
+  /* Release over at least four recent draw intervals, including at 60 FPS. */
+  draw_move.follow_ms = fmin(96.0, fmax(42.0, 4*previous_dt));
   return true;
 }
 
@@ -2987,7 +2989,7 @@ static bool follow_matches_setter(const float *eye, double dt) {
   const float apart = distance(eye, veil_eye_last);
   if (apart <= .018f) return true;
   /* Scene evaluation can advance the camera one body step after the setter. */
-  if (!(apart <= fminf(.065f, draw_move.speed * (float)dt * 1.75f))) return false;
+  if (!(apart <= fminf(.12f, draw_move.speed * (float)dt * 1.75f))) return false;
   float along = 0;
   for (unsigned i = 0; i < 3; ++i) along += (eye[i] - veil_eye_last[i]) * draw_move.step[i];
   return along >= .8f * apart * draw_move.speed * (float)draw_move.step_ms;
@@ -2997,7 +2999,7 @@ static bool draw_entry_follow_pose(Policy *p, double tick, TfpCameraDrawEntry *e
   const double age = tick-draw_move.follow_at, dt = tick-draw_move.follow_last;
   float pose[16], current[3];
   uint8_t physics;
-  if (!(age > 0 && age < 42.0 && dt > 0 && dt <= 26.0)
+  if (!(age > 0 && age < draw_move.follow_ms && dt > 0 && dt <= 26.0)
       || !same_draw_motion(p, entry) || !p->safe || !p->lock_now || p->control_mask != 0
       || p->lock_off_foot || p->lock_down || p->full_ads || p->shoulder || p->fire || p->ads_gap_active
       || !(veil_eye_known && tick >= veil_eye_tick && tick-veil_eye_tick <= 26.0)
@@ -3007,7 +3009,7 @@ static bool draw_entry_follow_pose(Policy *p, double tick, TfpCameraDrawEntry *e
       || !read_draw_entry_pose(p, entry, pose) || !follow_matches_setter(pose + 12, dt)
       || !draw_entry_current(entry) || !value(entry->poses + L_MATRIX_POSITION, current)
       || memcmp(pose + 12, current, sizeof current) != 0) return false;
-  const float t = (float)(age/42.0), carry = 1 - t*t*(3-2*t);
+  const float t = (float)(age/draw_move.follow_ms), carry = 1 - t*t*(3-2*t);
   memcpy(entry->raw, current, sizeof current);
   for (unsigned i = 0; i < 3; ++i) entry->held[i] = current[i] + draw_move.offset[i]*carry;
   draw_move.follow_last = tick;
