@@ -5121,3 +5121,33 @@ Adjudicator replay showed wrist pullback.
 [New trace measurements](/home/goose/.cache/tfp-riggs-regular-empty-early.OpLwXHFl/aimed-reload-measurements.json) ·
 [Adjudicator default](/home/goose/.cache/tfp-riggs-regular-empty-early.OpLwXHFl/adjudicator/aimed-reload-measurements.json) ·
 [Adjudicator with calibration](/home/goose/.cache/tfp-riggs-regular-empty-early.OpLwXHFl/adjudicator-adaptive/aimed-reload-measurements.json)
+
+#### Calibrate the reload return to the fitted weapon by default
+
+Learn the game's settled wrist position relative to the verified
+receiver before a reload. A forward fitting can put that position
+outside the fixed 105 mm approach radius. The wider cue requires
+the return to be near the learned position after the usual sustained
+departure. Changing the rig, receiver, or fitted grip clears the
+sample. The reload-retention trial keeps its separate setting.
+
+The fitted Adjudicator regripped 866 ms before the end of the aimed
+empty reload, compared with 294 ms after the end on the prior default.
+It settled 913 ms before the end when aim was released with Animated
+Arms off. The aimed partial regrip settled in 193 ms after the reload,
+compared with 302 ms before the calibration. These takes measured no
+wrist pullback. The fitted Liberator still settled during its empty
+reload. Three calibrated partial takes settled 84–150 ms after reload,
+compared with 51 ms in the previous comparison. One take had a 36 mm
+elbow step in the native pose 12 frames before the fitted regrip.
+
+The fitted Punisher Plasma kept its native support wrist within 43 mm
+of the grip node through its reload. The default reach recorded no
+fitted override in that window. With the separate retention trial
+enabled, the wrist stayed within 0.34 mm of its fitted pose through all
+298 reload draws.
+
+[Adjudicator comparison](/home/goose/.cache/tfp-riggs-calibrated.QquKzo6e/adjudicator/empty-held-comparison.mp4) ·
+[Adjudicator measurements](/home/goose/.cache/tfp-riggs-calibrated.QquKzo6e/adjudicator/aimed-reload-measurements.json) ·
+[Liberator partial regrip measurements](/home/goose/.cache/tfp-riggs-calibrated.QquKzo6e/liberator-regrip-steps.json) ·
+[Plasma measurements](/home/goose/.cache/tfp-riggs-calibrated.QquKzo6e/plasma/plasma-measurements.json)

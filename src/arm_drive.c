@@ -2143,7 +2143,7 @@ static void vis_begin(const Units *u, bool drive_on) {
     if (grip_node_world(u->weapon, gun_worlds, d.gik.node, &own) && tfp_graft_rigid(&own))
       d.vis.entry_own_m = grip_gap(hand.values + 12, own.values + 12);
     TfpGraftMatrix receiver;
-    if (fitted_reload_adaptive && fitted == 1 && rd(gun_worlds, &receiver, sizeof receiver) && tfp_graft_rigid(&receiver)) {
+    if (fitted_reload_return && fitted == 1 && rd(gun_worlds, &receiver, sizeof receiver) && tfp_graft_rigid(&receiver)) {
       const TfpGraftMatrix wrist = tfp_graft_relative(&hand, &receiver);
       memcpy(d.vis.entry_wrist, wrist.values + 12, sizeof d.vis.entry_wrist);
       d.vis.has_entry_wrist = true;
@@ -2362,7 +2362,9 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
     d.grip.reload_grip = d.vis.grip_ref;
     d.grip.reload_node = d.vis.grip_node;
   }
-  if (fitted_reload_adaptive && fitted && reload_allowed && !reloading && same_grip &&
+  /* Learn where the game's wrist sits for this verified fitting. A
+   * forward grip can be beyond the fixed radius even in native carry. */
+  if (fitted_reload_return && fitted && reload_allowed && !reloading && same_grip &&
       d.vis.has_entry_wrist && isfinite(d.vis.entry_m) && d.vis.entry_m <= TFP_ARM_VIS_LET_GO_M) {
     d.grip.reload_home = d.vis.entry_m;
     memcpy(d.grip.reload_wrist_home, d.vis.entry_wrist, sizeof d.grip.reload_wrist_home);

@@ -5677,9 +5677,10 @@ static void test_planted_fitted_grip(void) {
 
   /* Start from the last drawn pose on a repeat reload. The support hand
    * can come back before aim is released and before the bolt work ends. */
+  planted_draw(7572); /* learn the native hip wrist after the action pose has settled */
   put(AVATAR + FP_AVATAR_FLAGS + 6, (uint8_t[]){1}, 1);
   tfp_arm_drive_set_planted(true, TFP_ARM_REST_NONE, false);
-  for (uint64_t now = 7572; now <= 8068; now += 16) prior = planted_draw(now);
+  for (uint64_t now = 7588; now <= 8068; now += 16) prior = planted_draw(now);
   const TfpArmHands aim_released_hold = prior;
   CHECK(aim_released_hold.has_reach && hand_trace_gap(aim_released_hold.left_wrist, aim_released_hold.grip_target) < .001f);
   TfpGraftMatrix root;
@@ -5689,7 +5690,7 @@ static void test_planted_fitted_grip(void) {
   for (unsigned i = 0; i < 3; ++i)
     for (unsigned j = 0; j < 3; ++j)
       returning_shoulder.position[i] +=
-          .5f * (aim_released_hold.grip_target[j] - reload_end.left_wrist[j]) * receiver_in_root.values[4 * j + i];
+          .14f * (aim_released_hold.grip_target[j] - reload_end.left_wrist[j]) * receiver_in_root.values[4 * j + i];
   reload_flag(true);
   put(locals_of(RIG) + 64 * 13, &magazine_reach, sizeof magazine_reach);
   TfpArmHands last_free = {0};
@@ -5704,6 +5705,9 @@ static void test_planted_fitted_grip(void) {
   CHECK(read_fake(&f, worlds_of(RIG) + 64 * 13, &wrist, sizeof wrist));
   CHECK(read_fake(&f, worlds_of(GUN), &receiver, sizeof receiver));
   wrist = tfp_graft_relative(&wrist, &receiver);
+  /* The native wrist returns near its carry pose, outside the fixed
+   * approach radius of a grip mounted farther forward. */
+  CHECK(hand_trace_gap(wrist.values + 12, aim_released_hold.grip_target) > .105f);
   const TfpArmHands early = planted_draw(8340);
   CHECK(early.reloading && early.has_reach);
   CHECK(hand_trace_gap(last_free.left_wrist, wrist.values + 12) > .05f);
