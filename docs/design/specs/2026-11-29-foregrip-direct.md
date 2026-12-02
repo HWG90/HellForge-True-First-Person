@@ -5085,3 +5085,39 @@ the settled hip wrist was within 0.24 mm of its pre-aim position.
 [Half-speed comparison](/home/goose/.cache/tfp-riggs-regular-release-repeat.6mEMQ1Xs/aimed-reload-release-comparison.mp4) ·
 [Baseline trace measurements](/home/goose/.cache/tfp-riggs-regular-release.XVFqlfVT/aimed-reload-measurements.json) ·
 [Final trace measurements](/home/goose/.cache/tfp-riggs-regular-release-repeat.6mEMQ1Xs/aimed-reload-measurements.json)
+
+#### Seat the support hand during the bolt action with aim held
+
+The native support wrist can return from magazine work before the
+trigger hand finishes the empty reload. Use the existing fitted return
+cue with aim held. The guided reach lands on the saved aimed hold and
+can switch to the saved hip hold when aim is released. The empty-reload
+fixture keeps the native reload flag set through the support regrip.
+
+In a 120 FPS Riggs’ Room replay with the fitted Liberator, the support
+wrist settled 218 ms after an empty reload in the previous build. It
+now settled 873 ms before the reload ended. The trigger wrist moved
+340 mm from carry to work the bolt in both takes. The new path measured
+no wrist pullback in the held-aim and late-release takes or in the
+release control with Animated Arms off. In the aimed partial reload,
+the support wrist settled 51 ms after the flag cleared.
+
+In a separate empty replay, the rifle fired on the first trigger input
+262 ms after the reload ended. The draw trace put the support wrist
+0.026 mm from its fitted target at that input. The scope hid most of
+the support hand during the shot.
+
+The fitted Adjudicator’s native wrist came within 135 mm of the grip
+during the empty reload. That is outside the default 105 mm return
+threshold. The default reach settled 294 ms after the flag cleared.
+With the existing opt-in calibration, it settled 882 ms before the
+flag cleared. The fitted partial replay improved from 302 ms to
+194 ms after the flag cleared with that calibration. Neither fitted
+Adjudicator replay showed wrist pullback.
+
+[Empty reload comparison](/home/goose/.cache/tfp-riggs-regular-empty-early.OpLwXHFl/empty-held-comparison.mp4) ·
+[First shot after reloading](/home/goose/.cache/tfp-riggs-regular-empty-early.OpLwXHFl/empty-first-shot.mp4) ·
+[Earlier trace measurements](/home/goose/.cache/tfp-riggs-regular-empty.3zqlEQYL/aimed-reload-measurements.json) ·
+[New trace measurements](/home/goose/.cache/tfp-riggs-regular-empty-early.OpLwXHFl/aimed-reload-measurements.json) ·
+[Adjudicator default](/home/goose/.cache/tfp-riggs-regular-empty-early.OpLwXHFl/adjudicator/aimed-reload-measurements.json) ·
+[Adjudicator with calibration](/home/goose/.cache/tfp-riggs-regular-empty-early.OpLwXHFl/adjudicator-adaptive/aimed-reload-measurements.json)

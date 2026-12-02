@@ -5675,8 +5675,8 @@ static void test_planted_fitted_grip(void) {
   CHECK(hand_trace_gap(prior.left_wrist, prior.grip_target) < .001f);
   put(locals_of(RIG) + 64 * 13, &game_locals[13], sizeof magazine_reach);
 
-  /* Releasing aim during a repeat reload starts from the last drawn
-   * pose while the outgoing reach is still catching up to the game. */
+  /* Start from the last drawn pose on a repeat reload. The support hand
+   * can come back before aim is released and before the bolt work ends. */
   put(AVATAR + FP_AVATAR_FLAGS + 6, (uint8_t[]){1}, 1);
   tfp_arm_drive_set_planted(true, TFP_ARM_REST_NONE, false);
   for (uint64_t now = 7572; now <= 8068; now += 16) prior = planted_draw(now);
@@ -5694,10 +5694,6 @@ static void test_planted_fitted_grip(void) {
   put(locals_of(RIG) + 64 * 13, &magazine_reach, sizeof magazine_reach);
   TfpArmHands last_free = {0};
   for (uint64_t now = 8084; now <= 8324; now += 16) {
-    if (now == 8212) {
-      put(AVATAR + FP_AVATAR_FLAGS + 6, (uint8_t[]){0}, 1);
-      tfp_arm_drive_set_planted(true, TFP_ARM_REST_STAND, true);
-    }
     last_free = planted_draw(now);
     CHECK(!last_free.has_reach);
   }
@@ -5714,8 +5710,15 @@ static void test_planted_fitted_grip(void) {
   CHECK(hand_trace_gap(early.left_wrist, last_free.left_wrist) < .0002f);
   CHECK(hand_trace_gap(early.left_elbow, last_free.left_elbow) < .0002f);
   prior = early;
-  for (uint64_t now = 8356; now <= 8772; now += 16) {
-    if (now == 8516) reload_flag(false);
+  for (uint64_t now = 8356; now <= 8900; now += 16) {
+    if (now == 8420) {
+      put(AVATAR + FP_AVATAR_FLAGS + 6, (uint8_t[]){0}, 1);
+      tfp_arm_drive_set_planted(true, TFP_ARM_REST_STAND, true);
+    }
+    if (now == 8852) {
+      CHECK(prior.reloading && hand_trace_gap(prior.left_wrist, prior.grip_target) < .001f);
+      reload_flag(false);
+    }
     const TfpArmHands next = planted_draw(now);
     CHECK(next.has_reach && hand_trace_gap(next.grip_target, aim_released_hold.grip_target) < .001f);
     CHECK(hand_trace_gap(next.left_wrist, next.grip_target) <= hand_trace_gap(prior.left_wrist, prior.grip_target) + .001f);

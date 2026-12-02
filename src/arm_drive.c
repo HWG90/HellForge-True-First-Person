@@ -2372,10 +2372,9 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   const float approach = tfp_reload_grip_approach(d.grip.reload_home, carry_gap);
   const bool guided = fitted_reload_return && fitted && (aiming || reload_allowed);
   const bool recovering = d.grip.aim_reload.started || d.grip.aim_reload.planted;
-  /* Track the magazine reach even in ADS. Releasing aim can make the
-   * early return eligible after the native wrist has already come back. */
-  const bool return_cue = tfp_reload_grip_return(&d.grip.reload, guided && reloading, d.now, d.vis.entry_m, approach);
-  const bool returning = return_cue && (!aiming || recovering);
+  /* The returning support wrist can steady the receiver while the
+   * trigger hand is still working the bolt, including with aim held. */
+  const bool returning = tfp_reload_grip_return(&d.grip.reload, guided && reloading, d.now, d.vis.entry_m, approach);
   const bool retained = tfp_reload_retain_grip(&d.grip.reload_retention, reloading,
       fitted_reload_adaptive && reload_allowed && fitted && same_grip && d.grip.ik.reaching && d.grip.ik.eased >= 1,
       d.vis.entry_node_m);
