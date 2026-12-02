@@ -5061,3 +5061,27 @@ trace. The new runs have no matching video.
 [Liberator draw measurements](/home/goose/.cache/tfp-riggs-aim-reload-continuity.x78sjcsJ/aimed-reload-measurements.json) ·
 [Liberator joint steps](/home/goose/.cache/tfp-riggs-aim-reload-continuity.x78sjcsJ/aimed-reload-joint-steps.json) ·
 [Adjudicator draw measurements](/home/goose/.cache/tfp-riggs-aim-reload-continuity.x78sjcsJ/adjudicator/aimed-reload-measurements.json)
+
+#### Return to the hip grip when aim ends during a reload
+
+Keep the fitted hold through the magazine exchange and watch for the
+native wrist returning even while aim is held. With aim released, the
+guided reach can start on that cue before the reload flag clears. It
+lands on the saved hip pose, and blends to the newly selected pose if
+aim changes during the return. On a repeat reload, a still-visible
+outgoing reach supplies the starting arm pose. The settled arm keeps
+its elbow bend while the planted carry blends back in.
+
+In Riggs’ Room, the fitted Liberator ran four consecutive partial
+reloads at 120 FPS. Releasing aim about 0.84 seconds into the reload
+previously produced 20.36 mm of wrist pullback with Animated Arms on
+and 23.10 mm with it off. The new path measured zero in both takes.
+The hand settled 25 ms and 33 ms after the reload ended, respectively.
+With aim released about 1.86 seconds into the reload, the hand settled
+128 ms after the end. The held-aim control settled after 203 ms and
+returned to its hip grip when aim was released. Across the four takes,
+the settled hip wrist was within 0.24 mm of its pre-aim position.
+
+[Half-speed comparison](/home/goose/.cache/tfp-riggs-regular-release-repeat.6mEMQ1Xs/aimed-reload-release-comparison.mp4) ·
+[Baseline trace measurements](/home/goose/.cache/tfp-riggs-regular-release.XVFqlfVT/aimed-reload-measurements.json) ·
+[Final trace measurements](/home/goose/.cache/tfp-riggs-regular-release-repeat.6mEMQ1Xs/aimed-reload-measurements.json)

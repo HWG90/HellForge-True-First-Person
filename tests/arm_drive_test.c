@@ -5674,6 +5674,57 @@ static void test_planted_fitted_grip(void) {
   }
   CHECK(hand_trace_gap(prior.left_wrist, prior.grip_target) < .001f);
   put(locals_of(RIG) + 64 * 13, &game_locals[13], sizeof magazine_reach);
+
+  /* Releasing aim during a repeat reload starts from the last drawn
+   * pose while the outgoing reach is still catching up to the game. */
+  put(AVATAR + FP_AVATAR_FLAGS + 6, (uint8_t[]){1}, 1);
+  tfp_arm_drive_set_planted(true, TFP_ARM_REST_NONE, false);
+  for (uint64_t now = 7572; now <= 8068; now += 16) prior = planted_draw(now);
+  const TfpArmHands aim_released_hold = prior;
+  CHECK(aim_released_hold.has_reach && hand_trace_gap(aim_released_hold.left_wrist, aim_released_hold.grip_target) < .001f);
+  TfpGraftMatrix root;
+  CHECK(read_fake(&f, worlds_of(RIG) + 64 * TFP_GRAFT_RIG_ROOT, &root, sizeof root));
+  const TfpGraftMatrix receiver_in_root = tfp_graft_relative(&receiver, &root);
+  TfpGraftLocal returning_shoulder = game_locals[10];
+  for (unsigned i = 0; i < 3; ++i)
+    for (unsigned j = 0; j < 3; ++j)
+      returning_shoulder.position[i] +=
+          .5f * (aim_released_hold.grip_target[j] - reload_end.left_wrist[j]) * receiver_in_root.values[4 * j + i];
+  reload_flag(true);
+  put(locals_of(RIG) + 64 * 13, &magazine_reach, sizeof magazine_reach);
+  TfpArmHands last_free = {0};
+  for (uint64_t now = 8084; now <= 8324; now += 16) {
+    if (now == 8212) {
+      put(AVATAR + FP_AVATAR_FLAGS + 6, (uint8_t[]){0}, 1);
+      tfp_arm_drive_set_planted(true, TFP_ARM_REST_STAND, true);
+    }
+    last_free = planted_draw(now);
+    CHECK(!last_free.has_reach);
+  }
+  put(locals_of(RIG) + 64 * 13, &game_locals[13], sizeof magazine_reach);
+  put(locals_of(RIG) + 64 * 10, &returning_shoulder, sizeof returning_shoulder);
+  evaluate_all(RIG);
+  TfpGraftMatrix wrist;
+  CHECK(read_fake(&f, worlds_of(RIG) + 64 * 13, &wrist, sizeof wrist));
+  CHECK(read_fake(&f, worlds_of(GUN), &receiver, sizeof receiver));
+  wrist = tfp_graft_relative(&wrist, &receiver);
+  const TfpArmHands early = planted_draw(8340);
+  CHECK(early.reloading && early.has_reach);
+  CHECK(hand_trace_gap(last_free.left_wrist, wrist.values + 12) > .05f);
+  CHECK(hand_trace_gap(early.left_wrist, last_free.left_wrist) < .0002f);
+  CHECK(hand_trace_gap(early.left_elbow, last_free.left_elbow) < .0002f);
+  prior = early;
+  for (uint64_t now = 8356; now <= 8772; now += 16) {
+    if (now == 8516) reload_flag(false);
+    const TfpArmHands next = planted_draw(now);
+    CHECK(next.has_reach && hand_trace_gap(next.grip_target, aim_released_hold.grip_target) < .001f);
+    CHECK(hand_trace_gap(next.left_wrist, next.grip_target) <= hand_trace_gap(prior.left_wrist, prior.grip_target) + .001f);
+    CHECK(hand_trace_gap(next.left_wrist, prior.left_wrist) < .023f);
+    CHECK(hand_trace_gap(next.left_elbow, prior.left_elbow) < .022f);
+    prior = next;
+  }
+  CHECK(hand_trace_gap(prior.left_wrist, prior.grip_target) < .001f);
+  put(locals_of(RIG) + 64 * 10, &game_locals[10], sizeof returning_shoulder);
   put(AVATAR + FP_AVATAR_FLAGS + 6, (uint8_t[]){0}, 1);
   tfp_arm_drive_set_fitted_reload_return(false);
   CHECK(rig_is_games());
