@@ -5192,3 +5192,30 @@ target loss during the return.
 [Final carry and sprint measurements](/home/goose/.cache/tfp-riggs-regular-shoulder.qfNmJTkg/motion-measurements.json) ·
 [Aimed partial reload](/home/goose/.cache/tfp-riggs-regular-shoulder.qfNmJTkg/partial-reload-arms-off.mp4) ·
 [Reload measurements](/home/goose/.cache/tfp-riggs-regular-shoulder.qfNmJTkg/aimed-reload-measurements.json)
+
+#### Keep the fitted shoulder planted into a sprint
+
+The standing shoulder hold used to release when the motion action
+changed to sprint, even as the fitted wrist stayed on the grip.
+Continue the previously settled standing hold for the same grip
+with Animated Arms off. The reach still releases when the game
+takes the hand off the grip or starts another action.
+
+The previous 9.64 mm elbow step was in the first 250 ms of sprint,
+on a 12 ms draw. Before the standing shoulder change the peak
+was 7.03 mm on a 9 ms draw. Both reached about 0.8 m/s relative to
+the rifle.
+
+Two Bodycam takes and one Stable take of the fitted Liberator kept
+the support-elbow step at or below 1.36 mm during sprint and
+0.82 mm in the first 350 ms after exit. Both wrists moved at most
+0.21 mm per draw relative to the rifle in those windows. The
+Bodycam fitted Adjudicator reached 1.26 mm in sprint and 0.73 mm
+at exit. The pitch and strafe carry replay still held both wrists
+within 0.21 mm per draw. With Animated Arms on, the sprint control
+had a 7.13 mm support-elbow step at entry and a 3.91 mm step at
+exit.
+
+[Liberator sprint comparison](/home/goose/.cache/tfp-riggs-sprint-carry.Q5ebvJPG/sprint-shoulder-comparison.mp4) ·
+[Adjudicator sprint](/home/goose/.cache/tfp-riggs-sprint-carry.Q5ebvJPG/adjudicator-sprint.mp4) ·
+[Sprint-phase measurements](/home/goose/.cache/tfp-riggs-sprint-carry.Q5ebvJPG/sprint-phase-measurements.json)

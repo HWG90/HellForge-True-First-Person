@@ -4352,6 +4352,17 @@ static void test_visible_hand_alone(void) {
       v = vis_take();
       CHECK(fabsf(v.arm[TFP_ARM_VIS_WRITTEN][1][0] + .05f - start) < .003f);
       CHECK(v.hand[TFP_ARM_VIS_DRAWN].m < .002f && rig_is_games());
+      tfp_arm_drive_set_planted(false, TFP_ARM_REST_NONE, false);
+      tfp_arm_drive_set_sprinting(true);
+      for (unsigned i = 0; i < 12; ++i) vis_draw(t += 16, note_drawn);
+      v = vis_take();
+      CHECK(fabsf(v.arm[TFP_ARM_VIS_WRITTEN][1][0] + .05f - start) < .003f);
+      CHECK(v.hand[TFP_ARM_VIS_DRAWN].m < .002f && rig_is_games());
+      tfp_arm_drive_set_planted(false, TFP_ARM_REST_STAND, true);
+      tfp_arm_drive_set_sprinting(false);
+      for (unsigned i = 0; i < 12; ++i) vis_draw(t += 16, note_drawn);
+      v = vis_take();
+      CHECK(fabsf(v.arm[TFP_ARM_VIS_WRITTEN][1][0] + .05f - start) < .003f);
       put(worlds_of(CAMERA), &camera, sizeof camera);
       tfp_arm_drive_set_planted(false, TFP_ARM_REST_NONE, false);
     }

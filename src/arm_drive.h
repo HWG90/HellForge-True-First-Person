@@ -608,6 +608,7 @@ typedef struct TfpArmHands {
 void tfp_arm_drive_set_hand_trace(bool on);
 unsigned tfp_arm_drive_hand_take(TfpArmHands *out, unsigned max);
 void tfp_arm_drive_set_planted(bool on, unsigned stance, bool learn);
+void tfp_arm_drive_set_sprinting(bool on);
 void tfp_arm_drive_set_plant_melee(bool on);
 /* Called on the game thread when the local avatar plays a native firearm strike. */
 bool tfp_arm_drive_native_melee(uint32_t avatar, uint64_t now);

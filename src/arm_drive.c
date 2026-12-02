@@ -202,6 +202,7 @@ static struct {
   bool has_host, on, restore_after, bend;
   bool early_point; /* round 69: the drive writes before the render preparation (src/write_point.h), so "drawn" is what the screen shows */
   bool hold, ready; /* tfp_arm_drive_set_hold, tfp_arm_drive_set_hold_ready */
+  bool sprinting;
   float weight;
   uint32_t retake; /* TFP_ARM_RETAKE_*: why the binding's provisional alignment is to be taken once more (0: it is not): align() */
   bool settling;   /* round 84 (TFP_ARM_RETAKE_DRAW): settle_at is what a frame would align to, unchanged since settle_since */
@@ -2447,8 +2448,13 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
           w[j] = camera.values[12 + j] + d.grip.anchor_eye[0] * camera.values[j] + d.grip.anchor_eye[1] * camera.values[4 + j] + d.grip.anchor_eye[2] * camera.values[8 + j];
         /* During a settled, unanimated hip hold, keep the shoulder with
          * the same receiver instead of chasing the eye's movement. */
-        const unsigned stance = !d.on && !carry_pose && keep_hold && reload_allowed && !reloading && !recovering && !d.grip.action
-                                  ? d.plant.stance : TFP_ARM_REST_NONE;
+        unsigned stance = TFP_ARM_REST_NONE;
+        if (!d.on && !carry_pose && keep_hold && reload_allowed && !reloading && !recovering && !d.grip.action) {
+          stance = d.plant.stance;
+          /* A sprint can move the whole weapon while the same grip
+           * stays occupied. Continue the standing hold through it. */
+          if (d.sprinting && d.grip.receiver_shoulder_stance == TFP_ARM_REST_STAND) stance = TFP_ARM_REST_STAND;
+        }
         follow_reach_shoulder(u, same_grip && d.grip.ik.reaching, stance, seconds, w);
         for (unsigned j = 0; j < 3; ++j) rel[j] = w[j] - root->values[12 + j];
         for (unsigned i = 0; i < 3; ++i) d.grip.ik.anchor[i] = rel[0] * root->values[4 * i] + rel[1] * root->values[4 * i + 1] + rel[2] * root->values[4 * i + 2];
@@ -3007,6 +3013,7 @@ void tfp_arm_drive_set_planted(bool on, unsigned stance, bool learn) {
   if (d.plant.on && !on) memset(&d.plant, 0, sizeof d.plant);
   d.plant.on = on, d.plant.stance = stance, d.plant.learn = learn;
 }
+void tfp_arm_drive_set_sprinting(bool on) { d.sprinting = on; }
 void tfp_arm_drive_set_plant_melee(bool on) {
   if (!on) {
     memset(&d.plant.melee, 0, sizeof d.plant.melee);

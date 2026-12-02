@@ -1612,6 +1612,7 @@ static void arms_tick(void) {
     const bool learn_carry = !sample.fire && sample.has_speed && isfinite(sample.speed) &&
                              (!plant_stationary || why == TFP_ARM_WHY_REST || why == TFP_ARM_WHY_PITCH);
     tfp_arm_drive_set_planted(plant_carry && arms_live, sample.stance, learn_carry);
+    tfp_arm_drive_set_sprinting(act == TFP_ACT_SPRINT);
     if (shake_trace) { /* round 78: the drawn weapon against the eye, every driven frame since the last tick */
       static bool told_shake;
       if (!told_shake) told_shake = true, tfp_arm_drive_set_shake_trace(true, tfp_camera_last_kick),
