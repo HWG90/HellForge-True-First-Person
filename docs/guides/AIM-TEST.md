@@ -221,6 +221,26 @@ placements as the original cycle.
 [Preview screenshot](/home/goose/.cache/tfp-normal-aim-release-edit.zp7snzqk/editor-normal-aim-preview.png) ·
 [Editor and action receipt](/home/goose/.cache/tfp-normal-aim-release-edit.zp7snzqk/verified-editor-aim.json)
 
+### Return to Normal aim while Aim stays held
+
+In Riggs’ Room, the regular rig at 90° Bodycam used an AR-23 Liberator
+with a verified Vertical Grip. Page Up queued the Normal aim editor
+until the game registered the aim release. Saving moved the weapon’s
+Normal aim right offset from 7.59 to 17.91 cm. The exact saved
+placement appeared on the next shoulder aim hold.
+
+With Aim still held, the first aim-mode press selected ADS. The
+second returned to the same saved Normal aim within that hold.
+The sequence also selected the correct placements while entering
+and leaving shoulder aim in a turning strafe. In the standing
+comparison, the drawn receiver moved 104.1 mm to the right before
+scope entry and 102.5 mm after returning to shoulder aim. The
+settled scoped draw differed by 0.1 mm on that axis. Releasing Aim
+returned to the same saved Idle placement in both cases.
+
+[Side-by-side comparison](/home/goose/.cache/tfp-riggs-regular-aim.NzPnUQ3O/fitted-liberator-normal-aim.mp4) ·
+[Editor and draw measurements](/home/goose/.cache/tfp-riggs-regular-aim.NzPnUQ3O/verified-fitted-aim.json)
+
 The tested build was installed locally. A fresh HellForge launch loaded
 the verified DLL and reached the ship with focus on DP-1. The original
 placement and camera configuration passed their checksum checks.

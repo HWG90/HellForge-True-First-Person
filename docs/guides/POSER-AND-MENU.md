@@ -174,8 +174,9 @@ Retail's editor (`src/first_person/placement_editor.lua`) translated to C and co
 default PC bindings, hold the right mouse button while the weapon is in
 shoulder aim to see its saved Normal aim placement. Pressing the aim-mode
 switch while holding aim selects full aim and uses the **ADS** placement.
-The default aim-mode switch is the middle mouse button. If the weapon
-resumes full aim on the first hold, use the switch to return to shoulder aim.
+The default aim-mode switch is the middle mouse button. Press it again
+while still holding Aim to return to the saved **Normal aim** placement.
+Use the same switch if the game remembers full aim for the weapon.
 To open the editor on **Normal aim**, press Page Up while in shoulder aim
 and then release aim. The game receives that release before the editor
 takes input.
