@@ -5248,3 +5248,48 @@ once it started the return.
 [Candidate replays](/home/goose/.cache/tfp-riggs-sprint-animated.FhznWdwb/sprint-phase-measurements.json) ·
 [Final build replay](/home/goose/.cache/tfp-riggs-sprint-animated-final.vrxLjngv/sprint-phase-measurements.json) ·
 [Reload measurements](/home/goose/.cache/tfp-riggs-sprint-animated.FhznWdwb/aimed-reload-measurements.json)
+
+#### Keep the support arm continuous when firing cancels a reload
+
+Keep the last drawn support-arm chain in the verified grip's frame
+during magazine work. When the reload flag clears with the trigger
+held, start the existing guided reach from that chain. The player
+can raise the sights during recovery. Use the learned hip hold
+until the same binding has a valid aimed hold. Record the first
+settled recovery in aim so subsequent reloads can use that hold
+before the native reload flag clears. Discard the captured chain
+when its binding changes or it is more than 40 ms old.
+
+In paired 120 FPS Riggs’ Room replays with the fitted Liberator,
+the early hip cancellation reduced the peak receiver-relative
+support-wrist step from 35.0 to 20.0 mm. The late hip cancellation
+went from 36.9 to 21.5 mm. Both settled on the grip within 10 ms of
+the previous timing. On the early aimed cancellation, the peak
+step went from 74.0 to 20.8 mm, and the hand settled 370 ms after
+the flag cleared, down from 496 ms. On the following late aimed
+cancel, the wrist was within 0.03 mm of the target as the flag
+cleared and its peak step around the cut was 0.19 mm. The receiver
+kept the game's recoil motion.
+
+With Animated Arms off and a fresh fitted Liberator in both takes,
+the early hip cancel went from a 34.4 mm peak wrist step to 19.9 mm.
+It settled in 300 ms, compared with 294 ms before the change.
+
+Raising the sights during a 1.12 m turning strafe after the
+early hip cancel settled in 302 ms with a 19.4 mm peak wrist
+step. The fitted Adjudicator's early hip cancel settled in
+191 ms. The Liberator's uninterrupted partial reload settled
+in 124 ms after the flag cleared, compared with 138 ms in
+the earlier build.
+
+The regression fixture forces the native wrist to jump toward the
+grip at the cancel edge and then raises aim before a scoped hold
+has been learned. The first cancellation draw holds the previous
+pose and the wrist continues to its fitted target. A repeat reload
+uses the saved hold while still reloading. The previous arm-drive
+source fails the first drawn-pose comparison.
+
+[Half-speed hip replay](/home/goose/.cache/tfp-riggs-cancel-repeat.D5qamFdt/hip-early-cancel-comparison.mp4) ·
+[Half-speed aimed replay](/home/goose/.cache/tfp-riggs-cancel-repeat.D5qamFdt/aim-early-cancel-comparison.mp4) ·
+[Draw measurements](/home/goose/.cache/tfp-riggs-cancel-repeat.D5qamFdt/reload-cancel-comparison.json) ·
+[Turning strafe and Adjudicator](/home/goose/.cache/tfp-riggs-cancel-repeat.D5qamFdt/reload-cancel-controls.json)
