@@ -261,6 +261,50 @@ int main() {
     W.apply(g.s, 0);
   }
 
+  // A moving swap evaluates one head setter between primary draws,
+  // then attaches the rig after another body update. The displayed eye
+  // should keep its earlier pace and recover the offset on native draws.
+  for (float height : {.52f, 1.5f}) {
+    fresh(true, true);
+    Game g; g.pose(3, -2, .5f, .2f); g.look(.2f, 0); g.hip(); g.begin();
+    const uint64_t world = W.a[A_SETTINGS], camera = W.a[A_CAMERA], poses = W.a[A_CAM_WORLDS];
+    auto *rendered = reinterpret_cast<float *>(poses + 0x30);
+    World::put<uint64_t>(W.a[A_CONTEXT] + 0x180, world);
+    const float stride = height < 1 ? .014f : .035f;
+    g.pose(3, -2, .5f, .2f, height);
+    for (int i = 0; i < 5; ++i) { g.hip(2); g.frame(8); }
+    TfpCameraDrawEntry entry{};
+    std::memcpy(rendered, g.shown, 12);
+    CHECK(!tfp_camera_draw_entry_begin(world, camera, &entry));
+    g.pose(3+stride, -2, .5f, .2f, height); g.hip(2); g.frame(8);
+    std::memcpy(rendered, g.shown, 12);
+    const float preceding = rendered[0];
+    CHECK(!tfp_camera_draw_entry_begin(world, camera, &entry));
+    g.pose(3+2*stride, -2, .5f, .2f, height); g.hip(2); g.frame(4);
+    g.pose(3+3*stride, -2, .5f, .2f, height); g.eye[1] -= .10f; g.native(); W.apply(g.s, 0);
+    clock_ms += 4;
+    std::memcpy(rendered, g.s.rig + 12, 12);
+    CHECK(tfp_camera_draw_entry_begin(world, camera, &entry));
+    CHECK(std::fabs(rendered[0] - preceding - stride) < .001f);
+    const float offset = preceding + 2*stride - rendered[0];
+    CHECK(std::fabs(offset - stride) < .002f);
+    CHECK(tfp_camera_draw_entry_end(&entry));
+    CHECK(std::memcmp(rendered, g.s.rig + 12, 12) == 0);
+    g.pose(3+4*stride, -2, .5f, .2f, height); g.native(); g.frame(8);
+    const float evaluated[3] = {g.shown[0] + stride, g.shown[1], g.shown[2]};
+    std::memcpy(rendered, evaluated, 12);
+    CHECK(tfp_camera_draw_entry_begin(world, camera, &entry));
+    CHECK(rendered[0] < evaluated[0] - .7f*offset && rendered[0] > evaluated[0] - offset);
+    CHECK(tfp_camera_draw_entry_end(&entry));
+    CHECK(std::memcmp(rendered, evaluated, 12) == 0);
+    g.pose(3+5*stride, -2, .5f, .2f, height); g.native(0, true); g.frame(8);
+    std::memcpy(rendered, g.shown, 12);
+    CHECK(!tfp_camera_draw_entry_begin(world, camera, &entry));
+    g.end();
+    g.s.camera_split = true;
+    W.apply(g.s, 0);
+  }
+
   // The Laser Cannon's first attached draw missed the hold at about 26 mm.
   for (float offset : {.026f, .009f}) {
     fresh(true, true);

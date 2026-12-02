@@ -308,6 +308,15 @@ static bool veil_in_on; static unsigned veil_in_frames;
  * (veil_carry), let out over TFP_CAMERA_VEIL_LET_OUT_MS from veil_carry_tick in the head-camera frames after it. All
  * the game thread, under the policy lock. */
 static float veil_eye_last[3]; static double veil_eye_tick; static bool veil_eye_known;
+/* Head-camera samples and the brief render offset at a moving weapon draw.
+ * Values belong to the policy lock. The flag keeps settled native draws out. */
+static struct {
+  uint64_t world, camera, context;
+  uint32_t body;
+  double head_at, step_ms, follow_at, follow_last;
+  float eye[3], step[3], offset[3], speed;
+} draw_move;
+static atomic_bool draw_move_follow;
 /* Round 55, THE ENTRY: what the last head-camera frame's eye shown was moved after the continuity (the veil, its
  * let-out, the floor, the clamp's carry), in that frame's root axes, and the frame's tick: the continuity is handed it
  * at an entry into the native view (smooth_present), so it lets the rest out. */
@@ -1651,6 +1660,8 @@ static void veil_forget(void) {
   atomic_store_explicit(&veil_ticks, 0, memory_order_relaxed); atomic_store_explicit(&veil_pending, 0, memory_order_relaxed);
   veil_out_on = false; veil_in_on = false; veil_in_frames = 0; veil_eye_known = false; veil_carry_on = false;
   veil_shown_on = false; /* round 55 */
+  memset(&draw_move, 0, sizeof draw_move);
+  atomic_store_explicit(&draw_move_follow, false, memory_order_relaxed);
   clear_state = (TfpClear){0}; clear_project_run = false; /* round 44 */
   atomic_store_explicit(&swap_exit_body, 0, memory_order_relaxed);
 }
@@ -2915,11 +2926,98 @@ static bool draw_entry_current(const TfpCameraDrawEntry *entry) {
       && pointer(entry->graph + L_GRAPH_WORLDS, &current) && current == entry->poses;
 }
 
+static bool read_draw_entry_pose(const Policy *p, TfpCameraDrawEntry *entry, float *pose) {
+  return pointer(entry->camera + L_CAMERA_GRAPH, &entry->graph) && entry->graph == p->camera_object + L_UNIT_GRAPH
+      && pointer(entry->graph + L_GRAPH_WORLDS, &entry->poses) && !(entry->poses & 15) && read(entry->poses, pose, 16 * sizeof *pose)
+      && orthonormal(pose, pose + 4, pose + 8) && finite3(pose + 12);
+}
+
+static bool same_draw_motion(const Policy *p, const TfpCameraDrawEntry *entry) {
+  return entry->world == draw_move.world && entry->camera == draw_move.camera && entry->context == draw_move.context
+      && p->c.body == draw_move.body;
+}
+
+static void note_head_draw(Policy *p, double tick, TfpCameraDrawEntry *entry) {
+  const float height = veil_eye_last[2] - smooth.root[2];
+  float pose[16];
+  if (!p->presentation_enabled || !p->lock_now || p->lock_off_foot || p->lock_down || p->control_mask != 2
+      || !smooth.known || smooth.source != SMOOTH_HEAD || !veil_eye_known || veil_eye_tick != smooth.tick
+      || !(height >= .20f && height <= 2.1f) || !(tick >= smooth.tick && tick-smooth.tick <= 25.0)
+      || !read_draw_entry_pose(p, entry, pose) || distance(pose + 12, veil_eye_last) > .045f || !draw_entry_current(entry)) {
+    draw_move.head_at = draw_move.step_ms = 0;
+    return;
+  }
+  draw_move.step_ms = same_draw_motion(p, entry) && draw_move.head_at > 0 ? tick-draw_move.head_at : 0;
+  for (unsigned i = 0; i < 3; ++i) draw_move.step[i] = pose[12+i] - draw_move.eye[i];
+  memcpy(draw_move.eye, pose + 12, sizeof draw_move.eye);
+  draw_move.world = entry->world; draw_move.camera = entry->camera; draw_move.context = entry->context;
+  draw_move.body = p->c.body; draw_move.head_at = tick;
+}
+
+/* A draw can render after two body updates without rendering the last
+ * head-camera setter. Continue the displayed pace through that draw. */
+static bool pace_draw_entry(Policy *p, double tick, TfpCameraDrawEntry *entry) {
+  const double dt = tick-draw_move.head_at, previous_dt = draw_move.step_ms;
+  if (p->full_ads || p->native_full_ads || p->ads_gap_active || !same_draw_motion(p, entry)
+      || !(dt >= 3.0 && dt <= 26.0 && previous_dt >= 3.0 && previous_dt <= 26.0)) return false;
+  float ahead[3], forward = 0;
+  for (unsigned i = 0; i < 3; ++i) {
+    ahead[i] = entry->held[i] - draw_move.eye[i];
+    forward += ahead[i] * draw_move.step[i];
+  }
+  const float shown_step = distance(entry->held, draw_move.eye);
+  const float last_step = sqrtf(draw_move.step[0]*draw_move.step[0] + draw_move.step[1]*draw_move.step[1] + draw_move.step[2]*draw_move.step[2]);
+  const float expected_step = last_step * (float)(dt / previous_dt);
+  const float extra = shown_step - expected_step;
+  if (!(last_step > .004f && extra >= .005f && extra <= fminf(.05f, 1.4f*expected_step)
+      && forward >= .85f*shown_step*last_step)) return false;
+  float paced[3];
+  for (unsigned i = 0; i < 3; ++i) paced[i] = entry->held[i] - ahead[i] * (extra/shown_step);
+  if (distance(entry->raw, paced) > smooth_tuning.max_m) return false;
+  for (unsigned i = 0; i < 3; ++i) {
+    draw_move.offset[i] = paced[i] - entry->held[i];
+    entry->held[i] = paced[i];
+  }
+  draw_move.speed = last_step / (float)previous_dt;
+  draw_move.follow_at = draw_move.follow_last = tick;
+  return true;
+}
+
+static bool follow_matches_setter(const float *eye, double dt) {
+  const float apart = distance(eye, veil_eye_last);
+  if (apart <= .018f) return true;
+  /* Scene evaluation can advance the camera one body step after the setter. */
+  if (!(apart <= fminf(.065f, draw_move.speed * (float)dt * 1.75f))) return false;
+  float along = 0;
+  for (unsigned i = 0; i < 3; ++i) along += (eye[i] - veil_eye_last[i]) * draw_move.step[i];
+  return along >= .8f * apart * draw_move.speed * (float)draw_move.step_ms;
+}
+
+static bool draw_entry_follow_pose(Policy *p, double tick, TfpCameraDrawEntry *entry) {
+  const double age = tick-draw_move.follow_at, dt = tick-draw_move.follow_last;
+  float pose[16], current[3];
+  uint8_t physics;
+  if (!(age > 0 && age < 42.0 && dt > 0 && dt <= 26.0)
+      || !same_draw_motion(p, entry) || !p->safe || !p->lock_now || p->control_mask != 0
+      || p->lock_off_foot || p->lock_down || p->full_ads || p->shoulder || p->fire || p->ads_gap_active
+      || !(veil_eye_known && tick >= veil_eye_tick && tick-veil_eye_tick <= 26.0)
+      || owner_status(p, false) != OK || !dispatch_owned(p) || !on_foot(p)
+      || !value(p->c.avatar_owner + B_AVATAR_PHYSICS + (uint64_t)p->c.avatar_index * B_AVATAR_PHYSICS_STRIDE, physics)
+      || (physics & 0x10)
+      || !read_draw_entry_pose(p, entry, pose) || !follow_matches_setter(pose + 12, dt)
+      || !draw_entry_current(entry) || !value(entry->poses + L_MATRIX_POSITION, current)
+      || memcmp(pose + 12, current, sizeof current) != 0) return false;
+  const float t = (float)(age/42.0), carry = 1 - t*t*(3-2*t);
+  memcpy(entry->raw, current, sizeof current);
+  for (unsigned i = 0; i < 3; ++i) entry->held[i] = current[i] + draw_move.offset[i]*carry;
+  draw_move.follow_last = tick;
+  return true;
+}
+
 /* The previous head eye is still the continuity filter's source, but the
  * render camera already contains the attached rig eye. Carry the former
  * with the body to this draw. The next setter runs the normal handoff. */
 static bool draw_entry_pose(Policy *p, double tick, TfpCameraDrawEntry *entry) {
-  uint32_t kind;
   uint8_t physics;
   uint64_t root_poses;
   float root[16], camera_pose[16], rig_eye[3];
@@ -2929,7 +3027,7 @@ static bool draw_entry_pose(Policy *p, double tick, TfpCameraDrawEntry *entry) {
   if (!p->presentation_enabled || !smooth.known || !smooth.placed || smooth.source != SMOOTH_HEAD
       || !veil_eye_known || veil_eye_tick != smooth.tick || p->draw_entry_tick == smooth.tick
       || !(age > 0 && age <= 50.0) || p->lock_off_foot || p->lock_down || tick < lock_down_until
-      || !top(p, &kind) || kind != 6 || owner_status(p, false) != OK || !dispatch_owned(p)
+      || owner_status(p, false) != OK || !dispatch_owned(p)
       /* Match the setter's aim-entry edge. Held aim can start as the new
        * rig attaches while the last head-camera sample was still hip. */
       || !p->safe || p->control_mask != 0 || (p->full_ads && smooth.quiet) || p->shoulder || p->fire
@@ -2938,9 +3036,7 @@ static bool draw_entry_pose(Policy *p, double tick, TfpCameraDrawEntry *entry) {
       || !direct_camera_parent(p, &ignored, rig_eye, &parent, NULL)
       || !pointer(p->body_object + L_UNIT_WORLDS, &root_poses) || !value(root_poses, root)
       || !orthonormal(root, root + 4, root + 8) || !(distance(root + 12, smooth.root) <= .08f)
-      || !pointer(entry->camera + L_CAMERA_GRAPH, &entry->graph) || entry->graph != p->camera_object + L_UNIT_GRAPH
-      || !pointer(entry->graph + L_GRAPH_WORLDS, &entry->poses) || (entry->poses & 15) || !value(entry->poses, camera_pose)
-      || !orthonormal(camera_pose, camera_pose + 4, camera_pose + 8)
+      || !read_draw_entry_pose(p, entry, camera_pose)
       || !(distance(camera_pose + 12, rig_eye) <= .012f)) return false;
 
   memcpy(entry->raw, camera_pose + 12, sizeof entry->raw);
@@ -2958,15 +3054,31 @@ bool tfp_camera_draw_entry_begin(uint64_t world, uint64_t camera, TfpCameraDrawE
       || !atomic_load_explicit(&lock_on, memory_order_relaxed) || !atomic_load_explicit(&smooth_on, memory_order_relaxed)) return false;
   /* The last corrected draw source has to be the head camera. Avoid the
    * policy lock and camera reads during settled native play. */
-  if (atomic_load_explicit(&lock_last_kind, memory_order_relaxed) != 4) return false;
+  const uint32_t last_kind = atomic_load_explicit(&lock_last_kind, memory_order_relaxed);
+  const bool follow = atomic_load_explicit(&draw_move_follow, memory_order_relaxed);
+  if (last_kind != 4 && !follow) return false;
   policy_acquire();
   *entry = (TfpCameraDrawEntry){.context_slot=policy.c.game + B_GAME_CONTEXT, .context=policy.c.context, .world=world, .camera=camera};
   uint64_t current;
-  const bool held = atomic_load_explicit(&armed, memory_order_acquire) && camera == policy.c.camera
-      && pointer(entry->context + L_CONTEXT_WORLD, &current) && current == world
-      && draw_entry_pose(&policy, now(), entry)
-      && host.write(host.user, (void *)(uintptr_t)(entry->poses + L_MATRIX_POSITION), entry->held, sizeof entry->held);
-  if (held) policy.draw_entry_tick = smooth.tick;
+  uint32_t kind;
+  bool qualified = false, paced = false, first = false;
+  if (atomic_load_explicit(&armed, memory_order_acquire) && camera == policy.c.camera
+      && pointer(entry->context + L_CONTEXT_WORLD, &current) && current == world && top(&policy, &kind)) {
+    const double tick = now();
+    if (kind == 4 && last_kind == 4) {
+      note_head_draw(&policy, tick, entry);
+    } else if (kind == 6) {
+      if (last_kind == 4 && !follow) {
+        first = qualified = draw_entry_pose(&policy, tick, entry);
+        paced = first && pace_draw_entry(&policy, tick, entry);
+      } else if (follow) {
+        paced = qualified = draw_entry_follow_pose(&policy, tick, entry);
+      }
+    }
+  }
+  const bool held = qualified && host.write(host.user, (void *)(uintptr_t)(entry->poses + L_MATRIX_POSITION), entry->held, sizeof entry->held);
+  if (held && first) policy.draw_entry_tick = smooth.tick;
+  atomic_store_explicit(&draw_move_follow, held && paced, memory_order_relaxed);
   policy_release();
   return held;
 }
@@ -2974,10 +3086,12 @@ bool tfp_camera_draw_entry_begin(uint64_t world, uint64_t camera, TfpCameraDrawE
 bool tfp_camera_draw_entry_end(const TfpCameraDrawEntry *entry) {
   float current[3];
   const uint64_t position = entry->poses + L_MATRIX_POSITION;
-  if (!draw_entry_current(entry) || !value(position, current)) return false;
   /* The renderer may have re-evaluated the camera. Keep any newer pose. */
-  if (memcmp(current, entry->held, sizeof current) != 0) return false;
-  return host.write(host.user, (void *)(uintptr_t)position, entry->raw, sizeof entry->raw);
+  const bool restored = draw_entry_current(entry) && value(position, current)
+      && memcmp(current, entry->held, sizeof current) == 0
+      && host.write(host.user, (void *)(uintptr_t)position, entry->raw, sizeof entry->raw);
+  if (!restored) atomic_store_explicit(&draw_move_follow, false, memory_order_relaxed);
+  return restored;
 }
 
 void tfp_camera_set_scope_exit(bool on) {

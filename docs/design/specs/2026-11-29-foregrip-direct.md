@@ -5431,3 +5431,31 @@ rollback directory before replacement.
 [Paired draw measurements](/home/goose/.cache/tfp-riggs-regular-matrix.7yy1QkCt/regular-matrix-measurements.json) ·
 [Installed checksum receipt](/home/goose/.cache/tfp-riggs-regular-matrix.7yy1QkCt/promoted.sha256) ·
 [Rollback checksum receipt](/home/goose/.cache/tfp-riggs-regular-matrix.7yy1QkCt/pre-install/sha256sums)
+
+### Carry the displayed camera pace into a moving weapon draw
+
+The first fitted Liberator draw after a prone swap moved the rendered
+camera 27.1 mm. The surrounding draws moved about 14 mm. The latest
+head-camera setter had applied one body update since the last draw,
+and rig attachment advanced the body again. The draw used both
+updates at once. A standing strafe showed the same pattern with a
+69.2 mm step between draws normally about 35 mm apart.
+
+The draw now measures the last two displayed head-camera positions.
+When the first rig-attached draw advances by more than that pace
+predicts and in the same direction, it takes the excess out of the
+draw. The offset fades over 42 ms against subsequent evaluated
+native poses. A pose ahead of the setter must agree with recent
+camera movement. Each correction is temporary and restores the
+evaluated camera record after the draw.
+
+At 120 FPS in Riggs’ Room, the peak through the prone return dropped
+from 27.1 to 15.9 mm per draw. The standing repeat peaks were 45.4 and
+43.5 mm after the 69.2 mm control. The follow-up draws carried the
+offset gradually. The stationary prone return used the existing
+single-draw hold. This test used a verified Vertical Grip on the
+Liberator and the already equipped sidearm.
+
+[Prone swap footage](/home/goose/.cache/tfp-riggs-moving-draw-follow.tnlSuBxH/prone-camera-handoff.mp4) ·
+[Standing swap footage](/home/goose/.cache/tfp-riggs-moving-draw-follow.tnlSuBxH/standing-camera-handoff.mp4) ·
+[Per-draw measurements](/home/goose/.cache/tfp-riggs-moving-draw-follow.tnlSuBxH/draw-pace-measurements.json)
