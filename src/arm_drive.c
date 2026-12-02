@@ -325,6 +325,7 @@ static struct {
     bool anchor_on;          /* round 70: the arm hangs from a shoulder fixed in the camera's frame (anchor_eye: right, forward, up) */
     double anchor_eye[3];
     bool has_receiver_shoulder, receiver_shoulder_lagging;
+    unsigned receiver_shoulder_stance;
     double receiver_shoulder[3];
     TfpGraftMatrix hold_k;
     double along[3];
@@ -2168,21 +2169,26 @@ static void hand_trace_reach(const Units *u, const TfpGraftMatrix *root, const T
 /* The eye can travel quickly relative to the rifle as it leaves ADS.
  * Limit shoulder motion in the rifle's frame before solving the
  * fitted wrist. The wrist can still follow the grip directly. */
-static void follow_reach_shoulder(const Units *u, bool settled, double seconds, double shoulder[3]) {
+static void follow_reach_shoulder(const Units *u, bool settled, unsigned stance, double seconds, double shoulder[3]) {
   TfpGraftMatrix matrix;
   if (!world_of(u->weapon, 0, &matrix) || !tfp_graft_rigid(&matrix)) {
     d.grip.has_receiver_shoulder = false;
     return;
   }
   const TfpOgFrame receiver = tfp_og_frame(&matrix);
+  const bool planted = stance && stance == d.grip.receiver_shoulder_stance && d.grip.has_receiver_shoulder;
+  d.grip.receiver_shoulder_stance = stance;
   double rel[3], desired[3], delta[3];
   tfp_og_sub(shoulder, receiver.p, rel);
   for (unsigned i = 0; i < 3; ++i) desired[i] = tfp_og_dot(rel, receiver.r[i]);
   tfp_og_sub(desired, d.grip.receiver_shoulder, delta);
   const double gap = tfp_og_len(delta), limit = TFP_OG_SHOULDER_MPS * seconds;
-  if (settled && d.grip.has_receiver_shoulder && gap > limit) {
-    d.grip.receiver_shoulder_lagging = true;
-    for (unsigned i = 0; i < 3; ++i) d.grip.receiver_shoulder[i] += delta[i] * (limit / gap);
+  const bool lagging = settled && d.grip.has_receiver_shoulder && gap > limit;
+  if (planted || lagging) {
+    if (!planted) {
+      d.grip.receiver_shoulder_lagging = true;
+      for (unsigned i = 0; i < 3; ++i) d.grip.receiver_shoulder[i] += delta[i] * (limit / gap);
+    }
     for (unsigned i = 0; i < 3; ++i) {
       shoulder[i] = receiver.p[i];
       for (unsigned j = 0; j < 3; ++j) shoulder[i] += d.grip.receiver_shoulder[j] * receiver.r[j][i];
@@ -2439,7 +2445,11 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
         double w[3], rel[3];
         for (unsigned j = 0; j < 3; ++j)
           w[j] = camera.values[12 + j] + d.grip.anchor_eye[0] * camera.values[j] + d.grip.anchor_eye[1] * camera.values[4 + j] + d.grip.anchor_eye[2] * camera.values[8 + j];
-        follow_reach_shoulder(u, same_grip && d.grip.ik.reaching, seconds, w);
+        /* During a settled, unanimated hip hold, keep the shoulder with
+         * the same receiver instead of chasing the eye's movement. */
+        const unsigned stance = !d.on && !carry_pose && keep_hold && reload_allowed && !reloading && !recovering && !d.grip.action
+                                  ? d.plant.stance : TFP_ARM_REST_NONE;
+        follow_reach_shoulder(u, same_grip && d.grip.ik.reaching, stance, seconds, w);
         for (unsigned j = 0; j < 3; ++j) rel[j] = w[j] - root->values[12 + j];
         for (unsigned i = 0; i < 3; ++i) d.grip.ik.anchor[i] = rel[0] * root->values[4 * i] + rel[1] * root->values[4 * i + 1] + rel[2] * root->values[4 * i + 2];
         d.grip.ik.has_anchor = true;
@@ -2521,7 +2531,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
       d.grip.has_hold = true;
       const TfpGraftMatrix shoulder = tfp_graft_product(&arm[0], root);
       double at[3] = {shoulder.values[12], shoulder.values[13], shoulder.values[14]};
-      follow_reach_shoulder(u, false, seconds, at);
+      follow_reach_shoulder(u, false, TFP_ARM_REST_NONE, seconds, at);
     }
   }
   if (have) hand_trace_reach(u, root, &aim, arm);

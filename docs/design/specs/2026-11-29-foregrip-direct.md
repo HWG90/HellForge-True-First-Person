@@ -5151,3 +5151,44 @@ enabled, the wrist stayed within 0.34 mm of its fitted pose through all
 [Adjudicator measurements](/home/goose/.cache/tfp-riggs-calibrated.QquKzo6e/adjudicator/aimed-reload-measurements.json) ·
 [Liberator partial regrip measurements](/home/goose/.cache/tfp-riggs-calibrated.QquKzo6e/liberator-regrip-steps.json) ·
 [Plasma measurements](/home/goose/.cache/tfp-riggs-calibrated.QquKzo6e/plasma/plasma-measurements.json)
+
+#### Plant the settled support shoulder with Animated Arms off
+
+In Riggs’ Room, the regular rig ran the fitted Liberator through
+opposing turns, pitch changes, reversals, and strafes at 120 FPS.
+With both Bodycam and Stable, the previous build kept both wrists
+within 0.28 mm per draw of their positions relative to the rifle.
+The support elbow still moved relative to the rifle when Animated
+Arms was off. The largest camera-relative rifle and screen-space
+cuff steps occurred together in the on and off footage.
+
+The settled fitted reach now keeps its shoulder in rifle space
+during unanimated hip carry. A stance change, released grip or
+weapon action lets the existing reach move the shoulder again.
+The reach still solves the elbow and keeps the wrist on the
+fitting.
+
+| Turns and strafes, Animated Arms off | Previous largest support-elbow step | Planted shoulder |
+| --- | ---: | ---: |
+| Bodycam | 4.31 mm | 0.98 mm |
+| Stable | 5.15 mm | 1.06 mm |
+
+Both wrists stayed within 0.22 mm per draw relative to the rifle in
+the off replays. The Bodycam control with Animated Arms on kept
+both wrists and elbows within 0.18 mm per draw. The rifle and cuffs
+still move together in screen space.
+The sprint replay's 95th-percentile support-elbow step dropped
+from 3.68 to 2.62 mm. Its peak during the sprint rose from 7.03 to
+9.64 mm. The candidate replay had fewer consecutive draws.
+
+In the aimed partial reload with Animated Arms off, the support
+wrist moved 777 mm away for magazine work. It reached the grip
+143 ms after the reload flag cleared with no measured pullback or
+target loss during the return.
+
+[Animated Arms on and off](/home/goose/.cache/tfp-riggs-regular-shoulder.qfNmJTkg/regular-animated-arms-comparison.mp4) ·
+[Bodycam shoulder comparison](/home/goose/.cache/tfp-riggs-regular-shoulder.qfNmJTkg/bodycam-off-carry-shoulder-comparison.mp4) ·
+[Stable shoulder comparison](/home/goose/.cache/tfp-riggs-regular-shoulder.qfNmJTkg/stable-off-carry-shoulder-comparison.mp4) ·
+[Final carry and sprint measurements](/home/goose/.cache/tfp-riggs-regular-shoulder.qfNmJTkg/motion-measurements.json) ·
+[Aimed partial reload](/home/goose/.cache/tfp-riggs-regular-shoulder.qfNmJTkg/partial-reload-arms-off.mp4) ·
+[Reload measurements](/home/goose/.cache/tfp-riggs-regular-shoulder.qfNmJTkg/aimed-reload-measurements.json)

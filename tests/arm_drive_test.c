@@ -4336,6 +4336,25 @@ static void test_visible_hand_alone(void) {
       CHECK(vis_gap(v.frame[4], hold) < .001f && vis_rows_degrees(v.frame[4], hold) < .5f);
       put(worlds_of(CAMERA), &camera, sizeof camera);
     }
+    /* A settled hip hold keeps its shoulder with the fitted receiver
+     * even as the eye moves across it. */
+    {
+      tfp_arm_drive_set_planted(false, TFP_ARM_REST_STAND, true);
+      for (unsigned i = 0; i < 20; ++i) vis_draw(t += 16, note_drawn);
+      v = vis_take();
+      const float start = v.arm[TFP_ARM_VIS_WRITTEN][1][0];
+      TfpGraftMatrix camera, moved;
+      CHECK(read_fake(&f, worlds_of(CAMERA), &camera, sizeof camera));
+      moved = camera;
+      for (unsigned i = 0; i < 3; ++i) moved.values[12 + i] += .05f * camera.values[i];
+      put(worlds_of(CAMERA), &moved, sizeof moved);
+      for (unsigned i = 0; i < 12; ++i) vis_draw(t += 16, note_drawn);
+      v = vis_take();
+      CHECK(fabsf(v.arm[TFP_ARM_VIS_WRITTEN][1][0] + .05f - start) < .003f);
+      CHECK(v.hand[TFP_ARM_VIS_DRAWN].m < .002f && rig_is_games());
+      put(worlds_of(CAMERA), &camera, sizeof camera);
+      tfp_arm_drive_set_planted(false, TFP_ARM_REST_NONE, false);
+    }
     tfp_arm_drive_set_reach_style(TFP_REACH_POLE_FIXED, false, false);
     tfp_arm_drive_set_reach_shoulder(NULL);
     for (int i = 0; i < 120; i++) vis_draw(t += 16, note_drawn);
