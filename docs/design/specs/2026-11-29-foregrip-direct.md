@@ -5359,3 +5359,44 @@ build fails that assertion.
 
 [Turning strafe through the handoff](/home/goose/.cache/tfp-riggs-reload-exit.eANfQhEa/plasma-reload-strafe-exit.mp4) ·
 [Draw measurements](/home/goose/.cache/tfp-riggs-reload-exit.eANfQhEa/plasma-exit-comparison.json)
+
+### Use the captured arm for the ordinary hip regrip
+
+Once a returning support hand qualifies for the fitted grip, take
+the shoulder, elbow and wrist from the same draw. Use the existing
+captured-chain solve to approach the live fitting. The native
+animation still poses the magazine exchange. A guided aim return
+keeps its previously selected path. The existing capture timeout,
+binding checks and joint limits apply.
+
+With the fitted Liberator in Riggs’ Room at 120 FPS, the draw trace
+measured how soon the wrist stayed within 5 mm of its pre-reload
+pose relative to the fitting for at least 110 ms. With Animated Arms
+on during a turning strafe, the wrist returned 17 ms after reload,
+down from 126 ms. The flag-edge gap to that pose fell from 67.8 to
+9.6 mm. Standing improved from 118 to 25 ms. With Animated Arms
+off during the strafe, the wrist settled within 2 mm of the live
+fitted target in 26 ms, down from 185 ms. The scoped control
+settled within 2 mm in 134 ms, compared with 135 ms before.
+
+The fitted Adjudicator's turning strafe reduced the peak wrist
+step from 22.3 to 14.0 mm. Its gap to the pre-reload pose at exit
+fell from 83.8 to 40.0 mm. The wrist settled within 5 mm in 202 ms,
+compared with 194 ms before.
+
+As a retained-grip control, the fitted Punisher Plasma stayed
+within 0.88 mm of its target through all 296 reload draws. The
+foregrip still moved 140 mm during pump travel and the wrist's
+flag-edge step was 0.04 mm.
+
+The moving Liberator’s dynamic reach target continued to change
+while the planted carry took over. The maximum gap increase
+relative to that proposed target fell from 28.8 to 9.3 mm.
+The integrated regression fixture makes the native wrist pull
+away after capture. The previous arm-drive source fails the
+first approach comparison.
+
+[Liberator turning strafe comparison](/home/goose/.cache/tfp-riggs-normal-reload.DVJvanLa/hip-strafe-comparison.mp4) ·
+[Adjudicator turning strafe comparison](/home/goose/.cache/tfp-riggs-normal-reload.DVJvanLa/adjudicator-hip-strafe-comparison.mp4) ·
+[Draw measurements](/home/goose/.cache/tfp-riggs-normal-reload.DVJvanLa/regular-reload-comparison.json) ·
+[Plasma control measurements](/home/goose/.cache/tfp-riggs-normal-reload.DVJvanLa/plasma-retention-control.json)

@@ -5508,6 +5508,60 @@ static void test_planted_fitted_contact(bool enabled) {
   tfp_arm_drive_set_hand_trace(false);
 }
 
+static void test_hip_reload_regrip(void) {
+  float ahead[3];
+  forward_of_socket(.085f, 0, ahead);
+  visible_world(ahead, true);
+  tree_records(GUN, worlds_of(RIG), TFP_GRAFT_RIG_SOCKET, 4);
+  tree_records(FOREGRIP, worlds_of(GUN), 1, 2);
+  tree_records(OPTIC, worlds_of(GUN), 1, 2);
+  evaluates_tree = cascades_rig = true;
+  evaluate_all(CAMERA);
+  CHECK(vis_grip_m() > .055f && vis_grip_m() < .105f);
+  tfp_arm_drive_set(true, true, 1);
+  tfp_arm_drive_set_grip(true, false);
+  tfp_arm_drive_set_game_ik(true);
+  tfp_arm_drive_set_planted(true, TFP_ARM_REST_STAND, true);
+  tfp_arm_drive_set_hand_trace(true);
+  tfp_arm_drive_set_fitted_reload_return(true);
+  for (uint64_t now = 1000; now < 2800; now += 16) planted_draw(now);
+  CHECK(planted_draw(2800).has_reach);
+
+  reload_flag(true);
+  TfpGraftLocal wrist = game_locals[13];
+  wrist.position[1] += .48f;
+  put(locals_of(RIG) + 64 * 13, &wrist, sizeof wrist);
+  for (uint64_t now = 2816; now < 3136; now += 16)
+    CHECK(!planted_draw(now).has_reach);
+  put(locals_of(RIG) + 64 * 13, &game_locals[13], sizeof wrist);
+  const TfpArmHands capture = planted_draw(3136);
+  CHECK(capture.reloading && capture.has_reach && capture.left_plant == 0);
+  const float gap = hand_trace_gap(capture.left_wrist, capture.grip_target);
+  CHECK(gap > .04f);
+
+  /* The game pulls back during the last part of the reload. This
+   * must not pull the displayed hand away as it starts to regrip. */
+  TfpGraftMatrix native, fitting, fore;
+  CHECK(read_fake(&f, worlds_of(RIG) + 64 * 13, &native, sizeof native));
+  CHECK(read_fake(&f, worlds_of(FOREGRIP) + 64, &fitting, sizeof fitting));
+  CHECK(read_fake(&f, worlds_of(RIG) + 64 * 12, &fore, sizeof fore));
+  const float native_gap = hand_trace_gap(native.values + 12, fitting.values + 12);
+  CHECK(native_gap > .055f);
+  wrist = game_locals[13];
+  for (unsigned i = 0; i < 3; ++i)
+    for (unsigned j = 0; j < 3; ++j)
+      wrist.position[i] += .055f * (native.values[12 + j] - fitting.values[12 + j]) * fore.values[4 * i + j] / native_gap;
+  put(locals_of(RIG) + 64 * 13, &wrist, sizeof wrist);
+  TfpArmHands reached = planted_draw(3152);
+  CHECK(reached.has_reach && hand_trace_gap(reached.left_wrist, reached.grip_target) <= gap + .001f);
+  for (uint64_t now = 3168; now < 3460; now += 16) reached = planted_draw(now);
+  CHECK(reached.reloading && reached.has_reach && hand_trace_gap(reached.left_wrist, reached.grip_target) < .002f);
+  reload_flag(false);
+  put(locals_of(RIG) + 64 * 13, &game_locals[13], sizeof wrist);
+  tfp_arm_drive_set_fitted_reload_return(false);
+  tfp_arm_drive_set_hand_trace(false);
+}
+
 static void test_planted_reload_retained_grip(void) {
   float ahead[3];
   forward_of_socket(.035f, 0, ahead);
@@ -6087,6 +6141,7 @@ int main(int argc, char **argv) {
   test_planted_melee(false, false);
   test_planted_fitted_contact(false);
   test_planted_fitted_contact(true);
+  test_hip_reload_regrip();
   test_planted_reload_retained_grip();
   test_planted_fitted_grip();
   test_planted_fitted_skin();
