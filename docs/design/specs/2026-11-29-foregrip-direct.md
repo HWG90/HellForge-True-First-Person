@@ -5293,3 +5293,43 @@ source fails the first drawn-pose comparison.
 [Half-speed aimed replay](/home/goose/.cache/tfp-riggs-cancel-repeat.D5qamFdt/aim-early-cancel-comparison.mp4) ·
 [Draw measurements](/home/goose/.cache/tfp-riggs-cancel-repeat.D5qamFdt/reload-cancel-comparison.json) ·
 [Turning strafe and Adjudicator](/home/goose/.cache/tfp-riggs-cancel-repeat.D5qamFdt/reload-cancel-controls.json)
+
+#### Keep a settled support grip during reload when the hand remains on it
+
+Use the existing contact rule by default on a verified fitted grip.
+The hand has to be settled and within 55 mm of the native attachment
+at reload entry. It yields if the native wrist goes beyond 75 mm,
+the fitting changes, or another action takes ownership. Until then
+the wrist keeps its fitted angle. An already planted arm keeps its
+hold while the grip is still. When the part moves, the arm bends
+to follow it. A retained aimed hold resumes from the last displayed
+chain at reload exit.
+
+In four 120 FPS Riggs’ Room replays with the fitted Punisher Plasma,
+all 1,192 reload draws stayed within 1.6 mm of the fitted wrist
+target. The previous build supplied no fitted target during these
+reloads. Before the pump moved, the difference from the pre-reload
+hip wrist pose fell from 50.5 mm to 0.16 mm with Animated Arms on.
+The unanimated and aimed controls stayed within 1 mm during that
+stationary interval. The moving take covered 3.15 m during
+the reload. Its wrist also stayed within 1 mm until the pump moved.
+
+The foregrip moved about 140 mm late in the reload. The support
+hand followed that stroke, and the native trigger-hand excursion
+remained about 369 mm. The initial retention trial changed the
+aimed wrist position by 23.3 mm at the end of reload. Continuing
+from the last drawn pose reduced that boundary step to 0.012 mm.
+The turning strafe still had a 10.1 mm wrist step at reload exit.
+
+The fitted Liberator and Adjudicator still released for magazine
+work. The Liberator's support wrist reached 423 mm from its grip
+before an early fire cancel and settled 294 ms after it. The
+Adjudicator reached 466 mm away on an uninterrupted reload and
+settled 168 ms after the flag cleared. The integrated fixture
+also checks that a held support grip yields immediately when the
+native hand leaves and that the trigger arm can animate separately.
+
+[Standing comparison](/home/goose/.cache/tfp-riggs-plasma-handoff.SoUelspD/plasma-hip-comparison.mp4) ·
+[Turning strafe comparison](/home/goose/.cache/tfp-riggs-plasma-handoff.SoUelspD/plasma-strafe-comparison.mp4) ·
+[Draw measurements](/home/goose/.cache/tfp-riggs-plasma-handoff.SoUelspD/plasma-reload-comparison.json) ·
+[Rifle release controls](/home/goose/.cache/tfp-riggs-plasma-handoff.SoUelspD/rifle-release-controls.json)

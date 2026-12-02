@@ -1044,7 +1044,7 @@ static bool plant_stationary, plant_skin_requested, vault_translation_trial;
  * fitted_release=legacy lets the previous fitted-wrist release rule run.
  * fitted_reload=baseline waits until the reload flag clears before reaching.
  * fitted_reload=trial drives the recovering arm from the three poses at the start of the reach.
- * fitted_reload=adaptive also uses the native carry position to time longer reaches.
+ * fitted_reload=adaptive is the older name for the captured-chain trial.
  * cover_elbow=legacy uses the previous trigger-side cover blend.
  * fitted_skin=root keeps the previous fit frame for comparison.
  * vault_mount=off hands the full vault transition back to the game.
@@ -1093,9 +1093,8 @@ static void shake_try_poll(uint64_t now) {
   tfp_arm_drive_set_plant_skin(plant_skin_requested);
   tfp_arm_drive_set_fitted_plant(strstr(text, "fitted_release=legacy") == NULL);
   tfp_arm_drive_set_fitted_reload_return(strstr(text, "fitted_reload=baseline") == NULL);
-  const bool adaptive_reload = strstr(text, "fitted_reload=adaptive") != NULL;
-  tfp_arm_drive_set_fitted_reload_chain(adaptive_reload || strstr(text, "fitted_reload=trial") != NULL);
-  tfp_arm_drive_set_fitted_reload_adaptive(adaptive_reload);
+  tfp_arm_drive_set_fitted_reload_chain(strstr(text, "fitted_reload=adaptive") != NULL ||
+                                       strstr(text, "fitted_reload=trial") != NULL);
   tfp_arm_drive_set_cover_elbow(strstr(text, "cover_elbow=legacy") == NULL);
   tfp_render_slot_set_skin_carry_guard(!raw_skin);
   const bool fitted = strstr(text, "fitted_skin=off") == NULL;

@@ -5508,6 +5508,73 @@ static void test_planted_fitted_contact(bool enabled) {
   tfp_arm_drive_set_hand_trace(false);
 }
 
+static void test_planted_reload_retained_grip(void) {
+  float ahead[3];
+  forward_of_socket(.035f, 0, ahead);
+  visible_world(ahead, true);
+  tree_records(GUN, worlds_of(RIG), TFP_GRAFT_RIG_SOCKET, 4);
+  tree_records(FOREGRIP, worlds_of(GUN), 1, 2);
+  tree_records(OPTIC, worlds_of(GUN), 1, 2);
+  evaluates_tree = cascades_rig = true;
+  evaluate_all(CAMERA);
+  CHECK(vis_grip_m() < .055f);
+  tfp_arm_drive_set(true, true, 1);
+  tfp_arm_drive_set_grip(true, false);
+  tfp_arm_drive_set_game_ik(true);
+  tfp_arm_drive_set_reach_style(TFP_REACH_POLE_FIXED, true, false);
+  tfp_arm_drive_set_planted(true, TFP_ARM_REST_STAND, true);
+  tfp_arm_drive_set_hand_trace(true);
+  tfp_arm_drive_set_fitted_reload_return(true);
+  for (uint64_t now = 1000; now < 2800; now += 16) planted_draw(now);
+  const TfpArmHands carry = planted_draw(2800);
+  CHECK(carry.left_plant == 1 && carry.right_plant == 1 && carry.has_reach);
+
+  reload_flag(true);
+  tfp_arm_drive_set_planted(true, TFP_ARM_REST_NONE, false);
+  const unsigned trigger_wrist = 34;
+  TfpGraftLocal trigger = game_locals[trigger_wrist];
+  trigger.position[1] += .16f;
+  put(locals_of(RIG) + 64 * trigger_wrist, &trigger, sizeof trigger);
+  for (uint64_t now = 2816; now <= 3056; now += 16) {
+    const TfpArmHands reload = planted_draw(now);
+    CHECK(reload.reloading && reload.left_plant == 1 && reload.has_reach);
+    CHECK(hand_trace_gap(carry.left_wrist, reload.left_wrist) < .001f);
+    CHECK(hand_trace_gap(carry.left_elbow, reload.left_elbow) < .001f);
+    if (now == 3056) CHECK(reload.right_plant == 0);
+  }
+  TfpGraftLocal support = game_locals[13];
+  support.position[1] += .30f;
+  put(locals_of(RIG) + 64 * 13, &support, sizeof support);
+  const TfpArmHands released = planted_draw(3072);
+  CHECK(released.left_plant < 1 && !released.has_reach);
+  put(locals_of(RIG) + 64 * 13, &game_locals[13], sizeof support);
+  CHECK(!planted_draw(3088).has_reach);
+  reload_flag(false);
+  put(locals_of(RIG) + 64 * trigger_wrist, &game_locals[trigger_wrist], sizeof trigger);
+  put(AVATAR + FP_AVATAR_FLAGS + 6, (uint8_t[]){1}, 1);
+  for (uint64_t now = 3104; now < 4240; now += 16) planted_draw(now);
+  const TfpArmHands aimed = planted_draw(4240);
+  CHECK(aimed.has_reach && hand_trace_gap(aimed.left_wrist, aimed.grip_target) < .001f);
+
+  reload_flag(true);
+  TfpArmHands last_reload = {0};
+  for (uint64_t now = 4256; now <= 4528; now += 16) {
+    last_reload = planted_draw(now);
+    CHECK(last_reload.reloading && last_reload.has_reach);
+  }
+  reload_flag(false);
+  TfpGraftLocal shoulder = game_locals[10];
+  shoulder.position[0] += .10f;
+  put(locals_of(RIG) + 64 * 10, &shoulder, sizeof shoulder);
+  const TfpArmHands first_after_reload = planted_draw(4544);
+  CHECK(!first_after_reload.reloading && first_after_reload.has_reach);
+  CHECK(hand_trace_gap(first_after_reload.left_wrist, last_reload.left_wrist) < .001f);
+  CHECK(hand_trace_gap(first_after_reload.left_elbow, last_reload.left_elbow) < .001f);
+  put(AVATAR + FP_AVATAR_FLAGS + 6, (uint8_t[]){0}, 1);
+  tfp_arm_drive_set_fitted_reload_return(false);
+  tfp_arm_drive_set_hand_trace(false);
+}
+
 static void test_planted_fitted_grip(void) {
   float ahead[3];
   forward_of_socket(.12f, -.04f, ahead);
@@ -6018,6 +6085,7 @@ int main(int argc, char **argv) {
   test_planted_melee(false, false);
   test_planted_fitted_contact(false);
   test_planted_fitted_contact(true);
+  test_planted_reload_retained_grip();
   test_planted_fitted_grip();
   test_planted_fitted_skin();
   test_leave_native_view();
