@@ -5400,3 +5400,34 @@ first approach comparison.
 [Adjudicator turning strafe comparison](/home/goose/.cache/tfp-riggs-normal-reload.DVJvanLa/adjudicator-hip-strafe-comparison.mp4) ·
 [Draw measurements](/home/goose/.cache/tfp-riggs-normal-reload.DVJvanLa/regular-reload-comparison.json) ·
 [Plasma control measurements](/home/goose/.cache/tfp-riggs-normal-reload.DVJvanLa/plasma-retention-control.json)
+
+### Install the verified regular rig locally
+
+The regular build at `f5c854e` was compared with the installed
+build in Riggs’ Room at 90° Bodycam and 120 FPS. The paired
+replays used the fitted AR-23 Liberator with the resident Vertical
+Grip and covered ordinary turns and strafes, sprint and recovery,
+reload recovery with Animated Arms on and off, and a prone switch
+to the equipped sidearm and back.
+
+During carry, the candidate’s peak drawn wrist step was 0.17 mm.
+With Animated Arms on, the support hand returned within 5 mm of its
+starting carry pose 100 ms after reload compared with 261 ms on the
+previous build. With Animated Arms off, the wrist stayed within
+2 mm of its live grip target 25 ms after reload compared with
+271 ms. During sprint, peak support elbow travel per draw fell
+from 7.38 to 0.10 mm. Peak camera travel on the prone return was
+27.13 mm in the candidate and 26.90 mm in the control, sampled
+across 11.31 and 8.79 ms respectively.
+
+The ordinary HellForge profile restarted at the ship with the
+candidate DLL `9e00d3e0a9ec8f15c366b2c15b8706b2fa33b8c88db34b4531e72b68cf1853df`.
+The previous DLL and both settings files were copied to the
+rollback directory before replacement.
+
+[Animated Arms on reload](/home/goose/.cache/tfp-riggs-regular-matrix.7yy1QkCt/reload-on-comparison.mp4) ·
+[Animated Arms off reload](/home/goose/.cache/tfp-riggs-regular-matrix.7yy1QkCt/reload-off-repeat-comparison.mp4) ·
+[Sprint comparison](/home/goose/.cache/tfp-riggs-regular-matrix.7yy1QkCt/sprint-on-comparison.mp4) ·
+[Paired draw measurements](/home/goose/.cache/tfp-riggs-regular-matrix.7yy1QkCt/regular-matrix-measurements.json) ·
+[Installed checksum receipt](/home/goose/.cache/tfp-riggs-regular-matrix.7yy1QkCt/promoted.sha256) ·
+[Rollback checksum receipt](/home/goose/.cache/tfp-riggs-regular-matrix.7yy1QkCt/pre-install/sha256sums)
