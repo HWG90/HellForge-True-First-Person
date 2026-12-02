@@ -5333,3 +5333,29 @@ native hand leaves and that the trigger arm can animate separately.
 [Turning strafe comparison](/home/goose/.cache/tfp-riggs-plasma-handoff.SoUelspD/plasma-strafe-comparison.mp4) ·
 [Draw measurements](/home/goose/.cache/tfp-riggs-plasma-handoff.SoUelspD/plasma-reload-comparison.json) ·
 [Rifle release controls](/home/goose/.cache/tfp-riggs-plasma-handoff.SoUelspD/rifle-release-controls.json)
+
+### Keep the fitted hold through the hip reload exit
+
+When the support hand remains on the same fitted grip throughout the
+reload and the reach is supplying the visible pose, start the carry
+blend from the last displayed arm chain. Keep the fingers closed
+through that blend. The existing contact check still releases the
+support hand when the game takes it away for an action.
+
+In Riggs’ Room with the fitted Punisher Plasma, the wrist step on the
+frame that cleared reload fell from 4.31 to 0.05 mm during a turning
+strafe. The camera traveled 0.82 m across 200 ms around the handoff in
+both replays. The loaded test build stayed within 0.32 mm of its
+fitted target over all 294 reload draws in that replay. With movement
+ending earlier in the reload, the wrist step fell from 5.23 to
+0.05 mm. The scoped and Animated Arms off controls stayed below
+0.05 mm on the handoff frame. The full reload still includes the
+weapon’s pump travel. The largest support elbow step during that
+travel was 15.9 mm in the moving test and 12.0 mm in its control.
+
+The native regression fixture verifies that a retained, aimed reload
+keeps the reach fully active on the first carry frame. The previous
+build fails that assertion.
+
+[Turning strafe through the handoff](/home/goose/.cache/tfp-riggs-reload-exit.eANfQhEa/plasma-reload-strafe-exit.mp4) ·
+[Draw measurements](/home/goose/.cache/tfp-riggs-reload-exit.eANfQhEa/plasma-exit-comparison.json)

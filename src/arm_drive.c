@@ -268,7 +268,7 @@ static struct {
       TfpGraftMatrix reload_pose[3];
       uint64_t started, reload_pose_at;
       float progress;
-      bool has_hold, has_carry, departed, planted, aiming, canceled;
+      bool has_hold, has_carry, departed, planted, aiming, canceled, retained_handoff;
     } aim_reload;
     float reload_home;
     float reload_wrist_home[3];
@@ -2336,7 +2336,10 @@ static bool aimed_reload_reach(const Units *u, const TfpGraftMatrix *mount, bool
   }
   memcpy(ik->full_shift, ik->shift, sizeof ik->shift);
   const float progress = d.grip.aim_reload.progress;
-  ik->weight = progress, ik->eased = progress * progress * (3 - 2 * progress);
+  /* A hand that stayed on the grip keeps its fingers closed while
+   * its arm blends back into the ordinary hold. */
+  const float weight = d.grip.aim_reload.retained_handoff ? 1.f : progress;
+  ik->weight = weight, ik->eased = weight * weight * (3 - 2 * weight);
   ik->active = ik->has_full = ik->return_owned = ik->reaching = true;
   const bool settled = progress >= 1;
   if (settled) d.grip.aim_reload.started = 0, d.grip.aim_reload.planted = true, d.grip.aim_reload.canceled = false;
@@ -2397,22 +2400,26 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   const bool retained = tfp_reload_retain_grip(&d.grip.reload_retention, reloading,
       guided && same_grip && d.grip.ik.reaching && d.grip.ik.eased >= 1,
       d.vis.entry_node_m);
-  /* A cut from fire or a retained hold in aim can leave the native arm
+  /* A cut from fire or a retained hold can leave the native arm
    * ahead of the displayed pose as the reload ends. */
   const uint64_t reload_pose_at = d.grip.aim_reload.reload_pose_at;
   const bool can_land = guided && (reloading || reload_pose_at) &&
                         ((aiming && d.grip.aim_reload.has_hold) || aimed_reload_carry(u, NULL));
-  const bool finish_retained = was_retained && aiming && same_grip && d.grip.aim_reload.has_hold;
+  const bool use_retained_pose = aiming ? d.grip.aim_reload.has_hold : carry_pose != NULL;
+  const bool finish_retained = was_retained && same_grip && use_retained_pose;
   const bool canceled = !was_retained && d.fire;
   const bool from_drawn = !reloading && (finish_retained || canceled) && can_land &&
                          reload_pose_at && d.now >= reload_pose_at && d.now - reload_pose_at <= 40;
   if (from_drawn) {
     d.grip.aim_reload.departed = true;
     d.grip.aim_reload.canceled = canceled;
-  } else if (!guided || reloading) d.grip.aim_reload.canceled = false;
+    d.grip.aim_reload.retained_handoff = finish_retained;
+  } else if (!guided || reloading) {
+    d.grip.aim_reload.canceled = d.grip.aim_reload.retained_handoff = false;
+  }
   d.grip.aim_reload.reload_pose_at = 0;
   const bool save_reload = guided && reloading && can_land && (!carry_pose || d.plant.arm[0].share == 0) &&
-                           (retained ? aiming && d.grip.aim_reload.has_hold : !returning);
+                           (retained ? use_retained_pose : !returning);
   bool wanted = fitted && (!d.grip.action || retained || returning);
   const bool native_contact = !wanted || native_hand_with_gun();
   /* round 67b: the game has the hand elsewhere (an action it does not flag: an ammo check, a melee, a throw or stim with
@@ -2423,7 +2430,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   if (!guided || !continue_hold || (!reloading && !wanted)) {
     d.grip.aim_reload.has_hold = d.grip.aim_reload.departed = d.grip.aim_reload.planted = false;
     d.grip.aim_reload.started = 0;
-    d.grip.aim_reload.canceled = false;
+    d.grip.aim_reload.canceled = d.grip.aim_reload.retained_handoff = false;
   } else if (reloading && (!returning || !wanted)) {
     d.grip.aim_reload.started = 0;
     d.grip.aim_reload.planted = false;
@@ -2549,7 +2556,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   }
   if (!aimed_path) {
     if (!reloading) {
-      d.grip.aim_reload.departed = d.grip.aim_reload.canceled = false;
+      d.grip.aim_reload.departed = d.grip.aim_reload.canceled = d.grip.aim_reload.retained_handoff = false;
       d.grip.aim_reload.started = 0;
       if (!native_contact) have = false;
     }
@@ -4265,7 +4272,7 @@ bool tfp_arm_drive_render(uint64_t world, bool game_thread) {
   } else if (d.gik.alone && gik_alone_frame(world)) return d.owned != 0; /* round 67: the reach's joints go back after the draw */
   /* Not driven: nothing of the binding is kept, and what is written goes back to the game's values. */
   d.grip.aim_reload.has_hold = d.grip.aim_reload.departed = d.grip.aim_reload.planted = false;
-  d.grip.aim_reload.canceled = false;
+  d.grip.aim_reload.canceled = d.grip.aim_reload.retained_handoff = false;
   d.grip.aim_reload.started = d.grip.aim_reload.reload_pose_at = 0;
   d.plant.at = d.melee_started = 0;
   d.plant.support_following = false;

@@ -5566,8 +5566,10 @@ static void test_planted_reload_retained_grip(void) {
   TfpGraftLocal shoulder = game_locals[10];
   shoulder.position[0] += .10f;
   put(locals_of(RIG) + 64 * 10, &shoulder, sizeof shoulder);
+  vis_take();
   const TfpArmHands first_after_reload = planted_draw(4544);
   CHECK(!first_after_reload.reloading && first_after_reload.has_reach);
+  CHECK(vis_take().reach_frames == 1);
   CHECK(hand_trace_gap(first_after_reload.left_wrist, last_reload.left_wrist) < .001f);
   CHECK(hand_trace_gap(first_after_reload.left_elbow, last_reload.left_elbow) < .001f);
   put(AVATAR + FP_AVATAR_FLAGS + 6, (uint8_t[]){0}, 1);
