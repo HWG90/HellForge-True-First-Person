@@ -7584,7 +7584,10 @@ needs a live retest.
 
 [Deadeye reload overlap measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/deadeye-reload-casing.gHcqjndm/reload-report.json) ·
 [Reload overlap footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/deadeye-reload-casing.gHcqjndm/deadeye-reload-overlap.mp4) ·
-[Casing regression](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/deadeye-reload-casing.gHcqjndm/test-current.log)
+[Casing regression](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/deadeye-reload-casing.gHcqjndm/test-current.log) ·
+[Staged DLL receipt](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-deadeye-reload-trial/072fb81/receipt.json) ·
+[Read-only retake preflight](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/deadeye-reload-casing.gHcqjndm/retake-preflight.log) ·
+[Rollback checks](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/deadeye-reload-casing.gHcqjndm/transaction-checks.log)
 
 #### Retest the three ejection paths in one launch
 
