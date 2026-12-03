@@ -7625,8 +7625,10 @@ the in-game inventory wheel and verified the saved settings.
 A newly spawned MG-43 with the same three mounted parts repeated the
 support-slot comparison. The player strafed at 4.05–4.12 m/s. The four
 moving casings started 130–133 mm from the port, and all six belt
-links reached the renderer at their queued positions. The capture
-runner again restored the original equipment and saved settings.
+links reached the renderer at their queued positions. In all four
+strafe shots, the queued casing origin matched the earlier receiver
+pose to the recorded precision. The capture runner again restored
+the original equipment and saved settings.
 
 The staged retake verifies the DLL, baseline recordings and both
 renderer hooks before firing the same routes. It requires three
@@ -7637,6 +7639,7 @@ scoring failure restores RC4, and that the scorer rejects stale
 origins, added delay, unmatched movement and moved belt links.
 
 [Fresh support-slot measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/belt-support.7ohpjbFg/fresh-support-report.json) ·
+[Receiver pose comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/belt-support.7ohpjbFg/stale-origin-phase-report.json) ·
 [Read-only retake preflight](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/belt-support.7ohpjbFg/retake-preflight.log) ·
 [Scoring checks](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/belt-support.7ohpjbFg/scorer-checks.log) ·
 [Rollback checks](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/belt-support.7ohpjbFg/transaction-checks.log)
