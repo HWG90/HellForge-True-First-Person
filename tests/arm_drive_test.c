@@ -4954,6 +4954,23 @@ static void test_casing_alignment(void) {
   queued.values[12] -= 1.f;
   CHECK(!tfp_arm_drive_align_casing(renderer, particle, pose, &queued, &aligned));
   queued.values[12] = original_x;
+  p64(descriptor, UINT64_C(0x968211c0033dce64)); /* AR-23 */
+  CHECK(!tfp_arm_drive_align_casing(renderer, particle, pose, &queued, &aligned));
+  n32(object_of(GUN) + 0x70, 5);
+  const uintptr_t liberator_socket = names_of(GUN) + 4 * 4;
+  n32(liberator_socket, UINT32_C(0xdc0a2993));
+  TfpGraftMatrix other_socket = socket;
+  other_socket.values[13] += .020f;
+  put(worlds_of(GUN) + 4 * 64, &other_socket, sizeof other_socket);
+  CHECK(tfp_arm_drive_align_casing(renderer, particle, pose, &queued, &aligned));
+  CHECK(!memcmp(other_socket.values + 12, aligned.values + 12, 3 * sizeof(float)));
+  p64(descriptor, UINT64_C(0xa7ee1ebf58fcdf1f)); /* AR-23A is unverified */
+  CHECK(!tfp_arm_drive_align_casing(renderer, particle, pose, &queued, &aligned));
+  tfp_arm_drive_watch_casing(true);
+  CHECK(!tfp_arm_drive_casing_candidate(renderer, particle));
+  p64(descriptor, UINT64_C(0x5fecab819f96a3e8));
+  tfp_arm_drive_watch_casing(true);
+  CHECK(tfp_arm_drive_casing_candidate(renderer, particle));
   tfp_arm_drive_watch_casing(false);
   CHECK(!tfp_arm_drive_casing_candidate(renderer, particle));
   request(4);

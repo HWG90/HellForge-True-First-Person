@@ -3035,14 +3035,17 @@ static void hand_trace_reach(const Units *u, const TfpGraftMatrix *root, const T
   hands.has_reach = true;
 }
 
-static bool read_ejector(uintptr_t receiver, uint32_t *node, float position[3]) {
+#define EJECTOR UINT32_C(0x789b7d63)
+#define EJECTOR_SOCKET UINT32_C(0xdc0a2993)
+
+static bool read_ejector(uintptr_t receiver, uint32_t socket, uint32_t *node, float position[3]) {
   uint32_t nodes, names[512];
   uintptr_t at;
   if (!u32(receiver + L_UNIT_NODES, &nodes) || !nodes || nodes > sizeof names / sizeof *names ||
       !ptr(receiver + L_UNIT_NAMES, &at) || !rd(at, names, nodes * sizeof *names)) return false;
   uint32_t ejector = nodes;
   for (uint32_t i = 0; i < nodes; ++i) {
-    if (names[i] != UINT32_C(0x789b7d63)) continue; /* "ejector", the Adjudicator's casing node */
+    if (names[i] != socket) continue;
     if (ejector != nodes) return false;
     ejector = i;
   }
@@ -3053,7 +3056,18 @@ static bool read_ejector(uintptr_t receiver, uint32_t *node, float position[3]) 
   return true;
 }
 
-typedef struct { uintptr_t renderer, slot, receiver, queue; } CasingBinding;
+typedef struct {
+  uintptr_t renderer, slot, receiver, queue;
+  uint32_t socket;
+} CasingBinding;
+
+static uint32_t casing_socket(uint64_t resource) {
+  switch (resource) {
+  case UINT64_C(0x5fecab819f96a3e8): return EJECTOR;        /* BR-14 Adjudicator */
+  case UINT64_C(0x968211c0033dce64): return EJECTOR_SOCKET; /* AR-23 Liberator */
+  default: return 0;
+  }
+}
 
 static bool casing_binding(CasingBinding *binding) {
   const FpMemory *m = mem();
@@ -3069,7 +3083,7 @@ static bool casing_binding(CasingBinding *binding) {
       !ptr(m->game + 0x33266d8, &manager) || !fp_map(m, manager + 0x50, s.weapon, 65536, &index) ||
       !u32(manager + 0x38, &count) || count > 65536 || index >= count ||
       !ptr(manager + 0x68, &descriptors) || !ptr(descriptors + 8u * index, &descriptor) ||
-      !rd(descriptor, &resource, sizeof resource) || resource != UINT64_C(0x5fecab819f96a3e8) ||
+      !rd(descriptor, &resource, sizeof resource) || !(binding->socket = casing_socket(resource)) ||
       !u32(descriptor + 8, &entity) || entity != s.weapon || !ptr(manager + 0x78, &rows))
     return false;
   binding->slot = rows + 0xa8u * index + 0x90u;
@@ -3123,7 +3137,7 @@ bool tfp_arm_drive_align_casing(uintptr_t renderer, uint32_t particle, uintptr_t
       !u32(binding.slot, &pooled) || pooled != particle || !casing_emit_follows(binding.queue, pose, particle))
     return false;
   float position[3];
-  if (!read_ejector(binding.receiver, &node, position)) return false;
+  if (!read_ejector(binding.receiver, binding.socket, &node, position)) return false;
   const float gap = grip_gap(queued->values + 12, position);
   if (!(gap >= .005f && gap <= .30f)) return false;
   *aligned = *queued;
@@ -4689,7 +4703,7 @@ bool tfp_arm_drive_render(uint64_t world, bool game_thread) {
 
   TfpArmEjector sample = {.now=d.now, .weapon=u.weapon_ref, .animated=d.on, .reloading=s.reloading, .fire_down=d.fire};
   uint32_t node;
-  if (!read_ejector(u.weapon, &node, sample.entry)) return arm_drive_render(world, game_thread);
+  if (!read_ejector(u.weapon, EJECTOR, &node, sample.entry)) return arm_drive_render(world, game_thread);
   const bool put_back = arm_drive_render(world, game_thread);
   TfpGraftMatrix pose;
   if (unit(u.weapon_ref) == u.weapon && world_of(u.weapon, node, &pose)) {
