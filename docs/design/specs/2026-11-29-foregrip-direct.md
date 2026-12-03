@@ -6202,3 +6202,25 @@ motion and establishes the size of the correction alone.
 
 [Rendered reload timing](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carry-handoff/archive-timing.json) ·
 [Carry release replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carry-handoff/release-replay.json)
+
+#### Exercise render-only carry copies
+
+The C prototype applies the same eased transform around the native
+placement origin to copies of the rig, gun and attachment palettes.
+The rig's view node keeps its original matrix. A new rig or weapon
+starts with zero correction. The reload uses its current native pose
+from the first update and releases the last carry correction over
+167 ms. The test currently consumes complete palettes because the
+engine's skin messages can cover different subsets of the nodes.
+
+On 1,218 sampled draws from the fitted Liberator recordings, the C
+output matched the modeled weapon socket to within 0.001 mm and kept
+both wrists within 0.001 mm of their original offsets from the socket.
+The currently equipped fitted Adjudicator exposed CPU render
+palettes for the rig, receiver and all four attached units on each
+of 36 coherent reads. This establishes where to obtain the full
+native palettes. The live draw still needs a verified consumer for
+the assembled copies and a check of the first shot after carry.
+
+[C render replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carry-handoff/c-render-replay.json) ·
+[Fitted Adjudicator palette inventory](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carry-handoff/render-graph-5fecab819f96a3e8.json)

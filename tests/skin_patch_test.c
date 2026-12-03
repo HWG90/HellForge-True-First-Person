@@ -7,6 +7,7 @@
  *
  *   skin_patch_test */
 #include "skin_patch.h"
+#include "carry_presentation.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -37,6 +38,101 @@ static float first(uint8_t *node, uint32_t i) {
   memcpy(&v, m.matrices + i * TFP_SKIN_MATRIX, 4);
   return v;
 }
+
+static TfpGraftMatrix rigid(float x, float y, float z) {
+  return (TfpGraftMatrix){.values = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1}};
+}
+
+static void pack_palette_node(uint8_t *out, const TfpGraftMatrix *pose) {
+  for (unsigned r = 0; r < 3; ++r)
+    for (unsigned c = 0; c < 4; ++c) memcpy(out + 4*(4*r+c), &pose->values[4*c+r], 4);
+}
+
+static TfpGraftMatrix unpack_palette_node(const uint8_t *packed) {
+  TfpGraftMatrix pose = {.values = {[15] = 1}};
+  for (unsigned r = 0; r < 3; ++r)
+    for (unsigned c = 0; c < 4; ++c) memcpy(&pose.values[4*c+r], packed + 4*(4*r+c), 4);
+  return pose;
+}
+
+static void assert_matrix_close(TfpGraftMatrix a, TfpGraftMatrix b) {
+  for (unsigned n = 0; n < 16; ++n) CHECK(fabsf(a.values[n] - b.values[n]) < 1e-4f);
+}
+
+static void test_carry_presentation(void) {
+  const float half = 2.5f * TFP_PI / 360;
+  const TfpQ rotation = tfp_q(sinf(half), 0, 0, cosf(half)), identity = tfp_q_identity();
+  TfpCarryPresentation state = {0};
+  TfpCarryBinding binding = {.scene = 1, .rig = 2, .weapon = 3};
+  TfpQ shown;
+  CHECK(!tfp_carry_presentation_step(&state, binding, 100, TFP_CARRY_STANDING, rotation, &shown));
+  for (unsigned ms = 133; ms <= 265; ms += 33)
+    CHECK(tfp_carry_presentation_step(&state, binding, ms, TFP_CARRY_STANDING, rotation, &shown));
+  CHECK(tfp_carry_presentation_step(&state, binding, 267, TFP_CARRY_STANDING, rotation, &shown));
+  CHECK(fabsf(shown.x - rotation.x) < 1e-6f);
+  CHECK(tfp_carry_presentation_step(&state, binding, 300, TFP_CARRY_RELOAD, identity, &shown));
+  CHECK(fabsf(shown.x - rotation.x) < 1e-6f); /* same correction on the first reload pose */
+  CHECK(tfp_carry_presentation_step(&state, binding, 333, TFP_CARRY_RELOAD, identity, &shown));
+  const float partial = shown.x;
+  CHECK(partial > 0 && partial < rotation.x);
+  CHECK(tfp_carry_presentation_step(&state, binding, 333, TFP_CARRY_RELOAD, identity, &shown));
+  CHECK(fabsf(shown.x - partial) < 1e-7f);
+  CHECK(tfp_carry_presentation_step(&state, binding, 366, TFP_CARRY_RELOAD, identity, &shown));
+  CHECK(shown.x < partial);
+  CHECK(tfp_carry_presentation_step(&state, binding, 399, TFP_CARRY_RELOAD, identity, &shown));
+  CHECK(tfp_carry_presentation_step(&state, binding, 432, TFP_CARRY_RELOAD, identity, &shown));
+  CHECK(!tfp_carry_presentation_step(&state, binding, 467, TFP_CARRY_RELOAD, identity, &shown));
+  CHECK(shown.x == identity.x && shown.w == identity.w);
+  CHECK(!tfp_carry_presentation_step(&state, binding, 480, TFP_CARRY_STANDING, rotation, &shown));
+  CHECK(tfp_carry_presentation_step(&state, binding, 513, TFP_CARRY_STANDING, rotation, &shown));
+  TfpCarryBinding replacement = binding;
+  replacement.weapon++;
+  CHECK(!tfp_carry_presentation_step(&state, replacement, 546, TFP_CARRY_RELOAD, identity, &shown));
+  CHECK(!tfp_carry_presentation_step(&state, replacement, 579, TFP_CARRY_STANDING, rotation, &shown));
+  CHECK(tfp_carry_presentation_step(&state, replacement, 612, TFP_CARRY_STANDING, rotation, &shown));
+  CHECK(!tfp_carry_presentation_step(&state, replacement, 700, TFP_CARRY_RELOAD, identity, &shown));
+  CHECK(!tfp_carry_presentation_step(&state, replacement, 720, TFP_CARRY_NATIVE, identity, &shown));
+
+  TfpGraftMatrix view = rigid(30, 20, 520), pivot = rigid(30.1f, 20, 520);
+  view.values[0] = 0, view.values[1] = 1, view.values[4] = -1, view.values[5] = 0;
+  TfpGraftMatrix transform;
+  CHECK(tfp_carry_presentation_transform(rotation, &view, &pivot, &transform));
+  const TfpGraftMatrix new_pivot = tfp_graft_product(&pivot, &transform);
+  for (unsigned i = 12; i <= 14; ++i) CHECK(fabsf(new_pivot.values[i] - pivot.values[i]) < 1e-4f);
+  CHECK(transform.values[2] < -.04f && fabsf(transform.values[1]) < 1e-6f); /* view-local X maps to world Y */
+
+  enum { B = TFP_SKIN_MATRIX };
+  const uint32_t graphs[] = {71, 72, 73};
+  uint8_t rig[3*B], receiver[B], attachments[2*B], shown_all[6*B], baseline[6*B];
+  const TfpGraftMatrix left = rigid(30.20f, 20.30f, 520.40f), right = rigid(30.37f, 20, 520.16f);
+  const TfpGraftMatrix gun = rigid(30.15f, 20.33f, 520.20f), optic = rigid(30.14f, 20.34f, 520.35f);
+  const TfpGraftMatrix grip = rigid(30.20f, 20.30f, 520.40f);
+  pack_palette_node(rig, &view), pack_palette_node(rig+B, &left), pack_palette_node(rig+2*B, &right);
+  pack_palette_node(receiver, &gun), pack_palette_node(attachments, &optic), pack_palette_node(attachments+B, &grip);
+  memcpy(baseline, rig, sizeof rig), memcpy(baseline+3*B, receiver, B), memcpy(baseline+4*B, attachments, sizeof attachments);
+  const uint8_t moves_rig[] = {0, 1, 1};
+  TfpCarryPalette palettes[] = {{rig, moves_rig, 71, 3}, {receiver, NULL, 72, 1}, {attachments, NULL, 73, 2}};
+  CHECK(tfp_carry_copy_palettes(palettes, graphs, 3, &transform, shown_all, sizeof shown_all) == sizeof shown_all);
+  CHECK(!memcmp(shown_all, baseline, B)); /* the rig's view is not part of the assembly */
+  CHECK(memcmp(shown_all+B, baseline+B, B) && memcmp(shown_all+3*B, baseline+3*B, B));
+  const TfpGraftMatrix new_gun = unpack_palette_node(shown_all+3*B);
+  const TfpGraftMatrix relatives[] = {left, right, optic, grip};
+  const unsigned offsets[] = {1, 2, 4, 5};
+  for (unsigned i = 0; i < 4; ++i) {
+    const TfpGraftMatrix posed = unpack_palette_node(shown_all+offsets[i]*B);
+    assert_matrix_close(tfp_graft_relative(&posed, &new_gun), tfp_graft_relative(&relatives[i], &gun));
+  }
+  CHECK(!memcmp(rig, baseline, sizeof rig) && !memcmp(receiver, baseline+3*B, B) &&
+        !memcmp(attachments, baseline+4*B, sizeof attachments));
+  CHECK(!tfp_carry_copy_palettes(palettes, graphs, 3, &transform, shown_all, sizeof shown_all - 1));
+  CHECK(!tfp_carry_copy_palettes(palettes, graphs, 3, &transform, rig, sizeof shown_all));
+  palettes[2].graph = 74;
+  CHECK(!tfp_carry_copy_palettes(palettes, graphs, 3, &transform, shown_all, sizeof shown_all));
+  palettes[2].graph = 73;
+  palettes[2].source = NULL;
+  CHECK(!tfp_carry_copy_palettes(palettes, graphs, 3, &transform, shown_all, sizeof shown_all));
+}
+
 int main(void) {
   static uint8_t a[4096], b[4096], c[4096];
   const int32_t idx[5] = {0, 7, 10, 12, 13}, other[5] = {0, 7, 10, 12, 14};
@@ -143,6 +239,7 @@ int main(void) {
     CHECK(tfp_skin_early_keep(&e, (const uint8_t *)game, (const uint8_t *)game, N, &game[7], &game[7]) == 0); /* the reach moved nothing */
     CHECK(tfp_skin_early_keep(&e, (const uint8_t *)game, (const uint8_t *)reach, N, NULL, &reach[7]) == 0 && !e.nodes); /* no root */
   }
-  printf("skin patch: %u checks passed\n", checks);
+  test_carry_presentation();
+  printf("skin patch and carry presentation: %u checks passed\n", checks);
   return 0;
 }
