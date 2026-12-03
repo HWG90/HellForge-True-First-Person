@@ -7030,6 +7030,24 @@ The event measurement does not time the casing's appearance
 on screen. The original fitted Adjudicator and first-person
 view were restored.
 
+In those six shots the event position was within 0.01 mm of
+the previous receiver palette in both views. The next palette
+was 44.87–51.73 mm from the event while strafing in third
+person and 52.59–55.25 mm while strafing in first person.
+The native receiver's port moved 1.44–2.57 ms after the event
+and the palette matched it at 2.83–4.12 ms. These are sample
+times for the receiver and event, independent of how long
+the finished casing took to become visible. The correction
+can preserve the pump timing while using the updated port.
+
+The retake runner verifies video against the window belonging
+to the trial process. A hidden RC4 window before restart can
+still provide the reference traces from the sealed control.
+If video is unavailable during the trial, the measurements
+and the missing capture are recorded. The rifle scorer now
+passes a failure back to the runner so rollback cannot make a
+misaligned candidate look like a successful comparison.
+
 #### Time the fitted Adjudicator's moving regrip on RC4
 
 One filmed strafe reload in each Animated Arms mode captured
