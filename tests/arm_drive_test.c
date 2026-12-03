@@ -5452,24 +5452,36 @@ static void test_casing_alignment(void) {
 }
 
 static const uintptr_t casing_projectile_record = 0x900280000ULL;
-typedef enum { CASING_CARBINE, CASING_DEADEYE, CASING_MG43 } AuthoredCasingFixture;
+typedef enum { CASING_CARBINE, CASING_DEADEYE, CASING_MG43, CASING_STALWART } AuthoredCasingFixture;
 static const struct {
   uint64_t resource, effect, belt_effect;
-  uint32_t particle, anim_event;
+  uint32_t particle, belt_particle, socket, anim_event;
   unsigned move_index, event_index;
-  float origin[3], port[3];
+  float origin[3], port[3], belt_origin[3];
 } authored_casings[] = {
   [CASING_CARBINE] = {
-    UINT64_C(0xa7ee1ebf58fcdf1f), UINT64_C(0x5ae9276989f2bd5e), 0, 4036, 0, 5, 0,
-    {.89675438f, 24.22788811f, 521.49859619f}, {1.03111959f, 24.23010826f, 521.47918701f},
+    .resource = UINT64_C(0xa7ee1ebf58fcdf1f), .effect = UINT64_C(0x5ae9276989f2bd5e),
+    .particle = 4036, .socket = UINT32_C(0x789b7d63), .move_index = 5,
+    .origin = {.89675438f, 24.22788811f, 521.49859619f}, .port = {1.03111959f, 24.23010826f, 521.47918701f},
   },
   [CASING_DEADEYE] = {
-    UINT64_C(0xe6d932be83729076), UINT64_C(0xcda482684a202fd2), 0, 64486, UINT32_C(0xd9772077), 0, 0,
-    {1.92646039f, 61.52181625f, 521.39544678f}, {1.97398996f, 61.53544235f, 521.39166260f},
+    .resource = UINT64_C(0xe6d932be83729076), .effect = UINT64_C(0xcda482684a202fd2),
+    .particle = 64486, .socket = UINT32_C(0x789b7d63), .anim_event = UINT32_C(0xd9772077),
+    .origin = {1.92646039f, 61.52181625f, 521.39544678f}, .port = {1.97398996f, 61.53544235f, 521.39166260f},
   },
   [CASING_MG43] = {
-    UINT64_C(0x11c27d3babb38956), UINT64_C(0x7fdd884ecd57231b), UINT64_C(0x8c0983098f06373f), 61391, 0, 5, 1,
-    {1.26647413f, 61.34154129f, 521.41357422f}, {1.39719260f, 61.35975266f, 521.39697266f},
+    .resource = UINT64_C(0x11c27d3babb38956), .effect = UINT64_C(0x7fdd884ecd57231b),
+    .belt_effect = UINT64_C(0x8c0983098f06373f), .particle = 61391, .belt_particle = 66282,
+    .socket = UINT32_C(0x789b7d63), .move_index = 5, .event_index = 1,
+    .origin = {1.26647413f, 61.34154129f, 521.41357422f}, .port = {1.39719260f, 61.35975266f, 521.39697266f},
+    .belt_origin = {1.26525962f, 61.33213425f, 521.44836426f},
+  },
+  [CASING_STALWART] = {
+    .resource = UINT64_C(0xa6a735accb4a327f), .effect = UINT64_C(0x5ae9276989f2bd5e),
+    .belt_effect = UINT64_C(0x8055bf0900902d9a), .particle = 4036, .belt_particle = 69189,
+    .socket = UINT32_C(0x50b98e76), .move_index = 5,
+    .origin = {1.37223148f, 61.14117050f, 521.48651123f}, .port = {1.50692415f, 61.14787674f, 521.47106934f},
+    .belt_origin = {1.31904161f, 61.22171021f, 521.53454590f},
   },
 };
 
@@ -5498,10 +5510,10 @@ static void test_authored_casing_alignment(AuthoredCasingFixture fixture) {
   const uintptr_t event = events + 52 * event_index, belt_event = event + 52;
   const uint32_t particle = authored_casings[fixture].particle;
   const uint32_t anim_event = authored_casings[fixture].anim_event;
-  const uint32_t socket = UINT32_C(0x789b7d63), eject = UINT32_C(0xb232fef2);
+  const uint32_t socket = authored_casings[fixture].socket, eject = UINT32_C(0xb232fef2);
   const uint64_t resource = authored_casings[fixture].resource, effect = authored_casings[fixture].effect;
   const uint64_t belt_effect = authored_casings[fixture].belt_effect;
-  const uint32_t belt_particle = 66282;
+  const uint32_t belt_particle = authored_casings[fixture].belt_particle;
   const uintptr_t names = names_of(GUN), palette = worlds_of(GUN);
   p64(memory.game + 0x346bfa0, WORLD), p64(WORLD + 0x170040, renderer);
   p64(memory.game + 0x33266d8, manager), p64(manager + 0x50, buckets);
@@ -5551,7 +5563,7 @@ static void test_authored_casing_alignment(AuthoredCasingFixture fixture) {
     uint8_t saved_link[52];
     if (belt_effect) {
       TfpGraftMatrix link = ID;
-      memcpy(link.values + 12, (float[]){1.26525962f, 61.33213425f, 521.44836426f}, 12);
+      memcpy(link.values + 12, authored_casings[fixture].belt_origin, 12);
       const uintptr_t link_emit = emit + 2 * 96;
       n32(counter, move_index + 4), n32(link_emit, belt_particle), n32(link_emit + 4, eject), p64(link_emit + 88, 4);
       tfp_arm_drive_note_scene_casing(renderer, belt_particle, pose + 2 * 96, &link);
@@ -7281,6 +7293,7 @@ int main(int argc, char **argv) {
   test_authored_casing_alignment(CASING_CARBINE);
   test_authored_casing_alignment(CASING_DEADEYE);
   test_authored_casing_alignment(CASING_MG43);
+  test_authored_casing_alignment(CASING_STALWART);
   test_scene_casing_alignment();
   test_planted_carry();
   test_body_skin_mount();

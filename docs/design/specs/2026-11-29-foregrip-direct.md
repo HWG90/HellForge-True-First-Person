@@ -7644,6 +7644,25 @@ origins, added delay, unmatched movement and moved belt links.
 [Scoring checks](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/belt-support.7ohpjbFg/scorer-checks.log) ·
 [Rollback checks](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/belt-support.7ohpjbFg/transaction-checks.log)
 
+The fitted M-105 Stalwart reproduced the offset in the normal support
+slot. All four strafe births were 134–136 mm from the visible port,
+and both stationary births were within 0.17 mm. The Stalwart used
+its own `ejector_port` socket and shared casing particle 4036 with
+the Carbine. Its separate belt-link effect used particle 69189 in
+the adjacent weapon slot. All six pairs reached the same renderer
+event type, and the links kept their queued positions.
+
+The Stalwart's recorded position and event slots now feed the native
+casing regression. It verifies that the casing correction leaves the
+paired link untouched while using the Stalwart's own socket despite
+the shared casing effect. The fit, original equipment and saved
+settings were verified in the RC4 capture. The staged correction
+still needs a live comparison on the Stalwart.
+
+[Stalwart measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/stalwart-casing.ULsULq4k/belt-report.json) ·
+[Stalwart support-slot footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/stalwart-casing.ULsULq4k/stalwart-rc4-strafe.mp4) ·
+[Native fixture result](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/stalwart-casing.ULsULq4k/test-current.log)
+
 #### Time the fitted Adjudicator's moving regrip on RC4
 
 One filmed strafe reload in each Animated Arms mode captured
