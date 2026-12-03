@@ -550,3 +550,37 @@ suite passed 2,818,538 checks on all 120 recorded frames.
 [Comparison frames](/home/goose/.cache/tfp-rc4-b01.Dp7DlAIq/sleeve-actions.jpg) ·
 [Reload and ADS exit frames](/home/goose/.cache/tfp-rc4-b01.Dp7DlAIq/sleeve-regrip.jpg) ·
 [Timing and refill receipt](/home/goose/.cache/tfp-rc4-b01.Dp7DlAIq/action-draw-proof.json)
+
+### RC4 regular mission qualification
+
+A fresh HellForge session loaded the exact RC4 bundle and deployed
+from the normal ship into a solo Trivial Terminid mission. Riggs'
+Room was absent in this session. The 120° field of view came from
+the regular locked-view setting. The ship armory fitted the AR-23
+Liberator with the Vertical Foregrip, 2× tube red dot and extended
+magazine, and equipped FS-05 Marksman. The unit graph confirmed
+the foregrip and magazine belonged to the equipped rifle and used
+its pose matrices after deployment.
+
+Both arms stayed planted on all 237 sampled draws while panning
+and strafing before the reload and all 247 sampled draws after it.
+Swapping to the sidearm interrupted the first reload and preserved
+the 42 rounds in the Liberator. The completed reload restored 46
+chamber-inclusive rounds, and follow-up fire left 44. The 15°
+crouch adjustment held across all 233 driven reload draws. Full
+aim held the neutral knee pose, and the crouch adjustment returned
+on exiting aim and eased to neutral on standing.
+
+The 60 FPS recording shows the support hand releasing for the
+magazine exchange, returning to the grip and staying planted
+during the short pan and strafe. The first of ten consecutive
+fully planted draws within 2 mm of the grip was 294 ms after
+reload exit. There was no visible shoulder obstruction in the
+recorded transitions. The normal mission and the isolated
+Roadblock/B-01 redress tests qualify the regular rig for 0.7.1 on
+HellForge build 25480438.
+
+[RC4 loader receipt](/home/goose/.cache/tfp-rc4-mission.ARs9hxci/bundle-loader.json) ·
+[Mission footage](/home/goose/.cache/tfp-rc4-mission.ARs9hxci/liberator-mission-reload.mp4) ·
+[Regrip frames](/home/goose/.cache/tfp-rc4-mission.ARs9hxci/liberator-regrip-frames.jpg) ·
+[Loadout and draw measurements](/home/goose/.cache/tfp-rc4-mission.ARs9hxci/mission-armor-proof.json)
