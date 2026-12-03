@@ -1467,6 +1467,7 @@ static void casing_move(void *renderer, uint32_t particle, const TfpGraftMatrix 
   TfpGraftMatrix queued, aligned;
   if ((uintptr_t)_ReturnAddress() == tfp_win_exe() + 0x2f1f2d &&
       (DWORD)InterlockedCompareExchange(&casing_align_thread, 0, 0) == GetCurrentThreadId() &&
+      tfp_arm_drive_casing_candidate((uintptr_t)renderer, particle) &&
       tfp_win_read((uintptr_t)pose, &queued, sizeof queued) &&
       tfp_arm_drive_align_casing((uintptr_t)renderer, particle, &queued, &aligned)) {
     pose = &aligned;
@@ -1491,8 +1492,10 @@ static void casing_align_tick(void) {
         hf->hook(owner, exe + 0x181f20, casing_move, &casing_move_original) == 0;
     say("Casing alignment trial: %s", casing_align_hooked ? "renderer move active" : "renderer move refused");
   }
-  if (casing_align_hooked)
+  if (casing_align_hooked) {
+    tfp_arm_drive_watch_casing(wire.controller.enabled);
     InterlockedExchange(&casing_align_thread, wire.controller.enabled ? (LONG)GetCurrentThreadId() : 0);
+  }
   const LONG count = InterlockedCompareExchange(&casing_aligned, 0, 0);
   if (count != reported) reported = count, say("Casing alignment trial: %ld corrected moves", count);
 }

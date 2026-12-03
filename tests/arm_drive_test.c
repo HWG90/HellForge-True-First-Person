@@ -4905,12 +4905,29 @@ static void test_casing_alignment(void) {
   socket.values[13] = 25.92627f;
   socket.values[14] = 521.63647f;
   put(worlds_of(GUN) + 3 * 64, &socket, sizeof socket);
+  n32(rows + 0x90, 0);
+  tfp_arm_drive_watch_casing(true);
+  CHECK(!tfp_arm_drive_casing_candidate(renderer, particle));
+  n32(rows + 0x90, particle);
+  CHECK(tfp_arm_drive_casing_candidate(renderer, particle)); /* the pool can fill after the tick */
+  CHECK(!tfp_arm_drive_casing_candidate(renderer, particle + 1));
+  CHECK(!tfp_arm_drive_casing_candidate(renderer + 1, particle));
   CHECK(tfp_arm_drive_align_casing(renderer, particle, &queued, &aligned));
   CHECK(!memcmp(queued.values, aligned.values, 12 * sizeof(float)));
   CHECK(!memcmp(socket.values + 12, aligned.values + 12, 3 * sizeof(float)));
   CHECK(!tfp_arm_drive_align_casing(renderer, particle + 1, &queued, &aligned));
   CHECK(!tfp_arm_drive_align_casing(renderer + 1, particle, &queued, &aligned));
   CHECK(!tfp_arm_drive_align_casing(renderer, particle, &socket, &aligned));
+  const uintptr_t replacement_rows = 0x900260000ULL;
+  p64(manager + 0x78, replacement_rows);
+  n32(replacement_rows + 0x90, particle + 1);
+  CHECK(tfp_arm_drive_casing_candidate(renderer, particle));
+  CHECK(!tfp_arm_drive_align_casing(renderer, particle, &queued, &aligned));
+  tfp_arm_drive_watch_casing(true);
+  CHECK(!tfp_arm_drive_casing_candidate(renderer, particle));
+  CHECK(tfp_arm_drive_casing_candidate(renderer, particle + 1));
+  p64(manager + 0x78, rows);
+  tfp_arm_drive_watch_casing(true);
   n32(descriptor + 8, view.weapon + 1);
   CHECK(!tfp_arm_drive_align_casing(renderer, particle, &queued, &aligned));
   n32(descriptor + 8, view.weapon);
@@ -4918,6 +4935,8 @@ static void test_casing_alignment(void) {
   queued.values[12] -= 1.f;
   CHECK(!tfp_arm_drive_align_casing(renderer, particle, &queued, &aligned));
   queued.values[12] = original_x;
+  tfp_arm_drive_watch_casing(false);
+  CHECK(!tfp_arm_drive_casing_candidate(renderer, particle));
   request(4);
   CHECK(!tfp_arm_drive_align_casing(renderer, particle, &queued, &aligned));
 }

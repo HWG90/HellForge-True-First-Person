@@ -212,6 +212,7 @@ static struct {
   bool early_point; /* round 69: the drive writes before the render preparation (src/write_point.h), so "drawn" is what the screen shows */
   bool hold, ready; /* tfp_arm_drive_set_hold, tfp_arm_drive_set_hold_ready */
   bool sprinting, fire;
+  struct { uintptr_t renderer, slot; } casing_watch; /* refreshed on the game thread */
   float weight;
   uint32_t retake; /* TFP_ARM_RETAKE_*: why the binding's provisional alignment is to be taken once more (0: it is not): align() */
   bool settling;   /* round 84 (TFP_ARM_RETAKE_DRAW): settle_at is what a frame would align to, unchanged since settle_since */
@@ -3052,16 +3053,14 @@ static bool read_ejector(uintptr_t receiver, uint32_t *node, float position[3]) 
   return true;
 }
 
-bool tfp_arm_drive_align_casing(uintptr_t renderer, uint32_t particle,
-                               const TfpGraftMatrix *queued, TfpGraftMatrix *aligned) {
+static bool casing_binding(uintptr_t *renderer, uintptr_t *slot, uintptr_t *receiver) {
   const FpMemory *m = mem();
   TfpSnapshot s;
   Units u;
-  uintptr_t world, system, manager, descriptors, descriptor, rows;
-  uint32_t index, count, entity, pooled, node;
+  uintptr_t world, manager, descriptors, descriptor, rows;
+  uint32_t index, count, entity;
   uint64_t resource;
-  if (!d.has_host || !particle || particle == UINT32_MAX || !tfp_graft_rigid(queued) ||
-      !ptr(m->game + 0x346bfa0, &world) || !ptr(world + 0x170040, &system) || system != renderer ||
+  if (!d.has_host || !ptr(m->game + 0x346bfa0, &world) || !ptr(world + 0x170040, renderer) ||
       !tfp_snapshot(m, TFP_SNAPSHOT_FULL, &s, NULL, 0) || s.camera_kind != 6 ||
       !s.safe || s.aiming || s.shoulder_aim || s.reloading || s.weapon_transition ||
       prove(world, &s, false, &u) != TFP_ARM_NONE ||
@@ -3069,11 +3068,42 @@ bool tfp_arm_drive_align_casing(uintptr_t renderer, uint32_t particle,
       !u32(manager + 0x38, &count) || count > 65536 || index >= count ||
       !ptr(manager + 0x68, &descriptors) || !ptr(descriptors + 8u * index, &descriptor) ||
       !rd(descriptor, &resource, sizeof resource) || resource != UINT64_C(0x5fecab819f96a3e8) ||
-      !u32(descriptor + 8, &entity) || entity != s.weapon ||
-      !ptr(manager + 0x78, &rows) || !u32(rows + 0xa8u * index + 0x90u, &pooled) || pooled != particle)
+      !u32(descriptor + 8, &entity) || entity != s.weapon || !ptr(manager + 0x78, &rows))
+    return false;
+  *slot = rows + 0xa8u * index + 0x90u;
+  *receiver = u.weapon;
+  return true;
+}
+
+void tfp_arm_drive_watch_casing(bool enabled) {
+  uintptr_t renderer, slot, receiver;
+  if (enabled && casing_binding(&renderer, &slot, &receiver)) {
+    d.casing_watch.renderer = renderer;
+    d.casing_watch.slot = slot;
+  } else {
+    d.casing_watch.renderer = d.casing_watch.slot = 0;
+  }
+}
+
+bool tfp_arm_drive_casing_candidate(uintptr_t renderer, uint32_t particle) {
+  /* Ignore unrelated moves before reading the queued matrix or the full pose. */
+  uint32_t pooled;
+  return particle && particle != UINT32_MAX && d.casing_watch.slot && renderer == d.casing_watch.renderer &&
+      u32(d.casing_watch.slot, &pooled) && pooled == particle;
+}
+
+bool tfp_arm_drive_align_casing(uintptr_t renderer, uint32_t particle,
+                               const TfpGraftMatrix *queued, TfpGraftMatrix *aligned) {
+  uintptr_t system, slot, receiver;
+  uint32_t pooled, node;
+  /* The cheap filter only rejects. Reprove the current owner and slot
+   * here in case the weapon or its row changed after the tick. */
+  if (!particle || particle == UINT32_MAX || !tfp_graft_rigid(queued) ||
+      !casing_binding(&system, &slot, &receiver) || system != renderer ||
+      !u32(slot, &pooled) || pooled != particle)
     return false;
   float position[3];
-  if (!read_ejector(u.weapon, &node, position)) return false;
+  if (!read_ejector(receiver, &node, position)) return false;
   const float gap = grip_gap(queued->values + 12, position);
   if (!(gap >= .005f && gap <= .30f)) return false;
   *aligned = *queued;
