@@ -7020,6 +7020,16 @@ comparison now saves the owned event timing and next receiver
 palette separately, including failed trials, so those results
 remain available when draw-copy scoring fails.
 
+The same fitted Punisher then fired while stationary and
+strafing in both views on RC4. The read-only observer matched
+the same owned weapon unit and emitter in both views. Its
+three third-person events followed the ammunition edge by
+499.57–501.20 ms and its three first-person events by
+499.33–499.69 ms. The pump delay is shared by both views.
+The event measurement does not time the casing's appearance
+on screen. The original fitted Adjudicator and first-person
+view were restored.
+
 #### Time the fitted Adjudicator's moving regrip on RC4
 
 One filmed strafe reload in each Animated Arms mode captured
