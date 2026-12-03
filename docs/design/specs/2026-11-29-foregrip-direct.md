@@ -6809,6 +6809,34 @@ temporary arm setting cleared.
 [Matched twelve-shot comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-palette-phase/shot-witness-comparison.json) ·
 [Casing replay against the rendered port](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-palette-phase/shot-replay.log)
 
+#### Qualify the fitted Breaker's casing origin
+
+The build 25480438 asset catalogue identifies 38 firearms with
+one automatic casing node and no belt effect, plus 13 with
+explicit ejection events and four with separate belt effects.
+The authored data identifies the receiver and casing assets.
+The renderer path still needs runtime proof for each route.
+
+On RC4 the fitted SG-225 Breaker consumed four rounds and
+produced four matching casing moves, each immediately before
+its own emit. The first shot populated the previously empty
+particle slot. The queue origin matched the previous rendered
+port on all four. The gap to the next rendered port reached
+49.20 mm in a right strafe, and the port read at the renderer
+event was within 0.01 mm of the next palette.
+
+The casing trial now accepts the verified SG-225 resource
+and its unique ejector socket. Its regression replays the
+four known queue indices and checks the resulting origin
+against the measured next palette. It corrects the two
+displaced shots, preserves the two already on the port and
+keeps all four within 0.15 mm. The original Adjudicator was
+returned to hand in the RC4 session. The expanded trial still
+needs its in-game retake.
+
+[Weapon casing asset audit](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-coverage/asset-audit.json) ·
+[Breaker queue and rendered-port measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-coverage/breaker/alignment.json)
+
 #### Time the fitted Adjudicator's moving regrip on RC4
 
 One filmed strafe reload in each Animated Arms mode captured

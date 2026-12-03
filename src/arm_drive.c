@@ -3071,6 +3071,7 @@ static bool read_ejector(uintptr_t receiver, uint32_t socket, uint32_t *node, fl
 
 static uint32_t casing_socket(uint64_t resource) {
   switch (resource) {
+  case UINT64_C(0x46183b50961d1328): return EJECTOR;        /* SG-225 Breaker */
   case UINT64_C(0x5fecab819f96a3e8): return EJECTOR;        /* BR-14 Adjudicator */
   case UINT64_C(0x968211c0033dce64): return EJECTOR_SOCKET; /* AR-23 Liberator */
   default: return 0;

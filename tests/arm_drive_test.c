@@ -5328,6 +5328,48 @@ static void test_casing_alignment(void) {
   n32(counter, 2);
   queued = prior_queue;
 
+  /* A fitted SG-225 uses another casing effect but the same owned
+   * move-then-emit path. Check against the subsequent receiver palette. */
+  const struct {
+    unsigned move_index;
+    TfpCasingResult expected;
+    float queued[3], port[3], drawn[3];
+  } breaker[] = {
+    {37, TFP_CASING_ALIGNED, {-4.24259520f, 61.09865189f, 520.40332031f},
+     {-4.24260f, 61.09871f, 520.40344f}, {-4.24259615f, 61.09870529f, 520.40344238f}},
+    {35, TFP_CASING_CORRECTED, {-3.85167122f, 61.28905487f, 520.44012451f},
+     {-3.81122f, 61.30993f, 520.44342f}, {-3.81121778f, 61.30992889f, 520.44342041f}},
+    {35, TFP_CASING_ALIGNED, {-4.03072977f, 61.22646332f, 520.41851807f},
+     {-4.03073f, 61.22646f, 520.41852f}, {-4.03072977f, 61.22646332f, 520.41851807f}},
+    {35, TFP_CASING_CORRECTED, {-3.95384049f, 61.26507568f, 520.44079590f},
+     {-3.90954f, 61.28617f, 520.44440f}, {-3.90953875f, 61.28617477f, 520.44439697f}},
+  };
+  const uint64_t sg225 = UINT64_C(0x46183b50961d1328);
+  const uint32_t breaker_particle = 102255;
+  p64(descriptor, sg225), p64(object_of(GUN) + 0x358, sg225);
+  n32(rows + 0x90, 0);
+  tfp_arm_drive_watch_casing(true);
+  CHECK(!tfp_arm_drive_casing_candidate(renderer, breaker_particle));
+  n32(rows + 0x90, breaker_particle);
+  for (unsigned i = 0; i < sizeof breaker / sizeof *breaker; ++i) {
+    const uintptr_t move = queue + breaker[i].move_index * 96;
+    const uintptr_t emit = move + 96;
+    n32(counter, breaker[i].move_index + 2);
+    n32(emit, breaker_particle), n32(emit + 4, UINT32_C(0xb232fef2)), p64(emit + 88, 4);
+    memcpy(queued.values + 12, breaker[i].queued, sizeof breaker[i].queued);
+    memcpy(socket.values + 12, breaker[i].port, sizeof breaker[i].port);
+    put(worlds_of(GUN) + 3 * 64, &socket, sizeof socket);
+    CHECK(tfp_arm_drive_casing_candidate(renderer, breaker_particle));
+    const TfpCasingResult result = tfp_arm_drive_align_casing(renderer, breaker_particle, move + 8, &queued, &aligned);
+    CHECK(result == breaker[i].expected);
+    const float *origin = result == TFP_CASING_CORRECTED ? aligned.values + 12 : queued.values + 12;
+    float offset[3];
+    for (unsigned j = 0; j < 3; ++j) offset[j] = origin[j] - breaker[i].drawn[j];
+    CHECK(vis_dot(offset, offset) < .00015f * .00015f);
+  }
+  p64(object_of(GUN) + 0x358, br14), n32(rows + 0x90, particle), n32(counter, 2);
+  queued = prior_queue;
+
   p64(descriptor, UINT64_C(0xa7ee1ebf58fcdf1f)); /* AR-23A is unverified */
   CHECK(tfp_arm_drive_align_casing(renderer, particle, pose, &queued, &aligned) == TFP_CASING_REFUSED);
   tfp_arm_drive_watch_casing(true);
