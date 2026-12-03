@@ -860,6 +860,57 @@ static bool fake_render_hide(uint64_t setter, uint64_t mesh) {
   vf_poke_byte((double)mesh+0xDC, (uint8_t)(vf_byte((double)mesh+0xDC) & ~1));
   return true;
 }
+static bool fake_camera_pass(uint64_t setter, uint64_t mesh, bool visible) {
+  if (!visible) return fake_render_hide(setter, mesh);
+  if ((double)setter != V(exe)+world_retail.mask_layout) return false;
+  vf_poke_byte((double)mesh+0xDC, (uint8_t)(vf_byte((double)mesh+0xDC) | 1));
+  return true;
+}
+static bool swap_sleeve_cases(void) {
+  if (!prepare("gates", 318)) return false;
+  const int failures_before = cape_failed;
+  const uint32_t body = (uint32_t)V(s_body), rig = (uint32_t)V(s_viewmodel);
+  const double rig_object = object_of(rig);
+  const uint64_t world = (uint64_t)vf_rawptr(rig_object+0x18);
+  const double body_object = object_of(body);
+  const double slots = appearance_base();
+  FakeUnit sleeve = fake_unit(10, body_object, 3);
+  FakeUnit shared = fake_unit(11, rig_object, 1);
+  hang(body_object, sleeve.object, 3);
+  hang(rig_object, shared.object, 3);
+  poke32(slots+6*4, (uint32_t)sleeve.ref);
+  poke32(slots+40+6*4, (uint32_t)sleeve.ref);
+  poke32(slots+7*4, (uint32_t)shared.ref);
+  poke32(slots+40+3*4, (uint32_t)shared.ref);
+  vf_poke_byte(sleeve.mesh[0]+0xDC, 3);
+  vf_poke_byte(sleeve.mesh[1]+0xDC, 2);
+  vf_poke_byte(sleeve.mesh[2]+0xDC, 255);
+  TfpVisText why = {0};
+  CCHECK(seat_step_why("Vtick=103720 !update", &why) && !why.present);
+  TfpHeadSleeveMask mask = {0};
+  tfp_head_sleeves_begin(head, body, rig, world+1, fake_camera_pass, &mask);
+  CCHECK(!mask.count);
+  poke64(sleeve.object+0x1D0, 0);
+  tfp_head_sleeves_begin(head, body, rig, world, fake_camera_pass, &mask);
+  CCHECK(!mask.count);
+  poke64(sleeve.object+0x1D0, (uint64_t)body_object);
+  tfp_head_sleeves_begin(head, body, rig, world, fake_camera_pass, &mask);
+  CCHECK(mask.count == 2 && unit_masks(&shared, 255));
+  CCHECK(vf_byte(sleeve.mesh[0]+0xDC) == 2 && vf_byte(sleeve.mesh[1]+0xDC) == 2 &&
+         vf_byte(sleeve.mesh[2]+0xDC) == 254);
+  /* An intervening write from the game takes precedence over the temporary mask. */
+  vf_poke_byte(sleeve.mesh[2]+0xDC, 0);
+  poke64(sleeve.object+0x1D0, (uint64_t)rig_object);
+  CCHECK(tfp_head_sleeves_end(head, fake_camera_pass, &mask) == 1 && !mask.count);
+  CCHECK(vf_byte(sleeve.mesh[0]+0xDC) == 3 && vf_byte(sleeve.mesh[1]+0xDC) == 2 &&
+         vf_byte(sleeve.mesh[2]+0xDC) == 0);
+  CCHECK(seat_step("Vtick=103780", true) && tfp_head_is_clean(head));
+  tfp_head_free(head); head = NULL;
+  tfp_model_shadow_free(&model);
+  if (cape_failed != failures_before) return false;
+  puts("head visibility: swap sleeves restore only the owned camera passes");
+  return true;
+}
 static bool cape_cases(void) {
   if (!prepare("gates", 318)) return false;
   tfp_head_set_parts(15);   /* the default: head, torso, shoulders and the cape */
@@ -1051,6 +1102,7 @@ int main(void) {
   if (!seat_cases()) return 1;
   if (!gear_cases()) return 1;
   if (!cape_cases()) return 1;
+  if (!swap_sleeve_cases()) return 1;
   if (!reparented_backpack()) return 1;
   if (!held_eye_cases()) return 1;
   if (!(watched.again > 0 && watched.again_head > 0 && watched.left > 0 && watched.put_back > 0 && watched.off > 0)) {

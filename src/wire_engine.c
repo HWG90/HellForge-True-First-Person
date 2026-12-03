@@ -1803,6 +1803,23 @@ bool tfp_wire_engine_head_render_watch(const TfpWire *w, uint32_t body, uint64_t
   St *st = ST(w);
   return st && head_on(st) && tfp_head_render_watch(st->head, body, world, hide, out);
 }
+const char *tfp_wire_engine_swap_sleeves_begin(const TfpWire *w, uint32_t body, uint64_t world,
+                                               TfpHeadCameraPass pass, TfpHeadSleeveMask *mask) {
+  St *st = ST(w);
+  TfpOpsSnapshot s;
+  TfpOpsText why = {0};
+  if (!st || !head_on(st) || !w->controller.enabled || st->head_kind != 4) return NULL;
+  if (!body) return "no held local body";
+  if (tfp_ops_player_snapshot(&st->w->ops, &s, &why) != TFP_OPS_TRUE)
+    return "local swap snapshot unavailable";
+  if (s.camera_kind != 4 || !s.weapon_transition || !s.request_local || s.body != body)
+    return "snapshot no longer in held swap";
+  return tfp_head_sleeves_begin(st->head, body, s.viewmodel, world, pass, mask);
+}
+unsigned tfp_wire_engine_swap_sleeves_end(const TfpWire *w, TfpHeadCameraPass pass, TfpHeadSleeveMask *mask) {
+  St *st = ST(w);
+  return st && st->head ? tfp_head_sleeves_end(st->head, pass, mask) : 0;
+}
 int tfp_wire_engine_head_hidden(const TfpWire *w) {
   St *st = ST(w);
   TfpHeadResult r;

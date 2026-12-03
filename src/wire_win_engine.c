@@ -39,16 +39,20 @@ const TfpWireEngineApi *tfp_win_engine_api(void) {
   return &table;
 }
 /* The verified mesh setter queues the renderer command for the default pass. */
-bool tfp_win_engine_hide_camera_mesh(uint64_t setter, uint64_t mesh) {
+bool tfp_win_engine_set_camera_mesh(uint64_t setter, uint64_t mesh, bool visible) {
 #ifdef _WIN32
   typedef void (*SetMeshPass)(void *mesh, bool visible, uint8_t passes);
   __try {
-    ((SetMeshPass)(uintptr_t)setter)((void *)(uintptr_t)mesh, false, 1);
+    ((SetMeshPass)(uintptr_t)setter)((void *)(uintptr_t)mesh, visible, 1);
   } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
   return true;
 #else
   (void)setter;
   (void)mesh;
+  (void)visible;
   return false;
 #endif
+}
+bool tfp_win_engine_hide_camera_mesh(uint64_t setter, uint64_t mesh) {
+  return tfp_win_engine_set_camera_mesh(setter, mesh, false);
 }

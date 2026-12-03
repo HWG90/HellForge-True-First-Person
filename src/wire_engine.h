@@ -20,6 +20,7 @@
 #include "engine_iface.h"
 #include "arm_engine_iface.h"
 #include "head_log.h"
+#include "head_visibility.h"
 #include <stdarg.h>
 
 typedef int TfpEngRef; /* src/engine.h's EngRef: 0 is none */
@@ -134,6 +135,9 @@ bool tfp_wire_engine_head_tick(const TfpWire *w, TfpHeadTick *out);
 struct TfpHeadRenderWatch;
 bool tfp_wire_engine_head_render_watch(const TfpWire *w, uint32_t body, uint64_t world,
                                       bool (*hide)(uint64_t setter, uint64_t mesh), struct TfpHeadRenderWatch *out);
+const char *tfp_wire_engine_swap_sleeves_begin(const TfpWire *w, uint32_t body, uint64_t world,
+                                               TfpHeadCameraPass pass, TfpHeadSleeveMask *mask);
+unsigned tfp_wire_engine_swap_sleeves_end(const TfpWire *w, TfpHeadCameraPass pass, TfpHeadSleeveMask *mask);
 
 /* The 27 Vector3 / Quaternion / Matrix4x4 value functions, computed here on 32-bit floats with the
  * engine's conventions (Quaternion.multiply(second, first); Matrix4x4.multiply(a, b) is a, then b).

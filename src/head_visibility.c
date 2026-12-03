@@ -2028,6 +2028,103 @@ bool tfp_head_render_watch(TfpHead *h, uint32_t body, uint64_t world, TfpHeadRen
   out->covered = covered && (parts & required) == required && !out->refused && out->visible == out->hidden;
   return out->checked || out->refused;
 }
+
+static bool sleeve_registry(const TfpHead *h, Registry *r) {
+  uint64_t address, objects, generations;
+  uint8_t fields[32], setter[14], command[26];
+  if (!h->has_checked || !render_read(h, h->exe+h->build->unit_registry, &address, sizeof address) || !address ||
+      !render_read(h, address+0x88, fields, sizeof fields) ||
+      !render_read(h, h->exe+h->build->mask_layout, setter, sizeof setter) ||
+      memcmp(setter, h->build->mask_layout_bytes, sizeof setter) ||
+      !render_read(h, h->exe+h->build->context_b, command, sizeof command) ||
+      memcmp(command, h->build->context_b_bytes, sizeof command)) return false;
+  memcpy(&objects, fields, sizeof objects);
+  memcpy(&generations, fields+24, sizeof generations);
+  *r = (Registry){.objects=(double)objects, .generations=(double)generations, .capacity=integer(fields,16)};
+  return objects && generations && r->capacity > 0 && r->capacity <= 0x400000;
+}
+
+static bool sleeve_unit(const TfpHead *h, const Registry *r, uint32_t ref, uint64_t world, uint64_t *object) {
+  const uint32_t slot = ref & 0x3fffff;
+  uint64_t current_world;
+  return ref && ref != UINT32_MAX && slot < r->capacity &&
+      render_read(h, r->objects+8*slot, object, sizeof *object) && *object &&
+      render_unit_current(h, r, ref, (double)*object) &&
+      render_read(h, *object+0x18, &current_world, sizeof current_world) && current_world == world;
+}
+
+const char *tfp_head_sleeves_begin(TfpHead *h, uint32_t body, uint32_t rig, uint64_t world,
+                                   TfpHeadCameraPass pass, TfpHeadSleeveMask *mask) {
+  const Observed *seen = h->observed;
+  Registry registry;
+  uint64_t rig_object;
+  uint8_t appearance[120];
+  if (mask->count || !pass || h->phase != TFP_HEAD_ACTIVE || !seen || seen->seat || seen->full_body)
+    return "armor visibility inactive";
+  if (seen->body_ref != body || !seen->has_viewmodel || seen->viewmodel != rig || seen->world != (double)world)
+    return "appearance owner changed";
+  if (!render_read(h, seen->customization+0xDC, appearance, sizeof appearance) ||
+      memcmp(appearance, seen->appearance, sizeof appearance)) return "appearance slots changed";
+  if (!sleeve_registry(h, &registry)) return "mesh registry unavailable";
+  if (!render_unit_current(h, &registry, body, seen->body) || !sleeve_unit(h, &registry, rig, world, &rig_object))
+    return "arm rig changed";
+  mask->world = world;
+  unsigned matched = 0;
+  for (unsigned i = 0; i < 30; ++i) {
+    if (i % 10 != 6 && i % 10 != 7) continue;
+    const uint32_t ref = (uint32_t)integer(appearance, 4*i);
+    if (!ref || ref == UINT32_MAX || ref == rig || ref == body) continue;
+    bool shared = false;
+    for (unsigned j = 0; j < 30; ++j) {
+      if (j == i || integer(appearance, 4*j) != ref) continue;
+      if (j < i || (j % 10 != 6 && j % 10 != 7)) shared = true;
+    }
+    uint64_t object, parent, array;
+    uint32_t count;
+    /* The stock swap moves the same appearance units to the avatar for the
+     * head-camera interval, then links them back to the rig on attachment. */
+    if (shared || !sleeve_unit(h, &registry, ref, world, &object) ||
+        !render_read(h, object+0x1D0, &parent, sizeof parent) ||
+        (parent != rig_object && parent != (uint64_t)seen->body) ||
+        !render_read(h, object+0xC8, &count, sizeof count) || count == 0 || count > 128 ||
+        !render_read(h, object+0xD0, &array, sizeof array) || !array ||
+        count > sizeof mask->rows/sizeof mask->rows[0] - mask->count) continue;
+    ++matched;
+    for (uint32_t index = 0; index < count; ++index) {
+      uint64_t mesh;
+      uint8_t bits, changed;
+      if (!render_read(h, array+16*index, &mesh, sizeof mesh) || !mesh ||
+          !render_read(h, mesh+0xDC, &bits, sizeof bits) || !(bits & 1u)) continue;
+      /* Keep the receipt if the write's readback fails. Cleanup rechecks the live row and mask. */
+      mask->rows[mask->count++] = (TfpHeadSleeveRow){object, array, mesh, ref, index, bits};
+      if (!pass(h->exe+h->build->mask_layout, mesh, false) ||
+          !render_read(h, mesh+0xDC, &changed, sizeof changed) || changed != (uint8_t)(bits & ~1u)) break;
+    }
+  }
+  return mask->count ? NULL : matched ? "verified sleeves already hidden" : "no sleeve renderers qualified";
+}
+
+unsigned tfp_head_sleeves_end(TfpHead *h, TfpHeadCameraPass pass, TfpHeadSleeveMask *mask) {
+  unsigned restored = 0;
+  Registry registry;
+  if (!mask->count || !pass || !sleeve_registry(h, &registry)) { mask->count = 0; return 0; }
+  for (unsigned i = 0; i < mask->count; ++i) {
+    const TfpHeadSleeveRow *row = &mask->rows[i];
+    uint64_t object, array, mesh;
+    uint32_t count;
+    uint8_t bits;
+    if (!sleeve_unit(h, &registry, row->ref, mask->world, &object) || object != row->unit ||
+        !render_read(h, object+0xC8, &count, sizeof count) || row->index >= count ||
+        !render_read(h, object+0xD0, &array, sizeof array) || array != row->array ||
+        !render_read(h, array+16*row->index, &mesh, sizeof mesh) || mesh != row->mesh ||
+        !render_read(h, mesh+0xDC, &bits, sizeof bits)) continue;
+    if (bits == row->before) { ++restored; continue; }
+    if (bits == (uint8_t)(row->before & ~1u) && pass(h->exe+h->build->mask_layout, mesh, true) &&
+        render_read(h, mesh+0xDC, &bits, sizeof bits) && bits == row->before) ++restored;
+  }
+  mask->count = 0;
+  return restored;
+}
 void tfp_head_debug(const TfpHead *h, TfpHeadDebug *out) {
   memset(out, 0, sizeof *out);
   out->owned = h->owned->n; out->ignored = h->ignored->n;

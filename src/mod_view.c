@@ -780,6 +780,14 @@ static void orphan_note(void) {
  * while the view is on, and the veil's counts. Reads the module's own counts; the one thing it sets is the camera
  * helper's veil (round 14): armed while the module is active, closed by the update that switched the body off. */
 static bool head_draw_probe_on, head_draw_hide_on;
+static bool swap_sleeves_test;
+static TfpHeadSleeveMask swap_sleeves;
+static unsigned sleeve_draws, sleeve_writes, sleeve_restores;
+static const char *sleeve_refusal;
+static void restore_swap_sleeves(void) {
+  if (swap_sleeves.count)
+    sleeve_restores += tfp_wire_engine_swap_sleeves_end(&wire, tfp_win_engine_set_camera_mesh, &swap_sleeves);
+}
 static bool swap_exit_supported;
 typedef struct HeadDrawSample {
   uint64_t leave, sampled_at;
@@ -858,6 +866,14 @@ static void draw_view_note(void) {
 }
 
 static uint32_t head_draw_sample(uint64_t world, bool prepare) {
+  if (swap_sleeves_test) {
+    if (prepare) restore_swap_sleeves();
+    if (!swap_sleeves.count) {
+      sleeve_refusal = tfp_wire_engine_swap_sleeves_begin(&wire, tfp_camera_lock_eye_held_body(), world,
+                                                         tfp_win_engine_set_camera_mesh, &swap_sleeves);
+      if (swap_sleeves.count) ++sleeve_draws, sleeve_writes += swap_sleeves.count;
+    }
+  }
   const uint32_t swap_body = tfp_camera_swap_exit_body();
   if (!swap_body && !head_draw_probe_on) return 0;
   static uint64_t leave;
@@ -887,6 +903,17 @@ static void head_note(void) {
   static TfpHeadLog seen;
   TfpHeadTick tick;
   char text[800];
+  if (swap_sleeves_test) {
+    static unsigned reported;
+    static const char *last_refusal;
+    restore_swap_sleeves();
+    if (sleeve_refusal && sleeve_refusal != last_refusal) say("Swap sleeves refused: %s", sleeve_refusal);
+    last_refusal = sleeve_refusal;
+    if (reported != sleeve_draws) {
+      reported = sleeve_draws;
+      say("Swap sleeves: draws=%u hidden=%u restored=%u", sleeve_draws, sleeve_writes, sleeve_restores);
+    }
+  }
   for (unsigned i = 0; i < head_draw_count; ++i) {
     const HeadDrawSample *sample = &head_draw_samples[i];
     const TfpHeadRenderWatch *rows = &sample->rows;
@@ -1140,8 +1167,9 @@ static void arms_start(void) {
   }
 #endif
   tfp_render_slot_setup(hf);
-  const bool watch_head_draw = head_draw_probe_on || swap_exit_supported;
+  const bool watch_head_draw = head_draw_probe_on || swap_exit_supported || swap_sleeves_test;
   if (watch_head_draw) tfp_render_slot_set_visibility_probe(head_draw_sample);
+  if (swap_sleeves_test) tfp_render_slot_set_visibility_restore(restore_swap_sleeves);
   if (hand_trace) tfp_render_slot_set_camera_probe(draw_view_sample);
   tfp_render_slot_set_camera_entry_enabled(draw_entry_enabled);
   tfp_arm_drive_set_bend(arms_bend);
@@ -1152,7 +1180,7 @@ static void arms_start(void) {
   }
   {
     const TfpWritePointWant want = tfp_write_point_want_animated(arms_live || arms_bend, arms_draw, visible_hand_on, arm_points, animated_prepare); /* round 85 */
-    tfp_render_slot_want_points(want.slots | (head_draw_probe_on ? 1u << (TFP_WRITE_POINT_PREPARE - 1) : 0));
+    tfp_render_slot_want_points(want.slots | ((head_draw_probe_on || swap_sleeves_test) ? 1u << (TFP_WRITE_POINT_PREPARE - 1) : 0));
     tfp_render_slot_set_mod(owner), tfp_render_slot_want_rig(want.rig), tfp_render_slot_want_skin(want.skin); /* round 74 */
     /* round 81: the early refill and the quiet put-back with the reach (the lever's reach_try.txt chooses for itself); the
      * render side's apply probe only with the lever */
@@ -1443,7 +1471,7 @@ static void arms_tick(void) {
     const bool animated = arms_live || arms_bend;
     const bool prepare_animated = anim_point_lever >= 0 ? anim_point_lever == 1 : animated_prepare; /* round 85 */
     TfpWritePointWant want = tfp_write_point_want_animated(animated, arms_draw, visible_hand_on, false, prepare_animated);
-    if (head_draw_probe_on) want.slots |= 1u << (TFP_WRITE_POINT_PREPARE - 1);
+    if (head_draw_probe_on || swap_sleeves_test) want.slots |= 1u << (TFP_WRITE_POINT_PREPARE - 1);
     if (skin_hold) want = tfp_write_point_hold_skin(want);
     const unsigned points = tfp_render_slot_points_in();
     const bool skin_hooked = tfp_render_slot_skin_hooked();
@@ -2273,6 +2301,13 @@ static void start(void) {
           fclose(head_draw_hide_file);
           head_draw_probe_on = head_draw_hide_on = true;
           say("Test: head_draw_hide.txt: hide re-shown local body mesh camera passes before render preparation");
+        }
+        strcpy(slash + 1, "swap_sleeves_test.txt");
+        FILE *sleeve_test_file = fopen(parts_path, "r");
+        if (sleeve_test_file) {
+          fclose(sleeve_test_file);
+          swap_sleeves_test = true;
+          say("Test: swap_sleeves_test.txt: mask rig sleeve camera passes during the held swap draw");
         }
 #endif
         strcpy(slash + 1, "swap_clear_trace.txt");

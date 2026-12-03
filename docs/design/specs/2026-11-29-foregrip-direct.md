@@ -5856,3 +5856,36 @@ attachment.
 [Quarter-speed control and sleeve comparison](/home/goose/.cache/tfp-plasma-cape-isolation.eoNTRB1L/plasma-sleeve-isolation.mp4) ·
 [Per-frame visibility measurements](/home/goose/.cache/tfp-plasma-cape-isolation.eoNTRB1L/visibility-timeline.json) ·
 [Live sleeve identities](/home/goose/.cache/tfp-plasma-cape-isolation.eoNTRB1L/plasma-arms-hidden-visibility.json)
+
+### Hide the reparented sleeves only for the swap draw
+
+A frame-by-frame read of the four live sleeve units showed what the
+armor watch missed. All four moved from the first-person rig to the
+local body with the camera passes enabled while changing weapons.
+They linked back to the rig when the incoming gun attached. The
+rig-only predicate in the initial experiment therefore made no
+writes, and the flash still appeared.
+
+The `swap_sleeves_test.txt` experiment now qualifies the live
+appearance slots against the held local player's body and rig. It
+takes only the camera bit of the sleeves for the verified
+head-camera swap draw. Restoration checks the same generation,
+mesh location, and recorded mask. The harness fixture covers the
+reparent to the body, return to the rig, a shared slot, a foreign
+parent, and a pass changed by the game during the draw.
+
+Two ordinary turning swaps and one interrupted pump reload at
+120 FPS showed no sleeve flash on the fitted Plasma's return.
+The final log counted 6,840 temporary mask rows across the session
+and the same number restored. Every replay held 80° FOV with
+consecutive camera draws. All three follow-up shots fired and the
+support wrist was within 0.19 mm of the fitted grip. The two
+ordinary regrips settled in 235 and 260 ms. In the third take,
+the foregrip traveled 140 mm before the swap interrupted the
+reload. The support grip settled 227 ms after the Plasma drew,
+and the game completed the resumed reload. The side-by-side
+footage shows the sleeves visible on the incoming draw.
+
+[Quarter-speed comparison](/home/goose/.cache/tfp-plasma-sleeve-handoff.eJUx2SL7/plasma-sleeve-handoff-comparison.mp4) ·
+[Scoped mask and gameplay measurements](/home/goose/.cache/tfp-plasma-sleeve-handoff.eJUx2SL7/scoped-mask-proof.json) ·
+[Live parenting witness](/home/goose/.cache/tfp-plasma-sleeve-draw.wHABKYSW/swap-live-layout-witness.json)

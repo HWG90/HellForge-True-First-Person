@@ -177,6 +177,21 @@ typedef bool (*TfpHeadRenderHide)(uint64_t setter, uint64_t mesh);
 /* At the verified game-thread render point. A null hide callback makes this an observation only. */
 bool tfp_head_render_watch(TfpHead *h, uint32_t body, uint64_t world, TfpHeadRenderHide hide, TfpHeadRenderWatch *out);
 
+typedef bool (*TfpHeadCameraPass)(uint64_t setter, uint64_t mesh, bool visible);
+typedef struct TfpHeadSleeveRow {
+  uint64_t unit, array, mesh;
+  uint32_t ref, index;
+  uint8_t before;
+} TfpHeadSleeveRow;
+typedef struct TfpHeadSleeveMask {
+  uint64_t world;
+  unsigned count;
+  TfpHeadSleeveRow rows[96];
+} TfpHeadSleeveMask;
+const char *tfp_head_sleeves_begin(TfpHead *h, uint32_t body, uint32_t rig, uint64_t world,
+                                   TfpHeadCameraPass pass, TfpHeadSleeveMask *mask);
+unsigned tfp_head_sleeves_end(TfpHead *h, TfpHeadCameraPass pass, TfpHeadSleeveMask *mask);
+
 /* For tests and diagnostics: the state the Lua keeps in upvalues. */
 typedef struct TfpHeadOwnedRow {
   const char *key, *part;

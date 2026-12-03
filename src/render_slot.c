@@ -85,6 +85,7 @@ static volatile ULONGLONG tick_ms;
 static unsigned depth;                   /* game thread only */
 static char contract_text[200];
 static uint32_t (*visibility_probe)(uint64_t world, bool prepare);
+static void (*visibility_restore)(void);
 static uint32_t prepared_body;
 static uint64_t prepared_world;
 static void (*camera_probe)(uint64_t world, uint64_t camera);
@@ -92,6 +93,7 @@ static bool camera_entry_enabled;
 static unsigned camera_entries, camera_entry_restores; /* game thread */
 static unsigned swap_exits, swap_exit_restores;
 void tfp_render_slot_set_visibility_probe(uint32_t (*probe)(uint64_t world, bool prepare)) { visibility_probe = probe; }
+void tfp_render_slot_set_visibility_restore(void (*restore)(void)) { visibility_restore = restore; }
 void tfp_render_slot_set_camera_probe(void (*probe)(uint64_t world, uint64_t camera)) { camera_probe = probe; }
 void tfp_render_slot_set_camera_entry_enabled(bool on) { camera_entry_enabled = on; }
 void tfp_render_slot_camera_entry_totals(unsigned *held, unsigned *restored) {
@@ -919,6 +921,7 @@ static __declspec(noinline) void render_thunk(void *world, void *camera, void *v
   const RenderWorld original = (RenderWorld)(uintptr_t)hook.original; /* set before the slot ever held this function */
   bool acted = false, eye_held = false;
   bool swap_exit = false;
+  bool restore_visibility = false;
   TfpCameraDrawEntry eye;
   TfpWritePointDraw drawn = {false, false, false};
   InterlockedIncrement(&inflight);
@@ -937,6 +940,7 @@ static __declspec(noinline) void render_thunk(void *world, void *camera, void *v
       stamp(3);
       const uint64_t render_world = (uint64_t)(uintptr_t)world;
       const uint64_t render_camera = (uint64_t)(uintptr_t)camera;
+      restore_visibility = visibility_restore != NULL;
       const uint32_t hidden = visibility_probe ? visibility_probe(render_world, false) : 0;
       const uint32_t swap_body = prepared_world == render_world && hidden == prepared_body ? hidden : 0;
       prepared_body = 0;
@@ -956,7 +960,7 @@ static __declspec(noinline) void render_thunk(void *world, void *camera, void *v
       InterlockedIncrement(&miss_draws);
       if (drawn.missed) InterlockedIncrement(&miss_missed);
       acted = drawn.acted;
-      if (!acted && !eye_held) depth = 0;
+      if (!acted && !eye_held && !restore_visibility) depth = 0;
     }
   }
   /* An exception of the engine's own passes through; the game's values still go back and the count still comes down. */
@@ -972,7 +976,8 @@ static __declspec(noinline) void render_thunk(void *world, void *camera, void *v
       else ++camera_entry_restores;
     }
     tfp_write_point_draw_end(&wp, &drawn, &drive_ops);
-    if (acted || eye_held) depth = 0;
+    if (restore_visibility) visibility_restore();
+    if (acted || eye_held || restore_visibility) depth = 0;
     InterlockedDecrement(&inflight);
   }
 }
