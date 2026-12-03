@@ -3034,7 +3034,7 @@ static void hand_trace_reach(const Units *u, const TfpGraftMatrix *root, const T
   hands.has_reach = true;
 }
 
-static bool hand_trace_ejector(uintptr_t receiver, uint32_t *node, float position[3]) {
+static bool read_ejector(uintptr_t receiver, uint32_t *node, float position[3]) {
   uint32_t nodes, names[512];
   uintptr_t at;
   if (!u32(receiver + L_UNIT_NODES, &nodes) || !nodes || nodes > sizeof names / sizeof *names ||
@@ -3049,6 +3049,35 @@ static bool hand_trace_ejector(uintptr_t receiver, uint32_t *node, float positio
   if (ejector == nodes || !world_of(receiver, ejector, &pose)) return false;
   memcpy(position, pose.values + 12, 3 * sizeof *position);
   *node = ejector;
+  return true;
+}
+
+bool tfp_arm_drive_align_casing(uintptr_t renderer, uint32_t particle,
+                               const TfpGraftMatrix *queued, TfpGraftMatrix *aligned) {
+  const FpMemory *m = mem();
+  TfpSnapshot s;
+  Units u;
+  uintptr_t world, system, manager, descriptors, descriptor, rows;
+  uint32_t index, count, entity, pooled, node;
+  uint64_t resource;
+  if (!d.has_host || !particle || particle == UINT32_MAX || !tfp_graft_rigid(queued) ||
+      !ptr(m->game + 0x346bfa0, &world) || !ptr(world + 0x170040, &system) || system != renderer ||
+      !tfp_snapshot(m, TFP_SNAPSHOT_FULL, &s, NULL, 0) || s.camera_kind != 6 ||
+      !s.safe || s.aiming || s.shoulder_aim || s.reloading || s.weapon_transition ||
+      prove(world, &s, false, &u) != TFP_ARM_NONE ||
+      !ptr(m->game + 0x33266d8, &manager) || !fp_map(m, manager + 0x50, s.weapon, 65536, &index) ||
+      !u32(manager + 0x38, &count) || count > 65536 || index >= count ||
+      !ptr(manager + 0x68, &descriptors) || !ptr(descriptors + 8u * index, &descriptor) ||
+      !rd(descriptor, &resource, sizeof resource) || resource != UINT64_C(0x5fecab819f96a3e8) ||
+      !u32(descriptor + 8, &entity) || entity != s.weapon ||
+      !ptr(manager + 0x78, &rows) || !u32(rows + 0xa8u * index + 0x90u, &pooled) || pooled != particle)
+    return false;
+  float position[3];
+  if (!read_ejector(u.weapon, &node, position)) return false;
+  const float gap = grip_gap(queued->values + 12, position);
+  if (!(gap >= .005f && gap <= .30f)) return false;
+  *aligned = *queued;
+  memcpy(aligned->values + 12, position, sizeof position);
   return true;
 }
 
@@ -4610,7 +4639,7 @@ bool tfp_arm_drive_render(uint64_t world, bool game_thread) {
 
   TfpArmEjector sample = {.now=d.now, .weapon=u.weapon_ref, .animated=d.on, .reloading=s.reloading, .fire_down=d.fire};
   uint32_t node;
-  if (!hand_trace_ejector(u.weapon, &node, sample.entry)) return arm_drive_render(world, game_thread);
+  if (!read_ejector(u.weapon, &node, sample.entry)) return arm_drive_render(world, game_thread);
   const bool put_back = arm_drive_render(world, game_thread);
   TfpGraftMatrix pose;
   if (unit(u.weapon_ref) == u.weapon && world_of(u.weapon, node, &pose)) {

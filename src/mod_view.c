@@ -68,6 +68,11 @@ void tfp_wire_engine_allow_arms(bool allowed); /* wire_engine.c: beyond-retail s
 
 static const HfApi *hf;
 static HfMod *owner;
+#ifdef TFP_FEEL
+static bool casing_align_trial, casing_align_hooked;
+static void *casing_move_original;
+static volatile LONG casing_align_thread, casing_aligned;
+#endif
 static TfpWire wire;
 static enum { WAIT_MODULES, WAIT_PINS, RUNNING, REFUSED } stage;
 static bool told_waiting, told_fields_waiting, told_tick_thread, hook_told[TFP_WIN_HOOKS];
@@ -1454,6 +1459,44 @@ static void private_arms_tick(uint64_t now) {
   }
 }
 #endif
+#ifdef TFP_FEEL
+/* The particle renderer records its current emitter matrix when it drains
+ * the emit command. Refresh the owned casing's preceding move at that
+ * boundary, leaving the engine's emit order and velocity alone. */
+static void casing_move(void *renderer, uint32_t particle, const TfpGraftMatrix *pose) {
+  TfpGraftMatrix queued, aligned;
+  if ((uintptr_t)_ReturnAddress() == tfp_win_exe() + 0x2f1f2d &&
+      (DWORD)InterlockedCompareExchange(&casing_align_thread, 0, 0) == GetCurrentThreadId() &&
+      tfp_win_read((uintptr_t)pose, &queued, sizeof queued) &&
+      tfp_arm_drive_align_casing((uintptr_t)renderer, particle, &queued, &aligned)) {
+    pose = &aligned;
+    InterlockedIncrement(&casing_aligned);
+  }
+  ((void (*)(void *, uint32_t, const TfpGraftMatrix *))casing_move_original)(renderer, particle, pose);
+}
+
+static void casing_align_tick(void) {
+  static bool attempted;
+  static LONG reported;
+  const uintptr_t exe = tfp_win_exe();
+  if (casing_align_trial && wire.controller.enabled && !attempted) {
+    attempted = true;
+    const uint8_t move[] = {0x40,0x53,0x48,0x83,0xec,0x20,0x49,0x8b,0xd8,0xe8,0x12,0x6f,0xff,0xff};
+    const uint8_t drain[] = {0xff,0x90,0xc8,0,0,0};
+    uint8_t original[sizeof move], call[sizeof drain];
+    casing_align_hooked = hf->read_code(exe + 0x181f20, original, sizeof original) == 0 &&
+        memcmp(original, move, sizeof move) == 0 &&
+        tfp_win_read(exe + 0x2f1f27, call, sizeof call) && memcmp(call, drain, sizeof drain) == 0 &&
+        tfp_win_pin((uintptr_t)casing_move) &&
+        hf->hook(owner, exe + 0x181f20, casing_move, &casing_move_original) == 0;
+    say("Casing alignment trial: %s", casing_align_hooked ? "renderer move active" : "renderer move refused");
+  }
+  if (casing_align_hooked)
+    InterlockedExchange(&casing_align_thread, wire.controller.enabled ? (LONG)GetCurrentThreadId() : 0);
+  const LONG count = InterlockedCompareExchange(&casing_aligned, 0, 0);
+  if (count != reported) reported = count, say("Casing alignment trial: %ld corrected moves", count);
+}
+#endif
 static void arms_tick(void) {
   static uint64_t next_try, next_note;
   static bool hook_fired_told;
@@ -1462,6 +1505,7 @@ static void arms_tick(void) {
 #ifdef TFP_FEEL
   shake_try_poll(now);
   piece_try_poll(now);
+  if (casing_align_trial) casing_align_tick();
 #endif
   const bool wanted = (arms_live || arms_bend) && wire.controller.enabled;
   /* Round 63: with Animated arms off the game's own arms are posed by the game's IK onto the gun's IK_left, so the hook is
@@ -2417,6 +2461,10 @@ static void start(void) {
           *arm_switches[i] = arm_file != NULL;
         }
         tfp_arm_drive_set_hand_trace(hand_trace);
+        strcpy(slash + 1, "casing_align_trial.txt");
+        FILE *casing_file = fopen(parts_path, "r");
+        casing_align_trial = casing_file != NULL;
+        if (casing_file) fclose(casing_file);
         strcpy(slash + 1, "vault_mount_on.txt");
         FILE *vault_mount_file = fopen(parts_path, "r");
         vault_translation_trial = vault_mount_file != NULL;
@@ -3280,6 +3328,7 @@ static void session_end(HfMod *mod, HfEvent event, void *unused) {
   (void)event; (void)unused;
   unsigned restored = tfp_win_restore_slots();
 #ifdef TFP_FEEL
+  InterlockedExchange(&casing_align_thread, 0);
   restored += tfp_win_pose_restore_slots();
   restored += tfp_render_slot_restore();
 #endif
@@ -3315,6 +3364,7 @@ __declspec(dllexport) int hellforge_mod_unload(const HfApi *api, HfMod *mod, uin
     if (!why) why = tfp_arm_drive_held(); /* joint values can only be put back from the game thread */
   }
   unsigned render_restored = 0;
+  if (!why && casing_align_hooked) why = "the casing alignment trial's renderer hook stays for the session";
   if (!why) {
     /* The render hook comes out first; a world render that is inside it now (it stays inside for a whole draw)
      * must have returned before this build may be taken out of memory. */

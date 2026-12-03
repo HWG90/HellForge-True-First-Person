@@ -622,6 +622,8 @@ typedef struct TfpArmEjector {
   float entry[3], written[3];
 } TfpArmEjector;
 unsigned tfp_arm_drive_ejector_take(TfpArmEjector *out, unsigned max);
+bool tfp_arm_drive_align_casing(uintptr_t renderer, uint32_t particle,
+                               const TfpGraftMatrix *queued, TfpGraftMatrix *aligned);
 void tfp_arm_drive_set_planted(bool on, unsigned stance, bool learn);
 void tfp_arm_drive_set_sprinting(bool on);
 void tfp_arm_drive_set_plant_melee(bool on);

@@ -4878,6 +4878,50 @@ static void test_hand_trace(void) {
   tfp_arm_drive_set_hand_trace(false);
 }
 
+static void test_casing_alignment(void) {
+  fresh();
+  TfpSnapshot view;
+  CHECK(tfp_snapshot(&memory, TFP_SNAPSHOT_FULL, &view, NULL, 0) && view.safe && view.weapon_unit == GUN);
+  const uintptr_t renderer = 0x900200000ULL, manager = 0x900210000ULL, buckets = 0x900220000ULL;
+  const uintptr_t descriptors = 0x900230000ULL, descriptor = 0x900240000ULL, rows = 0x900250000ULL;
+  const uint32_t particle = 11313;
+  p64(memory.game + 0x346bfa0, WORLD), p64(WORLD + 0x170040, renderer);
+  p64(memory.game + 0x33266d8, manager);
+  p64(manager + 0x50, buckets), n32(manager + 0x58, 1), n32(manager + 0x5c, UINT32_MAX), n32(manager + 0x60, 1);
+  n32(buckets, view.weapon), n32(buckets + 4, 0);
+  n32(manager + 0x38, 1), p64(manager + 0x68, descriptors), p64(descriptors, descriptor), p64(manager + 0x78, rows);
+  p64(descriptor, UINT64_C(0x5fecab819f96a3e8)), n32(descriptor + 8, view.weapon);
+  n32(rows + 0x90, particle), n32(names_of(GUN) + 3 * 4, UINT32_C(0x789b7d63));
+
+  TfpGraftMatrix queued = ID, socket = ID, aligned;
+  queued.values[0] = 0;
+  queued.values[1] = 1;
+  queued.values[4] = -1;
+  queued.values[5] = 0;
+  queued.values[12] = .08444f;
+  queued.values[13] = 25.92534f;
+  queued.values[14] = 521.66119f;
+  socket.values[12] = .21871f;
+  socket.values[13] = 25.92627f;
+  socket.values[14] = 521.63647f;
+  put(worlds_of(GUN) + 3 * 64, &socket, sizeof socket);
+  CHECK(tfp_arm_drive_align_casing(renderer, particle, &queued, &aligned));
+  CHECK(!memcmp(queued.values, aligned.values, 12 * sizeof(float)));
+  CHECK(!memcmp(socket.values + 12, aligned.values + 12, 3 * sizeof(float)));
+  CHECK(!tfp_arm_drive_align_casing(renderer, particle + 1, &queued, &aligned));
+  CHECK(!tfp_arm_drive_align_casing(renderer + 1, particle, &queued, &aligned));
+  CHECK(!tfp_arm_drive_align_casing(renderer, particle, &socket, &aligned));
+  n32(descriptor + 8, view.weapon + 1);
+  CHECK(!tfp_arm_drive_align_casing(renderer, particle, &queued, &aligned));
+  n32(descriptor + 8, view.weapon);
+  const float original_x = queued.values[12];
+  queued.values[12] -= 1.f;
+  CHECK(!tfp_arm_drive_align_casing(renderer, particle, &queued, &aligned));
+  queued.values[12] = original_x;
+  request(4);
+  CHECK(!tfp_arm_drive_align_casing(renderer, particle, &queued, &aligned));
+}
+
 static TfpArmHands planted_draw(uint64_t at) {
   evaluate_all(RIG);
   evaluate_all(GUN);
@@ -6259,6 +6303,7 @@ int main(int argc, char **argv) {
   test_off_and_idle();
   test_shake_trace();
   test_hand_trace();
+  test_casing_alignment();
   test_planted_carry();
   test_body_skin_mount();
   test_planted_skin();
