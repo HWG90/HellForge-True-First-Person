@@ -7663,6 +7663,25 @@ still needs a live comparison on the Stalwart.
 [Stalwart support-slot footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/stalwart-casing.ULsULq4k/stalwart-rc4-strafe.mp4) ·
 [Native fixture result](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/stalwart-casing.ULsULq4k/test-current.log)
 
+The fitted MG-206 Heavy Machine Gun also reproduced the support-slot
+offset. The four moving casing births started 128–130 mm from the
+port. Both stationary births were within 0.44 mm. Its ejector socket
+hash equals the renderer event hash, and the casing used particle
+69742. The belt link shared particle 66282 with the MG-43. All six
+links kept their queued positions. The native fixture uses the
+recorded socket, queue indices and effect pair to check that the
+write changes only the casing. The older implementation fails
+this fixture at binding and the staged implementation passes.
+
+The M-1000 Maxigun spawned with an empty customization record and
+no physically mounted attachments. It was left unequipped. The
+RC4 loadout and saved settings were preserved.
+
+[Heavy Machine Gun measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/hmg-casing.cCll4Uwk/belt-report.json) ·
+[Heavy Machine Gun support-slot footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/hmg-casing.cCll4Uwk/hmg-rc4-strafe.mp4) ·
+[Native casing regression](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/hmg-casing.cCll4Uwk/test-current.log) ·
+[Maxigun fit receipt](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/maxigun-fit.iGfD7zC5/fit.json)
+
 #### Time the fitted Adjudicator's moving regrip on RC4
 
 One filmed strafe reload in each Animated Arms mode captured

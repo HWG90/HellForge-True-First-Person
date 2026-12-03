@@ -5452,7 +5452,7 @@ static void test_casing_alignment(void) {
 }
 
 static const uintptr_t casing_projectile_record = 0x900280000ULL;
-typedef enum { CASING_CARBINE, CASING_DEADEYE, CASING_MG43, CASING_STALWART } AuthoredCasingFixture;
+typedef enum { CASING_CARBINE, CASING_DEADEYE, CASING_MG43, CASING_STALWART, CASING_HMG } AuthoredCasingFixture;
 static const struct {
   uint64_t resource, effect, belt_effect;
   uint32_t particle, belt_particle, socket, anim_event;
@@ -5482,6 +5482,13 @@ static const struct {
     .socket = UINT32_C(0x50b98e76), .move_index = 5,
     .origin = {1.37223148f, 61.14117050f, 521.48651123f}, .port = {1.50692415f, 61.14787674f, 521.47106934f},
     .belt_origin = {1.31904161f, 61.22171021f, 521.53454590f},
+  },
+  [CASING_HMG] = {
+    .resource = UINT64_C(0x2152d5147b0ac418), .effect = UINT64_C(0x17c6e9bafcd646d2),
+    .belt_effect = UINT64_C(0x8c0983098f06373f), .particle = 69742, .belt_particle = 66282,
+    .socket = UINT32_C(0xb232fef2), .move_index = 3,
+    .origin = {1.31215274f, 61.41113663f, 521.37152100f}, .port = {1.44064522f, 61.42288208f, 521.35565186f},
+    .belt_origin = {1.24528885f, 61.41825867f, 521.43420410f},
   },
 };
 
@@ -7294,6 +7301,7 @@ int main(int argc, char **argv) {
   test_authored_casing_alignment(CASING_DEADEYE);
   test_authored_casing_alignment(CASING_MG43);
   test_authored_casing_alignment(CASING_STALWART);
+  test_authored_casing_alignment(CASING_HMG);
   test_scene_casing_alignment();
   test_planted_carry();
   test_body_skin_mount();
