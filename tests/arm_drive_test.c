@@ -5539,6 +5539,49 @@ static void test_scene_casing_alignment(void) {
   CHECK(tfp_arm_drive_take_scene_casing(renderer, &target, position, &pump, &reason) == TFP_CASING_CORRECTED && !reason && !pump);
   CHECK(target == emitted + 8 && !memcmp(position, pen_port, sizeof position));
   CHECK(!tfp_arm_drive_scene_casing_pending(0));
+
+  /* The fitted Breaker reused the particle across two draws, with its
+   * next event back at index zero. Each shell needs its own port pose. */
+  const uint64_t breaker = UINT64_C(0x46183b50961d1328);
+  const uint32_t breaker_particle = 31758;
+  const struct {
+    unsigned move, event;
+    float origin[3], port[3], velocity[3];
+  } breaker_pair[] = {
+    {37, 1, {1.28448653f, 24.24597931f, 521.43945312f},
+     {1.41956830f, 24.24460411f, 521.41973877f}, {4.02445f, -.05359f, -.67464f}},
+    {35, 0, {2.01511073f, 24.23448372f, 521.44458008f},
+     {2.06563663f, 24.23601341f, 521.44561768f}, {1.51946f, .05262f, .01097f}},
+  };
+  p64(object_of(GUN) + 0x358, breaker), p64(descriptor, breaker);
+  n32(rows + 0x90, breaker_particle), n32(names_of(GUN) + 3 * 4, UINT32_C(0x789b7d63));
+  tfp_arm_drive_watch_casing(true);
+  for (unsigned i = 0; i < sizeof breaker_pair / sizeof *breaker_pair; ++i) {
+    const uintptr_t move_at = queue + breaker_pair[i].move * 96;
+    const uintptr_t next_at = move_at + 96;
+    const uintptr_t event_at = events + breaker_pair[i].event * 52;
+    n32(queue + 96 * 8192, breaker_pair[i].move + 2);
+    n32(next_at, breaker_particle), n32(next_at + 4, event_hash), p64(next_at + 88, 4);
+    n32(renderer + 0x2e8, breaker_pair[i].event);
+    memcpy(queued.values + 12, breaker_pair[i].origin, sizeof breaker_pair[i].origin);
+    put(worlds_of(GUN) + 3 * 64, &queued, sizeof queued);
+    tfp_arm_drive_note_scene_casing(renderer, breaker_particle, move_at + 8, &queued);
+    CHECK(tfp_arm_drive_scene_casing_pending(renderer));
+    n32(event_at, breaker_particle), n32(event_at + 4, event_hash);
+    put(event_at + 8, breaker_pair[i].origin, 12);
+    put(event_at + 36, breaker_pair[i].velocity, 12);
+    put(event_at + 48, (uint8_t[]){1, 0, 1, 0}, 4);
+    n32(renderer + 0x2e8, breaker_pair[i].event + 1);
+    memcpy(socket.values + 12, breaker_pair[i].port, sizeof breaker_pair[i].port);
+    put(worlds_of(GUN) + 3 * 64, &socket, sizeof socket);
+    CHECK(read_fake(&f, events, expected, sizeof expected));
+    CHECK(tfp_arm_drive_take_scene_casing(renderer, &target, position, &pump, &reason) == TFP_CASING_CORRECTED && !reason && !pump);
+    CHECK(target == event_at + 8 && !memcmp(position, breaker_pair[i].port, sizeof position));
+    put(target, position, sizeof position);
+    memcpy(expected + target - events, breaker_pair[i].port, sizeof position);
+    CHECK(read_fake(&f, events, written, sizeof written) && !memcmp(written, expected, sizeof written));
+    CHECK(!tfp_arm_drive_scene_casing_pending(renderer));
+  }
 }
 
 static TfpArmHands planted_draw(uint64_t at) {

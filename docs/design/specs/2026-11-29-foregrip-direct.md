@@ -6837,6 +6837,24 @@ needs its in-game retake.
 [Weapon casing asset audit](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-coverage/asset-audit.json) ·
 [Breaker queue and rendered-port measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-coverage/breaker/alignment.json)
 
+Two-shot hip and full-aim runs on RC4 matched all twelve rounds to
+the fitted Breaker's own casing effect and next receiver palette.
+The first hip casings started 136.5–136.9 mm from the port. The second
+started 50.6–52.6 mm away after the player's strafe slowed under fire.
+The full-aim offsets were 66.0–66.9 mm. Ejection followed the
+ammunition edge within 1.3 ms, and the draw copy held each shell
+another 1.6–2.6 ms later.
+
+The new scene regression reuses the observed emitter in two
+successive draws. It checks the distinct queue positions and the
+renderer reusing its event list from index zero on the second draw.
+Each shell moves to its own port and the surrounding record bytes
+and emission velocity stay intact. The comparison restored the
+original fitted Adjudicator and saved settings. The window recorder
+had no mapped game surface for these passes.
+
+[Breaker draw births](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/breaker-draw.ljiPvxbw/rc4/draw-report.json)
+
 #### Follow the Punisher's pump-driven casing to the next draw
 
 The SG-8 defines an explicit casing animation event. In two
