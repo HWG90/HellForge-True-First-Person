@@ -5511,6 +5511,34 @@ static void test_scene_casing_alignment(void) {
   put(target, position, sizeof position);
   CHECK(read_fake(&f, events, written, sizeof written) && !memcmp(written, expected, sizeof written));
   CHECK(!tfp_arm_drive_scene_casing_pending(0));
+
+  /* The fitted Penetrator uses a distinct weapon ID on a Liberator
+   * receiver. Its right strafe advanced the ejector about 136 mm. */
+  const uint64_t penetrator = UINT64_C(0x43cb1033961a2276);
+  const uintptr_t pen_move = move + 5 * 96;
+  const float pen_origin[] = {.68561399f, 24.38209724f, 521.46862793f};
+  const float pen_port[] = {.81808031f, 24.40659142f, 521.44842529f};
+  p64(descriptor, penetrator);
+  p64(object_of(GUN) + 0x358, penetrator);
+  tfp_arm_drive_watch_casing(true);
+  CHECK(!tfp_arm_drive_casing_candidate(renderer, particle));
+  p64(object_of(GUN) + 0x358, liberator);
+  tfp_arm_drive_watch_casing(true);
+  CHECK(tfp_arm_drive_casing_candidate(renderer, particle));
+  n32(queue + 96 * 8192, 7);
+  n32(queue + 6 * 96, particle), n32(queue + 6 * 96 + 4, event_hash), p64(queue + 6 * 96 + 88, 4);
+  n32(renderer + 0x2e8, 1);
+  memcpy(queued.values + 12, pen_origin, sizeof pen_origin);
+  put(worlds_of(GUN) + 3 * 64, &queued, sizeof queued);
+  tfp_arm_drive_note_scene_casing(renderer, particle, pen_move, &queued);
+  CHECK(tfp_arm_drive_scene_casing_pending(renderer));
+  put(emitted + 8, pen_origin, sizeof pen_origin);
+  n32(renderer + 0x2e8, 2);
+  memcpy(socket.values + 12, pen_port, sizeof pen_port);
+  put(worlds_of(GUN) + 3 * 64, &socket, sizeof socket);
+  CHECK(tfp_arm_drive_take_scene_casing(renderer, &target, position, &pump, &reason) == TFP_CASING_CORRECTED && !reason && !pump);
+  CHECK(target == emitted + 8 && !memcmp(position, pen_port, sizeof position));
+  CHECK(!tfp_arm_drive_scene_casing_pending(0));
 }
 
 static TfpArmHands planted_draw(uint64_t at) {

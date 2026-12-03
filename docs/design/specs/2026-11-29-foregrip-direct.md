@@ -7250,6 +7250,35 @@ saved arm settings through its normal exit.
 
 [Renderer ownership and matched shell samples](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/a365165/comparison/control-scene-owner-centered.SCT8wqst/scene-owner-proof.json)
 
+#### Qualify the fitted Liberator Penetrator's casing path
+
+The fitted AR-23P's gameplay descriptor identifies the Penetrator.
+Its cooked receiver comes from the Penetrator model, while the native
+unit resource field used by the casing proof contains the Liberator
+family identifier. Requiring that field to equal the gameplay
+descriptor prevented the observer from binding. The corrected
+observer matched the distinct IDs to the same owned receiver unit,
+its unique `ejector_socket` at node 40 and the native scene renderer.
+The mounted vertical grip, optic, magazine and muzzle parts matched
+the fitted reference.
+
+Six RC4 casing events matched an ammunition decrement and an adjacent
+move. The ejection event followed the ammunition edge by 1.18–1.22 ms.
+Moving origins were 92–136 mm off the next drawn port with Animated Arms
+on and off. The stationary sample after the emitter was initialized
+was within 0.43 mm. The test returned the fitted Adjudicator to hand and
+restored the saved arm settings.
+
+The casing correction now accepts the proven Penetrator descriptor and
+Liberator receiver family pairing. Its regression rejects a mismatched
+receiver and replays the measured 136 mm strafe through the production
+scene path. This extends the automatic correction to one verified
+variant. The other variants in the asset audit still need their runtime
+receiver identities and ejection paths checked. The Punisher retest
+build is still pinned independently.
+
+[Fitted Penetrator casing and ownership evidence](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-coverage/penetrator-family.R7SDAbr7/casing-qualification.json)
+
 #### Time the fitted Adjudicator's moving regrip on RC4
 
 One filmed strafe reload in each Animated Arms mode captured

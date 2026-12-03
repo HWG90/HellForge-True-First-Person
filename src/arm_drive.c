@@ -3103,6 +3103,8 @@ static void hand_trace_reach(const Units *u, const TfpGraftMatrix *root, const T
 #define EJECTOR UINT32_C(0x789b7d63)
 #define EJECTOR_SOCKET UINT32_C(0xdc0a2993)
 #define PUNISHER UINT64_C(0x41eac4a03987faa0)
+#define LIBERATOR_CASING_FAMILY UINT64_C(0x968211c0033dce64)
+#define PENETRATOR_CASING_WEAPON UINT64_C(0x43cb1033961a2276)
 #define CASING_EVENT UINT32_C(0xb232fef2)
 
 static bool read_ejector(uintptr_t receiver, uint32_t socket, uint32_t *node, float position[3]) {
@@ -3123,12 +3125,17 @@ static bool read_ejector(uintptr_t receiver, uint32_t socket, uint32_t *node, fl
   return true;
 }
 
-static uint32_t casing_socket(uint64_t resource) {
+static uint32_t casing_socket(uint64_t resource, uint64_t receiver) {
+  /* The Penetrator's gameplay descriptor is distinct from the base
+   * Liberator family identifier on its live receiver. */
+  if (resource == PENETRATOR_CASING_WEAPON)
+    return receiver == LIBERATOR_CASING_FAMILY ? EJECTOR_SOCKET : 0;
+  if (receiver != resource) return 0;
   switch (resource) {
   case PUNISHER: return EJECTOR;                           /* SG-8 Punisher */
   case UINT64_C(0x46183b50961d1328): return EJECTOR;        /* SG-225 Breaker */
   case ADJUDICATOR_RESOURCE: return EJECTOR;               /* BR-14 Adjudicator */
-  case UINT64_C(0x968211c0033dce64): return EJECTOR_SOCKET; /* AR-23 Liberator */
+  case LIBERATOR_CASING_FAMILY: return EJECTOR_SOCKET;     /* AR-23 Liberator */
   default: return 0;
   }
 }
@@ -3149,8 +3156,8 @@ static bool casing_binding(CasingBinding *binding) {
       !ptr(m->game + 0x33266d8, &manager) || !fp_map(m, manager + 0x50, s.weapon, 65536, &index) ||
       !u32(manager + 0x38, &count) || count > 65536 || index >= count ||
       !ptr(manager + 0x68, &descriptors) || !ptr(descriptors + 8u * index, &descriptor) ||
-      !rd(descriptor, &resource, sizeof resource) || !(binding->socket = casing_socket(resource)) ||
-      !rd(u.weapon + L_UNIT_RESOURCE, &unit_resource, sizeof unit_resource) || unit_resource != resource ||
+      !rd(descriptor, &resource, sizeof resource) || !rd(u.weapon + L_UNIT_RESOURCE, &unit_resource, sizeof unit_resource) ||
+      !(binding->socket = casing_socket(resource, unit_resource)) ||
       !u32(descriptor + 8, &entity) || entity != s.weapon || !ptr(manager + 0x78, &rows))
     return false;
   binding->slot = rows + 0xa8u * index + 0x90u;
