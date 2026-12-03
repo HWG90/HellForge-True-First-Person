@@ -5383,6 +5383,79 @@ static void test_casing_alignment(void) {
   CHECK(tfp_arm_drive_align_casing(renderer, particle, pose, &queued, &aligned) == TFP_CASING_REFUSED);
 }
 
+static void test_pump_casing_alignment(void) {
+  fresh();
+  TfpSnapshot view;
+  CHECK(tfp_snapshot(&memory, TFP_SNAPSHOT_FULL, &view, NULL, 0) && view.safe && view.weapon_unit == GUN);
+  const uintptr_t renderer = 0x900200000ULL, manager = 0x900210000ULL, buckets = 0x900220000ULL;
+  const uintptr_t descriptors = 0x900230000ULL, descriptor = 0x900240000ULL, rows = 0x900250000ULL;
+  const uintptr_t events = 0x900270000ULL, queue = WORLD + 0x170048, move = queue + 8;
+  const uint64_t punisher = UINT64_C(0x41eac4a03987faa0);
+  const uint32_t particle = 102909, event_hash = UINT32_C(0xb232fef2);
+  p64(memory.game + 0x346bfa0, WORLD), p64(WORLD + 0x170040, renderer), p64(memory.game + 0x33266d8, manager);
+  p64(manager + 0x50, buckets), n32(manager + 0x58, 1), n32(manager + 0x5c, UINT32_MAX), n32(manager + 0x60, 1);
+  n32(buckets, view.weapon), n32(buckets + 4, 0);
+  n32(manager + 0x38, 1), p64(manager + 0x68, descriptors), p64(descriptors, descriptor), p64(manager + 0x78, rows);
+  p64(object_of(GUN) + 0x358, punisher), p64(descriptor, punisher), n32(descriptor + 8, view.weapon);
+  n32(rows + 0x90, particle), n32(names_of(GUN) + 3 * 4, UINT32_C(0x789b7d63));
+  n32(queue + 96 * 8192, 2), n32(queue + 96, particle), n32(queue + 100, event_hash), p64(queue + 184, 4);
+  n32(renderer + 0x2ec, 8), p64(renderer + 0x2f0, events);
+  block(events, 52 * 3);
+  n32(events, particle + 1);
+  const uintptr_t emitted = events + 52;
+  n32(emitted, particle), n32(emitted + 4, event_hash);
+  put(emitted + 48, (uint8_t[]){1, 0, 1, 0}, 4);
+  put(emitted + 36, (float[]){-1.56387f, -.41670f, .44241f}, 12);
+  const struct { float origin[3], port[3]; } shots[] = {
+    {{-6.80109f, 63.70559f, 520.57898f}, {-6.84785843f, 63.72928238f, 520.58197021f}},
+    {{-6.02656f, 63.64772f, 520.57019f}, {-5.97402191f, 63.66287231f, 520.56860352f}},
+  };
+  TfpGraftMatrix queued = ID, socket = ID, unused;
+  uintptr_t target;
+  float position[3];
+  tfp_arm_drive_watch_casing(true);
+  for (unsigned shot = 0; shot < sizeof shots / sizeof *shots; ++shot) {
+    memcpy(queued.values + 12, shots[shot].origin, 12);
+    put(worlds_of(GUN) + 3 * 64, &queued, sizeof queued);
+    put(emitted + 8, shots[shot].origin, 12);
+    n32(renderer + 0x2e8, 1);
+    CHECK(tfp_arm_drive_casing_candidate(renderer, particle));
+    CHECK(tfp_arm_drive_align_casing(renderer, particle, move, &queued, &unused) == TFP_CASING_REFUSED);
+    CHECK(tfp_arm_drive_note_pump_casing(renderer, particle, move, &queued) && tfp_arm_drive_pump_pending());
+    n32(renderer + 0x2e8, 2);
+    memcpy(socket.values + 12, shots[shot].port, 12);
+    put(worlds_of(GUN) + 3 * 64, &socket, sizeof socket);
+    uint8_t before[156], expected[156], after[156];
+    CHECK(read_fake(&f, events, before, sizeof before));
+    memcpy(expected, before, sizeof expected);
+    memcpy(expected + 60, shots[shot].port, 12);
+    CHECK(tfp_arm_drive_align_pump_casing(renderer, &target, position) == TFP_CASING_CORRECTED);
+    CHECK(target == emitted + 8 && !memcmp(position, shots[shot].port, 12));
+    put(target, position, sizeof position);
+    CHECK(read_fake(&f, events, after, sizeof after) && !memcmp(after, expected, sizeof after));
+    CHECK(!tfp_arm_drive_pump_pending());
+  }
+
+  for (unsigned refusal = 0; refusal < 6; ++refusal) {
+    n32(renderer + 0x2e8, 1);
+    n32(emitted, particle);
+    put(emitted + 8, queued.values + 12, 12);
+    tfp_arm_drive_watch_casing(true);
+    CHECK(tfp_arm_drive_note_pump_casing(renderer, particle, move, &queued) && tfp_arm_drive_pump_pending());
+    if (refusal == 0) { /* expected vector index was never appended */
+      n32(renderer + 0x2e8, 1);
+    } else {
+      n32(renderer + 0x2e8, 2);
+    }
+    if (refusal == 1) n32(emitted, particle + 1);
+    if (refusal == 2) put(emitted + 8, socket.values + 12, 12);
+    if (refusal == 3) tfp_arm_drive_watch_casing(false);
+    if (refusal == 4) CHECK(tfp_arm_drive_note_pump_casing(renderer, particle, move, &queued));
+    CHECK(tfp_arm_drive_align_pump_casing(renderer + (refusal == 5), &target, position) == TFP_CASING_REFUSED);
+    CHECK(!tfp_arm_drive_pump_pending());
+  }
+}
+
 static TfpArmHands planted_draw(uint64_t at) {
   evaluate_all(RIG);
   evaluate_all(GUN);
@@ -6791,6 +6864,7 @@ int main(int argc, char **argv) {
   test_hand_trace();
   test_carry_pool_trial();
   test_casing_alignment();
+  test_pump_casing_alignment();
   test_planted_carry();
   test_body_skin_mount();
   test_planted_skin();

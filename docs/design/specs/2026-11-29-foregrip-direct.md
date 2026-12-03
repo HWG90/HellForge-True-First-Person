@@ -6925,6 +6925,37 @@ Adjudicator was returned to hand after each test.
 [Simulation slot comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-render-submission/shell-storage-comparison.json) ·
 [Draw copy and origin replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-render-submission/shell-draw-comparison.json)
 
+#### Align the pump casing before the simulation starts
+
+Six further moving SG-8 shots on RC4 found the updated
+weapon's native port 1.47–2.57 ms after the ejection event.
+Each updated port matched the next applied receiver palette
+within 0.001 mm and appeared 1.04–1.30 ms before the first
+sample containing the new shell. The queued origin was
+52.38–54.70 mm away. The engine's main-world scene update
+waits for the pose work before calling the particle update.
+
+The opt-in casing trial uses that particle update to replace
+the position in the local Punisher's owned emit record. It
+records the expected index and source position from the
+adjacent move and emit in the verified drain. Before the
+simulation consumes the record, it rechecks the weapon, view,
+renderer, event identity and source position. Only the three
+translation floats change. The event order and flags,
+orientation, velocity, pump timing and earlier cases remain
+as authored. The automatic casing route still corrects the
+move for the fitted Liberator, Adjudicator and Breaker.
+
+Host regression tests replay both strafe origins and check
+the intended three floats and the surrounding records. They
+also check a missing event, another particle, a mismatched
+position, a disabled trial, a duplicate capture and a
+different renderer. The Windows build is staged offline.
+Riggs’ Room still needs a restarted comparison, including
+Animated Arms on and off.
+
+[Matched pre-spawn port measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-render-submission/pre-spawn-port-comparison.json)
+
 #### Time the fitted Adjudicator's moving regrip on RC4
 
 One filmed strafe reload in each Animated Arms mode captured

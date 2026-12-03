@@ -69,11 +69,13 @@ void tfp_wire_engine_allow_arms(bool allowed); /* wire_engine.c: beyond-retail s
 static const HfApi *hf;
 static HfMod *owner;
 #ifdef TFP_FEEL
-static bool casing_align_trial, casing_align_hooked;
+static bool casing_align_trial, casing_align_hooked, casing_update_hooked;
 static bool carry_pool_trial;
-static void *casing_move_original;
+static void *casing_move_original, *casing_update_original;
 static volatile LONG casing_align_thread, casing_other_thread;
 static volatile LONG casing_results[TFP_CASING_RESULTS];
+static volatile LONG pump_casing_results[TFP_CASING_RESULTS];
+static ULONGLONG pump_casing_recorded;
 #endif
 static TfpWire wire;
 static enum { WAIT_MODULES, WAIT_PINS, RUNNING, REFUSED } stage;
@@ -1474,13 +1476,45 @@ static void casing_move(void *renderer, uint32_t particle, const TfpGraftMatrix 
     if (game_thread != thread) {
       InterlockedCompareExchange(&casing_other_thread, (LONG)thread, 0);
     } else if (tfp_arm_drive_casing_candidate((uintptr_t)renderer, particle)) {
-      const TfpCasingResult result = tfp_win_read((uintptr_t)pose, &queued, sizeof queued)
-          ? tfp_arm_drive_align_casing((uintptr_t)renderer, particle, (uintptr_t)pose, &queued, &aligned) : TFP_CASING_REFUSED;
-      if (result == TFP_CASING_CORRECTED) pose = &aligned;
-      InterlockedIncrement(&casing_results[result]);
+      const bool readable = tfp_win_read((uintptr_t)pose, &queued, sizeof queued);
+      if (readable && casing_update_hooked &&
+          tfp_arm_drive_note_pump_casing((uintptr_t)renderer, particle, (uintptr_t)pose, &queued)) {
+        pump_casing_recorded = GetTickCount64();
+      } else {
+        const TfpCasingResult result = readable
+            ? tfp_arm_drive_align_casing((uintptr_t)renderer, particle, (uintptr_t)pose, &queued, &aligned) : TFP_CASING_REFUSED;
+        if (result == TFP_CASING_CORRECTED) pose = &aligned;
+        InterlockedIncrement(&casing_results[result]);
+      }
     }
   }
   ((void (*)(void *, uint32_t, const TfpGraftMatrix *))casing_move_original)(renderer, particle, pose);
+}
+
+/* The verified main-world call waits for the scene pose and then starts
+ * particle jobs. The emit record still belongs to this calling thread. */
+static __declspec(noinline) void casing_update(void *renderer, float delta) {
+  const DWORD game_thread = (DWORD)InterlockedCompareExchange(&casing_align_thread, 0, 0);
+  if ((uintptr_t)_ReturnAddress() == tfp_win_exe() + 0x1b12e4 && game_thread == GetCurrentThreadId() &&
+      tfp_arm_drive_pump_pending()) {
+    float position[3];
+    uintptr_t at;
+    const bool fresh = GetTickCount64() - pump_casing_recorded <= 24;
+    TfpCasingResult result = tfp_arm_drive_align_pump_casing(fresh ? (uintptr_t)renderer : 0, &at, position);
+    if (result == TFP_CASING_CORRECTED && !tfp_win_write((void *)at, position, sizeof position))
+      result = TFP_CASING_REFUSED;
+    InterlockedIncrement(&pump_casing_results[result]);
+  }
+  ((void (*)(void *, float))casing_update_original)(renderer, delta);
+}
+
+static bool casing_update_site_known(uintptr_t exe) {
+  const uint8_t entry[] = {0xf3,0x0f,0x11,0x4c,0x24,0x10,0x48,0x89,0x4c,0x24,0x08,0x55,0x53,0x56,0x57};
+  const uint8_t call[] = {0x0f,0xb6,0x87,0x40,0x0a,0x23,0x00,0x84,0xc0,0x74,0xf5,0x48,0x8b,0x8f,0x88,0x08,
+                          0x23,0x00,0x48,0x85,0xc9,0x74,0x18,0x48,0x8b,0x01,0x0f,0x28,0xce,0xff,0x90,0x48,0x01,0x00,0x00};
+  uint8_t actual[sizeof call];
+  return tfp_win_read(exe + 0x1875a0, actual, sizeof entry) && !memcmp(actual, entry, sizeof entry) &&
+      tfp_win_read(exe + 0x1b12c1, actual, sizeof call) && !memcmp(actual, call, sizeof call);
 }
 
 static bool casing_sites_known(uintptr_t exe) {
@@ -1510,13 +1544,18 @@ static bool casing_sites_known(uintptr_t exe) {
 
 static void casing_align_tick(void) {
   static bool attempted;
-  static LONG reported[TFP_CASING_RESULTS], reported_other_thread;
+  static LONG reported[TFP_CASING_RESULTS], pump_reported[TFP_CASING_RESULTS], reported_other_thread;
   const uintptr_t exe = tfp_win_exe();
   if (casing_align_trial && wire.controller.enabled && !attempted) {
     attempted = true;
     casing_align_hooked = casing_sites_known(exe) && tfp_win_pin((uintptr_t)casing_move) &&
         hf->hook(owner, exe + 0x181f20, casing_move, &casing_move_original) == 0;
     say("Casing alignment trial: %s", casing_align_hooked ? "renderer move active" : "renderer move refused");
+    if (casing_align_hooked) {
+      casing_update_hooked = casing_update_site_known(exe) && tfp_win_pin((uintptr_t)casing_update) &&
+          hf->hook(owner, exe + 0x1875a0, casing_update, &casing_update_original) == 0 && casing_update_original;
+      say("Pump casing trial: %s", casing_update_hooked ? "scene update active" : "scene update refused");
+    }
   }
   if (!casing_align_hooked) return;
   tfp_arm_drive_watch_casing(wire.controller.enabled);
@@ -1531,6 +1570,12 @@ static void casing_align_tick(void) {
   if (memcmp(counts, reported, sizeof counts)) {
     memcpy(reported, counts, sizeof counts);
     say("Casing alignment trial: %ld corrected moves, %ld already aligned, %ld refused",
+        counts[TFP_CASING_CORRECTED], counts[TFP_CASING_ALIGNED], counts[TFP_CASING_REFUSED]);
+  }
+  for (unsigned i = 0; i < TFP_CASING_RESULTS; ++i) counts[i] = InterlockedCompareExchange(&pump_casing_results[i], 0, 0);
+  if (memcmp(counts, pump_reported, sizeof counts)) {
+    memcpy(pump_reported, counts, sizeof counts);
+    say("Pump casing trial: %ld corrected emits, %ld already aligned, %ld refused",
         counts[TFP_CASING_CORRECTED], counts[TFP_CASING_ALIGNED], counts[TFP_CASING_REFUSED]);
   }
 }

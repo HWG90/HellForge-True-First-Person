@@ -210,8 +210,14 @@ enum { GRIP_SPEED_MS = 80, GRIP_TRACK_MS = 250, GRIP_SETTLE_MS = 150, GRIP_SETTL
 typedef struct {
   uintptr_t renderer, slot, receiver, queue;
   uint32_t socket, weapon_ref;
-  bool aiming;
+  bool aiming, pump;
 } CasingBinding;
+
+typedef struct {
+  CasingBinding binding;
+  uint32_t particle, event_index;
+  float origin[3];
+} PumpCasing;
 
 static struct {
   TfpArmDriveHost host;
@@ -220,6 +226,7 @@ static struct {
   bool hold, ready; /* tfp_arm_drive_set_hold, tfp_arm_drive_set_hold_ready */
   bool sprinting, fire;
   CasingBinding casing_watch; /* refreshed on the game thread */
+  PumpCasing pump_casing; /* one owned emit, from the queue drain to the scene particle update */
   float weight;
   uint32_t retake; /* TFP_ARM_RETAKE_*: why the binding's provisional alignment is to be taken once more (0: it is not): align() */
   bool settling;   /* round 84 (TFP_ARM_RETAKE_DRAW): settle_at is what a frame would align to, unchanged since settle_since */
@@ -3050,6 +3057,8 @@ static void hand_trace_reach(const Units *u, const TfpGraftMatrix *root, const T
 
 #define EJECTOR UINT32_C(0x789b7d63)
 #define EJECTOR_SOCKET UINT32_C(0xdc0a2993)
+#define PUNISHER UINT64_C(0x41eac4a03987faa0)
+#define CASING_EVENT UINT32_C(0xb232fef2)
 
 static bool read_ejector(uintptr_t receiver, uint32_t socket, uint32_t *node, float position[3]) {
   uint32_t nodes, names[512];
@@ -3071,6 +3080,7 @@ static bool read_ejector(uintptr_t receiver, uint32_t socket, uint32_t *node, fl
 
 static uint32_t casing_socket(uint64_t resource) {
   switch (resource) {
+  case PUNISHER: return EJECTOR;                           /* SG-8 Punisher */
   case UINT64_C(0x46183b50961d1328): return EJECTOR;        /* SG-225 Breaker */
   case UINT64_C(0x5fecab819f96a3e8): return EJECTOR;        /* BR-14 Adjudicator */
   case UINT64_C(0x968211c0033dce64): return EJECTOR_SOCKET; /* AR-23 Liberator */
@@ -3101,12 +3111,14 @@ static bool casing_binding(CasingBinding *binding) {
   binding->weapon_ref = u.weapon_ref;
   binding->queue = world + 0x170048;
   binding->aiming = s.aiming;
+  binding->pump = resource == PUNISHER;
   return true;
 }
 
 void tfp_arm_drive_watch_casing(bool enabled) {
   CasingBinding binding;
   d.casing_watch = enabled && casing_binding(&binding) ? binding : (CasingBinding){0};
+  if (!enabled) d.pump_casing = (PumpCasing){0};
 }
 
 bool tfp_arm_drive_casing_candidate(uintptr_t renderer, uint32_t particle) {
@@ -3129,8 +3141,75 @@ static bool casing_emit_follows(uintptr_t queue, uintptr_t pose, uint32_t partic
       !u32(queue + STRIDE * CAPACITY, &count) || count > CAPACITY || offset / STRIDE + 1 >= count)
     return false;
   const uintptr_t next = queue + offset + STRIDE;
-  return rd(next, header, sizeof header) && header[0] == particle && header[1] == UINT32_C(0xb232fef2) &&
+  return rd(next, header, sizeof header) && header[0] == particle && header[1] == CASING_EVENT &&
       rd(next + OPCODE, &opcode, sizeof opcode) && opcode == EMIT;
+}
+
+static bool same_casing_owner(const CasingBinding *a, const CasingBinding *b) {
+  return a->renderer == b->renderer && a->slot == b->slot && a->queue == b->queue &&
+      a->receiver == b->receiver && a->weapon_ref == b->weapon_ref &&
+      a->socket == b->socket && a->aiming == b->aiming && a->pump == b->pump;
+}
+
+typedef struct {
+  uint32_t count, capacity;
+  uintptr_t records;
+} CasingEvents;
+
+typedef struct {
+  uint32_t particle, event;
+  float position[3], orientation[4], velocity[3];
+  uint8_t has_position, has_override, has_velocity, extra;
+} CasingEvent;
+_Static_assert(sizeof(CasingEvent) == 52, "Scene casing event must match the renderer");
+
+static bool casing_events(uintptr_t renderer, CasingEvents *events) {
+  return rd(renderer + 0x2e8, events, sizeof *events) && events->count <= events->capacity &&
+      events->count <= 2048 && (!events->count || events->records >= 65536);
+}
+
+bool tfp_arm_drive_note_pump_casing(uintptr_t renderer, uint32_t particle, uintptr_t pose,
+                                    const TfpGraftMatrix *queued) {
+  if (!d.casing_watch.pump) return false;
+  CasingBinding binding;
+  CasingEvents events;
+  if (d.pump_casing.particle || !tfp_graft_rigid(queued) || !casing_binding(&binding) ||
+      !binding.pump || !same_casing_owner(&binding, &d.casing_watch) ||
+      !tfp_arm_drive_casing_candidate(renderer, particle) || !casing_emit_follows(binding.queue, pose, particle) ||
+      !casing_events(renderer, &events)) {
+    /* Two candidates before the same update are ambiguous. Drop both. */
+    if (d.pump_casing.particle) d.pump_casing.particle = UINT32_MAX;
+    return true;
+  }
+  d.pump_casing = (PumpCasing){.binding = binding, .particle = particle, .event_index = events.count};
+  memcpy(d.pump_casing.origin, queued->values + 12, sizeof d.pump_casing.origin);
+  return true;
+}
+
+bool tfp_arm_drive_pump_pending(void) { return d.pump_casing.particle != 0; }
+
+TfpCasingResult tfp_arm_drive_align_pump_casing(uintptr_t renderer, uintptr_t *position_at, float position[3]) {
+  const PumpCasing pending = d.pump_casing;
+  d.pump_casing = (PumpCasing){0};
+  CasingBinding binding;
+  CasingEvents events;
+  CasingEvent event;
+  uint32_t pooled, node;
+  if (!pending.particle || pending.particle == UINT32_MAX || renderer != pending.binding.renderer ||
+      !casing_binding(&binding) || !binding.pump || !same_casing_owner(&binding, &pending.binding) ||
+      !u32(binding.slot, &pooled) || pooled != pending.particle ||
+      !casing_events(renderer, &events) || pending.event_index >= events.count)
+    return TFP_CASING_REFUSED;
+  const uintptr_t at = events.records + pending.event_index * sizeof event;
+  if (!rd(at, &event, sizeof event) || event.particle != pooled || event.event != CASING_EVENT ||
+      event.has_position != 1 || memcmp(event.position, pending.origin, sizeof pending.origin) ||
+      !read_ejector(binding.receiver, binding.socket, &node, position))
+    return TFP_CASING_REFUSED;
+  const float gap = grip_gap(event.position, position);
+  if (gap < .005f) return TFP_CASING_ALIGNED;
+  if (!(gap <= .30f)) return TFP_CASING_REFUSED;
+  *position_at = at + offsetof(CasingEvent, position);
+  return TFP_CASING_CORRECTED;
 }
 
 TfpCasingResult tfp_arm_drive_align_casing(uintptr_t renderer, uint32_t particle, uintptr_t pose,
@@ -3141,9 +3220,7 @@ TfpCasingResult tfp_arm_drive_align_casing(uintptr_t renderer, uint32_t particle
   /* A cached slot only identifies a candidate. Recheck the local weapon,
    * view and pool at the drain, including aim changes since the tick. */
   if (!particle || particle == UINT32_MAX || !watch->slot || watch->renderer != renderer || !tfp_graft_rigid(queued) ||
-      !casing_binding(&binding) || binding.renderer != renderer || binding.slot != watch->slot ||
-      binding.queue != watch->queue || binding.receiver != watch->receiver || binding.weapon_ref != watch->weapon_ref ||
-      binding.socket != watch->socket || binding.aiming != watch->aiming ||
+      !casing_binding(&binding) || binding.pump || !same_casing_owner(&binding, watch) ||
       !u32(binding.slot, &pooled) || pooled != particle || !casing_emit_follows(binding.queue, pose, particle))
     return TFP_CASING_REFUSED;
   float position[3];
