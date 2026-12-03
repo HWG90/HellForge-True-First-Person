@@ -7203,6 +7203,30 @@ remained active after the control.
 [Half-speed right-strafe recording](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/a365165/comparison/control-visible.Ev9RvtS2/punisher-ejection-half-speed.mp4) ·
 [Matched visibility and draw times](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/a365165/comparison/control-visible.Ev9RvtS2/visibility-timing.json)
 
+#### Locate the first-person casing origin relative to the lens
+
+The camera witness now retains poses even when the weapon port lies
+behind the camera. It confirms the same camera state and draw counter
+across the read. The fitted Punisher fired six filmed control shots on
+RC4. At dispatch their origins were 2–14 mm behind the native camera
+and 234–254 mm below it. At the next drawn receiver pose the corrected
+origins were still 20–33 mm behind the eye and 236–255 mm below it. Both
+positions lie outside the view with the sampled 90° vertical field of
+view. The sampled video shows where the shell enters after traveling
+forward. The replay projects the shell center, so its frame-entry
+estimate has a different threshold from the first visible fragment.
+
+Applying the moved port translation to the early recorded trajectory
+put the shell on its actual port at discharge. The first projected
+center entered on the same sampled draw in both right-strafe cases.
+The retest scores the birth's distance from the rendered port and
+records first on-screen visibility separately. This control includes
+all six queued moves, renderer events and paired shell births. Both
+video receipts and the strict control result are sealed together.
+
+[Camera-relative casing positions](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/a365165/comparison/control-camera.kf6CyeU2/camera-relative-ejection.json) ·
+[Sealed filmed control](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/a365165/comparison/control-camera.kf6CyeU2/verified-control.sha256)
+
 #### Time the fitted Adjudicator's moving regrip on RC4
 
 One filmed strafe reload in each Animated Arms mode captured
