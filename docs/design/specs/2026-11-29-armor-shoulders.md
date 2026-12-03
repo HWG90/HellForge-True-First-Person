@@ -309,3 +309,32 @@ external pose matrices before changing the collar pass.
 [Recording](/home/goose/.cache/tfp-rc3-armor.fODulp3r/rc3-armor-reload.mp4) ·
 [Armor transition frames](/home/goose/.cache/tfp-rc3-armor.fODulp3r/rc3-armor-comparison.jpg) ·
 [Timeline, ammunition and grip measurements](/home/goose/.cache/tfp-rc3-armor.fODulp3r/armor-timeline.json)
+
+### Ship armory, then ordinary deployment
+
+The cloned devnew profile equipped FS-05 Marksman from the normal
+ship armory. The test profile's saved armor changed and the normal
+profile's files matched their pre-test witnesses. With TFPV already
+requested, the ship kept the third-person view while the weapon
+was holstered. The deployed diver wore Marksman (kit `58dbdacd`) and
+still held the primary from the loadout.
+
+On the first armed gameplay frame, the log placed both undergarment
+arm units on the first-person rig. It recorded three collar writes
+with no refused pieces, before any weapon swap or test loadout call.
+The obstruction from the in-room armor change did not appear in that
+initial view. The two paths exercise different rig lifetimes. The
+ship equips before the armed rig is attached, while the room test
+replaces pieces on an already active rig.
+
+The follow-up crouch and reload are unqualified in this mission. The
+harness's call to resolve the Liberator's customization stopped before
+a test rifle was spawned. The dump records an access violation at
+`helldivers2.exe+0x66d646`. The exact cause is unclassified. For the
+next mission pass, equip the weapon and attachments in the armory
+before deploying. The transaction restored the original mod files
+and returned the normal profile to the ship on 0.7.0.
+
+[Armory equip](/home/goose/.cache/tfp-rc3-ship.7RASg9QP/marksman-ship-armory.mp4) ·
+[First armed deployment](/home/goose/.cache/tfp-rc3-ship.7RASg9QP/marksman-first-deployment.mp4) ·
+[Applied kit and original loadout](/home/goose/.cache/tfp-rc3-ship.7RASg9QP/mission-armor-proof.json)
