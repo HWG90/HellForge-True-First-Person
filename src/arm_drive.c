@@ -3137,6 +3137,9 @@ static uint32_t casing_socket(uint64_t resource, uint64_t receiver) {
    * Liberator family identifier on its live receiver. */
   if (resource == PENETRATOR_RESOURCE)
     return receiver == LIBERATOR_RESOURCE ? EJECTOR_SOCKET : 0;
+  /* The SMG-72 reports the Defender family on its receiver. */
+  if (resource == UINT64_C(0x0807aea5217e4767))
+    return receiver == UINT64_C(0x4e4a613eb9bf5c24) ? EJECTOR : 0;
   if (receiver != resource) return 0;
   switch (resource) {
   case PUNISHER: return EJECTOR;                           /* SG-8 Punisher */

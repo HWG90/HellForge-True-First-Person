@@ -5378,6 +5378,66 @@ static void test_casing_alignment(void) {
   p64(object_of(GUN) + 0x358, br14), n32(rows + 0x90, particle), n32(counter, 2);
   queued = prior_queue;
 
+  /* The Pummeler owns its own casing slot, while its receiver reports
+   * the Defender family resource. Both values must match this pairing. */
+  const struct {
+    bool animated, aiming;
+    unsigned move_index, event_index;
+    float origin[3], port[3];
+  } pummeler[] = {
+    {false, false, 5, 0, {1.25032783f, 24.16926765f, 521.51562500f}, {1.38520551f, 24.16724586f, 521.49194336f}},
+    {false, true,  5, 0, {2.25256181f, 24.17849541f, 521.60229492f}, {2.18616128f, 24.17896271f, 521.60241699f}},
+    {false, true,  7, 1, {2.06579256f, 24.17666435f, 521.63055420f}, {2.13197374f, 24.17558289f, 521.63165283f}},
+    {true,  false, 5, 0, {1.21109724f, 24.19335556f, 521.52160645f}, {1.34478569f, 24.19399261f, 521.50067139f}},
+    {true,  true,  5, 0, {2.15675187f, 24.20362282f, 521.60845947f}, {2.09036040f, 24.20259666f, 521.60852051f}},
+    {true,  true,  5, 0, {2.04171443f, 24.20306778f, 521.63275146f}, {2.10849667f, 24.20395851f, 521.63354492f}},
+  };
+  const uint64_t smg72 = UINT64_C(0x0807aea5217e4767), smg37 = UINT64_C(0x4e4a613eb9bf5c24);
+  const uint32_t pummeler_particle = 59213;
+  const uintptr_t pummeler_events = 0x900270000ULL;
+  n32(renderer + 0x2ec, 8), p64(renderer + 0x2f0, pummeler_events);
+  block(pummeler_events, 52 * 2);
+  p64(descriptor, smg72), p64(object_of(GUN) + 0x358, smg37);
+  n32(rows + 0x90, pummeler_particle);
+  for (unsigned i = 0; i < sizeof pummeler / sizeof *pummeler; ++i) {
+    const uintptr_t move = queue + pummeler[i].move_index * 96;
+    const uintptr_t emit = move + 96;
+    n32(counter, pummeler[i].move_index + 2);
+    n32(emit, pummeler_particle), n32(emit + 4, UINT32_C(0xb232fef2)), p64(emit + 88, 4);
+    tfp_arm_drive_set(pummeler[i].animated, true, 1);
+    put(flags + 6, (uint8_t[]){pummeler[i].aiming}, 1);
+    memcpy(queued.values + 12, pummeler[i].origin, sizeof pummeler[i].origin);
+    put(worlds_of(GUN) + 3 * 64, &queued, sizeof queued);
+    tfp_arm_drive_watch_casing(true);
+    CHECK(tfp_arm_drive_casing_candidate(renderer, pummeler_particle));
+    n32(renderer + 0x2e8, pummeler[i].event_index);
+    tfp_arm_drive_note_scene_casing(renderer, pummeler_particle, move + 8, &queued);
+    CHECK(tfp_arm_drive_scene_casing_pending(renderer));
+    const uintptr_t event = pummeler_events + pummeler[i].event_index * 52;
+    n32(event, pummeler_particle), n32(event + 4, UINT32_C(0xb232fef2));
+    put(event + 8, pummeler[i].origin, sizeof pummeler[i].origin);
+    put(event + 48, (uint8_t[]){1, 0, 1, 0}, 4);
+    n32(renderer + 0x2e8, pummeler[i].event_index + 1);
+    memcpy(socket.values + 12, pummeler[i].port, sizeof pummeler[i].port);
+    put(worlds_of(GUN) + 3 * 64, &socket, sizeof socket);
+    uintptr_t target;
+    float position[3];
+    bool pump;
+    const char *reason;
+    CHECK(tfp_arm_drive_take_scene_casing(renderer, &target, position, &pump, &reason) == TFP_CASING_CORRECTED);
+    CHECK(!pump && !reason && target == event + 8);
+    CHECK(!memcmp(position, pummeler[i].port, sizeof position));
+  }
+  p64(descriptor, smg37);
+  tfp_arm_drive_watch_casing(true);
+  CHECK(!tfp_arm_drive_casing_candidate(renderer, pummeler_particle));
+  p64(descriptor, smg72), p64(object_of(GUN) + 0x358, smg72);
+  tfp_arm_drive_watch_casing(true);
+  CHECK(!tfp_arm_drive_casing_candidate(renderer, pummeler_particle));
+  p64(object_of(GUN) + 0x358, br14), n32(rows + 0x90, particle), n32(counter, 2);
+  put(flags + 6, (uint8_t[]){0}, 1);
+  queued = prior_queue;
+
   p64(descriptor, UINT64_C(0xa7ee1ebf58fcdf1f)); /* AR-23A is unverified */
   CHECK(tfp_arm_drive_align_casing(renderer, particle, pose, &queued, &aligned) == TFP_CASING_REFUSED);
   tfp_arm_drive_watch_casing(true);

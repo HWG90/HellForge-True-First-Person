@@ -7437,6 +7437,32 @@ comparison ends, even if the first rifle capture fails.
 [Penetrator draw births](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-draw.qdeO0PYr/penetrator/rc4/draw-report.json) ·
 [Liberator casing footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-draw.qdeO0PYr/liberator-rc4-ejection.mp4)
 
+#### Qualify the Pummeler's shared casing effect
+
+The SMG-37 Defender's package could not be loaded by the HellForge
+catalogue in this session. The SMG-72 Pummeler uses the same authored
+casing effect. The fitted Pummeler mounted the reflex sight plus three
+other verified parts and fired in Riggs’ Room on RC4.
+
+All six shots matched the Pummeler's ammunition edge, its own casing
+emitter, and the first simulation and draw records. On hip strafes the
+drawn shell started 135.3–137.0 mm from the port. In full aim the gap was
+66.2–66.8 mm. The shell reached the draw copy 1.9–2.5 ms after the emit.
+The window recording showed a casing to the right of the receiver in
+both arm settings. The original Adjudicator and saved settings were
+restored.
+
+The cooked Pummeler model has its own unique ejector at node 16, while
+the live receiver reports the Defender family resource. The correction
+now accepts that exact receiver and Pummeler gameplay descriptor pair.
+The regression replays the six owned moves and scene emits against the
+next palette. It also refuses the pairing with a Defender descriptor
+or a mismatched receiver. The staged build needs an in-game retake.
+
+[Pummeler draw births](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/pummeler-draw.1yGCQAPK/rc4/draw-report.json) ·
+[Hip strafe footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/pummeler-draw.1yGCQAPK/pummeler-rc4-hip-ejection.mp4) ·
+[Defender and Pummeler package results](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/defender-draw.IrUaIku1/alternate-packages.json)
+
 #### Time the fitted Adjudicator's moving regrip on RC4
 
 One filmed strafe reload in each Animated Arms mode captured
