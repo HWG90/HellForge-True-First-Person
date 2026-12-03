@@ -6248,3 +6248,37 @@ this trial.
 
 [Upload instruction checks](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carry-handoff/consumer/byte-witness.json) ·
 [Passive skinning registrations](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carry-handoff/consumer/registered-5fecab819f96a3e8.json)
+
+#### Trace the fitted weapon's rigid draw objects
+
+Forty coherent reads on RC4 found native draw objects for the
+Adjudicator's rig, receiver and four attachments. Both graph fields
+on each object referenced the corresponding CPU render graph. The
+three attachments missing from the skinning lists had four draw
+objects apiece with null skin bindings. The verified skinning upload
+returns before reading any matrices from those objects. Their draw
+objects keep a graph and node index for the rigid geometry. Carry
+correction needs to reach the rigid transform consumer as well as
+the skinning upload or those parts can move away from the receiver.
+
+[Adjudicator draw objects and verified instruction spans](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carry-handoff/consumer/rigid-attachments.json)
+
+#### Trace moving casing ejection with Animated Arms off
+
+The RC4 fitted Liberator strafe capture measured gaps between the
+queued casing origin and the drawn ejection port in both arm modes.
+With Animated Arms off, the largest sampled gap was 137.17 mm at
+the hip and 66.94 mm in full aim. With Animated Arms on, the largest
+sampled gap at the hip was 59.15 mm in the matching burst sequence.
+The queued origin tracked the weapon pose from before the render
+placement advanced. The staged correction updates the origin of a
+verified local ejection when the renderer drains the queue.
+
+The C replay corrected four of the twelve recorded casings and
+preserved eight whose origins already agreed with the port. The
+staged DLL still needs the matching in-game comparison on both arm
+settings. The BR-14 is covered at the hip in the staged build, and
+its full-aim path still needs a trace.
+
+[RC4 hip and aimed bursts](/home/goose/.cache/tfp-live-desync.MmHsDDDb/queue-analysis/renderer/alignment-trial/rc4-bursts-sENHU8/report.json) ·
+[Casing replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-ads/replay.log)
