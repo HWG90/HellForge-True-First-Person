@@ -6895,6 +6895,36 @@ by themselves cannot revise that submitted casing.
 [Matched receiver-root samples](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-render-submission/root-comparison.json) ·
 [Native rigid-pose replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-render-submission/root-replay.log)
 
+#### Track the individual shell in the draw buffer
+
+Two moving passes with the fitted Punisher on RC4 resolved
+the shell from the ejection event to its own simulation slot
+and the separate copy consumed by the renderer. In the second
+pass both draw copies received the new shell about 3.5 ms
+after the ejection event. The first position change appeared
+about 36.7 ms after the event. The shell moved 188 mm and
+76 mm, respectively, on that first step. Those timings refer
+to renderer data. They do not measure the first visible pixel.
+
+The right and left strafe shots started 52.29 mm and 54.65 mm
+from the receiver port carried by the next palette. An offline
+replay applied that palette's translation to the new slot in
+both buffers and brought each origin within 0.001 mm of the
+port. The second shot used slot 1 while the previous shell
+remained in slot 0. The replay preserved every byte outside
+the new shell's three position components.
+
+The type-0 group submits subtype 10 through the scene queue.
+The render side takes ownership of that stage buffer and
+rotates the copies. A live correction needs proof of exclusive
+access before the pool transfers, with the new receiver matrix
+and birth slot matched in that pool. The RC4 measurements
+confirmed the draw buffer after transfer. The original fitted
+Adjudicator was returned to hand after each test.
+
+[Simulation slot comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-render-submission/shell-storage-comparison.json) ·
+[Draw copy and origin replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-render-submission/shell-draw-comparison.json)
+
 #### Time the fitted Adjudicator's moving regrip on RC4
 
 One filmed strafe reload in each Animated Arms mode captured
