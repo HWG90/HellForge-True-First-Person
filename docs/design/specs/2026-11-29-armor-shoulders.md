@@ -516,3 +516,37 @@ build after a fresh launch.
 [Reload and ADS exit frames](/home/goose/.cache/tfp-remount-actions.moyGUdFZ/sleeve-regrip.jpg) ·
 [Timing and refill receipt](/home/goose/.cache/tfp-remount-actions.moyGUdFZ/action-draw-proof.json) ·
 [Sleeve ownership trace](/home/goose/.cache/tfp-remount-actions.moyGUdFZ/sleeve-ownership.json)
+
+### RC4 ships the remount enabled by default
+
+The body-mounted sleeve path now checks for a matching body pose
+array before reading the evaluated rig pose. A regular rig whose
+sleeves are attached normally skips that read in the aim and
+reload path. The diagnostic switch can still disable the remount
+temporarily for a comparison.
+
+A fresh launch of the packaged RC4 DLL reproduced the reverse
+armor change with the same fitted Adjudicator at 120° FOV in
+Riggs' Room. The test first wore Roadblock with its sleeves attached
+to the rig, then equipped B-01 Tactical without a weapon swap.
+Before any comparison override was written, the four B-01 sleeves
+were attached to the body and drew in the corrected pose. Turning
+off the remount reproduced the lower-left shoulder obstruction.
+Removing the override cleared the view again. The same four
+body-attached sleeves remained clear through shoulder aim, full ADS
+and the left hand's reload motion. A subsequent weapon swap moved
+those same sleeves onto the rig.
+
+The tactical reload went from 26 to 31 chamber-inclusive rounds
+after a four-round burst. The first of ten fully planted draws
+within 2 mm of the grip was 336 ms after the last reload-flagged
+draw. The first fully planted frame measured 0.38 mm from the
+grip. The arm-drive suite passed 2,812,649 checks and the replay
+suite passed 2,818,538 checks on all 120 recorded frames.
+
+[RC4 bundle](/home/goose/Projects/HellForge/Backports/true-first-person/work/release/True-First-Person-0.7.1-HellForge-25480438-RC4.zip) ·
+[Fresh-launch loader receipt](/home/goose/.cache/tfp-rc4-b01.Dp7DlAIq/bundle-loader.json) ·
+[B-01 gameplay recording](/home/goose/.cache/tfp-rc4-b01.Dp7DlAIq/sleeve-actions.mp4) ·
+[Comparison frames](/home/goose/.cache/tfp-rc4-b01.Dp7DlAIq/sleeve-actions.jpg) ·
+[Reload and ADS exit frames](/home/goose/.cache/tfp-rc4-b01.Dp7DlAIq/sleeve-regrip.jpg) ·
+[Timing and refill receipt](/home/goose/.cache/tfp-rc4-b01.Dp7DlAIq/action-draw-proof.json)

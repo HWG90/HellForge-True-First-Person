@@ -1080,6 +1080,7 @@ static bool plant_stationary, plant_skin_requested, vault_translation_trial;
  * fitted_reload=adaptive is the older name for the captured-chain trial.
  * cover_elbow=legacy uses the previous trigger-side cover blend.
  * fitted_skin=root keeps the previous fit frame for comparison.
+ * redress_skin=off leaves body-mounted sleeves on the game's pose for comparisons.
  * vault_mount=off hands the full vault transition back to the game.
  * swap_camera=baseline disables the scope exit draw correction for comparisons.
  * low_hip_exit=baseline disables the low hip exit draw correction for comparisons.
@@ -1124,7 +1125,7 @@ static void shake_try_poll(uint64_t now) {
     tfp_camera_set_low_holster_glide(!original_glide);
   }
   tfp_arm_drive_set_plant_skin(plant_skin_requested);
-  tfp_arm_drive_set_redress_skin(strstr(text, "redress_skin=on") != NULL);
+  tfp_arm_drive_set_redress_skin(strstr(text, "redress_skin=off") == NULL);
   tfp_arm_drive_set_fitted_plant(strstr(text, "fitted_release=legacy") == NULL);
   tfp_arm_drive_set_fitted_reload_return(strstr(text, "fitted_reload=baseline") == NULL);
   tfp_arm_drive_set_fitted_reload_chain(strstr(text, "fitted_reload=adaptive") != NULL ||

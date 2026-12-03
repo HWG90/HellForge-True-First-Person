@@ -3839,12 +3839,12 @@ static bool plant_skin_prepare(const Units *u, uintptr_t rig_worlds, const TfpGr
   uintptr_t body_worlds = 0;
   TfpArmSkinFrame *frame = &plant_skin.frame;
   uint64_t moved = 0;
-  if (!rd(rig_worlds, rig_native, sizeof rig_native)) return false;
   const TfpGraftMatrix *rig_pose = rig_native;
   const TfpGraftMatrix *socket = &rig_native[TFP_GRAFT_RIG_SOCKET];
   frame->mesh[0].worlds = 0;
   if (target) {
-    if (!tfp_plant_skin_rig(&d.map, target, rig_native, plant_skin.rig_drawn, &moved)) return false;
+    if (!rd(rig_worlds, rig_native, sizeof rig_native) ||
+        !tfp_plant_skin_rig(&d.map, target, rig_native, plant_skin.rig_drawn, &moved)) return false;
     rig_pose = plant_skin.rig_drawn;
     tfp_skin_early_keep(&frame->mesh[0].pose, (const uint8_t *)rig_native, (const uint8_t *)rig_pose,
                         TFP_GRAFT_RIG_NODES, socket, socket);
@@ -3869,7 +3869,9 @@ static bool plant_skin_prepare(const Units *u, uintptr_t rig_worlds, const TfpGr
       if (!plant_skin.redress || parent != u->body) continue;
       if (!body_worlds) {
         uintptr_t matrices;
-        if (!ptr(u->body + L_UNIT_WORLDS, &matrices) || !body_skin_map(u, mapping, body, rig_names)) continue;
+        if (!ptr(u->body + L_UNIT_WORLDS, &matrices) || external != matrices ||
+            !body_skin_map(u, mapping, body, rig_names)) continue;
+        if (!target && !rd(rig_worlds, rig_native, sizeof rig_native)) return false;
         body_worlds = matrices;
         memcpy(lowered, rig_pose, sizeof lowered);
         const float *up = rig_native[TFP_GRAFT_RIG_EYE].values + 8;
