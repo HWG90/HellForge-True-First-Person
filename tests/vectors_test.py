@@ -10,6 +10,15 @@ RETAIL = Path.home() / "Worktrees/goose-gadgets/tfp-smooth/Goose Gadget Kit"
 FROZEN = "1d0d453"
 
 
+def sources(text):
+    comment = text.split("*/", 1)[0]
+    names = re.findall(
+        r"\b([\w./-]+\.lua)(?: at commit [0-9a-f]+)?,?\s+"
+        r"(?:sha256\s+)?([0-9a-f]{64}|[0-9a-f]{16})\b", comment
+    )
+    return [(name if "/" in name else f"src/first_person/{name}", digest) for name, digest in names]
+
+
 class Vectors(unittest.TestCase):
     def headers(self):
         return sorted((ROOT / "tests/vectors").glob("*_vectors.h"))
@@ -18,17 +27,23 @@ class Vectors(unittest.TestCase):
         self.assertTrue(self.headers())
         for header in self.headers():
             text = header.read_text()
-            self.assertIn(f'_VECTOR_COMMIT "{FROZEN}"', text, header.name)
-            self.assertRegex(text, r'_VECTOR_SHA256 "[0-9a-f]{64}"')
+            self.assertRegex(text, rf'_VECTORS?_COMMIT "{FROZEN}"')
+            references = sources(text)
+            self.assertTrue(references, header.name)
+            full = {digest for _, digest in references if len(digest) == 64}
+            declared = set(re.findall(r'_(?:VECTOR|CATALOGUE)_SHA256(?:_\d+)? "([0-9a-f]{64})"', text))
+            self.assertEqual(bool(full), bool(declared), header.name)
+            self.assertTrue(declared <= full, header.name)
 
     @unittest.skipUnless((RETAIL / "src/first_person").is_dir(), "retail source not on this machine")
     def test_vectors_match_the_retail_files_on_disk(self):
         for header in self.headers():
-            text = header.read_text()
-            name = re.search(r"Retail file: (\S+) at commit", text)[1]
-            want = re.search(r'_VECTOR_SHA256 "([0-9a-f]{64})"', text)[1]
-            blob = subprocess.check_output(["git", "-C", str(RETAIL), "show", f"{FROZEN}:Goose Gadget Kit/{name}"])
-            self.assertEqual(hashlib.sha256(blob).hexdigest(), want, name)
+            references = sources(header.read_text())
+            self.assertTrue(references, header.name)
+            for name, want in references:
+                with self.subTest(header=header.name, source=name):
+                    blob = subprocess.check_output(["git", "-C", str(RETAIL), "show", f"{FROZEN}:Goose Gadget Kit/{name}"])
+                    self.assertEqual(hashlib.sha256(blob).hexdigest()[:len(want)], want)
 
     def test_a_c_test_refuses_vectors_from_another_commit(self):
         for name in ("transition", "recovery", "controller", "snapshot_vectors"):
