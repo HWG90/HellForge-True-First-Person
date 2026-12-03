@@ -6837,6 +6837,35 @@ needs its in-game retake.
 [Weapon casing asset audit](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-coverage/asset-audit.json) ·
 [Breaker queue and rendered-port measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-coverage/breaker/alignment.json)
 
+#### Follow the Punisher's pump-driven casing to the next draw
+
+The SG-8 defines an explicit casing animation event. In two
+RC4 passes the fitted Punisher spent eight rounds and the
+observer caught seven casing renderer events. The four
+fully observed queue pairs placed the owned casing move
+immediately ahead of its matching emit, using the same
+particle slot convention as the fitted Breaker.
+
+All seven measured casing events appeared 499–502 ms after
+the loaded shell count decreased. The origin coincided
+with the live ejector at the renderer drain and matched
+the previous palette. The next rendered receiver pose
+moved the port by up to 54.64 mm. The existing correction
+would classify these cases as aligned because the live
+socket had yet to advance. A full-frame prediction using
+the emitted horizontal and vertical velocity still missed
+the next port by 38–42 mm in these samples.
+
+Leave the Punisher's stock pump timing intact. Its origin
+needs the receiver pose for the draw that presents the
+shell, including the native pump motion. The first
+stationary shot spent a round without a captured casing
+record. The retake captured all four renderer events.
+The original fitted Adjudicator was returned to hand
+after both passes.
+
+[Punisher ammo, casing and palette comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-coverage/punisher-comparison.json)
+
 #### Time the fitted Adjudicator's moving regrip on RC4
 
 One filmed strafe reload in each Animated Arms mode captured
