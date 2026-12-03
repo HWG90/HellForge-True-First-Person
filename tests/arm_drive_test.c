@@ -4967,18 +4967,21 @@ static void test_casing_alignment(void) {
   CHECK(tfp_arm_drive_align_casing(renderer, particle, pose, &queued, &aligned) == TFP_CASING_CORRECTED);
   CHECK(!memcmp(other_socket.values + 12, aligned.values + 12, 3 * sizeof(float)));
 
-  /* The fitted Liberator missed the port by about 134 mm while strafing in either arm mode.
-   * Replay the worst matched queue and renderer positions from each mode. */
+  /* Replay the largest observed fitted Liberator miss in each pair of arm settings.
+   * Fitted-grip assistance does not gate the late casing correction. */
   const struct {
-    bool animated;
+    bool animated, first_person_arms;
     float queued_position[3], socket_position[3];
   } liberator_strafe[] = {
-    {false, {.76672f, 25.59444f, 521.45245f}, {.63394f, 25.60349f, 521.43518f}},
-    {true,  {.83950f, 25.55814f, 521.45386f}, {.70617f, 25.56578f, 521.43573f}},
+    {false, false, {.76672f, 25.59444f, 521.45245f}, {.63394f, 25.60349f, 521.43518f}},
+    {true,  false, {.83950f, 25.55814f, 521.45386f}, {.70617f, 25.56578f, 521.43573f}},
+    {false, true, {1.43905f, 24.09196f, 521.46497f}, {1.30666f, 24.08863f, 521.44897f}},
+    {true,  true, {1.37160f, 24.07495f, 521.44629f}, {1.42899f, 24.07578f, 521.44897f}},
   };
   const TfpGraftMatrix prior_queue = queued;
   for (unsigned i = 0; i < sizeof liberator_strafe / sizeof *liberator_strafe; ++i) {
     tfp_arm_drive_set(liberator_strafe[i].animated, true, 1);
+    tfp_arm_drive_set_grip(liberator_strafe[i].first_person_arms, false);
     memcpy(queued.values + 12, liberator_strafe[i].queued_position, sizeof liberator_strafe[i].queued_position);
     memcpy(other_socket.values + 12, liberator_strafe[i].socket_position, sizeof liberator_strafe[i].socket_position);
     put(worlds_of(GUN) + 4 * 64, &other_socket, sizeof other_socket);
