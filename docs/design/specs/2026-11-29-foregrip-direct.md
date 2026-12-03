@@ -6157,3 +6157,28 @@ captures and the subsequent aim checks, 3,450 adjusted poses had
 [Matched pose comparison](/home/goose/.cache/tfp-crouch-c.zAA0cu2a/native-crouch-comparison.jpg) ·
 [Reload and grip measurements](/home/goose/.cache/tfp-crouch-c.zAA0cu2a/native-crouch-proof.json) ·
 [Field-of-view and full-aim checks](/home/goose/.cache/tfp-crouch-c.zAA0cu2a/native-guards.json)
+
+#### Compare standing carry placement on RC4
+
+The fitted Liberator's rendered wrists stayed within 0.23 mm of their
+previous position relative to the weapon socket during turns and strafes
+in both Animated Arms modes. The weapon socket moved up to 12.02 mm
+between sampled poses relative to the camera. Rotation of the native
+placement node that carries the weapon and arms accounted for the
+largest steps.
+
+Replaying a 60 ms filter with a 0.8° correction limit reduced the larger
+steps during straight strafes. With Animated Arms on, the worst
+camera-relative socket step went from 12.02 mm to 12.22 mm across the
+combined turns and strafes. The filter was dropped from the working
+build.
+
+An offline carry pose anchored to rest, with a 2.5° correction limit,
+reduced the worst socket steps from 10.82 mm to 8.86 mm with Animated
+Arms off and from 12.02 mm to 8.52 mm with Animated Arms on. Giving that
+correction back in one update could move the socket up to 12.65 mm.
+An anchored carry trial needs a verified handoff through aim, fire,
+reload and weapon swaps before it can be considered for release.
+
+[RC4 placement trace](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/rc4-native-placement.7RcdvJ2a/attributed-placement.json) ·
+[Carry replay and handoff measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carry-rotation/anchor-comparison.log)
