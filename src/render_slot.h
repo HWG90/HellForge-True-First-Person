@@ -10,7 +10,7 @@ void tfp_render_slot_setup(const HfApi *api);
 /* Optional game-thread observer at preparation and draw. Returns the
  * approved local body reference for a scoped exit, or zero. */
 void tfp_render_slot_set_visibility_probe(uint32_t (*probe)(uint64_t world, bool prepare));
-void tfp_render_slot_set_visibility_restore(void (*restore)(void));
+void tfp_render_slot_set_visibility_restore(void (*restore)(void), bool (*pending)(void));
 /* Optional observer of the game thread's primary world-render arguments,
  * after the arm drive has prepared the draw. */
 void tfp_render_slot_set_camera_probe(void (*probe)(uint64_t world, uint64_t camera));

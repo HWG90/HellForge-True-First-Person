@@ -5889,3 +5889,40 @@ footage shows the sleeves visible on the incoming draw.
 [Quarter-speed comparison](/home/goose/.cache/tfp-plasma-sleeve-handoff.eJUx2SL7/plasma-sleeve-handoff-comparison.mp4) ·
 [Scoped mask and gameplay measurements](/home/goose/.cache/tfp-plasma-sleeve-handoff.eJUx2SL7/scoped-mask-proof.json) ·
 [Live parenting witness](/home/goose/.cache/tfp-plasma-sleeve-draw.wHABKYSW/swap-live-layout-witness.json)
+
+### Qualify the sleeve mask with both arm settings
+
+At 120 FPS in Riggs' Room, the fitted Liberator ran an ordinary
+hip swap, a tactical reload interrupted after the magazine came
+out, and a swap from the 45° scope. Each route was run once with
+Animated Arms on and once with it off. The 0.7.1 preview footage
+shows the cloth obstruction during the same tactical swap.
+
+All six replays cleared the obstruction and restored each
+temporarily masked pass. The primary draw trace had no gaps.
+Median draw intervals ranged from 8.41 to 8.45 ms. The scope
+replays passed through the preview's 90° transition FOV
+and ended at the configured 80° hip FOV. All six follow-up
+shots fired with the support wrist within 0.43 mm of the
+fitted target. Toggling first person off and on after the
+replays produced no sleeve mask writes.
+
+The development build enables the mask at startup. The preparation
+hook still comes in after the primary draw hook when it is needed
+only for swaps. The primary draw delays cleanup only when a sleeve
+mask is pending. `swap_sleeves_off.txt` restores the previous
+swap visibility for comparison, and per-draw mask logs require
+the existing hand trace.
+
+A fresh launch of DLL `623ac2cc643f5610ae6df8fde23cccc4de9f5c2cb141d533b7c1543f4b5f5688`
+verified that the mask runs with both test markers absent. The hip
+swap with Animated Arms on and the tactical and scope swaps with
+it off showed no cloth obstruction. Every pass restored. The three
+follow-up shots fired, the support wrist was within 0.30 mm of its
+target, and the next first-person toggle recorded zero mask writes.
+
+[Liberator tactical comparison](/home/goose/.cache/tfp-liberator-sleeve-handoff.V6pPUZ2P/liberator-sleeve-comparison.mp4) ·
+[Six-replay measurements](/home/goose/.cache/tfp-liberator-sleeve-handoff.V6pPUZ2P/liberator-mask-proof.json) ·
+[Frame visibility measurements](/home/goose/.cache/tfp-liberator-sleeve-handoff.V6pPUZ2P/visibility-timeline.json) ·
+[Default-start gameplay measurements](/home/goose/.cache/tfp-liberator-sleeves-default.KS7Jmbl2/liberator-mask-proof.json) ·
+[Installed DLL and test marker check](/home/goose/.cache/tfp-liberator-sleeves-default.KS7Jmbl2/runtime-marker-check.json)
