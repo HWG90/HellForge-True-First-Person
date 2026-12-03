@@ -7337,6 +7337,35 @@ build is still pinned independently.
 
 [Fitted Penetrator casing and ownership evidence](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-coverage/penetrator-family.R7SDAbr7/casing-qualification.json)
 
+#### Film the AR-23 and AR-23P casing controls
+
+The fitted Liberator and Penetrator each fired one hip strafe and two
+full-aim strafes in each arm setting on RC4. The draw observer matched
+all twelve ammunition edges to the owned emitter, shell simulation,
+draw copy and next receiver palette. The two rifles share the verified
+casing effect and node 40. The receiver proof still distinguishes the
+Penetrator's cooked model and gameplay resource from the common
+runtime receiver family.
+
+The Liberator's two hip casings started 138.0 mm from the drawn port.
+The Penetrator's started 136.8–137.9 mm away. Full-aim casings on the two
+rifles were 66.2–66.5 mm off the port. The renderer observed their
+events 1.17–1.80 ms after the ammunition edges and the draw copy held
+each shell within another 2.0–3.7 ms. The recorded Liberator right
+strafe with Animated Arms off showed the shell clearly beside the
+rifle about 111 ms after the event. The draw copy and window recording
+sample different stages of the same shot.
+
+All four controls recorded the verified X11 game surface during the
+shots. The original fitted Adjudicator and its arm settings were
+restored after each rifle comparison. The dual-rifle runner keeps the
+sealed RC4 controls and rolls back the exact staged build when either
+comparison ends, even if the first rifle capture fails.
+
+[Liberator draw births](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-draw.qdeO0PYr/rc4/draw-report.json) ·
+[Penetrator draw births](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-draw.qdeO0PYr/penetrator/rc4/draw-report.json) ·
+[Liberator casing footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-draw.qdeO0PYr/liberator-rc4-ejection.mp4)
+
 #### Time the fitted Adjudicator's moving regrip on RC4
 
 One filmed strafe reload in each Animated Arms mode captured
