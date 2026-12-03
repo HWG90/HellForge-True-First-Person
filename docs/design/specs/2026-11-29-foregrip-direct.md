@@ -7018,6 +7018,42 @@ delay in taking over or a loss of contact after the wrist returns.
 [Gate and rendered hand measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-regrip-gate/verified-summary.json) ·
 [Matched reload recording](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-regrip-gate/arms-off-full-witness/reload.mkv)
 
+#### Keep the Adjudicator's empty reload through the bolt cycle
+
+The fitted BR-14 empty reload took about three seconds in
+both Animated Arms modes on RC4. The return gate opened about
+1.17 seconds before the reload flag cleared. About 0.67 seconds
+before flag exit, the reach pulled the support wrist roughly
+35 mm closer to the planted grip than the control with fitted
+return assistance disabled. It then moved approximately 40 mm
+away again. The control stayed about 118 mm from the grip
+through that part of the bolt cycle. When the final return
+completed, neither arm setting lost contact again during
+roughly 1.2 seconds of sampled draw poses.
+
+In two more runs, the magazine seated around 1.37 seconds
+before flag exit and the chamber updated around 0.84 seconds
+before it. The native wrist stayed roughly 50 mm from its
+learned carry position through the early pull. It moved back
+toward carry near the end of the bolt cycle. The fitted BR-14
+hip return now waits for a chambered round and a wrist moving
+within 40 mm of that learned position when the reload started
+empty. Ammunition is read from the owned weapon's descriptor
+and feed; the grip change only affects the arm's return.
+
+Replaying the observed cue moved acquisition from about
+1.17 seconds to about 0.10 seconds before flag exit in each
+arm setting, using the settled pre-reload wrist to recover
+the carry height. The native fixture checks the missed
+first pass and the final reach. It fails against the prior
+source. The Windows build still requires an in-game retake.
+The fitted Adjudicator remained equipped, and its reserve
+returned to six magazines after the RC4 captures.
+
+[Empty-reload control and gate](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-empty-return/first/draw-return.json) ·
+[Assist-disabled measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-empty-return/native-control/draw-return.json) ·
+[Chamber witness](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-empty-return/cue-inputs.json)
+
 [Hip and full-aim control](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/report.json) ·
 [Full-aim move ordering](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/provenance/move-ordering.json) ·
 [C replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/replay.log)
