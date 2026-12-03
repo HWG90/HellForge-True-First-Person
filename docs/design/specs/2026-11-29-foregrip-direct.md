@@ -7002,6 +7002,24 @@ emitter and reports which identity or position check refused a
 paired event. A second matched emit still cancels the pending
 correction. These changes need an in-game retake.
 
+The restored RC4 session reproduced the same geometry with
+the exact fitted Punisher. Its six native events followed
+the ammunition edge by 498–502 ms. Moving event origins
+missed the next receiver palette by up to 54.43 mm with
+Animated Arms off and 55.21 mm with them on.
+
+That session had an unallocated second particle stage. The
+draw observer now accepts an empty stage, flushes its first useful
+snapshot before firing, and still requires a birth position in
+both the simulation and draw copy to score a shell. In the
+restored session it found no birth match at the event origin.
+The first increases in the sampled particle count arrived
+271–506 ms after the event, 0.84–2.73 m from the event origin.
+Those increases cannot time a shell's first appearance. The
+comparison now saves the owned event timing and next receiver
+palette separately, including failed trials, so those results
+remain available when draw-copy scoring fails.
+
 #### Time the fitted Adjudicator's moving regrip on RC4
 
 One filmed strafe reload in each Animated Arms mode captured
