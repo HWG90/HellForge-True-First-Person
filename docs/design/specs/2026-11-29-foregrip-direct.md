@@ -7278,6 +7278,36 @@ HellForge launch verified the RC4 hash and the original saved settings.
 [Punisher shell origins and timing](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/a365165/comparison/retake.q7MlMXIk/punisher/comparison.json) ·
 [Adjudicator qualification](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/a365165/comparison/retake.q7MlMXIk/adjudicator/qualification.json)
 
+#### Match the Adjudicator casing to the draw copy in full aim
+
+The paired observer verifies the fitted BR-14's own casing effect,
+scene renderer, ammunition edge and next receiver palette. It follows
+each shot through the simulation and the first matching draw record.
+The RC4 control covers right strafing at hip and both directions in full
+aim with Animated Arms off and on. Six case births came from the queued
+origin. In full aim they missed the next drawn port by 66.2–66.4 mm.
+At hip they missed by 136.5–137.0 mm. The draw copy received them
+1.6–1.9 ms after the emitter appeared.
+
+In the right-strafe full-aim control, one early renderer snapshot
+showed identical event and socket positions. The first draw copy still
+showed the shell 66.4 mm from the port. That confirms the earlier
+renderer-only witness cannot establish success. The retake waits for
+Riggs’ Room to finish the loadout and checks the same four mounted parts
+before firing.
+
+The `a365165` retake matched all six shots with lateral speeds within
+0.02 m/s of the control. All four full-aim shells arrived within
+0.45 mm of the drawn port. Both hip shots were within 0.95 mm.
+The hook logged six corrections and zero refusals for the scored shots.
+The recorded draw lag moved by at most 0.55 ms. The first captured
+renderer row still showed the old origin in both full-aim directions
+with Animated Arms off, while the new simulation and draw records both
+held the corrected origin. The run could not record the game window.
+
+[BR-14 RC4 draw comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-draw.5h222WTc/rc4/draw-report.json) ·
+[BR-14 matched candidate comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-draw.5h222WTc/comparison.json)
+
 #### Qualify the fitted Liberator Penetrator's casing path
 
 The fitted AR-23P's gameplay descriptor identifies the Penetrator.
