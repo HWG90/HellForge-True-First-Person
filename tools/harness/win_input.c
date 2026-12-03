@@ -3,6 +3,7 @@
  *
  *   win_input.exe            reads script.txt from the current directory, writes result.txt
  *   win_input.exe --focus    restores and activates the HellForge game window
+ *   win_input.exe --refresh-capture-window    refreshes an already focused game window for recording
  *
  * script.txt, one event per line, times in ms from the start, ascending:
  *   <ms> d <vk>     key down (decimal virtual key)      <ms> u <vk>     key up
@@ -36,7 +37,7 @@ static BOOL CALLBACK collect(HWND window, LPARAM unused) {
   return TRUE;
 }
 
-static int restore_focus(void) {
+static int restore_focus(BOOL refresh_capture) {
   static const wchar_t expected[] = L"C:\\users\\steamuser\\Documents\\HellForge\\game\\bin\\helldivers2.exe";
   DWORD pid = 0, size = MAX_PATH;
   wchar_t image[MAX_PATH];
@@ -46,6 +47,20 @@ static int restore_focus(void) {
   const BOOL found = QueryFullProcessImageNameW(process, 0, image, &size);
   CloseHandle(process);
   if (!found || _wcsicmp(image, expected)) return 3;
+  if (refresh_capture) {
+    WINDOWPLACEMENT placement = {.length = sizeof placement};
+    RECT before, after;
+    if (GetForegroundWindow() != target || IsIconic(target) || !GetWindowPlacement(target, &placement) ||
+        !GetWindowRect(target, &before)) return 6;
+    if (!ShowWindowAsync(target, SW_HIDE)) return 6;
+    Sleep(250);
+    if (!ShowWindowAsync(target, SW_SHOW)) ShowWindow(target, SW_SHOW);
+    Sleep(350);
+    if (!IsWindowVisible(target) || !GetWindowRect(target, &after) || !EqualRect(&before, &after)) {
+      SetWindowPlacement(target, &placement);
+      return 6;
+    }
+  }
   if (IsIconic(target)) ShowWindowAsync(target, SW_RESTORE);
   for (unsigned i = 0; i < 4; ++i) {
     SetForegroundWindow(target);
@@ -131,7 +146,8 @@ static BOOL WINAPI interrupted(DWORD reason) { (void)reason; release_all(); retu
 
 int main(int argc, char **argv) {
   EnumWindows(collect, 0);
-  if (argc == 2 && !strcmp(argv[1], "--focus")) return targets == 1 ? restore_focus() : 3;
+  if (argc == 2 && (!strcmp(argv[1], "--focus") || !strcmp(argv[1], "--refresh-capture-window")))
+    return targets == 1 ? restore_focus(!strcmp(argv[1], "--refresh-capture-window")) : 3;
   FILE *log = fopen("result.txt", "w"), *script = fopen("script.txt", "r");
   if (!log || !script) return 2;
   if (targets != 1 || !GetClientRect(target, &client)) {

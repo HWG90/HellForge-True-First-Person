@@ -51,6 +51,19 @@ class TestFocus(unittest.TestCase):
         wine_focus.assert_called_once_with()
         self.assertEqual(has_focus.call_count, 3)
 
+    @patch("drive.has_focus", return_value=False)
+    @patch("drive._focus_wine")
+    def test_capture_refresh_leaves_unfocused_game_alone(self, wine_focus, has_focus):
+        self.assertFalse(drive.refresh_capture_window())
+        wine_focus.assert_not_called()
+
+    @patch("drive.has_focus", side_effect=[True, True, True, False])
+    @patch("drive._focus_wine", return_value=True)
+    def test_capture_refresh_checks_focus_before_and_after(self, wine_focus, has_focus):
+        self.assertTrue(drive.refresh_capture_window())
+        self.assertFalse(drive.refresh_capture_window())
+        self.assertEqual([call.args for call in wine_focus.call_args_list], [("--refresh-capture-window",)] * 2)
+
 
 class TestScreenshot(unittest.TestCase):
     def render(self, command, *, blank=False):

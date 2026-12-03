@@ -7177,6 +7177,32 @@ Adjudicator and the saved arm settings were restored after both controls.
 [Earlier shell trajectory reconstruction](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/e48553f/comparison/retake.d7fY5uDq/punisher/draw-gap-trajectory.json) ·
 [Live RC4 shell birth evidence](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/a365165/comparison/control-shell-only.rIlqoDOL/birth-evidence.json)
 
+#### Recover the capture and time the shell on screen
+
+The running game reported focus in KWin and Wine while its X11 window
+remained hidden. KWin's active-window capture came back blank. A normal
+focus retake and a KWin minimize-and-restore left the window hidden to
+the recorder. Refreshing the focused game's visibility in Wine restored
+the same X11 surface at the same position and size. A three-second check
+recorded 180 verified frames without restarting the game. The comparison
+now attempts this refresh once when it has no verified X11 or headless
+capture source. The helper requires the focused HellForge executable
+and checks the placement before accepting the refresh.
+
+The next fitted Punisher control recorded both arm settings on the same
+RC4 session. In the right-strafe captures, the new shell reached the draw
+buffer 3.7–4.2 ms after the pump event. The first visible fragments entered
+the edge of the game frame at about 110 ms with Animated Arms off and
+123 ms with it on. The shell was clearly visible at 144 and 156 ms.
+By first visibility its last sampled draw position was 0.51–0.61 m from
+birth. The two actual birth origins were both about 53 mm from the next
+drawn port. These observations give the retest separate birth-position
+and on-screen timing checks. RC4 and the original fitted Adjudicator
+remained active after the control.
+
+[Half-speed right-strafe recording](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/a365165/comparison/control-visible.Ev9RvtS2/punisher-ejection-half-speed.mp4) ·
+[Matched visibility and draw times](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/a365165/comparison/control-visible.Ev9RvtS2/visibility-timing.json)
+
 #### Time the fitted Adjudicator's moving regrip on RC4
 
 One filmed strafe reload in each Animated Arms mode captured

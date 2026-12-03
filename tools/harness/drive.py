@@ -284,13 +284,18 @@ def _wine_input_command(executable, scratch, *arguments):
     return command, env
 
 
-def _focus_wine():
+def _focus_wine(action="--focus"):
     try:
         with tempfile.TemporaryDirectory(prefix="tfp-harness-focus-") as scratch:
-            command, env = _wine_input_command(_helper(), scratch, "--focus")
+            command, env = _wine_input_command(_helper(), scratch, action)
             return subprocess.run(command, env=env, capture_output=True, timeout=10).returncode == 0
     except (DriveError, OSError, subprocess.SubprocessError):
         return False
+
+
+def refresh_capture_window():
+    """Refresh the focused Wine window when the recorder cannot see its X11 surface."""
+    return has_focus() and _focus_wine("--refresh-capture-window") and has_focus()
 
 
 def held_after(script, held=()):

@@ -20,12 +20,15 @@ typedef void *HWND;
 typedef void *HANDLE;
 typedef struct { long left, top, right, bottom; } RECT;
 typedef struct { long x, y; } POINT;
+typedef struct { unsigned length; RECT normal; } WINDOWPLACEMENT;
 #define TRUE 1
 #define FALSE 0
 #define CALLBACK
 #define WINAPI
 #define MAX_PATH 260
 #define PROCESS_QUERY_LIMITED_INFORMATION 0x1000
+#define SW_HIDE 0
+#define SW_SHOW 5
 #define SW_RESTORE 9
 #define MAPVK_VK_TO_VSC 0
 #define INPUT_MOUSE 0
@@ -60,6 +63,8 @@ typedef BOOL (*PHANDLER_ROUTINE)(DWORD);
 
 static int stub_window;
 static int stub_process;
+static BOOL stub_visible = TRUE;
+static RECT stub_rect = {100, 100, 2020, 1180};
 static ULONGLONG stub_clock;
 static FILE *stub_sent(void) {
   static FILE *f;
@@ -67,7 +72,7 @@ static FILE *stub_sent(void) {
   return f;
 }
 static inline BOOL EnumWindows(WNDENUMPROC f, LPARAM l) { f((HWND)&stub_window, l); return TRUE; }
-static inline BOOL IsWindowVisible(HWND w) { return w == (HWND)&stub_window; }
+static inline BOOL IsWindowVisible(HWND w) { return w == (HWND)&stub_window && stub_visible; }
 static inline int GetClassNameA(HWND w, char *name, int size) { (void)w; snprintf(name, (size_t)size, "stingray_window"); return 1; }
 static inline BOOL GetClientRect(HWND w, RECT *r) { (void)w; r->left = r->top = 0, r->right = 1920, r->bottom = 1080; return TRUE; }
 static inline HWND GetForegroundWindow(void) { return (HWND)&stub_window; }
@@ -97,7 +102,26 @@ static inline int _wcsicmp(const wchar_t *left, const wchar_t *right) {
   return (int)towlower(*left) - (int)towlower(*right);
 }
 static inline BOOL IsIconic(HWND w) { (void)w; return FALSE; }
-static inline BOOL ShowWindowAsync(HWND w, int mode) { return IsWindow(w) && mode == SW_RESTORE; }
+static inline BOOL GetWindowRect(HWND w, RECT *rect) { *rect = stub_rect; return IsWindow(w); }
+static inline BOOL EqualRect(const RECT *a, const RECT *b) {
+  return a->left == b->left && a->top == b->top && a->right == b->right && a->bottom == b->bottom;
+}
+static inline BOOL GetWindowPlacement(HWND w, WINDOWPLACEMENT *p) {
+  p->normal = stub_rect;
+  return IsWindow(w) && p->length == sizeof *p;
+}
+static inline BOOL SetWindowPlacement(HWND w, const WINDOWPLACEMENT *p) {
+  stub_visible = TRUE;
+  stub_rect = p->normal;
+  return IsWindow(w);
+}
+static inline BOOL ShowWindowAsync(HWND w, int mode) {
+  if (!IsWindow(w)) return FALSE;
+  stub_visible = mode != SW_HIDE;
+  if (mode == SW_SHOW && getenv("TFPV_TEST_MOVED_WINDOW")) stub_rect.left++;
+  return TRUE;
+}
+static inline BOOL ShowWindow(HWND w, int mode) { return ShowWindowAsync(w, mode); }
 static inline BOOL SetForegroundWindow(HWND w) { return IsWindow(w); }
 static inline unsigned MapVirtualKeyW(unsigned vk, unsigned type) { (void)type; return vk ? 0x10 + (vk & 0x7f) : 0; }
 static inline void Sleep(DWORD ms) { stub_clock += ms; }

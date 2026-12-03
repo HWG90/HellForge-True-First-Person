@@ -135,6 +135,13 @@ class Helper(unittest.TestCase):
             )
             self.assertEqual(wrong_game.returncode, 3)
 
+    def test_capture_refresh_rejects_other_games_and_placement_changes(self):
+        with tempfile.TemporaryDirectory(dir=self.dir) as work:
+            command = [str(self.exe), "--refresh-capture-window"]
+            self.assertEqual(subprocess.run(command, cwd=work).returncode, 0)
+            self.assertEqual(subprocess.run(command, cwd=work, env={"TFPV_TEST_WRONG_GAME": "1"}).returncode, 3)
+            self.assertEqual(subprocess.run(command, cwd=work, env={"TFPV_TEST_MOVED_WINDOW": "1"}).returncode, 6)
+
     def test_a_kept_aim_button_stays_down(self):
         code, sent, result = self.play("down right; keep right; wait 0.35")
         self.assertEqual(code, 0)
