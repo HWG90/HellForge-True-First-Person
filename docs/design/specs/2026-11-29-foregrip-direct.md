@@ -6002,3 +6002,32 @@ through the pitch change.
 [Matched field-of-view comparison](/home/goose/.cache/tfp-knee-view.Lfw1GFtB/plasma-crouch-fov-comparison.jpg) ·
 [Pitch sweep and clip receipt](/home/goose/.cache/tfp-knee-view.Lfw1GFtB/wide-crouch-proof.json) ·
 [20 cm near-clip frame](/home/goose/.cache/tfp-knee-view.Lfw1GFtB/clip-middle.jpg)
+
+#### Test whether one mesh accounts for the crouched silhouette
+
+RC2 ran at 120° FOV in Riggs' Room with the Punisher Plasma and
+Vertical Grip. The camera captured the two left-leg appearance units
+at −24.5° and −55.3° pitch. The harness tested each of the 11 mesh
+flags individually, each layer together, and both layers together.
+It read back the camera flags after every change and restored them
+between comparisons.
+
+At −24.5°, hiding the largest individual contributor changed a
+2,096-pixel region, compared with 11,744 pixels when both layers
+were hidden. The individual mask left the top of the knee visible
+beside the rifle and opened a hole lower in the leg. At −55.3°, the
+same mask exposed a gap beneath the armor. The combined mask removed
+the intended body view. Leave the leg flags visible in the release
+candidate.
+
+The eye moved about 29 cm forward and 21 cm down as the crouched
+pitch changed from −25° to −55°. The mesh bounds from the SDK stayed
+identical across standing and crouched samples. They describe the
+rest geometry and cannot locate the posed knee. Use the rendered
+silhouette or the posed knee joint to evaluate a camera or pose
+adjustment. Check the look-down body view and sight alignment in the
+same capture.
+
+[Single-mesh comparison](/home/goose/.cache/tfp-knee-mesh.jMUrl20V/leg-mesh-comparison.jpg) ·
+[Mesh flag and pixel measurements](/home/goose/.cache/tfp-knee-mesh.jMUrl20V/leg-mesh-proof.json) ·
+[Camera and mesh positions](/home/goose/.cache/tfp-knee-mesh.jMUrl20V/leg-geometry.json)
