@@ -4966,6 +4966,31 @@ static void test_casing_alignment(void) {
   put(worlds_of(GUN) + 4 * 64, &other_socket, sizeof other_socket);
   CHECK(tfp_arm_drive_align_casing(renderer, particle, pose, &queued, &aligned) == TFP_CASING_CORRECTED);
   CHECK(!memcmp(other_socket.values + 12, aligned.values + 12, 3 * sizeof(float)));
+
+  /* The fitted Liberator missed the port by about 134 mm while strafing in either arm mode.
+   * Replay the worst matched queue and renderer positions from each mode. */
+  const struct {
+    bool animated;
+    float queued_position[3], socket_position[3];
+  } liberator_strafe[] = {
+    {false, {.76672f, 25.59444f, 521.45245f}, {.63394f, 25.60349f, 521.43518f}},
+    {true,  {.83950f, 25.55814f, 521.45386f}, {.70617f, 25.56578f, 521.43573f}},
+  };
+  const TfpGraftMatrix prior_queue = queued;
+  for (unsigned i = 0; i < sizeof liberator_strafe / sizeof *liberator_strafe; ++i) {
+    tfp_arm_drive_set(liberator_strafe[i].animated, true, 1);
+    memcpy(queued.values + 12, liberator_strafe[i].queued_position, sizeof liberator_strafe[i].queued_position);
+    memcpy(other_socket.values + 12, liberator_strafe[i].socket_position, sizeof liberator_strafe[i].socket_position);
+    put(worlds_of(GUN) + 4 * 64, &other_socket, sizeof other_socket);
+    tfp_arm_drive_watch_casing(true);
+    CHECK(tfp_arm_drive_casing_candidate(renderer, particle));
+    CHECK(tfp_arm_drive_align_casing(renderer, particle, pose, &queued, &aligned) == TFP_CASING_CORRECTED);
+    TfpGraftMatrix expected = queued;
+    memcpy(expected.values + 12, other_socket.values + 12, sizeof liberator_strafe[i].socket_position);
+    CHECK(!memcmp(&expected, &aligned, sizeof aligned));
+  }
+  queued = prior_queue;
+
   p64(descriptor, UINT64_C(0xa7ee1ebf58fcdf1f)); /* AR-23A is unverified */
   CHECK(tfp_arm_drive_align_casing(renderer, particle, pose, &queued, &aligned) == TFP_CASING_REFUSED);
   tfp_arm_drive_watch_casing(true);
