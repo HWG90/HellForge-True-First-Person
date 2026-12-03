@@ -5732,3 +5732,27 @@ at 60 FPS and comparable camera pacing at 120 FPS.
 [Paired camera measurements](/home/goose/.cache/tfp-reload-swap-120-candidate.CLFdM8TA/swap-entry-comparison.json) ·
 [Draw cadence](/home/goose/.cache/tfp-reload-swap-120-candidate.CLFdM8TA/120-draw-cadence.json) ·
 [Half-speed comparison](/home/goose/.cache/tfp-reload-swap-120-candidate.CLFdM8TA/liberator-reload-swap-pacing.mp4)
+
+### Qualify the 0.7.1 camera-fix ZIP
+
+HellForge's installer accepted all three manifests from
+`True-First-Person-0.7.1-HellForge-25480438-Camera-RC.zip` into an
+empty mods folder. All 53 installed files matched the archived
+contents. On a fresh start, the game loaded the packaged True First
+Person, NEST, and DBF-MCM DLLs at their recorded SHA-256 checksums.
+
+At 60 FPS in Riggs' Room, the Liberator with the Vertical Grip held
+both grips across 352 default-carry draws while turning and strafing.
+The support wrist seated 116 ms after the tactical reload ended and
+was 0.022 mm from the fitted grip on the follow-up shot. In the empty
+reload with aim held, the support hand seated 952 ms before the
+reload ended and the follow-up shot left it 0.066 mm from the grip.
+The scoped sidearm swap returned from 45° to 80° without a missed
+draw. The view toggle, F10 settings and Page Up placement editor
+worked on the fitted Liberator. The test quit cleanly and restored
+the original mods, settings, and profile to the ship.
+
+[Qualified camera-fix ZIP](/home/goose/Projects/HellForge/Backports/true-first-person/work/release/True-First-Person-0.7.1-HellForge-25480438-Camera-RC.zip) ·
+[Clean-install and in-game receipt](/home/goose/.cache/tfp-release-071-camera.Eqcl5Z9I/release-proof.json) ·
+[Settings screenshot](/home/goose/.cache/tfp-release-071-camera.Eqcl5Z9I/clean-settings.jpg) ·
+[Placement editor screenshot](/home/goose/.cache/tfp-release-071-camera.Eqcl5Z9I/clean-editor.jpg)
