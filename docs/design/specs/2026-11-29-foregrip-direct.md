@@ -7522,9 +7522,14 @@ the cold-slot and successive-shot checks. Both recordings restored the
 original Adjudicator and saved settings. The new guard needs an in-game
 retake on the candidate build.
 
+The Carbine retake preflight verified the staged DLL and the sealed RC4
+control. The offline transaction test restored RC4 after a passing
+comparison, a failed score, and a failed capture.
+
 [First-shot draw records](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carbine-cold-casing.o5iKeH9I/cold-report.json) ·
 [Shared particle IDs](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carbine-cold-casing.o5iKeH9I/particle-slot-ownership.json) ·
-[Queued origin against the previous port](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carbine-cold-casing.o5iKeH9I/queue-port-proximity.json)
+[Queued origin against the previous port](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carbine-cold-casing.o5iKeH9I/queue-port-proximity.json) ·
+[Carbine retake preflight](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carbine-cold-casing.o5iKeH9I/retake-preflight.log)
 
 #### Time the fitted Adjudicator's moving regrip on RC4
 
