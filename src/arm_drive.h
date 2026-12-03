@@ -634,10 +634,10 @@ typedef enum {
 } TfpCasingResult;
 TfpCasingResult tfp_arm_drive_align_casing(uintptr_t renderer, uint32_t particle, uintptr_t pose,
                                          const TfpGraftMatrix *queued, TfpGraftMatrix *aligned);
-bool tfp_arm_drive_note_pump_casing(uintptr_t renderer, uint32_t particle, uintptr_t pose, const TfpGraftMatrix *queued);
-bool tfp_arm_drive_pump_pending(void);
-TfpCasingResult tfp_arm_drive_align_pump_casing(uintptr_t renderer, uintptr_t *position_at, float position[3],
-                                               const char **reason);
+void tfp_arm_drive_note_scene_casing(uintptr_t renderer, uint32_t particle, uintptr_t pose, const TfpGraftMatrix *queued);
+bool tfp_arm_drive_scene_casing_pending(void);
+TfpCasingResult tfp_arm_drive_take_scene_casing(uintptr_t renderer, uintptr_t *position_at, float position[3],
+                                              bool *pump, const char **reason);
 void tfp_arm_drive_set_planted(bool on, unsigned stance, bool learn);
 void tfp_arm_drive_set_sprinting(bool on);
 void tfp_arm_drive_set_plant_melee(bool on);

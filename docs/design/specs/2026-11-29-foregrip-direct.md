@@ -7048,6 +7048,29 @@ and the missing capture are recorded. The rifle scorer now
 passes a failure back to the runner so rollback cannot make a
 misaligned candidate look like a successful comparison.
 
+The fitted Liberator spent six rounds in a separate RC4
+control. Its casing events were sampled within 2.43 ms of
+the ammunition edges. The moving event origins were within
+0.01 mm of the preceding receiver palette and 134.30–136.94 mm
+from the next one. With Animated Arms off, the native port
+was still at the old position when the event first appeared.
+It advanced by the next sample, about 0.6 ms later. With
+Animated Arms on, the native port had already advanced when
+the event first appeared. The first stationary round bound a
+new emitter and lacked the earlier queue sample.
+
+The candidate now records the owned automatic casing events
+alongside the pump events and adjusts their origins after the
+scene pose is available. The scene update accepts a short
+burst only when each queue move and appended renderer event
+has a distinct ordered position in its own buffer. Reused
+records fail closed. The regression holds the Liberator's port
+at the recorded old position through the drain, advances it
+before the scene update, and checks that only the translations
+of two matched events change. Timing, velocity, orientation and
+other particles remain as authored. The new phase still needs
+live retesting with the fitted weapons.
+
 #### Time the fitted Adjudicator's moving regrip on RC4
 
 One filmed strafe reload in each Animated Arms mode captured

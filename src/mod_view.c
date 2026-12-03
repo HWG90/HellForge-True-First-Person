@@ -75,7 +75,7 @@ static void *casing_move_original, *casing_update_original;
 static volatile LONG casing_align_thread, casing_other_thread;
 static volatile LONG casing_results[TFP_CASING_RESULTS];
 static volatile LONG pump_casing_results[TFP_CASING_RESULTS];
-static ULONGLONG pump_casing_recorded;
+static ULONGLONG scene_casing_recorded;
 #endif
 static TfpWire wire;
 static enum { WAIT_MODULES, WAIT_PINS, RUNNING, REFUSED } stage;
@@ -1464,9 +1464,8 @@ static void private_arms_tick(uint64_t now) {
 }
 #endif
 #ifdef TFP_FEEL
-/* The particle renderer records its current emitter matrix when it drains
- * the emit command. Refresh the owned casing's preceding move at that
- * boundary, leaving the engine's emit order and velocity alone. */
+/* Pair the local casing with its queued emit. The receiver may still have
+ * its previous pose here, so a live scene hook owns the correction. */
 static void casing_move(void *renderer, uint32_t particle, const TfpGraftMatrix *pose) {
   TfpGraftMatrix queued, aligned;
   const DWORD game_thread = (uintptr_t)_ReturnAddress() == tfp_win_exe() + 0x2f1f2d
@@ -1477,10 +1476,10 @@ static void casing_move(void *renderer, uint32_t particle, const TfpGraftMatrix 
       InterlockedCompareExchange(&casing_other_thread, (LONG)thread, 0);
     } else if (tfp_arm_drive_casing_candidate((uintptr_t)renderer, particle)) {
       const bool readable = tfp_win_read((uintptr_t)pose, &queued, sizeof queued);
-      const bool pump_pending = tfp_arm_drive_pump_pending();
-      if (readable && casing_update_hooked &&
-          tfp_arm_drive_note_pump_casing((uintptr_t)renderer, particle, (uintptr_t)pose, &queued)) {
-        if (!pump_pending && tfp_arm_drive_pump_pending()) pump_casing_recorded = GetTickCount64();
+      if (casing_update_hooked) {
+        const bool pending = tfp_arm_drive_scene_casing_pending();
+        if (readable) tfp_arm_drive_note_scene_casing((uintptr_t)renderer, particle, (uintptr_t)pose, &queued);
+        if (!pending && tfp_arm_drive_scene_casing_pending()) scene_casing_recorded = GetTickCount64();
       } else {
         const TfpCasingResult result = readable
             ? tfp_arm_drive_align_casing((uintptr_t)renderer, particle, (uintptr_t)pose, &queued, &aligned) : TFP_CASING_REFUSED;
@@ -1496,19 +1495,22 @@ static void casing_move(void *renderer, uint32_t particle, const TfpGraftMatrix 
  * particle jobs. The emit record still belongs to this calling thread. */
 static __declspec(noinline) void casing_update(void *renderer, float delta) {
   const DWORD game_thread = (DWORD)InterlockedCompareExchange(&casing_align_thread, 0, 0);
-  if ((uintptr_t)_ReturnAddress() == tfp_win_exe() + 0x1b12e4 && game_thread == GetCurrentThreadId() &&
-      tfp_arm_drive_pump_pending()) {
-    float position[3];
-    uintptr_t at;
-    const bool fresh = GetTickCount64() - pump_casing_recorded <= 24;
-    const char *reason;
-    TfpCasingResult result = tfp_arm_drive_align_pump_casing(fresh ? (uintptr_t)renderer : 0, &at, position, &reason);
-    if (result == TFP_CASING_CORRECTED && !tfp_win_write((void *)at, position, sizeof position)) {
-      result = TFP_CASING_REFUSED;
-      reason = "could not write the event position";
+  if ((uintptr_t)_ReturnAddress() == tfp_win_exe() + 0x1b12e4 && game_thread == GetCurrentThreadId()) {
+    const bool fresh = GetTickCount64() - scene_casing_recorded <= 24;
+    while (tfp_arm_drive_scene_casing_pending()) {
+      float position[3];
+      uintptr_t at;
+      const char *reason;
+      bool pump;
+      TfpCasingResult result = tfp_arm_drive_take_scene_casing(fresh ? (uintptr_t)renderer : 0, &at, position, &pump, &reason);
+      if (result == TFP_CASING_CORRECTED && !tfp_win_write((void *)at, position, sizeof position)) {
+        result = TFP_CASING_REFUSED;
+        reason = "could not write the event position";
+      }
+      if (result == TFP_CASING_REFUSED)
+        say("Casing trial refused an emit: %s", fresh ? reason : "expired before the scene update");
+      InterlockedIncrement(&(pump ? pump_casing_results : casing_results)[result]);
     }
-    if (result == TFP_CASING_REFUSED) say("Pump casing trial refused an emit: %s", fresh ? reason : "expired before the scene update");
-    InterlockedIncrement(&pump_casing_results[result]);
   }
   ((void (*)(void *, float))casing_update_original)(renderer, delta);
 }
