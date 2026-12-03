@@ -213,7 +213,8 @@ static void skin_carry_scene(uint64_t world) {
   InterlockedIncrement(&carry_scenes);
   if (binding) InterlockedIncrement(&carry_ready_scenes);
   InterlockedExchange64(&carry_scene.binding, (LONG64)binding);
-  InterlockedExchange(&carry_scene.body, binding && b->body && tfp_arm_drive_body_skin_scene(world, b->body, b->mesh));
+  InterlockedExchange(&carry_scene.body, b->body &&
+      tfp_arm_drive_body_skin_scene(world, b->carry_binding, b->rig_worlds, b->body, b->mesh));
   InterlockedExchange64(&carry_scene.frame, frame);
 }
 
@@ -235,12 +236,12 @@ static void early_refill(uint8_t *node, uint64_t worlds) {
   for (int i = 0; i < 8; i++) {
     if (b->mesh[i].worlds != worlds) continue;
     const bool carry = b->carry_binding && b->mesh[i].pose.nodes;
-    const bool matches = carry && InterlockedCompareExchange64(&carry_scene.frame, 0, 0) == now &&
-        (uint64_t)InterlockedCompareExchange64(&carry_scene.binding, 0, 0) == b->carry_binding &&
-        InterlockedCompareExchange64(&carry_scene.frame, 0, 0) == now;
     const bool body = b->mesh[i].body_piece != 0;
-    if ((body && (!matches || !InterlockedCompareExchange(&carry_scene.body, 0, 0))) ||
-        (carry && !matches && InterlockedCompareExchange(&carry_guard, 0, 0))) {
+    const bool matches = carry && InterlockedCompareExchange64(&carry_scene.frame, 0, 0) == now &&
+        (body ? InterlockedCompareExchange(&carry_scene.body, 0, 0) != 0 :
+         (uint64_t)InterlockedCompareExchange64(&carry_scene.binding, 0, 0) == b->carry_binding) &&
+        InterlockedCompareExchange64(&carry_scene.frame, 0, 0) == now;
+    if (carry && !matches && (body || InterlockedCompareExchange(&carry_guard, 0, 0))) {
       InterlockedIncrement(&carry_rejected);
       return;
     }

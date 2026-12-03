@@ -4953,23 +4953,31 @@ static void test_body_skin_mount(void) {
   CHECK(!tfp_plant_skin_body_mesh(links, 5, mapping, body, rig, original, drawn));
 
   fresh();
+  tfp_arm_drive_set(true, false, 1);
   tfp_arm_drive_set_redress_skin(true);
+  CHECK(!tfp_arm_drive_render(WORLD, true));
   static TfpArmSkinMesh mesh[TFP_ARM_SKIN_MESHES];
   mesh[1].worlds = worlds_of(BODY_SLEEVE);
   mesh[1].body_piece = BODY_SLEEVE;
   mesh[1].body_links = links_of(BODY_SLEEVE);
   mesh[1].body_node_count = 8;
-  CHECK(tfp_arm_drive_body_skin_scene(WORLD, BODY, mesh));
-  CHECK(!tfp_arm_drive_body_skin_scene(WORLD + 32, BODY, mesh));
+  const uint64_t binding = tfp_plant_skin_binding(RIG, GUN);
+  CHECK(tfp_arm_drive_body_skin_scene(WORLD, binding, worlds_of(RIG), BODY, mesh));
+  CHECK(!tfp_arm_drive_body_skin_scene(WORLD + 32, binding, worlds_of(RIG), BODY, mesh));
+  CHECK(!tfp_arm_drive_body_skin_scene(WORLD, tfp_plant_skin_binding(RIG, GUN + 1), worlds_of(RIG), BODY, mesh));
+  CHECK(!tfp_arm_drive_body_skin_scene(WORLD, binding, worlds_of(RIG) + 64, BODY, mesh));
+  reload_flag(true);
+  CHECK(!tfp_arm_drive_skin_scene(WORLD) && tfp_arm_drive_body_skin_scene(WORLD, binding, worlds_of(RIG), BODY, mesh));
+  reload_flag(false);
   n32(AVATAR + 0x546a70 + 0xdc + 16 * 4, 0);
-  CHECK(!tfp_arm_drive_body_skin_scene(WORLD, BODY, mesh));
+  CHECK(!tfp_arm_drive_body_skin_scene(WORLD, binding, worlds_of(RIG), BODY, mesh));
   slots(SLEEVE, GLOVE);
   p64(object_of(BODY_SLEEVE) + 0x98, links_of(SLEEVE));
-  CHECK(!tfp_arm_drive_body_skin_scene(WORLD, BODY, mesh));
+  CHECK(!tfp_arm_drive_body_skin_scene(WORLD, binding, worlds_of(RIG), BODY, mesh));
   p64(object_of(BODY_SLEEVE) + 0x98, links_of(BODY_SLEEVE));
   p64(object_of(BODY_SLEEVE) + 0x1d0, object_of(RIG));
   p64(object_of(BODY_SLEEVE) + 0x78, worlds_of(RIG));
-  CHECK(!tfp_arm_drive_body_skin_scene(WORLD, BODY, mesh));
+  CHECK(!tfp_arm_drive_body_skin_scene(WORLD, binding, worlds_of(RIG), BODY, mesh));
   tfp_arm_drive_set_redress_skin(false);
 }
 

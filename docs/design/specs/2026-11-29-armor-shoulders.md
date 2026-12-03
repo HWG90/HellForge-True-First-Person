@@ -479,3 +479,40 @@ still need their own qualification before enabling it by default.
 [Unit ownership and camera positions](/home/goose/.cache/tfp-remounted-sleeves.y8LYwjpU/sleeve-ownership.json)
 
 [Offsets before and after native reattachment](/home/goose/.cache/tfp-remounted-sleeves.y8LYwjpU/matched-joint-native-offsets.json)
+
+### Aim and reload with sleeves still attached to the body
+
+The experimental remount now also publishes a sleeve-only palette
+from the normally evaluated first-person arm pose. It uses the
+same worker refill as planted carry. The worker can use the sleeve
+palette during aim and reload when the scene proves the same local
+rig, ready weapon, world, pose arrays and sleeve ownership. The
+planted rig palette keeps its stricter ready-carry gate.
+
+In Riggs' Room, the BR-14 Adjudicator with a verified Vertical
+Grip kept the same rifle and first-person rig while Roadblock
+was equipped at 120° FOV. The same four sleeves stayed attached
+to the body through hip, shoulder aim, full ADS with a short pan,
+and a tactical reload. The recording shows the lower-left shoulder
+obstruction with the switch off and the clear, continuous sleeve
+with it on. Frames around ADS exit and the magazine exchange show
+the arm following the action without the shoulder obstruction
+returning. A weapon swap then moved the four same sleeves to
+their native rig attachment.
+
+The rifle went from 30 rounds chamber-inclusive to 26 after the
+burst and 31 after the reload. The reload flag was present in 218
+driven draws. The trace measured ten consecutive fully planted
+draws within 2 mm of the grip, beginning 376 ms after the last
+reload-flagged draw. The first fully planted pose measured 0.43 mm
+from the target. During sustained action the worker reported
+476–480 sleeve refills per one-second reporting window. This
+experiment still uses the opt-in switch. Before making it the
+default, exercise it with a second armor and verify the packaged
+build after a fresh launch.
+
+[Gameplay recording](/home/goose/.cache/tfp-remount-actions.moyGUdFZ/sleeve-actions.mp4) ·
+[Aim and reload comparison](/home/goose/.cache/tfp-remount-actions.moyGUdFZ/sleeve-actions.jpg) ·
+[Reload and ADS exit frames](/home/goose/.cache/tfp-remount-actions.moyGUdFZ/sleeve-regrip.jpg) ·
+[Timing and refill receipt](/home/goose/.cache/tfp-remount-actions.moyGUdFZ/action-draw-proof.json) ·
+[Sleeve ownership trace](/home/goose/.cache/tfp-remount-actions.moyGUdFZ/sleeve-ownership.json)
