@@ -90,17 +90,18 @@ static inline size_t tfp_carry_palette_bytes(const TfpCarryPalette *palettes, co
   return bytes;
 }
 
+static inline bool tfp_carry_disjoint(const void *source, size_t size, const void *scratch, size_t bytes) {
+  const uintptr_t src = (uintptr_t)source, dst = (uintptr_t)scratch;
+  return src <= dst ? dst - src >= size : src - dst >= bytes;
+}
+
 static inline bool tfp_carry_palette_disjoint(const TfpCarryPalette *palettes, unsigned count,
                                               const uint8_t *scratch, size_t bytes) {
   for (unsigned i = 0; i < count; ++i) {
     const TfpCarryPalette *p = &palettes[i];
-    const uintptr_t src = (uintptr_t)p->source, dst = (uintptr_t)scratch;
     const size_t size = (size_t)p->nodes * TFP_SKIN_MATRIX;
-    if (src <= dst ? dst - src < size : src - dst < bytes) return false;
-    if (p->moves) {
-      const uintptr_t mask = (uintptr_t)p->moves;
-      if (mask <= dst ? dst - mask < p->nodes : mask - dst < bytes) return false;
-    }
+    if (!tfp_carry_disjoint(p->source, size, scratch, bytes) ||
+        (p->moves && !tfp_carry_disjoint(p->moves, p->nodes, scratch, bytes))) return false;
   }
   return true;
 }
@@ -255,6 +256,69 @@ static inline const TfpCarryGraphView *tfp_carry_draw_view(const TfpCarryDraw *d
     return NULL;
   }
   return NULL;
+}
+
+/* Build 25480438's full graph message producer reads these fields from
+ * a game graph. The renderer has a different layout (TfpCarryGraphView). */
+typedef struct TfpCarryCopyGraph {
+  uint8_t reserved_00[4];
+  uint32_t id;
+  uint8_t reserved_08[8];
+  uint32_t nodes;
+  uint8_t reserved_14[0x14];
+  const TfpGraftMatrix *worlds;
+  uint8_t reserved_30[0x18];
+  const void *update_data;
+} TfpCarryCopyGraph;
+
+_Static_assert(offsetof(TfpCarryCopyGraph, id) == 4 &&
+               offsetof(TfpCarryCopyGraph, nodes) == 0x10, "producer graph identity");
+_Static_assert(offsetof(TfpCarryCopyGraph, worlds) == TFP_SKIN_GRAPH_WORLDS &&
+               offsetof(TfpCarryCopyGraph, update_data) == 0x48, "producer graph pose");
+
+/* Build all graph views before sending any type-2 message. The caller owns
+ * the source snapshot, masks, private output storage and producer queue
+ * lifetime. The full producer includes nodes omitted by native dirty lists,
+ * so standing and releasing carry can both refresh rigid attachments. */
+static inline bool tfp_carry_prepare_graph_copies(const TfpCarryCopyGraph *native, const uint32_t *ids,
+                                                  const uint8_t *const *moves, unsigned count,
+                                                  const TfpGraftMatrix *transform, TfpGraftMatrix *scratch,
+                                                  size_t capacity, TfpCarryCopyGraph *copies) {
+  if (!native || !ids || !moves || !count || !scratch || !copies || !tfp_graft_rigid(transform)) return false;
+  size_t total = 0;
+  for (unsigned i = 0; i < count; ++i) {
+    const TfpCarryCopyGraph *g = &native[i];
+    if (g->id != ids[i] || !g->nodes || g->nodes > TFP_SKIN_MAX_NODES || !g->worlds ||
+        g->nodes > capacity - total) return false;
+    for (unsigned j = 0; j < i; ++j) if (ids[j] == ids[i]) return false;
+    total += g->nodes;
+  }
+  const size_t bytes = total * sizeof *scratch, graph_bytes = (size_t)count * sizeof *copies;
+  if (!tfp_carry_disjoint(native, graph_bytes, copies, graph_bytes) ||
+      !tfp_carry_disjoint(native, graph_bytes, scratch, bytes) ||
+      !tfp_carry_disjoint(copies, graph_bytes, scratch, bytes)) return false;
+  for (unsigned i = 0; i < count; ++i) {
+    const size_t size = (size_t)native[i].nodes * sizeof *scratch;
+    if (!tfp_carry_disjoint(native[i].worlds, size, scratch, bytes) ||
+        !tfp_carry_disjoint(native[i].worlds, size, copies, graph_bytes) ||
+        (moves[i] && !tfp_carry_disjoint(moves[i], native[i].nodes, scratch, bytes))) return false;
+  }
+  size_t offset = 0;
+  for (unsigned i = 0; i < count; ++i) {
+    for (uint32_t n = 0; n < native[i].nodes; ++n) {
+      const TfpGraftMatrix *world = &native[i].worlds[n];
+      const TfpGraftMatrix posed = moves[i] && !moves[i][n] ? *world : tfp_graft_product(world, transform);
+      for (unsigned j = 0; j < 16; ++j) if (!isfinite(posed.values[j])) return false;
+      scratch[offset++] = posed;
+    }
+  }
+  offset = 0;
+  for (unsigned i = 0; i < count; ++i) {
+    copies[i] = (TfpCarryCopyGraph){.id = native[i].id, .nodes = native[i].nodes,
+                                   .worlds = scratch + offset, .update_data = native[i].update_data};
+    offset += native[i].nodes;
+  }
+  return true;
 }
 
 #endif

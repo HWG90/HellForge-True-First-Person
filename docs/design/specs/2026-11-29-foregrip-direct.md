@@ -6329,6 +6329,38 @@ poses when the native animation starts during carry release.
 [Queue and skinning timeline](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carry-handoff/consumer/scene-ready-graph.tsv) ·
 [Frame examples and live instruction checks](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carry-handoff/consumer/scene-ready-proof.json)
 
+#### Follow the fitted weapon into the outgoing pool
+
+RC4 passed the old world pool to the renderer in the command
+posted by exe+0x108780. Read-only inspection of that command found
+297 distinct pools with fitted Adjudicator graph updates. Every
+tracked message in those captures was in the same kind-3 queue.
+In 233 pools the receiver had a two-node update followed later by
+a full 37-node update and all four attachment updates. The other
+64 pools carried just the receiver's two-node update and the rig's
+46-node update. The rig has 63 nodes. Those captures were taken
+at rest, so they establish the route for that assembly and leave
+movement, reload and other weapons to qualify.
+
+The producer prototype builds private game-side graph views with
+full world matrices and the native metadata. The archived full
+producer at exe+0x4f1ff0 accepted all six views in a standalone
+fixture and posted all 158 matrices as native type-2 messages.
+The test checked every node index and matrix, the metadata and
+the queue order. Both the camera node and the original game
+world arrays kept their original values.
+
+A live binding needs to work before the outgoing pool is released.
+Both receiver writes need the correction, and the full graph
+updates need to cover attachments absent from the sparse pools.
+The live trace does not prove that the fitted assembly always
+shares one queue during movement or a reload. The producer
+prototype is still exercised offline.
+
+[Outgoing pool measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carry-handoff/consumer/outgoing-graph-summary.json) ·
+[Native full-graph producer replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carry-handoff/consumer/native-producer-replay.log) ·
+[Verified producer instructions](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carry-handoff/consumer/native-producer-instructions.json)
+
 #### Trace moving casing ejection with Animated Arms off
 
 The RC4 fitted Liberator strafe capture measured gaps between the

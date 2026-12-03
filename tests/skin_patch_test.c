@@ -203,6 +203,40 @@ static void test_carry_dirty_vector(void) {
   CHECK(memcmp(view->previous + 31 * TFP_SKIN_MATRIX, native + 31 * TFP_SKIN_MATRIX, TFP_SKIN_MATRIX));
 }
 
+static void test_carry_producer_copies(void) {
+  TfpGraftMatrix rig[] = {rigid(1, 2, 3), rigid(4, 5, 6)};
+  TfpGraftMatrix weapon[] = {rigid(7, 8, 9)}, optic[] = {rigid(2, 4, 6)};
+  TfpGraftMatrix scratch[4];
+  const uint32_t ids[] = {11, 12, 13};
+  const uint8_t move_rig[] = {0, 1};
+  const uint8_t *moves[] = {move_rig, NULL, NULL};
+  const float update_data[4] = {2, 4, 8, 16};
+  const TfpCarryCopyGraph native[] = {{.id = 11, .nodes = 2, .worlds = rig},
+                                    {.id = 12, .nodes = 1, .worlds = weapon},
+                                    {.id = 13, .nodes = 1, .worlds = optic, .update_data = update_data}};
+  const TfpGraftMatrix correction = rigid(0.5f, -0.25f, 0);
+  TfpCarryCopyGraph copies[3];
+  CHECK(tfp_carry_prepare_graph_copies(native, ids, moves, 3, &correction, scratch, 4, copies));
+  CHECK(copies[0].worlds == scratch && copies[1].worlds == scratch + 2 && copies[2].worlds == scratch + 3);
+  CHECK(copies[2].id == 13 && copies[0].nodes == 2 && copies[2].update_data == update_data);
+  CHECK(!memcmp(copies[0].worlds, rig, sizeof *rig)); /* the camera stays in the engine pose */
+  assert_matrix_close(copies[0].worlds[1], rigid(4.5f, 4.75f, 6));
+  assert_matrix_close(copies[1].worlds[0], rigid(7.5f, 7.75f, 9));
+  assert_matrix_close(copies[2].worlds[0], rigid(2.5f, 3.75f, 6));
+  assert_matrix_close(rig[1], rigid(4, 5, 6));
+  assert_matrix_close(weapon[0], rigid(7, 8, 9));
+  assert_matrix_close(optic[0], rigid(2, 4, 6));
+  CHECK(!tfp_carry_prepare_graph_copies(native, ids, moves, 3, &correction, scratch, 3, copies));
+  CHECK(!tfp_carry_prepare_graph_copies(native, ids, moves, 3, &correction, weapon, 4, copies));
+  CHECK(!tfp_carry_prepare_graph_copies(native, ids, moves, 3, &correction, scratch, 4, (TfpCarryCopyGraph *)native));
+  const uint32_t replaced[] = {11, 12, 31};
+  CHECK(!tfp_carry_prepare_graph_copies(native, replaced, moves, 3, &correction, scratch, 4, copies));
+  memset(copies, 0, sizeof copies);
+  optic[0].values[5] = NAN;
+  CHECK(!tfp_carry_prepare_graph_copies(native, ids, moves, 3, &correction, scratch, 4, copies));
+  CHECK(!copies[0].worlds && !copies[1].worlds && !copies[2].worlds);
+}
+
 int main(void) {
   static uint8_t a[4096], b[4096], c[4096];
   const int32_t idx[5] = {0, 7, 10, 12, 13}, other[5] = {0, 7, 10, 12, 14};
@@ -311,6 +345,7 @@ int main(void) {
   }
   test_carry_presentation();
   test_carry_dirty_vector();
+  test_carry_producer_copies();
   printf("skin patch and carry presentation: %u checks passed\n", checks);
   return 0;
 }
