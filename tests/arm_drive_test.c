@@ -5414,28 +5414,37 @@ static void test_scene_casing_alignment(void) {
   n32(emitted, particle), n32(emitted + 4, event_hash);
   put(emitted + 48, (uint8_t[]){1, 0, 1, 0}, 4);
   put(emitted + 36, (float[]){-1.56387f, -.41670f, .44241f}, 12);
-  const struct { float origin[3], port[3]; } shots[] = {
-    {{-6.80109f, 63.70559f, 520.57898f}, {-6.84785843f, 63.72928238f, 520.58197021f}},
-    {{-6.02656f, 63.64772f, 520.57019f}, {-5.97402191f, 63.66287231f, 520.56860352f}},
+  const struct { bool reloading; float origin[3], port[3]; } shots[] = {
+    {false, {-6.80109f, 63.70559f, 520.57898f}, {-6.84785843f, 63.72928238f, 520.58197021f}},
+    {false, {-6.02656f, 63.64772f, 520.57019f}, {-5.97402191f, 63.66287231f, 520.56860352f}},
+    {true, {1.52633524f, 61.16924286f, 521.46557617f}, {1.50361669f, 61.16277695f, 521.45483398f}},
+    {true, {5.98273325f, 61.92378616f, 521.47137451f}, {5.96314478f, 61.91204834f, 521.46508789f}},
   };
   TfpGraftMatrix queued = ID, socket = ID, unused;
   uintptr_t target;
   const char *reason;
   bool pump;
   float position[3];
-  tfp_arm_drive_watch_casing(true);
   for (unsigned shot = 0; shot < sizeof shots / sizeof *shots; ++shot) {
+    /* The two moving reload shots enter the same scene with the reload
+     * flag already set. Their pump event occupies slot zero. */
+    const unsigned event_index = shots[shot].reloading ? 0 : 1;
+    const uintptr_t case_event = events + event_index * 52;
+    reload_flag(shots[shot].reloading);
+    tfp_arm_drive_watch_casing(true);
     memcpy(queued.values + 12, shots[shot].origin, 12);
     put(worlds_of(GUN) + 3 * 64, &queued, sizeof queued);
-    put(emitted + 8, shots[shot].origin, 12);
-    n32(renderer + 0x2e8, 1);
+    n32(case_event, particle), n32(case_event + 4, event_hash);
+    put(case_event + 8, shots[shot].origin, 12);
+    put(case_event + 48, (uint8_t[]){1, 0, 1, 0}, 4);
+    n32(renderer + 0x2e8, event_index);
     CHECK(tfp_arm_drive_casing_candidate(renderer, particle));
     CHECK(tfp_arm_drive_align_casing(renderer, particle, move, &queued, &unused) == TFP_CASING_REFUSED);
     tfp_arm_drive_note_scene_casing(renderer, particle, move, &queued);
     CHECK(tfp_arm_drive_scene_casing_pending(0));
     tfp_arm_drive_note_scene_casing(renderer, particle, move + 96, &queued);
     CHECK(tfp_arm_drive_scene_casing_pending(renderer));
-    n32(renderer + 0x2e8, 2);
+    n32(renderer + 0x2e8, event_index + 1);
     /* The range can update a different renderer before the local weapon's. */
     CHECK(!tfp_arm_drive_scene_casing_pending(renderer + 0x10000));
     CHECK(tfp_arm_drive_scene_casing_pending(renderer));
@@ -5444,13 +5453,20 @@ static void test_scene_casing_alignment(void) {
     uint8_t before[156], expected[156], after[156];
     CHECK(read_fake(&f, events, before, sizeof before));
     memcpy(expected, before, sizeof expected);
-    memcpy(expected + 60, shots[shot].port, 12);
+    memcpy(expected + (case_event + 8 - events), shots[shot].port, 12);
     CHECK(tfp_arm_drive_take_scene_casing(renderer, &target, position, &pump, &reason) == TFP_CASING_CORRECTED && !reason && pump);
-    CHECK(target == emitted + 8 && !memcmp(position, shots[shot].port, 12));
+    CHECK(target == case_event + 8 && !memcmp(position, shots[shot].port, 12));
     put(target, position, sizeof position);
     CHECK(read_fake(&f, events, after, sizeof after) && !memcmp(after, expected, sizeof after));
     CHECK(!tfp_arm_drive_scene_casing_pending(0));
   }
+  const uint64_t adjudicator = UINT64_C(0x5fecab819f96a3e8);
+  p64(object_of(GUN) + 0x358, adjudicator), p64(descriptor, adjudicator);
+  tfp_arm_drive_watch_casing(true);
+  CHECK(!tfp_arm_drive_casing_candidate(renderer, particle));
+  p64(object_of(GUN) + 0x358, punisher), p64(descriptor, punisher);
+  reload_flag(false);
+  n32(events, particle + 1);
 
   for (unsigned refusal = 0; refusal < 6; ++refusal) {
     n32(renderer + 0x2e8, 1);

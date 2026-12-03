@@ -7320,6 +7320,25 @@ HellForge launch verified the RC4 hash and the original saved settings.
 [Punisher shell origins and timing](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/a365165/comparison/retake.q7MlMXIk/punisher/comparison.json) ·
 [Adjudicator qualification](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/a365165/comparison/retake.q7MlMXIk/adjudicator/qualification.json)
 
+#### Follow the Punisher casing when the pump overlaps a reload
+
+In Riggs’ Room, the fitted Punisher's casing still entered the owning
+renderer 499–500 ms after firing when a moving reload began during the
+pump cycle. The reload flag was already active for 33–67 ms. With either
+Animated Arms setting, the casing reached the draw copy 3.4–3.6 ms after
+the emit and started 24–26 mm from the next drawn port. Reloading after
+the pump gave a 53 mm gap. No matched emitter event appeared when the
+reload began about 233 ms after firing.
+
+The Punisher can now qualify for the opt-in correction during the
+overlap. The active receiver and casing still have to pass the same
+ownership and queue-order checks. The regression replays both observed
+overlap events and checks that only the matched origin changes. It also
+checks that the Adjudicator still refuses correction during a reload.
+The Windows build still needs an in-game retake of this overlap.
+
+[Fitted Punisher reload and casing evidence](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/punisher-reload-ejection.mf6a3Vwr/rc4/reload-ejection.json)
+
 #### Match the Adjudicator casing to the draw copy in full aim
 
 The paired observer verifies the fitted BR-14's own casing effect,

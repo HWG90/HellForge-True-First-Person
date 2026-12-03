@@ -3156,7 +3156,7 @@ static bool casing_binding(CasingBinding *binding) {
   uint64_t resource, unit_resource;
   if (!d.has_host || !ptr(m->game + B_GAME_MAIN_WORLD, &world) || !ptr(world + 0x170040, &binding->renderer) ||
       !tfp_snapshot(m, TFP_SNAPSHOT_FULL, &s, NULL, 0) || s.camera_kind != 6 ||
-      !s.safe || s.shoulder_aim || s.reloading || s.weapon_transition ||
+      !s.safe || s.shoulder_aim || s.weapon_transition ||
       prove(world, &s, true, &u) != TFP_ARM_NONE || !u.weapon ||
       (u.gun_away && (!ptr(u.weapon + L_UNIT_WORLD, &receiver_world) || receiver_world != world ||
                       !ptr(u.weapon + L_UNIT_PARENT, &parent) || parent != u.body)) ||
@@ -3167,6 +3167,9 @@ static bool casing_binding(CasingBinding *binding) {
       !(binding->socket = casing_socket(resource, unit_resource)) ||
       !u32(descriptor + 8, &entity) || entity != s.weapon || !ptr(manager + 0x78, &rows))
     return false;
+  /* The Punisher's pump can emit the fired shell after loading begins.
+   * Its emitter and receiver still have to prove the same ownership. */
+  if (s.reloading && resource != PUNISHER) return false;
   binding->slot = rows + 0xa8u * index + 0x90u;
   binding->receiver = u.weapon;
   binding->weapon_ref = u.weapon_ref;
