@@ -5772,6 +5772,51 @@ static void test_scene_casing_alignment(void) {
   CHECK(read_fake(&f, events, written, sizeof written) && !memcmp(written, expected, sizeof written));
   CHECK(!tfp_arm_drive_scene_casing_pending(0));
 
+  /* A fitted Liberator turn in place can leave the case 32 mm behind
+   * at the hip, or within tolerance on a slower full-aim turn. */
+  const uint32_t pan_particle = 4036;
+  const struct {
+    bool aiming;
+    TfpCasingResult result;
+    float origin[3], port[3], velocity[3];
+  } pan[] = {
+    {false, TFP_CASING_CORRECTED, {.23759791f, 24.16584778f, 521.45404053f},
+     {.26455677f, 24.14927864f, 521.45410156f}, {.52385f, -.23078f, -.00366f}},
+    {true, TFP_CASING_ALIGNED, {.09687187f, 23.97041321f, 521.57537842f},
+     {.09458441f, 23.97084236f, 521.57550049f}, {-.20267f, .03337f, 0}},
+  };
+  const uintptr_t pan_move = queue + 5 * 96, pan_emit = pan_move + 96;
+  n32(rows + 0x90, pan_particle), n32(queue + 96 * 8192, 7);
+  n32(pan_emit, pan_particle), n32(pan_emit + 4, event_hash), p64(pan_emit + 88, 4);
+  for (unsigned i = 0; i < sizeof pan / sizeof *pan; ++i) {
+    put(AVATAR + FP_AVATAR_FLAGS + 6, (uint8_t[]){pan[i].aiming}, 1);
+    memcpy(queued.values + 12, pan[i].origin, 12);
+    put(worlds_of(GUN) + 3 * 64, &queued, sizeof queued);
+    n32(renderer + 0x2e8, 0);
+    tfp_arm_drive_watch_casing(true);
+    tfp_arm_drive_note_scene_casing(renderer, pan_particle, pan_move + 8, &queued);
+    CHECK(tfp_arm_drive_scene_casing_pending(renderer));
+    n32(events, pan_particle), n32(events + 4, event_hash);
+    put(events + 8, pan[i].origin, 12);
+    put(events + 36, pan[i].velocity, 12);
+    put(events + 48, (uint8_t[]){1, 0, 1, 0}, 4);
+    n32(renderer + 0x2e8, 1);
+    memcpy(socket.values + 12, pan[i].port, 12);
+    put(worlds_of(GUN) + 3 * 64, &socket, sizeof socket);
+    CHECK(read_fake(&f, events, expected, sizeof expected));
+    target = 0;
+    CHECK(tfp_arm_drive_take_scene_casing(renderer, &target, position, &pump, &reason) == pan[i].result);
+    CHECK(!reason && !pump && !tfp_arm_drive_scene_casing_pending(0));
+    if (pan[i].result == TFP_CASING_CORRECTED) {
+      CHECK(target == events + 8 && !memcmp(position, pan[i].port, 12));
+      put(target, position, sizeof position);
+      memcpy(expected + 8, pan[i].port, 12);
+    } else CHECK(target == 0);
+    CHECK(read_fake(&f, events, written, sizeof written) && !memcmp(written, expected, sizeof written));
+  }
+  put(AVATAR + FP_AVATAR_FLAGS + 6, (uint8_t[]){0}, 1);
+  n32(rows + 0x90, particle), n32(events, particle + 1);
+
   /* The fitted Penetrator uses a distinct weapon ID on a Liberator
    * receiver. Its right strafe advanced the ejector about 136 mm. */
   const uint64_t penetrator = UINT64_C(0x43cb1033961a2276);

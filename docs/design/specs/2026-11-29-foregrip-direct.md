@@ -7682,6 +7682,31 @@ RC4 loadout and saved settings were preserved.
 [Native casing regression](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/hmg-casing.cCll4Uwk/test-current.log) ·
 [Maxigun fit receipt](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/maxigun-fit.iGfD7zC5/fit.json)
 
+#### Measure Liberator casing ejection while turning in place
+
+The same fitted AR-23 fired stationary, turning at the hip, and
+turning in both directions in full aim. The two filmed RC4 runs
+used mouse movement during the shot and no strafe input. Stationary
+births stayed within 0.31 mm of the visible port across both arm
+modes. At about 52° per second, the hip-fire gap was 9.6–10.7 mm.
+At about 146–153° per second, it grew to 28.8–31.6 mm. The fast
+full-aim turns produced gaps of 6.7–12.3 mm.
+
+The queued positions of all six fast turning shots matched an
+earlier receiver pose to the recorded precision. The renderer
+events reached their first draw in 1.6–2.6 ms. The native fixture
+now replays a fast hip turn that needs correction and a slow
+full-aim turn within the existing tolerance. It verifies that
+the correction preserves the emitted velocity and other event
+bytes. The two live captures restored the fitted Adjudicator
+and saved settings. The correction during a turn still needs a
+live retest.
+
+[Moderate-turn measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-pan-casing.nWghRh2D/pan-report.json) ·
+[Fast-turn measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-pan-casing.nWghRh2D/fast-pan-report.json) ·
+[Fast-turn footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-pan-casing.nWghRh2D/liberator-fast-turn.mp4) ·
+[Native casing regression](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-pan-casing.nWghRh2D/test-current.log)
+
 #### Time the fitted Adjudicator's moving regrip on RC4
 
 One filmed strafe reload in each Animated Arms mode captured
