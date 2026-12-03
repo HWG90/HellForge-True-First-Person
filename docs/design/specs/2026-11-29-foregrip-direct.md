@@ -6658,6 +6658,28 @@ preserves continuity through the native action.
 [RC4 capture scope](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/rc4-br14-carry-port/scope.json) ·
 [First-shot carry replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/rc4-br14-carry-port/first-shot-replay.json)
 
+#### Qualify the fitted Liberator comparison before the next launch
+
+The comparison runner pins the installed RC4 and staged casing
+DLL hashes, checks both renderer fingerprints and reuses the
+sealed RC4 Liberator control. The capture checks all four
+mounted parts before firing, then records the matched hip and
+full-aim strafes with both Animated Arms settings. The scorer
+rebuilds the shot matches from the raw trace, checks the
+renderer counters and reports video coverage for visual review.
+
+The read-only preflight passed against the live RC4 process.
+Its exact X11 client supplied 180 timestamped gameplay frames
+at 1280 × 720. A synthetic retake rehearsed the scoring path
+and exercised rejection of a wrong build, changed attachments,
+unconfirmed counters, mismatched trace data and residual drift.
+The temporary launch and RC4 restoration still need the live
+comparison.
+
+[Comparison preflight](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/3bf1504/comparison/preflight.log) ·
+[Sealed control measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/3bf1504/comparison/liberator-control.json) ·
+[Gameplay capture](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/3bf1504/comparison/rc4-clean-source.mkv)
+
 [Hip and full-aim control](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/report.json) ·
 [Full-aim move ordering](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/provenance/move-ordering.json) ·
 [C replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/replay.log)
