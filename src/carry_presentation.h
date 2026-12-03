@@ -1,6 +1,8 @@
 #ifndef TFP_CARRY_PRESENTATION_H
 #define TFP_CARRY_PRESENTATION_H
 
+#include <stddef.h>
+
 #include "camera_math.h"
 #include "skin_patch.h"
 
@@ -159,6 +161,98 @@ static inline size_t tfp_carry_copy_palette_pair(const TfpCarryPalette *current,
   if (!tfp_carry_write_palettes(current, count, current_pose, scratch) ||
       !tfp_carry_write_palettes(previous, count, previous_pose, scratch + bytes)) return 0;
   return bytes;
+}
+
+/* Fields read by the build 25480438 instance notifier and skinning leaf.
+ * Only those two consumers may receive this private view. */
+typedef struct TfpCarryGraphView {
+  uint8_t reserved_00[0x10];
+  uint32_t current_nodes;
+  uint8_t reserved_14[4];
+  const uint8_t *current;
+  uint8_t reserved_20[8];
+  uint32_t previous_nodes;
+  uint8_t reserved_2c[4];
+  const uint8_t *previous;
+  uint8_t reserved_38[0x18];
+  const uint32_t *dirty;
+  uint32_t dirty_capacity;
+} TfpCarryGraphView;
+
+_Static_assert(offsetof(TfpCarryGraphView, current_nodes) == 0x10 &&
+               offsetof(TfpCarryGraphView, current) == 0x18, "current palette layout");
+_Static_assert(offsetof(TfpCarryGraphView, previous_nodes) == 0x28 &&
+               offsetof(TfpCarryGraphView, previous) == 0x30, "previous palette layout");
+_Static_assert(offsetof(TfpCarryGraphView, dirty) == 0x50, "dirty vector offset");
+_Static_assert(offsetof(TfpCarryGraphView, dirty_capacity) == 0x58, "dirty bit capacity offset");
+
+enum { TFP_CARRY_DIRTY_WORDS = (TFP_SKIN_MAX_NODES + 32) / 32 };
+typedef struct TfpCarryDrawGraph {
+  TfpCarryGraphView view;
+  const uint8_t *native_current, *native_previous;
+  uint32_t graph;
+  uint32_t dirty[TFP_CARRY_DIRTY_WORDS];
+} TfpCarryDrawGraph;
+
+typedef struct TfpCarryDraw {
+  TfpCarryBinding binding;
+  uint64_t frame;
+  const TfpCarryDrawGraph *graphs;
+  unsigned count;
+} TfpCarryDraw;
+
+/* Build the complete assembly after the native graph updates. Keep both
+ * output buffers private until this returns a draw, then keep their addresses
+ * stable until both renderer consumers have finished. Every selected rigid
+ * node must be notified even when that node had no native update this frame.
+ * This includes the frame that returns the correction to identity. */
+static inline TfpCarryDraw tfp_carry_prepare_draw(TfpCarryBinding binding, uint64_t frame,
+                                                 const TfpCarryPalette *current, const TfpCarryPalette *previous,
+                                                 const uint32_t *graphs, unsigned count, const TfpGraftMatrix *pose,
+                                                 const TfpGraftMatrix *previous_pose, uint8_t *scratch, size_t capacity,
+                                                 TfpCarryDrawGraph *draw_graphs, unsigned graph_capacity) {
+  if (!binding.scene || !binding.rig || !binding.weapon || !frame || !draw_graphs || count > graph_capacity)
+    return (TfpCarryDraw){0};
+  const size_t bytes = tfp_carry_copy_palette_pair(current, previous, graphs, count, pose, previous_pose,
+                                                  scratch, capacity);
+  if (!bytes) return (TfpCarryDraw){0};
+  size_t offset = 0;
+  for (unsigned i = 0; i < count; ++i) {
+    const TfpCarryPalette *p = &current[i];
+    TfpCarryDrawGraph *g = &draw_graphs[i];
+    *g = (TfpCarryDrawGraph){
+      .view = {.current_nodes = p->nodes, .current = scratch + offset,
+               .previous_nodes = previous[i].nodes, .previous = scratch + bytes + offset,
+               .dirty = g->dirty, .dirty_capacity = (p->nodes + 32u) & ~31u},
+      .native_current = p->source, .native_previous = previous[i].source, .graph = p->graph,
+    };
+    for (uint32_t node = 0; node < p->nodes; ++node) {
+      if (p->moves && !p->moves[node]) continue;
+      const uint32_t bit = node + 1;
+      g->dirty[bit / 32] |= UINT32_C(1) << (bit % 32);
+      g->dirty[0] |= 1;
+    }
+    offset += (size_t)p->nodes * TFP_SKIN_MATRIX;
+  }
+  return (TfpCarryDraw){.binding = binding, .frame = frame, .graphs = draw_graphs, .count = count};
+}
+
+static inline const TfpCarryGraphView *tfp_carry_draw_view(const TfpCarryDraw *draw, TfpCarryBinding binding,
+                                                          uint64_t frame, uint32_t graph, uint32_t nodes,
+                                                          uint32_t previous_nodes,
+                                                          const uint8_t *native_current,
+                                                          const uint8_t *native_previous) {
+  if (!draw->graphs || draw->frame != frame || draw->binding.scene != binding.scene ||
+      draw->binding.rig != binding.rig || draw->binding.weapon != binding.weapon) return NULL;
+  for (unsigned i = 0; i < draw->count; ++i) {
+    const TfpCarryDrawGraph *g = &draw->graphs[i];
+    if (g->graph != graph) continue;
+    if (g->view.current_nodes == nodes && g->view.previous_nodes == previous_nodes &&
+        g->native_current == native_current && g->native_previous == native_previous)
+      return &g->view;
+    return NULL;
+  }
+  return NULL;
 }
 
 #endif

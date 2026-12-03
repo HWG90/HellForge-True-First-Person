@@ -135,6 +135,31 @@ static void test_carry_presentation(void) {
                                     history, sizeof history) == sizeof history / 2);
   CHECK(!memcmp(shown_all, history, sizeof shown_all));
   assert_matrix_close(unpack_palette_node(history+9*B), tfp_graft_product(&previous_gun, &previous_transform));
+
+  TfpCarryDrawGraph draw_graphs[3];
+  const TfpCarryDraw draw = tfp_carry_prepare_draw(binding, 101, palettes, previous, graphs, 3, &transform,
+                                                   &previous_transform, history, sizeof history, draw_graphs, 3);
+  CHECK(draw.count == 3);
+  const TfpCarryGraphView *arms = tfp_carry_draw_view(&draw, binding, 101, 71, 3, 3, rig, rig);
+  const TfpCarryGraphView *gun_view = tfp_carry_draw_view(&draw, binding, 101, 72, 1, 1, receiver, previous_rifle);
+  const TfpCarryGraphView *fitted = tfp_carry_draw_view(&draw, binding, 101, 73, 2, 2, attachments, attachments);
+  CHECK(arms && gun_view && fitted);
+  CHECK(arms->current_nodes == 3 && arms->previous_nodes == 3);
+  CHECK(arms->dirty_capacity == 32 && arms->dirty[0] == 0xdu); /* the notifier ignores the view node */
+  CHECK(gun_view->dirty[0] == 3 && fitted->dirty[0] == 7);
+  CHECK(arms->current == history && fitted->current == history + 4*B);
+  CHECK(gun_view->previous == history + 9*B);
+  assert_matrix_close(unpack_palette_node(fitted->current), tfp_graft_product(&optic, &transform));
+  assert_matrix_close(unpack_palette_node(gun_view->previous), tfp_graft_product(&previous_gun, &previous_transform));
+  CHECK(!tfp_carry_draw_view(&draw, binding, 102, 73, 2, 2, attachments, attachments));
+  CHECK(!tfp_carry_draw_view(&draw, replacement, 101, 73, 2, 2, attachments, attachments));
+  CHECK(!tfp_carry_draw_view(&draw, binding, 101, 73, 1, 2, attachments, attachments));
+  CHECK(!tfp_carry_draw_view(&draw, binding, 101, 73, 2, 1, attachments, attachments));
+  CHECK(!tfp_carry_draw_view(&draw, binding, 101, 73, 2, 2, attachments, rig));
+  CHECK(!tfp_carry_draw_view(&draw, binding, 101, 74, 2, 2, attachments, attachments));
+  CHECK(!tfp_carry_prepare_draw(binding, 102, palettes, previous, graphs, 3, &transform, &previous_transform,
+                                history, sizeof history, draw_graphs, 2).count);
+
   previous[1].source = history; /* cannot overwrite a previous source while preparing current */
   CHECK(!tfp_carry_copy_palette_pair(palettes, previous, graphs, 3, &transform, &previous_transform,
                                      history, sizeof history));
@@ -146,6 +171,9 @@ static void test_carry_presentation(void) {
   previous[0].moves = NULL; /* the view may not be moved in the previous draw */
   CHECK(!tfp_carry_copy_palette_pair(palettes, previous, graphs, 3, &transform, &previous_transform,
                                      history, sizeof history));
+  const TfpCarryDraw failed = tfp_carry_prepare_draw(binding, 102, palettes, previous, graphs, 3, &transform,
+                                                     &previous_transform, history, sizeof history, draw_graphs, 3);
+  CHECK(!failed.count && !tfp_carry_draw_view(&failed, binding, 102, 73, 2, 2, attachments, attachments));
   CHECK(!tfp_carry_copy_palettes(palettes, graphs, 3, &transform, shown_all, sizeof shown_all - 1));
   CHECK(!tfp_carry_copy_palettes(palettes, graphs, 3, &transform, rig, sizeof shown_all));
   palettes[2].graph = 74;
@@ -153,6 +181,26 @@ static void test_carry_presentation(void) {
   palettes[2].graph = 73;
   palettes[2].source = NULL;
   CHECK(!tfp_carry_copy_palettes(palettes, graphs, 3, &transform, shown_all, sizeof shown_all));
+}
+
+static void test_carry_dirty_vector(void) {
+  static uint8_t native[TFP_SKIN_MAX_NODES * TFP_SKIN_MATRIX], copies[2 * sizeof native];
+  static const uint8_t moves[TFP_SKIN_MAX_NODES] = {[30] = 1, [31] = 1, [TFP_SKIN_MAX_NODES - 1] = 1};
+  const uint32_t graph = 71;
+  const TfpCarryPalette palette = {native, moves, graph, TFP_SKIN_MAX_NODES};
+  const TfpGraftMatrix identity = rigid(0, 0, 0), previous = rigid(0.25f, 0, 0);
+  for (unsigned i = 0; i < palette.nodes; ++i) pack_palette_node(native + i * TFP_SKIN_MATRIX, &identity);
+  const TfpCarryBinding binding = {.scene = 1, .rig = 2, .weapon = 3};
+  TfpCarryDrawGraph storage;
+  const TfpCarryDraw draw = tfp_carry_prepare_draw(binding, 7, &palette, &palette, &graph, 1, &identity,
+                                                   &previous, copies, sizeof copies, &storage, 1);
+  const TfpCarryGraphView *view = tfp_carry_draw_view(&draw, binding, 7, graph, palette.nodes, palette.nodes, native, native);
+  CHECK(view && view->dirty_capacity == 544);
+  CHECK(view->dirty[0] == (UINT32_C(1) << 31 | 1) && view->dirty[1] == 1);
+  for (unsigned i = 2; i < TFP_CARRY_DIRTY_WORDS - 1; ++i) CHECK(view->dirty[i] == 0);
+  CHECK(view->dirty[TFP_CARRY_DIRTY_WORDS - 1] == 1);
+  CHECK(!memcmp(view->current, native, sizeof native));
+  CHECK(memcmp(view->previous + 31 * TFP_SKIN_MATRIX, native + 31 * TFP_SKIN_MATRIX, TFP_SKIN_MATRIX));
 }
 
 int main(void) {
@@ -262,6 +310,7 @@ int main(void) {
     CHECK(tfp_skin_early_keep(&e, (const uint8_t *)game, (const uint8_t *)reach, N, NULL, &reach[7]) == 0 && !e.nodes); /* no root */
   }
   test_carry_presentation();
+  test_carry_dirty_vector();
   printf("skin patch and carry presentation: %u checks passed\n", checks);
   return 0;
 }

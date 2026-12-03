@@ -6273,6 +6273,36 @@ upload to retain the appropriate correction for the previous frame.
 
 [Adjudicator draw objects and verified instruction spans](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carry-handoff/consumer/rigid-attachments.json)
 
+#### Prepare one carry pose for both render consumers
+
+The prototype prepares the whole assembly before giving either
+consumer a graph view. The instance notifier gets the current
+corrected palette and the dirty bits for all nodes that carry owns.
+This also covers the frame when the carry correction reaches
+identity and the engine may have sent no update for a stationary
+attachment. The skinning leaf reads the current and previous
+palettes with their respective node counts. It chooses the current
+bone array for previous-pose remapping when those counts differ.
+The prototype rejects changed topology before either consumer
+receives a view. Forty read-only snapshots of the fitted Adjudicator
+found matching counts and distinct current and previous palettes
+for all six graphs.
+
+In a standalone fixture with the archived game instructions, both
+branches of the native instance notifier used the corrected matrix
+and skipped the protected view node. The matrix-column branch also
+updated the instance bounds. The exact skinning leaf uploaded
+different current and previous poses, and its default call recorded
+the upload offset. An explicit graph argument skipped that store.
+The instructions matched the running game. The live assembly still
+needs a verified publication point after the queue drains and before
+culling or skinning reads the affected matrices. The fixture only
+invokes local copies of the native functions.
+
+[Live palette history shape](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carry-handoff/consumer/history-shape.json) ·
+[Native renderer fixture](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carry-handoff/consumer/native-view-replay.log) ·
+[Verified instruction spans](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carry-handoff/consumer/native-view-instructions.json)
+
 #### Trace moving casing ejection with Animated Arms off
 
 The RC4 fitted Liberator strafe capture measured gaps between the
