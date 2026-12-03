@@ -7622,6 +7622,25 @@ the in-game inventory wheel and verified the saved settings.
 [Loadout receipt](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/belt-support.7ohpjbFg/rc4/session.json) ·
 [Half-speed support-slot footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/belt-support.7ohpjbFg/mg43-support-rc4-strafe.mp4)
 
+A newly spawned MG-43 with the same three mounted parts repeated the
+support-slot comparison. The player strafed at 4.05–4.12 m/s. The four
+moving casings started 130–133 mm from the port, and all six belt
+links reached the renderer at their queued positions. The capture
+runner again restored the original equipment and saved settings.
+
+The staged retake verifies the DLL, baseline recordings and both
+renderer hooks before firing the same routes. It requires three
+acknowledged casing emits per arm mode, visible casing births within
+8 mm of the port, comparable movement and timing, and no displacement
+of the paired belt link. Offline exercises verified that a capture or
+scoring failure restores RC4, and that the scorer rejects stale
+origins, added delay, unmatched movement and moved belt links.
+
+[Fresh support-slot measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/belt-support.7ohpjbFg/fresh-support-report.json) ·
+[Read-only retake preflight](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/belt-support.7ohpjbFg/retake-preflight.log) ·
+[Scoring checks](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/belt-support.7ohpjbFg/scorer-checks.log) ·
+[Rollback checks](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/belt-support.7ohpjbFg/transaction-checks.log)
+
 #### Time the fitted Adjudicator's moving regrip on RC4
 
 One filmed strafe reload in each Animated Arms mode captured
