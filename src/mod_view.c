@@ -1711,6 +1711,10 @@ static void arms_tick(void) {
             }
             say("%s", line);
           }
+          if (sample->has_ejector)
+            say("Ejector: frame=%llu weapon=%u point=%s world=(%.5f %.5f %.5f)",
+                (unsigned long long)sample->frame, sample->weapon, sample->written ? "written" : "entry",
+                (double)sample->ejector_world[0], (double)sample->ejector_world[1], (double)sample->ejector_world[2]);
           if (sample->has_camera_sample) {
             const TfpCameraDrawSample *camera = &sample->camera_sample;
             say("MountView: frame=%llu camera=%u sequence=%llu age_ms=%.3f mask=%08x wanted=%.4f,%.4f,%.4f shown=%.4f,%.4f,%.4f",

@@ -608,6 +608,8 @@ typedef struct TfpArmHands {
   float native_grip_gap, reload_home_gap, reload_carry_gap;
   bool has_mount_trace;
   float camera_world[6], eye_world[6], root_world[6], socket_world[6], receiver_world[6];
+  bool has_ejector;
+  float ejector_world[3];
   bool has_camera_sample;
   TfpCameraDrawSample camera_sample;
   bool has_vault_mount;

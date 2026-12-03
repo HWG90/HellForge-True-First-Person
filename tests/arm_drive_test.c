@@ -4813,6 +4813,12 @@ static void test_shake_trace(void) {
 static void test_hand_trace(void) {
   for (unsigned animated = 0; animated < 2; ++animated) {
     fresh();
+    n32(names_of(GUN) + 3 * 4, UINT32_C(0x789b7d63)); /* ejector */
+    if (!animated) n32(names_of(GUN) + 2 * 4, UINT32_C(0x789b7d63));
+    n32(links_of(GUN) + 3 * 4, 1);
+    TfpGraftLocal ejector = REST;
+    ejector.position[0] = .043f;
+    put(locals_of(GUN) + 3 * 64, &ejector, sizeof ejector);
     evaluate_all(CAMERA);
     evaluate_all(GUN);
     tfp_arm_drive_set_grip(true, false);
@@ -4823,7 +4829,10 @@ static void test_hand_trace(void) {
     for (unsigned traced = 0; traced < 2; ++traced) {
       forget_calls();
       tfp_arm_drive_set_hand_trace(traced);
+      TfpGraftMatrix entry_ejector, written_ejector;
+      CHECK(read_fake(&f, worlds_of(GUN) + 3 * 64, &entry_ejector, sizeof entry_ejector));
       const bool put_back = tfp_arm_drive_render(WORLD, true);
+      CHECK(read_fake(&f, worlds_of(GUN) + 3 * 64, &written_ejector, sizeof written_ejector));
       if (!traced) without_trace = call_count;
       else CHECK(call_count == without_trace);
       if (put_back) tfp_arm_drive_after_render();
@@ -4834,6 +4843,11 @@ static void test_hand_trace(void) {
       if (!traced) continue;
       CHECK(!rows[0].written && rows[1].written && rows[0].frame == rows[1].frame && rows[0].weapon == GUN);
       CHECK(rows[0].animated == (bool)animated && rows[0].weight == (animated ? .75f : 0));
+      CHECK(rows[0].has_ejector == (bool)animated && rows[1].has_ejector == (bool)animated);
+      if (animated) {
+        CHECK(!memcmp(rows[0].ejector_world, entry_ejector.values + 12, sizeof rows[0].ejector_world));
+        CHECK(!memcmp(rows[1].ejector_world, written_ejector.values + 12, sizeof rows[1].ejector_world));
+      }
       TfpGraftMatrix receiver, camera;
       CHECK(read_fake(&f, worlds_of(GUN), &receiver, 64) && read_fake(&f, worlds_of(CAMERA), &camera, 64));
       const TfpGraftMatrix in_view = tfp_graft_relative(&receiver, &camera);

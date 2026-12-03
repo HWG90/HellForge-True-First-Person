@@ -3030,6 +3030,23 @@ static void hand_trace_reach(const Units *u, const TfpGraftMatrix *root, const T
   hands.has_reach = true;
 }
 
+static bool hand_trace_ejector(uintptr_t receiver, float position[3]) {
+  uint32_t nodes, names[512];
+  uintptr_t at;
+  if (!u32(receiver + L_UNIT_NODES, &nodes) || !nodes || nodes > sizeof names / sizeof *names ||
+      !ptr(receiver + L_UNIT_NAMES, &at) || !rd(at, names, nodes * sizeof *names)) return false;
+  uint32_t ejector = nodes;
+  for (uint32_t i = 0; i < nodes; ++i) {
+    if (names[i] != UINT32_C(0x789b7d63)) continue; /* "ejector", the Adjudicator's casing node */
+    if (ejector != nodes) return false;
+    ejector = i;
+  }
+  TfpGraftMatrix pose;
+  if (ejector == nodes || !world_of(receiver, ejector, &pose)) return false;
+  memcpy(position, pose.values + 12, 3 * sizeof *position);
+  return true;
+}
+
 static void hand_sample(const Units *u, bool written, bool reloading) {
   if (!written) hands.has_reach = false;
   if (!hands.on || !d.bound || d.bend || u->gun_away || !u->camera || !u->weapon) return;
@@ -3053,6 +3070,7 @@ static void hand_sample(const Units *u, bool written, bool reloading) {
   sample.skin = written && plant_skin.frame.rig_worlds && plant_skin.frame.mesh[0].worlds;
   const TfpGraftMatrix in_view = tfp_graft_relative(&receiver, &camera);
   shake_vector(&in_view, sample.receiver);
+  sample.has_ejector = hand_trace_ejector(u->weapon, sample.ejector_world);
   TfpGraftMatrix rig_eye, rig_root, rig_socket;
   const unsigned socket = d.map.fp[TFP_GRAFT_JOINTS - 1];
   if (world_of(u->rig, TFP_GRAFT_RIG_EYE, &rig_eye) && world_of(u->rig, TFP_GRAFT_RIG_ROOT, &rig_root) &&
