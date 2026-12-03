@@ -6701,6 +6701,27 @@ to be verified.
 [Live fitted rifle](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/3bf1504/comparison/adjudicator-fit-preflight.json) ·
 [Scoring rehearsal](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/3bf1504/comparison/cli-rehearsal.log)
 
+#### Check the lifetime of the corrected casing pose
+
+The running 25480438 renderer reads the move matrix in four
+16-byte loads and copies it to the particle's owned record
+before returning. The emit handler reads the translation from
+that record. The verified move call supplies the queue matrix
+in the third Windows x64 argument. The temporary corrected
+matrix can therefore be consumed by this call.
+
+The casing-only trial now checks the complete renderer copy
+and return, the move call and its argument setup, and the
+emit handler's position read. It reads the live entry
+directly to detect an existing detour. A replay accepted the
+captured instructions and rejected a change at each of the
+104 checked bytes as well as unreadable sites. The Windows
+candidate built successfully and still needs its isolated
+in-game comparison.
+
+[Native move snapshot](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-pose-lifetime/move.asm) ·
+[Pose lifetime checks](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-pose-lifetime/guard.log)
+
 [Hip and full-aim control](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/report.json) ·
 [Full-aim move ordering](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/provenance/move-ordering.json) ·
 [C replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/replay.log)

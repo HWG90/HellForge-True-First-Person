@@ -1483,19 +1483,38 @@ static void casing_move(void *renderer, uint32_t particle, const TfpGraftMatrix 
   ((void (*)(void *, uint32_t, const TfpGraftMatrix *))casing_move_original)(renderer, particle, pose);
 }
 
+static bool casing_sites_known(uintptr_t exe) {
+  /* The move copies all 64 bytes into renderer-owned storage before
+   * returning. Check the live entry to exclude an interposed hook. */
+  static const uint8_t move[] = {
+    0x40, 0x53, 0x48, 0x83, 0xec, 0x20, 0x49, 0x8b, 0xd8, 0xe8, 0x12, 0x6f,
+    0xff, 0xff, 0x48, 0x85, 0xc0, 0x74, 0x1f, 0x0f, 0x10, 0x03, 0x0f, 0x11,
+    0x40, 0x38, 0x0f, 0x10, 0x4b, 0x10, 0x0f, 0x11, 0x48, 0x48, 0x0f, 0x10,
+    0x43, 0x20, 0x0f, 0x11, 0x40, 0x58, 0x0f, 0x10, 0x4b, 0x30, 0x0f, 0x11,
+    0x48, 0x68, 0x48, 0x83, 0xc4, 0x20, 0x5b, 0xc3
+  };
+  static const uint8_t drain[] = {
+    0x48, 0x8b, 0x07, 0x4c, 0x8d, 0x43, 0xc8, 0x8b, 0x53, 0xc0, 0x48, 0x8b,
+    0xcf, 0xff, 0x90, 0xc8, 0x00, 0x00, 0x00, 0xeb, 0x29
+  };
+  static const uint8_t emit[] = {
+    0x48, 0x8d, 0x51, 0x38, 0x48, 0x03, 0xd0, 0x48, 0x8d, 0x4d, 0xb0, 0xf2,
+    0x0f, 0x10, 0x42, 0x30, 0x8b, 0x42, 0x38, 0xf2, 0x0f, 0x11, 0x45, 0xc8,
+    0x89, 0x45, 0xd0
+  };
+  uint8_t actual[sizeof move];
+  return exe && tfp_win_read(exe + 0x181f20, actual, sizeof move) && !memcmp(actual, move, sizeof move) &&
+      tfp_win_read(exe + 0x2f1f1a, actual, sizeof drain) && !memcmp(actual, drain, sizeof drain) &&
+      tfp_win_read(exe + 0x17d577, actual, sizeof emit) && !memcmp(actual, emit, sizeof emit);
+}
+
 static void casing_align_tick(void) {
   static bool attempted;
   static LONG reported[TFP_CASING_RESULTS], reported_other_thread;
   const uintptr_t exe = tfp_win_exe();
   if (casing_align_trial && wire.controller.enabled && !attempted) {
     attempted = true;
-    const uint8_t move[] = {0x40,0x53,0x48,0x83,0xec,0x20,0x49,0x8b,0xd8,0xe8,0x12,0x6f,0xff,0xff};
-    const uint8_t drain[] = {0xff,0x90,0xc8,0,0,0};
-    uint8_t original[sizeof move], call[sizeof drain];
-    casing_align_hooked = hf->read_code(exe + 0x181f20, original, sizeof original) == 0 &&
-        memcmp(original, move, sizeof move) == 0 &&
-        tfp_win_read(exe + 0x2f1f27, call, sizeof call) && memcmp(call, drain, sizeof drain) == 0 &&
-        tfp_win_pin((uintptr_t)casing_move) &&
+    casing_align_hooked = casing_sites_known(exe) && tfp_win_pin((uintptr_t)casing_move) &&
         hf->hook(owner, exe + 0x181f20, casing_move, &casing_move_original) == 0;
     say("Casing alignment trial: %s", casing_align_hooked ? "renderer move active" : "renderer move refused");
   }
