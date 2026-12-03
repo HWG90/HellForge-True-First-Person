@@ -3069,12 +3069,10 @@ static bool read_ejector(uintptr_t receiver, uint32_t socket, uint32_t *node, fl
   return true;
 }
 
-#define CASING_LIBERATOR UINT64_C(0x968211c0033dce64)
-
 static uint32_t casing_socket(uint64_t resource) {
   switch (resource) {
   case UINT64_C(0x5fecab819f96a3e8): return EJECTOR;        /* BR-14 Adjudicator */
-  case CASING_LIBERATOR: return EJECTOR_SOCKET;
+  case UINT64_C(0x968211c0033dce64): return EJECTOR_SOCKET; /* AR-23 Liberator */
   default: return 0;
   }
 }
@@ -3094,7 +3092,6 @@ static bool casing_binding(CasingBinding *binding) {
       !u32(manager + 0x38, &count) || count > 65536 || index >= count ||
       !ptr(manager + 0x68, &descriptors) || !ptr(descriptors + 8u * index, &descriptor) ||
       !rd(descriptor, &resource, sizeof resource) || !(binding->socket = casing_socket(resource)) ||
-      (s.aiming && resource != CASING_LIBERATOR) ||
       !rd(u.weapon + L_UNIT_RESOURCE, &unit_resource, sizeof unit_resource) || unit_resource != resource ||
       !u32(descriptor + 8, &entity) || entity != s.weapon || !ptr(manager + 0x78, &rows))
     return false;

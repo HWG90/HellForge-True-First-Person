@@ -6489,8 +6489,8 @@ verified local ejection when the renderer drains the queue.
 The C replay corrected four of the twelve recorded casings and
 preserved eight whose origins already agreed with the port. The
 staged DLL still needs the matching in-game comparison on both arm
-settings. The BR-14 is covered at the hip in the staged build, and
-its full-aim path still needs a trace.
+settings. This staging receipt covered the BR-14 at the hip and the
+AR-23 at the hip and in full aim.
 
 [RC4 hip and aimed bursts](/home/goose/.cache/tfp-live-desync.MmHsDDDb/queue-analysis/renderer/alignment-trial/rc4-bursts-sENHU8/report.json) ·
 [Casing replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-ads/replay.log)
@@ -6582,3 +6582,30 @@ traces identify cases to repeat alongside the fitted Liberator in
 the current build.
 
 [Weapon and attachment coverage evidence](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carry-native-actions/coverage.json)
+
+#### Trace and qualify the fitted Adjudicator in full aim
+
+The fitted BR-14 fired on the installed RC4 in Riggs' Room with
+Animated Arms off and on. The observer matched 20 casing records
+across four runs. The hip gap reached 137.08 mm with Animated
+Arms off and 130.15 mm with it on. In full aim the peaks were
+66.74 mm off and 66.63 mm on. The aim log and local caster
+binding confirmed the first-person aim state and receiver.
+
+Each of the eight aimed shots in the move-ordering pass had
+its casing move immediately before the matching emit. The
+renderer recorded the move's origin within 0.006 mm. The
+trial now admits full aim on the same verified BR-14 casing
+socket and still rechecks the aim state, weapon generation,
+particle slot and adjacent emit at the drain. The C replay
+aligned the eight displaced aimed events and preserved the
+eight already on the port across the two passes.
+
+RC4 stayed installed for the trace. The game focus returned
+and both temporary arm settings were restored. The observer
+had no verified video source for this session. The updated
+casing trial still needs a live retake on the same rifle.
+
+[Hip and full-aim control](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/report.json) ·
+[Full-aim move ordering](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/provenance/move-ordering.json) ·
+[C replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/replay.log)
