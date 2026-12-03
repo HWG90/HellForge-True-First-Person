@@ -7605,10 +7605,22 @@ distinct and uses the existing effect and receiver proofs before
 correcting the casing event. The MG-43 fixture replays the adjacent
 events and checks the bytes of the belt-link event after the casing
 write. It also rejects an ambiguous effect or reused slot. The new
-route needs an in-game retake, including the normal support slot.
+route needs an in-game retake.
 
 [MG-43 casing and link evidence](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/belt-casing.JzVT3gEf/belt-report.json) ·
 [Half-speed RC4 strafe footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/belt-casing.JzVT3gEf/mg43-rc4-casing-and-belt.mp4)
+
+The same fitted MG-43 reproduced the fault in the normal support slot.
+Both stationary shots started within 0.27 mm of the port. The four
+strafe shots started 129–134 mm away across both arm modes. The matched
+queue events reached the drawn particle in 2.13–3.04 ms, with the
+casing and belt link still using separate particles. The comparison
+returned the Adjudicator to hand, emptied the support slot through
+the in-game inventory wheel and verified the saved settings.
+
+[Support-slot measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/belt-support.7ohpjbFg/belt-report.json) ·
+[Loadout receipt](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/belt-support.7ohpjbFg/rc4/session.json) ·
+[Half-speed support-slot footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/belt-support.7ohpjbFg/mg43-support-rc4-strafe.mp4)
 
 #### Time the fitted Adjudicator's moving regrip on RC4
 
