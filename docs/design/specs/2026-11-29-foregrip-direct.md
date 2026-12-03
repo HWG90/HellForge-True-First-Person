@@ -7268,6 +7268,30 @@ saved arm settings through its normal exit.
 
 [Renderer ownership and matched shell samples](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/a365165/comparison/control-scene-owner-centered.SCT8wqst/scene-owner-proof.json)
 
+#### Require the scene callback before enabling casing alignment
+
+The verified ejection origin comes from the scene update. The old
+startup path could activate only the drain hook when the scene hook
+was refused. It then used the early receiver pose, which is the
+stale position reproduced in the strafe controls.
+
+Startup now checks both native sites and installs the scene hook
+first. If either hook is unavailable, the trial leaves casings on
+their stock path. A scene hook already installed when the drain is
+refused stays passive and keeps the module in the session. The
+fault-injection test covers missing pins and each of the two hook
+refusals, successful startup and disabling first person.
+
+The live RC4 renderer inventory found two dispatch tables across
+twelve scene worlds. Ten worlds, including the firing area, shared
+the two callback addresses used by the trial. Both slots were on
+read-only pages. The existing writable dispatch-slot replacement
+cannot attach there. Keep casing alignment opt-in while the code
+hooks still require a restart for removal and the remaining weapon
+retakes are pending.
+
+[Read-only renderer dispatch inventory](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-startup.kosOc5t5/slot-protection.json)
+
 #### Retest the owning renderer in Riggs’ Room
 
 The restarted `a365165` build corrected all six scored Punisher emits.

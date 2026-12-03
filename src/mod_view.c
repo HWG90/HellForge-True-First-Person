@@ -1467,25 +1467,18 @@ static void private_arms_tick(uint64_t now) {
 /* Pair the local casing with its queued emit. The receiver may still have
  * its previous pose here, so a live scene hook owns the correction. */
 static void casing_move(void *renderer, uint32_t particle, const TfpGraftMatrix *pose) {
-  TfpGraftMatrix queued, aligned;
+  TfpGraftMatrix queued;
   const DWORD game_thread = (uintptr_t)_ReturnAddress() == tfp_win_exe() + 0x2f1f2d
       ? (DWORD)InterlockedCompareExchange(&casing_align_thread, 0, 0) : 0;
   if (game_thread) {
     const DWORD thread = GetCurrentThreadId();
     if (game_thread != thread) {
       InterlockedCompareExchange(&casing_other_thread, (LONG)thread, 0);
-    } else if (tfp_arm_drive_casing_candidate((uintptr_t)renderer, particle)) {
-      const bool readable = tfp_win_read((uintptr_t)pose, &queued, sizeof queued);
-      if (casing_update_hooked) {
-        const bool pending = tfp_arm_drive_scene_casing_pending(0);
-        if (readable) tfp_arm_drive_note_scene_casing((uintptr_t)renderer, particle, (uintptr_t)pose, &queued);
-        if (!pending && tfp_arm_drive_scene_casing_pending(0)) scene_casing_recorded = GetTickCount64();
-      } else {
-        const TfpCasingResult result = readable
-            ? tfp_arm_drive_align_casing((uintptr_t)renderer, particle, (uintptr_t)pose, &queued, &aligned) : TFP_CASING_REFUSED;
-        if (result == TFP_CASING_CORRECTED) pose = &aligned;
-        InterlockedIncrement(&casing_results[result]);
-      }
+    } else if (tfp_arm_drive_casing_candidate((uintptr_t)renderer, particle) &&
+               tfp_win_read((uintptr_t)pose, &queued, sizeof queued)) {
+      const bool pending = tfp_arm_drive_scene_casing_pending(0);
+      tfp_arm_drive_note_scene_casing((uintptr_t)renderer, particle, (uintptr_t)pose, &queued);
+      if (!pending && tfp_arm_drive_scene_casing_pending(0)) scene_casing_recorded = GetTickCount64();
     }
   }
   ((void (*)(void *, uint32_t, const TfpGraftMatrix *))casing_move_original)(renderer, particle, pose);
@@ -1551,20 +1544,27 @@ static bool casing_sites_known(uintptr_t exe) {
       tfp_win_read(exe + 0x17d577, actual, sizeof emit) && !memcmp(actual, emit, sizeof emit);
 }
 
+static bool casing_install_hooks(uintptr_t exe) {
+  if (!hf->hook || !casing_sites_known(exe) || !casing_update_site_known(exe) ||
+      !tfp_win_pin((uintptr_t)casing_update))
+    return false;
+  /* Install the verified scene callback first. If the drain hook is refused,
+   * the scene callback stays passive because no tick arms this pair. */
+  if (hf->hook(owner, exe + 0x1875a0, casing_update, &casing_update_original) != 0) return false;
+  casing_update_hooked = true;
+  return hf->hook(owner, exe + 0x181f20, casing_move, &casing_move_original) == 0;
+}
+
 static void casing_align_tick(void) {
   static bool attempted;
   static LONG reported[TFP_CASING_RESULTS], pump_reported[TFP_CASING_RESULTS], reported_other_thread;
   const uintptr_t exe = tfp_win_exe();
   if (casing_align_trial && wire.controller.enabled && !attempted) {
     attempted = true;
-    casing_align_hooked = casing_sites_known(exe) && tfp_win_pin((uintptr_t)casing_move) &&
-        hf->hook(owner, exe + 0x181f20, casing_move, &casing_move_original) == 0;
+    casing_align_hooked = casing_install_hooks(exe);
     say("Casing alignment trial: %s", casing_align_hooked ? "renderer move active" : "renderer move refused");
-    if (casing_align_hooked) {
-      casing_update_hooked = casing_update_site_known(exe) && tfp_win_pin((uintptr_t)casing_update) &&
-          hf->hook(owner, exe + 0x1875a0, casing_update, &casing_update_original) == 0 && casing_update_original;
-      say("Pump casing trial: %s", casing_update_hooked ? "scene update active" : "scene update refused");
-    }
+    say("Pump casing trial: %s", casing_align_hooked ? "scene update active" :
+        casing_update_hooked ? "scene update passive" : "scene update refused");
   }
   if (!casing_align_hooked) return;
   tfp_arm_drive_watch_casing(wire.controller.enabled);
@@ -3480,7 +3480,7 @@ __declspec(dllexport) int hellforge_mod_unload(const HfApi *api, HfMod *mod, uin
     if (!why) why = tfp_arm_drive_held(); /* joint values can only be put back from the game thread */
   }
   unsigned render_restored = 0;
-  if (!why && casing_align_hooked) why = "the casing alignment trial's renderer hook stays for the session";
+  if (!why && casing_update_hooked) why = "the casing alignment trial's renderer hooks stay for the session";
   if (!why && tfp_render_slot_carry_hooked()) why = "the carry pool trial's renderer hook stays for the session";
   if (!why) {
     /* The render hook comes out first; a world render that is inside it now (it stays inside for a whole draw)
