@@ -7551,9 +7551,9 @@ The opt-in authored route now accepts the exact animation cue observed
 on the Deadeye. Thirteen live projectile records declared that cue with
 one casing node and no belt effect. The scene correction still requires
 the same held receiver, unique ejector, queued origin, particle effect
-and matching renderer event. The Deadeye fixture replays the measured
-right-strafe sample, rejects any other cue and keeps the existing reload
-guard. The Punisher keeps its separate, previously measured reload
+and matching renderer event. The first Deadeye fixture replays the
+measured right-strafe sample and rejects any other cue. The Punisher
+keeps its separate, previously measured reload
 overlap. The Deadeye fix and the other weapons that declare the cue
 still need in-game retakes on the candidate.
 
@@ -7561,6 +7561,30 @@ still need in-game retakes on the candidate.
 [Previous port and ejection state](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/deadeye-casing.EURw24gb/origin-proof.json) ·
 [Half-speed window recording](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/deadeye-casing.EURw24gb/deadeye-rc4-ejection.mp4) ·
 [Pump weapon package results](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/slugger-reload-casing.nKPS06KZ/package-options.json)
+
+#### Keep the Deadeye casing aligned during the lever and reload overlap
+
+The fitted Deadeye still emitted its fired casing about 433 ms after
+the round was spent when a reload began during the lever cycle. In the
+early-reload strafe, the reload flag had been set for 133–167 ms at
+the emit. In both Animated Arms modes, the casing reached the draw
+copy about 3.9 ms after emit and started about 53 mm from the next
+visible port. Its queued origin matched the earlier held receiver.
+The reload near the end of the lever cycle straddled the flag edge
+between arm modes. The post-cycle control had no reload flag at emit.
+
+The staged correction now accepts the fitted Deadeye's owned casing
+during a reload when the live projectile record still declares the
+verified lever cue. It retains the normal receiver, queue and renderer
+checks. The regression changes the measured case position and preserves
+its velocity. It rejects a Deadeye record without the cue and another
+receiver with the same cue while reloading. The RC4 test restored the
+fitted Adjudicator and saved settings. The reload correction still
+needs a live retest.
+
+[Deadeye reload overlap measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/deadeye-reload-casing.gHcqjndm/reload-report.json) ·
+[Reload overlap footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/deadeye-reload-casing.gHcqjndm/deadeye-reload-overlap.mp4) ·
+[Casing regression](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/deadeye-reload-casing.gHcqjndm/test-current.log)
 
 #### Retest the three ejection paths in one launch
 

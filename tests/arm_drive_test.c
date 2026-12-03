@@ -5452,12 +5452,15 @@ static void test_casing_alignment(void) {
 }
 
 static const uintptr_t casing_projectile_record = 0x900280000ULL;
-typedef enum { CASING_CARBINE, CASING_DEADEYE, CASING_MG43, CASING_STALWART, CASING_HMG } AuthoredCasingFixture;
+typedef enum {
+  CASING_CARBINE, CASING_DEADEYE, CASING_DEADEYE_RELOAD, CASING_MG43, CASING_STALWART, CASING_HMG
+} AuthoredCasingFixture;
 static const struct {
   uint64_t resource, effect, belt_effect;
   uint32_t particle, belt_particle, socket, anim_event;
   unsigned move_index, event_index;
-  float origin[3], port[3], belt_origin[3];
+  bool during_reload;
+  float origin[3], port[3], belt_origin[3], velocity[3];
 } authored_casings[] = {
   [CASING_CARBINE] = {
     .resource = UINT64_C(0xa7ee1ebf58fcdf1f), .effect = UINT64_C(0x5ae9276989f2bd5e),
@@ -5468,6 +5471,13 @@ static const struct {
     .resource = UINT64_C(0xe6d932be83729076), .effect = UINT64_C(0xcda482684a202fd2),
     .particle = 64486, .socket = UINT32_C(0x789b7d63), .anim_event = UINT32_C(0xd9772077),
     .origin = {1.92646039f, 61.52181625f, 521.39544678f}, .port = {1.97398996f, 61.53544235f, 521.39166260f},
+  },
+  [CASING_DEADEYE_RELOAD] = {
+    .resource = UINT64_C(0xe6d932be83729076), .effect = UINT64_C(0xcda482684a202fd2),
+    .particle = 64486, .socket = UINT32_C(0x789b7d63), .anim_event = UINT32_C(0xd9772077),
+    .during_reload = true,
+    .origin = {1.81815636f, 61.44639206f, 521.42346191f}, .port = {1.87119925f, 61.44959641f, 521.42504883f},
+    .velocity = {1.45440f, -.03645f, -.22122f},
   },
   [CASING_MG43] = {
     .resource = UINT64_C(0x11c27d3babb38956), .effect = UINT64_C(0x7fdd884ecd57231b),
@@ -5547,6 +5557,7 @@ static void test_authored_casing_alignment(AuthoredCasingFixture fixture) {
   put(palette + 3 * 64, &queued, sizeof queued);
   n32(rows + 0x90, 0);
   if (belt_effect) n32(rows + 0x94, belt_particle);
+  reload_flag(authored_casings[fixture].during_reload);
   tfp_arm_drive_watch_casing(true);
   CHECK(!tfp_arm_drive_casing_candidate(renderer, particle));
   n32(rows + 0x90, particle);
@@ -5563,6 +5574,7 @@ static void test_authored_casing_alignment(AuthoredCasingFixture fixture) {
   for (unsigned mode = 0; mode < (belt_effect ? 4u : 3u); ++mode) {
     n32(renderer + 0x2e8, event_index);
     put(event + 8, queued.values + 12, 12);
+    put(event + 36, authored_casings[fixture].velocity, 12);
     tfp_arm_drive_note_scene_casing(renderer, particle, pose, &queued);
     CHECK(tfp_arm_drive_scene_casing_pending(renderer));
     put(palette + 3 * 64, &port, sizeof port);
@@ -5592,6 +5604,9 @@ static void test_authored_casing_alignment(AuthoredCasingFixture fixture) {
     if (mode == 0) {
       CHECK(!pump && !reason && target == event + 8 && !memcmp(position, port.values + 12, 12));
       put(target, position, sizeof position);
+      float velocity[3];
+      CHECK(read_fake(&f, event + 36, velocity, sizeof velocity) &&
+            !memcmp(velocity, authored_casings[fixture].velocity, sizeof velocity));
     } else CHECK(reason);
     CHECK(!tfp_arm_drive_scene_casing_pending(renderer));
     if (belt_effect) {
@@ -5626,9 +5641,15 @@ static void test_authored_casing_alignment(AuthoredCasingFixture fixture) {
   tfp_arm_drive_watch_casing(true);
   CHECK(!tfp_arm_drive_casing_candidate(renderer, particle));
   p64(record + 200, belt_effect);
+  const bool deadeye = fixture == CASING_DEADEYE || fixture == CASING_DEADEYE_RELOAD;
   reload_flag(true);
   tfp_arm_drive_watch_casing(true);
+  CHECK(tfp_arm_drive_casing_candidate(renderer, particle) == deadeye);
+  /* The reload exception requires the Deadeye and its authored lever cue. */
+  n32(record + 152, deadeye ? 0 : UINT32_C(0xd9772077));
+  tfp_arm_drive_watch_casing(true);
   CHECK(!tfp_arm_drive_casing_candidate(renderer, particle));
+  n32(record + 152, anim_event);
   reload_flag(false);
   tfp_arm_drive_watch_casing(true);
   CHECK(tfp_arm_drive_casing_candidate(renderer, particle));
@@ -7344,6 +7365,7 @@ int main(int argc, char **argv) {
   test_casing_alignment();
   test_authored_casing_alignment(CASING_CARBINE);
   test_authored_casing_alignment(CASING_DEADEYE);
+  test_authored_casing_alignment(CASING_DEADEYE_RELOAD);
   test_authored_casing_alignment(CASING_MG43);
   test_authored_casing_alignment(CASING_STALWART);
   test_authored_casing_alignment(CASING_HMG);

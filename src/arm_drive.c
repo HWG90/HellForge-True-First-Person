@@ -3114,6 +3114,7 @@ static void hand_trace_reach(const Units *u, const TfpGraftMatrix *root, const T
 #define EJECTOR UINT32_C(0x789b7d63)
 #define EJECTOR_SOCKET UINT32_C(0xdc0a2993)
 #define PUNISHER UINT64_C(0x41eac4a03987faa0)
+#define DEADEYE UINT64_C(0xe6d932be83729076)
 #define CASING_EVENT UINT32_C(0xb232fef2)
 #define CASING_ANIMATION_EVENT UINT32_C(0xd9772077)
 
@@ -3157,7 +3158,7 @@ static uint32_t casing_socket(uint64_t resource, uint64_t receiver) {
  * component. The Deadeye's ejection cue reaches the same owned renderer
  * event as automatic casings. Belt-fed weapons can use the same event
  * for a separate belt link, which the casing correction must leave alone. */
-static bool casing_authored(CasingBinding *binding) {
+static bool casing_authored(CasingBinding *binding, bool require_animation_cue) {
   struct {
     uint32_t event;
     uint8_t ejection[20];
@@ -3170,7 +3171,7 @@ static bool casing_authored(CasingBinding *binding) {
   if (!binding->projectile_record ||
       !rd(binding->projectile_record + 152, &source, sizeof source) ||
       !rd(binding->projectile_record + 564, &disabled, sizeof disabled) ||
-      (source.event && source.event != CASING_ANIMATION_EVENT) ||
+      ((source.event || require_animation_cue) && source.event != CASING_ANIMATION_EVENT) ||
       disabled || !source.effect || source.belt == source.effect)
     return false;
   for (unsigned i = 0; i < sizeof source.nodes / sizeof *source.nodes; ++i) {
@@ -3202,9 +3203,9 @@ static bool casing_binding(CasingBinding *binding, bool discover) {
       !rd(descriptor, &resource, sizeof resource) || !rd(u.weapon + L_UNIT_RESOURCE, &unit_resource, sizeof unit_resource) ||
       !u32(descriptor + 8, &entity) || entity != s.weapon || !ptr(manager + 0x78, &rows))
     return false;
-  /* The Punisher's pump can emit the fired shell after loading begins.
-   * Its emitter and receiver still have to prove the same ownership. */
-  if (s.reloading && resource != PUNISHER) return false;
+  /* The Punisher pump and Deadeye lever can emit the fired shell after
+   * loading begins. The emitter and receiver must still prove ownership. */
+  if (s.reloading && resource != PUNISHER && resource != DEADEYE) return false;
   binding->descriptor = descriptor;
   binding->resource = resource;
   binding->receiver_resource = unit_resource;
@@ -3226,7 +3227,7 @@ static bool casing_binding(CasingBinding *binding, bool discover) {
         return false;
       binding->projectile_record = watch->projectile_record;
     }
-    if (!casing_authored(binding)) return false;
+    if (!casing_authored(binding, s.reloading)) return false;
   }
   if (discover && !binding->pump) {
     uint32_t node;
