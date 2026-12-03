@@ -6866,6 +6866,35 @@ after both passes.
 
 [Punisher ammo, casing and palette comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-coverage/punisher-comparison.json)
 
+#### Recompose the Punisher casing using the submitted receiver root
+
+The live renderer's ID and effect maps resolve the observed
+Adjudicator, Breaker and Punisher casing IDs to their authored
+effects and emitter records. All three records use the same
+renderer group type. The emit path copies each origin into
+the event vector. The scene dispatch passes that vector to
+particle jobs, waits for them and clears it before the
+receiver's later render preparation.
+
+A further RC4 pass matched the Punisher's root matrices
+and ejection port on four shots. At each emit, the native
+receiver root still matched the previous palette. Reusing
+that root left the origin up to 54.46 mm off. The new
+palette was first sampled 3.39–4.07 ms after the renderer
+event. Recomposing the previous port in the new root with
+the production rigid-pose routines reduced the peak replay
+error to 0.061 mm. The port's local position accounts for
+the observed pump cycle once it follows the submitted root.
+
+The pose can be calculated from the draw. A correction still
+needs an individually identified particle submission after
+the root is ready. The emitter matrix and early event vector
+by themselves cannot revise that submitted casing.
+
+[Live casing records](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-render-submission/particle-records.json) ·
+[Matched receiver-root samples](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-render-submission/root-comparison.json) ·
+[Native rigid-pose replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-render-submission/root-replay.log)
+
 #### Time the fitted Adjudicator's moving regrip on RC4
 
 One filmed strafe reload in each Animated Arms mode captured
