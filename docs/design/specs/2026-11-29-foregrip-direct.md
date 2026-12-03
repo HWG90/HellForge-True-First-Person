@@ -5789,3 +5789,36 @@ the mid-pump measurement above.
 [Mid-pump footage](/home/goose/.cache/tfp-plasma-reload-swap.VTVOPZ3w/plasma-pump-active-retake.mp4) ·
 [Ordinary swap footage](/home/goose/.cache/tfp-plasma-reload-swap.VTVOPZ3w/plasma-ordinary-swap.mp4) ·
 [Camera, grip, and ammo measurements](/home/goose/.cache/tfp-plasma-reload-swap.VTVOPZ3w/plasma-proof.json)
+
+### Inspect the cloth flash during the Plasma draw
+
+The 120 FPS camera trace continued while the weapon lowered and
+the incoming rig attached. Between the last outgoing rig write and
+the first incoming write, the ordinary swap had 43 intervening
+camera draws to the sidearm and 55 back to the fitted Plasma.
+The pump interruption had the same counts. These intervals describe
+rig writes. The video shows the weapons lowering and rising across
+that handoff.
+
+The aligned video frames show dark cloth or armor crossing the
+lower view during the return. The ordinary swap showed four
+obstructed frames in two bursts. The interrupted reload showed one
+obstructed frame at the timing of the later burst. This is distinct
+from the support hand's regrip after the weapon comes back into view.
+
+A second ordinary swap used the same 0.7.1 camera-fix DLL and
+the existing `head_draw_hide.txt` experiment. The render preparation
+hid all 29 visible tracked armor meshes on the first head-camera
+draw. The immediate draw check reported zero visible and zero
+refused among the watched meshes. The recording still showed three
+obstructed frames in two bursts. The two swaps both took 235 ms
+to settle the support hand on return, with 80° FOV and consecutive
+camera draws.
+
+The experiment leaves the obstructing mesh unidentified. Mesh
+ownership evidence at the flash is needed before extending the
+draw-time armor mask to ordinary swaps.
+
+[Quarter-speed comparison](/home/goose/.cache/tfp-regular-swap-visibility.4JXTaqHO/plasma-return-visibility.mp4) ·
+[Video and rig timeline](/home/goose/.cache/tfp-regular-swap-visibility.4JXTaqHO/visibility-timeline.json) ·
+[Render preparation and draw trace](/home/goose/.cache/tfp-regular-swap-hide.Z6ZL4QVi/plasma-ordinary-swap-trace.log)
