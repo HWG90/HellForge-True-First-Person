@@ -6078,3 +6078,53 @@ pose, armor skinning and transitions still need in-game checks.
 [Looking down frames](/home/goose/.cache/tfp-crouch-eye.VhsHgFCj/native/pitch--55-comparison.jpg) ·
 [Camera and pixel measurements](/home/goose/.cache/tfp-crouch-eye.VhsHgFCj/native/camera-position-proof.json) ·
 [Knee swivel calculation](/home/goose/.cache/tfp-crouch-eye.VhsHgFCj/native/crouch-knee-swivel.json)
+
+#### Render the posed knee with both appearance units
+
+The headless RC2 harness applied the swivel in Riggs' Room using the
+fitted Punisher Plasma at 120° FOV. It turned the thigh around the axis
+through the hip and foot, kept the foot's world pose, and refreshed the
+diver body and both verified left-leg appearance units. Each game
+update began by restoring the two local transforms. All 2,484 writes
+were restored. The stationary readbacks put the hip and foot within
+0.13 mm of their original positions.
+
+Refreshing the body alone moved the knee joint without a perceptible
+change in the recorded leg. Refreshing both appearance units made the
+swivel visible. At −25° pitch, a 15° swivel shifted the edge nearest
+the rifle about 16 pixels left and moved the top of the knee down by
+16–24 pixels. At −55°, the leg remained visible when looking down. The
+recipe left camera and rifle placement under the regular controller.
+The Lua wrapper is a harness probe for a native implementation.
+
+[Shallow crouch swivel](/home/goose/.cache/tfp-knee-swivel.poEE0VF2/swivel--25-comparison.jpg) ·
+[Look-down swivel](/home/goose/.cache/tfp-knee-swivel.poEE0VF2/swivel--55-comparison.jpg) ·
+[Joint and pixel measurements](/home/goose/.cache/tfp-knee-swivel.poEE0VF2/swivel-proof.json) ·
+[Diagnostic pose driver](/home/goose/.cache/tfp-knee-swivel.poEE0VF2/knee-swivel.lua)
+
+#### Pan and strafe with a blended 15° swivel
+
+The fitted Plasma repeated the same pan and crouched strafe with and
+without the hip-to-foot swivel. The blend took about 151 ms to reach
+15°. The hip and foot stayed within 0.19 mm of the live animation
+positions across 569 adjusted draws. All 569 draws had a matching
+restore. The two 291-draw movement windows had median spacing of
+8.40 and 8.43 ms. The largest support wrist distance from its solved
+grip target was 6.88 mm in baseline and 7.94 mm with the swivel.
+
+Firing brought the fitted Plasma from ten rounds to nine. It then
+reloaded to ten and fired back to nine. The diver had already gone
+prone by reload start, so this verifies the weapon cycle and leaves
+reload with the crouch pose engaged to qualify. The harness stood
+the diver up before ending the trial. Use the fitted Liberator for
+the next reload pass.
+
+An earlier Gamescope capture exited in the NVIDIA driver. The
+isolated run and restored profile were reconciled using the loader's
+run ID and the original file hashes. The retry's recorded pictures
+were recovered to MP4 after the standing check ended the recorder
+before it wrote the timestamp sidecar.
+
+[Crouched movement and weapon cycle](/home/goose/.cache/tfp-knee-motion.XUsUYzNy/swivel-strafe-reload.mp4) ·
+[Movement and grip measurements](/home/goose/.cache/tfp-knee-motion.XUsUYzNy/motion-results.json) ·
+[Ammunition readings](/home/goose/.cache/tfp-knee-motion.XUsUYzNy/swivel-ammo.json)
