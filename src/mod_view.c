@@ -1477,9 +1477,10 @@ static void casing_move(void *renderer, uint32_t particle, const TfpGraftMatrix 
       InterlockedCompareExchange(&casing_other_thread, (LONG)thread, 0);
     } else if (tfp_arm_drive_casing_candidate((uintptr_t)renderer, particle)) {
       const bool readable = tfp_win_read((uintptr_t)pose, &queued, sizeof queued);
+      const bool pump_pending = tfp_arm_drive_pump_pending();
       if (readable && casing_update_hooked &&
           tfp_arm_drive_note_pump_casing((uintptr_t)renderer, particle, (uintptr_t)pose, &queued)) {
-        pump_casing_recorded = GetTickCount64();
+        if (!pump_pending && tfp_arm_drive_pump_pending()) pump_casing_recorded = GetTickCount64();
       } else {
         const TfpCasingResult result = readable
             ? tfp_arm_drive_align_casing((uintptr_t)renderer, particle, (uintptr_t)pose, &queued, &aligned) : TFP_CASING_REFUSED;
@@ -1500,9 +1501,13 @@ static __declspec(noinline) void casing_update(void *renderer, float delta) {
     float position[3];
     uintptr_t at;
     const bool fresh = GetTickCount64() - pump_casing_recorded <= 24;
-    TfpCasingResult result = tfp_arm_drive_align_pump_casing(fresh ? (uintptr_t)renderer : 0, &at, position);
-    if (result == TFP_CASING_CORRECTED && !tfp_win_write((void *)at, position, sizeof position))
+    const char *reason;
+    TfpCasingResult result = tfp_arm_drive_align_pump_casing(fresh ? (uintptr_t)renderer : 0, &at, position, &reason);
+    if (result == TFP_CASING_CORRECTED && !tfp_win_write((void *)at, position, sizeof position)) {
       result = TFP_CASING_REFUSED;
+      reason = "could not write the event position";
+    }
+    if (result == TFP_CASING_REFUSED) say("Pump casing trial refused an emit: %s", fresh ? reason : "expired before the scene update");
     InterlockedIncrement(&pump_casing_results[result]);
   }
   ((void (*)(void *, float))casing_update_original)(renderer, delta);

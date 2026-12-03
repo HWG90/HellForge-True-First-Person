@@ -5116,6 +5116,14 @@ static void test_casing_alignment(void) {
   const TfpGraftMatrix prior_alignment = aligned;
   CHECK(tfp_arm_drive_align_casing(renderer, particle, pose, &socket, &aligned) == TFP_CASING_ALIGNED);
   CHECK(memcmp(&prior_alignment, &aligned, sizeof aligned) == 0);
+  /* The same owned receiver is on the local body before its rig pose is applied. */
+  p64(object_of(GUN) + 0x1d0, object_of(BODY));
+  tfp_arm_drive_watch_casing(true);
+  CHECK(tfp_arm_drive_align_casing(renderer, particle, pose, &queued, &aligned) == TFP_CASING_CORRECTED);
+  p64(object_of(GUN) + 0x1d0, object_of(GUN2));
+  CHECK(tfp_arm_drive_align_casing(renderer, particle, pose, &queued, &aligned) == TFP_CASING_REFUSED);
+  p64(object_of(GUN) + 0x1d0, object_of(RIG));
+  tfp_arm_drive_watch_casing(true);
   const uintptr_t replacement_rows = 0x900260000ULL;
   p64(manager + 0x78, replacement_rows);
   n32(replacement_rows + 0x90, particle + 1);
@@ -5412,6 +5420,7 @@ static void test_pump_casing_alignment(void) {
   };
   TfpGraftMatrix queued = ID, socket = ID, unused;
   uintptr_t target;
+  const char *reason;
   float position[3];
   tfp_arm_drive_watch_casing(true);
   for (unsigned shot = 0; shot < sizeof shots / sizeof *shots; ++shot) {
@@ -5422,6 +5431,7 @@ static void test_pump_casing_alignment(void) {
     CHECK(tfp_arm_drive_casing_candidate(renderer, particle));
     CHECK(tfp_arm_drive_align_casing(renderer, particle, move, &queued, &unused) == TFP_CASING_REFUSED);
     CHECK(tfp_arm_drive_note_pump_casing(renderer, particle, move, &queued) && tfp_arm_drive_pump_pending());
+    CHECK(tfp_arm_drive_note_pump_casing(renderer, particle, move + 96, &queued) && tfp_arm_drive_pump_pending());
     n32(renderer + 0x2e8, 2);
     memcpy(socket.values + 12, shots[shot].port, 12);
     put(worlds_of(GUN) + 3 * 64, &socket, sizeof socket);
@@ -5429,7 +5439,7 @@ static void test_pump_casing_alignment(void) {
     CHECK(read_fake(&f, events, before, sizeof before));
     memcpy(expected, before, sizeof expected);
     memcpy(expected + 60, shots[shot].port, 12);
-    CHECK(tfp_arm_drive_align_pump_casing(renderer, &target, position) == TFP_CASING_CORRECTED);
+    CHECK(tfp_arm_drive_align_pump_casing(renderer, &target, position, &reason) == TFP_CASING_CORRECTED && !reason);
     CHECK(target == emitted + 8 && !memcmp(position, shots[shot].port, 12));
     put(target, position, sizeof position);
     CHECK(read_fake(&f, events, after, sizeof after) && !memcmp(after, expected, sizeof after));
@@ -5451,7 +5461,7 @@ static void test_pump_casing_alignment(void) {
     if (refusal == 2) put(emitted + 8, socket.values + 12, 12);
     if (refusal == 3) tfp_arm_drive_watch_casing(false);
     if (refusal == 4) CHECK(tfp_arm_drive_note_pump_casing(renderer, particle, move, &queued));
-    CHECK(tfp_arm_drive_align_pump_casing(renderer + (refusal == 5), &target, position) == TFP_CASING_REFUSED);
+    CHECK(tfp_arm_drive_align_pump_casing(renderer + (refusal == 5), &target, position, &reason) == TFP_CASING_REFUSED && reason);
     CHECK(!tfp_arm_drive_pump_pending());
   }
 }

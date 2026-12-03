@@ -6984,6 +6984,24 @@ comparison measures the draw buffer without video frames.
 [RC4 comparison measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/aceee1b/comparison/control.40wTVCFm/control-score.json) ·
 [Staged comparison runner](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/aceee1b/comparison/run.sh)
 
+The restarted comparison loaded `aceee1b` and activated both
+casing hooks. The fitted Punisher spent one round per test route
+and queued each ejection at 499–501 ms. The hook refused all six
+measured shots. The next receiver palette was as much as 55 mm
+from the unchanged event origin. Both Punisher videos finished.
+The draw observer saw the emitter but produced no draw samples.
+The Adjudicator observer recorded one event in the first burst.
+The hook acknowledged none, so the comparison stopped early.
+The rollback confirmed RC4 and the three saved settings files.
+
+The next candidate admits the same local receiver attached to
+the player body during the handoff to the viewmodel. It requires
+the original owner, scene and camera proof. It also keeps a
+pending Punisher emit across an unrelated move of its pooled
+emitter and reports which identity or position check refused a
+paired event. A second matched emit still cancels the pending
+correction. These changes need an in-game retake.
+
 #### Time the fitted Adjudicator's moving regrip on RC4
 
 One filmed strafe reload in each Animated Arms mode captured

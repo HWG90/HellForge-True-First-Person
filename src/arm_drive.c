@@ -3133,13 +3133,15 @@ static bool casing_binding(CasingBinding *binding) {
   const FpMemory *m = mem();
   TfpSnapshot s;
   Units u;
-  uintptr_t world, manager, descriptors, descriptor, rows;
+  uintptr_t world, receiver_world, parent, manager, descriptors, descriptor, rows;
   uint32_t index, count, entity;
   uint64_t resource, unit_resource;
   if (!d.has_host || !ptr(m->game + B_GAME_MAIN_WORLD, &world) || !ptr(world + 0x170040, &binding->renderer) ||
       !tfp_snapshot(m, TFP_SNAPSHOT_FULL, &s, NULL, 0) || s.camera_kind != 6 ||
       !s.safe || s.shoulder_aim || s.reloading || s.weapon_transition ||
-      prove(world, &s, false, &u) != TFP_ARM_NONE ||
+      prove(world, &s, true, &u) != TFP_ARM_NONE || !u.weapon ||
+      (u.gun_away && (!ptr(u.weapon + L_UNIT_WORLD, &receiver_world) || receiver_world != world ||
+                      !ptr(u.weapon + L_UNIT_PARENT, &parent) || parent != u.body)) ||
       !ptr(m->game + 0x33266d8, &manager) || !fp_map(m, manager + 0x50, s.weapon, 65536, &index) ||
       !u32(manager + 0x38, &count) || count > 65536 || index >= count ||
       !ptr(manager + 0x68, &descriptors) || !ptr(descriptors + 8u * index, &descriptor) ||
@@ -3212,16 +3214,21 @@ static bool casing_events(uintptr_t renderer, CasingEvents *events) {
 bool tfp_arm_drive_note_pump_casing(uintptr_t renderer, uint32_t particle, uintptr_t pose,
                                     const TfpGraftMatrix *queued) {
   if (!d.casing_watch.pump) return false;
-  CasingBinding binding;
-  CasingEvents events;
-  if (d.pump_casing.particle || !tfp_graft_rigid(queued) || !casing_binding(&binding) ||
-      !binding.pump || !same_casing_owner(&binding, &d.casing_watch) ||
-      !tfp_arm_drive_casing_candidate(renderer, particle) || !casing_emit_follows(binding.queue, pose, particle) ||
-      !casing_events(renderer, &events)) {
-    /* Two candidates before the same update are ambiguous. Drop both. */
-    if (d.pump_casing.particle) d.pump_casing.particle = UINT32_MAX;
+  /* The pool also receives moves that carry no emit. They say nothing about
+   * the identity of an earlier, already matched emit in this drain. */
+  if (!tfp_arm_drive_casing_candidate(renderer, particle) || !casing_emit_follows(d.casing_watch.queue, pose, particle))
+    return true;
+  if (d.pump_casing.particle) {
+    /* Two real emits before the same update are ambiguous. Drop both. */
+    d.pump_casing.particle = UINT32_MAX;
     return true;
   }
+  CasingBinding binding;
+  CasingEvents events;
+  if (!tfp_graft_rigid(queued) || !casing_binding(&binding) ||
+      !binding.pump || !same_casing_owner(&binding, &d.casing_watch) ||
+      !casing_events(renderer, &events))
+    return true;
   d.pump_casing = (PumpCasing){.binding = binding, .particle = particle, .event_index = events.count};
   memcpy(d.pump_casing.origin, queued->values + 12, sizeof d.pump_casing.origin);
   return true;
@@ -3229,26 +3236,40 @@ bool tfp_arm_drive_note_pump_casing(uintptr_t renderer, uint32_t particle, uintp
 
 bool tfp_arm_drive_pump_pending(void) { return d.pump_casing.particle != 0; }
 
-TfpCasingResult tfp_arm_drive_align_pump_casing(uintptr_t renderer, uintptr_t *position_at, float position[3]) {
+TfpCasingResult tfp_arm_drive_align_pump_casing(uintptr_t renderer, uintptr_t *position_at, float position[3],
+                                               const char **reason) {
   const PumpCasing pending = d.pump_casing;
   d.pump_casing = (PumpCasing){0};
   CasingBinding binding;
   CasingEvents events;
   CasingEvent event;
   uint32_t pooled, node;
-  if (!pending.particle || pending.particle == UINT32_MAX || renderer != pending.binding.renderer ||
-      !casing_binding(&binding) || !binding.pump || !same_casing_owner(&binding, &pending.binding) ||
-      !u32(binding.slot, &pooled) || pooled != pending.particle ||
-      !casing_events(renderer, &events) || pending.event_index >= events.count)
+  *reason = "pending emitter unavailable or ambiguous";
+  if (!pending.particle || pending.particle == UINT32_MAX) return TFP_CASING_REFUSED;
+  *reason = "scene renderer changed";
+  if (renderer != pending.binding.renderer) return TFP_CASING_REFUSED;
+  *reason = "held receiver or stance changed";
+  if (!casing_binding(&binding) || !binding.pump || !same_casing_owner(&binding, &pending.binding))
     return TFP_CASING_REFUSED;
+  *reason = "casing emitter changed";
+  if (!u32(binding.slot, &pooled) || pooled != pending.particle) return TFP_CASING_REFUSED;
+  *reason = "scene event was not appended";
+  if (!casing_events(renderer, &events) || pending.event_index >= events.count) return TFP_CASING_REFUSED;
   const uintptr_t at = events.records + pending.event_index * sizeof event;
+  *reason = "event identity changed";
   if (!rd(at, &event, sizeof event) || event.particle != pooled || event.event != CASING_EVENT ||
-      event.has_position != 1 || memcmp(event.position, pending.origin, sizeof pending.origin) ||
-      !read_ejector(binding.receiver, binding.socket, &node, position))
-    return TFP_CASING_REFUSED;
+      event.has_position != 1) return TFP_CASING_REFUSED;
+  *reason = "event origin differs from the queued move";
+  if (memcmp(event.position, pending.origin, sizeof pending.origin)) return TFP_CASING_REFUSED;
+  *reason = "ejection port unavailable";
+  if (!read_ejector(binding.receiver, binding.socket, &node, position)) return TFP_CASING_REFUSED;
   const float gap = grip_gap(event.position, position);
+  *reason = NULL;
   if (gap < .005f) return TFP_CASING_ALIGNED;
-  if (!(gap <= .30f)) return TFP_CASING_REFUSED;
+  if (!(gap <= .30f)) {
+    *reason = "ejection port too far from the original event";
+    return TFP_CASING_REFUSED;
+  }
   *position_at = at + offsetof(CasingEvent, position);
   return TFP_CASING_CORRECTED;
 }
