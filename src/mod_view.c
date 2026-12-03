@@ -1469,7 +1469,7 @@ static void casing_move(void *renderer, uint32_t particle, const TfpGraftMatrix 
       (DWORD)InterlockedCompareExchange(&casing_align_thread, 0, 0) == GetCurrentThreadId() &&
       tfp_arm_drive_casing_candidate((uintptr_t)renderer, particle) &&
       tfp_win_read((uintptr_t)pose, &queued, sizeof queued) &&
-      tfp_arm_drive_align_casing((uintptr_t)renderer, particle, &queued, &aligned)) {
+      tfp_arm_drive_align_casing((uintptr_t)renderer, particle, (uintptr_t)pose, &queued, &aligned)) {
     pose = &aligned;
     InterlockedIncrement(&casing_aligned);
   }

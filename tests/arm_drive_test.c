@@ -4893,6 +4893,10 @@ static void test_casing_alignment(void) {
   p64(descriptor, UINT64_C(0x5fecab819f96a3e8)), n32(descriptor + 8, view.weapon);
   n32(rows + 0x90, particle), n32(names_of(GUN) + 3 * 4, UINT32_C(0x789b7d63));
 
+  const uintptr_t queue = WORLD + 0x170048, pose = queue + 8;
+  const uintptr_t next = queue + 96, counter = queue + 96 * 8192;
+  n32(counter, 2), n32(next, particle), n32(next + 4, UINT32_C(0xb232fef2)), p64(next + 88, 4);
+
   TfpGraftMatrix queued = ID, socket = ID, aligned;
   queued.values[0] = 0;
   queued.values[1] = 1;
@@ -4912,33 +4916,48 @@ static void test_casing_alignment(void) {
   CHECK(tfp_arm_drive_casing_candidate(renderer, particle)); /* the pool can fill after the tick */
   CHECK(!tfp_arm_drive_casing_candidate(renderer, particle + 1));
   CHECK(!tfp_arm_drive_casing_candidate(renderer + 1, particle));
-  CHECK(tfp_arm_drive_align_casing(renderer, particle, &queued, &aligned));
+  CHECK(tfp_arm_drive_align_casing(renderer, particle, pose, &queued, &aligned));
   CHECK(!memcmp(queued.values, aligned.values, 12 * sizeof(float)));
   CHECK(!memcmp(socket.values + 12, aligned.values + 12, 3 * sizeof(float)));
-  CHECK(!tfp_arm_drive_align_casing(renderer, particle + 1, &queued, &aligned));
-  CHECK(!tfp_arm_drive_align_casing(renderer + 1, particle, &queued, &aligned));
-  CHECK(!tfp_arm_drive_align_casing(renderer, particle, &socket, &aligned));
+  CHECK(!tfp_arm_drive_align_casing(renderer, particle + 1, pose, &queued, &aligned));
+  CHECK(!tfp_arm_drive_align_casing(renderer + 1, particle, pose, &queued, &aligned));
+  CHECK(!tfp_arm_drive_align_casing(renderer, particle, pose, &socket, &aligned));
   const uintptr_t replacement_rows = 0x900260000ULL;
   p64(manager + 0x78, replacement_rows);
   n32(replacement_rows + 0x90, particle + 1);
   CHECK(tfp_arm_drive_casing_candidate(renderer, particle));
-  CHECK(!tfp_arm_drive_align_casing(renderer, particle, &queued, &aligned));
+  CHECK(!tfp_arm_drive_align_casing(renderer, particle, pose, &queued, &aligned));
   tfp_arm_drive_watch_casing(true);
   CHECK(!tfp_arm_drive_casing_candidate(renderer, particle));
   CHECK(tfp_arm_drive_casing_candidate(renderer, particle + 1));
   p64(manager + 0x78, rows);
   tfp_arm_drive_watch_casing(true);
+  n32(counter, 1);
+  CHECK(!tfp_arm_drive_align_casing(renderer, particle, pose, &queued, &aligned));
+  n32(counter, 8193);
+  CHECK(!tfp_arm_drive_align_casing(renderer, particle, pose, &queued, &aligned));
+  n32(counter, 2);
+  CHECK(!tfp_arm_drive_align_casing(renderer, particle, pose - 8, &queued, &aligned));
+  CHECK(!tfp_arm_drive_align_casing(renderer, particle, pose + 1, &queued, &aligned));
+  p64(next + 88, 5);
+  CHECK(!tfp_arm_drive_align_casing(renderer, particle, pose, &queued, &aligned));
+  p64(next + 88, 4), n32(next + 4, 0);
+  CHECK(!tfp_arm_drive_align_casing(renderer, particle, pose, &queued, &aligned));
+  n32(next + 4, UINT32_C(0xb232fef2)), n32(next, particle + 1);
+  CHECK(!tfp_arm_drive_align_casing(renderer, particle, pose, &queued, &aligned));
+  n32(next, particle);
+  CHECK(tfp_arm_drive_align_casing(renderer, particle, pose, &queued, &aligned));
   n32(descriptor + 8, view.weapon + 1);
-  CHECK(!tfp_arm_drive_align_casing(renderer, particle, &queued, &aligned));
+  CHECK(!tfp_arm_drive_align_casing(renderer, particle, pose, &queued, &aligned));
   n32(descriptor + 8, view.weapon);
   const float original_x = queued.values[12];
   queued.values[12] -= 1.f;
-  CHECK(!tfp_arm_drive_align_casing(renderer, particle, &queued, &aligned));
+  CHECK(!tfp_arm_drive_align_casing(renderer, particle, pose, &queued, &aligned));
   queued.values[12] = original_x;
   tfp_arm_drive_watch_casing(false);
   CHECK(!tfp_arm_drive_casing_candidate(renderer, particle));
   request(4);
-  CHECK(!tfp_arm_drive_align_casing(renderer, particle, &queued, &aligned));
+  CHECK(!tfp_arm_drive_align_casing(renderer, particle, pose, &queued, &aligned));
 }
 
 static TfpArmHands planted_draw(uint64_t at) {

@@ -624,7 +624,7 @@ typedef struct TfpArmEjector {
 unsigned tfp_arm_drive_ejector_take(TfpArmEjector *out, unsigned max);
 void tfp_arm_drive_watch_casing(bool enabled);
 bool tfp_arm_drive_casing_candidate(uintptr_t renderer, uint32_t particle);
-bool tfp_arm_drive_align_casing(uintptr_t renderer, uint32_t particle,
+bool tfp_arm_drive_align_casing(uintptr_t renderer, uint32_t particle, uintptr_t pose,
                                const TfpGraftMatrix *queued, TfpGraftMatrix *aligned);
 void tfp_arm_drive_set_planted(bool on, unsigned stance, bool learn);
 void tfp_arm_drive_set_sprinting(bool on);

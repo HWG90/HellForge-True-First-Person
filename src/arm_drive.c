@@ -3053,14 +3053,16 @@ static bool read_ejector(uintptr_t receiver, uint32_t *node, float position[3]) 
   return true;
 }
 
-static bool casing_binding(uintptr_t *renderer, uintptr_t *slot, uintptr_t *receiver) {
+typedef struct { uintptr_t renderer, slot, receiver, queue; } CasingBinding;
+
+static bool casing_binding(CasingBinding *binding) {
   const FpMemory *m = mem();
   TfpSnapshot s;
   Units u;
   uintptr_t world, manager, descriptors, descriptor, rows;
   uint32_t index, count, entity;
   uint64_t resource;
-  if (!d.has_host || !ptr(m->game + 0x346bfa0, &world) || !ptr(world + 0x170040, renderer) ||
+  if (!d.has_host || !ptr(m->game + 0x346bfa0, &world) || !ptr(world + 0x170040, &binding->renderer) ||
       !tfp_snapshot(m, TFP_SNAPSHOT_FULL, &s, NULL, 0) || s.camera_kind != 6 ||
       !s.safe || s.aiming || s.shoulder_aim || s.reloading || s.weapon_transition ||
       prove(world, &s, false, &u) != TFP_ARM_NONE ||
@@ -3070,16 +3072,17 @@ static bool casing_binding(uintptr_t *renderer, uintptr_t *slot, uintptr_t *rece
       !rd(descriptor, &resource, sizeof resource) || resource != UINT64_C(0x5fecab819f96a3e8) ||
       !u32(descriptor + 8, &entity) || entity != s.weapon || !ptr(manager + 0x78, &rows))
     return false;
-  *slot = rows + 0xa8u * index + 0x90u;
-  *receiver = u.weapon;
+  binding->slot = rows + 0xa8u * index + 0x90u;
+  binding->receiver = u.weapon;
+  binding->queue = world + 0x170048;
   return true;
 }
 
 void tfp_arm_drive_watch_casing(bool enabled) {
-  uintptr_t renderer, slot, receiver;
-  if (enabled && casing_binding(&renderer, &slot, &receiver)) {
-    d.casing_watch.renderer = renderer;
-    d.casing_watch.slot = slot;
+  CasingBinding binding;
+  if (enabled && casing_binding(&binding)) {
+    d.casing_watch.renderer = binding.renderer;
+    d.casing_watch.slot = binding.slot;
   } else {
     d.casing_watch.renderer = d.casing_watch.slot = 0;
   }
@@ -3092,18 +3095,35 @@ bool tfp_arm_drive_casing_candidate(uintptr_t renderer, uint32_t particle) {
       u32(d.casing_watch.slot, &pooled) && pooled == particle;
 }
 
-bool tfp_arm_drive_align_casing(uintptr_t renderer, uint32_t particle,
+/* In the verified queue drain, the MoveParameters matrix is eight bytes
+ * into a 96-byte record. The next record must emit this particle's eject
+ * event. A pooled casing may also be moved without emitting a new shell. */
+static bool casing_emit_follows(uintptr_t queue, uintptr_t pose, uint32_t particle) {
+  enum { STRIDE = 96, CAPACITY = 8192, POSE = 8, OPCODE = 88, EMIT = 4 };
+  uint32_t count, header[2];
+  uint64_t opcode;
+  if (pose < queue + POSE) return false;
+  const uintptr_t offset = pose - queue - POSE;
+  if (offset % STRIDE || offset / STRIDE >= CAPACITY - 1 ||
+      !u32(queue + STRIDE * CAPACITY, &count) || count > CAPACITY || offset / STRIDE + 1 >= count)
+    return false;
+  const uintptr_t next = queue + offset + STRIDE;
+  return rd(next, header, sizeof header) && header[0] == particle && header[1] == UINT32_C(0xb232fef2) &&
+      rd(next + OPCODE, &opcode, sizeof opcode) && opcode == EMIT;
+}
+
+bool tfp_arm_drive_align_casing(uintptr_t renderer, uint32_t particle, uintptr_t pose,
                                const TfpGraftMatrix *queued, TfpGraftMatrix *aligned) {
-  uintptr_t system, slot, receiver;
+  CasingBinding binding;
   uint32_t pooled, node;
   /* The cheap filter only rejects. Reprove the current owner and slot
    * here in case the weapon or its row changed after the tick. */
   if (!particle || particle == UINT32_MAX || !tfp_graft_rigid(queued) ||
-      !casing_binding(&system, &slot, &receiver) || system != renderer ||
-      !u32(slot, &pooled) || pooled != particle)
+      !casing_binding(&binding) || binding.renderer != renderer ||
+      !u32(binding.slot, &pooled) || pooled != particle || !casing_emit_follows(binding.queue, pose, particle))
     return false;
   float position[3];
-  if (!read_ejector(receiver, &node, position)) return false;
+  if (!read_ejector(binding.receiver, &node, position)) return false;
   const float gap = grip_gap(queued->values + 12, position);
   if (!(gap >= .005f && gap <= .30f)) return false;
   *aligned = *queued;
