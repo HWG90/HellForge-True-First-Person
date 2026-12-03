@@ -6361,6 +6361,35 @@ prototype is still exercised offline.
 [Native full-graph producer replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carry-handoff/consumer/native-producer-replay.log) ·
 [Verified producer instructions](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carry-handoff/consumer/native-producer-instructions.json)
 
+#### Prepare existing and missing updates as one queue
+
+The carry mask follows the rig's placement branch. In the captured
+regular rig, its 46 nodes include the arms and weapon socket. The
+view, camera eye, and their other branches stay outside the mask.
+The planner checks the fitted graphs across the owned pool before
+changing any queued matrices. It refuses a pool with a matching
+graph in a second queue or a packet whose indices do not fit its
+graph. It leaves unrelated packets and protected nodes intact.
+
+The offline replay used the exact node lists of the two captured
+Adjudicator queue shapes. Each existing packet used the corrected
+snapshot for its selected nodes, including both writes to the
+receiver in the fuller pool. In the sparse pool the 46 rig nodes
+were already present. The receiver needed 35 additional matrices
+and the four attachments needed 58. The archived indexed writer
+produced the five additional messages in a detached queue, before
+the fixture updated and joined the original chain. The fuller pool
+needed no additional messages.
+
+The running indexed writer has a jump at its entry and its body
+matches the archived instructions. A live binding needs to use
+the existing original-call route if the skin hook is active. It
+also needs to hold the native pool from planning through the join
+and release. The fixture models that ownership and the live game
+still needs to verify it through moving, firing, and reloading.
+
+[Exact indexed queue replays and live byte checks](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carry-handoff/consumer/native-queue-plan-proof.json)
+
 #### Trace moving casing ejection with Animated Arms off
 
 The RC4 fitted Liberator strafe capture measured gaps between the

@@ -75,6 +75,11 @@ static inline int tfp_skin_patch(uint8_t *dst_node, uint8_t *src_node) {
  * nodes: the unit's node count (its scene graph +0x10, the bound exe+0x4f2180 walks); a message naming a node past it is left
  * as it is. Returns the matrices written (0: not a skin message, or left alone). */
 #define TFP_SKIN_GRAPH_NODES 0x10
+static inline void tfp_skin_pack_world(uint8_t *out, const uint8_t *world) {
+  for (unsigned r = 0; r < 3; r++)
+    for (unsigned c = 0; c < 4; c++) memcpy(out + 4 * (r * 4 + c), world + 4 * (c * 4 + r), 4);
+}
+
 static inline uint32_t tfp_skin_refill(uint8_t *node, const uint8_t *worlds, uint32_t nodes) {
   TfpSkinMessage m;
   if (!worlds || !tfp_skin_message(node, &m)) return 0;
@@ -83,8 +88,7 @@ static inline uint32_t tfp_skin_refill(uint8_t *node, const uint8_t *worlds, uin
   for (uint32_t i = 0; i < m.count; i++) {
     const uint8_t *w = worlds + (size_t)m.indices[i] * 64;
     uint8_t *out = m.matrices + (size_t)i * TFP_SKIN_MATRIX;
-    for (unsigned r = 0; r < 3; r++)
-      for (unsigned c = 0; c < 4; c++) memcpy(out + 4 * (r * 4 + c), w + 4 * (c * 4 + r), 4);
+    tfp_skin_pack_world(out, w);
   }
   return m.count;
 }

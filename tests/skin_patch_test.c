@@ -203,6 +203,23 @@ static void test_carry_dirty_vector(void) {
   CHECK(memcmp(view->previous + 31 * TFP_SKIN_MATRIX, native + 31 * TFP_SKIN_MATRIX, TFP_SKIN_MATRIX));
 }
 
+static void test_carry_rig_mask(void) {
+  uint32_t links[TFP_GRAFT_RIG_NODES] = {
+    [4] = 1, [5] = (4u << 16) | 1, [7] = (5u << 16) | 1, [8] = (7u << 16) | 1,
+    [13] = (7u << 16) | 1, [34] = (7u << 16) | 1, [50] = (4u << 16) | 1, [59] = (4u << 16) | 1,
+  };
+  uint8_t moves[TFP_GRAFT_RIG_NODES] = {0};
+  CHECK(tfp_carry_rig_mask(links, moves));
+  CHECK(moves[5] && moves[7] && moves[8] && moves[13] && moves[34]);
+  CHECK(!moves[4] && !moves[50] && !moves[59]);
+  links[34] = (34u << 16) | 1;
+  CHECK(!tfp_carry_rig_mask(links, moves));
+  links[34] = (4u << 16) | 1;
+  CHECK(!tfp_carry_rig_mask(links, moves));
+  links[34] = (7u << 16) | 1, links[50] = (5u << 16) | 1;
+  CHECK(!tfp_carry_rig_mask(links, moves));
+}
+
 static void test_carry_producer_copies(void) {
   TfpGraftMatrix rig[] = {rigid(1, 2, 3), rigid(4, 5, 6)};
   TfpGraftMatrix weapon[] = {rigid(7, 8, 9)}, optic[] = {rigid(2, 4, 6)};
@@ -235,6 +252,69 @@ static void test_carry_producer_copies(void) {
   optic[0].values[5] = NAN;
   CHECK(!tfp_carry_prepare_graph_copies(native, ids, moves, 3, &correction, scratch, 4, copies));
   CHECK(!copies[0].worlds && !copies[1].worlds && !copies[2].worlds);
+}
+
+static void test_carry_queue_plan(void) {
+  const uint32_t ids[] = {11, 12, 13};
+  const TfpGraftMatrix rig[] = {rigid(1, 0, 0), rigid(2, 0, 0), rigid(3, 0, 0)};
+  const TfpGraftMatrix receiver[] = {rigid(4, 0, 0), rigid(5, 0, 0), rigid(6, 0, 0)};
+  const TfpGraftMatrix optic[] = {rigid(7, 0, 0), rigid(8, 0, 0)};
+  const uint8_t rig_moves[] = {0, 1, 1};
+  const uint8_t *moves[] = {rig_moves, NULL, NULL};
+  const TfpCarryCopyGraph native[] = {{.id = 11, .nodes = 3, .worlds = rig},
+                                    {.id = 12, .nodes = 3, .worlds = receiver},
+                                    {.id = 13, .nodes = 2, .worlds = optic}};
+  const TfpGraftMatrix correction = rigid(.25f, 0, 0);
+  TfpGraftMatrix scratch[8];
+  TfpCarryCopyGraph graphs[3];
+  CHECK(tfp_carry_prepare_graph_copies(native, ids, moves, 3, &correction, scratch, 8, graphs));
+
+  const uintptr_t queue = 0x10000, other_queue = 0x20000;
+  const int32_t eye_and_hand[] = {0, 1}, all[] = {0, 1, 2}, hand_and_port[] = {1, 2};
+  const int32_t invalid[] = {0, 3};
+  static uint8_t packets[6][4096];
+  TfpCarryQueueMessage messages[6];
+  TfpCarryQueueEdit edits[6];
+  TfpCarryMissingNodes missing[3];
+  for (unsigned expanded = 0; expanded <= 1; ++expanded) {
+    const unsigned count = expanded ? 5 : 3;
+    message(packets[0], 12, hand_and_port, 2, 10);
+    message(packets[1], 11, eye_and_hand, 2, 20);
+    message(packets[2], 99, all, 3, 30);
+    message(packets[3], 12, all, 3, 40);
+    message(packets[4], 13, all, 2, 50);
+    message(packets[5], 12, invalid, 2, 60);
+    for (unsigned i = 0; i < 6; ++i) {
+      CHECK(tfp_skin_message(packets[i], &messages[i].skin));
+      messages[i].queue = i == 2 ? other_queue : queue;
+    }
+
+    uint8_t original_view[TFP_SKIN_MATRIX];
+    memcpy(original_view, messages[1].skin.matrices, sizeof original_view);
+    messages[3].queue = other_queue;
+    CHECK(!tfp_carry_plan_queue(queue, messages, 5, graphs, moves, 3, edits, missing));
+    CHECK(first(packets[0], 0) == 10);
+    messages[3].queue = queue;
+    CHECK(!tfp_carry_plan_queue(queue, messages, 6, graphs, moves, 3, edits, missing));
+    CHECK(first(packets[3], 0) == 40);
+
+    CHECK(tfp_carry_plan_queue(queue, messages, count, graphs, moves, 3, edits, missing));
+    CHECK(first(packets[0], 0) == 10 && first(packets[1], 1) == 32); /* detached updates can be prepared first */
+    CHECK(missing[0].count == 1 && missing[0].indices[0] == 2);
+    CHECK(missing[1].count == (expanded ? 0 : 1));
+    CHECK(expanded || missing[1].indices[0] == 0);
+    CHECK(missing[2].count == (expanded ? 0 : 2));
+    CHECK(expanded || (missing[2].indices[0] == 0 && missing[2].indices[1] == 1));
+    tfp_carry_apply_queue(edits, count);
+    CHECK(!memcmp(original_view, messages[1].skin.matrices, sizeof original_view));
+    CHECK(first(packets[2], 0) == 30);
+    assert_matrix_close(unpack_palette_node(messages[0].skin.matrices), graphs[1].worlds[1]);
+    assert_matrix_close(unpack_palette_node(messages[1].skin.matrices + TFP_SKIN_MATRIX), graphs[0].worlds[1]);
+    if (expanded) {
+      assert_matrix_close(unpack_palette_node(messages[3].skin.matrices + TFP_SKIN_MATRIX), graphs[1].worlds[1]);
+      assert_matrix_close(unpack_palette_node(messages[4].skin.matrices), graphs[2].worlds[0]);
+    }
+  }
 }
 
 int main(void) {
@@ -345,7 +425,9 @@ int main(void) {
   }
   test_carry_presentation();
   test_carry_dirty_vector();
+  test_carry_rig_mask();
   test_carry_producer_copies();
+  test_carry_queue_plan();
   printf("skin patch and carry presentation: %u checks passed\n", checks);
   return 0;
 }

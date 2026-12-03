@@ -69,6 +69,25 @@ static inline bool tfp_carry_presentation_transform(TfpQ correction, const TfpGr
   return tfp_graft_rigid(out);
 }
 
+/* Follow the placement branch to the arms and weapon socket. The eye
+ * and view are outside that branch, as are the other camera helpers. */
+static inline bool tfp_carry_rig_mask(const uint32_t *links, uint8_t *moves) {
+  unsigned view;
+  if (!links || !moves || !tfp_graft_view_node(links, &view)) return false;
+  const unsigned placement = links[TFP_GRAFT_RIG_ROOT] >> 16;
+  uint8_t branch[TFP_GRAFT_RIG_NODES] = {0};
+  for (unsigned i = 0; i < TFP_GRAFT_RIG_NODES; ++i) {
+    const unsigned kind = links[i] & 65535, parent = links[i] >> 16;
+    if (!kind) continue;
+    if (kind != 1 || parent >= i) return false;
+    branch[i] = i == placement || branch[parent];
+  }
+  if (!branch[TFP_GRAFT_RIG_SOCKET] || !branch[13] || !branch[34] ||
+      branch[view] || branch[TFP_GRAFT_RIG_EYE]) return false;
+  memcpy(moves, branch, sizeof branch);
+  return true;
+}
+
 typedef struct TfpCarryPalette {
   const uint8_t *source;
   const uint8_t *moves; /* NULL where the whole palette belongs to the assembly. */
@@ -319,6 +338,86 @@ static inline bool tfp_carry_prepare_graph_copies(const TfpCarryCopyGraph *nativ
     offset += native[i].nodes;
   }
   return true;
+}
+
+typedef struct TfpCarryQueueMessage {
+  TfpSkinMessage skin;
+  uintptr_t queue;
+} TfpCarryQueueMessage;
+
+typedef struct TfpCarryQueueEdit {
+  TfpSkinMessage skin;
+  const TfpGraftMatrix *worlds;
+  const uint8_t *moves;
+} TfpCarryQueueEdit;
+
+typedef struct TfpCarryMissingNodes {
+  uint32_t count;
+  int32_t indices[TFP_SKIN_MAX_NODES];
+} TfpCarryMissingNodes;
+
+static inline unsigned tfp_carry_queue_graph(const TfpCarryCopyGraph *graphs, unsigned count, uint32_t id) {
+  for (unsigned g = 0; g < count; ++g) if (graphs[g].id == id) return g;
+  return count;
+}
+
+/* The inputs are the parsed type-2 messages from the entire owned pool.
+ * Plan before touching a queued matrix, so the caller can reserve all
+ * missing updates first. Only one queue may carry the assembly. Keep the
+ * producer lease and graph copies stable until the plan has been applied. */
+static inline bool tfp_carry_plan_queue(uintptr_t queue, const TfpCarryQueueMessage *messages, unsigned count,
+                                       const TfpCarryCopyGraph *graphs, const uint8_t *const *moves, unsigned graph_count,
+                                       TfpCarryQueueEdit *edits, TfpCarryMissingNodes *missing) {
+  if (!queue || !messages || !count || !graphs || !moves || !graph_count || !edits || !missing) return false;
+  for (unsigned g = 0; g < graph_count; ++g) {
+    if (!graphs[g].worlds || !graphs[g].nodes || graphs[g].nodes > TFP_SKIN_MAX_NODES ||
+        tfp_carry_queue_graph(graphs, g, graphs[g].id) != g) return false;
+  }
+  bool found = false;
+  for (unsigned i = 0; i < count; ++i) {
+    const TfpSkinMessage *skin = &messages[i].skin;
+    const unsigned g = tfp_carry_queue_graph(graphs, graph_count, skin->id);
+    if (g == graph_count) continue;
+    if (messages[i].queue != queue || !skin->indices || !skin->matrices ||
+        !skin->count || skin->count > TFP_SKIN_MAX_NODES) return false;
+    for (uint32_t n = 0; n < skin->count; ++n)
+      if (skin->indices[n] >= graphs[g].nodes) return false;
+    found = true;
+  }
+  if (!found) return false;
+
+  for (unsigned g = 0; g < graph_count; ++g) {
+    missing[g].count = 0;
+    for (uint32_t n = 0; n < graphs[g].nodes; ++n)
+      missing[g].indices[n] = !moves[g] || moves[g][n] ? (int32_t)n : -1;
+  }
+  for (unsigned i = 0; i < count; ++i) {
+    const TfpSkinMessage *skin = &messages[i].skin;
+    const unsigned g = tfp_carry_queue_graph(graphs, graph_count, skin->id);
+    edits[i] = (TfpCarryQueueEdit){0};
+    if (g == graph_count) continue;
+    edits[i] = (TfpCarryQueueEdit){.skin = *skin, .worlds = graphs[g].worlds, .moves = moves[g]};
+    for (uint32_t n = 0; n < skin->count; ++n) missing[g].indices[skin->indices[n]] = -1;
+  }
+  for (unsigned g = 0; g < graph_count; ++g) {
+    TfpCarryMissingNodes *pending = &missing[g];
+    for (uint32_t n = 0; n < graphs[g].nodes; ++n)
+      if (pending->indices[n] >= 0) pending->indices[pending->count++] = pending->indices[n];
+  }
+  return true;
+}
+
+static inline void tfp_carry_apply_queue(const TfpCarryQueueEdit *edits, unsigned count) {
+  for (unsigned i = 0; i < count; ++i) {
+    const TfpCarryQueueEdit *edit = &edits[i];
+    if (!edit->worlds) continue;
+    for (uint32_t n = 0; n < edit->skin.count; ++n) {
+      const uint32_t node = edit->skin.indices[n];
+      if (edit->moves && !edit->moves[node]) continue;
+      tfp_skin_pack_world(edit->skin.matrices + (size_t)n * TFP_SKIN_MATRIX,
+                          (const uint8_t *)&edit->worlds[node]);
+    }
+  }
 }
 
 #endif
