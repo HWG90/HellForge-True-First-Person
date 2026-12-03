@@ -6758,6 +6758,26 @@ its filmed in-game trial.
 [In-game fitting rehearsal](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/20ec331/comparison/fitted-liberator-rc4-rehearsal.json) ·
 [Rollback rehearsal](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/20ec331/comparison/transaction-rehearsal.log)
 
+#### Measure casing position and first visibility separately
+
+The 24 matched RC4 events on the two fitted rifles were sampled
+0.56 to 1.16 ms apart between the queued command and the renderer
+event. The comparison now reports that interval for each burst
+alongside the origin gap. It measures observation times and
+does not measure the time from firing to enqueue.
+
+For the filmed 135.16 mm left-strafe Adjudicator shot, the casing
+first appears clearly in frame 248, about 22 ms after the
+renderer event was sampled. The preceding frame was sampled
+about 5 to 6 ms after the same event. Video presentation and
+weapon occlusion can affect when a casing becomes visible.
+The staged correction changes the origin and preserves the
+game's event timing. A passive follow-up had zero casing events
+and its game-window recording lost its surface before finishing.
+
+[Timing measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-palette-phase/timing-report.json) ·
+[Matched video frames](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-palette-phase/visible/wide-moving.png)
+
 #### Time the fitted Adjudicator's moving regrip on RC4
 
 One filmed strafe reload in each Animated Arms mode captured
