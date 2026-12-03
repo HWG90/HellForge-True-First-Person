@@ -5926,3 +5926,24 @@ target, and the next first-person toggle recorded zero mask writes.
 [Frame visibility measurements](/home/goose/.cache/tfp-liberator-sleeve-handoff.V6pPUZ2P/visibility-timeline.json) ·
 [Default-start gameplay measurements](/home/goose/.cache/tfp-liberator-sleeves-default.KS7Jmbl2/liberator-mask-proof.json) ·
 [Installed DLL and test marker check](/home/goose/.cache/tfp-liberator-sleeves-default.KS7Jmbl2/runtime-marker-check.json)
+
+### Keep the hip field of view on an unzoomed sidearm
+
+The outgoing Liberator already eased from 45° to the 80° hip setting.
+With aim held, the incoming pistol then requested the game's neutral
+90° lens and the field-of-view lock treated it as magnification. In both
+recordings, the camera spent about 445 ms within half a degree of 90°.
+The lock now uses the configured hip lens when the game requests its
+neutral lens under the game's zoom setting.
+
+The fitted Liberator's 120 FPS scoped swaps with Animated Arms on and
+off each stayed within 45–80° and reached within 0.5° of the hip lens in
+350–352 ms. Ordinary scope release also stayed in that range. The hip
+swap and interrupted tactical reload held 80°. The reload resumed from
+one chambered round to 46 rounds, and all four follow-up shots fired.
+Every temporary sleeve mask was cleared and the view toggle recorded
+zero mask writes.
+
+[Field-of-view measurements](/home/goose/.cache/tfp-liberator-swap-fov.KJUsfE1i/fov-proof.json) ·
+[Scoped swap footage](/home/goose/.cache/tfp-liberator-swap-fov.KJUsfE1i/liberator-scoped-swap-comparison.mp4) ·
+[Grip and reload measurements](/home/goose/.cache/tfp-liberator-swap-fov.KJUsfE1i/liberator-mask-proof.json)

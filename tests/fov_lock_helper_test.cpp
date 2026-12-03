@@ -682,6 +682,34 @@ int main() {
       tfp_fov_end(gen);
     }
   }
+  // Swapping from a magnifying scope while holding aim re-enters ADS on the sidearm.
+  // The sidearm's unzoomed lens should continue the same glide to the hip setting.
+  for (float hip : {80 * RAD, 110 * RAD}) {
+    const float scope = 45 * RAD;
+    fresh();
+    tfp_fov_set_lock(hip, true, 5000);
+    for (int i = 0; i < 120; ++i) frame2(dt, 1.3);
+    aim(true);
+    float first = 0, last = 0;
+    for (int i = 0; i < 120; ++i) last = frame2(dt, 1.3, &first, scope);
+    CHECK(first == last && std::fabs(last - scope) < 1e-3f);
+
+    aim(false);
+    for (int i = 0; i < 12; ++i) last = frame2(dt, 1.3, &first, base);
+    aim(true);
+    bool continuous = true;
+    for (int i = 0; i < 120; ++i) {
+      float next = frame2(dt, 1.3, &first, base);
+      continuous = continuous && first == next && next >= last && next <= hip;
+      last = next;
+    }
+    CHECK(continuous && std::fabs(last - hip) < 1e-3f);
+
+    tfp_fov_set_lock(0, true, 5000);
+    for (int i = 0; i < 120; ++i) last = frame2(dt, 1.3, &first, base);
+    CHECK(first == base && last == base);
+    tfp_fov_end(gen);
+  }
   std::printf("fov lock helper: %d checks, %d failed\n", checks, failed);
   return failed != 0;
 }

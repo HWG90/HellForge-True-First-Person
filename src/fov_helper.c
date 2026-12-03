@@ -735,12 +735,12 @@ static float lock_field(void *camera, float native, float applied, bool aiming, 
   }
   lock_seen_native = native; /* the armed camera's only: the "Aim:" line's game field of view (review N3) */
   const float set_field = lock_aim;
+  const float third = policy.source_degrees * RAD_PER_DEG;
   /* Round 77: a magnifying optic in full aim takes the game's zoom where the setting would show the locked view or a
    * chosen value (with neither the lock nor a chosen value nothing here changes the game's value anyway). */
   if (decides) {
     bool optic = false;
     if (aiming && optic_zoom_on && set_field != TFP_FOV_AIM_ZOOM && (wanted > 0 || set_field > 0)) {
-      const float third = policy.source_degrees > 0 ? policy.source_degrees*RAD_PER_DEG : 0;
       optic = tfp_fov_optic_magnifies(&aim_lens, third, lock_tick());
     }
     lock_frame_optic = optic ? 1u : 0u; optic_shown = lock_frame_optic;
@@ -774,6 +774,10 @@ static float lock_field(void *camera, float native, float applied, bool aiming, 
   }
   const bool kept = lock_recent(lock_frame_at, tick);
   float goal = steady ? aim_goal : applied; bool aim = aiming;
+  /* Held aim can re-enter ADS on an unzoomed sidearm during a swap. Treat the game's neutral
+   * lens as the player's hip lens so that re-entry continues the same glide. */
+  if (decides && aiming && wanted > 0 && aim_field == TFP_FOV_AIM_ZOOM && third > 0
+      && fabsf(goal - third) <= third * TFP_AIM_REST) goal = wanted;
   if (!decides) { aim = kept && lock_frame_aim; if (kept) goal = lock_frame_applied; }
   if (!(wanted > 0) && lock_recent(lock_tail_at, tick)) goal = lock_tail_native; /* gliding out: to what stays on screen */
   float shown = tfp_fov_lock_step_enter(&lock_state, wanted, aim_field, aim, goal, tick, (float)ads_enter_ms); /* round 42: the aim-in time into aim */
