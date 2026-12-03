@@ -6261,6 +6261,16 @@ objects keep a graph and node index for the rigid geometry. Carry
 correction needs to reach the rigid transform consumer as well as
 the skinning upload or those parts can move away from the receiver.
 
+The graph update at exe+0x1e86fc passes the current palette to the
+instance updater at exe+0x58e9e0. All three rigid attachments had
+registrations there, with seven instance rows in total. Those rows
+use the matrix column writer at exe+0x567d10. All 444 stable reads of
+those rows matched their source graph node's position and rotation.
+The instance updater runs during the graph update, before the
+separate skinning upload. A carry trial needs both consumers to use
+the same correction for the current frame and needs the skinning
+upload to retain the appropriate correction for the previous frame.
+
 [Adjudicator draw objects and verified instruction spans](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carry-handoff/consumer/rigid-attachments.json)
 
 #### Trace moving casing ejection with Animated Arms off
