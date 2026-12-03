@@ -4890,7 +4890,9 @@ static void test_casing_alignment(void) {
   p64(manager + 0x50, buckets), n32(manager + 0x58, 1), n32(manager + 0x5c, UINT32_MAX), n32(manager + 0x60, 1);
   n32(buckets, view.weapon), n32(buckets + 4, 0);
   n32(manager + 0x38, 1), p64(manager + 0x68, descriptors), p64(descriptors, descriptor), p64(manager + 0x78, rows);
-  p64(descriptor, UINT64_C(0x5fecab819f96a3e8)), n32(descriptor + 8, view.weapon);
+  const uint64_t br14 = UINT64_C(0x5fecab819f96a3e8), ar23 = UINT64_C(0x968211c0033dce64);
+  p64(object_of(GUN) + 0x358, br14);
+  p64(descriptor, br14), n32(descriptor + 8, view.weapon);
   n32(rows + 0x90, particle), n32(names_of(GUN) + 3 * 4, UINT32_C(0x789b7d63));
 
   const uintptr_t queue = WORLD + 0x170048, pose = queue + 8;
@@ -4949,6 +4951,35 @@ static void test_casing_alignment(void) {
   CHECK(tfp_arm_drive_align_casing(renderer, particle, pose, &queued, &aligned) == TFP_CASING_REFUSED);
   n32(next, particle);
   CHECK(tfp_arm_drive_align_casing(renderer, particle, pose, &queued, &aligned) == TFP_CASING_CORRECTED);
+
+  /* A burst may reuse the casing particle at a later queue index. Each
+   * move must be checked against its own following emit. */
+  const uintptr_t second_move = queue + 2 * 96, second_emit = second_move + 96;
+  n32(counter, 4);
+  n32(second_emit, particle), n32(second_emit + 4, UINT32_C(0xb232fef2)), p64(second_emit + 88, 4);
+  CHECK(tfp_arm_drive_align_casing(renderer, particle, second_move + 8, &queued, &aligned) == TFP_CASING_CORRECTED);
+  p64(next + 88, 5);
+  CHECK(tfp_arm_drive_align_casing(renderer, particle, pose, &queued, &aligned) == TFP_CASING_REFUSED);
+  CHECK(tfp_arm_drive_align_casing(renderer, particle, second_move + 8, &queued, &aligned) == TFP_CASING_CORRECTED);
+  n32(counter, 2);
+  p64(next + 88, 4);
+
+  /* A watched particle is only a hint. Pose changes between the tick and
+   * the drain must be checked again before any correction. */
+  const uintptr_t flags = AVATAR + FP_AVATAR_FLAGS;
+  const struct { uintptr_t offset; uint8_t bits; } blocked_poses[] = {{6, 1}, {15, 2}};
+  for (unsigned i = 0; i < sizeof blocked_poses / sizeof *blocked_poses; ++i) {
+    put(flags + blocked_poses[i].offset, &blocked_poses[i].bits, 1);
+    CHECK(tfp_arm_drive_casing_candidate(renderer, particle));
+    CHECK(tfp_arm_drive_align_casing(renderer, particle, pose, &queued, &aligned) == TFP_CASING_REFUSED);
+    put(flags + blocked_poses[i].offset, (uint8_t[]){0}, 1);
+  }
+  n32(CTX + 0x208, view.weapon + 1);
+  CHECK(tfp_arm_drive_casing_candidate(renderer, particle));
+  CHECK(tfp_arm_drive_align_casing(renderer, particle, pose, &queued, &aligned) == TFP_CASING_REFUSED);
+  request(6);
+  CHECK(tfp_arm_drive_align_casing(renderer, particle, pose, &queued, &aligned) == TFP_CASING_CORRECTED);
+
   n32(descriptor + 8, view.weapon + 1);
   CHECK(tfp_arm_drive_align_casing(renderer, particle, pose, &queued, &aligned) == TFP_CASING_REFUSED);
   n32(descriptor + 8, view.weapon);
@@ -4956,14 +4987,17 @@ static void test_casing_alignment(void) {
   queued.values[12] -= 1.f;
   CHECK(tfp_arm_drive_align_casing(renderer, particle, pose, &queued, &aligned) == TFP_CASING_REFUSED);
   queued.values[12] = original_x;
-  p64(descriptor, UINT64_C(0x968211c0033dce64)); /* AR-23 */
+  p64(descriptor, ar23);
+  tfp_arm_drive_watch_casing(true);
   CHECK(tfp_arm_drive_align_casing(renderer, particle, pose, &queued, &aligned) == TFP_CASING_REFUSED);
+  p64(object_of(GUN) + 0x358, ar23);
   n32(object_of(GUN) + 0x70, 5);
   const uintptr_t liberator_socket = names_of(GUN) + 4 * 4;
   n32(liberator_socket, UINT32_C(0xdc0a2993));
   TfpGraftMatrix other_socket = socket;
   other_socket.values[13] += .020f;
   put(worlds_of(GUN) + 4 * 64, &other_socket, sizeof other_socket);
+  tfp_arm_drive_watch_casing(true);
   CHECK(tfp_arm_drive_align_casing(renderer, particle, pose, &queued, &aligned) == TFP_CASING_CORRECTED);
   CHECK(!memcmp(other_socket.values + 12, aligned.values + 12, 3 * sizeof(float)));
 
@@ -4994,11 +5028,48 @@ static void test_casing_alignment(void) {
   }
   queued = prior_queue;
 
+  /* The fitted Liberator displaced an ADS casing by 66.94 mm on RC4.
+   * The update and renderer must agree that this is full first-person aim. */
+  const float ads_emitter[3] = {.92589f, 23.80550f, 521.60382f};
+  const float ads_socket[3] = {.85897f, 23.80735f, 521.60388f};
+  memcpy(queued.values + 12, ads_emitter, sizeof ads_emitter);
+  memcpy(other_socket.values + 12, ads_socket, sizeof ads_socket);
+  put(worlds_of(GUN) + 4 * 64, &other_socket, sizeof other_socket);
+  put(flags + 6, (uint8_t[]){1}, 1);
+  CHECK(tfp_arm_drive_align_casing(renderer, particle, pose, &queued, &aligned) == TFP_CASING_REFUSED);
+  tfp_arm_drive_watch_casing(true);
+  CHECK(tfp_arm_drive_casing_candidate(renderer, particle));
+  CHECK(tfp_arm_drive_align_casing(renderer, particle, pose, &queued, &aligned) == TFP_CASING_CORRECTED);
+  CHECK(!memcmp(aligned.values + 12, ads_socket, sizeof ads_socket));
+  CHECK(!memcmp(aligned.values, queued.values, 12 * sizeof(float)));
+
+  make_unit(GUN2, 5, object_of(RIG), (TFP_GRAFT_RIG_SOCKET << 16) | 2u);
+  p64(object_of(GUN2) + 0x358, ar23);
+  n32(names_of(GUN2) + 4 * 4, UINT32_C(0xdc0a2993));
+  put(worlds_of(GUN2) + 4 * 64, &other_socket, sizeof other_socket);
+  gun_is(GUN2);
+  CHECK(tfp_arm_drive_casing_candidate(renderer, particle));
+  CHECK(tfp_arm_drive_align_casing(renderer, particle, pose, &queued, &aligned) == TFP_CASING_REFUSED);
+  tfp_arm_drive_watch_casing(true);
+  CHECK(tfp_arm_drive_align_casing(renderer, particle, pose, &queued, &aligned) == TFP_CASING_CORRECTED);
+  gun_is(GUN);
+  tfp_arm_drive_watch_casing(true);
+
+  put(flags + 6, (uint8_t[]){0}, 1);
+  CHECK(tfp_arm_drive_align_casing(renderer, particle, pose, &queued, &aligned) == TFP_CASING_REFUSED);
+  queued = prior_queue;
+
+  p64(descriptor, br14), p64(object_of(GUN) + 0x358, br14);
+  put(flags + 6, (uint8_t[]){1}, 1);
+  tfp_arm_drive_watch_casing(true);
+  CHECK(!tfp_arm_drive_casing_candidate(renderer, particle));
+  put(flags + 6, (uint8_t[]){0}, 1);
+
   p64(descriptor, UINT64_C(0xa7ee1ebf58fcdf1f)); /* AR-23A is unverified */
   CHECK(tfp_arm_drive_align_casing(renderer, particle, pose, &queued, &aligned) == TFP_CASING_REFUSED);
   tfp_arm_drive_watch_casing(true);
   CHECK(!tfp_arm_drive_casing_candidate(renderer, particle));
-  p64(descriptor, UINT64_C(0x5fecab819f96a3e8));
+  p64(descriptor, br14);
   tfp_arm_drive_watch_casing(true);
   CHECK(tfp_arm_drive_casing_candidate(renderer, particle));
   tfp_arm_drive_watch_casing(false);

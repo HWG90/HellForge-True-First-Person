@@ -206,13 +206,19 @@ static const double GRIP_REST_S = .5;
 static const float GRIP_VERTICAL_DEGREES = 30;
 enum { GRIP_SPEED_MS = 80, GRIP_TRACK_MS = 250, GRIP_SETTLE_MS = 150, GRIP_SETTLE_LONG_MS = 800, GRIP_TRACK = 32 };
 
+typedef struct {
+  uintptr_t renderer, slot, receiver, queue;
+  uint32_t socket, weapon_ref;
+  bool aiming;
+} CasingBinding;
+
 static struct {
   TfpArmDriveHost host;
   bool has_host, on, restore_after, bend;
   bool early_point; /* round 69: the drive writes before the render preparation (src/write_point.h), so "drawn" is what the screen shows */
   bool hold, ready; /* tfp_arm_drive_set_hold, tfp_arm_drive_set_hold_ready */
   bool sprinting, fire;
-  struct { uintptr_t renderer, slot; } casing_watch; /* refreshed on the game thread */
+  CasingBinding casing_watch; /* refreshed on the game thread */
   float weight;
   uint32_t retake; /* TFP_ARM_RETAKE_*: why the binding's provisional alignment is to be taken once more (0: it is not): align() */
   bool settling;   /* round 84 (TFP_ARM_RETAKE_DRAW): settle_at is what a frame would align to, unchanged since settle_since */
@@ -3062,15 +3068,12 @@ static bool read_ejector(uintptr_t receiver, uint32_t socket, uint32_t *node, fl
   return true;
 }
 
-typedef struct {
-  uintptr_t renderer, slot, receiver, queue;
-  uint32_t socket;
-} CasingBinding;
+#define CASING_LIBERATOR UINT64_C(0x968211c0033dce64)
 
 static uint32_t casing_socket(uint64_t resource) {
   switch (resource) {
   case UINT64_C(0x5fecab819f96a3e8): return EJECTOR;        /* BR-14 Adjudicator */
-  case UINT64_C(0x968211c0033dce64): return EJECTOR_SOCKET; /* AR-23 Liberator */
+  case CASING_LIBERATOR: return EJECTOR_SOCKET;
   default: return 0;
   }
 }
@@ -3081,31 +3084,30 @@ static bool casing_binding(CasingBinding *binding) {
   Units u;
   uintptr_t world, manager, descriptors, descriptor, rows;
   uint32_t index, count, entity;
-  uint64_t resource;
+  uint64_t resource, unit_resource;
   if (!d.has_host || !ptr(m->game + 0x346bfa0, &world) || !ptr(world + 0x170040, &binding->renderer) ||
       !tfp_snapshot(m, TFP_SNAPSHOT_FULL, &s, NULL, 0) || s.camera_kind != 6 ||
-      !s.safe || s.aiming || s.shoulder_aim || s.reloading || s.weapon_transition ||
+      !s.safe || s.shoulder_aim || s.reloading || s.weapon_transition ||
       prove(world, &s, false, &u) != TFP_ARM_NONE ||
       !ptr(m->game + 0x33266d8, &manager) || !fp_map(m, manager + 0x50, s.weapon, 65536, &index) ||
       !u32(manager + 0x38, &count) || count > 65536 || index >= count ||
       !ptr(manager + 0x68, &descriptors) || !ptr(descriptors + 8u * index, &descriptor) ||
       !rd(descriptor, &resource, sizeof resource) || !(binding->socket = casing_socket(resource)) ||
+      (s.aiming && resource != CASING_LIBERATOR) ||
+      !rd(u.weapon + L_UNIT_RESOURCE, &unit_resource, sizeof unit_resource) || unit_resource != resource ||
       !u32(descriptor + 8, &entity) || entity != s.weapon || !ptr(manager + 0x78, &rows))
     return false;
   binding->slot = rows + 0xa8u * index + 0x90u;
   binding->receiver = u.weapon;
+  binding->weapon_ref = u.weapon_ref;
   binding->queue = world + 0x170048;
+  binding->aiming = s.aiming;
   return true;
 }
 
 void tfp_arm_drive_watch_casing(bool enabled) {
   CasingBinding binding;
-  if (enabled && casing_binding(&binding)) {
-    d.casing_watch.renderer = binding.renderer;
-    d.casing_watch.slot = binding.slot;
-  } else {
-    d.casing_watch.renderer = d.casing_watch.slot = 0;
-  }
+  d.casing_watch = enabled && casing_binding(&binding) ? binding : (CasingBinding){0};
 }
 
 bool tfp_arm_drive_casing_candidate(uintptr_t renderer, uint32_t particle) {
@@ -3135,11 +3137,14 @@ static bool casing_emit_follows(uintptr_t queue, uintptr_t pose, uint32_t partic
 TfpCasingResult tfp_arm_drive_align_casing(uintptr_t renderer, uint32_t particle, uintptr_t pose,
                                          const TfpGraftMatrix *queued, TfpGraftMatrix *aligned) {
   CasingBinding binding;
+  const CasingBinding *watch = &d.casing_watch;
   uint32_t pooled, node;
-  /* The cheap filter only rejects. Reprove the current owner and slot
-   * here in case the weapon or its row changed after the tick. */
-  if (!particle || particle == UINT32_MAX || !tfp_graft_rigid(queued) ||
-      !casing_binding(&binding) || binding.renderer != renderer ||
+  /* A cached slot only identifies a candidate. Recheck the local weapon,
+   * view and pool at the drain, including aim changes since the tick. */
+  if (!particle || particle == UINT32_MAX || !watch->slot || watch->renderer != renderer || !tfp_graft_rigid(queued) ||
+      !casing_binding(&binding) || binding.renderer != renderer || binding.slot != watch->slot ||
+      binding.queue != watch->queue || binding.receiver != watch->receiver || binding.weapon_ref != watch->weapon_ref ||
+      binding.socket != watch->socket || binding.aiming != watch->aiming ||
       !u32(binding.slot, &pooled) || pooled != particle || !casing_emit_follows(binding.queue, pose, particle))
     return TFP_CASING_REFUSED;
   float position[3];
