@@ -8,6 +8,7 @@
  *   skin_patch_test */
 #include "skin_patch.h"
 #include "carry_presentation.h"
+#include "carry_queue.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -291,17 +292,18 @@ static void test_carry_queue_plan(void) {
 
     uint8_t original_view[TFP_SKIN_MATRIX];
     memcpy(original_view, messages[1].skin.matrices, sizeof original_view);
-    messages[3].queue = other_queue;
-    CHECK(!tfp_carry_plan_queue(queue, messages, 5, graphs, moves, 3, edits, missing));
+    messages[3].queue = 0;
+    CHECK(!tfp_carry_plan_pool(messages, 5, graphs, moves, 3, edits, missing));
     CHECK(first(packets[0], 0) == 10);
-    messages[3].queue = queue;
-    CHECK(!tfp_carry_plan_queue(queue, messages, 6, graphs, moves, 3, edits, missing));
+    messages[3].queue = other_queue;
+    CHECK(!tfp_carry_plan_pool(messages, 6, graphs, moves, 3, edits, missing));
     CHECK(first(packets[3], 0) == 40);
 
-    CHECK(tfp_carry_plan_queue(queue, messages, count, graphs, moves, 3, edits, missing));
+    CHECK(tfp_carry_plan_pool(messages, count, graphs, moves, 3, edits, missing));
     CHECK(first(packets[0], 0) == 10 && first(packets[1], 1) == 32); /* detached updates can be prepared first */
     CHECK(missing[0].count == 1 && missing[0].indices[0] == 2);
     CHECK(missing[1].count == (expanded ? 0 : 1));
+    CHECK(missing[1].queue == queue);
     CHECK(expanded || missing[1].indices[0] == 0);
     CHECK(missing[2].count == (expanded ? 0 : 2));
     CHECK(expanded || (missing[2].indices[0] == 0 && missing[2].indices[1] == 1));
@@ -315,6 +317,117 @@ static void test_carry_queue_plan(void) {
       assert_matrix_close(unpack_palette_node(messages[4].skin.matrices), graphs[2].worlds[0]);
     }
   }
+}
+
+typedef struct TestCarryAllocator {
+  TfpCarryNativePool *pool;
+  unsigned count, fail_at, recycle_at;
+  _Alignas(16) uint8_t packets[4][4096];
+} TestCarryAllocator;
+
+static void test_carry_init_queue(TfpCarryNativeQueue *queue, TestCarryAllocator *allocator, uint32_t kind) {
+  *queue = (TfpCarryNativeQueue){.allocator = allocator, .kind = kind};
+  queue->tail = queue->reader = &queue->first;
+}
+
+static void test_carry_link(TfpCarryNativeQueue *queue, uint8_t *packet) {
+  TfpCarryQueueLink *link = (TfpCarryQueueLink *)(void *)packet;
+  queue->tail->next = link;
+  queue->tail = link;
+}
+
+static void __attribute__((ms_abi)) test_carry_write_indices(TfpCarryNativeQueue *queue, const TfpCarryCopyGraph *graph,
+                                                           const int32_t *indices, uint32_t count) {
+  TestCarryAllocator *allocator = queue->allocator;
+  const unsigned attempt = ++allocator->count;
+  CHECK(attempt <= 4);
+  if (attempt == allocator->fail_at) return;
+  uint8_t *packet = message(allocator->packets[attempt - 1], graph->id, indices, count, 0);
+  TfpSkinMessage skin;
+  CHECK(tfp_skin_message(packet, &skin));
+  for (uint32_t i = 0; i < count; ++i)
+    tfp_skin_pack_world(skin.matrices + i * TFP_SKIN_MATRIX, (const uint8_t *)&graph->worlds[indices[i]]);
+  test_carry_link(queue, packet);
+  if (attempt == allocator->recycle_at) ++allocator->pool->generation;
+}
+
+static void test_carry_native_pool(void) {
+  TfpCarryNativePool pool = {.generation = 42, .queues = 2, .capacity = 16};
+  const TfpCarryNativeScene scene = {.pool = &pool};
+  TestCarryAllocator allocator = {.pool = &pool};
+  TfpCarryNativeQueue worker[16];
+  pool.chunks[0] = worker;
+  test_carry_init_queue(&pool.first, &allocator, 0);
+  test_carry_init_queue(&pool.last, &allocator, 0);
+  test_carry_init_queue(&worker[0], &allocator, 3);
+  test_carry_init_queue(&worker[1], &allocator, 3);
+  const int32_t subset[] = {1, 2}, view_and_arm[] = {0, 1};
+  _Alignas(16) uint8_t receiver_msg[4096], rig_msg[4096], other_msg[4096], serial_msg[4096];
+  test_carry_link(&worker[0], message(receiver_msg, 12, subset, 2, 20));
+  test_carry_link(&worker[0], message(rig_msg, 11, view_and_arm, 2, 30));
+  test_carry_link(&worker[1], message(other_msg, 99, subset, 2, 40));
+  const TfpGraftMatrix rig[] = {rigid(1, 0, 0), rigid(2, 0, 0), rigid(3, 0, 0)};
+  const TfpGraftMatrix receiver[] = {rigid(4, 0, 0), rigid(5, 0, 0), rigid(6, 0, 0)};
+  const TfpGraftMatrix optic[] = {rigid(7, 0, 0), rigid(8, 0, 0)};
+  const TfpCarryCopyGraph graphs[] = {{.id = 11, .nodes = 3, .worlds = rig},
+                                    {.id = 12, .nodes = 3, .worlds = receiver},
+                                    {.id = 13, .nodes = 2, .worlds = optic}};
+  const uint8_t rig_mask[] = {0, 1, 1};
+  const uint8_t *moves[] = {rig_mask, NULL, NULL};
+  TfpCarryQueueMessage messages[8];
+  TfpCarryQueueEdit edits[8];
+  TfpCarryMissingNodes missing[3];
+  TfpCarryQueueWork work = {.messages = messages, .edits = edits, .missing = missing,
+                            .message_capacity = 8, .graph_capacity = 3};
+  TfpCarryQueueLink *tail = worker[0].tail;
+  test_carry_link(&pool.last, message(serial_msg, 12, subset, 2, 50));
+  work.message_capacity = 2;
+  CHECK(!tfp_carry_update_pool(&scene, graphs, moves, 3, work, test_carry_write_indices));
+  CHECK(allocator.count == 0 && worker[0].tail == tail && first(receiver_msg, 0) == 20);
+  work.message_capacity = 8;
+  test_carry_init_queue(&pool.last, &allocator, 0);
+  const uint32_t metadata_in_matrices = 0x20;
+  memcpy(receiver_msg + 0x20 + 0x14, &metadata_in_matrices, sizeof metadata_in_matrices);
+  CHECK(!tfp_carry_update_pool(&scene, graphs, moves, 3, work, test_carry_write_indices));
+  CHECK(allocator.count == 0 && !tail->next && first(receiver_msg, 0) == 20);
+  memset(receiver_msg + 0x20 + 0x14, 0, sizeof metadata_in_matrices);
+  worker[1].reader = worker[1].tail;
+  CHECK(!tfp_carry_update_pool(&scene, graphs, moves, 3, work, test_carry_write_indices));
+  CHECK(allocator.count == 0 && !tail->next && first(rig_msg, 1) == 42);
+  worker[1].reader = &worker[1].first;
+  allocator.fail_at = 2;
+  CHECK(!tfp_carry_update_pool(&scene, graphs, moves, 3, work, test_carry_write_indices));
+  CHECK(worker[0].tail == tail && !tail->next && first(receiver_msg, 0) == 20);
+  allocator.fail_at = 0, allocator.count = 0, allocator.recycle_at = 3;
+  CHECK(!tfp_carry_update_pool(&scene, graphs, moves, 3, work, test_carry_write_indices));
+  CHECK(pool.generation == 43 && worker[0].tail == tail && !tail->next && first(rig_msg, 1) == 42);
+  allocator.recycle_at = 0, allocator.count = 0;
+  CHECK(tfp_carry_update_pool(&scene, graphs, moves, 3, work, test_carry_write_indices));
+  CHECK(allocator.count == 3 && tail->next == (TfpCarryQueueLink *)(void *)allocator.packets[0] &&
+        worker[0].tail == (TfpCarryQueueLink *)(void *)allocator.packets[2] && !worker[0].tail->next);
+  CHECK(first(rig_msg, 0) == 30 && first(other_msg, 0) == 40);
+  TfpSkinMessage corrected;
+  CHECK(tfp_skin_message(receiver_msg, &corrected));
+  assert_matrix_close(unpack_palette_node(corrected.matrices), receiver[1]);
+  CHECK(tfp_skin_message(allocator.packets[2], &corrected) && corrected.id == 13 && corrected.count == 2);
+  assert_matrix_close(unpack_palette_node(corrected.matrices), optic[0]);
+
+  test_carry_init_queue(&worker[0], &allocator, 3);
+  test_carry_init_queue(&worker[1], &allocator, 4);
+  test_carry_link(&worker[0], message(receiver_msg, 12, subset, 2, 20));
+  test_carry_link(&worker[1], message(rig_msg, 11, view_and_arm, 2, 30));
+  test_carry_link(&pool.last, message(serial_msg, 12, subset, 2, 50));
+  allocator.count = 0, allocator.fail_at = 3;
+  CHECK(!tfp_carry_update_pool(&scene, graphs, moves, 3, work, test_carry_write_indices));
+  CHECK(!worker[0].tail->next && !worker[1].tail->next && first(serial_msg, 0) == 50);
+  CHECK(first(receiver_msg, 0) == 20 && first(rig_msg, 1) == 42);
+  allocator.count = 0, allocator.fail_at = 0;
+  CHECK(tfp_carry_update_pool(&scene, graphs, moves, 3, work, test_carry_write_indices));
+  CHECK(allocator.count == 3 && worker[1].tail == (TfpCarryQueueLink *)(void *)allocator.packets[0] &&
+        worker[0].tail == (TfpCarryQueueLink *)(void *)allocator.packets[2]);
+  CHECK(tfp_skin_message(receiver_msg, &corrected));
+  TfpSkinMessage serial;
+  CHECK(tfp_skin_message(serial_msg, &serial) && !memcmp(serial.matrices, corrected.matrices, 2 * TFP_SKIN_MATRIX));
 }
 
 int main(void) {
@@ -428,6 +541,7 @@ int main(void) {
   test_carry_rig_mask();
   test_carry_producer_copies();
   test_carry_queue_plan();
+  test_carry_native_pool();
   printf("skin patch and carry presentation: %u checks passed\n", checks);
   return 0;
 }

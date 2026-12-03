@@ -352,6 +352,7 @@ typedef struct TfpCarryQueueEdit {
 } TfpCarryQueueEdit;
 
 typedef struct TfpCarryMissingNodes {
+  uintptr_t queue;
   uint32_t count;
   int32_t indices[TFP_SKIN_MAX_NODES];
 } TfpCarryMissingNodes;
@@ -361,14 +362,13 @@ static inline unsigned tfp_carry_queue_graph(const TfpCarryCopyGraph *graphs, un
   return count;
 }
 
-/* The inputs are the parsed type-2 messages from the entire owned pool.
- * Plan before touching a queued matrix, so the caller can reserve all
- * missing updates first. Only one queue may carry the assembly. Keep the
- * producer lease and graph copies stable until the plan has been applied. */
-static inline bool tfp_carry_plan_queue(uintptr_t queue, const TfpCarryQueueMessage *messages, unsigned count,
+/* Plan the type-2 messages from the entire held pool before touching
+ * any queued matrix. Every copy of a node uses the same graph snapshot,
+ * even if the native renderer consumes the queues on different workers. */
+static inline bool tfp_carry_plan_pool(const TfpCarryQueueMessage *messages, unsigned count,
                                        const TfpCarryCopyGraph *graphs, const uint8_t *const *moves, unsigned graph_count,
                                        TfpCarryQueueEdit *edits, TfpCarryMissingNodes *missing) {
-  if (!queue || !messages || !count || !graphs || !moves || !graph_count || !edits || !missing) return false;
+  if (!messages || !count || !graphs || !moves || !graph_count || !edits || !missing) return false;
   for (unsigned g = 0; g < graph_count; ++g) {
     if (!graphs[g].worlds || !graphs[g].nodes || graphs[g].nodes > TFP_SKIN_MAX_NODES ||
         tfp_carry_queue_graph(graphs, g, graphs[g].id) != g) return false;
@@ -378,7 +378,7 @@ static inline bool tfp_carry_plan_queue(uintptr_t queue, const TfpCarryQueueMess
     const TfpSkinMessage *skin = &messages[i].skin;
     const unsigned g = tfp_carry_queue_graph(graphs, graph_count, skin->id);
     if (g == graph_count) continue;
-    if (messages[i].queue != queue || !skin->indices || !skin->matrices ||
+    if (!messages[i].queue || !skin->indices || !skin->matrices ||
         !skin->count || skin->count > TFP_SKIN_MAX_NODES) return false;
     for (uint32_t n = 0; n < skin->count; ++n)
       if (skin->indices[n] >= graphs[g].nodes) return false;
@@ -387,6 +387,7 @@ static inline bool tfp_carry_plan_queue(uintptr_t queue, const TfpCarryQueueMess
   if (!found) return false;
 
   for (unsigned g = 0; g < graph_count; ++g) {
+    missing[g].queue = 0;
     missing[g].count = 0;
     for (uint32_t n = 0; n < graphs[g].nodes; ++n)
       missing[g].indices[n] = !moves[g] || moves[g][n] ? (int32_t)n : -1;
@@ -397,6 +398,7 @@ static inline bool tfp_carry_plan_queue(uintptr_t queue, const TfpCarryQueueMess
     edits[i] = (TfpCarryQueueEdit){0};
     if (g == graph_count) continue;
     edits[i] = (TfpCarryQueueEdit){.skin = *skin, .worlds = graphs[g].worlds, .moves = moves[g]};
+    if (!missing[g].queue) missing[g].queue = messages[i].queue;
     for (uint32_t n = 0; n < skin->count; ++n) missing[g].indices[skin->indices[n]] = -1;
   }
   for (unsigned g = 0; g < graph_count; ++g) {

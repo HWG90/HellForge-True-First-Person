@@ -6367,9 +6367,9 @@ The carry mask follows the rig's placement branch. In the captured
 regular rig, its 46 nodes include the arms and weapon socket. The
 view, camera eye, and their other branches stay outside the mask.
 The planner checks the fitted graphs across the owned pool before
-changing any queued matrices. It refuses a pool with a matching
-graph in a second queue or a packet whose indices do not fit its
-graph. It leaves unrelated packets and protected nodes intact.
+changing any queued matrices. It refuses a packet whose indices
+do not fit its graph. It leaves unrelated packets and protected
+nodes intact.
 
 The offline replay used the exact node lists of the two captured
 Adjudicator queue shapes. Each existing packet used the corrected
@@ -6389,6 +6389,35 @@ and release. The fixture models that ownership and the live game
 still needs to verify it through moving, firing, and reloading.
 
 [Exact indexed queue replays and live byte checks](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carry-handoff/consumer/native-queue-plan-proof.json)
+
+#### Apply one carry pose across the native worker queues
+
+The pre-transfer probe found the fitted Adjudicator in 22 stable
+generations of the game's current pool before the queue reader
+advanced. Nine of those pools carried the rig in one worker queue
+and the receiver and attachments in another. One captured split
+had the rig in queue 14 and the weapon assembly in queue 15.
+The pools observed after transfer in the earlier capture used a
+single queue, so they did not expose this layout.
+
+The bridge scans the entire held pool and gives every matching
+message the same corrected graph snapshot. It allocates any
+missing packets on detached lists. After all packets are ready,
+it rechecks the pool generation, queue membership, and readers and
+tails before updating the matrices and joining the lists. If a
+second queue advances or the outgoing pool changes, the original
+packets and links remain untouched. The caller must hold the pool
+exclusively until the game takes it.
+
+The offline fixture used the original indexed writer to replay the
+sparse, full, and split pools through the bridge. The sparse pool
+needed five additional packets. The full and split pools needed
+none. Tests also exercised allocation failure before the join and
+a pool generation change. The live build still needs the callback
+that proves producer ownership on the current draw.
+
+[Pre-transfer queue samples](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carry-handoff/consumer/producer-before-transfer.tsv) ·
+[Native queue bridge replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carry-handoff/consumer/native-queue-bridge-replay.log)
 
 #### Trace moving casing ejection with Animated Arms off
 
