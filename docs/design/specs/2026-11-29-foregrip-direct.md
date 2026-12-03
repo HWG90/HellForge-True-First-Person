@@ -6680,6 +6680,27 @@ comparison.
 [Sealed control measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/3bf1504/comparison/liberator-control.json) ·
 [Gameplay capture](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/3bf1504/comparison/rc4-clean-source.mkv)
 
+#### Add the fitted Adjudicator control to the same comparison
+
+The runner also accepts the measured BR-14 control. It uses
+two shots per burst for hip right, full aim left and full aim
+right. The Liberator remains the default. Both profiles use
+the same raw-trace verifier, with the expected socket and route
+sequence taken from the selected rifle's control.
+
+The current RC4 BR-14 matched the control's four mounted
+parts, including the flashlight vertical grip. An archived
+BR-14 spawn used a different grip and muzzle. The candidate
+capture checks the observed fit before firing and reports a
+mismatch if the newly launched profile has a different rifle.
+Both profiles passed the synthetic scoring rehearsal. The
+live casing correction and BR-14 fit after relaunch remain
+to be verified.
+
+[Adjudicator control](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/3bf1504/comparison/adjudicator-control.json) ·
+[Live fitted rifle](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/3bf1504/comparison/adjudicator-fit-preflight.json) ·
+[Scoring rehearsal](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/3bf1504/comparison/cli-rehearsal.log)
+
 [Hip and full-aim control](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/report.json) ·
 [Full-aim move ordering](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/provenance/move-ordering.json) ·
 [C replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/replay.log)
