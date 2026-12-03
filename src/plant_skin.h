@@ -5,11 +5,13 @@
 
 enum { TFP_ARM_SKIN_MESHES = 7 };
 typedef struct TfpArmSkinMesh {
-  uint64_t worlds;
+  uint64_t worlds, body_links;
+  uint32_t body_piece, body_node_count;
   TfpSkinEarly pose;
 } TfpArmSkinMesh;
 typedef struct TfpArmSkinFrame {
   uint64_t rig_worlds, binding;
+  uint32_t body;
   TfpArmSkinMesh mesh[TFP_ARM_SKIN_MESHES];
 } TfpArmSkinFrame;
 
@@ -73,6 +75,33 @@ static inline bool tfp_plant_skin_mesh(const uint32_t *links, unsigned count, co
     drawn[i] = tfp_graft_product(&local, &drawn_rig[anchor]);
   }
   return true;
+}
+
+/* The replacement sleeve still uses the body's joint table. Match its
+ * external links by name and carry each affected bone onto the drawn
+ * rig. Keep the native pose of links that only exist on the body. */
+static inline bool tfp_plant_skin_body_mesh(const uint32_t *links, unsigned count, const uint8_t *rig_by_body,
+                                            const TfpGraftMatrix *body, const TfpGraftMatrix *rig,
+                                            const TfpGraftMatrix *native, TfpGraftMatrix *drawn) {
+  if (!count || count > TFP_SKIN_EARLY_NODES) return false;
+  uint8_t anchors[TFP_SKIN_EARLY_NODES];
+  bool placed = false;
+  for (unsigned i = 0; i < count; ++i) {
+    const unsigned kind = links[i] & 65535, parent = links[i] >> 16;
+    unsigned anchor = TFP_GRAFT_BODY_NODES;
+    if (kind == 1 && parent < i) anchor = anchors[parent];
+    else if (kind == 2 && parent < TFP_GRAFT_BODY_NODES) anchor = parent;
+    else if (kind != 0) return false;
+    anchors[i] = (uint8_t)anchor;
+    drawn[i] = native[i];
+    if (anchor == TFP_GRAFT_BODY_NODES || rig_by_body[anchor] == TFP_GRAFT_RIG_NODES) continue;
+    if (rig_by_body[anchor] >= TFP_GRAFT_RIG_NODES) return false;
+    if (!tfp_graft_rigid(&body[anchor]) || !tfp_graft_rigid(&rig[rig_by_body[anchor]])) return false;
+    const TfpGraftMatrix local = tfp_graft_relative(&native[i], &body[anchor]);
+    drawn[i] = tfp_graft_product(&local, &rig[rig_by_body[anchor]]);
+    placed = true;
+  }
+  return placed;
 }
 
 #endif

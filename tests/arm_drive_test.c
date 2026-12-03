@@ -4929,6 +4929,50 @@ static void test_planted_carry(void) {
   tfp_arm_drive_set_hand_trace(false);
 }
 
+static void test_body_skin_mount(void) {
+  enum { CHEST = 28, SPINE = 21, RIG_CHEST = 59 };
+  TfpGraftMatrix body[TFP_GRAFT_BODY_NODES] = {0}, rig[TFP_GRAFT_RIG_NODES] = {0};
+  TfpGraftMatrix original[] = {ID, ID, ID, ID, ID}, drawn[5];
+  uint8_t mapping[TFP_GRAFT_BODY_NODES];
+  memset(mapping, UINT8_MAX, sizeof mapping);
+  mapping[CHEST] = RIG_CHEST;
+  mapping[SPINE] = TFP_GRAFT_RIG_NODES;
+  body[CHEST] = ID;
+  body[CHEST].values[12] = 2;
+  rig[RIG_CHEST] = ID;
+  rig[RIG_CHEST].values[12] = 5;
+  original[0].values[12] = 2.25f;
+  original[1].values[12] = 2.5f;
+  original[1].values[0] = .75f;
+  original[2].values[12] = 4;
+  const uint32_t links[] = {(CHEST << 16) | 2, 1, (SPINE << 16) | 2, (2 << 16) | 1, 0};
+  CHECK(tfp_plant_skin_body_mesh(links, 5, mapping, body, rig, original, drawn));
+  CHECK(drawn[0].values[12] == 5.25f && drawn[1].values[12] == 5.5f && drawn[1].values[0] == .75f);
+  CHECK(!memcmp(drawn + 2, original + 2, 3 * sizeof *drawn));
+  mapping[CHEST] = UINT8_MAX;
+  CHECK(!tfp_plant_skin_body_mesh(links, 5, mapping, body, rig, original, drawn));
+
+  fresh();
+  tfp_arm_drive_set_redress_skin(true);
+  static TfpArmSkinMesh mesh[TFP_ARM_SKIN_MESHES];
+  mesh[1].worlds = worlds_of(BODY_SLEEVE);
+  mesh[1].body_piece = BODY_SLEEVE;
+  mesh[1].body_links = links_of(BODY_SLEEVE);
+  mesh[1].body_node_count = 8;
+  CHECK(tfp_arm_drive_body_skin_scene(WORLD, BODY, mesh));
+  CHECK(!tfp_arm_drive_body_skin_scene(WORLD + 32, BODY, mesh));
+  n32(AVATAR + 0x546a70 + 0xdc + 16 * 4, 0);
+  CHECK(!tfp_arm_drive_body_skin_scene(WORLD, BODY, mesh));
+  slots(SLEEVE, GLOVE);
+  p64(object_of(BODY_SLEEVE) + 0x98, links_of(SLEEVE));
+  CHECK(!tfp_arm_drive_body_skin_scene(WORLD, BODY, mesh));
+  p64(object_of(BODY_SLEEVE) + 0x98, links_of(BODY_SLEEVE));
+  p64(object_of(BODY_SLEEVE) + 0x1d0, object_of(RIG));
+  p64(object_of(BODY_SLEEVE) + 0x78, worlds_of(RIG));
+  CHECK(!tfp_arm_drive_body_skin_scene(WORLD, BODY, mesh));
+  tfp_arm_drive_set_redress_skin(false);
+}
+
 static void test_planted_skin(void) {
   fresh();
   evaluate_all(CAMERA);
@@ -6181,6 +6225,7 @@ int main(int argc, char **argv) {
   test_shake_trace();
   test_hand_trace();
   test_planted_carry();
+  test_body_skin_mount();
   test_planted_skin();
   test_planted_reload_release();
   test_planted_support_reach();

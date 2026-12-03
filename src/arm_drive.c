@@ -162,7 +162,7 @@ typedef struct PlantArm {
   TfpGraftMatrix candidate, wrist;
 } PlantArm;
 static struct {
-  bool requested, fitted, fit_in_socket;
+  bool requested, fitted, fit_in_socket, redress;
   uint64_t sink;
   TfpArmSkinFrame frame;
   TfpGraftMatrix rig_drawn[TFP_GRAFT_RIG_NODES];
@@ -3799,12 +3799,43 @@ static bool plant_melee(const Units *u, bool action, bool reloading, TfpGraftLoc
   return true;
 }
 
+/* Known body-only spine links have no counterpart in the first-person
+ * attachment. For the rest, require an unambiguous joint name. */
+static bool body_skin_map(const Units *u, uint8_t *mapping, TfpGraftMatrix *body, uint32_t *rig_names) {
+  uint32_t body_names[TFP_GRAFT_BODY_NODES], count = 0;
+  uint64_t resource = 0;
+  uintptr_t names;
+  if (!u32(u->body + L_UNIT_NODES, &count) || count != TFP_GRAFT_BODY_NODES ||
+      !rd(u->body + L_UNIT_RESOURCE, &resource, sizeof resource) || resource != UINT64_C(0x4d1c334d294dfa97) ||
+      !ptr(u->body + L_UNIT_NAMES, &names) || !rd(names, body_names, sizeof body_names) ||
+      !ptr(u->rig + L_UNIT_NAMES, &names) || !rd(names, rig_names, TFP_GRAFT_RIG_NODES * sizeof *rig_names) ||
+      !body_matrices(u->body, body))
+    return false;
+  memset(mapping, UINT8_MAX, TFP_GRAFT_BODY_NODES);
+  for (unsigned i = 0; i < TFP_GRAFT_BODY_NODES; ++i) {
+    if (body_names[i] == UINT32_C(0x58d886fb) || body_names[i] == UINT32_C(0x5a4bbaa2)) {
+      mapping[i] = TFP_GRAFT_RIG_NODES;
+    } else if (body_names[i]) {
+      for (unsigned j = 0; j < TFP_GRAFT_RIG_NODES; ++j) {
+        if (rig_names[j] != body_names[i]) continue;
+        if (mapping[i] != UINT8_MAX) { mapping[i] = UINT8_MAX; break; }
+        mapping[i] = (uint8_t)j;
+      }
+    }
+  }
+  return true;
+}
+
 /* Build a palette for the regular rig and its proven appearance units.
  * A graph we cannot account for leaves the frame on the usual drive. */
 static bool plant_skin_prepare(const Units *u, uintptr_t rig_worlds, const TfpGraftLocal *target) {
   static TfpGraftMatrix rig_native[TFP_GRAFT_RIG_NODES];
   static TfpGraftMatrix native[TFP_SKIN_EARLY_NODES], drawn[TFP_SKIN_EARLY_NODES];
   static uint32_t links[TFP_SKIN_EARLY_NODES];
+  static TfpGraftMatrix body[TFP_GRAFT_BODY_NODES], lowered[TFP_GRAFT_RIG_NODES];
+  static uint8_t mapping[TFP_GRAFT_BODY_NODES];
+  static uint32_t rig_names[TFP_GRAFT_RIG_NODES];
+  uintptr_t body_worlds = 0;
   TfpArmSkinFrame *frame = &plant_skin.frame;
   uint64_t moved = 0;
   if (!rd(rig_worlds, rig_native, sizeof rig_native) ||
@@ -3814,22 +3845,48 @@ static bool plant_skin_prepare(const Units *u, uintptr_t rig_worlds, const TfpGr
   tfp_skin_early_keep(&frame->mesh[0].pose, (const uint8_t *)rig_native, (const uint8_t *)plant_skin.rig_drawn,
                       TFP_GRAFT_RIG_NODES, socket, socket);
   frame->mesh[0].worlds = rig_worlds;
+  frame->body = 0;
   for (unsigned i = 0; i < ARM_UNITS; i++) {
     TfpArmSkinMesh *mesh = &frame->mesh[i + 1];
     mesh->worlds = 0;
+    mesh->body_piece = 0;
     if (i >= d.arm_count) continue;
     const uintptr_t object = unit(d.arms[i]);
     uintptr_t parent, world, external, worlds, graph;
     uint32_t count;
-    if (!object || !ptr(object + L_UNIT_PARENT, &parent) || parent != u->rig ||
+    if (!object || !ptr(object + L_UNIT_PARENT, &parent) ||
         !ptr(object + L_UNIT_WORLD, &world) || world != u->world ||
-        !ptr(object + L_UNIT_EXTERNAL, &external) || external != rig_worlds)
+        !ptr(object + L_UNIT_EXTERNAL, &external))
       continue;
+    const bool on_rig = parent == u->rig && external == rig_worlds;
+    if (!on_rig) {
+      if (!plant_skin.redress || parent != u->body) continue;
+      if (!body_worlds) {
+        uintptr_t matrices;
+        if (!ptr(u->body + L_UNIT_WORLDS, &matrices) || !body_skin_map(u, mapping, body, rig_names)) continue;
+        body_worlds = matrices;
+        memcpy(lowered, plant_skin.rig_drawn, sizeof lowered);
+        const float *up = rig_native[TFP_GRAFT_RIG_EYE].values + 8;
+        const double len = sqrt((double)up[0]*up[0] + (double)up[1]*up[1] + (double)up[2]*up[2]);
+        if (d.drop.m > 0 && !d.drop.sockets && len > 1e-6 && isfinite(len))
+          for (unsigned n = 0; n < TFP_GRAFT_RIG_NODES; ++n)
+            if (tfp_piece_drop_takes_name(rig_names[n]))
+              for (unsigned j = 0; j < 3; ++j) lowered[n].values[12+j] -= (float)(d.drop.m * up[j] / len);
+      }
+      if (external != body_worlds) continue;
+    }
     if (!u32(object + L_UNIT_NODES, &count) || !count || count > TFP_SKIN_EARLY_NODES ||
         !ptr(object + L_UNIT_WORLDS, &worlds) || !ptr(object + L_UNIT_LINKS, &graph) ||
-        !rd(graph, links, count * sizeof *links) || !rd(worlds, native, count * sizeof *native) ||
-        !tfp_plant_skin_mesh(links, count, rig_native, plant_skin.rig_drawn, moved, native, drawn))
+        !rd(graph, links, count * sizeof *links) || !rd(worlds, native, count * sizeof *native))
       return false;
+    if (on_rig) {
+      if (!tfp_plant_skin_mesh(links, count, rig_native, plant_skin.rig_drawn, moved, native, drawn)) return false;
+    } else {
+      const TfpGraftMatrix *rig = tfp_piece_drop_takes_piece(d.arm_layer[i], d.arm_slot[i]) ? lowered : plant_skin.rig_drawn;
+      if (!tfp_plant_skin_body_mesh(links, count, mapping, body, rig, native, drawn)) continue;
+      frame->body = u->body_ref;
+      mesh->body_piece = d.arms[i], mesh->body_node_count = count, mesh->body_links = graph;
+    }
     tfp_skin_early_keep(&mesh->pose, (const uint8_t *)native, (const uint8_t *)drawn, count, socket, socket);
     mesh->worlds = worlds;
   }
@@ -4065,6 +4122,7 @@ unsigned tfp_arm_drive_skin_worlds(uint64_t *out, unsigned max) {
   return n;
 }
 void tfp_arm_drive_set_plant_skin(bool on) { plant_skin.requested = on; }
+void tfp_arm_drive_set_redress_skin(bool on) { plant_skin.redress = on; }
 void tfp_arm_drive_set_fitted_plant(bool on) { fitted_plant = on; }
 void tfp_arm_drive_set_fitted_reload_return(bool on) { fitted_reload_return = on; }
 void tfp_arm_drive_set_fitted_reload_chain(bool on) { fitted_reload_chain = on; }
@@ -4091,6 +4149,34 @@ uint64_t tfp_arm_drive_skin_scene(uint64_t world) {
       scene.aiming || scene.shoulder_aim || scene.reloading)
     return 0;
   return tfp_plant_skin_binding(scene.viewmodel, scene.weapon_unit);
+}
+bool tfp_arm_drive_body_skin_scene(uint64_t world, uint32_t ref, const TfpArmSkinMesh *meshes) {
+  TfpSnapshot s;
+  if (!plant_skin.redress || !tfp_snapshot(mem(), TFP_SNAPSHOT_PLAYER, &s, NULL, 0) || s.body != ref) return false;
+  const uintptr_t body = unit(ref);
+  const Units owner = {.avatar_owner = s.avatar_owner, .avatar_index = s.avatar_index};
+  uintptr_t matrices, body_world;
+  uint32_t refs[ARM_UNITS];
+  uint8_t layers[ARM_UNITS], slots[ARM_UNITS];
+  unsigned count;
+  if (!body || !ptr(body + L_UNIT_WORLD, &body_world) || body_world != world ||
+      !ptr(body + L_UNIT_WORLDS, &matrices) || !arm_rows(&owner, refs, layers, slots, &count)) return false;
+  for (unsigned i = 1; i < TFP_ARM_SKIN_MESHES; ++i) {
+    const TfpArmSkinMesh *mesh = &meshes[i];
+    if (!mesh->body_piece) continue;
+    bool worn = false;
+    for (unsigned j = 0; j < count; ++j) worn |= refs[j] == mesh->body_piece;
+    const uintptr_t object = worn ? unit(mesh->body_piece) : 0;
+    uintptr_t parent, unit_world, external, worlds, links;
+    uint32_t nodes;
+    if (!object || !ptr(object + L_UNIT_PARENT, &parent) || parent != body ||
+        !ptr(object + L_UNIT_WORLD, &unit_world) || unit_world != world ||
+        !ptr(object + L_UNIT_EXTERNAL, &external) || external != matrices ||
+        !ptr(object + L_UNIT_WORLDS, &worlds) || worlds != mesh->worlds ||
+        !ptr(object + L_UNIT_LINKS, &links) || links != mesh->body_links ||
+        !u32(object + L_UNIT_NODES, &nodes) || nodes != mesh->body_node_count) return false;
+  }
+  return true;
 }
 /* ---- round 82: the private arms (src/private_arms.h; arm_drive.h tfp_arm_drive_private_frame) ---- */
 static struct { uint32_t ref; TfpArmPrivateStats st; } pv;

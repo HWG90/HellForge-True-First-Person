@@ -437,3 +437,45 @@ changes the appearance units without changing the rig or weapon.
 [Layer comparison](/home/goose/.cache/tfp-sleeve-layers.MnUXm15l/armor-layer-comparison.jpg) ·
 [Recorded mask sequence](/home/goose/.cache/tfp-sleeve-layers.MnUXm15l/armor-layer-sequence.mp4) ·
 [Camera and mask readback](/home/goose/.cache/tfp-sleeve-layers.MnUXm15l/armor-layer-phases.json)
+
+### Draw-only pose for the body-mounted sleeves
+
+The experimental `redress_skin=on` switch in `shake_try.txt`
+uses the existing skin palette submission for planted arms. It
+matches each replacement sleeve's named body anchors to the rig,
+keeps each bone's native offset and scale, and uses the rig's
+drawn pose. The two spine links lack a matching rig joint and keep
+their native pose. The normal collar spacing still applies to
+the undergarment layer. The test changes the worker's skin
+matrices and leaves the game-owned scene graph alone.
+
+Before reusing the palette, the scene rechecks the local body,
+the current appearance slots, the sleeve generation and world,
+the parent and external matrices, and the links and node count.
+A normal weapon swap moves the same sleeve to the rig. From then
+on it uses the existing rig path. Body-mounted meshes keep the
+ordinary camera pass and are not hidden.
+
+In Riggs' Room, RC3 with the prototype loaded wore Roadblock and
+held the fitted Adjudicator at 120° FOV. At a matched pitch and
+with the camera positions within 5.5 mm, the obstruction was
+present with the switch off, cleared with it on, and returned
+when switched off again. The sleeve, bracer and support hand were
+visible in the corrected frame. The same four references were
+still parented to the body before the swap. The session logged
+3,172 worker messages refilled for body-mounted sleeves. The clip
+also records a short turn and strafe with the switch enabled,
+followed by the native weapon-swap attachment. Of the 75 matched
+external links across the four sleeves, 72 retained their local
+position within 0.01 mm. The three collar links moved about 70 mm,
+matching the existing wide-FOV correction on the rig.
+
+The switch is opt-in. This proves the ready hip pose on the
+regular rig. Aim, reload and other paths outside planted carry
+still need their own qualification before enabling it by default.
+
+[On/off gameplay comparison](/home/goose/.cache/tfp-remounted-sleeves.y8LYwjpU/sleeve-render-trial.mp4) ·
+[Matched frames and native swap reference](/home/goose/.cache/tfp-remounted-sleeves.y8LYwjpU/sleeve-render-comparison.jpg) ·
+[Unit ownership and camera positions](/home/goose/.cache/tfp-remounted-sleeves.y8LYwjpU/sleeve-ownership.json)
+
+[Offsets before and after native reattachment](/home/goose/.cache/tfp-remounted-sleeves.y8LYwjpU/matched-joint-native-offsets.json)

@@ -1124,6 +1124,7 @@ static void shake_try_poll(uint64_t now) {
     tfp_camera_set_low_holster_glide(!original_glide);
   }
   tfp_arm_drive_set_plant_skin(plant_skin_requested);
+  tfp_arm_drive_set_redress_skin(strstr(text, "redress_skin=on") != NULL);
   tfp_arm_drive_set_fitted_plant(strstr(text, "fitted_release=legacy") == NULL);
   tfp_arm_drive_set_fitted_reload_return(strstr(text, "fitted_reload=baseline") == NULL);
   tfp_arm_drive_set_fitted_reload_chain(strstr(text, "fitted_reload=adaptive") != NULL ||
@@ -1807,6 +1808,8 @@ static void arms_tick(void) {
               (unsigned long long)early[0], (unsigned long long)early[1], (unsigned long long)early[2]);
         uint64_t matched, rejected, stale, scenes, ready_scenes;
         tfp_render_slot_skin_carry_counts(&matched, &rejected, &stale, &scenes, &ready_scenes);
+        const uint64_t body = tfp_render_slot_skin_body_count();
+        if (body && hand_trace) say("Skin: body-mounted sleeves refilled %llu worker messages", (unsigned long long)body);
         if (matched || rejected || stale || scenes)
           say("Skin: carry: matched=%llu rejected=%llu unchecked=%llu scenes=%llu ready=%llu",
               (unsigned long long)matched, (unsigned long long)rejected, (unsigned long long)stale,

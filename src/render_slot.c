@@ -184,6 +184,7 @@ enum { EARLY_NODES = 256 };
 typedef struct EarlyFrame {
   volatile LONG64 frame;
   uint64_t rig_worlds, carry_binding;
+  uint32_t body;
   unsigned anchor_node;
   TfpArmSkinMesh mesh[8];
 } EarlyFrame;
@@ -197,7 +198,8 @@ static bool early_on;
 static volatile LONG early_patched, early_left, early_kept_nodes;
 static volatile LONG carry_guard = 1, carry_rejected, carry_stale, carry_matched;
 static volatile LONG carry_scenes, carry_ready_scenes;
-static struct { volatile LONG64 frame, binding; } carry_scene;
+static struct { volatile LONG64 frame, binding; volatile LONG body; } carry_scene;
+static volatile LONG body_skin_refills;
 static volatile LONG64 *skin_frame_ref(void);
 
 /* The previous pose is only reusable on the same ready weapon. Publish
@@ -211,7 +213,19 @@ static void skin_carry_scene(uint64_t world) {
   InterlockedIncrement(&carry_scenes);
   if (binding) InterlockedIncrement(&carry_ready_scenes);
   InterlockedExchange64(&carry_scene.binding, (LONG64)binding);
+  InterlockedExchange(&carry_scene.body, binding && b->body && tfp_arm_drive_body_skin_scene(world, b->body, b->mesh));
   InterlockedExchange64(&carry_scene.frame, frame);
+}
+
+static bool skin_body_world(uint64_t worlds) {
+  const LONG64 now = *skin_frame_ref();
+  if (InterlockedCompareExchange64(&carry_scene.frame, 0, 0) != now ||
+      !InterlockedCompareExchange(&carry_scene.body, 0, 0)) return false;
+  const EarlyFrame *b = &early_buf[(now - 1) & 1];
+  if (InterlockedCompareExchange64((volatile LONG64 *)&b->frame, 0, 0) != now - 1) return false;
+  for (unsigned i = 1; i < TFP_ARM_SKIN_MESHES; ++i)
+    if (b->mesh[i].body_piece && b->mesh[i].worlds == worlds) return true;
+  return false;
 }
 
 static void early_refill(uint8_t *node, uint64_t worlds) {
@@ -224,7 +238,9 @@ static void early_refill(uint8_t *node, uint64_t worlds) {
     const bool matches = carry && InterlockedCompareExchange64(&carry_scene.frame, 0, 0) == now &&
         (uint64_t)InterlockedCompareExchange64(&carry_scene.binding, 0, 0) == b->carry_binding &&
         InterlockedCompareExchange64(&carry_scene.frame, 0, 0) == now;
-    if (carry && !matches && InterlockedCompareExchange(&carry_guard, 0, 0)) {
+    const bool body = b->mesh[i].body_piece != 0;
+    if ((body && (!matches || !InterlockedCompareExchange(&carry_scene.body, 0, 0))) ||
+        (carry && !matches && InterlockedCompareExchange(&carry_guard, 0, 0))) {
       InterlockedIncrement(&carry_rejected);
       return;
     }
@@ -236,6 +252,7 @@ static void early_refill(uint8_t *node, uint64_t worlds) {
     } __except (EXCEPTION_EXECUTE_HANDLER) { n = 0; }
     InterlockedIncrement(n ? &early_patched : &early_left);
     if (n && carry) InterlockedIncrement(matches ? &carry_matched : &carry_stale);
+    if (n && body) InterlockedIncrement(&body_skin_refills);
     return;
   }
 }
@@ -262,6 +279,7 @@ static void skin_after_copy(void *queue, void *graph, const int32_t *indices, ui
   const LONG64 worlds = *(volatile LONG64 *)((uint8_t *)graph + TFP_SKIN_GRAPH_WORLDS); /* the copy has just read it */
   bool ours = false;
   for (int i = 0; i < SKIN_GRAPHS && !ours; i++) ours = worlds && InterlockedCompareExchange64(&skin_worlds[i], 0, 0) == worlds;
+  if (!ours && worlds && early_on) ours = skin_body_world((uint64_t)worlds);
   if (!ours) return;
   uint8_t *node = (uint8_t *)(uintptr_t)*(volatile LONG64 *)((uint8_t *)queue + TFP_SKIN_QUEUE_TAIL);
   if (!tfp_skin_message_of(node, indices, count)) return; /* another thread's append came between: not recorded */
@@ -552,20 +570,24 @@ static void early_publish(const TfpArmSkinFrame *carry) {
   if (carry) {
     b->rig_worlds = carry->rig_worlds;
     b->carry_binding = carry->binding;
+    b->body = carry->body;
     b->anchor_node = TFP_GRAFT_RIG_SOCKET;
     for (unsigned i = 0; i < TFP_ARM_SKIN_MESHES; i++) {
       b->mesh[i].worlds = carry->mesh[i].worlds;
-      if (b->mesh[i].worlds) b->mesh[i].pose = carry->mesh[i].pose;
+      b->mesh[i].body_piece = 0;
+      if (b->mesh[i].worlds) b->mesh[i] = carry->mesh[i];
     }
     b->mesh[TFP_ARM_SKIN_MESHES].worlds = 0;
     InterlockedExchange64(&b->frame, frame);
     return;
   }
   b->carry_binding = 0;
+  b->body = 0;
   if (!tfp_win_read(early_rig + 64 * (uint64_t)TFP_GRAFT_RIG_ROOT, &root, 64)) return;
   LONG kept = 0;
   for (int g = 0; g < 8; g++) {
     b->mesh[g].worlds = 0;
+    b->mesh[g].body_piece = 0;
     if (!early_game_worlds[g] || !tfp_win_read(early_game_worlds[g], reach, (size_t)early_game_nodes[g] * 64)) continue;
     const uint32_t moved = tfp_skin_early_keep(&b->mesh[g].pose, early_game[g], reach, early_game_nodes[g], &early_game_root, &root);
     if (moved) b->mesh[g].worlds = early_game_worlds[g], kept += (LONG)moved;
@@ -576,6 +598,7 @@ static void early_publish(const TfpArmSkinFrame *carry) {
   InterlockedExchange64(&b->frame, frame);
 }
 void tfp_render_slot_set_skin_early(bool on) { early_on = on; }
+uint64_t tfp_render_slot_skin_body_count(void) { return (uint64_t)InterlockedExchange(&body_skin_refills, 0); }
 void tfp_render_slot_set_skin_carry_guard(bool on) { InterlockedExchange(&carry_guard, on); }
 void tfp_render_slot_skin_carry_counts(uint64_t *matched, uint64_t *rejected, uint64_t *stale, uint64_t *scenes, uint64_t *ready) {
   *matched = (uint64_t)InterlockedExchange(&carry_matched, 0);
