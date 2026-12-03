@@ -6778,6 +6778,37 @@ and its game-window recording lost its surface before finishing.
 [Timing measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-palette-phase/timing-report.json) ·
 [Matched video frames](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-palette-phase/visible/wide-moving.png)
 
+#### Match the shot to the next rendered ejection port
+
+The read-only witness brackets each decrement in the owned
+Adjudicator's loaded rounds. It matches the same shot to its
+queued casing, renderer event and next receiver palette. Six
+RC4 shots each with Animated Arms on and off produced twelve
+matches with the same mounting. Two shots per mode were
+stationary and four were fired while strafing.
+
+The renderer event was sampled within 1.81 ms of the ammo
+decrement in every case. In the eight moving shots, the
+event origin matched the previous receiver palette within
+0.01 mm and missed the next drawn port by up to 50.13 mm.
+The receiver port read at the renderer event was within
+1.99 mm of the next palette. This places the observed mismatch
+between the early shot origin and the rifle's next rendered
+pose. The timing measures ammo and renderer state and excludes
+the display's presentation time.
+
+A focused replay used the production casing translation code
+with the captured origins and ports. It corrected all eight
+moving shots, preserved the four stationary shots and reduced
+the maximum error against the measured palette from 50.13 mm
+to 1.99 mm. The live comparison still needs to verify the
+installed candidate and its visible results. The RC4 session
+ended with 18 loaded rounds, six reserve magazines and the
+temporary arm setting cleared.
+
+[Matched twelve-shot comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-palette-phase/shot-witness-comparison.json) ·
+[Casing replay against the rendered port](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-palette-phase/shot-replay.log)
+
 #### Time the fitted Adjudicator's moving regrip on RC4
 
 One filmed strafe reload in each Animated Arms mode captured
