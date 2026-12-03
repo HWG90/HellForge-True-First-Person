@@ -6615,6 +6615,20 @@ receiver about 0.6 seconds into the trimmed clip.
 [Animated Arms off clip](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/window-capture/rc4-casing-strafe-arms-off.mp4) ·
 [Shot and video timestamps](/home/goose/.cache/tfp-live-desync.MmHsDDDb/queue-analysis/renderer/rc4-burst-video-sync/casing-video-sync.json)
 
+#### Match the queued and emitted casing origins across arm modes
+
+The paired RC4 controls match 24 casing events from the fitted
+Liberator and Adjudicator. The sampled queue origin coincided with
+the port at enqueue, and the renderer consumed that same origin
+to within the trace's 0.01 mm resolution. By the renderer sample,
+ten casings were more than 10 mm from the port. Each of those ten
+lagged in the direction of travel. With Animated Arms off, the
+largest gaps were 137.17 mm at the hip and 66.94 mm in full aim.
+The casing trial addresses this shared path by updating the
+verified local shot's origin at the renderer drain.
+
+[Matched origin audit](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-arm-mode-origin-audit.json)
+
 #### Verify the hip-fire queue on the fitted Adjudicator
 
 Eight more RC4 hip-fire rounds exercised the same fitted BR-14.
@@ -6743,6 +6757,18 @@ and the temporary arm setting cleared.
 [Moving reload comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-rendered-regrip/adjudicator-moving-reload-comparison.mp4) ·
 [Rendered wrist measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-rendered-regrip/rendered-regrip.json) ·
 [Video timestamps](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-rendered-regrip/video-match.json)
+
+A separate filmed RC4 reload with Animated Arms off captured the
+fitted reach taking over 66.82 ms before the reload flag cleared.
+The rendered wrist was 157.64 mm from its planted position at
+takeover, 74.09 mm away when the flag cleared, and 6.04 mm away
+100.48 ms later. The distance decreased at each of the six
+sampled draws from takeover to the first draw within 20 mm.
+Keep the current reach timing until a separate capture shows a
+delay in taking over or a loss of contact after the wrist returns.
+
+[Gate and rendered hand measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-regrip-gate/verified-summary.json) ·
+[Matched reload recording](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-regrip-gate/arms-off-full-witness/reload.mkv)
 
 [Hip and full-aim control](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/report.json) ·
 [Full-aim move ordering](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/provenance/move-ordering.json) ·
