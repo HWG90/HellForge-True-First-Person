@@ -6633,6 +6633,31 @@ translation. The four on the port leave the output untouched.
 [Initial hip-fire trace](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/hip-provenance/report.json) ·
 [Animated Arms off retake](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/hip-provenance-retake/report.json)
 
+#### Measure the first-shot cost at the rendered ejection port
+
+An RC4 trace read the fitted BR-14's ejection port from its
+rendered receiver palette and checked it alongside the local rig
+during turns and strafes. The capture kept the same rifle,
+attachments and ammunition in both Animated Arms modes.
+
+The replay inserted a fire cue at 286 measured carry draws.
+With the staged carry fade, the rendered port remained up to
+14.41 mm from the native port on the first modeled shot. In
+each arm mode, 35 of the 143 starting draws exceeded 10 mm.
+Dropping the carry correction in one update added up to
+14.41 mm of port movement. The fade limited its largest added
+step to 4.41 mm and ended by 167 ms. The replay uses recorded
+carry and a modeled cue. It excludes recoil and particle
+simulation.
+
+Keep the casing alignment trial separate for its live comparison.
+The combined path needs the first emit to use the receiver pose
+that is actually submitted for that draw, while the carry fade
+preserves continuity through the native action.
+
+[RC4 capture scope](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/rc4-br14-carry-port/scope.json) ·
+[First-shot carry replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/rc4-br14-carry-port/first-shot-replay.json)
+
 [Hip and full-aim control](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/report.json) ·
 [Full-aim move ordering](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/provenance/move-ordering.json) ·
 [C replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/replay.log)
