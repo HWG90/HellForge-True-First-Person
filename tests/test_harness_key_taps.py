@@ -68,6 +68,18 @@ class Tap(unittest.TestCase):
         self.assertEqual(drive.held_after("tap right 20", {"right"}), set())
 
 
+class MouseLook(unittest.TestCase):
+    def test_look_preserves_small_and_uneven_signed_counts(self):
+        for dx, dy in ((4, -7), (101, -199), (-1, 1), (0, 0)):
+            with self.subTest(dx=dx, dy=dy):
+                lines, total = drive.events(f"look {dx} {dy}")
+                moves = [tuple(int(delta) for delta in line.split()[2:]) for line in lines]
+                mirror, _ = drive.events(f"look {-dx} {-dy}")
+                self.assertEqual(tuple(map(sum, zip(*moves))), (dx, dy))
+                self.assertEqual([line.split()[2:] for line in mirror], [[str(-x), str(-y)] for x, y in moves])
+                self.assertEqual(len(moves), 10)
+                self.assertAlmostEqual(total, .20)
+
 class InputFocus(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch.object(drive, "_helper", return_value=Path("/tmp/win-input.exe")))

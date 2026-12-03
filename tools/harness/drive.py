@@ -200,8 +200,15 @@ def events(script):
                 add(f"w {WHEEL_DELTA if notches > 0 else -WHEEL_DELTA}")
                 at += WHEEL_GAP_S
         elif word == "look":
-            for _ in range(10):
-                add(f"m {int(rest[0]) // 10} {int(rest[1]) // 10}")
+            dx, dy = int(rest[0]), int(rest[1])
+            last_x = last_y = 0
+            for step_number in range(1, 11):
+                # Round the cumulative motion so small counts survive and
+                # opposite pans stay symmetric.
+                x = round(dx * step_number / 10)
+                y = round(dy * step_number / 10)
+                add(f"m {x - last_x} {y - last_y}")
+                last_x, last_y = x, y
                 at += 0.02
         else:
             raise DriveError(f"unknown step {step!r}")
