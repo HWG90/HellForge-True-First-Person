@@ -2972,7 +2972,10 @@ static bool pace_draw_entry(Policy *p, double tick, TfpCameraDrawEntry *entry) {
   const float last_step = sqrtf(draw_move.step[0]*draw_move.step[0] + draw_move.step[1]*draw_move.step[1] + draw_move.step[2]*draw_move.step[2]);
   const float expected_step = last_step * (float)(dt / previous_dt);
   const float extra = shown_step - expected_step;
-  if (!(last_step > .004f && extra >= .005f && extra <= fminf(.095f, 1.4f*expected_step)
+  /* A moving draw can advance twice while the last head frames are
+   * still accelerating. Keep the positional and direction bounds even
+   * when the extra travel exceeds one and a half recent steps. */
+  if (!(last_step > .004f && extra >= .005f && extra <= fminf(.095f, 2.0f*expected_step)
       && forward >= .85f*shown_step*last_step)) return false;
   float paced[3];
   for (unsigned i = 0; i < 3; ++i) paced[i] = entry->held[i] - ahead[i] * (extra/shown_step);
@@ -2991,8 +2994,10 @@ static bool pace_draw_entry(Policy *p, double tick, TfpCameraDrawEntry *entry) {
 static bool follow_matches_setter(const float *eye, double dt) {
   const float apart = distance(eye, veil_eye_last);
   if (apart <= .018f) return true;
-  /* Scene evaluation can advance the camera one body step after the setter. */
-  if (!(apart <= fminf(.12f, draw_move.speed * (float)dt * 1.75f))) return false;
+  /* Scene evaluation can advance one body step after the setter. A
+   * short render interval cannot make that already elapsed step smaller. */
+  const float sample_ms = (float)fmax(dt, draw_move.step_ms);
+  if (!(apart <= fminf(.12f, draw_move.speed * sample_ms * 1.75f))) return false;
   float along = 0;
   for (unsigned i = 0; i < 3; ++i) along += (eye[i] - veil_eye_last[i]) * draw_move.step[i];
   return along >= .8f * apart * draw_move.speed * (float)draw_move.step_ms;

@@ -264,18 +264,23 @@ int main() {
   // A moving swap evaluates one head setter between primary draws,
   // then attaches the rig after another body update. The displayed eye
   // should keep its earlier pace and recover the offset on native draws.
-  const struct { float stride; bool scoped; } moving_draws[] = {
-    {.014f, false}, {.035f, false}, {.070f, false}, {.055f, true},
+  const struct { float stride; bool scoped; float attach_step; } moving_draws[] = {
+    {.014f, false, 0}, {.035f, false, 0}, {.070f, false, 0}, {.055f, true, 0},
+    // A faster body update at attach, followed by a short render interval.
+    {.035f, false, .061f},
   };
   for (const auto &scenario : moving_draws) {
     const float stride = scenario.stride;
+    const bool uneven = scenario.attach_step > 0;
+    const float attach_step = uneven ? scenario.attach_step : stride;
+    const float attached_x = 3+2*stride+attach_step;
     fresh(true, true);
     Game g; g.pose(3, -2, .5f, .2f); g.look(.2f, 0); g.hip(); g.begin();
     const uint64_t world = W.a[A_SETTINGS], camera = W.a[A_CAMERA], poses = W.a[A_CAM_WORLDS];
     auto *rendered = reinterpret_cast<float *>(poses + 0x30);
     World::put<uint64_t>(W.a[A_CONTEXT] + 0x180, world);
     const float height = stride < .02f ? .52f : 1.5f;
-    const double frame_ms = stride > .05f ? 16.5 : 8.0;
+    const double frame_ms = uneven || stride > .05f ? 16.5 : 8.0;
     g.pose(3, -2, .5f, .2f, height);
     if (scenario.scoped) {
       // The outgoing rifle was scoped. The incoming sidearm attaches after
@@ -291,20 +296,22 @@ int main() {
     const float preceding = rendered[0];
     CHECK(!tfp_camera_draw_entry_begin(world, camera, &entry));
     g.pose(3+2*stride, -2, .5f, .2f, height); g.hip(2); g.frame(frame_ms/2);
-    g.pose(3+3*stride, -2, .5f, .2f, height); g.eye[1] -= .10f; g.native(); W.apply(g.s, 0);
+    g.pose(attached_x, -2, .5f, .2f, height); g.eye[1] -= .10f; g.native(); W.apply(g.s, 0);
     clock_ms += frame_ms/2;
     std::memcpy(rendered, g.s.rig + 12, 12);
     CHECK(tfp_camera_draw_entry_begin(world, camera, &entry));
     CHECK(std::fabs(rendered[0] - preceding - stride) < .001f);
-    const float offset = preceding + 2*stride - rendered[0];
-    CHECK(std::fabs(offset - stride) < .002f);
+    const float offset = preceding + stride + attach_step - rendered[0];
+    CHECK(std::fabs(offset - attach_step) < .002f);
     CHECK(tfp_camera_draw_entry_end(&entry));
     CHECK(std::memcmp(rendered, g.s.rig + 12, 12) == 0);
     const int follow_frames = stride > .05f ? 3 : 1;
     float previous_offset = offset;
     for (int i = 1; i <= follow_frames; ++i) {
-      g.pose(3+(3+i)*stride, -2, .5f, .2f, height); g.native(); g.frame(frame_ms);
-      const float evaluated[3] = {g.shown[0] + stride, g.shown[1], g.shown[2]};
+      const bool short_draw = uneven && i == 1;
+      g.pose(attached_x+i*stride, -2, .5f, .2f, height); g.native(); g.frame(short_draw ? 13.0 : frame_ms);
+      const float advance = short_draw ? .058f : stride;
+      const float evaluated[3] = {g.shown[0] + advance, g.shown[1], g.shown[2]};
       std::memcpy(rendered, evaluated, 12);
       CHECK(tfp_camera_draw_entry_begin(world, camera, &entry));
       const float current_offset = evaluated[0] - rendered[0];
@@ -313,7 +320,7 @@ int main() {
       CHECK(tfp_camera_draw_entry_end(&entry));
       CHECK(std::memcmp(rendered, evaluated, 12) == 0);
     }
-    g.pose(3+(4+follow_frames)*stride, -2, .5f, .2f, height); g.native(0, true); g.frame(frame_ms);
+    g.pose(attached_x+(1+follow_frames)*stride, -2, .5f, .2f, height); g.native(0, true); g.frame(frame_ms);
     std::memcpy(rendered, g.shown, 12);
     CHECK(!tfp_camera_draw_entry_begin(world, camera, &entry));
     g.end();

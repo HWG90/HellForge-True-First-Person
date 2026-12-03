@@ -5672,3 +5672,36 @@ action in both replays.
 
 [Gameplay footage](/home/goose/.cache/tfp-liberator-aim-reentry.hNXS7Nah/liberator-reload-return-to-scope.mp4) ·
 [Draw and grip measurements](/home/goose/.cache/tfp-liberator-aim-reentry.hNXS7Nah/mixed-reload-proof.json)
+
+### Keep the moving sidearm draw continuous after a reload interruption
+
+Riggs' Room interrupted the fitted Liberator with a sidearm swap.
+The tactical take left a chambered round and an empty magazine well.
+The empty take left 44 rounds in the fitted magazine and the chamber
+empty. In both, turning and strafing continued as the Liberator came
+back. The game then resumed the appropriate reload phase.
+
+On the packaged 0.7.1 build, the draw to the sidearm advanced one
+frame by 93.66 mm in the tactical take and 95.23 mm in the empty take.
+The regular camera setter advanced about 50 mm on those transitions.
+The drawn camera can see two body updates on the attachment frame,
+and a short render interval can follow a body update that already
+covered a full step.
+
+The draw-entry hold now allows up to two recent steps of extra
+forward travel within its existing 95 mm limit. The follow-through
+uses the longer of the current draw interval and the last head-draw
+interval to qualify the body step. The mode, direction, ownership,
+and absolute-distance checks still apply.
+
+In the matched 60 FPS replay with the local fix, the largest sidearm
+view step fell to 74.44 mm and 74.74 mm. Neither swap lost a draw or
+changed the 80° hip field of view. Both resumed reloads fired a
+follow-up shot with the support wrist within 0.14 mm of the grip.
+The camera fixture also exercises the faster attachment step and
+short follow-up draw. Its five failing assertions on the prior
+implementation pass with the fix.
+
+[Half-speed comparison](/home/goose/.cache/tfp-regular-reload-swap-retake.ySC2Xa48/liberator-reload-swap-pacing.mp4) ·
+[Paired camera measurements](/home/goose/.cache/tfp-regular-reload-swap-retake.ySC2Xa48/swap-entry-comparison.json) ·
+[Reload and grip measurements](/home/goose/.cache/tfp-regular-reload-swap-retake.ySC2Xa48/regular-reload-swap-proof.json)
