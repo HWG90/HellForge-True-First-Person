@@ -7562,6 +7562,28 @@ still need in-game retakes on the candidate.
 [Half-speed window recording](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/deadeye-casing.EURw24gb/deadeye-rc4-ejection.mp4) ·
 [Pump weapon package results](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/slugger-reload-casing.nKPS06KZ/package-options.json)
 
+#### Retest the three ejection paths in one launch
+
+The combined runner pins the 7de2632 DLL and the recorded RC4 controls
+for the Carbine's first shots, the Punisher's reload overlap and the
+Deadeye's lever cycle. It checks draw origins and timing in both arm
+settings. Before each capture and after it returns, the runner checks
+the candidate session, the original equipped weapon and the saved
+settings. A capture or scoring failure can leave usable results from
+the later cases. A change in the verified game state stops the sequence.
+The existing restart transaction restores RC4 at the end.
+
+The live preflight passed with RC4 still running. Offline tests exercised
+the passing suite, capture and scoring failures, a changed weapon, a
+rejected preflight, and rollback after the candidate returned an error.
+This runner is prepared for a separate approved launch. The individual
+Carbine retake remains pinned to 504c9db.
+
+[Combined preflight](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-suite.GEEXhjW6/retake-preflight.log) ·
+[Sequencing checks](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-suite.GEEXhjW6/sequencing-checks.log) ·
+[Rollback checks](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-suite.GEEXhjW6/transaction-checks.log) ·
+[Comparison runner](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/a365165/comparison/run.sh)
+
 #### Time the fitted Adjudicator's moving regrip on RC4
 
 One filmed strafe reload in each Animated Arms mode captured
