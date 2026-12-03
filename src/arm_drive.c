@@ -213,7 +213,8 @@ static const float GRIP_VERTICAL_DEGREES = 30;
 enum { GRIP_SPEED_MS = 80, GRIP_TRACK_MS = 250, GRIP_SETTLE_MS = 150, GRIP_SETTLE_LONG_MS = 800, GRIP_TRACK = 32 };
 
 typedef struct {
-  uintptr_t renderer, slot, receiver, queue;
+  uintptr_t renderer, slot, receiver, queue, descriptor, projectile_record;
+  uint64_t resource, receiver_resource, effect;
   uint32_t socket, weapon_ref;
   bool aiming, pump;
 } CasingBinding;
@@ -3150,7 +3151,33 @@ static uint32_t casing_socket(uint64_t resource, uint64_t receiver) {
   }
 }
 
-static bool casing_binding(CasingBinding *binding) {
+/* Build 25480438. The loader resolves the entity's own projectile
+ * component. Explicit ejection events and belt effects use other paths. */
+static bool casing_automatic(CasingBinding *binding) {
+  struct {
+    uint32_t event;
+    uint8_t ejection[20];
+    uint64_t effect;
+    uint32_t nodes[4];
+    uint64_t belt;
+  } source;
+  _Static_assert(sizeof source == 56, "Projectile casing definition must match build 25480438");
+  uint8_t disabled;
+  if (!binding->projectile_record ||
+      !rd(binding->projectile_record + 152, &source, sizeof source) ||
+      !rd(binding->projectile_record + 564, &disabled, sizeof disabled) ||
+      source.event || disabled || !source.effect || source.belt)
+    return false;
+  for (unsigned i = 0; i < sizeof source.nodes / sizeof *source.nodes; ++i) {
+    if (!source.nodes[i]) continue;
+    if (binding->socket) return false;
+    binding->socket = source.nodes[i];
+  }
+  binding->effect = source.effect;
+  return binding->socket != 0;
+}
+
+static bool casing_binding(CasingBinding *binding, bool discover) {
   const FpMemory *m = mem();
   TfpSnapshot s;
   Units u;
@@ -3167,24 +3194,45 @@ static bool casing_binding(CasingBinding *binding) {
       !u32(manager + 0x38, &count) || count > 65536 || index >= count ||
       !ptr(manager + 0x68, &descriptors) || !ptr(descriptors + 8u * index, &descriptor) ||
       !rd(descriptor, &resource, sizeof resource) || !rd(u.weapon + L_UNIT_RESOURCE, &unit_resource, sizeof unit_resource) ||
-      !(binding->socket = casing_socket(resource, unit_resource)) ||
       !u32(descriptor + 8, &entity) || entity != s.weapon || !ptr(manager + 0x78, &rows))
     return false;
   /* The Punisher's pump can emit the fired shell after loading begins.
    * Its emitter and receiver still have to prove the same ownership. */
   if (s.reloading && resource != PUNISHER) return false;
+  binding->descriptor = descriptor;
+  binding->resource = resource;
+  binding->receiver_resource = unit_resource;
+  binding->socket = casing_socket(resource, unit_resource);
   binding->slot = rows + 0xa8u * index + 0x90u;
   binding->receiver = u.weapon;
   binding->weapon_ref = u.weapon_ref;
   binding->queue = world + 0x170048;
   binding->aiming = s.aiming;
   binding->pump = resource == PUNISHER;
+  if (!binding->socket) {
+    if (binding->pump || !d.host.projectile_record) return false;
+    const CasingBinding *watch = &d.casing_watch;
+    if (discover) {
+      binding->projectile_record = d.host.projectile_record(resource);
+    } else {
+      if (descriptor != watch->descriptor || resource != watch->resource ||
+          unit_resource != watch->receiver_resource || binding->queue != watch->queue)
+        return false;
+      binding->projectile_record = watch->projectile_record;
+    }
+    if (!casing_automatic(binding)) return false;
+    if (discover) {
+      uint32_t node;
+      float position[3];
+      if (!read_ejector(u.weapon, binding->socket, &node, position)) return false;
+    }
+  }
   return true;
 }
 
 void tfp_arm_drive_watch_casing(bool enabled) {
-  CasingBinding binding;
-  d.casing_watch = enabled && casing_binding(&binding) ? binding : (CasingBinding){0};
+  CasingBinding binding = {0};
+  d.casing_watch = enabled && casing_binding(&binding, true) ? binding : (CasingBinding){0};
   if (!enabled) d.scene_casing_count = 0;
 }
 
@@ -3215,7 +3263,37 @@ static bool casing_emit_follows(uintptr_t queue, uintptr_t pose, uint32_t partic
 static bool same_casing_owner(const CasingBinding *a, const CasingBinding *b) {
   return a->renderer == b->renderer && a->slot == b->slot && a->queue == b->queue &&
       a->receiver == b->receiver && a->weapon_ref == b->weapon_ref &&
+      a->descriptor == b->descriptor && a->resource == b->resource &&
+      a->receiver_resource == b->receiver_resource && a->effect == b->effect &&
       a->socket == b->socket && a->aiming == b->aiming && a->pump == b->pump;
+}
+
+/* Confirm the owned pooled particle is the casing in the live definition.
+ * The native renderer uses a chained map with a separate bucket modulus. */
+static bool casing_effect_matches(const CasingBinding *binding, uint32_t particle) {
+  if (!binding->effect) return true;
+  const uintptr_t map = binding->renderer + 0x100;
+  uintptr_t rows;
+  uint32_t slots, filled, buckets;
+  if (!u32(map, &slots) || !ptr(map + 8, &rows) || !u32(map + 24, &filled) ||
+      !u32(map + 28, &buckets) || !buckets || buckets > slots ||
+      filled > slots || slots > 1048576)
+    return false;
+  const uint32_t hash = particle * UINT32_C(0x5bd1e995);
+  uint32_t index = ((hash ^ (hash >> 24)) * UINT32_C(0x5bd1e995)) % buckets;
+  for (unsigned visited = 0; visited < filled && visited < 64 && index < slots; ++visited) {
+    struct {
+      uint32_t particle, pad;
+      uint64_t effect;
+      uint32_t emitter, unused, next, reserved;
+    } row;
+    _Static_assert(sizeof row == 32, "Renderer particle map row must match build 25480438");
+    if (!rd(rows + index * sizeof row, &row, sizeof row) || row.next == UINT32_C(0xfffffffe))
+      return false;
+    if (row.particle == particle) return row.effect == binding->effect;
+    index = row.next;
+  }
+  return false;
 }
 
 typedef struct {
@@ -3242,9 +3320,9 @@ void tfp_arm_drive_note_scene_casing(uintptr_t renderer, uint32_t particle, uint
   if (!tfp_arm_drive_casing_candidate(renderer, particle) || !casing_emit_follows(d.casing_watch.queue, pose, particle))
     return;
   if (d.scene_casing_count && d.scene_casings[0].particle == UINT32_MAX) return;
-  CasingBinding binding;
+  CasingBinding binding = {0};
   CasingEvents events;
-  if (!tfp_graft_rigid(queued) || !casing_binding(&binding) ||
+  if (!tfp_graft_rigid(queued) || !casing_binding(&binding, false) ||
       !same_casing_owner(&binding, &d.casing_watch) ||
       !casing_events(renderer, &events))
     return;
@@ -3274,17 +3352,19 @@ TfpCasingResult tfp_arm_drive_take_scene_casing(uintptr_t renderer, uintptr_t *p
   const SceneCasing pending = d.scene_casings[--d.scene_casing_count];
   *pump = pending.binding.pump;
   if (pending.particle == UINT32_MAX) return TFP_CASING_REFUSED;
-  CasingBinding binding;
+  CasingBinding binding = {0};
   CasingEvents events;
   CasingEvent event;
   uint32_t pooled, node;
   *reason = "scene renderer changed";
   if (renderer != pending.binding.renderer) return TFP_CASING_REFUSED;
   *reason = "held receiver or stance changed";
-  if (!casing_binding(&binding) || !same_casing_owner(&binding, &pending.binding))
+  if (!casing_binding(&binding, false) || !same_casing_owner(&binding, &pending.binding))
     return TFP_CASING_REFUSED;
   *reason = "casing emitter changed";
   if (!u32(binding.slot, &pooled) || pooled != pending.particle) return TFP_CASING_REFUSED;
+  *reason = "casing effect differs from the owned projectile record";
+  if (!casing_effect_matches(&binding, pooled)) return TFP_CASING_REFUSED;
   *reason = "scene event was not appended";
   if (!casing_events(renderer, &events) || pending.event_index >= events.count) return TFP_CASING_REFUSED;
   const uintptr_t at = events.records + pending.event_index * sizeof event;
@@ -3308,14 +3388,15 @@ TfpCasingResult tfp_arm_drive_take_scene_casing(uintptr_t renderer, uintptr_t *p
 
 TfpCasingResult tfp_arm_drive_align_casing(uintptr_t renderer, uint32_t particle, uintptr_t pose,
                                          const TfpGraftMatrix *queued, TfpGraftMatrix *aligned) {
-  CasingBinding binding;
+  CasingBinding binding = {0};
   const CasingBinding *watch = &d.casing_watch;
   uint32_t pooled, node;
   /* A cached slot only identifies a candidate. Recheck the local weapon,
    * view and pool at the drain, including aim changes since the tick. */
   if (!particle || particle == UINT32_MAX || !watch->slot || watch->renderer != renderer || !tfp_graft_rigid(queued) ||
-      !casing_binding(&binding) || binding.pump || !same_casing_owner(&binding, watch) ||
-      !u32(binding.slot, &pooled) || pooled != particle || !casing_emit_follows(binding.queue, pose, particle))
+      !casing_binding(&binding, false) || binding.pump || !same_casing_owner(&binding, watch) ||
+      !u32(binding.slot, &pooled) || pooled != particle || !casing_effect_matches(&binding, particle) ||
+      !casing_emit_follows(binding.queue, pose, particle))
     return TFP_CASING_REFUSED;
   float position[3];
   if (!read_ejector(binding.receiver, binding.socket, &node, position)) return TFP_CASING_REFUSED;

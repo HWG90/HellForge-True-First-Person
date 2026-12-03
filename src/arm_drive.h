@@ -111,6 +111,7 @@ typedef struct TfpArmDriveHost {
   bool (*set_local)(void *user, uint64_t function, uint32_t unit, uint32_t node, const TfpGraftLocal *local);
   bool (*update_unit)(void *user, uint64_t function, uint64_t world, uint32_t unit);
   bool (*camera_sample)(uint32_t camera_unit, TfpCameraDrawSample *out);
+  uintptr_t (*projectile_record)(uint64_t resource);
 } TfpArmDriveHost;
 
 /* Once, before anything else. The struct is copied. */

@@ -229,7 +229,7 @@ static void rig_locals(TfpGraftLocal out[TFP_GRAFT_RIG_NODES]) { CHECK(read_fake
 static void fresh(void) {
   world_setup();
   tfp_arm_drive_reset_for_tests();
-  const TfpArmDriveHost host = {NULL, memory, is_executable, set_local, update_unit, camera_sample};
+  const TfpArmDriveHost host = {NULL, memory, is_executable, set_local, update_unit, camera_sample, NULL};
   tfp_arm_drive_set_host(&host);
   forget_calls();
   fault_set_at = 0, not_executable = 0, evaluates = 0, evaluates_rig = evaluates_glove = evaluates_tree = cascades_rig = false;
@@ -5451,6 +5451,102 @@ static void test_casing_alignment(void) {
   CHECK(tfp_arm_drive_align_casing(renderer, particle, pose, &queued, &aligned) == TFP_CASING_REFUSED);
 }
 
+static const uintptr_t carbine_projectile_record = 0x900280000ULL;
+static const uint64_t carbine_resource = UINT64_C(0xa7ee1ebf58fcdf1f);
+
+static uintptr_t casing_projectile_fixture(uint64_t resource) {
+  return resource == carbine_resource ? carbine_projectile_record : 0;
+}
+
+static void test_authored_casing_alignment(void) {
+  fresh();
+  const TfpArmDriveHost host = {
+    .memory = memory, .executable = is_executable, .set_local = set_local,
+    .update_unit = update_unit, .projectile_record = casing_projectile_fixture,
+  };
+  tfp_arm_drive_set_host(&host);
+  TfpSnapshot view;
+  CHECK(tfp_snapshot(&memory, TFP_SNAPSHOT_FULL, &view, NULL, 0) && view.safe && view.weapon_unit == GUN);
+  const uintptr_t renderer = 0x900200000ULL, manager = 0x900210000ULL, buckets = 0x900220000ULL;
+  const uintptr_t descriptors = 0x900230000ULL, descriptor = 0x900240000ULL, rows = 0x900250000ULL;
+  const uintptr_t events = 0x900260000ULL, effects = 0x900270000ULL;
+  const uintptr_t record = carbine_projectile_record, queue = WORLD + 0x170048;
+  const uintptr_t pose = queue + 5 * 96 + 8, emit = queue + 6 * 96, counter = queue + 8192 * 96;
+  const uint32_t particle = 4036, socket = UINT32_C(0x789b7d63), eject = UINT32_C(0xb232fef2);
+  const uint64_t effect = UINT64_C(0x5ae9276989f2bd5e);
+  const uintptr_t names = names_of(GUN), palette = worlds_of(GUN);
+  p64(memory.game + 0x346bfa0, WORLD), p64(WORLD + 0x170040, renderer);
+  p64(memory.game + 0x33266d8, manager), p64(manager + 0x50, buckets);
+  n32(manager + 0x58, 1), n32(manager + 0x5c, UINT32_MAX), n32(manager + 0x60, 1);
+  n32(buckets, view.weapon), n32(buckets + 4, 0);
+  n32(manager + 0x38, 1), p64(manager + 0x68, descriptors), p64(descriptors, descriptor), p64(manager + 0x78, rows);
+  p64(descriptor, carbine_resource), n32(descriptor + 8, view.weapon);
+  p64(object_of(GUN) + 0x358, carbine_resource), n32(names + 3 * 4, socket);
+  block(record, 616), p64(record + 176, effect), n32(record + 184, socket);
+  n32(counter, 7), n32(emit, particle), n32(emit + 4, eject), p64(emit + 88, 4);
+  n32(renderer + 0x2ec, 8), p64(renderer + 0x2f0, events);
+  block(events, 52), n32(events, particle), n32(events + 4, eject);
+  put(events + 48, (uint8_t[]){1, 0, 1, 0}, 4);
+  n32(renderer + 0x100, 2), p64(renderer + 0x108, effects);
+  n32(renderer + 0x118, 2), n32(renderer + 0x11c, 1);
+  block(effects, 64);
+  n32(effects, particle + 1), n32(effects + 24, 1);
+  n32(effects + 32, particle), p64(effects + 40, effect), n32(effects + 56, UINT32_MAX);
+
+  TfpGraftMatrix queued = ID, port = ID;
+  memcpy(queued.values + 12, (float[]){.89675438f, 24.22788811f, 521.49859619f}, 12);
+  memcpy(port.values + 12, (float[]){1.03111959f, 24.23010826f, 521.47918701f}, 12);
+  put(palette + 3 * 64, &queued, sizeof queued);
+  n32(rows + 0x90, 0);
+  tfp_arm_drive_watch_casing(true);
+  CHECK(!tfp_arm_drive_casing_candidate(renderer, particle));
+  n32(rows + 0x90, particle);
+  CHECK(tfp_arm_drive_casing_candidate(renderer, particle));
+  put(events + 8, queued.values + 12, 12);
+
+  for (unsigned mode = 0; mode < 3; ++mode) {
+    n32(renderer + 0x2e8, 0);
+    tfp_arm_drive_note_scene_casing(renderer, particle, pose, &queued);
+    CHECK(tfp_arm_drive_scene_casing_pending(renderer));
+    put(palette + 3 * 64, &port, sizeof port);
+    n32(renderer + 0x2e8, 1);
+    if (mode == 1) p64(effects + 40, effect + 1);
+    if (mode == 2) n32(effects + 24, 2); /* The owned key is beyond this invalid link. */
+    uintptr_t target;
+    float position[3];
+    bool pump;
+    const char *reason;
+    CHECK(tfp_arm_drive_take_scene_casing(renderer, &target, position, &pump, &reason) ==
+          (mode == 0 ? TFP_CASING_CORRECTED : TFP_CASING_REFUSED));
+    if (mode == 0) CHECK(!pump && !reason && target == events + 8 && !memcmp(position, port.values + 12, 12));
+    else CHECK(reason && !strcmp(reason, "casing effect differs from the owned projectile record"));
+    p64(effects + 40, effect), n32(effects + 24, 1);
+  }
+
+  /* The component can be read for a weapon that has no such receiver
+   * node. An explicit event, disabled fire eject, belt or extra
+   * socket also requires another path. */
+  n32(names + 3 * 4, 0);
+  tfp_arm_drive_watch_casing(true);
+  CHECK(!tfp_arm_drive_casing_candidate(renderer, particle));
+  n32(names + 3 * 4, socket);
+  uint32_t original_socket;
+  CHECK(read_fake(&f, names + 2 * 4, &original_socket, sizeof original_socket));
+  n32(names + 2 * 4, socket);
+  tfp_arm_drive_watch_casing(true);
+  CHECK(!tfp_arm_drive_casing_candidate(renderer, particle));
+  n32(names + 2 * 4, original_socket);
+  const unsigned disqualifiers[] = {152, 188, 200, 564};
+  for (unsigned i = 0; i < sizeof disqualifiers / sizeof *disqualifiers; ++i) {
+    n32(record + disqualifiers[i], 1);
+    tfp_arm_drive_watch_casing(true);
+    CHECK(!tfp_arm_drive_casing_candidate(renderer, particle));
+    n32(record + disqualifiers[i], 0);
+  }
+  tfp_arm_drive_watch_casing(true);
+  CHECK(tfp_arm_drive_casing_candidate(renderer, particle));
+}
+
 static void test_scene_casing_alignment(void) {
   fresh();
   TfpSnapshot view;
@@ -7113,6 +7209,7 @@ int main(int argc, char **argv) {
   test_hand_trace();
   test_carry_pool_trial();
   test_casing_alignment();
+  test_authored_casing_alignment();
   test_scene_casing_alignment();
   test_planted_carry();
   test_body_skin_mount();

@@ -7463,6 +7463,42 @@ or a mismatched receiver. The staged build needs an in-game retake.
 [Hip strafe footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/pummeler-draw.1yGCQAPK/pummeler-rc4-hip-ejection.mp4) ·
 [Defender and Pummeler package results](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/defender-draw.IrUaIku1/alternate-packages.json)
 
+#### Resolve automatic ejectors from the loaded weapon record
+
+HellForge returned the owned projectile component for all 38 weapons
+in the asset audit's automatic single-node group. Each live effect and
+socket hash matched its cooked definition. The P-34 Breacher also
+declares one automatic casing node, although the cooked receiver lacks
+that node. The correction requires one matching node on the owned
+receiver before arming it. An explicit ejection event, multiple sockets,
+a belt effect, or ejection disabled on fire takes another path.
+
+On RC4 the fitted Liberator Carbine emitted two rounds in each short
+strafe burst. The observer matched all twelve shots to their owned moves,
+emits, simulation records, first draw copies and next receiver palettes.
+Hip ejection started 118–138 mm from the drawn port. Full-aim ejection
+started 66–67 mm away. The particle in the live renderer map matched
+the effect from the loaded Carbine record and the ejector on node 26.
+Both arm settings were recorded, and the original Adjudicator and saved
+settings were restored.
+
+The opt-in trial can now use the authored automatic route for weapons
+outside the existing set. It resolves the owned component on the game
+tick and checks its fields again before writing a scene event. It
+requires the owned queue move and emit, the same held receiver and view,
+the correct renderer particle effect, and the current port. The known
+weapon routes and the Punisher's pump transition keep their existing
+binding. In the RC4 lookup timing sample, the resolver averaged
+0.45–1.01 microseconds per call across nine batches. The scene
+regression rejects changes to the effect, invalid particle-map links,
+and absent or ambiguous ejector nodes. The new branch still needs a
+restarted in-game retake.
+
+[Live weapon component audit](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/authored-casing.2NgvKgf9/live-components.json) ·
+[Carbine renderer binding](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/authored-casing.2NgvKgf9/carbine-renderer-proof.json) ·
+[Carbine draw births](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carbine-draw.6bqbCMcQ/rc4/draw-report.json) ·
+[Component lookup timing](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/authored-casing.2NgvKgf9/resolver-timing.json)
+
 #### Time the fitted Adjudicator's moving regrip on RC4
 
 One filmed strafe reload in each Animated Arms mode captured

@@ -1246,6 +1246,11 @@ static bool host_update_unit(void *user, uint64_t function, uint64_t world, uint
   __try { update_unit_dispatch(function, world, unit); return true; }
   __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
+static uintptr_t host_projectile_record(uint64_t resource) {
+  uint32_t stride = 0;
+  const uintptr_t record = hf->component_record("ProjectileWeaponComponentData", resource, &stride);
+  return stride == sizeof(HfProjectileWeapon) ? record : 0;
+}
 void tfp_render_slot_setup(const HfApi *api) {
   TfpArmDriveHost host;
   hf = api;
@@ -1254,5 +1259,6 @@ void tfp_render_slot_setup(const HfApi *api) {
   host.memory.fields = tfp_win_fields(); /* src/entity_fields.h, read from the game's code at start */
   host.executable = host_executable, host.set_local = host_set_local, host.update_unit = host_update_unit;
   host.camera_sample = tfp_camera_draw_sample;
+  if (api->component_record) host.projectile_record = host_projectile_record;
   tfp_arm_drive_set_host(&host);
 }
