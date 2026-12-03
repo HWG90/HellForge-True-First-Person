@@ -5822,3 +5822,37 @@ draw-time armor mask to ordinary swaps.
 [Quarter-speed comparison](/home/goose/.cache/tfp-regular-swap-visibility.4JXTaqHO/plasma-return-visibility.mp4) ·
 [Video and rig timeline](/home/goose/.cache/tfp-regular-swap-visibility.4JXTaqHO/visibility-timeline.json) ·
 [Render preparation and draw trace](/home/goose/.cache/tfp-regular-swap-hide.Z6ZL4QVi/plasma-ordinary-swap-trace.log)
+
+### Isolate the rig sleeves during the Plasma swap
+
+The same 0.7.1 DLL ran repeated sidearm-to-Plasma returns at 120 FPS
+in Riggs' Room. An isolated profile let the harness use the engine's
+whole-unit visibility setter on the local appearance units named
+by the live slot trace. The starting position and swap inputs were
+matched. Each take had 55 camera draws between the last sidearm
+rig write and the first Plasma rig write.
+
+| Local appearance units hidden during the test | Obstructed video frames on return | Timing |
+| --- | ---: | --- |
+| Control | 3 | Both bursts |
+| Cape | 7 | Both bursts |
+| Cape set visible again | 5 | Both bursts |
+| Hip and leg pieces | 2 | Later burst |
+| Hip pieces | 2 | Later burst |
+| Base first-person rig | 3 | Both bursts |
+| Four rig-linked sleeve units in slots 6 and 7 | 0 | Clear view through the handoff |
+
+The cape's pass bits changed during the swap even after the
+whole-unit call. The cape take therefore leaves open whether
+it contributed to specific frames. The fact that suppressing
+the four sleeves cleared both bursts in one matched take makes
+them the first units to test in a handoff-only fix. The left
+and right sleeves were hidden together, so their individual
+contributions remain unknown. Whole-unit hiding affected the
+ordinary visible arms, too. A narrower trial needs to preserve
+the incoming gun and sleeves and restore the camera pass at rig
+attachment.
+
+[Quarter-speed control and sleeve comparison](/home/goose/.cache/tfp-plasma-cape-isolation.eoNTRB1L/plasma-sleeve-isolation.mp4) ·
+[Per-frame visibility measurements](/home/goose/.cache/tfp-plasma-cape-isolation.eoNTRB1L/visibility-timeline.json) ·
+[Live sleeve identities](/home/goose/.cache/tfp-plasma-cape-isolation.eoNTRB1L/plasma-arms-hidden-visibility.json)
