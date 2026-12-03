@@ -21,6 +21,7 @@ The bundle includes NEST 0.8.3-tfp.4 and DBF-MCM 0.1.74-hellforge.4. HellForge i
 
 - Animated Arms keeps both hands planted during ordinary first-person movement. The support hand returns to the fitted grip during reload recovery.
 - The support arm eases back to the grip from the last displayed pose when a reload ends at the hip. It can settle on the grip while the trigger hand finishes the bolt action on the fitted Liberator.
+- At wide locked fields of view, the regular rig eases the left knee outward in a crouch while preserving the foot pose and the body view when looking down.
 - Swapping from a magnifying scope eases back to your hip field of view. Holding aim through the swap keeps that field of view on a sidearm with an unzoomed sight.
 - The departing weapon stays visible longer while the rig's sleeves briefly move with the body during a swap.
 - The camera-fix build reduces the camera jump when you draw your sidearm while moving during a reload.

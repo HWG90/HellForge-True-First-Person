@@ -154,7 +154,7 @@ static uint32_t evaluates; /* the unit whose World.update_unit evaluates its nod
 static bool evaluates_rig, evaluates_glove; /* round 67: World.update_unit evaluates the rig (its own links) and the glove (on the rig's worlds) */
 /* round 73: World.update_unit evaluates the gun's units (each on its parent's worlds); cascades_rig: an update of the rig also
  * evaluates the gun hanging on it, but not the gun's own attachments (the float's mechanism, as the fake models it) */
-static bool evaluates_tree, cascades_rig;
+static bool evaluates_tree, cascades_rig, evaluates_body;
 static TfpCameraDrawSample vault_camera;
 static bool vault_fixture;
 enum { LOOSE_GRIP = 602 };
@@ -165,9 +165,9 @@ static bool camera_sample(uint32_t camera, TfpCameraDrawSample *out) {
 }
 /* world = local x parent's world for each node linked inside the unit (kind 1, an earlier node) or to its external array (kind 2) */
 static void evaluate_all(uint32_t unit) {
-  uint32_t nodes, links[TFP_GRAFT_RIG_NODES];
+  uint32_t nodes, links[TFP_GRAFT_BODY_NODES];
   uint64_t external = 0;
-  CHECK(read_fake(&f, object_of(unit) + 0x70, &nodes, 4) && nodes <= TFP_GRAFT_RIG_NODES && read_fake(&f, links_of(unit), links, nodes * 4));
+  CHECK(read_fake(&f, object_of(unit) + 0x70, &nodes, 4) && nodes <= TFP_GRAFT_BODY_NODES && read_fake(&f, links_of(unit), links, nodes * 4));
   CHECK(read_fake(&f, object_of(unit) + 0x78, &external, 8));
   for (uint32_t i = 0; i < nodes; i++) {
     const uint32_t kind = links[i] & 65535, parent = links[i] >> 16;
@@ -199,6 +199,7 @@ static bool update_unit(void *user, uint64_t function, uint64_t world, uint32_t 
   calls[call_count].unit = unit, calls[call_count].node = 0, calls[call_count++].update = true;
   updates++;
   if ((evaluates_rig && unit == RIG) || (evaluates_glove && unit == GLOVE)) evaluate_all(unit);
+  if (evaluates_body && unit == BODY) evaluate_all(unit);
   if (evaluates_tree && (unit == GUN || unit == 603 /* FOREGRIP */ || unit == OPTIC || unit == LOOSE_GRIP)) evaluate_all(unit);
   if (cascades_rig && unit == RIG) evaluate_all(GUN);
   if (unit == PRIVATE_ARMS) { /* round 82: the private arms are linked to nothing: each root's world is its local, then the rest */
@@ -232,6 +233,7 @@ static void fresh(void) {
   tfp_arm_drive_set_host(&host);
   forget_calls();
   fault_set_at = 0, not_executable = 0, evaluates = 0, evaluates_rig = evaluates_glove = evaluates_tree = cascades_rig = false;
+  evaluates_body = false;
   vault_fixture = false;
 }
 
@@ -6113,9 +6115,62 @@ static void test_piece_drop_redress(void) {
   CHECK(tfp_arm_drive_release() && !local_cmp(NEW_PIECE, 1, &REST, 64) && !tfp_arm_drive_held());
 }
 
+static void test_crouch_pose(void) {
+  enum { THIGH = 16, KNEE = 17, FOOT = 18, LEG_ARMOR = 625, LEG_CLOTH = 626 };
+  fresh();
+  evaluates_body = true;
+  make_unit(LEG_ARMOR, 2, object_of(BODY), (KNEE << 16) | 2);
+  make_unit(LEG_CLOTH, 2, object_of(BODY), (THIGH << 16) | 2);
+  n32(AVATAR + 0x546a70 + 0xdc + 4 * 4, LEG_ARMOR);
+  n32(AVATAR + 0x546a70 + 0xdc + 14 * 4, LEG_CLOTH);
+  const uint64_t body_resource = UINT64_C(0x4d1c334d294dfa97);
+  put(object_of(BODY) + 0x358, &body_resource, sizeof body_resource);
+  put(worlds_of(BODY), &ID, 64);
+  n32(links_of(BODY) + 4 * THIGH, 1);
+  n32(links_of(BODY) + 4 * KNEE, (THIGH << 16) | 1);
+  n32(links_of(BODY) + 4 * FOOT, (KNEE << 16) | 1);
+  n32(names_of(BODY) + 4 * THIGH, 0x8e1c9de6);
+  n32(names_of(BODY) + 4 * KNEE, 0x8fd2dfec);
+  n32(names_of(BODY) + 4 * FOOT, 0x8eb19d6a);
+  TfpGraftLocal thigh = REST, knee = REST, foot = REST;
+  thigh.position[0] = -.081f; thigh.position[1] = .030f; thigh.position[2] = .332f;
+  knee.position[0] = -.087f; knee.position[1] = .351f; knee.position[2] = .232f;
+  foot.position[0] = .057f; foot.position[1] = -.050f; foot.position[2] = -.416f;
+  put(locals_of(BODY) + THIGH * 64, &thigh, 64);
+  put(locals_of(BODY) + KNEE * 64, &knee, 64);
+  put(locals_of(BODY) + FOOT * 64, &foot, 64);
+  evaluate_all(BODY);
+  const TfpGraftMatrix planted = vault_world(BODY, FOOT);
+  const TfpGraftMatrix unposed = vault_world(BODY, KNEE);
+  put(AVATAR + FP_AVATAR_FLAGS + 9, (uint8_t[]){0x20}, 1);
+  put(AVATAR + FP_AVATAR_FLAGS + 15, (uint8_t[]){2}, 1);
+  tfp_arm_drive_crouch_set(120);
+  CHECK(!tfp_arm_drive_crouch_prepare(WORLD, 1000));
+  CHECK(tfp_arm_drive_crouch_prepare(WORLD, 1008));
+  CHECK(call_count == 5);
+  CHECK(calls[0].unit == BODY && calls[0].node == THIGH && !calls[0].update);
+  CHECK(calls[1].unit == BODY && calls[1].node == FOOT && !calls[1].update);
+  CHECK(calls[2].update && calls[2].unit == BODY && calls[3].unit == LEG_ARMOR && calls[4].unit == LEG_CLOTH);
+  CHECK(vault_world(BODY, KNEE).values[12] < unposed.values[12]);
+  CHECK(fabsf(vault_world(BODY, FOOT).values[12] - planted.values[12]) < .00001f);
+  CHECK(tfp_arm_drive_crouch_restore(WORLD) && stats().crouch_frames == 1 && stats().crouch_restores == 1);
+  CHECK(!local_cmp(BODY, THIGH, &thigh, 64) && !local_cmp(BODY, FOOT, &foot, 64));
+
+  forget_calls();
+  fault_set_at = 2;
+  CHECK(!tfp_arm_drive_crouch_prepare(WORLD, 1016) && tfp_arm_drive_held() != NULL);
+  fault_set_at = 0;
+  CHECK(tfp_arm_drive_release() && !tfp_arm_drive_held());
+  CHECK(!local_cmp(BODY, THIGH, &thigh, 64) && !local_cmp(BODY, FOOT, &foot, 64));
+  request(4);
+  forget_calls();
+  CHECK(!tfp_arm_drive_crouch_prepare(WORLD, 1024) && call_count == 0);
+}
+
 int main(int argc, char **argv) {
   if (argc != 2 && argc != 3) { fprintf(stderr, "usage: arm_drive_test FIXTURE [EVERY-FRAME-FIXTURE]\n"); return 2; }
   load(argv[1]);
+  test_crouch_pose();
   test_vault_mount(true);
   test_vault_mount(false);
   test_vault_turn(true, 8);

@@ -7,6 +7,7 @@
  * Then the retired unit test of the map (tests/native_view_test.c test_fp_graft), refusals of the bind on
  * wrong names and links, and the two ends of the blend. */
 #include "arm_graft.h"
+#include "crouch_pose.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -193,12 +194,30 @@ static void blend_and_bend(void) {
   CHECK(tfp_graft_rigid(&as_matrix));
 }
 
+static void crouch_swivel(void) {
+  TfpGraftMatrix thigh = ID, knee = ID, foot = ID, local[2];
+  thigh.values[12] = -.081f; thigh.values[13] = .030f; thigh.values[14] = .332f;
+  knee.values[12] = -.168f; knee.values[13] = .381f; knee.values[14] = .564f;
+  foot.values[12] = -.111f; foot.values[13] = .331f; foot.values[14] = .148f;
+  CHECK(tfp_crouch_swivel(&ID, &ID, &thigh, &knee, &foot, 15, local));
+  const TfpGraftMatrix knee_local = tfp_graft_relative(&knee, &thigh);
+  const TfpGraftMatrix knee_shown = tfp_graft_product(&knee_local, &local[0]);
+  const TfpGraftMatrix planted = tfp_graft_product(&local[1], &knee_shown);
+  CHECK(knee_shown.values[12] < knee.values[12] - .090f);
+  CHECK(knee_shown.values[14] < knee.values[14] - .020f);
+  for (unsigned i = 0; i < 16; ++i) CHECK(fabsf(planted.values[i] - foot.values[i]) < .00001f);
+  for (unsigned i = 12; i < 15; ++i) CHECK(local[0].values[i] == thigh.values[i]);
+  CHECK(!tfp_crouch_swivel(&ID, &ID, &thigh, &knee, &thigh, 15, local));
+  CHECK(!tfp_crouch_swivel(&ID, &ID, &thigh, &knee, &foot, 16, local));
+}
+
 int main(int argc, char **argv) {
   if (argc < 2) { fprintf(stderr, "usage: arm_graft_test FIXTURE...\n"); return 2; }
   for (int i = 1; i < argc; i++) fixture(argv[i]);
   retired_unit_test();
   refusals();
   blend_and_bend();
+  crouch_swivel();
   printf("arm graft: %u checks passed\n", checks);
   return 0;
 }

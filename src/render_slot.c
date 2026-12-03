@@ -91,6 +91,7 @@ static uint32_t prepared_body;
 static uint64_t prepared_world;
 static void (*camera_probe)(uint64_t world, uint64_t camera);
 static bool camera_entry_enabled;
+static uint64_t crouch_world;
 static unsigned camera_entries, camera_entry_restores; /* game thread */
 static unsigned swap_exits, swap_exit_restores;
 void tfp_render_slot_set_visibility_probe(uint32_t (*probe)(uint64_t world, bool prepare)) { visibility_probe = probe; }
@@ -881,6 +882,8 @@ const TfpWinHook *tfp_render_slot_hook(void) {
   return &hook;
 }
 void tfp_render_slot_tick(void) {
+  tfp_arm_drive_crouch_restore(0);
+  crouch_world = 0;
   tick_ms = GetTickCount64();
   InterlockedExchange(&tick_thread, (LONG)GetCurrentThreadId());
 }
@@ -926,6 +929,7 @@ static __declspec(noinline) void render_thunk(void *world, void *camera, void *v
   bool acted = false, eye_held = false;
   bool swap_exit = false;
   bool restore_visibility = false;
+  bool restore_crouch = false;
   TfpCameraDrawEntry eye;
   TfpWritePointDraw drawn = {false, false, false};
   InterlockedIncrement(&inflight);
@@ -944,6 +948,8 @@ static __declspec(noinline) void render_thunk(void *world, void *camera, void *v
       stamp(3);
       const uint64_t render_world = (uint64_t)(uintptr_t)world;
       const uint64_t render_camera = (uint64_t)(uintptr_t)camera;
+      restore_crouch = crouch_world == render_world && render_world != 0;
+      if (restore_crouch) crouch_world = 0;
       const uint32_t hidden = visibility_probe ? visibility_probe(render_world, false) : 0;
       restore_visibility = visibility_restore && visibility_pending && visibility_pending();
       const uint32_t swap_body = prepared_world == render_world && hidden == prepared_body ? hidden : 0;
@@ -964,7 +970,7 @@ static __declspec(noinline) void render_thunk(void *world, void *camera, void *v
       InterlockedIncrement(&miss_draws);
       if (drawn.missed) InterlockedIncrement(&miss_missed);
       acted = drawn.acted;
-      if (!acted && !eye_held && !restore_visibility) depth = 0;
+      if (!acted && !eye_held && !restore_visibility && !restore_crouch) depth = 0;
     }
   }
   /* An exception of the engine's own passes through; the game's values still go back and the count still comes down. */
@@ -981,7 +987,8 @@ static __declspec(noinline) void render_thunk(void *world, void *camera, void *v
     }
     tfp_write_point_draw_end(&wp, &drawn, &drive_ops);
     if (restore_visibility) visibility_restore();
-    if (acted || eye_held || restore_visibility) depth = 0;
+    if (restore_crouch) tfp_arm_drive_crouch_restore((uint64_t)(uintptr_t)world);
+    if (acted || eye_held || restore_visibility || restore_crouch) depth = 0;
     InterlockedDecrement(&inflight);
   }
 }
@@ -1007,6 +1014,8 @@ static void write_point(int i, uint64_t world) {
   }
   tfp_write_point_set(&wp, tfp_render_slot_point());
   tfp_write_point_early(&wp, (unsigned)i + 1, world, &drive_ops);
+  if (i == TFP_WRITE_POINT_PREPARE - 1)
+    crouch_world = tfp_arm_drive_crouch_prepare(world, GetTickCount64()) ? world : 0;
   depth = 0;
 }
 typedef void (*WorldDt)(void *, float, void *, void *);   /* update_animations (world, dt, r8, r9) */

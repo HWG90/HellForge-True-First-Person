@@ -6128,3 +6128,32 @@ before it wrote the timestamp sidecar.
 [Crouched movement and weapon cycle](/home/goose/.cache/tfp-knee-motion.XUsUYzNy/swivel-strafe-reload.mp4) ·
 [Movement and grip measurements](/home/goose/.cache/tfp-knee-motion.XUsUYzNy/motion-results.json) ·
 [Ammunition readings](/home/goose/.cache/tfp-knee-motion.XUsUYzNy/swivel-ammo.json)
+
+#### Verify the native C crouch adjustment on RC3
+
+The C drive refreshes the posed body and its left-leg appearance
+units before render preparation. At draw return it restores the
+original thigh and foot locals that it still owns. The avatar and
+rig prove the engine render world through their units. The player
+snapshot's gameplay registry is a separate object.
+
+The Liberator used its Vertical Grip and extended magazine in Riggs'
+Room. At 120° FOV, the 15° adjustment cleared space between the knee
+and the left forearm and kept the leg visible on the deeper look.
+All 233 crouched-reload draws held 15°. The loaded count went from
+46 to 43, returned to 46 including the chambered round, then fell to
+44 on the follow-up burst. During the preceding crouched pan and
+strafe the wrist stayed within 0.12 mm of its solved grip target in
+225 sampled draws.
+
+At 80° FOV the crouched pose stayed neutral. At 120° the pose eased
+out in full aim, returned at the hip and eased out when standing.
+The loader identified the same DLL packaged in RC3. Across the two
+captures and the subsequent aim checks, 3,450 adjusted poses had
+3,450 restorations and zero pose refusals.
+
+[RC3 bundle](/home/goose/Projects/HellForge/Backports/true-first-person/work/release/True-First-Person-0.7.1-HellForge-25480438-RC3.zip) ·
+[Liberator crouch and reload footage](/home/goose/.cache/tfp-crouch-c.zAA0cu2a/native-crouch-reload.mp4) ·
+[Matched pose comparison](/home/goose/.cache/tfp-crouch-c.zAA0cu2a/native-crouch-comparison.jpg) ·
+[Reload and grip measurements](/home/goose/.cache/tfp-crouch-c.zAA0cu2a/native-crouch-proof.json) ·
+[Field-of-view and full-aim checks](/home/goose/.cache/tfp-crouch-c.zAA0cu2a/native-guards.json)

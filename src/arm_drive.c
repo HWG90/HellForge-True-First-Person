@@ -71,6 +71,7 @@
 #include "snapshot.h"
 #include "private_arms.h"
 #include "vault_mount.h"
+#include "crouch_pose.h"
 #include <float.h>
 #include <stdio.h>
 
@@ -132,6 +133,15 @@ typedef struct Kept { /* one weapon's resting alignment in one stance, for this 
   TfpGraftMatrix source; /* the body's socket in the head's frame when it was measured */
 } Kept;
 typedef struct Part { uint32_t ref, depth; uintptr_t object, parent, graph_owner; } Part;   /* tree:4-7 */
+enum { CROUCH_THIGH = 16, CROUCH_KNEE = 17, CROUCH_FOOT = 18 };
+static const unsigned crouch_nodes[] = {CROUCH_THIGH, CROUCH_FOOT};
+typedef struct CrouchLease {
+  uintptr_t body, world, locals, worlds;
+  uint32_t ref;
+  unsigned written, count;
+  Part legs[3];
+  TfpGraftLocal game[2], posed[2];
+} CrouchLease;
 typedef struct Tree { Part units[TREE_UNITS]; unsigned count; } Tree;
 typedef struct Units {
   uintptr_t world, body, rig, weapon, avatar_owner, camera;
@@ -417,6 +427,11 @@ static struct {
     PlantMelee melee;
   } plant;
   bool plant_melee_on;
+  struct {
+    float limit, degrees;
+    uint64_t tick;
+    CrouchLease lease;
+  } crouch;
   uint64_t melee_started; /* local avatar's native firearm melee ability */
   uintptr_t melee_world;
   uint32_t melee_avatar;
@@ -1855,6 +1870,138 @@ static void vis_point(TfpArmDriveVisPoint *p, float m) {
 static bool world_of(uintptr_t object, uint32_t node, TfpGraftMatrix *out) {
   uintptr_t worlds;
   return ptr(object + L_UNIT_WORLDS, &worlds) && rd(worlds + 64 * (uintptr_t)node, out, sizeof *out) && tfp_graft_rigid(out);
+}
+
+/* Refresh the linked appearance units as well as the skeleton. The
+ * skinning of the visible leg otherwise keeps the unadjusted pose. */
+static bool crouch_refresh(const CrouchLease *lease, const Api *a, bool applying) {
+  if (!update(a, lease->world, lease->ref)) return false;
+  for (unsigned i = 0; i < lease->count; ++i) {
+    const Part *leg = &lease->legs[i];
+    if (!part_owner(lease->world, leg)) {
+      if (applying) return false;
+      continue;
+    }
+    if (!update(a, lease->world, leg->ref)) return false;
+  }
+  return true;
+}
+
+bool tfp_arm_drive_crouch_restore(uint64_t world) {
+  CrouchLease *lease = &d.crouch.lease;
+  if (!lease->written || (world && lease->world != world)) return true;
+  if (!generation_retired(lease->ref)) {
+    uintptr_t current_world, locals, worlds;
+    Api a;
+    if (unit(lease->ref) != lease->body || !ptr(lease->body + L_UNIT_WORLD, &current_world) ||
+        current_world != lease->world || !ptr(lease->body + L_UNIT_LOCALS, &locals) || locals != lease->locals ||
+        !ptr(lease->body + L_UNIT_WORLDS, &worlds) || worlds != lease->worlds || !api(&a)) return false;
+    for (unsigned i = 0; i < 2; ++i) {
+      if (!(lease->written & (1u << i))) continue;
+      TfpGraftLocal current;
+      if (!rd(locals + crouch_nodes[i] * sizeof current, &current, sizeof current)) return false;
+      const TfpGraftLocal original = tfp_graft_underlying(true, &lease->game[i], &lease->posed[i], current);
+      if (memcmp(&current, &original, 48) &&
+          !d.host.set_local(d.host.user, a.set_local, lease->ref, crouch_nodes[i], &original)) return false;
+    }
+    if (!crouch_refresh(lease, &a, false)) return false;
+  }
+  *lease = (CrouchLease){0};
+  ++d.stats.crouch_restores;
+  return true;
+}
+
+void tfp_arm_drive_crouch_set(float fov) {
+  d.crouch.limit = 15 * fmaxf(0, fminf(1, (fov - 90) / 30));
+}
+
+static bool crouch_leg_parts(const Units *u, CrouchLease *lease) {
+  uint32_t parts[30];
+  if (!rd(u->avatar_owner + B_AVATAR_PARTS + (uintptr_t)u->avatar_index * 0x1b8 + 0xdc, parts, sizeof parts)) return false;
+  for (unsigned layer = 0; layer < 3; ++layer) {
+    const uint32_t ref = parts[layer * 10 + 4];
+    if (!ref || ref == UINT32_MAX) continue;
+    unsigned i = 0;
+    while (i < lease->count && lease->legs[i].ref != ref) ++i;
+    if (i < lease->count) continue;
+    Part leg = {.ref = ref, .object = unit(ref), .parent = u->body, .graph_owner = u->body};
+    if (!leg.object || !part_owner(u->world, &leg)) return false;
+    lease->legs[lease->count++] = leg;
+  }
+  return lease->count > 0;
+}
+
+bool tfp_arm_drive_crouch_prepare(uint64_t world, uint64_t now) {
+  if (!d.has_host || !tfp_arm_drive_crouch_restore(0) || !(d.crouch.limit > 0 || d.crouch.degrees > 0)) return false;
+  TfpSnapshot s;
+  Units u;
+  /* The snapshot's world is the gameplay registry. The render world
+   * is proven separately through the avatar and rig's engine units. */
+  if (!tfp_snapshot(mem(), TFP_SNAPSHOT_PLAYER, &s, NULL, 0) ||
+      s.camera_kind != 6 || s.seated || (s.blocked && !s.reloading) ||
+      prove((uintptr_t)world, &s, true, &u) != TFP_ARM_NONE) {
+    d.crouch.tick = 0;
+    d.crouch.degrees = 0;
+    return false;
+  }
+  const unsigned posture = (s.flags[9] >> 5) & 3;
+  const float target = posture == 1 && !(s.flags[10] & 2) && !s.aiming && !s.shoulder_aim ? d.crouch.limit : 0;
+  const unsigned ms = d.crouch.tick && now >= d.crouch.tick && now - d.crouch.tick <= 50 ?
+      (unsigned)(now - d.crouch.tick) : 0;
+  d.crouch.tick = now;
+  const float step = .095f * ms;
+  d.crouch.degrees += fmaxf(-step, fminf(step, target - d.crouch.degrees));
+  if (!(d.crouch.degrees > 0)) return false;
+
+  CrouchLease lease = {.body = u.body, .world = world, .ref = u.body_ref};
+  TfpGraftMatrix root, parent, thigh, knee, foot, local[2];
+  uint64_t resource;
+  uintptr_t names, links;
+  uint32_t count, chain[3], hashes[3];
+  Api a;
+  if (!rd(u.body + L_UNIT_RESOURCE, &resource, sizeof resource) || resource != UINT64_C(0x4d1c334d294dfa97) ||
+      !u32(u.body + L_UNIT_NODES, &count) || count != TFP_GRAFT_BODY_NODES ||
+      !ptr(u.body + L_UNIT_NAMES, &names) || !rd(names + CROUCH_THIGH * 4, hashes, sizeof hashes) ||
+      hashes[0] != 0x8e1c9de6 || hashes[1] != 0x8fd2dfec || hashes[2] != 0x8eb19d6a ||
+      !ptr(u.body + L_UNIT_LINKS, &links) || !rd(links + CROUCH_THIGH * 4, chain, sizeof chain) ||
+      (uint16_t)chain[0] != 1 || (chain[0] >> 16) >= CROUCH_THIGH ||
+      chain[1] != ((CROUCH_THIGH << 16) | 1) || chain[2] != ((CROUCH_KNEE << 16) | 1) ||
+      !ptr(u.body + L_UNIT_LOCALS, &lease.locals) || !ptr(u.body + L_UNIT_WORLDS, &lease.worlds) ||
+      !crouch_leg_parts(&u, &lease) || !api(&a) ||
+      !world_of(u.body, 0, &root) || !world_of(u.body, chain[0] >> 16, &parent) ||
+      !world_of(u.body, CROUCH_THIGH, &thigh) || !world_of(u.body, CROUCH_KNEE, &knee) || !world_of(u.body, CROUCH_FOOT, &foot) ||
+      !tfp_crouch_swivel(&root, &parent, &thigh, &knee, &foot, d.crouch.degrees, local)) {
+    ++d.stats.crouch_refused;
+    return false;
+  }
+  for (unsigned i = 0; i < 2; ++i) {
+    if (!rd(lease.locals + crouch_nodes[i] * sizeof lease.game[i], &lease.game[i], sizeof lease.game[i])) return false;
+    lease.posed[i] = lease.game[i];
+    tfp_graft_set_local(&lease.posed[i], &local[i]);
+  }
+  d.crouch.lease = lease;
+  for (unsigned i = 0; i < 2; ++i) {
+    d.crouch.lease.written |= 1u << i;
+    if (!d.host.set_local(d.host.user, a.set_local, lease.ref, crouch_nodes[i], &lease.posed[i])) {
+      ++d.stats.crouch_refused;
+      tfp_arm_drive_crouch_restore(world);
+      return false;
+    }
+  }
+  TfpGraftMatrix planted;
+  if (!crouch_refresh(&lease, &a, true) || !world_of(u.body, CROUCH_FOOT, &planted) ||
+      hypotf(hypotf(planted.values[12]-foot.values[12], planted.values[13]-foot.values[13]),
+             planted.values[14]-foot.values[14]) > .004f) {
+    ++d.stats.crouch_refused;
+    tfp_arm_drive_crouch_restore(world);
+    return false;
+  }
+  ++d.stats.crouch_frames;
+  d.stats.crouch_degrees = d.crouch.degrees;
+  return true;
+}
+float tfp_arm_drive_crouch_draw_angle(void) {
+  return d.crouch.lease.written ? d.stats.crouch_degrees : 0;
 }
 static void vault_owner(const Units *u, uint32_t mask) {
   if (!d.vault.translation && !(d.vault.rotation && (mask == 0x20 || d.vault.turn.tick))) return;
@@ -4329,12 +4476,16 @@ void tfp_arm_drive_after_render(void) {
 bool tfp_arm_drive_release(void) {
   d.vault.timing = (TfpVaultMount){0};
   d.vault.turn = (TfpVaultTurn){0};
-  if (!d.has_host || (!d.owned && !d.gik.owned && !d.drop.count)) return true;
+  const bool crouch = tfp_arm_drive_crouch_restore(0);
+  d.crouch.tick = 0;
+  d.crouch.degrees = 0;
+  if (!d.has_host || (!d.owned && !d.gik.owned && !d.drop.count)) return crouch;
   d.bound = false;
   const bool rig = restore(), gun = gik_restore(), pieces = drop_release(NULL);
-  return rig && gun && pieces;
+  return crouch && rig && gun && pieces;
 }
 const char *tfp_arm_drive_held(void) {
+  if (d.crouch.lease.written) return "the crouch pose still holds the diver's joint records";
   if (d.owned) return "the arm drive has not put the first-person rig's own joint poses back";
   if (d.drop.count) return "the arm drive has not put the arm pieces' own collar records back";
   return d.gik.owned ? "the arm drive has not put the gun's own IK_left node back" : NULL;

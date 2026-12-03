@@ -802,7 +802,7 @@ static unsigned head_draw_count;
 typedef struct DrawViewSample {
   uint64_t frame, world, camera;
   double tick;
-  float eye[3], fov;
+  float eye[3], fov, crouch;
 } DrawViewSample;
 static DrawViewSample draw_view_samples[16];
 static unsigned draw_view_count;
@@ -834,6 +834,7 @@ static void draw_view_sample(uint64_t world, uint64_t camera) {
   const double tick = 1000.0 * (double)perf_qpc() / (double)frequency.QuadPart;
   DrawViewSample *sample = &draw_view_samples[draw_view_count++];
   *sample = (DrawViewSample){.frame=frame, .world=world, .camera=camera, .tick=tick, .fov=fields.fov};
+  sample->crouch = tfp_arm_drive_crouch_draw_angle();
   memcpy(sample->eye, matrix.values + 12, sizeof sample->eye);
 }
 
@@ -862,6 +863,8 @@ static void draw_view_note(void) {
     say("DrawView: frame=%llu tick=%.3f world=%llx camera=%llx eye=(%.5f %.5f %.5f) fov=%.6f",
         (unsigned long long)sample->frame, sample->tick, (unsigned long long)sample->world, (unsigned long long)sample->camera,
         (double)sample->eye[0], (double)sample->eye[1], (double)sample->eye[2], (double)sample->fov);
+    if (sample->crouch > 0)
+      say("CrouchDraw: frame=%llu angle=%.3f", (unsigned long long)sample->frame, (double)sample->crouch);
   }
   draw_view_count = 0;
 }
@@ -1006,6 +1009,7 @@ static bool arms_option; /* round 78: the option's own answer, under shake_try.t
  * sockets=all or N,N,... (rig nodes), pieces=N,N,... (the bound arm units, 0 based; none given: the rule's), fov=DEGREES
  * (the shown field of view instead of the user's). */
 static int piece_try_mm = -1, piece_try_fov;
+static bool crouch_try_off;
 static uint64_t piece_try_sockets;
 static unsigned piece_try_pieces;
 static double shown_fov_degrees(void) {
@@ -1029,6 +1033,7 @@ static void piece_try_poll(uint64_t now) {
   piece_try_mm = d ? (int)(atof(d + 5) * 10 + .5) : -1;
   if (piece_try_mm > 300) piece_try_mm = 300;
   piece_try_fov = f ? atoi(f + 4) : 0;
+  crouch_try_off = strstr(text, "knee=off") != NULL;
   if (piece_try_fov && (piece_try_fov < 50 || piece_try_fov > 120)) piece_try_fov = 0;
   piece_try_sockets = 0, piece_try_pieces = 0;
   if (s) {
@@ -1462,7 +1467,10 @@ static void arms_tick(void) {
    * against it. Nothing of the rig is written then. */
   /* round 67b: also with game_ik_off.txt, for the probe ("Grip: visible hand:"); the left arm's reach only with visible_hand_on.txt */
   const bool ik_alone = !arms_live && !arms_bend && !grip_off && tfp_wire_settings_first_person_arms(&wire) && wire.controller.enabled;
-  const bool hooked = wanted || ik_alone || (swap_exit_supported && wire.controller.enabled);
+  const double crouch_fov = wire.controller.enabled && tfp_locked_view_camera_lock(&wire) &&
+      tfp_locked_view_fov_lock(&wire) && !crouch_try_off ? shown_fov_degrees() : 0;
+  tfp_arm_drive_crouch_set((float)crouch_fov);
+  const bool hooked = wanted || ik_alone || crouch_fov > 90 || (swap_exit_supported && wire.controller.enabled);
   if (!arm_points) { /* round 70: the option is live: Animated arms on at the draw, off before the preparation. Round 81's check: the
                       * preparation's slot, the skin hook, the early refill and the quiet put-back follow it (src/write_point.h
                       * tfp_write_point_sync / _live): with Animated arms on nothing of them is in or runs (main's frame) */
@@ -1472,7 +1480,7 @@ static void arms_tick(void) {
     const bool animated = arms_live || arms_bend;
     const bool prepare_animated = anim_point_lever >= 0 ? anim_point_lever == 1 : animated_prepare; /* round 85 */
     TfpWritePointWant want = tfp_write_point_want_animated(animated, arms_draw, visible_hand_on, false, prepare_animated);
-    if (head_draw_probe_on) want.slots |= 1u << (TFP_WRITE_POINT_PREPARE - 1);
+    if (head_draw_probe_on || crouch_fov > 90) want.slots |= 1u << (TFP_WRITE_POINT_PREPARE - 1);
     if (skin_hold) want = tfp_write_point_hold_skin(want);
     const unsigned points = tfp_render_slot_points_in();
     const bool skin_hooked = tfp_render_slot_skin_hooked();
@@ -2058,6 +2066,15 @@ static void arms_tick(void) {
   next_note = now + 1000;
   TfpArmDriveStats s;
   tfp_arm_drive_stats(&s);
+  if (s.crouch_frames != before.crouch_frames || s.crouch_restores != before.crouch_restores ||
+      s.crouch_refused != before.crouch_refused) {
+    say("Crouch pose: frames=%llu restored=%llu refused=%llu angle=%.3f",
+        (unsigned long long)s.crouch_frames, (unsigned long long)s.crouch_restores,
+        (unsigned long long)s.crouch_refused, (double)s.crouch_degrees);
+    before.crouch_frames = s.crouch_frames;
+    before.crouch_restores = s.crouch_restores;
+    before.crouch_refused = s.crouch_refused;
+  }
   if (s.frames != before.frames || s.refused != before.refused || s.idle != before.idle || s.restores != before.restores) {
     say("Arms: +%llu frames driven, %llu joints, %llu pieces refreshed, binds %llu, refused %llu (%s); +%llu frames in another camera, %u joints held",
         (unsigned long long)(s.frames - before.frames), (unsigned long long)(s.joints - before.joints), (unsigned long long)(s.pieces - before.pieces),

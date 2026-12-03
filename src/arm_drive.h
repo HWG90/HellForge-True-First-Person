@@ -88,6 +88,8 @@ typedef struct TfpArmDriveStats {
   uint64_t redressed; /* round 83: times the bound body's arm pieces changed under the same binding (an armour change) */
   uint64_t refused;  /* primary renders while switched on, in the native view, that were not driven */
   uint64_t idle;     /* primary renders while switched on with another camera kind than 6 */
+  uint64_t crouch_frames, crouch_restores, crouch_refused;
+  float crouch_degrees;
   uint64_t restores; /* times the game's own values were put back */
   uint64_t reach_restores; /* round 67b: of the left arm's reach with Animated arms off (visible_hand_on.txt), counted apart so
                             * that its put-back after every draw does not make the "Arms:" line come every second */
@@ -229,6 +231,10 @@ void tfp_arm_drive_probe(uint32_t gun, TfpArmDriveProbe *out);
  * Returns true when tfp_arm_drive_after_render must be called once the render call has returned. */
 bool tfp_arm_drive_render(uint64_t world, bool game_thread);
 void tfp_arm_drive_after_render(void);
+void tfp_arm_drive_crouch_set(float fov);
+bool tfp_arm_drive_crouch_prepare(uint64_t world, uint64_t now);
+bool tfp_arm_drive_crouch_restore(uint64_t world);
+float tfp_arm_drive_crouch_draw_angle(void);
 /* Game thread only (the tick). Puts the game's own values back if any joint still holds this mod's.
  * true: nothing is held any more. */
 bool tfp_arm_drive_release(void);
