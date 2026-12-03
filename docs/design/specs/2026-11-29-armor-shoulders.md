@@ -406,3 +406,34 @@ game's ownership of the armor.
 [Collar and spine comparison](/home/goose/.cache/tfp-spine-sleeves.ovHmabZW/body-spine-comparison.jpg) ·
 [Displacement measurements](/home/goose/.cache/tfp-spine-sleeves.ovHmabZW/spine-proof.json) ·
 [Native B-01 spine link state](/home/goose/.cache/tfp-spine-sleeves.ovHmabZW/ordinary-rig-spine-links.json)
+
+### Isolate the obstructing sleeve before the weapon swap
+
+In Riggs' Room, RC3 applied Roadblock while crouched at 120° FOV
+with the fitted Adjudicator held. Each group was hidden separately
+in the camera pass and then restored. The comparison used the
+same held rifle, rig and armor throughout. The left undergarment
+sleeve at appearance layer 1, slot 6, removed the foreground
+obstruction on its own. Its default meshes all came back on
+restoration, along with the obstruction. Hiding the right sleeve
+or the outer arm shells left the obstruction in place. The torso
+and shoulder passes were already hidden during this check.
+
+The left sleeve also carries the visible cloth between the hand
+and the elbow. With it hidden, the hand and forearm shell looked
+disconnected. The ordinary weapon swap reattached that same
+sleeve and produced a continuous forearm in the view. A whole-unit
+mask is unsuitable for the period after a live armor change. The
+existing short mask for the weapon swap covers a different
+transition.
+
+A draw-only sleeve pose can use the verified name mapping from
+the body joints to the rig. It needs to reproduce the native
+attachment pose, including the case where the rig has no link for
+a body's spine joint. It also needs to recheck sleeve identity
+before using a previous frame's skin palette, since a redress
+changes the appearance units without changing the rig or weapon.
+
+[Layer comparison](/home/goose/.cache/tfp-sleeve-layers.MnUXm15l/armor-layer-comparison.jpg) ·
+[Recorded mask sequence](/home/goose/.cache/tfp-sleeve-layers.MnUXm15l/armor-layer-sequence.mp4) ·
+[Camera and mask readback](/home/goose/.cache/tfp-sleeve-layers.MnUXm15l/armor-layer-phases.json)
