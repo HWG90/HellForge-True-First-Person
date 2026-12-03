@@ -5947,3 +5947,33 @@ zero mask writes.
 [Field-of-view measurements](/home/goose/.cache/tfp-liberator-swap-fov.KJUsfE1i/fov-proof.json) ·
 [Scoped swap footage](/home/goose/.cache/tfp-liberator-swap-fov.KJUsfE1i/liberator-scoped-swap-comparison.mp4) ·
 [Grip and reload measurements](/home/goose/.cache/tfp-liberator-swap-fov.KJUsfE1i/liberator-mask-proof.json)
+
+### Check the fitted Punisher Plasma on 0.7.1 RC2
+
+The DLL from the clean RC2 install ran at 120 FPS in Riggs' Room with
+the Punisher Plasma and Vertical Grip. Two moving swaps interrupted a
+reload after 140 mm of pump travel. Both left the weapon empty, resumed
+the reload to ten rounds and fired a follow-up shot. With Animated Arms
+on the wrist returned within 2 mm of the grip in 235 ms. With it off
+this took 226 ms. Every reload draw had a fitted target.
+
+The standing and prone swaps also fired after returning to the Plasma.
+The prone regrip settled in 302 ms. Its camera moved at most 12.1 mm
+between consecutive draws around the outgoing handoff and 13.6 mm
+around the return. The five replays held 80°, drew consecutively and
+fired with the support wrist within 0.20 mm of its fitted target. Each
+temporary sleeve mask was restored.
+
+The wide-FOV crouch is a separate visibility issue. At 120° FOV
+and about 25° down, a dark silhouette rose beside the receiver.
+Temporarily hiding the 11 camera mesh flags on the two left-leg
+appearance units removed most of the silhouette. The right leg and
+hips had much smaller effects. Restoring the flags brought back the
+silhouette. The Discord screenshot leaves the original posture and
+FOV open. This test confirms the source of the shape in Riggs' Room.
+
+[Reload and swap measurements](/home/goose/.cache/tfp-rc2-plasma.DbsZ7w6t/rc2-plasma-proof.json) ·
+[Animated Arms on and off](/home/goose/.cache/tfp-rc2-plasma.DbsZ7w6t/plasma-pump-comparison.mp4) ·
+[Prone swap footage](/home/goose/.cache/tfp-rc2-plasma.DbsZ7w6t/plasma-prone-swap.mp4) ·
+[Wide crouch comparison](/home/goose/.cache/tfp-rc2-plasma.DbsZ7w6t/crouch-visibility-comparison.png) ·
+[Mesh visibility measurements](/home/goose/.cache/tfp-rc2-plasma.DbsZ7w6t/rc2-plasma-crouch-proof.json)
