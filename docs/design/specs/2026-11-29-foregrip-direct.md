@@ -5705,3 +5705,30 @@ implementation pass with the fix.
 [Half-speed comparison](/home/goose/.cache/tfp-regular-reload-swap-retake.ySC2Xa48/liberator-reload-swap-pacing.mp4) ·
 [Paired camera measurements](/home/goose/.cache/tfp-regular-reload-swap-retake.ySC2Xa48/swap-entry-comparison.json) ·
 [Reload and grip measurements](/home/goose/.cache/tfp-regular-reload-swap-retake.ySC2Xa48/regular-reload-swap-proof.json)
+
+### Replay the interrupted reload swaps at 120 FPS
+
+Riggs’ Room replayed the same movements with the staged 0.7.1 DLL
+and the local camera fix from `5b5a222`. Both runs used the fitted
+Liberator and matched the tactical and empty reload interruption
+phases. The game draw trace had median intervals of 8.42–8.44 ms.
+The comparison footage was recorded at 60 FPS.
+
+| Peak camera travel per draw | Staged 0.7.1 | Local camera fix |
+| --- | ---: | ---: |
+| Tactical reload to sidearm | 32.90 mm | 33.03 mm |
+| Empty reload to sidearm | 33.10 mm | 33.10 mm |
+| Tactical return to Liberator | 34.74 mm | 34.78 mm |
+| Empty return to Liberator | 34.42 mm | 34.76 mm |
+
+The local fix’s peak differed from the staged build by at most
+0.35 mm across these four windows. All four reloads resumed, both
+builds held 80° through both swaps, and each follow-up shot fired.
+The camera trace had consecutive draws and the support wrist was
+within 0.30 mm of the fitted grip on every follow-up shot. Together
+with the 60 FPS comparison, the measurements show lower peaks
+at 60 FPS and comparable camera pacing at 120 FPS.
+
+[Paired camera measurements](/home/goose/.cache/tfp-reload-swap-120-candidate.CLFdM8TA/swap-entry-comparison.json) ·
+[Draw cadence](/home/goose/.cache/tfp-reload-swap-120-candidate.CLFdM8TA/120-draw-cadence.json) ·
+[Half-speed comparison](/home/goose/.cache/tfp-reload-swap-120-candidate.CLFdM8TA/liberator-reload-swap-pacing.mp4)
