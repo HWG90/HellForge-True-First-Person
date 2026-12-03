@@ -6956,6 +6956,34 @@ Animated Arms on and off.
 
 [Matched pre-spawn port measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-render-submission/pre-spawn-port-comparison.json)
 
+#### Capture the RC4 comparison in both Animated Arms modes
+
+The fitted SG-8 completed one stationary shot and one strafe
+in each direction per arm setting in Riggs’ Room. The observer
+matched the ownership and ammunition edge, the ejection
+event, the shell slot in the simulation and drawn copies,
+and the receiver port in the next palette. Across six
+shots the pump dispatched after 498.9–501.1 ms, and the
+draw copy received the shell 3.1–3.7 ms later. The largest
+moving offset was 54.70 mm with Animated Arms off and
+53.02 mm with them on. The user's fitted Adjudicator
+and saved settings were restored after the control.
+
+The comparison scorer requires a reproduced moving offset
+in each control mode. It checks all candidate shots against
+the drawn port and checks pump and draw-copy timings against
+the matched control. Its rejection cases include the
+original moving offset, a displaced stationary shell, changed
+pump timing and delayed draw submission. The rollback runner
+was rehearsed in a local fixture for success, score failure,
+a game exit during capture, and a failure before startup.
+The active RC4 profile passed the read-only checks. The
+current window has no verified video source, so the RC4
+comparison measures the draw buffer without video frames.
+
+[RC4 comparison measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/aceee1b/comparison/control.40wTVCFm/control-score.json) ·
+[Staged comparison runner](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/aceee1b/comparison/run.sh)
+
 #### Time the fitted Adjudicator's moving regrip on RC4
 
 One filmed strafe reload in each Animated Arms mode captured
