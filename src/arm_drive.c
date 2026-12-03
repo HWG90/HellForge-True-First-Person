@@ -2543,11 +2543,11 @@ static ReloadAmmo reload_bolt_ammo(const Units *u) {
   uint32_t index, feed[3], stock[2];
   if (!u->weapon_descriptor || !rd(u->weapon + L_UNIT_RESOURCE, &receiver, sizeof receiver))
     return RELOAD_AMMO_UNKNOWN;
-  /* The Penetrator uses the Liberator receiver family. Its owned gameplay
-   * descriptor distinguishes the verified bolt cycle from other variants. */
+  /* The Liberator and Penetrator share a receiver identifier. Verify the
+   * gameplay descriptor before using the bolt cue for either rifle. */
   if (receiver != ADJUDICATOR_RESOURCE &&
       (receiver != LIBERATOR_RESOURCE || !rd(u->weapon_descriptor, &resource, sizeof resource) ||
-       resource != PENETRATOR_RESOURCE))
+       (resource != LIBERATOR_RESOURCE && resource != PENETRATOR_RESOURCE)))
     return RELOAD_AMMO_UNKNOWN;
   if (!ptr(mem()->game + 0x3326648, &manager) ||
       !fp_map(mem(), manager + 0x20, u->weapon_entity, 4096, &index) ||

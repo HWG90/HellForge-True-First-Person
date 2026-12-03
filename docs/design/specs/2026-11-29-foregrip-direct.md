@@ -7532,15 +7532,44 @@ the same chamber and native-carry cues as the Adjudicator. A replay
 aligned the separately measured chamber edge to the sampled wrist
 poses by reload exit. With either arm setting, the first eligible
 draw was about 35 ms before the flag cleared. The new fixture fails
-against the previous source on the Penetrator's early reach. A second
-fixture checks that the base Liberator still uses its existing return
-despite having the same native receiver family. The Windows build
-needs a live retake of the new Penetrator handoff.
+against the previous source on the Penetrator's early reach. The base
+Liberator initially kept its existing return until it could be measured
+on its own. The Windows build needs a live retake of the new Penetrator
+handoff.
 
 [Penetrator RC4 wrist measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/penetrator-empty-return.WvCezNuz/draw-return.json) ·
 [Assist-disabled comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/penetrator-native-return.eDbuHusm/draw-return.json) ·
 [Chamber and wrist replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/penetrator-native-return.eDbuHusm/gate-replay.log) ·
 [Filmed regrip comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/penetrator-empty-return.WvCezNuz/penetrator-regrip-comparison.mp4)
+
+#### Keep the base Liberator through its empty-reload bolt cycle
+
+In Riggs’ Room, the fitted AR-23 opened the guided reach 1.20–1.21 seconds
+before its empty reload cleared. The support wrist moved within 47–48 mm
+of its prior grip position and retreated to 137–138 mm in the two arm
+settings. With Animated Arms off it stayed about 48 mm away for the
+rest of the sample. With Animated Arms on it reached sustained contact
+within 20 mm about 94 ms after the flag cleared.
+
+On the same receiver and Vertical Grip, disabling the early reach
+removed the approach and retreat. The wrist regained sustained contact
+about 197–199 ms after flag exit in both arm settings and stayed within
+13 mm for the roughly one second left in the samples. The original
+Adjudicator was returned to hand, and the Liberator finished with 45
+rounds and two reserve magazines. The game window was unavailable to
+the recorder.
+
+The base Liberator now uses the same chamber and native carry cue as
+the Penetrator. The stock chamber filled about 486–487 ms before the
+drawn reload exit. Replaying the measured wrist and chamber data opened
+the guarded reach about 33 ms before exit. The regression fails against
+the previous source at the empty reload's early reach. The tactical
+reload fixture checks that a round already chambered at the start keeps
+the existing return. The new timing needs an in-game retake.
+
+[RC4 wrist measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-empty-return.TJlhhLAC/draw-return.json) ·
+[Assist-disabled comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-native-return.F9NYC79D/draw-return.json) ·
+[Chamber and wrist replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-empty-return.TJlhhLAC/gate-replay.log)
 
 [Hip and full-aim control](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/report.json) ·
 [Full-aim move ordering](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/provenance/move-ordering.json) ·

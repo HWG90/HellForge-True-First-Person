@@ -6316,7 +6316,8 @@ static void test_planted_fitted_contact(bool enabled) {
 }
 
 typedef enum {
-  RELOAD_STANDARD, RELOAD_BR14_TACTICAL, RELOAD_BR14_EMPTY, RELOAD_PENETRATOR_EMPTY, RELOAD_LIBERATOR_EMPTY
+  RELOAD_STANDARD, RELOAD_BR14_TACTICAL, RELOAD_BR14_EMPTY, RELOAD_PENETRATOR_EMPTY,
+  RELOAD_LIBERATOR_TACTICAL, RELOAD_LIBERATOR_EMPTY
 } ReloadFixture;
 
 static void test_hip_reload_regrip(ReloadFixture fixture) {
@@ -6337,15 +6338,17 @@ static void test_hip_reload_regrip(ReloadFixture fixture) {
   tfp_arm_drive_set_fitted_reload_return(true);
   const uintptr_t ammo = 0x900280000ULL, maps = 0x900290000ULL, descriptors = 0x9002a0000ULL;
   const uintptr_t feed = 0x9002b0000ULL, reserve = 0x9002c0000ULL;
-  const bool guarded_empty = fixture == RELOAD_BR14_EMPTY || fixture == RELOAD_PENETRATOR_EMPTY;
-  const bool empty = guarded_empty || fixture == RELOAD_LIBERATOR_EMPTY;
+  const bool empty = fixture == RELOAD_BR14_EMPTY || fixture == RELOAD_PENETRATOR_EMPTY ||
+                     fixture == RELOAD_LIBERATOR_EMPTY;
+  const bool tactical = fixture == RELOAD_BR14_TACTICAL || fixture == RELOAD_LIBERATOR_TACTICAL;
   if (fixture != RELOAD_STANDARD) {
     TfpSnapshot snapshot;
     CHECK(tfp_snapshot(&memory, TFP_SNAPSHOT_FULL, &snapshot, NULL, 0) && snapshot.weapon_unit == GUN);
     const uint64_t br14 = UINT64_C(0x5fecab819f96a3e8), ar23 = UINT64_C(0x968211c0033dce64);
     const uint64_t ar23p = UINT64_C(0x43cb1033961a2276);
     const bool penetrator = fixture == RELOAD_PENETRATOR_EMPTY;
-    const uint64_t receiver = penetrator || fixture == RELOAD_LIBERATOR_EMPTY ? ar23 : br14;
+    const bool liberator = fixture == RELOAD_LIBERATOR_EMPTY || fixture == RELOAD_LIBERATOR_TACTICAL;
+    const uint64_t receiver = penetrator || liberator ? ar23 : br14;
     const uint64_t resource = penetrator ? ar23p : receiver;
     p64(object_of(GUN) + 0x358, receiver);
     p64(WORLD + FP_ENTITY_ROWS + 24, resource);
@@ -6382,9 +6385,9 @@ static void test_hip_reload_regrip(ReloadFixture fixture) {
       wrist.position[i] += .055f * (native.values[12 + j] - fitting.values[12 + j]) * fore.values[4 * i + j] / native_gap;
 
   uint64_t now = 3136;
-  if (fixture == RELOAD_BR14_TACTICAL) n32(feed + 8, 0);
-  if (guarded_empty) {
-    /* Both verified empty reloads pass the fitting during the bolt cycle.
+  if (tactical) n32(feed + 8, 0);
+  if (empty) {
+    /* The verified empty reloads pass the fitting during the bolt cycle.
      * Keep the support wrist native through that pass and the time it
      * spends away from its learned carry pose. */
     n32(feed, 29), n32(reserve + 4, 29);
@@ -7072,6 +7075,7 @@ int main(int argc, char **argv) {
   test_hip_reload_regrip(RELOAD_BR14_TACTICAL);
   test_hip_reload_regrip(RELOAD_BR14_EMPTY);
   test_hip_reload_regrip(RELOAD_PENETRATOR_EMPTY);
+  test_hip_reload_regrip(RELOAD_LIBERATOR_TACTICAL);
   test_hip_reload_regrip(RELOAD_LIBERATOR_EMPTY);
   test_planted_reload_retained_grip();
   test_planted_fitted_grip();
