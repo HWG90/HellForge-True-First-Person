@@ -286,7 +286,7 @@ static struct {
   unsigned why;
   /* the support hand on the weapon's grip (tfp_arm_drive_set_grip) */
   struct {
-    bool on, one_handed, ready, reload_empty;
+    bool on, one_handed, ready, reload_ammo_known, reload_empty;
     TfpOffhand ik;
     TfpReloadGrip reload;
     TfpReloadGripRetention reload_retention;
@@ -2577,7 +2577,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
     d.grip.reload_capture = (TfpReloadCapture){0};
     memset(&d.grip.aim_reload, 0, sizeof d.grip.aim_reload);
     d.grip.reload_home = 0;
-    d.grip.reload_empty = false;
+    d.grip.reload_ammo_known = d.grip.reload_empty = false;
     d.grip.reload_return_gap = 0;
     d.grip.reload_rig = u->rig_ref;
     d.grip.reload_weapon = u->weapon_ref;
@@ -2604,7 +2604,10 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   d.grip.aim_reload.reload_aimed = aimed_reload;
   if (guided && reloading && !aimed_reload) {
     const Br14Ammo ammo = br14_ammo(u);
-    if (ammo == BR14_AMMO_EMPTY) d.grip.reload_empty = true;
+    if (!d.grip.reload_ammo_known && ammo != BR14_AMMO_UNKNOWN) {
+      d.grip.reload_ammo_known = true;
+      d.grip.reload_empty = ammo == BR14_AMMO_EMPTY;
+    }
     if (d.grip.reload_empty) {
       /* The BR-14 empty reload passes near the fitting before the bolt
        * finishes. Track departure while waiting for the chambered round,
@@ -2613,7 +2616,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
       approach = ammo == BR14_AMMO_CHAMBERED ? .040f : -INFINITY;
     }
   } else if (!reloading) {
-    d.grip.reload_empty = false;
+    d.grip.reload_ammo_known = d.grip.reload_empty = false;
   }
   /* The returning support wrist can steady the receiver while the
    * trigger hand is still working the bolt, including with aim held. */

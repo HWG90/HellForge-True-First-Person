@@ -6171,7 +6171,9 @@ static void test_planted_fitted_contact(bool enabled) {
   tfp_arm_drive_set_hand_trace(false);
 }
 
-static void test_hip_reload_regrip(bool empty) {
+typedef enum { RELOAD_STANDARD, RELOAD_BR14_TACTICAL, RELOAD_BR14_EMPTY } ReloadFixture;
+
+static void test_hip_reload_regrip(ReloadFixture fixture) {
   float ahead[3];
   forward_of_socket(.085f, 0, ahead);
   visible_world(ahead, true);
@@ -6189,7 +6191,8 @@ static void test_hip_reload_regrip(bool empty) {
   tfp_arm_drive_set_fitted_reload_return(true);
   const uintptr_t ammo = 0x900280000ULL, maps = 0x900290000ULL, descriptors = 0x9002a0000ULL;
   const uintptr_t feed = 0x9002b0000ULL, reserve = 0x9002c0000ULL;
-  if (empty) {
+  const bool empty = fixture == RELOAD_BR14_EMPTY;
+  if (fixture != RELOAD_STANDARD) {
     TfpSnapshot snapshot;
     CHECK(tfp_snapshot(&memory, TFP_SNAPSHOT_FULL, &snapshot, NULL, 0) && snapshot.weapon_unit == GUN);
     p64(object_of(GUN) + 0x358, UINT64_C(0x5fecab819f96a3e8));
@@ -6199,6 +6202,7 @@ static void test_hip_reload_regrip(bool empty) {
     p64(ammo + 0x38, descriptors), p64(descriptors, snapshot.weapon_component_descriptor);
     p64(ammo + 0x48, feed), p64(ammo + 0x50, reserve);
     block(feed, 16), block(reserve, 12);
+    if (!empty) n32(feed + 8, 135);
   }
   for (uint64_t now = 1000; now < 2800; now += 16) planted_draw(now);
   CHECK(planted_draw(2800).has_reach);
@@ -6224,6 +6228,7 @@ static void test_hip_reload_regrip(bool empty) {
       wrist.position[i] += .055f * (native.values[12 + j] - fitting.values[12 + j]) * fore.values[4 * i + j] / native_gap;
 
   uint64_t now = 3136;
+  if (fixture == RELOAD_BR14_TACTICAL) n32(feed + 8, 0);
   if (empty) {
     /* Empty BR-14: after seating the magazine the native wrist passes
      * near the grip, then holds away while the bolt finishes. */
@@ -6908,8 +6913,9 @@ int main(int argc, char **argv) {
   test_planted_melee(false, false);
   test_planted_fitted_contact(false);
   test_planted_fitted_contact(true);
-  test_hip_reload_regrip(false);
-  test_hip_reload_regrip(true);
+  test_hip_reload_regrip(RELOAD_STANDARD);
+  test_hip_reload_regrip(RELOAD_BR14_TACTICAL);
+  test_hip_reload_regrip(RELOAD_BR14_EMPTY);
   test_planted_reload_retained_grip();
   test_planted_fitted_grip();
   test_planted_fitted_skin();
