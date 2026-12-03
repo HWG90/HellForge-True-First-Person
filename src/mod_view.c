@@ -46,7 +46,7 @@ void tfp_wire_engine_allow_arms(bool allowed); /* wire_engine.c: beyond-retail s
 #include "arm_weight.h"
 #include "trace_edges.h"
 #include "wire_win_sandbox.h" /* round 58 */
-#define TFP_VIEW_VERSION "0.7.0"
+#define TFP_VIEW_VERSION "0.7.1"
 #else
 #include "wire_win.h"
 #include "wire_action.h"

@@ -30,7 +30,7 @@ This is a C rewrite of the True First Person mode of Goose Gadget Kit (a Lua mod
 | Placement editor ("poser") | Built in 0.6.0-feel.7: Page Up, or the panel's button; needs NEST. The eye-camera editor is not built |
 | Sharing the camera with Photo Mode | Not built: do not open Photo Mode with the view on |
 
-Tester notes for the current build: [docs/guides/TEST-BUILD.md](docs/guides/TEST-BUILD.md). How it was tested in the
+Tester notes for 0.7.1: [docs/guides/TEST-BUILD-0.7.1.md](docs/guides/TEST-BUILD-0.7.1.md). How it was tested in the
 game: [docs/design/HARNESS.md](docs/design/HARNESS.md) and the results sections of
 [docs/design/specs/2026-11-22-locked-view-design.md](docs/design/specs/2026-11-22-locked-view-design.md).
 

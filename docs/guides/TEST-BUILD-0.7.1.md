@@ -1,0 +1,27 @@
+# True First Person 0.7.1 for HellForge
+
+This preview targets HellForge’s offline game build 25480438. Switch off other first-person mods before enabling True First Person.
+
+## Install
+
+1. Close the game and the HellForge launcher.
+2. Extract the bundle. On the Mods page, add the `hellforge-mod.json` in each of the three extracted folders. For a manual installation, copy the folders into HellForge’s `mods` folder.
+3. Enable True First Person and NEST. Enable DBF-MCM if you want the shared settings menu. If you already have compatible versions of the companion mods, keep those installations and add only True First Person.
+
+The bundle includes NEST 0.8.3-tfp.4 and DBF-MCM 0.1.74-hellforge.4. HellForge imports one mod per ZIP, so extract the three-mod bundle before using Add Mods.
+
+## Use
+
+- **U** toggles True First Person in a mission.
+- **F10** opens the True First Person page in DBF-MCM. With DBF-MCM disabled, F10 opens the mod’s own NEST panel.
+- **Page Up** opens the weapon placement editor in a mission.
+- **Page Down** lists NEST panels.
+
+## Changes in this preview
+
+- Animated Arms keeps both hands planted during ordinary first-person movement. The support hand returns to the fitted grip during reload recovery.
+- The support arm eases back to the grip from the last displayed pose when a reload ends at the hip. It can settle on the grip while the trigger hand finishes the bolt action on the fitted Liberator.
+- A weapon swap from full aim returns to the hip field of view. On the tested armor, the departing weapon stays visible longer through the transition.
+- The first attached draw and the exit from a sprint vault have gentler camera and weapon transitions.
+
+The Liberator with a Vertical Grip was the main test setup. Reload checks also covered fitted Adjudicator and Punisher Plasma loadouts. Grip positioning can vary by weapon and attachment. The private first-person rig is a separate preview.
