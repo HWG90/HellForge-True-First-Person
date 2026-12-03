@@ -14,6 +14,7 @@ The bundle includes NEST 0.8.3-tfp.4 and DBF-MCM 0.1.74-hellforge.4. HellForge i
 
 - **U** toggles True First Person in a mission.
 - **F10** opens the True First Person page in DBF-MCM. With DBF-MCM disabled, F10 opens the mod’s own NEST panel.
+- **First Person Arms** in the **First person** tab enables fitted support-hand placement and reload recovery. It works with either **Animated Arms** setting.
 - **Page Up** opens the weapon placement editor in a mission.
 - **Page Down** lists NEST panels.
 
