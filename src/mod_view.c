@@ -71,7 +71,8 @@ static HfMod *owner;
 #ifdef TFP_FEEL
 static bool casing_align_trial, casing_align_hooked;
 static void *casing_move_original;
-static volatile LONG casing_align_thread, casing_aligned;
+static volatile LONG casing_align_thread, casing_other_thread;
+static volatile LONG casing_results[TFP_CASING_RESULTS];
 #endif
 static TfpWire wire;
 static enum { WAIT_MODULES, WAIT_PINS, RUNNING, REFUSED } stage;
@@ -1465,20 +1466,25 @@ static void private_arms_tick(uint64_t now) {
  * boundary, leaving the engine's emit order and velocity alone. */
 static void casing_move(void *renderer, uint32_t particle, const TfpGraftMatrix *pose) {
   TfpGraftMatrix queued, aligned;
-  if ((uintptr_t)_ReturnAddress() == tfp_win_exe() + 0x2f1f2d &&
-      (DWORD)InterlockedCompareExchange(&casing_align_thread, 0, 0) == GetCurrentThreadId() &&
-      tfp_arm_drive_casing_candidate((uintptr_t)renderer, particle) &&
-      tfp_win_read((uintptr_t)pose, &queued, sizeof queued) &&
-      tfp_arm_drive_align_casing((uintptr_t)renderer, particle, (uintptr_t)pose, &queued, &aligned)) {
-    pose = &aligned;
-    InterlockedIncrement(&casing_aligned);
+  const DWORD game_thread = (uintptr_t)_ReturnAddress() == tfp_win_exe() + 0x2f1f2d
+      ? (DWORD)InterlockedCompareExchange(&casing_align_thread, 0, 0) : 0;
+  if (game_thread) {
+    const DWORD thread = GetCurrentThreadId();
+    if (game_thread != thread) {
+      InterlockedCompareExchange(&casing_other_thread, (LONG)thread, 0);
+    } else if (tfp_arm_drive_casing_candidate((uintptr_t)renderer, particle)) {
+      const TfpCasingResult result = tfp_win_read((uintptr_t)pose, &queued, sizeof queued)
+          ? tfp_arm_drive_align_casing((uintptr_t)renderer, particle, (uintptr_t)pose, &queued, &aligned) : TFP_CASING_REFUSED;
+      if (result == TFP_CASING_CORRECTED) pose = &aligned;
+      InterlockedIncrement(&casing_results[result]);
+    }
   }
   ((void (*)(void *, uint32_t, const TfpGraftMatrix *))casing_move_original)(renderer, particle, pose);
 }
 
 static void casing_align_tick(void) {
   static bool attempted;
-  static LONG reported;
+  static LONG reported[TFP_CASING_RESULTS], reported_other_thread;
   const uintptr_t exe = tfp_win_exe();
   if (casing_align_trial && wire.controller.enabled && !attempted) {
     attempted = true;
@@ -1492,12 +1498,21 @@ static void casing_align_tick(void) {
         hf->hook(owner, exe + 0x181f20, casing_move, &casing_move_original) == 0;
     say("Casing alignment trial: %s", casing_align_hooked ? "renderer move active" : "renderer move refused");
   }
-  if (casing_align_hooked) {
-    tfp_arm_drive_watch_casing(wire.controller.enabled);
-    InterlockedExchange(&casing_align_thread, wire.controller.enabled ? (LONG)GetCurrentThreadId() : 0);
+  if (!casing_align_hooked) return;
+  tfp_arm_drive_watch_casing(wire.controller.enabled);
+  InterlockedExchange(&casing_align_thread, wire.controller.enabled ? (LONG)GetCurrentThreadId() : 0);
+  LONG counts[TFP_CASING_RESULTS];
+  for (unsigned i = 0; i < TFP_CASING_RESULTS; ++i) counts[i] = InterlockedCompareExchange(&casing_results[i], 0, 0);
+  const LONG other_thread = InterlockedCompareExchange(&casing_other_thread, 0, 0);
+  if (other_thread != reported_other_thread) {
+    reported_other_thread = other_thread;
+    say("Casing alignment trial: queue also seen on thread %lu outside the game thread", (unsigned long)other_thread);
   }
-  const LONG count = InterlockedCompareExchange(&casing_aligned, 0, 0);
-  if (count != reported) reported = count, say("Casing alignment trial: %ld corrected moves", count);
+  if (memcmp(counts, reported, sizeof counts)) {
+    memcpy(reported, counts, sizeof counts);
+    say("Casing alignment trial: %ld corrected moves, %ld already aligned, %ld refused",
+        counts[TFP_CASING_CORRECTED], counts[TFP_CASING_ALIGNED], counts[TFP_CASING_REFUSED]);
+  }
 }
 #endif
 static void arms_tick(void) {

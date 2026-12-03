@@ -3126,8 +3126,8 @@ static bool casing_emit_follows(uintptr_t queue, uintptr_t pose, uint32_t partic
       rd(next + OPCODE, &opcode, sizeof opcode) && opcode == EMIT;
 }
 
-bool tfp_arm_drive_align_casing(uintptr_t renderer, uint32_t particle, uintptr_t pose,
-                               const TfpGraftMatrix *queued, TfpGraftMatrix *aligned) {
+TfpCasingResult tfp_arm_drive_align_casing(uintptr_t renderer, uint32_t particle, uintptr_t pose,
+                                         const TfpGraftMatrix *queued, TfpGraftMatrix *aligned) {
   CasingBinding binding;
   uint32_t pooled, node;
   /* The cheap filter only rejects. Reprove the current owner and slot
@@ -3135,14 +3135,15 @@ bool tfp_arm_drive_align_casing(uintptr_t renderer, uint32_t particle, uintptr_t
   if (!particle || particle == UINT32_MAX || !tfp_graft_rigid(queued) ||
       !casing_binding(&binding) || binding.renderer != renderer ||
       !u32(binding.slot, &pooled) || pooled != particle || !casing_emit_follows(binding.queue, pose, particle))
-    return false;
+    return TFP_CASING_REFUSED;
   float position[3];
-  if (!read_ejector(binding.receiver, binding.socket, &node, position)) return false;
+  if (!read_ejector(binding.receiver, binding.socket, &node, position)) return TFP_CASING_REFUSED;
   const float gap = grip_gap(queued->values + 12, position);
-  if (!(gap >= .005f && gap <= .30f)) return false;
+  if (gap < .005f) return TFP_CASING_ALIGNED;
+  if (!(gap <= .30f)) return TFP_CASING_REFUSED;
   *aligned = *queued;
   memcpy(aligned->values + 12, position, sizeof position);
-  return true;
+  return TFP_CASING_CORRECTED;
 }
 
 static void hand_sample(const Units *u, bool written, bool reloading) {
