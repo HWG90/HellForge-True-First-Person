@@ -7250,6 +7250,34 @@ saved arm settings through its normal exit.
 
 [Renderer ownership and matched shell samples](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/a365165/comparison/control-scene-owner-centered.SCT8wqst/scene-owner-proof.json)
 
+#### Retest the owning renderer in Riggs’ Room
+
+The restarted `a365165` build corrected all six scored Punisher emits.
+The fitted shotgun fired stationary and in both strafe directions with
+Animated Arms off and on. RC4 drew the moving shells 52.7–54.4 mm from
+the next submitted port. The candidate drew every shell within 0.38 mm.
+The pump delivered the emits 498.6–501.5 ms after the rounds were spent.
+Each shell entered the draw copy 3.3–4.1 ms after its emit, in the same
+range as RC4. The comparison matched the original event, the corrected
+event and the new shell in simulation and in the draw copy.
+
+The fitted Adjudicator logged 12 corrections across its hip and
+full-aim bursts. All four sampled hip events agreed with the socket,
+although the second shot in each hip burst was slower than the control.
+Four full-aim snapshots still showed the queued origin about 65–66 mm
+from the later socket. Those records caught only one stage of the event.
+Two other full-aim shots showed the event change to the new socket about
+1.1 ms after the initial sample. Use the paired draw and shell observer
+for the next full-aim retake before attributing the remaining gap to the
+renderer. The game window was unavailable to the recorder on this
+launch, so the retake provides measured draw births for the Punisher
+with visual confirmation still pending. The comparison put the fitted
+Adjudicator back in hand before quitting the candidate. The next
+HellForge launch verified the RC4 hash and the original saved settings.
+
+[Punisher shell origins and timing](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/a365165/comparison/retake.q7MlMXIk/punisher/comparison.json) ·
+[Adjudicator qualification](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/a365165/comparison/retake.q7MlMXIk/adjudicator/qualification.json)
+
 #### Qualify the fitted Liberator Penetrator's casing path
 
 The fitted AR-23P's gameplay descriptor identifies the Penetrator.
