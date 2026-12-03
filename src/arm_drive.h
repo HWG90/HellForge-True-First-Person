@@ -608,8 +608,6 @@ typedef struct TfpArmHands {
   float native_grip_gap, reload_home_gap, reload_carry_gap;
   bool has_mount_trace;
   float camera_world[6], eye_world[6], root_world[6], socket_world[6], receiver_world[6];
-  bool has_ejector;
-  float ejector_world[3];
   bool has_camera_sample;
   TfpCameraDrawSample camera_sample;
   bool has_vault_mount;
@@ -617,6 +615,13 @@ typedef struct TfpArmHands {
 } TfpArmHands;
 void tfp_arm_drive_set_hand_trace(bool on);
 unsigned tfp_arm_drive_hand_take(TfpArmHands *out, unsigned max);
+typedef struct TfpArmEjector {
+  uint64_t now;
+  uint32_t weapon;
+  bool animated, reloading, fire_down;
+  float entry[3], written[3];
+} TfpArmEjector;
+unsigned tfp_arm_drive_ejector_take(TfpArmEjector *out, unsigned max);
 void tfp_arm_drive_set_planted(bool on, unsigned stance, bool learn);
 void tfp_arm_drive_set_sprinting(bool on);
 void tfp_arm_drive_set_plant_melee(bool on);

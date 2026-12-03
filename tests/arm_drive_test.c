@@ -4843,10 +4843,12 @@ static void test_hand_trace(void) {
       if (!traced) continue;
       CHECK(!rows[0].written && rows[1].written && rows[0].frame == rows[1].frame && rows[0].weapon == GUN);
       CHECK(rows[0].animated == (bool)animated && rows[0].weight == (animated ? .75f : 0));
-      CHECK(rows[0].has_ejector == (bool)animated && rows[1].has_ejector == (bool)animated);
+      TfpArmEjector casing;
+      CHECK(tfp_arm_drive_ejector_take(&casing, 1) == animated);
       if (animated) {
-        CHECK(!memcmp(rows[0].ejector_world, entry_ejector.values + 12, sizeof rows[0].ejector_world));
-        CHECK(!memcmp(rows[1].ejector_world, written_ejector.values + 12, sizeof rows[1].ejector_world));
+        CHECK(casing.animated && casing.weapon == GUN);
+        CHECK(!memcmp(casing.entry, entry_ejector.values + 12, sizeof casing.entry));
+        CHECK(!memcmp(casing.written, written_ejector.values + 12, sizeof casing.written));
       }
       TfpGraftMatrix receiver, camera;
       CHECK(read_fake(&f, worlds_of(GUN), &receiver, 64) && read_fake(&f, worlds_of(CAMERA), &camera, 64));
@@ -4862,6 +4864,17 @@ static void test_hand_trace(void) {
       CHECK(!tfp_arm_drive_render(WORLD, true) && tfp_arm_drive_hand_take(rows, 4) == 0);
     }
   }
+  fresh();
+  n32(names_of(GUN) + 3 * 4, UINT32_C(0x789b7d63));
+  tfp_arm_drive_set(false, true, 0);
+  tfp_arm_drive_set_grip(false, false);
+  tfp_arm_drive_set_hand_trace(true);
+  forget_calls();
+  CHECK(!tfp_arm_drive_render(WORLD, true) && call_count == 0);
+  TfpArmEjector casing;
+  CHECK(tfp_arm_drive_ejector_take(&casing, 1) == 1 && !casing.animated && casing.weapon == GUN);
+  CHECK(!memcmp(casing.entry, casing.written, sizeof casing.entry));
+  CHECK(!tfp_arm_drive_render(WORLD + 0x1000, true) && tfp_arm_drive_ejector_take(&casing, 1) == 0);
   tfp_arm_drive_set_hand_trace(false);
 }
 

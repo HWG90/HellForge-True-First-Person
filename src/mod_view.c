@@ -1711,10 +1711,6 @@ static void arms_tick(void) {
             }
             say("%s", line);
           }
-          if (sample->has_ejector)
-            say("Ejector: frame=%llu weapon=%u point=%s world=(%.5f %.5f %.5f)",
-                (unsigned long long)sample->frame, sample->weapon, sample->written ? "written" : "entry",
-                (double)sample->ejector_world[0], (double)sample->ejector_world[1], (double)sample->ejector_world[2]);
           if (sample->has_camera_sample) {
             const TfpCameraDrawSample *camera = &sample->camera_sample;
             say("MountView: frame=%llu camera=%u sequence=%llu age_ms=%.3f mask=%08x wanted=%.4f,%.4f,%.4f shown=%.4f,%.4f,%.4f",
@@ -1726,6 +1722,15 @@ static void arms_tick(void) {
             say("VaultMount: frame=%llu offset=%.5f,%.5f,%.5f turn=%.3f", (unsigned long long)sample->frame,
                 (double)sample->vault_offset[0], (double)sample->vault_offset[1], (double)sample->vault_offset[2],
                 (double)sample->vault_turn_degrees);
+        }
+      TfpArmEjector samples[32];
+      for (unsigned n; (n = tfp_arm_drive_ejector_take(samples, 32));)
+        for (unsigned i = 0; i < n; ++i) {
+          const TfpArmEjector *s = &samples[i];
+          say("Ejector: tick=%llu weapon=%u animated=%d reload=%d fire_down=%d entry=(%.5f %.5f %.5f) written=(%.5f %.5f %.5f)",
+              (unsigned long long)s->now, s->weapon, s->animated, s->reloading, s->fire_down,
+              (double)s->entry[0], (double)s->entry[1], (double)s->entry[2],
+              (double)s->written[0], (double)s->written[1], (double)s->written[2]);
         }
     }
 #endif

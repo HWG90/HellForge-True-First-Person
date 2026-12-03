@@ -3015,6 +3015,10 @@ static struct {
   float grip_target[3], grip_solved[3];
   TfpArmHands ring[HAND_RING];
 } hands;
+static struct {
+  unsigned head, count;
+  TfpArmEjector ring[HAND_RING];
+} ejectors;
 
 static void hand_trace_reach(const Units *u, const TfpGraftMatrix *root, const TfpGraftMatrix *aim, const TfpGraftMatrix arm[3]) {
   if (!hands.on) return;
@@ -3030,7 +3034,7 @@ static void hand_trace_reach(const Units *u, const TfpGraftMatrix *root, const T
   hands.has_reach = true;
 }
 
-static bool hand_trace_ejector(uintptr_t receiver, float position[3]) {
+static bool hand_trace_ejector(uintptr_t receiver, uint32_t *node, float position[3]) {
   uint32_t nodes, names[512];
   uintptr_t at;
   if (!u32(receiver + L_UNIT_NODES, &nodes) || !nodes || nodes > sizeof names / sizeof *names ||
@@ -3044,6 +3048,7 @@ static bool hand_trace_ejector(uintptr_t receiver, float position[3]) {
   TfpGraftMatrix pose;
   if (ejector == nodes || !world_of(receiver, ejector, &pose)) return false;
   memcpy(position, pose.values + 12, 3 * sizeof *position);
+  *node = ejector;
   return true;
 }
 
@@ -3070,7 +3075,6 @@ static void hand_sample(const Units *u, bool written, bool reloading) {
   sample.skin = written && plant_skin.frame.rig_worlds && plant_skin.frame.mesh[0].worlds;
   const TfpGraftMatrix in_view = tfp_graft_relative(&receiver, &camera);
   shake_vector(&in_view, sample.receiver);
-  sample.has_ejector = hand_trace_ejector(u->weapon, sample.ejector_world);
   TfpGraftMatrix rig_eye, rig_root, rig_socket;
   const unsigned socket = d.map.fp[TFP_GRAFT_JOINTS - 1];
   if (world_of(u->rig, TFP_GRAFT_RIG_EYE, &rig_eye) && world_of(u->rig, TFP_GRAFT_RIG_ROOT, &rig_root) &&
@@ -3110,11 +3114,17 @@ static void hand_sample(const Units *u, bool written, bool reloading) {
 }
 void tfp_arm_drive_set_hand_trace(bool on) {
   hands.on = on;
-  if (!on) hands.head = 0, hands.count = 0;
+  if (!on) hands.head = hands.count = ejectors.head = ejectors.count = 0;
 }
 unsigned tfp_arm_drive_hand_take(TfpArmHands *out, unsigned max) {
   unsigned n = 0;
   for (; n < max && hands.count; ++n, hands.head = (hands.head + 1) % HAND_RING, hands.count--) out[n] = hands.ring[hands.head];
+  return n;
+}
+unsigned tfp_arm_drive_ejector_take(TfpArmEjector *out, unsigned max) {
+  unsigned n = 0;
+  for (; n < max && ejectors.count; ++n, ejectors.head = (ejectors.head + 1) % HAND_RING, ejectors.count--)
+    out[n] = ejectors.ring[ejectors.head];
   return n;
 }
 
@@ -4511,7 +4521,7 @@ static bool gik_alone_frame(uint64_t world) {
   hand_sample(&u, true, s.reloading);
   return true;
 }
-bool tfp_arm_drive_render(uint64_t world, bool game_thread) {
+static bool arm_drive_render(uint64_t world, bool game_thread) {
   d.vis.on = d.vis.tree_on = false; /* the probe measures only a draw it began (vis_begin) */
   plant_skin.frame.rig_worlds = 0;
   if (!d.has_host || (!d.on && !d.gik.alone && !d.owned && !d.gik.owned && !d.drop.count)) return false;
@@ -4589,6 +4599,27 @@ bool tfp_arm_drive_render(uint64_t world, bool game_thread) {
   gik_restore(); /* round 42b: the gun's IK_left too, at once */
   drop_release(NULL); /* round 80b: the pieces' own records */
   return false;
+}
+bool tfp_arm_drive_render(uint64_t world, bool game_thread) {
+  if (!hands.on || !game_thread || !d.has_host) return arm_drive_render(world, game_thread);
+  static TfpSnapshot s;
+  Units u;
+  if (!tfp_snapshot(mem(), TFP_SNAPSHOT_FULL, &s, NULL, 0) || s.camera_kind != 6 ||
+      prove((uintptr_t)world, &s, false, &u) != TFP_ARM_NONE || u.gun_away)
+    return arm_drive_render(world, game_thread);
+
+  TfpArmEjector sample = {.now=d.now, .weapon=u.weapon_ref, .animated=d.on, .reloading=s.reloading, .fire_down=d.fire};
+  uint32_t node;
+  if (!hand_trace_ejector(u.weapon, &node, sample.entry)) return arm_drive_render(world, game_thread);
+  const bool put_back = arm_drive_render(world, game_thread);
+  TfpGraftMatrix pose;
+  if (unit(u.weapon_ref) == u.weapon && world_of(u.weapon, node, &pose)) {
+    memcpy(sample.written, pose.values + 12, sizeof sample.written);
+    ejectors.ring[(ejectors.head + ejectors.count) % HAND_RING] = sample;
+    if (ejectors.count < HAND_RING) ejectors.count++;
+    else ejectors.head = (ejectors.head + 1) % HAND_RING;
+  }
+  return put_back;
 }
 void tfp_arm_drive_after_render(void) {
   /* round 81: the alone reach's own put-back after the draw, quiet when asked: World.update_unit of the rig and its arm units
