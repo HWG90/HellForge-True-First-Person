@@ -5626,3 +5626,30 @@ files against their pre-install copies.
 [Loader receipt](/home/goose/.cache/tfp-riggs-actual-reload-step.xiyeU0kJ/promoted-loader.log) ·
 [Installed checksums](/home/goose/.cache/tfp-riggs-actual-reload-step.xiyeU0kJ/promoted.sha256) ·
 [Rollback checksums](/home/goose/.cache/tfp-riggs-actual-reload-step.xiyeU0kJ/pre-install/sha256sums)
+
+### Verify the 0.7.1 release bundle with reload recovery
+
+Source `0773804` pairs the new reload return with NEST 0.8.3-tfp.4 and
+DBF-MCM 0.1.74-hellforge.4. HellForge’s Add Mods imported the three
+extracted manifests into an empty installation. The runtime loaded all
+three DLLs at their packaged SHA-256 checksums and displayed 0.7.1 in
+the True First Person log. The final archive has the same bytes as the
+ZIP used for the clean installation and in-game replay.
+
+In Riggs’ Room, the fitted Liberator held both grips through 353 default
+carry samples while turning and strafing. After a tactical reload, the
+support wrist reached its fitted hold in 116 ms and the first follow-up
+shot left it 0.02 mm from that target. With aim held during an empty
+reload, the support hand seated 953 ms before the reload flag cleared.
+The wrist was within 0.10 mm of the fitted target on the follow-up shot.
+
+The scope swap returned from 45° to 80° without a gap in the sampled
+first-person draws. The replay verified the view toggle, F10 settings,
+and the Page Up placement editor on the equipped Liberator. The test
+quit cleanly, restored the original mods and settings, and returned
+the original profile to the ship.
+
+[0.7.1 release ZIP](/home/goose/Projects/HellForge/Backports/true-first-person/work/release/True-First-Person-0.7.1-HellForge-25480438.zip) ·
+[Clean-install and gameplay measurements](/home/goose/.cache/tfp-release-071-reload.BpJOgBgK/release-proof.json) ·
+[Empty reload footage](/home/goose/.cache/tfp-release-071-reload.BpJOgBgK/release-held-reload.mp4) ·
+[Settings and placement editor footage](/home/goose/.cache/tfp-release-071-reload.BpJOgBgK/release-menus.mp4)
