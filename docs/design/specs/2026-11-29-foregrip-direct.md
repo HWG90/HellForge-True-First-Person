@@ -6294,14 +6294,40 @@ and skipped the protected view node. The matrix-column branch also
 updated the instance bounds. The exact skinning leaf uploaded
 different current and previous poses, and its default call recorded
 the upload offset. An explicit graph argument skipped that store.
-The instructions matched the running game. The live assembly still
-needs a verified publication point after the queue drains and before
-culling or skinning reads the affected matrices. The fixture only
-invokes local copies of the native functions.
+The instructions matched the running game. The fixture only invokes
+local copies of the native functions.
 
 [Live palette history shape](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carry-handoff/consumer/history-shape.json) ·
 [Native renderer fixture](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carry-handoff/consumer/native-view-replay.log) ·
 [Verified instruction spans](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carry-handoff/consumer/native-view-instructions.json)
+
+#### Measure the overlap between graph updates and skinning
+
+The render queue return sets scene +0x494. The skinning scheduler
+claims that same bit at pool +0x17c, clears it, and starts worker
+uploads. Both queue-return sites and the scheduler matched the
+running game instructions. The ready bit allows work to start. It
+does not give the scheduler exclusive access to the palettes.
+
+On RC4, read-only sampling covered 551 scene frames with the fitted
+Adjudicator. Eight sampled frames had started allocating upload
+space while the receiver still held an intermediate current
+palette. Its current matrix signature changed before upload
+completion. Its previous matrix signature and its scene frame
+number held across those changes. The upload counter is shared
+across the scene, so this observation cannot identify which
+submesh had already uploaded.
+
+Reject the queue-return site as the sole place to publish the
+corrected assembly. A scene frame number and stable native
+addresses cannot prove that the consumer sees complete palettes.
+The next binding needs to carry the correction with the producer's
+draw generation or use an engine boundary that holds all of its
+source palettes stable. This also protects the first fire and reload
+poses when the native animation starts during carry release.
+
+[Queue and skinning timeline](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carry-handoff/consumer/scene-ready-graph.tsv) ·
+[Frame examples and live instruction checks](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carry-handoff/consumer/scene-ready-proof.json)
 
 #### Trace moving casing ejection with Animated Arms off
 

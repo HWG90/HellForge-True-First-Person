@@ -201,10 +201,12 @@ typedef struct TfpCarryDraw {
   unsigned count;
 } TfpCarryDraw;
 
-/* Build the complete assembly after the native graph updates. Keep both
- * output buffers private until this returns a draw, then keep their addresses
- * stable until both renderer consumers have finished. Every selected rigid
- * node must be notified even when that node had no native update this frame.
+/* Build the complete assembly from palettes held stable by the caller for
+ * the whole copy. The native scene counter and graph addresses can stay the
+ * same across a palette write. Keep both output buffers private until this
+ * returns a draw, then keep their addresses stable for both consumers.
+ *
+ * Notify every selected rigid node even if that node had no native update.
  * This includes the frame that returns the correction to identity. */
 static inline TfpCarryDraw tfp_carry_prepare_draw(TfpCarryBinding binding, uint64_t frame,
                                                  const TfpCarryPalette *current, const TfpCarryPalette *previous,
