@@ -4890,6 +4890,10 @@ static void __attribute__((ms_abi)) carry_unexpected_append(TfpCarryNativeQueue 
 static void test_carry_pool_trial(void) {
   fresh();
   tfp_arm_drive_reset_carry();
+  make_unit(GUN2, 16, object_of(RIG), (TFP_GRAFT_RIG_SOCKET << 16) | 2u);
+  make_unit(LOOSE_GRIP, 13, object_of(BODY), (1u << 16) | 2u);
+  p64(object_of(LOOSE_GRIP) + 0x78, worlds_of(GUN2));
+  p64(object_of(BODY) + 0x1d8, object_of(LOOSE_GRIP));
   TfpCarryNativeQueue queues[16] = {0};
   TfpCarryNativePool pool = {.generation = 8, .queues = 2, .capacity = 16, .chunks = {queues}};
   const TfpCarryNativeScene scene = {.pool = &pool};
@@ -4901,9 +4905,9 @@ static void test_carry_pool_trial(void) {
     lists[i]->reader = lists[i]->tail = &lists[i]->first;
     lists[i]->kind = i >= 2 ? 3 : 0;
   }
-  enum { GRAPHS = 6 };
-  const uint32_t units[GRAPHS] = {RIG, GUN, OPTIC, SLEEVE, GLOVE, BODY_SLEEVE};
-  const uint32_t nodes[GRAPHS] = {TFP_GRAFT_RIG_NODES, 4, 2, 8, 8, 8};
+  enum { GRAPHS = 8 };
+  const uint32_t units[GRAPHS] = {RIG, GUN, OPTIC, SLEEVE, GLOVE, BODY_SLEEVE, GUN2, LOOSE_GRIP};
+  const uint32_t nodes[GRAPHS] = {TFP_GRAFT_RIG_NODES, 4, 2, 8, 8, 8, 16, 13};
   TfpSkinMessage skins[GRAPHS];
   static _Alignas(16) uint8_t packets[GRAPHS][4096];
   for (unsigned i = 0; i < GRAPHS; ++i) {
@@ -4994,7 +4998,73 @@ static void test_carry_pool_trial(void) {
   CHECK(!memcmp(original_eye, skins[0].matrices + TFP_GRAFT_RIG_EYE * TFP_SKIN_MATRIX, TFP_SKIN_MATRIX));
   const TfpGraftMatrix current_wrist = vault_world(RIG, wrist);
   CHECK(!memcmp(&native_wrist, &current_wrist, sizeof native_wrist));
+
+  /* Crouch, slide, prone, and dive can arrive before the motion tick.
+   * They must not seed a standing anchor in either arm mode. */
+  static const uint8_t postures[][3] = {{0x20, 0, 0}, {0x20, 2, 0}, {0x40, 0, 0}, {0x40, 0, 0x20}};
+  for (unsigned mode = 0; mode < 2; ++mode) {
+    tfp_arm_drive_set(mode != 0, true, 1);
+    tfp_arm_drive_set_planted(false, TFP_ARM_REST_STAND, false); /* the previous tick */
+    for (unsigned i = 0; i < sizeof postures / sizeof *postures; ++i) {
+      tfp_arm_drive_reset_carry();
+      put(AVATAR + FP_AVATAR_FLAGS + 9, postures[i], 2);
+      put(AVATAR + FP_AVATAR_FLAGS + 12, &postures[i][2], 1);
+      put(worlds_of(RIG) + origin * 64, &raw, sizeof raw);
+      CHECK(tfp_arm_drive_carry_pool(WORLD, 400, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_IDLE);
+      put(worlds_of(RIG) + origin * 64, &pitch, sizeof pitch);
+      CHECK(tfp_arm_drive_carry_pool(WORLD, 433, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_IDLE);
+    }
+  }
+  put(AVATAR + FP_AVATAR_FLAGS + 9, (uint8_t[]){0, 0}, 2);
+  put(AVATAR + FP_AVATAR_FLAGS + 12, (uint8_t[]){0}, 1);
+  CHECK(tfp_arm_drive_carry_pool(WORLD, 466, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_IDLE);
+  put(worlds_of(RIG) + origin * 64, &raw, sizeof raw);
+  CHECK(tfp_arm_drive_carry_pool(WORLD, 499, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_APPLIED);
+  uint8_t before_vault[TFP_SKIN_MATRIX];
+  memcpy(before_vault, skins[1].matrices, sizeof before_vault);
+  uintptr_t controls;
+  CHECK(read_fake(&f, memory.game + FP_CONTROLLER, &controls, sizeof controls));
+  n32(controls, 0x20);
+  CHECK(tfp_arm_drive_carry_pool(WORLD, 532, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_APPLIED);
+  CHECK(!memcmp(before_vault, skins[1].matrices, sizeof before_vault));
+  for (unsigned now = 565; now <= 697; now += 33)
+    CHECK(tfp_arm_drive_carry_pool(WORLD, now, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_APPLIED);
+  CHECK(tfp_arm_drive_carry_pool(WORLD, 699, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_APPLIED);
+  CHECK(!memcmp(original_rifle, skins[1].matrices, sizeof original_rifle));
+  CHECK(tfp_arm_drive_carry_pool(WORLD, 732, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_IDLE);
+  n32(controls, 0);
+
+  /* A different receiver owns a grip which the game's unit tree
+   * parents to the body. Its external matrices still follow the gun. */
+  const uint8_t *second_gun = skins[6].matrices, *second_grip = skins[7].matrices;
+  uint8_t second_native[TFP_SKIN_MATRIX], grip_native[TFP_SKIN_MATRIX];
+  memcpy(second_native, second_gun, sizeof second_native);
+  memcpy(grip_native, second_grip, sizeof grip_native);
+  gun_is(GUN2);
+  CHECK(tfp_arm_drive_carry_pool(WORLD, 765, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_IDLE);
+  put(worlds_of(RIG) + origin * 64, &pitch, sizeof pitch);
+  CHECK(tfp_arm_drive_carry_pool(WORLD, 798, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_APPLIED);
+  CHECK(memcmp(second_native, second_gun, sizeof second_native));
+  CHECK(memcmp(grip_native, second_grip, sizeof grip_native));
+  CHECK(!memcmp(second_gun, second_grip, TFP_SKIN_MATRIX));
+  CHECK(!memcmp(original_rifle, skins[1].matrices, sizeof original_rifle));
   CHECK(!call_count && !sets && !updates); /* only the outgoing render messages changed */
+
+  tfp_arm_drive_set(true, true, 0);
+  tfp_arm_drive_set_plant_melee(true);
+  tfp_arm_drive_set_rest(812, TFP_ARM_REST_STAND, 0);
+  if (tfp_arm_drive_render(WORLD, true)) tfp_arm_drive_after_render();
+  CHECK(tfp_arm_drive_native_melee(101, 830));
+  forget_calls();
+  tfp_arm_drive_reset_carry();
+  CHECK(tfp_arm_drive_carry_pool(WORLD, 831, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_IDLE);
+  put(worlds_of(RIG) + origin * 64, &raw, sizeof raw);
+  CHECK(tfp_arm_drive_carry_pool(WORLD, 864, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_IDLE);
+  CHECK(tfp_arm_drive_carry_pool(WORLD, 1331, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_IDLE);
+  put(worlds_of(RIG) + origin * 64, &pitch, sizeof pitch);
+  CHECK(tfp_arm_drive_carry_pool(WORLD, 1364, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_APPLIED);
+  CHECK(!call_count && !sets && !updates);
+  tfp_arm_drive_set_plant_melee(false);
   tfp_arm_drive_reset_carry();
 }
 

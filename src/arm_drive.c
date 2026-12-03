@@ -3397,6 +3397,11 @@ bool tfp_arm_drive_native_melee(uint32_t avatar, uint64_t now) {
   return true;
 }
 
+static bool native_melee_recent(const Units *u, uint64_t now) {
+  return d.melee_started && u->avatar == d.melee_avatar && u->world == d.melee_world &&
+         (now >= d.melee_started ? now - d.melee_started <= 500 : d.melee_started - now <= 35);
+}
+
 static unsigned plant_side(unsigned joint) {
   const unsigned node = joint < 40 ? d.map.fp[joint] : d.map.parent[joint];
   return node >= RIG_RIGHT_SHOULDER;
@@ -3893,9 +3898,7 @@ static bool plant_melee(const Units *u, bool action, bool reloading, TfpGraftLoc
     const bool mount_still = within(&mount, &melee->previous_mount, .00012f * (float)elapsed, .030f * (float)elapsed);
     melee->previous_mount = mount;
     /* The ability may start after the tick that supplied this draw's time. */
-    const bool native_strike = d.melee_started && u->avatar == d.melee_avatar && u->world == d.melee_world &&
-        (d.now >= d.melee_started ? d.now - d.melee_started <= 500 : d.melee_started - d.now <= 35);
-    if (!melee->began && native_strike && mount_still && speed >= 4.5f && distance > .14f && angle > 18.f) {
+    if (!melee->began && native_melee_recent(u, d.now) && mount_still && speed >= 4.5f && distance > .14f && angle > 18.f) {
       melee->began = d.now;
       d.melee_started = 0;
     }
@@ -4414,8 +4417,11 @@ TfpCarryTrialResult tfp_arm_drive_carry_pool(uintptr_t world, uint64_t now, TfpC
   uintptr_t scene, links, rig_worlds;
   uint32_t rig_links[TFP_GRAFT_RIG_NODES];
   unsigned view;
-  if (!tfp_snapshot(mem(), TFP_SNAPSHOT_FULL, &s, NULL, 0) ||
-      !s.safe || !s.request_local || s.camera_kind != 6 || s.seated || s.weapon_transition ||
+  const bool has_snapshot = tfp_snapshot(mem(), TFP_SNAPSHOT_FULL, &s, NULL, 0);
+  /* The verified vault request still draws this rig. Let go of the
+   * correction over the handoff while the local weapon remains proven. */
+  const bool vault = has_snapshot && vault_action_mask(&s) == 0x20;
+  if (!has_snapshot || (!s.safe && !vault) || !s.request_local || s.camera_kind != 6 || s.seated || s.weapon_transition ||
       prove(world, &s, false, &u) != TFP_ARM_NONE) {
     tfp_arm_drive_reset_carry();
     return TFP_CARRY_TRIAL_IDLE;
@@ -4427,7 +4433,11 @@ TfpCarryTrialResult tfp_arm_drive_carry_pool(uintptr_t world, uint64_t now, TfpC
       !world_of(u.rig, view, &view_pose) || !world_of(u.rig, rig_links[TFP_GRAFT_RIG_ROOT] >> 16, &placement))
     return TFP_CARRY_TRIAL_REFUSED;
 
+  const bool native_posture = (s.flags[9] & 0x60) != 0; /* crouch, slide, prone or dive */
+  const bool same_drive = d.owned && d.own_rig == u.rig && d.own_world == world;
+  const bool evaluated_action = same_drive && ((d.owned & VAULT_ROOT_BIT) || (d.on && d.plant.melee.written));
   const bool action = !s.weapon_ready || s.reloading || s.aiming || s.shoulder_aim || d.hold || d.fire || d.sprinting ||
+                      native_posture || vault || native_melee_recent(&u, now) || evaluated_action ||
                       (d.plant.stance && d.plant.stance != TFP_ARM_REST_STAND);
   const TfpCarryBinding binding = {scene, u.rig_ref, u.weapon_ref};
   TfpCarryAnchor next = carry_anchor;

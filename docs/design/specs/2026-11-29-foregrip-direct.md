@@ -6553,3 +6553,32 @@ current candidate still needs the moving reload and first-shot
 checks in Riggs' Room.
 
 [Rendered wrist return](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carry-prepared-skin/rendered-reload-contact.json)
+
+#### Give native movement and melee the carry pose on the first draw
+
+The carry trial now reads the native posture in the same snapshot
+that proves the weapon and local rig. A crouch, slide, prone pose
+or dive starts the action handoff even if the previous motion tick
+still describes standing. The verified vault request can release an
+existing correction over 167 ms while the same first-person rig and
+weapon are present. A native firearm melee cue also releases the
+correction, and a vault or melee pose already written for that draw
+keeps the handoff active.
+
+The host test runs all four postures with Animated Arms on and off.
+It also verifies that vault entry retains the preceding correction
+on its first draw, that the final release restores the native
+receiver matrices, and that the carry anchor returns after the
+native melee cue ends. The fitted-weapon swap fixture gives its
+second receiver a grip parented to the diver's body but linked to
+the receiver's matrices. The receiver and grip share the new
+correction, and the previous receiver keeps its native pose.
+
+The build 25480438 catalogue lists 148 attachment assets. All fit
+the carry pool's per-graph node limit, with a maximum of 48 nodes.
+Prior live traces give the Punisher, Scythe, Laser Cannon and
+Recoilless Rifle distinct movement and reload witnesses. These
+traces identify cases to repeat alongside the fitted Liberator in
+the current build.
+
+[Weapon and attachment coverage evidence](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carry-native-actions/coverage.json)
