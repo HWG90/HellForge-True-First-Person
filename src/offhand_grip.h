@@ -84,7 +84,14 @@ static inline bool tfp_reload_grip_return(TfpReloadGrip *s, bool reloading, uint
   }
   if (tick < s->tick || tick - s->tick > 80) *s = (TfpReloadGrip){0};
   const unsigned elapsed = s->tick ? (unsigned)(tick - s->tick) : 0;
-  if (s->returning && gap > .17f) s->returning = false, s->away = 0;
+  if (s->returning && gap > .17f) {
+    s->returning = false;
+    s->away = 0;
+  } else if (tick == s->tick) {
+    /* Repeated draws share the update clock. Keep the previous timed
+     * sample so the next update can still recognize an approach. */
+    return s->returning;
+  }
   if (!s->returning) {
     if (s->away < 100)
       s->away = gap >= .28f && s->gap >= .28f ? s->away + elapsed : 0;

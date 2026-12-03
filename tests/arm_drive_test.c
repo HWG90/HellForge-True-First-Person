@@ -5815,13 +5815,8 @@ static void test_hip_reload_regrip(void) {
   for (uint64_t now = 2816; now < 3136; now += 16)
     CHECK(!planted_draw(now).has_reach);
   put(locals_of(RIG) + 64 * 13, &game_locals[13], sizeof wrist);
-  const TfpArmHands capture = planted_draw(3136);
-  CHECK(capture.reloading && capture.has_reach && capture.left_plant == 0);
-  const float gap = hand_trace_gap(capture.left_wrist, capture.grip_target);
-  CHECK(gap > .04f);
+  evaluate_all(RIG), evaluate_all(GUN);
 
-  /* The game pulls back during the last part of the reload. This
-   * must not pull the displayed hand away as it starts to regrip. */
   TfpGraftMatrix native, fitting, fore;
   CHECK(read_fake(&f, worlds_of(RIG) + 64 * 13, &native, sizeof native));
   CHECK(read_fake(&f, worlds_of(FOREGRIP) + 64, &fitting, sizeof fitting));
@@ -5832,10 +5827,22 @@ static void test_hip_reload_regrip(void) {
   for (unsigned i = 0; i < 3; ++i)
     for (unsigned j = 0; j < 3; ++j)
       wrist.position[i] += .055f * (native.values[12 + j] - fitting.values[12 + j]) * fore.values[4 * i + j] / native_gap;
+
   put(locals_of(RIG) + 64 * 13, &wrist, sizeof wrist);
-  TfpArmHands reached = planted_draw(3152);
+  CHECK(!planted_draw(3136).has_reach);
+  put(locals_of(RIG) + 64 * 13, &game_locals[13], sizeof wrist);
+  CHECK(!planted_draw(3136).has_reach);
+  const TfpArmHands capture = planted_draw(3152);
+  CHECK(capture.reloading && capture.has_reach && capture.left_plant == 0);
+  const float gap = hand_trace_gap(capture.left_wrist, capture.grip_target);
+  CHECK(gap > .04f);
+
+  /* The game pulls back during the last part of the reload. This
+   * must not pull the displayed hand away as it starts to regrip. */
+  put(locals_of(RIG) + 64 * 13, &wrist, sizeof wrist);
+  TfpArmHands reached = planted_draw(3168);
   CHECK(reached.has_reach && hand_trace_gap(reached.left_wrist, reached.grip_target) <= gap + .001f);
-  for (uint64_t now = 3168; now < 3460; now += 16) reached = planted_draw(now);
+  for (uint64_t now = 3184; now < 3460; now += 16) reached = planted_draw(now);
   CHECK(reached.reloading && reached.has_reach && hand_trace_gap(reached.left_wrist, reached.grip_target) < .002f);
   reload_flag(false);
   put(locals_of(RIG) + 64 * 13, &game_locals[13], sizeof wrist);

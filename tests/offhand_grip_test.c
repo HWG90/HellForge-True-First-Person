@@ -1250,6 +1250,28 @@ static void test_fitted_reload_return(void) {
   CHECK(!tfp_reload_grip_return(&reload, false, 820, .07f, TFP_RELOAD_GRIP_APPROACH_M));
 }
 
+static void test_reload_return_repeated_tick(void) {
+  const float approach = TFP_RELOAD_GRIP_APPROACH_M;
+  TfpReloadGrip reload = {0};
+  for (uint64_t tick = 100; tick <= 200; tick += 20)
+    CHECK(!tfp_reload_grip_return(&reload, true, tick, .42f, approach));
+
+  CHECK(!tfp_reload_grip_return(&reload, true, 220, .14f, approach));
+  /* A second draw can read the closer pose before the update clock
+   * advances. The next update still needs to see that approach. */
+  CHECK(!tfp_reload_grip_return(&reload, true, 220, .098f, approach));
+  CHECK(tfp_reload_grip_return(&reload, true, 240, .098f, approach));
+
+  /* A departure still releases the hold immediately, even on a repeat. */
+  CHECK(!tfp_reload_grip_return(&reload, true, 240, .29f, approach));
+  CHECK(!tfp_reload_grip_return(&reload, true, 240, .095f, approach));
+  for (uint64_t tick = 260; tick <= 340; tick += 20) {
+    CHECK(!tfp_reload_grip_return(&reload, true, tick, .39f, approach));
+    CHECK(!tfp_reload_grip_return(&reload, true, tick, .16f, approach));
+  }
+  CHECK(tfp_reload_grip_return(&reload, true, 360, .092f, approach));
+}
+
 static void test_fitted_reload_capture(void) {
   TfpReloadCapture capture = {0};
   CHECK(!tfp_reload_capture(&capture, false, true, false, 100));
@@ -1386,6 +1408,7 @@ static void test_fitted_reload_chain(double travel) {
 
 int main(void) {
   test_fitted_reload_return();
+  test_reload_return_repeated_tick();
   test_fitted_reload_capture();
   test_adaptive_reload_return();
   test_reload_retains_settled_grip();
