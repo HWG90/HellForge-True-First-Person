@@ -89,7 +89,8 @@ def focus(tries=5):
         time.sleep(0.5)
         if has_focus():
             return True
-    return False
+    # The compositor can report activation even while Wine sees an iconic window.
+    return tries > 0 and _focus_wine() and has_focus()
 
 
 def shot(path):
@@ -252,6 +253,27 @@ def _helper():
     return executable
 
 
+def _wine_input_command(executable, scratch, *arguments):
+    env, server = _wine_session()
+    for name in ("WINESERVERSOCKET", "WINELOADERNOEXEC", "WINEPRELOADRESERVE", "LD_PRELOAD", "WINELOADER"):
+        env.pop(name, None)
+    env.update(WINESERVER="/usr/bin/false", WINEPREFIX=str(PREFIX), PATH="/usr/bin:/bin", WINEDEBUG="-all")
+    # Join the game's existing Wine server. Never start another server.
+    command = ["bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--ro-bind", "/usr/bin/false",
+               str(server), "--bind", scratch, scratch, "--chdir", scratch, "--", str(server.with_name("wine")),
+               "Z:" + str(executable), *arguments]
+    return command, env
+
+
+def _focus_wine():
+    try:
+        with tempfile.TemporaryDirectory(prefix="tfp-harness-focus-") as scratch:
+            command, env = _wine_input_command(_helper(), scratch, "--focus")
+            return subprocess.run(command, env=env, capture_output=True, timeout=10).returncode == 0
+    except (DriveError, OSError, subprocess.SubprocessError):
+        return False
+
+
 def held_after(script, held=()):
     """The names still down after `script` ran, given those down before: a `down` with a `keep` stays down, an `up`
     lets go; everything else the helper lets go of when it ends."""
@@ -283,16 +305,9 @@ class Input:
             return ""
         if self.check_focus and not has_focus() and not focus():
             raise DriveError("the game does not have focus; no input was sent")
-        env, server = _wine_session()
-        for name in ("WINESERVERSOCKET", "WINELOADERNOEXEC", "WINEPRELOADRESERVE", "LD_PRELOAD", "WINELOADER"):
-            env.pop(name, None)
-        env.update(WINESERVER="/usr/bin/false", WINEPREFIX=str(PREFIX), PATH="/usr/bin:/bin", WINEDEBUG="-all")
         with tempfile.TemporaryDirectory(prefix="tfp-harness-input-") as scratch:
             (Path(scratch) / "script.txt").write_text("\n".join(lines) + "\n")
-            # The server executable is masked, so this client can only join the game's server, never start one.
-            command = ["bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--ro-bind", "/usr/bin/false",
-                       str(server), "--bind", scratch, scratch, "--chdir", scratch, "--", str(server.with_name("wine")),
-                       "Z:" + str(self.executable)]
+            command, env = _wine_input_command(self.executable, scratch)
             report = Path(scratch) / "result.txt"
             for attempt in range(2):
                 result = subprocess.run(command, env=env, capture_output=True, text=True, timeout=120)

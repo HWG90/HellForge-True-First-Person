@@ -31,7 +31,18 @@ class TestFocus(unittest.TestCase):
     @patch("drive.time.sleep")
     @patch("drive.has_focus", return_value=False)
     @patch("drive._kwin")
-    def test_failed_activation_repairs_once(self, kwin, has_focus, sleep):
+    @patch("drive._focus_wine", return_value=False)
+    def test_failed_activation_repairs_once(self, wine_focus, kwin, has_focus, sleep):
         self.assertFalse(drive.focus(tries=4))
         self.assertEqual(kwin.call_count, 5)
         self.assertEqual(sum("w.minimized = true" in call.args[0] for call in kwin.call_args_list), 1)
+        wine_focus.assert_called_once_with()
+
+    @patch("drive.time.sleep")
+    @patch("drive.has_focus", side_effect=[False, False, True])
+    @patch("drive._kwin")
+    @patch("drive._focus_wine", return_value=True)
+    def test_wine_restore_waits_for_engine_focus(self, wine_focus, kwin, has_focus, sleep):
+        self.assertTrue(drive.focus(tries=2))
+        wine_focus.assert_called_once_with()
+        self.assertEqual(has_focus.call_count, 3)

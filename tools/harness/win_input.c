@@ -2,6 +2,7 @@
  * Built and started by drive.py inside the game's own Wine prefix; the game must have focus.
  *
  *   win_input.exe            reads script.txt from the current directory, writes result.txt
+ *   win_input.exe --focus    restores and activates the HellForge game window
  *
  * script.txt, one event per line, times in ms from the start, ascending:
  *   <ms> d <vk>     key down (decimal virtual key)      <ms> u <vk>     key up
@@ -20,6 +21,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <wchar.h>
 
 static HWND target;
 static unsigned targets;
@@ -32,6 +34,25 @@ static BOOL CALLBACK collect(HWND window, LPARAM unused) {
   (void)unused;
   if (IsWindowVisible(window) && GetClassNameA(window, name, sizeof name) && !strcmp(name, "stingray_window")) target = window, targets++;
   return TRUE;
+}
+
+static int restore_focus(void) {
+  static const wchar_t expected[] = L"C:\\users\\steamuser\\Documents\\HellForge\\game\\bin\\helldivers2.exe";
+  DWORD pid = 0, size = MAX_PATH;
+  wchar_t image[MAX_PATH];
+  GetWindowThreadProcessId(target, &pid);
+  HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+  if (!process) return 3;
+  const BOOL found = QueryFullProcessImageNameW(process, 0, image, &size);
+  CloseHandle(process);
+  if (!found || _wcsicmp(image, expected)) return 3;
+  if (IsIconic(target)) ShowWindowAsync(target, SW_RESTORE);
+  for (unsigned i = 0; i < 4; ++i) {
+    SetForegroundWindow(target);
+    Sleep(150);
+    if (GetForegroundWindow() == target && !IsIconic(target)) return 0;
+  }
+  return 5;
 }
 /* SendInput goes through Wine's own input queue: the focused game window gets the messages and
  * GetAsyncKeyState sees the keys, which is how True First Person reads its toggle and the aim button. */
@@ -108,10 +129,11 @@ static unsigned kept_count(void) {
 }
 static BOOL WINAPI interrupted(DWORD reason) { (void)reason; release_all(); return FALSE; }
 
-int main(void) {
+int main(int argc, char **argv) {
+  EnumWindows(collect, 0);
+  if (argc == 2 && !strcmp(argv[1], "--focus")) return targets == 1 ? restore_focus() : 3;
   FILE *log = fopen("result.txt", "w"), *script = fopen("script.txt", "r");
   if (!log || !script) return 2;
-  EnumWindows(collect, 0);
   if (targets != 1 || !GetClientRect(target, &client)) {
     fprintf(log, "game windows=%u\n", targets);
     fclose(log);
