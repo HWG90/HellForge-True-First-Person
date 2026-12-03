@@ -371,3 +371,38 @@ while the live harness customization crash remains unclassified.
 [Mission recording](/home/goose/.cache/tfp-rc3-mission.2lwguS92/liberator-mission-reload.mp4) ·
 [Mission frames](/home/goose/.cache/tfp-rc3-mission.2lwguS92/mission-contact-sheet.jpg) ·
 [Armed units and measurements](/home/goose/.cache/tfp-rc3-mission.2lwguS92/mission-armor-proof.json)
+
+### Live redress changes the sleeve links
+
+With RC3 and the fitted Adjudicator at 120° FOV, applying Roadblock
+changed all four sleeve references while the avatar, first-person
+rig and held rifle stayed the same. The new units were children of
+the body and used its pose matrices. The game kept them there until
+the next weapon swap, then moved those same units to the rig and
+its matrices. The reverse change to B-01 showed the same sequence.
+
+Both poses use the same collar joint names. On the body, the
+collar sockets are 28 and 65. On the rig, they are 59 and 60.
+Across both kits, every external link retained by the rig matched
+the body joint name. Each sleeve lost two external links when the
+game moved it to the rig. They were the two spine links at body
+sockets 21 and 26. A read of the mounted B-01 sleeves proved those
+nodes switched to mode 0 with world-space pose records.
+
+An isolated build lowered the three undergarment collar joints by
+7 cm in body space with zero refused pieces. The shoulder was still
+in view. A second build also lowered the four body-mounted spine
+anchors. At 7, 15 and 30 cm, all seven local displacements matched
+the requested distance, and the shoulder still obstructed the
+lower-left. The same sleeves cleared the view after their native
+rig attachment. These experiments were removed from the release
+branch. The result points to the sleeve's whole attachment pose.
+A replacement needs to match the native rig attachment, including
+the two spine nodes, while preserving the visible hand and the
+game's ownership of the armor.
+
+[RC3 attachment trace](/home/goose/.cache/tfp-rc3-sleeves.x0j7AAO2/sleeve-ownership.json) ·
+[Collar-only comparison](/home/goose/.cache/tfp-body-sleeves.Tz4KMnGh/body-collar-comparison.jpg) ·
+[Collar and spine comparison](/home/goose/.cache/tfp-spine-sleeves.ovHmabZW/body-spine-comparison.jpg) ·
+[Displacement measurements](/home/goose/.cache/tfp-spine-sleeves.ovHmabZW/spine-proof.json) ·
+[Native B-01 spine link state](/home/goose/.cache/tfp-spine-sleeves.ovHmabZW/ordinary-rig-spine-links.json)
