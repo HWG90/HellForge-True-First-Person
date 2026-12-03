@@ -5285,6 +5285,49 @@ static void test_casing_alignment(void) {
   queued = prior_queue;
   put(flags + 6, (uint8_t[]){0}, 1);
 
+  /* All eight fitted BR-14 hip-fire shots from the RC4 queue traces.
+   * Use the recorded move position and index, not the earlier socket sample. */
+  const struct {
+    bool animated;
+    uint32_t move_index;
+    TfpCasingResult expected;
+    float move[3], port[3];
+  } adjudicator_hip[] = {
+    {false, 5, TFP_CASING_ALIGNED,   {0.956981f, 24.368055f, 521.534302f}, {0.95698f, 24.36806f, 521.53430f}},
+    {false, 9, TFP_CASING_ALIGNED,   {1.290103f, 24.334391f, 521.512085f}, {1.29010f, 24.33439f, 521.51208f}},
+    {true,  5, TFP_CASING_CORRECTED, {1.142075f, 24.358101f, 521.499939f}, {1.01018f, 24.35794f, 521.48541f}},
+    {true,  5, TFP_CASING_CORRECTED, {0.802579f, 24.329453f, 521.485229f}, {0.72770f, 24.33392f, 521.48877f}},
+    {false, 5, TFP_CASING_CORRECTED, {-0.588847f, 24.359348f, 521.507507f}, {-0.72197f, 24.35940f, 521.49170f}},
+    {false, 5, TFP_CASING_ALIGNED,   {-0.937972f, 24.332148f, 521.494263f}, {-0.93797f, 24.33215f, 521.49426f}},
+    {false, 5, TFP_CASING_CORRECTED, {-0.727711f, 24.346464f, 521.524841f}, {-0.59319f, 24.34497f, 521.50427f}},
+    {false, 5, TFP_CASING_ALIGNED,   {-0.384165f, 24.314814f, 521.502014f}, {-0.38416f, 24.31481f, 521.50201f}},
+  };
+  const uint32_t recorded_particle = 74596;
+  n32(rows + 0x90, recorded_particle);
+  for (unsigned i = 0; i < sizeof adjudicator_hip / sizeof *adjudicator_hip; ++i) {
+    const uint32_t move_index = adjudicator_hip[i].move_index;
+    const uintptr_t move_pose = queue + move_index * 96 + 8;
+    const uintptr_t emit = queue + (move_index + 1) * 96;
+    n32(counter, move_index + 2);
+    n32(emit, recorded_particle), n32(emit + 4, UINT32_C(0xb232fef2)), p64(emit + 88, 4);
+    tfp_arm_drive_set(adjudicator_hip[i].animated, true, 1);
+    memcpy(queued.values + 12, adjudicator_hip[i].move, 3 * sizeof(float));
+    memcpy(socket.values + 12, adjudicator_hip[i].port, 3 * sizeof(float));
+    put(worlds_of(GUN) + 3 * 64, &socket, sizeof socket);
+    tfp_arm_drive_watch_casing(true);
+    CHECK(tfp_arm_drive_casing_candidate(renderer, recorded_particle));
+    TfpGraftMatrix expected = aligned;
+    if (adjudicator_hip[i].expected == TFP_CASING_CORRECTED) {
+      expected = queued;
+      memcpy(expected.values + 12, socket.values + 12, 3 * sizeof(float));
+    }
+    CHECK(tfp_arm_drive_align_casing(renderer, recorded_particle, move_pose, &queued, &aligned) == adjudicator_hip[i].expected);
+    CHECK(!memcmp(&expected, &aligned, sizeof aligned));
+  }
+  n32(rows + 0x90, particle);
+  n32(counter, 2);
+  queued = prior_queue;
+
   p64(descriptor, UINT64_C(0xa7ee1ebf58fcdf1f)); /* AR-23A is unverified */
   CHECK(tfp_arm_drive_align_casing(renderer, particle, pose, &queued, &aligned) == TFP_CASING_REFUSED);
   tfp_arm_drive_watch_casing(true);

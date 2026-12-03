@@ -6615,6 +6615,24 @@ receiver about 0.6 seconds into the trimmed clip.
 [Animated Arms off clip](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/window-capture/rc4-casing-strafe-arms-off.mp4) ·
 [Shot and video timestamps](/home/goose/.cache/tfp-live-desync.MmHsDDDb/queue-analysis/renderer/rc4-burst-video-sync/casing-video-sync.json)
 
+#### Verify the hip-fire queue on the fitted Adjudicator
+
+Eight more RC4 hip-fire rounds exercised the same fitted BR-14.
+With Animated Arms off, the gap reached 134.06 mm while moving
+left and 136.09 mm while moving right. With it on, it reached
+132.69 mm. Four shots originated on the port already. Each move
+was immediately ahead of its own emit for particle 74596, at
+queue slot 5 or 9. The recorded move positions agreed with the
+renderer to within 0.008 mm.
+
+The arm-drive suite replays all eight measured records using
+their queue indices. It checks both outcomes and the full
+output matrix. The four displaced moves acquire the port's
+translation. The four on the port leave the output untouched.
+
+[Initial hip-fire trace](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/hip-provenance/report.json) ·
+[Animated Arms off retake](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/hip-provenance-retake/report.json)
+
 [Hip and full-aim control](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/report.json) ·
 [Full-aim move ordering](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/provenance/move-ordering.json) ·
 [C replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/replay.log)
