@@ -4893,6 +4893,7 @@ static void test_carry_pool_trial(void) {
   TfpCarryNativeQueue queues[16] = {0};
   TfpCarryNativePool pool = {.generation = 8, .queues = 2, .capacity = 16, .chunks = {queues}};
   const TfpCarryNativeScene scene = {.pool = &pool};
+  p64(memory.game + 0x346bfa0, WORLD);
   p64(WORLD + TFP_SKIN_WORLD_SCENE, (uintptr_t)&scene);
   TfpCarryNativeQueue *lists[] = {&pool.first, &pool.last, &queues[0], &queues[1]};
   for (unsigned i = 0; i < 4; ++i) {
@@ -4925,6 +4926,8 @@ static void test_carry_pool_trial(void) {
     CHECK(tfp_skin_message(packets[i], &skins[i]));
   }
   CHECK(tfp_arm_drive_carry_pool(WORLD, 100, carry_unexpected_append) == TFP_CARRY_TRIAL_IDLE);
+  const uintptr_t secondary_world = WORLD + 0x400000;
+  CHECK(tfp_arm_drive_carry_pool(secondary_world, 101, carry_unexpected_append) == TFP_CARRY_TRIAL_IDLE);
   const unsigned origin = fl[TFP_GRAFT_RIG_ROOT] >> 16;
   TfpGraftMatrix raw = vault_world(RIG, origin), pitch;
   const float q[4] = {sinf(.015f), 0, 0, cosf(.015f)};
@@ -4937,6 +4940,7 @@ static void test_carry_pool_trial(void) {
   CHECK(tfp_arm_drive_carry_pool(WORLD, 133, carry_unexpected_append) == TFP_CARRY_TRIAL_APPLIED);
   CHECK(!memcmp(original_eye, skins[0].matrices + TFP_GRAFT_RIG_EYE * TFP_SKIN_MATRIX, sizeof original_eye));
   CHECK(memcmp(original_rifle, skins[1].matrices, sizeof original_rifle));
+  CHECK(tfp_arm_drive_carry_pool(secondary_world, 134, carry_unexpected_append) == TFP_CARRY_TRIAL_IDLE);
   CHECK(tfp_arm_drive_carry_pool(WORLD, 265, carry_unexpected_append) == TFP_CARRY_TRIAL_APPLIED);
   CHECK(!memcmp(original_eye, skins[0].matrices + TFP_GRAFT_RIG_EYE * TFP_SKIN_MATRIX, sizeof original_eye));
   CHECK(!memcmp(original_rifle, skins[1].matrices, sizeof original_rifle));

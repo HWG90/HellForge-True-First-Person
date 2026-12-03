@@ -77,6 +77,7 @@
 
 /* ---- build constants, all from the retired sources for this same build ---- */
 #define B_RIG_RESOURCE     UINT64_C(0xd0cf4d493ca08bed) /* view:256, :527: the first-person rig's unit resource */
+#define B_GAME_MAIN_WORLD  UINT32_C(0x346bfa0)
 #define B_EXE_API_ROOT     UINT32_C(0x27c8d80)  /* source:132: *(game+FP_API_ROOT) */
 #define B_EXE_WORLD_API    UINT32_C(0x27cab40)  /* source:133: root+0x08 */
 #define B_EXE_UNIT_API     UINT32_C(0x27c8f10)  /* source:137: root+0x18 */
@@ -3085,7 +3086,7 @@ static bool casing_binding(CasingBinding *binding) {
   uintptr_t world, manager, descriptors, descriptor, rows;
   uint32_t index, count, entity;
   uint64_t resource, unit_resource;
-  if (!d.has_host || !ptr(m->game + 0x346bfa0, &world) || !ptr(world + 0x170040, &binding->renderer) ||
+  if (!d.has_host || !ptr(m->game + B_GAME_MAIN_WORLD, &world) || !ptr(world + 0x170040, &binding->renderer) ||
       !tfp_snapshot(m, TFP_SNAPSHOT_FULL, &s, NULL, 0) || s.camera_kind != 6 ||
       !s.safe || s.shoulder_aim || s.reloading || s.weapon_transition ||
       prove(world, &s, false, &u) != TFP_ARM_NONE ||
@@ -4369,12 +4370,19 @@ static bool carry_pool_arm_pieces(const Units *u, uintptr_t rig_worlds) {
 }
 
 TfpCarryTrialResult tfp_arm_drive_carry_pool(uintptr_t world, uint64_t now, TfpCarryIndexedWriter writer) {
+  uintptr_t main_world;
+  if (!d.has_host || !world || !writer) return TFP_CARRY_TRIAL_IDLE;
+  if (!ptr(mem()->game + B_GAME_MAIN_WORLD, &main_world)) return TFP_CARRY_TRIAL_REFUSED;
+  /* The secondary world also reaches render preparation. Only the primary
+   * world's local player can advance or clear the anchor. */
+  if (world != main_world) return TFP_CARRY_TRIAL_IDLE;
+
   TfpSnapshot s;
   Units u;
   uintptr_t scene, links, rig_worlds;
   uint32_t rig_links[TFP_GRAFT_RIG_NODES];
   unsigned view;
-  if (!d.has_host || !world || !writer || !tfp_snapshot(mem(), TFP_SNAPSHOT_FULL, &s, NULL, 0) ||
+  if (!tfp_snapshot(mem(), TFP_SNAPSHOT_FULL, &s, NULL, 0) ||
       !s.safe || !s.request_local || s.camera_kind != 6 || s.seated || s.weapon_transition ||
       prove(world, &s, false, &u) != TFP_ARM_NONE) {
     tfp_arm_drive_reset_carry();

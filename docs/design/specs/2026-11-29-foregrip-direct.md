@@ -6494,3 +6494,34 @@ its full-aim path still needs a trace.
 
 [RC4 hip and aimed bursts](/home/goose/.cache/tfp-live-desync.MmHsDDDb/queue-analysis/renderer/alignment-trial/rc4-bursts-sENHU8/report.json) ·
 [Casing replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-ads/replay.log)
+
+#### Keep the carry anchor through secondary-world preparation
+
+The game prepares two worlds through the same engine function.
+Both calls reach the pool transfer at exe+0x108780 through
+exe+0x31813e. The old trial entered the carry controller on both
+calls. The secondary world's ownership check failed and cleared
+the primary carry anchor before the next frame could use it.
+
+The trial now accepts the call from render preparation and checks
+the active primary world before touching the anchor. A read-only
+check on build 25480438 matched the primary-world pointer to the
+local body, first-person rig, and fitted receiver. The host test
+inserts secondary-world calls after establishment and after a
+corrected draw. The next primary draw keeps the anchor, and a
+later frame gap still clears the retained receiver pose.
+
+The same build's main-world update drains casing moves and emits
+at exe+0x2f1df0. The scene update then runs the particle renderer
+through its slot +0x148 at exe+0x1b12de, waits for its simulation
+jobs and clears the emit list. The first-person rig update and
+carry pool transfer follow this work. The native emitter samples
+its local socket earlier in the frame than the carry correction,
+so a cached transform from the preceding submission cannot make
+the current shot use the current draw's port. The casing trial
+still needs a standalone in-game comparison. A combined trial
+needs proof that the first casing follows the shooter through the
+carry release.
+
+[Live build and call order checks](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/primary-carry/active-frame-order.log) ·
+[Local world binding](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/primary-carry/active-world.log)
