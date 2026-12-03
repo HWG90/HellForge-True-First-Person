@@ -7147,6 +7147,36 @@ still needs a controlled fresh-launch comparison.
 
 [Camera-relative port measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/e48553f/comparison/retake.d7fY5uDq/adjudicator-camera-relative-port.json)
 
+#### Observe shell birth independently of the secondary particle stage
+
+In the earlier trial, the first paired shell samples arrived 305–506 ms
+after the event. Each new slot had already advanced by 9–15 horizontal
+simulation steps. The next sampled steps had the same displacement and
+back-projecting to the event origin at the measured 30 Hz cadence put
+the simulated start 4.3–6.2 ms after the event. This reconstruction
+estimates simulation timing. The first presented frame remains unmeasured.
+
+Two fresh controls used the same fitted Punisher and emitter on the
+restored RC4 session. The original two-stage collector reported 5,582
+simulation read assertions across both modes. Sampling only the stage
+that stores shell positions reduced that number to zero. The collector
+can also retain a simulation sample when a paired draw read is unavailable.
+The comparison still requires an owned new slot in the draw copy to pass.
+
+The revised collector matched all six controlled rounds to their
+simulation and draw births. The pump dispatched after 499.2–500.1 ms,
+and the draw copy first held the shell 2.9–3.9 ms after dispatch. The
+moving shell origins were 52.3–54.9 mm from the next port in the renderer
+palette. One run missed a transient queue move. That shot still has
+ammo, emitter, receiver palette and paired shell evidence, and the
+strict comparison reports the missing queue observation. The launcher
+could not provide a verified game-window surface for the control, so
+the measurements do not establish the first visible frame. The
+Adjudicator and the saved arm settings were restored after both controls.
+
+[Earlier shell trajectory reconstruction](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/e48553f/comparison/retake.d7fY5uDq/punisher/draw-gap-trajectory.json) ·
+[Live RC4 shell birth evidence](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/a365165/comparison/control-shell-only.rIlqoDOL/birth-evidence.json)
+
 #### Time the fitted Adjudicator's moving regrip on RC4
 
 One filmed strafe reload in each Animated Arms mode captured
