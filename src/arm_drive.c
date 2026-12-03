@@ -176,6 +176,8 @@ static bool fitted_reload_chain;
 static bool cover_elbow = true;
 typedef struct Api { uint64_t set_local, update_unit; } Api;
 #define ADJUDICATOR_RESOURCE UINT64_C(0x5fecab819f96a3e8)
+#define LIBERATOR_RESOURCE UINT64_C(0x968211c0033dce64)
+#define PENETRATOR_RESOURCE UINT64_C(0x43cb1033961a2276)
 enum { VAULT_ROOT_SLOT = TFP_GRAFT_JOINTS, OWNED_LOCALS = TFP_GRAFT_JOINTS + 1 };
 #define VAULT_ROOT_BIT (UINT64_C(1) << VAULT_ROOT_SLOT)
 typedef struct VisArm { uintptr_t object; uint32_t ref, nodes, node; } VisArm; /* round 67: an arm unit and its bone on the rig's left hand (UINT32_MAX: none) */
@@ -2533,23 +2535,30 @@ static bool aimed_reload_reach(const Units *u, const TfpGraftMatrix *mount, bool
   return true;
 }
 
-typedef enum { BR14_AMMO_UNKNOWN, BR14_AMMO_EMPTY, BR14_AMMO_MAGAZINE, BR14_AMMO_CHAMBERED } Br14Ammo;
+typedef enum { RELOAD_AMMO_UNKNOWN, RELOAD_AMMO_EMPTY, RELOAD_AMMO_MAGAZINE, RELOAD_AMMO_CHAMBERED } ReloadAmmo;
 
-static Br14Ammo br14_ammo(const Units *u) {
+static ReloadAmmo reload_bolt_ammo(const Units *u) {
   uintptr_t manager, descriptors, descriptor, magazine, reserve;
-  uint64_t resource;
+  uint64_t receiver, resource;
   uint32_t index, feed[3], stock[2];
-  if (!u->weapon_descriptor || !rd(u->weapon + L_UNIT_RESOURCE, &resource, sizeof resource) ||
-      resource != ADJUDICATOR_RESOURCE || !ptr(mem()->game + 0x3326648, &manager) ||
+  if (!u->weapon_descriptor || !rd(u->weapon + L_UNIT_RESOURCE, &receiver, sizeof receiver))
+    return RELOAD_AMMO_UNKNOWN;
+  /* The Penetrator uses the Liberator receiver family. Its owned gameplay
+   * descriptor distinguishes the verified bolt cycle from other variants. */
+  if (receiver != ADJUDICATOR_RESOURCE &&
+      (receiver != LIBERATOR_RESOURCE || !rd(u->weapon_descriptor, &resource, sizeof resource) ||
+       resource != PENETRATOR_RESOURCE))
+    return RELOAD_AMMO_UNKNOWN;
+  if (!ptr(mem()->game + 0x3326648, &manager) ||
       !fp_map(mem(), manager + 0x20, u->weapon_entity, 4096, &index) ||
       !ptr(manager + 0x38, &descriptors) || !ptr(descriptors + 8u * index, &descriptor) ||
       descriptor != u->weapon_descriptor || !ptr(manager + 0x48, &magazine) || !ptr(manager + 0x50, &reserve) ||
       !rd(magazine + 16u * index, feed, sizeof feed) || !rd(reserve + 12u * index, stock, sizeof stock) ||
       feed[0] != stock[1] || feed[0] > 128 || !ptr(descriptors + 8u * index, &descriptor) ||
       descriptor != u->weapon_descriptor)
-    return BR14_AMMO_UNKNOWN;
-  if (feed[2]) return BR14_AMMO_CHAMBERED;
-  return feed[0] ? BR14_AMMO_MAGAZINE : BR14_AMMO_EMPTY;
+    return RELOAD_AMMO_UNKNOWN;
+  if (feed[2]) return RELOAD_AMMO_CHAMBERED;
+  return feed[0] ? RELOAD_AMMO_MAGAZINE : RELOAD_AMMO_EMPTY;
 }
 
 /* The left arm (nodes 10, 12, 13) of the game's own pose reached onto the fitted grip's node in
@@ -2607,17 +2616,17 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   const bool aimed_reload = guided && reloading && (aiming || was_aimed);
   d.grip.aim_reload.reload_aimed = aimed_reload;
   if (guided && reloading && !aimed_reload) {
-    const Br14Ammo ammo = br14_ammo(u);
-    if (!d.grip.reload_ammo_known && ammo != BR14_AMMO_UNKNOWN) {
+    const ReloadAmmo ammo = reload_bolt_ammo(u);
+    if (!d.grip.reload_ammo_known && ammo != RELOAD_AMMO_UNKNOWN) {
       d.grip.reload_ammo_known = true;
-      d.grip.reload_empty = ammo == BR14_AMMO_EMPTY;
+      d.grip.reload_empty = ammo == RELOAD_AMMO_EMPTY;
     }
     if (d.grip.reload_empty) {
-      /* The BR-14 empty reload passes near the fitting before the bolt
-       * finishes. Track departure while waiting for the chambered round,
-       * then take a wrist moving into its learned native carry. */
+      /* The support wrist can pass the fitting during the bolt cycle.
+       * Track departure until the gun has chambered a round and the
+       * wrist moves into its learned native carry. */
       return_gap = carry_gap;
-      approach = ammo == BR14_AMMO_CHAMBERED ? .040f : -INFINITY;
+      approach = ammo == RELOAD_AMMO_CHAMBERED ? .040f : -INFINITY;
     }
   } else if (!reloading) {
     d.grip.reload_ammo_known = d.grip.reload_empty = false;
@@ -3103,8 +3112,6 @@ static void hand_trace_reach(const Units *u, const TfpGraftMatrix *root, const T
 #define EJECTOR UINT32_C(0x789b7d63)
 #define EJECTOR_SOCKET UINT32_C(0xdc0a2993)
 #define PUNISHER UINT64_C(0x41eac4a03987faa0)
-#define LIBERATOR_CASING_FAMILY UINT64_C(0x968211c0033dce64)
-#define PENETRATOR_CASING_WEAPON UINT64_C(0x43cb1033961a2276)
 #define CASING_EVENT UINT32_C(0xb232fef2)
 
 static bool read_ejector(uintptr_t receiver, uint32_t socket, uint32_t *node, float position[3]) {
@@ -3128,14 +3135,14 @@ static bool read_ejector(uintptr_t receiver, uint32_t socket, uint32_t *node, fl
 static uint32_t casing_socket(uint64_t resource, uint64_t receiver) {
   /* The Penetrator's gameplay descriptor is distinct from the base
    * Liberator family identifier on its live receiver. */
-  if (resource == PENETRATOR_CASING_WEAPON)
-    return receiver == LIBERATOR_CASING_FAMILY ? EJECTOR_SOCKET : 0;
+  if (resource == PENETRATOR_RESOURCE)
+    return receiver == LIBERATOR_RESOURCE ? EJECTOR_SOCKET : 0;
   if (receiver != resource) return 0;
   switch (resource) {
   case PUNISHER: return EJECTOR;                           /* SG-8 Punisher */
   case UINT64_C(0x46183b50961d1328): return EJECTOR;        /* SG-225 Breaker */
   case ADJUDICATOR_RESOURCE: return EJECTOR;               /* BR-14 Adjudicator */
-  case LIBERATOR_CASING_FAMILY: return EJECTOR_SOCKET;     /* AR-23 Liberator */
+  case LIBERATOR_RESOURCE: return EJECTOR_SOCKET;          /* AR-23 Liberator */
   default: return 0;
   }
 }

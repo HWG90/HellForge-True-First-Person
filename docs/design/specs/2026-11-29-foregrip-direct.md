@@ -7436,6 +7436,41 @@ returned to six magazines after the RC4 captures.
 [Assist-disabled measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-empty-return/native-control/draw-return.json) ·
 [Chamber witness](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-empty-return/cue-inputs.json)
 
+#### Preserve the Penetrator's empty-reload bolt cycle
+
+Two filmed RC4 Penetrator reloads reproduced an early reach on the same
+fitted Vertical Grip. The assist opened 1.20 seconds before the reload
+flag cleared in both arm modes. The wrist approached within 48 mm of
+its prior grip contact, then moved back to 135–137 mm about 100 ms
+later. With Animated Arms off it settled about 48 mm from its prior
+contact for the remainder of the recording. With Animated Arms on
+it returned within 20 mm about 65 ms after flag exit.
+
+Turning the early reach off for the same fitted Penetrator removed
+the extra approach and retreat. The wrist stayed about 80 mm from
+its prior contact through most of the remaining bolt cycle and then
+regained sustained contact within 20 mm about 198 ms after flag exit.
+The chamber filled about 467 ms before flag exit, well after the old
+assist opened. The receiver and all four fittings matched across the
+captures. Both capture sequences returned the original Adjudicator to
+hand, and the Penetrator finished with 45 loaded rounds.
+
+The empty-reload gate now recognizes the Penetrator by its own
+gameplay descriptor alongside its Liberator-family receiver. It uses
+the same chamber and native-carry cues as the Adjudicator. A replay
+aligned the separately measured chamber edge to the sampled wrist
+poses by reload exit. With either arm setting, the first eligible
+draw was about 35 ms before the flag cleared. The new fixture fails
+against the previous source on the Penetrator's early reach. A second
+fixture checks that the base Liberator still uses its existing return
+despite having the same native receiver family. The Windows build
+needs a live retake of the new Penetrator handoff.
+
+[Penetrator RC4 wrist measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/penetrator-empty-return.WvCezNuz/draw-return.json) ·
+[Assist-disabled comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/penetrator-native-return.eDbuHusm/draw-return.json) ·
+[Chamber and wrist replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/penetrator-native-return.eDbuHusm/gate-replay.log) ·
+[Filmed regrip comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/penetrator-empty-return.WvCezNuz/penetrator-regrip-comparison.mp4)
+
 [Hip and full-aim control](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/report.json) ·
 [Full-aim move ordering](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/provenance/move-ordering.json) ·
 [C replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/replay.log)

@@ -6256,7 +6256,9 @@ static void test_planted_fitted_contact(bool enabled) {
   tfp_arm_drive_set_hand_trace(false);
 }
 
-typedef enum { RELOAD_STANDARD, RELOAD_BR14_TACTICAL, RELOAD_BR14_EMPTY } ReloadFixture;
+typedef enum {
+  RELOAD_STANDARD, RELOAD_BR14_TACTICAL, RELOAD_BR14_EMPTY, RELOAD_PENETRATOR_EMPTY, RELOAD_LIBERATOR_EMPTY
+} ReloadFixture;
 
 static void test_hip_reload_regrip(ReloadFixture fixture) {
   float ahead[3];
@@ -6276,11 +6278,19 @@ static void test_hip_reload_regrip(ReloadFixture fixture) {
   tfp_arm_drive_set_fitted_reload_return(true);
   const uintptr_t ammo = 0x900280000ULL, maps = 0x900290000ULL, descriptors = 0x9002a0000ULL;
   const uintptr_t feed = 0x9002b0000ULL, reserve = 0x9002c0000ULL;
-  const bool empty = fixture == RELOAD_BR14_EMPTY;
+  const bool guarded_empty = fixture == RELOAD_BR14_EMPTY || fixture == RELOAD_PENETRATOR_EMPTY;
+  const bool empty = guarded_empty || fixture == RELOAD_LIBERATOR_EMPTY;
   if (fixture != RELOAD_STANDARD) {
     TfpSnapshot snapshot;
     CHECK(tfp_snapshot(&memory, TFP_SNAPSHOT_FULL, &snapshot, NULL, 0) && snapshot.weapon_unit == GUN);
-    p64(object_of(GUN) + 0x358, UINT64_C(0x5fecab819f96a3e8));
+    const uint64_t br14 = UINT64_C(0x5fecab819f96a3e8), ar23 = UINT64_C(0x968211c0033dce64);
+    const uint64_t ar23p = UINT64_C(0x43cb1033961a2276);
+    const bool penetrator = fixture == RELOAD_PENETRATOR_EMPTY;
+    const uint64_t receiver = penetrator || fixture == RELOAD_LIBERATOR_EMPTY ? ar23 : br14;
+    const uint64_t resource = penetrator ? ar23p : receiver;
+    p64(object_of(GUN) + 0x358, receiver);
+    p64(WORLD + FP_ENTITY_ROWS + 24, resource);
+    p64(snapshot.weapon_component_descriptor, resource);
     p64(memory.game + 0x3326648, ammo);
     p64(ammo + 0x20, maps), n32(ammo + 0x28, 1), n32(ammo + 0x2c, UINT32_MAX), n32(ammo + 0x30, 1);
     n32(maps, snapshot.weapon), n32(maps + 4, 0);
@@ -6314,9 +6324,10 @@ static void test_hip_reload_regrip(ReloadFixture fixture) {
 
   uint64_t now = 3136;
   if (fixture == RELOAD_BR14_TACTICAL) n32(feed + 8, 0);
-  if (empty) {
-    /* Empty BR-14: after seating the magazine the native wrist passes
-     * near the grip, then holds away while the bolt finishes. */
+  if (guarded_empty) {
+    /* Both verified empty reloads pass the fitting during the bolt cycle.
+     * Keep the support wrist native through that pass and the time it
+     * spends away from its learned carry pose. */
     n32(feed, 29), n32(reserve + 4, 29);
     for (; now < 3200; now += 16) CHECK(!planted_draw(now).has_reach);
     put(locals_of(RIG) + 64 * 13, &wrist, sizeof wrist);
@@ -7001,6 +7012,8 @@ int main(int argc, char **argv) {
   test_hip_reload_regrip(RELOAD_STANDARD);
   test_hip_reload_regrip(RELOAD_BR14_TACTICAL);
   test_hip_reload_regrip(RELOAD_BR14_EMPTY);
+  test_hip_reload_regrip(RELOAD_PENETRATOR_EMPTY);
+  test_hip_reload_regrip(RELOAD_LIBERATOR_EMPTY);
   test_planted_reload_retained_grip();
   test_planted_fitted_grip();
   test_planted_fitted_skin();
