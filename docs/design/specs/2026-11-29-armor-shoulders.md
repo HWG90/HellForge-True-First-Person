@@ -338,3 +338,36 @@ and returned the normal profile to the ship on 0.7.0.
 [Armory equip](/home/goose/.cache/tfp-rc3-ship.7RASg9QP/marksman-ship-armory.mp4) ·
 [First armed deployment](/home/goose/.cache/tfp-rc3-ship.7RASg9QP/marksman-first-deployment.mp4) ·
 [Applied kit and original loadout](/home/goose/.cache/tfp-rc3-ship.7RASg9QP/mission-armor-proof.json)
+
+### Fitted Liberator in a regular mission
+
+A fresh RC3 session fitted the Vertical Foregrip in the ship armory,
+equipped FS-05 Marksman, and deployed into a solo Trivial terminid
+mission. The diver kept the active 2× tube red dot and extended
+magazine. A read-only unit check after deployment matched the
+13-node grip and 18-node magazine to the Liberator held by the local
+diver. Both attachment units used the rifle's pose matrices. The
+test used the armory loadout throughout.
+
+At 120° FOV, the 15° crouch pose stayed in effect through all 233
+driven draws of a full tactical reload. A sidearm swap interrupted
+the first attempt and the Liberator still held 42 rounds when it
+came back. The full reload restored 46 including the chamber and
+the follow-up burst left 44. After the last logged reload exit the
+left wrist reached within 2 mm of its target with both arms fully
+planted in 344 ms, for at least ten consecutive draws.
+
+Both arms were planted on all 238 sampled draws in the pre-reload
+pan and strafe and all 247 draws in the post-reload pan and strafe.
+The support wrist's maximum target gap was 3.80 mm before reload
+and 5.86 mm afterward. Full aim held the neutral knee pose. The
+adjustment returned at the hip and eased to neutral when standing.
+
+There was no visible shoulder obstruction in this mission sequence.
+The deliberate mid-rig armor change remains a separate repro.
+Use the normal armory route to qualify deployed weapon fittings
+while the live harness customization crash remains unclassified.
+
+[Mission recording](/home/goose/.cache/tfp-rc3-mission.2lwguS92/liberator-mission-reload.mp4) ·
+[Mission frames](/home/goose/.cache/tfp-rc3-mission.2lwguS92/mission-contact-sheet.jpg) ·
+[Armed units and measurements](/home/goose/.cache/tfp-rc3-mission.2lwguS92/mission-armor-proof.json)
