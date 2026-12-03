@@ -1533,8 +1533,8 @@ static void arms_tick(void) {
   const bool ik_alone = !arms_live && !arms_bend && !grip_off && tfp_wire_settings_first_person_arms(&wire) && wire.controller.enabled;
   const double crouch_fov = wire.controller.enabled && tfp_locked_view_camera_lock(&wire) &&
       tfp_locked_view_fov_lock(&wire) && !crouch_try_off ? shown_fov_degrees() : 0;
-  tfp_arm_drive_crouch_set((float)crouch_fov);
-  const bool hooked = wanted || ik_alone || crouch_fov > 90 || (swap_exit_supported && wire.controller.enabled);
+  const bool crouch_prepare = tfp_arm_drive_crouch_set((float)crouch_fov, wire.controller.enabled);
+  const bool hooked = wanted || ik_alone || crouch_prepare || (swap_exit_supported && wire.controller.enabled);
   if (!arm_points) { /* round 70: the option is live: Animated arms on at the draw, off before the preparation. Round 81's check: the
                       * preparation's slot, the skin hook, the early refill and the quiet put-back follow it (src/write_point.h
                       * tfp_write_point_sync / _live): with Animated arms on nothing of them is in or runs (main's frame) */
@@ -1544,7 +1544,7 @@ static void arms_tick(void) {
     const bool animated = arms_live || arms_bend;
     const bool prepare_animated = anim_point_lever >= 0 ? anim_point_lever == 1 : animated_prepare; /* round 85 */
     TfpWritePointWant want = tfp_write_point_want_animated(animated, arms_draw, visible_hand_on, false, prepare_animated);
-    if (head_draw_probe_on || crouch_fov > 90) want.slots |= 1u << (TFP_WRITE_POINT_PREPARE - 1);
+    if (head_draw_probe_on || crouch_prepare) want.slots |= 1u << (TFP_WRITE_POINT_PREPARE - 1);
     if (skin_hold) want = tfp_write_point_hold_skin(want);
     const unsigned points = tfp_render_slot_points_in();
     const bool skin_hooked = tfp_render_slot_skin_hooked();

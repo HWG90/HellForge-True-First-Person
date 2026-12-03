@@ -231,7 +231,7 @@ void tfp_arm_drive_probe(uint32_t gun, TfpArmDriveProbe *out);
  * Returns true when tfp_arm_drive_after_render must be called once the render call has returned. */
 bool tfp_arm_drive_render(uint64_t world, bool game_thread);
 void tfp_arm_drive_after_render(void);
-void tfp_arm_drive_crouch_set(float fov);
+bool tfp_arm_drive_crouch_set(float fov, bool view_enabled);
 bool tfp_arm_drive_crouch_prepare(uint64_t world, uint64_t now);
 bool tfp_arm_drive_crouch_restore(uint64_t world);
 float tfp_arm_drive_crouch_draw_angle(void);

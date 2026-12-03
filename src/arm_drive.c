@@ -1912,8 +1912,14 @@ bool tfp_arm_drive_crouch_restore(uint64_t world) {
   return true;
 }
 
-void tfp_arm_drive_crouch_set(float fov) {
+bool tfp_arm_drive_crouch_set(float fov, bool view_enabled) {
+  if (!view_enabled) {
+    d.crouch.limit = d.crouch.degrees = 0;
+    d.crouch.tick = 0;
+    return false;
+  }
   d.crouch.limit = 15 * fmaxf(0, fminf(1, (fov - 90) / 30));
+  return d.crouch.limit > 0 || d.crouch.degrees > 0;
 }
 
 static bool crouch_leg_parts(const Units *u, CrouchLease *lease) {

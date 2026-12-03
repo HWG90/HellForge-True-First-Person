@@ -6324,7 +6324,7 @@ static void test_crouch_pose(void) {
   const TfpGraftMatrix unposed = vault_world(BODY, KNEE);
   put(AVATAR + FP_AVATAR_FLAGS + 9, (uint8_t[]){0x20}, 1);
   put(AVATAR + FP_AVATAR_FLAGS + 15, (uint8_t[]){2}, 1);
-  tfp_arm_drive_crouch_set(120);
+  CHECK(tfp_arm_drive_crouch_set(120, true));
   CHECK(!tfp_arm_drive_crouch_prepare(WORLD, 1000));
   CHECK(tfp_arm_drive_crouch_prepare(WORLD, 1008));
   CHECK(call_count == 5);
@@ -6336,15 +6336,29 @@ static void test_crouch_pose(void) {
   CHECK(tfp_arm_drive_crouch_restore(WORLD) && stats().crouch_frames == 1 && stats().crouch_restores == 1);
   CHECK(!local_cmp(BODY, THIGH, &thigh, 64) && !local_cmp(BODY, FOOT, &foot, 64));
 
+  CHECK(tfp_arm_drive_crouch_set(80, true)); /* Keep the prepare callback while easing out. */
+  CHECK(tfp_arm_drive_crouch_prepare(WORLD, 1012));
+  CHECK(fabsf(tfp_arm_drive_crouch_draw_angle() - .38f) < .001f);
+  CHECK(tfp_arm_drive_crouch_restore(WORLD));
+  CHECK(!tfp_arm_drive_crouch_prepare(WORLD, 1020));
+  CHECK(!tfp_arm_drive_crouch_set(80, true));
+  CHECK(tfp_arm_drive_crouch_set(120, true));
+  CHECK(tfp_arm_drive_crouch_prepare(WORLD, 1028));
+  CHECK(tfp_arm_drive_crouch_restore(WORLD));
+  CHECK(!tfp_arm_drive_crouch_set(120, false));
+  CHECK(!tfp_arm_drive_crouch_set(80, true));
+
+  CHECK(tfp_arm_drive_crouch_set(120, true));
+  CHECK(!tfp_arm_drive_crouch_prepare(WORLD, 1036));
   forget_calls();
   fault_set_at = 2;
-  CHECK(!tfp_arm_drive_crouch_prepare(WORLD, 1016) && tfp_arm_drive_held() != NULL);
+  CHECK(!tfp_arm_drive_crouch_prepare(WORLD, 1044) && tfp_arm_drive_held() != NULL);
   fault_set_at = 0;
   CHECK(tfp_arm_drive_release() && !tfp_arm_drive_held());
   CHECK(!local_cmp(BODY, THIGH, &thigh, 64) && !local_cmp(BODY, FOOT, &foot, 64));
   request(4);
   forget_calls();
-  CHECK(!tfp_arm_drive_crouch_prepare(WORLD, 1024) && call_count == 0);
+  CHECK(!tfp_arm_drive_crouch_prepare(WORLD, 1052) && call_count == 0);
 }
 
 int main(int argc, char **argv) {
