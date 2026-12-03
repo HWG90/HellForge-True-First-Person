@@ -7531,6 +7531,37 @@ comparison, a failed score, and a failed capture.
 [Queued origin against the previous port](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carbine-cold-casing.o5iKeH9I/queue-port-proximity.json) ·
 [Carbine retake preflight](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carbine-cold-casing.o5iKeH9I/retake-preflight.log)
 
+#### Track the Deadeye's authored ejection cue
+
+The SG-8S Slugger and other pump variants attempted for this comparison
+had no loadable package in the running session. The R-6 Deadeye loaded
+with its mounted scope and let the trial measure a second delayed
+ejection path in Riggs’ Room.
+
+All six RC4 shots matched the Deadeye's ammunition edge, queued move,
+owned renderer event and first draw copy. The lever cycle emitted each
+casing 432–433 ms after the round was spent in either arm setting. The
+first drawn casing was 49.6–51.5 mm from the port moving in either
+direction and about 6.3 mm from it while stationary. The event reached
+the draw copy 3.4–4.4 ms after emit. The queued origin matched the held
+receiver's earlier port within 0.01 mm. The fitted Adjudicator and the
+saved arm setting were restored after the comparison.
+
+The opt-in authored route now accepts the exact animation cue observed
+on the Deadeye. Thirteen live projectile records declared that cue with
+one casing node and no belt effect. The scene correction still requires
+the same held receiver, unique ejector, queued origin, particle effect
+and matching renderer event. The Deadeye fixture replays the measured
+right-strafe sample, rejects any other cue and keeps the existing reload
+guard. The Punisher keeps its separate, previously measured reload
+overlap. The Deadeye fix and the other weapons that declare the cue
+still need in-game retakes on the candidate.
+
+[Deadeye draw births](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/deadeye-casing.EURw24gb/draw-report.json) ·
+[Previous port and ejection state](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/deadeye-casing.EURw24gb/origin-proof.json) ·
+[Half-speed window recording](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/deadeye-casing.EURw24gb/deadeye-rc4-ejection.mp4) ·
+[Pump weapon package results](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/slugger-reload-casing.nKPS06KZ/package-options.json)
+
 #### Time the fitted Adjudicator's moving regrip on RC4
 
 One filmed strafe reload in each Animated Arms mode captured

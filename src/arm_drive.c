@@ -3115,6 +3115,7 @@ static void hand_trace_reach(const Units *u, const TfpGraftMatrix *root, const T
 #define EJECTOR_SOCKET UINT32_C(0xdc0a2993)
 #define PUNISHER UINT64_C(0x41eac4a03987faa0)
 #define CASING_EVENT UINT32_C(0xb232fef2)
+#define CASING_ANIMATION_EVENT UINT32_C(0xd9772077)
 
 static bool read_ejector(uintptr_t receiver, uint32_t socket, uint32_t *node, float position[3]) {
   uint32_t nodes, names[512];
@@ -3153,8 +3154,9 @@ static uint32_t casing_socket(uint64_t resource, uint64_t receiver) {
 }
 
 /* Build 25480438. The loader resolves the entity's own projectile
- * component. Explicit ejection events and belt effects use other paths. */
-static bool casing_automatic(CasingBinding *binding) {
+ * component. The Deadeye's ejection cue reaches the same owned renderer
+ * event as automatic casings. Other cues and belt effects are unverified. */
+static bool casing_authored(CasingBinding *binding) {
   struct {
     uint32_t event;
     uint8_t ejection[20];
@@ -3167,7 +3169,8 @@ static bool casing_automatic(CasingBinding *binding) {
   if (!binding->projectile_record ||
       !rd(binding->projectile_record + 152, &source, sizeof source) ||
       !rd(binding->projectile_record + 564, &disabled, sizeof disabled) ||
-      source.event || disabled || !source.effect || source.belt)
+      (source.event && source.event != CASING_ANIMATION_EVENT) ||
+      disabled || !source.effect || source.belt)
     return false;
   for (unsigned i = 0; i < sizeof source.nodes / sizeof *source.nodes; ++i) {
     if (!source.nodes[i]) continue;
@@ -3221,7 +3224,7 @@ static bool casing_binding(CasingBinding *binding, bool discover) {
         return false;
       binding->projectile_record = watch->projectile_record;
     }
-    if (!casing_automatic(binding)) return false;
+    if (!casing_authored(binding)) return false;
   }
   if (discover && !binding->pump) {
     uint32_t node;
@@ -3270,8 +3273,8 @@ static bool same_casing_owner(const CasingBinding *a, const CasingBinding *b) {
 
 static bool casing_origin_matches(const CasingBinding *binding, const float origin[3]) {
   /* The renderer can share a pooled particle ID among weapons with
-   * the same effect. An automatic emit starts at the held receiver's
-   * port, either as seen on the tick or still present at the drain. */
+   * the same effect. Match the held receiver's port as seen on the
+   * tick or still present at the drain. */
   const float tolerance = .001f;
   if (binding->pump || grip_gap(origin, d.casing_watch.source_port) <= tolerance) return true;
   uint32_t node;
