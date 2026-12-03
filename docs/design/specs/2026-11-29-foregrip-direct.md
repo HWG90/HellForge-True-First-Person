@@ -7116,6 +7116,37 @@ trial. The revised build still needs a live comparison.
 [Punisher event and draw measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/e48553f/comparison/retake.d7fY5uDq/punisher/event-report.json) ·
 [Punisher comparison footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/e48553f/comparison/retake.d7fY5uDq/punisher-strafe.mp4)
 
+#### Confirm the gun is mounted before comparing the view
+
+The Adjudicator trial entered camera kind 6 within a second of the
+range's mission flag changing. The receiver briefly joined the native
+rig, then returned to the body by the next diagnostic interval. The
+camera stayed on the rig eye, and the equipped entity and four mounted
+attachments matched the intended rifle. The receiver stayed on the
+body throughout the two rifle recordings. Its port was 502–508 mm
+below the camera in the hip strafe, compared with 150–151 mm in the
+matched RC4 strafe. The logs recorded zero driven joints through the
+affected candidate intervals before and during fire.
+
+The earlier `aceee1b` trial showed the same sequence. In both trials
+first person was requested roughly 1 second after the range changed
+its mission flag and roughly 3 seconds before its loadout settled. In
+three restored RC4 runs that entered after loadout settlement, the
+receiver stayed on the rig through the initial carry. The two startup
+sequences point to a range initialization window worth testing directly.
+
+The next harness run waits for Riggs’ Room to finish the initial
+loadout setup. Before each capture it requires two fresh diagnostics
+confirming that the camera and the exact held receiver share the native
+rig. If a rifle remains on the body, the harness can reseat it with one
+ordinary slot cycle and verifies the same receiver and fittings before
+trying again. The check rejects the archived candidate sequence and
+accepts the archived RC4 sequence. The restored RC4 session also passed
+the mount check. Whether the early room transition caused the detachment
+still needs a controlled fresh-launch comparison.
+
+[Camera-relative port measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/e48553f/comparison/retake.d7fY5uDq/adjudicator-camera-relative-port.json)
+
 #### Time the fitted Adjudicator's moving regrip on RC4
 
 One filmed strafe reload in each Animated Arms mode captured
