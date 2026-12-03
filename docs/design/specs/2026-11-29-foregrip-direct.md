@@ -7337,7 +7337,17 @@ overlap events and checks that only the matched origin changes. It also
 checks that the Adjudicator still refuses correction during a reload.
 The Windows build still needs an in-game retake of this overlap.
 
+The retake checks the same fitted parts, both arm settings, comparable
+strafe speeds, the reload flag at emit, and the shell's first position in
+simulation and in the draw copy. It checks both a shot whose pump
+overlaps the reload and one whose pump finishes before reloading. The
+earliest reload can still be scored as unobserved. The read-only preflight
+verified the running RC4 and the staged build. Offline transaction checks
+restored RC4 when the candidate passed and when the scorer rejected it.
+
 [Fitted Punisher reload and casing evidence](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/punisher-reload-ejection.mf6a3Vwr/rc4/reload-ejection.json)
+· [Retake preflight](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/punisher-reload-ejection.mf6a3Vwr/retake-preflight.log)
+· [Comparison runner](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/a365165/comparison/run.sh)
 
 #### Match the Adjudicator casing to the draw copy in full aim
 
