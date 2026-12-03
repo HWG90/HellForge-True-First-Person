@@ -650,6 +650,7 @@ typedef void (*CarryPoolTransfer)(void *, void *, float, float, uint32_t);
 enum { CARRY_PREPARE_CALL = 0x31813e, CARRY_PREPARE_RETURN = CARRY_PREPARE_CALL + 5 };
 static void *carry_transfer_original;
 static volatile LONG carry_trial_active, carry_applied, carry_refused;
+static const TfpArmSkinFrame *carry_prepared_skin; /* game thread, during primary render preparation */
 
 static TfpCarryIndexedWriter carry_indexed_writer(uintptr_t exe) {
   static const uint8_t prefix[] = {0x45,0x85,0xc9,0x0f,0x84,0xbc,0x00,0x00,0x00,0x48,0x89,0x5c,0x24,0x08};
@@ -672,7 +673,7 @@ static __declspec(noinline) void carry_pool_transfer(void *manager, void *world,
       const TfpCarryIndexedWriter writer = carry_indexed_writer(exe);
       TfpCarryTrialResult result = TFP_CARRY_TRIAL_REFUSED;
       __try {
-        if (writer) result = tfp_arm_drive_carry_pool((uintptr_t)world, GetTickCount64(), writer);
+        if (writer) result = tfp_arm_drive_carry_pool((uintptr_t)world, GetTickCount64(), writer, carry_prepared_skin);
       } __except (EXCEPTION_EXECUTE_HANDLER) {
         tfp_arm_drive_reset_carry();
       }
@@ -1108,8 +1109,11 @@ static void write_point(int i, uint64_t world) {
   }
   tfp_write_point_set(&wp, tfp_render_slot_point());
   tfp_write_point_early(&wp, (unsigned)i + 1, world, &drive_ops);
-  if (i == TFP_WRITE_POINT_PREPARE - 1)
+  if (i == TFP_WRITE_POINT_PREPARE - 1) {
+    if (wp.point == TFP_WRITE_POINT_PREPARE && InterlockedCompareExchange(&carry_trial_active, 0, 0))
+      carry_prepared_skin = tfp_arm_drive_skin_pose();
     crouch_world = tfp_arm_drive_crouch_prepare(world, GetTickCount64()) ? world : 0;
+  }
   depth = 0;
 }
 typedef void (*WorldDt)(void *, float, void *, void *);   /* update_animations (world, dt, r8, r9) */
@@ -1143,11 +1147,16 @@ static void wait_before_write(void) {
 }
 static __declspec(noinline) void prepare_thunk(void *world) {
   const uint64_t from = (uint64_t)(uintptr_t)_ReturnAddress();
+  const bool primary = from == tfp_win_game() + extras[2].return_game;
+  const bool own_skin = primary && game_thread_now();
   InterlockedIncrement(&inflight);
   __try {
-    if (from == tfp_win_game() + extras[2].return_game) tfp_copy_watch_point(TFP_CW_PREPARE), wait_before_write(), write_point(2, (uint64_t)(uintptr_t)world);
+    if (primary) tfp_copy_watch_point(TFP_CW_PREPARE), wait_before_write(), write_point(2, (uint64_t)(uintptr_t)world);
     ((WorldOnly)(uintptr_t)extras[2].original)(world);
-  } __finally { InterlockedDecrement(&inflight); }
+  } __finally {
+    if (own_skin) carry_prepared_skin = NULL;
+    InterlockedDecrement(&inflight);
+  }
 }
 /* round 73: the main update's end (WorldAPI +0x30, world only); this mod acts once it has returned */
 static __declspec(noinline) void end_thunk(void *world) {

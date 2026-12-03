@@ -529,7 +529,8 @@ void tfp_arm_drive_set_skin_sink(uint64_t rig_worlds);
 const TfpArmSkinFrame *tfp_arm_drive_skin_pose(void);
 uint64_t tfp_arm_drive_skin_scene(uint64_t world);
 typedef enum TfpCarryTrialResult { TFP_CARRY_TRIAL_IDLE, TFP_CARRY_TRIAL_APPLIED, TFP_CARRY_TRIAL_REFUSED } TfpCarryTrialResult;
-TfpCarryTrialResult tfp_arm_drive_carry_pool(uintptr_t world, uint64_t now, TfpCarryIndexedWriter writer);
+TfpCarryTrialResult tfp_arm_drive_carry_pool(uintptr_t world, uint64_t now, TfpCarryIndexedWriter writer,
+                                           const TfpArmSkinFrame *prepared_skin);
 void tfp_arm_drive_reset_carry(void);
 bool tfp_arm_drive_body_skin_scene(uint64_t world, uint64_t binding, uint64_t rig_worlds,
                                   uint32_t ref, const TfpArmSkinMesh *meshes);

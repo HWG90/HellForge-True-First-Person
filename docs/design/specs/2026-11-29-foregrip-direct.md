@@ -6525,3 +6525,31 @@ carry release.
 
 [Live build and call order checks](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/primary-carry/active-frame-order.log) ·
 [Local world binding](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/primary-carry/active-world.log)
+
+#### Keep the solved grip pose when submitting the carry assembly
+
+In the moving Liberator control, the native support wrist came
+within 17.18 mm of its planted position, then moved back to
+91.20 mm away before settling. All 59 reload intervals came
+from the scene workers. In the fitted-grip assistance captures,
+the wrist stayed within 20 mm once it first returned to that
+neighborhood in either Animated Arms mode. The measurements
+are relative to the preceding planted wrist position.
+
+The carry trial copied the rig and appearance units from their
+native world matrices. The existing reach can prepare its grip
+for the renderer while those matrices still hold the game's
+pose. The outgoing pool now starts from the pose prepared during
+that same primary render call. It applies the assembly rotation
+to the solved wrist, the linked glove, and the verified sleeve
+remounted from the body. Unmapped appearance bones and the
+camera branch retain their own matrices.
+
+The host fixture puts the rig and the appearance meshes in
+different queues and verifies that the solved wrist and both
+pieces reach the same pose after the rotation. It also exercises
+a mismatched weapon binding and a protected camera node. The
+current candidate still needs the moving reload and first-shot
+checks in Riggs' Room.
+
+[Rendered wrist return](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carry-prepared-skin/rendered-reload-contact.json)

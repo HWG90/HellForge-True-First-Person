@@ -4901,10 +4901,12 @@ static void test_carry_pool_trial(void) {
     lists[i]->reader = lists[i]->tail = &lists[i]->first;
     lists[i]->kind = i >= 2 ? 3 : 0;
   }
-  const uint32_t units[] = {RIG, GUN, OPTIC, SLEEVE, GLOVE}, nodes[] = {TFP_GRAFT_RIG_NODES, 4, 2, 8, 8};
-  TfpSkinMessage skins[5];
-  static _Alignas(16) uint8_t packets[5][4096];
-  for (unsigned i = 0; i < 5; ++i) {
+  enum { GRAPHS = 6 };
+  const uint32_t units[GRAPHS] = {RIG, GUN, OPTIC, SLEEVE, GLOVE, BODY_SLEEVE};
+  const uint32_t nodes[GRAPHS] = {TFP_GRAFT_RIG_NODES, 4, 2, 8, 8, 8};
+  TfpSkinMessage skins[GRAPHS];
+  static _Alignas(16) uint8_t packets[GRAPHS][4096];
+  for (unsigned i = 0; i < GRAPHS; ++i) {
     n32(object_of(units[i]) + 0x64, units[i]);
     memset(packets[i], 0, sizeof packets[i]);
     const uint16_t payload_at = 0x20;
@@ -4925,9 +4927,9 @@ static void test_carry_pool_trial(void) {
     queue->tail = packet;
     CHECK(tfp_skin_message(packets[i], &skins[i]));
   }
-  CHECK(tfp_arm_drive_carry_pool(WORLD, 100, carry_unexpected_append) == TFP_CARRY_TRIAL_IDLE);
+  CHECK(tfp_arm_drive_carry_pool(WORLD, 100, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_IDLE);
   const uintptr_t secondary_world = WORLD + 0x400000;
-  CHECK(tfp_arm_drive_carry_pool(secondary_world, 101, carry_unexpected_append) == TFP_CARRY_TRIAL_IDLE);
+  CHECK(tfp_arm_drive_carry_pool(secondary_world, 101, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_IDLE);
   const unsigned origin = fl[TFP_GRAFT_RIG_ROOT] >> 16;
   TfpGraftMatrix raw = vault_world(RIG, origin), pitch;
   const float q[4] = {sinf(.015f), 0, 0, cosf(.015f)};
@@ -4937,14 +4939,61 @@ static void test_carry_pool_trial(void) {
   uint8_t original_eye[TFP_SKIN_MATRIX], original_rifle[TFP_SKIN_MATRIX];
   memcpy(original_eye, skins[0].matrices + TFP_GRAFT_RIG_EYE * TFP_SKIN_MATRIX, sizeof original_eye);
   memcpy(original_rifle, skins[1].matrices, sizeof original_rifle);
-  CHECK(tfp_arm_drive_carry_pool(WORLD, 133, carry_unexpected_append) == TFP_CARRY_TRIAL_APPLIED);
+  CHECK(tfp_arm_drive_carry_pool(WORLD, 133, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_APPLIED);
   CHECK(!memcmp(original_eye, skins[0].matrices + TFP_GRAFT_RIG_EYE * TFP_SKIN_MATRIX, sizeof original_eye));
   CHECK(memcmp(original_rifle, skins[1].matrices, sizeof original_rifle));
-  CHECK(tfp_arm_drive_carry_pool(secondary_world, 134, carry_unexpected_append) == TFP_CARRY_TRIAL_IDLE);
-  CHECK(tfp_arm_drive_carry_pool(WORLD, 265, carry_unexpected_append) == TFP_CARRY_TRIAL_APPLIED);
+  CHECK(tfp_arm_drive_carry_pool(secondary_world, 134, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_IDLE);
+  CHECK(tfp_arm_drive_carry_pool(WORLD, 265, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_APPLIED);
   CHECK(!memcmp(original_eye, skins[0].matrices + TFP_GRAFT_RIG_EYE * TFP_SKIN_MATRIX, sizeof original_eye));
   CHECK(!memcmp(original_rifle, skins[1].matrices, sizeof original_rifle));
-  CHECK(tfp_arm_drive_carry_pool(WORLD, 298, carry_unexpected_append) == TFP_CARRY_TRIAL_IDLE);
+  CHECK(tfp_arm_drive_carry_pool(WORLD, 298, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_IDLE);
+
+  /* The preparation can solve a wrist and appearance pieces in
+   * render-only palettes while the units still hold the native pose. */
+  static TfpArmSkinFrame skin;
+  memset(&skin, 0, sizeof skin);
+  skin.rig_worlds = worlds_of(RIG);
+  skin.binding = tfp_plant_skin_binding(RIG, GUN);
+  skin.body = BODY;
+  const TfpGraftMatrix grip = {{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, .12f, .08f, .05f, 1}};
+  const unsigned wrist = 13;
+  skin.mesh[0].worlds = worlds_of(RIG);
+  skin.mesh[0].pose.nodes = TFP_GRAFT_RIG_NODES;
+  skin.mesh[0].pose.mask[wrist] = 1;
+  skin.mesh[0].pose.rel[wrist] = grip;
+  skin.mesh[1].worlds = worlds_of(GLOVE);
+  skin.mesh[1].pose.nodes = 8;
+  skin.mesh[1].pose.mask[0] = 1;
+  skin.mesh[1].pose.rel[0] = grip;
+  skin.mesh[2].worlds = worlds_of(BODY_SLEEVE);
+  skin.mesh[2].body_piece = BODY_SLEEVE;
+  skin.mesh[2].body_links = links_of(BODY_SLEEVE);
+  skin.mesh[2].body_node_count = skin.mesh[2].pose.nodes = 8;
+  skin.mesh[2].pose.mask[0] = 1;
+  skin.mesh[2].pose.rel[0] = grip;
+  uint8_t original_body_node[TFP_SKIN_MATRIX];
+  memcpy(original_body_node, skins[5].matrices + TFP_SKIN_MATRIX, sizeof original_body_node);
+  const TfpGraftMatrix native_wrist = vault_world(RIG, wrist);
+  put(worlds_of(RIG) + origin * 64, &raw, sizeof raw);
+  CHECK(tfp_arm_drive_carry_pool(WORLD, 331, carry_unexpected_append, &skin) == TFP_CARRY_TRIAL_APPLIED);
+  const uint8_t *shown_wrist = skins[0].matrices + wrist * TFP_SKIN_MATRIX;
+  CHECK(!memcmp(shown_wrist, skins[4].matrices, TFP_SKIN_MATRIX));
+  CHECK(!memcmp(shown_wrist, skins[5].matrices, TFP_SKIN_MATRIX));
+  CHECK(!memcmp(original_body_node, skins[5].matrices + TFP_SKIN_MATRIX, TFP_SKIN_MATRIX));
+  CHECK(!memcmp(original_eye, skins[0].matrices + TFP_GRAFT_RIG_EYE * TFP_SKIN_MATRIX, TFP_SKIN_MATRIX));
+  uint8_t shown[TFP_SKIN_MATRIX];
+  memcpy(shown, shown_wrist, sizeof shown);
+  skin.binding = tfp_plant_skin_binding(RIG, GUN + 1);
+  CHECK(tfp_arm_drive_carry_pool(WORLD, 364, carry_unexpected_append, &skin) == TFP_CARRY_TRIAL_REFUSED);
+  skin.binding = tfp_plant_skin_binding(RIG, GUN);
+  skin.mesh[0].pose.mask[TFP_GRAFT_RIG_EYE] = 1;
+  CHECK(tfp_arm_drive_carry_pool(WORLD, 364, carry_unexpected_append, &skin) == TFP_CARRY_TRIAL_REFUSED);
+  CHECK(!memcmp(shown, shown_wrist, sizeof shown));
+  CHECK(!memcmp(shown, skins[4].matrices, sizeof shown));
+  CHECK(!memcmp(shown, skins[5].matrices, sizeof shown));
+  CHECK(!memcmp(original_eye, skins[0].matrices + TFP_GRAFT_RIG_EYE * TFP_SKIN_MATRIX, TFP_SKIN_MATRIX));
+  const TfpGraftMatrix current_wrist = vault_world(RIG, wrist);
+  CHECK(!memcmp(&native_wrist, &current_wrist, sizeof native_wrist));
   CHECK(!call_count && !sets && !updates); /* only the outgoing render messages changed */
   tfp_arm_drive_reset_carry();
 }
@@ -5332,6 +5381,10 @@ static void test_planted_skin(void) {
   CHECK(tfp_arm_drive_skin_scene(WORLD) != binding);
   gun_is(GUN);
   const TfpSkinEarly *rig = &frame->mesh[0].pose;
+  uint8_t carry_mask[TFP_GRAFT_RIG_NODES];
+  CHECK(tfp_carry_rig_mask(fl, carry_mask));
+  for (unsigned i = 0; i < TFP_GRAFT_RIG_NODES; ++i)
+    CHECK(!rig->mask[i] || carry_mask[i]);
   CHECK(!rig->mask[TFP_GRAFT_RIG_ROOT] && !rig->mask[TFP_GRAFT_RIG_SOCKET] && !rig->mask[TFP_GRAFT_RIG_EYE]);
   CHECK(rig->nodes && rig->mask[13]);
   const TfpSkinEarly *glove = NULL;

@@ -4315,7 +4315,8 @@ static struct {
 
 void tfp_arm_drive_reset_carry(void) { carry_anchor = (TfpCarryAnchor){0}; }
 
-static bool carry_pool_graph(uintptr_t owner, const uint8_t *moves) {
+static bool carry_pool_graph(uintptr_t owner, const uint8_t *moves,
+                             const TfpArmSkinMesh *skin, const TfpGraftMatrix *socket) {
   const unsigned index = carry_pool.count;
   TfpCarryCopyGraph graph;
   if (index == CARRY_GRAPHS || !rd(owner + CARRY_UNIT_GRAPH, &graph, sizeof graph) ||
@@ -4326,6 +4327,16 @@ static bool carry_pool_graph(uintptr_t owner, const uint8_t *moves) {
   for (uint32_t n = 0; n < graph.nodes; n += 128) {
     const uint32_t count = graph.nodes - n > 128 ? 128 : graph.nodes - n;
     if (!rd((uintptr_t)(worlds + n), pose + n, count * sizeof *pose)) return false;
+  }
+  if (skin && skin->pose.nodes) {
+    if (!moves || !socket || skin->worlds != (uintptr_t)worlds || skin->pose.nodes != graph.nodes ||
+        graph.nodes > TFP_SKIN_EARLY_NODES)
+      return false;
+    for (uint32_t n = 0; n < graph.nodes; ++n) {
+      if (!skin->pose.mask[n]) continue;
+      if (!moves[n]) return false;
+      pose[n] = tfp_graft_product(&skin->pose.rel[n], socket);
+    }
   }
   if (graph.update_data) {
     if (!rd((uintptr_t)graph.update_data, carry_pool.metadata[index], sizeof carry_pool.metadata[index])) return false;
@@ -4340,36 +4351,57 @@ static bool carry_pool_graph(uintptr_t owner, const uint8_t *moves) {
   return true;
 }
 
-static bool carry_pool_arm_pieces(const Units *u, uintptr_t rig_worlds) {
+static bool carry_pool_arm_pieces(const Units *u, uintptr_t rig_worlds,
+                                  const TfpArmSkinFrame *skin, const TfpGraftMatrix *socket) {
   uint32_t refs[ARM_UNITS];
   uint8_t layer[ARM_UNITS], slots[ARM_UNITS];
   unsigned count;
   if (!arm_rows(u, refs, layer, slots, &count)) return false;
   for (unsigned i = 0; i < count; ++i) {
     const uintptr_t piece = unit(refs[i]);
-    uintptr_t parent, external, world, links;
-    uint32_t nodes, link[TFP_SKIN_MAX_NODES];
+    uintptr_t parent, worlds, external, world, links;
+    uint32_t nodes;
     if (!piece || !ptr(piece + L_UNIT_PARENT, &parent)) return false;
-    if (parent != u->rig) continue;
-    if (!ptr(piece + L_UNIT_EXTERNAL, &external)) return false;
-    if (external != rig_worlds) continue;
+    const bool on_rig = parent == u->rig;
+    const bool on_body = skin && skin->body == u->body_ref && parent == u->body;
+    if (!on_rig && !on_body) continue;
+    if (!ptr(piece + L_UNIT_EXTERNAL, &external) || !ptr(piece + L_UNIT_WORLDS, &worlds)) return false;
+    if (on_rig && external != rig_worlds) continue;
+    const TfpArmSkinMesh *prepared = NULL;
+    if (skin)
+      for (unsigned m = 1; m < TFP_ARM_SKIN_MESHES; ++m)
+        if (skin->mesh[m].worlds == worlds) {
+          prepared = &skin->mesh[m];
+          break;
+        }
+    if (on_body && (!prepared || !prepared->pose.nodes || prepared->body_piece != refs[i])) continue;
     if (carry_pool.count == CARRY_GRAPHS || !ptr(piece + L_UNIT_WORLD, &world) || world != u->world ||
         !u32(piece + L_UNIT_NODES, &nodes) || !nodes || nodes > TFP_SKIN_MAX_NODES ||
-        !ptr(piece + L_UNIT_LINKS, &links) || !rd(links, link, nodes * sizeof *link)) return false;
+        !ptr(piece + L_UNIT_LINKS, &links)) return false;
     uint8_t *mask = carry_pool.masks[carry_pool.count];
-    for (unsigned n = 0; n < nodes; ++n) {
-      const unsigned kind = link[n] & 65535, parent_node = link[n] >> 16;
-      if (kind == 1 && parent_node < n) mask[n] = mask[parent_node];
-      else if (kind == 2 && parent_node < TFP_GRAFT_RIG_NODES) mask[n] = carry_pool.masks[0][parent_node];
-      else if (!kind) mask[n] = 0;
-      else return false;
+    if (on_body) {
+      uintptr_t body_worlds;
+      if (!ptr(u->body + L_UNIT_WORLDS, &body_worlds) || external != body_worlds ||
+          prepared->body_links != links || prepared->body_node_count != nodes || nodes > TFP_SKIN_EARLY_NODES) return false;
+      memcpy(mask, prepared->pose.mask, nodes);
+    } else {
+      uint32_t link[TFP_SKIN_MAX_NODES];
+      if (!rd(links, link, nodes * sizeof *link)) return false;
+      for (unsigned n = 0; n < nodes; ++n) {
+        const unsigned kind = link[n] & 65535, parent_node = link[n] >> 16;
+        if (kind == 1 && parent_node < n) mask[n] = mask[parent_node];
+        else if (kind == 2 && parent_node < TFP_GRAFT_RIG_NODES) mask[n] = carry_pool.masks[0][parent_node];
+        else if (!kind) mask[n] = 0;
+        else return false;
+      }
     }
-    if (!carry_pool_graph(piece, mask)) return false;
+    if (!carry_pool_graph(piece, mask, prepared, socket)) return false;
   }
   return true;
 }
 
-TfpCarryTrialResult tfp_arm_drive_carry_pool(uintptr_t world, uint64_t now, TfpCarryIndexedWriter writer) {
+TfpCarryTrialResult tfp_arm_drive_carry_pool(uintptr_t world, uint64_t now, TfpCarryIndexedWriter writer,
+                                           const TfpArmSkinFrame *prepared_skin) {
   uintptr_t main_world;
   if (!d.has_host || !world || !writer) return TFP_CARRY_TRIAL_IDLE;
   if (!ptr(mem()->game + B_GAME_MAIN_WORLD, &main_world)) return TFP_CARRY_TRIAL_REFUSED;
@@ -4406,15 +4438,21 @@ TfpCarryTrialResult tfp_arm_drive_carry_pool(uintptr_t world, uint64_t now, TfpC
     return TFP_CARRY_TRIAL_IDLE;
   }
   Tree tree;
+  TfpGraftMatrix socket;
+  if (prepared_skin &&
+      (prepared_skin->rig_worlds != rig_worlds || prepared_skin->binding != tfp_plant_skin_binding(u.rig_ref, u.weapon_ref) ||
+       !world_of(u.rig, TFP_GRAFT_RIG_SOCKET, &socket))) return TFP_CARRY_TRIAL_REFUSED;
   carry_pool.count = carry_pool.nodes = 0;
-  if (!gun_tree(&u, &tree) || !carry_pool_graph(u.rig, carry_pool.masks[0])) return TFP_CARRY_TRIAL_REFUSED;
+  if (!gun_tree(&u, &tree) ||
+      !carry_pool_graph(u.rig, carry_pool.masks[0], prepared_skin ? &prepared_skin->mesh[0] : NULL, &socket))
+    return TFP_CARRY_TRIAL_REFUSED;
   for (unsigned i = 0; i < tree.count; ++i)
-    if (!part_owner(world, &tree.units[i]) || !carry_pool_graph(tree.units[i].object, NULL))
+    if (!part_owner(world, &tree.units[i]) || !carry_pool_graph(tree.units[i].object, NULL, NULL, NULL))
       return TFP_CARRY_TRIAL_REFUSED;
   const TfpCarryQueueWork work = {.messages = carry_pool.messages, .edits = carry_pool.edits,
                                  .missing = carry_pool.missing, .message_capacity = CARRY_MESSAGES,
                                  .graph_capacity = CARRY_GRAPHS, .required_graphs = 2}; /* native rig and receiver */
-  if (!carry_pool_arm_pieces(&u, rig_worlds) ||
+  if (!carry_pool_arm_pieces(&u, rig_worlds, prepared_skin, &socket) ||
       !tfp_carry_prepare_graph_copies(carry_pool.graphs, carry_pool.ids, carry_pool.moves, carry_pool.count,
                                      &transform, carry_pool.posed, CARRY_NODES, carry_pool.copies) ||
       !tfp_carry_update_pool((const TfpCarryNativeScene *)scene, carry_pool.copies, carry_pool.moves,
