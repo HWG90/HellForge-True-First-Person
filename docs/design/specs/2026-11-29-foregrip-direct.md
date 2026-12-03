@@ -7227,6 +7227,29 @@ video receipts and the strict control result are sealed together.
 [Camera-relative casing positions](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/a365165/comparison/control-camera.kf6CyeU2/camera-relative-ejection.json) ·
 [Sealed filmed control](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/a365165/comparison/control-camera.kf6CyeU2/verified-control.sha256)
 
+#### Match the drain and scene update to the same particle renderer
+
+The running RC4 range registered 12 scene worlds. Ten had distinct
+renderer objects using the same particle update method. For the main
+world, the renderer used by the casing command drain was also the
+renderer selected by the scene-update slot. The read-only probe
+confirmed both pointers and the same update method at the actual
+Punisher event in each arm setting. The two matched shells reached
+the draw buffer 3.4 and 4.8 ms after their events. The scene slots and
+emitter identity therefore give the revised hook an exact owner to
+wait for. The hook's corrections still need to be exercised in the
+restarted candidate.
+
+The first one-direction rehearsal crossed the firing bay limit with
+the inherited camera heading and interrupted automatic equipment
+restore. Returning to the bay restored the exact Adjudicator. The
+harness now centers and faces the firing lane even when reusing the
+same fitted weapon, and can recenter after a short boundary excursion.
+The centered two-mode rehearsal restored the same Adjudicator and
+saved arm settings through its normal exit.
+
+[Renderer ownership and matched shell samples](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/a365165/comparison/control-scene-owner-centered.SCT8wqst/scene-owner-proof.json)
+
 #### Time the fitted Adjudicator's moving regrip on RC4
 
 One filmed strafe reload in each Animated Arms mode captured

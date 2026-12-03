@@ -1491,8 +1491,8 @@ static void casing_move(void *renderer, uint32_t particle, const TfpGraftMatrix 
   ((void (*)(void *, uint32_t, const TfpGraftMatrix *))casing_move_original)(renderer, particle, pose);
 }
 
-/* The verified main-world call waits for the scene pose and then starts
- * particle jobs. The emit record still belongs to this calling thread. */
+/* Each world's verified update waits for its scene pose before starting
+ * particle jobs. Only the renderer that owns the emit may correct it. */
 static __declspec(noinline) void casing_update(void *renderer, float delta) {
   const DWORD game_thread = (DWORD)InterlockedCompareExchange(&casing_align_thread, 0, 0);
   if ((uintptr_t)_ReturnAddress() == tfp_win_exe() + 0x1b12e4 && game_thread == GetCurrentThreadId()) {
