@@ -5977,3 +5977,28 @@ FOV open. This test confirms the source of the shape in Riggs' Room.
 [Prone swap footage](/home/goose/.cache/tfp-rc2-plasma.DbsZ7w6t/plasma-prone-swap.mp4) ·
 [Wide crouch comparison](/home/goose/.cache/tfp-rc2-plasma.DbsZ7w6t/crouch-visibility-comparison.png) ·
 [Mesh visibility measurements](/home/goose/.cache/tfp-rc2-plasma.DbsZ7w6t/rc2-plasma-crouch-proof.json)
+
+#### Measure how far the crouched knee enters the view
+
+The same RC2 package and fitted Plasma ran a 17-pose sweep in Riggs'
+Room. At each pose the camera captured the left leg visible, its
+camera pass temporarily hidden, and the original flags restored.
+The same 11 camera flags changed in each comparison.
+
+When crouched and looking down about 25°, the largest changed
+region was about 11,000 pixels at 100° and 120° FOV in the 1280×720
+recording. At 120°, its upper edge reached row 520 beside the
+support hand. At 80°, the changed region was 32 pixels at the
+bottom edge. Standing at 120° and looking down by the same amount
+produced no measurable change in the paired frames.
+
+The same pass also shows much more of the leg when looking down
+around 55°. Hiding the whole left leg during a crouch removes that
+body view too. A separate recording held 120° FOV with a 20 cm
+near clip confirmed by the runtime and still showed the knee beside
+the rifle. A targeted fix should preserve the downward body view
+through the pitch change.
+
+[Matched field-of-view comparison](/home/goose/.cache/tfp-knee-view.Lfw1GFtB/plasma-crouch-fov-comparison.jpg) ·
+[Pitch sweep and clip receipt](/home/goose/.cache/tfp-knee-view.Lfw1GFtB/wide-crouch-proof.json) ·
+[20 cm near-clip frame](/home/goose/.cache/tfp-knee-view.Lfw1GFtB/clip-middle.jpg)
