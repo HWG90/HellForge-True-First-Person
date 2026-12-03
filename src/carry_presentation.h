@@ -25,6 +25,12 @@ typedef struct TfpCarryPresentation {
   TfpCarryMode mode;
 } TfpCarryPresentation;
 
+typedef struct TfpCarryAnchor {
+  TfpCarryPresentation presentation;
+  TfpQ rest;
+  bool has_rest, corrected;
+} TfpCarryAnchor;
+
 /* Corrections are relative to the view. Reload starts with the last shown
  * correction and times only its release. The current frame's native weapon
  * and arm animation still supplies every pose in the palette. */
@@ -67,6 +73,33 @@ static inline bool tfp_carry_presentation_transform(TfpQ correction, const TfpGr
     out->values[12 + j] = (float)offset;
   }
   return tfp_graft_rigid(out);
+}
+
+/* Anchor the placement orientation in camera space. During native actions
+ * release only that correction. A final identity update clears the carried
+ * pose even on attachments the engine did not refresh this frame. */
+static inline bool tfp_carry_anchor_update(TfpCarryAnchor *anchor, TfpCarryBinding binding, double now,
+                                           TfpCarryMode mode, const TfpGraftMatrix *view,
+                                           const TfpGraftMatrix *placement, TfpGraftMatrix *transform) {
+  const TfpCarryPresentation *last = &anchor->presentation;
+  if (last->binding.scene != binding.scene || last->binding.rig != binding.rig ||
+      last->binding.weapon != binding.weapon || now < last->at || now - last->at > TFP_CARRY_FRAME_GAP_MS)
+    *anchor = (TfpCarryAnchor){0};
+  TfpQ view_q, placement_q;
+  if (!tfp_graft_rigid(view) || !tfp_graft_rigid(placement) || !tfp_matrix_q(view->values, &view_q) ||
+      !tfp_matrix_q(placement->values, &placement_q)) return false;
+  const TfpQ native = tfp_q_mul(tfp_q_inv(view_q), placement_q);
+  const TfpQ identity = tfp_q_identity();
+  TfpQ desired = identity, shown;
+  if (mode == TFP_CARRY_STANDING) {
+    if (!anchor->has_rest) anchor->rest = native, anchor->has_rest = true;
+    desired = tfp_q_mul(anchor->rest, tfp_q_inv(native));
+    const float degrees = tfp_degrees_between(identity, desired);
+    if (degrees > 2.5f) desired = tfp_slerp(identity, desired, 2.5f / degrees);
+  }
+  const bool was_corrected = anchor->corrected;
+  anchor->corrected = tfp_carry_presentation_step(&anchor->presentation, binding, now, mode, desired, &shown);
+  return (was_corrected || anchor->corrected) && tfp_carry_presentation_transform(shown, view, placement, transform);
 }
 
 /* Follow the placement branch to the arms and weapon socket. The eye

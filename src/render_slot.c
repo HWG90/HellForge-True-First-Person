@@ -645,6 +645,71 @@ static const char *skin_install(void) {
   skin_hooked = true;
   return NULL;
 }
+
+typedef void (*CarryPoolTransfer)(void *, void *, float, float, uint32_t);
+static void *carry_transfer_original;
+static volatile LONG carry_trial_active, carry_applied, carry_refused;
+
+static TfpCarryIndexedWriter carry_indexed_writer(uintptr_t exe) {
+  static const uint8_t prefix[] = {0x45,0x85,0xc9,0x0f,0x84,0xbc,0x00,0x00,0x00,0x48,0x89,0x5c,0x24,0x08};
+  uint8_t live[sizeof prefix];
+  if (skin_hooked) return (TfpCarryIndexedWriter)(uintptr_t)skin_original;
+  if (!tfp_win_read(exe + TFP_SKIN_COPY, live, sizeof live) || memcmp(live, prefix, sizeof live)) return NULL;
+  return (TfpCarryIndexedWriter)(exe + TFP_SKIN_COPY);
+}
+
+static void carry_pool_transfer(void *manager, void *world, float dt, float time, uint32_t flags) {
+  if (!flags && manager && world && !depth && game_thread_now() && InterlockedCompareExchange(&carry_trial_active, 0, 0)) {
+    const uintptr_t exe = tfp_win_exe();
+    uintptr_t application, current_manager;
+    uint8_t threaded;
+    if (exe && tfp_win_read(exe + 0x1a10208, &application, sizeof application) && application &&
+        tfp_win_read(application + 0x338, &current_manager, sizeof current_manager) &&
+        current_manager == (uintptr_t)manager &&
+        tfp_win_read(current_manager + 0x1480, &threaded, sizeof threaded) && threaded) {
+      const TfpCarryIndexedWriter writer = carry_indexed_writer(exe);
+      TfpCarryTrialResult result = TFP_CARRY_TRIAL_REFUSED;
+      __try {
+        if (writer) result = tfp_arm_drive_carry_pool((uintptr_t)world, GetTickCount64(), writer);
+      } __except (EXCEPTION_EXECUTE_HANDLER) {
+        tfp_arm_drive_reset_carry();
+      }
+      if (result == TFP_CARRY_TRIAL_APPLIED) InterlockedIncrement(&carry_applied);
+      else if (result == TFP_CARRY_TRIAL_REFUSED) InterlockedIncrement(&carry_refused);
+    }
+  }
+  ((CarryPoolTransfer)(uintptr_t)carry_transfer_original)(manager, world, dt, time, flags);
+}
+
+const char *tfp_render_slot_carry_trial(bool active) {
+  if (!active) {
+    if (InterlockedExchange(&carry_trial_active, 0)) tfp_arm_drive_reset_carry();
+    return NULL;
+  }
+  if (!carry_transfer_original) {
+    const uintptr_t exe = tfp_win_exe(), at = exe + 0x108780;
+    const uint8_t prefix[] = {0x48,0x8b,0xc4,0x48,0x89,0x58,0x08,0x48,0x89,0x68,0x10,0x48,0x89,0x70,0x18,
+                              0x48,0x89,0x78,0x20,0x41,0x54,0x41,0x56,0x41,0x57,0x48,0x83,0xec,0x70};
+    uint8_t live[sizeof prefix], original[sizeof prefix];
+    if (!exe || !hf || !hf_mod || !hf->hook || !hf->read_code || !tfp_win_executable(at) ||
+        hf->read_code(at, original, sizeof original) != 0 || memcmp(original, prefix, sizeof original) ||
+        !tfp_win_read(at, live, sizeof live) || memcmp(live, prefix, sizeof live))
+      return "the native world pool transfer did not match build 25480438";
+    if (!carry_indexed_writer(exe)) return "the indexed graph writer is not available";
+    if (!tfp_win_pin((uintptr_t)carry_pool_transfer) ||
+        hf->hook(hf_mod, at, (void *)carry_pool_transfer, &carry_transfer_original) != 0 || !carry_transfer_original)
+      return "HellForge refused the world pool transfer hook";
+  }
+  InterlockedExchange(&carry_trial_active, 1);
+  return NULL;
+}
+
+bool tfp_render_slot_carry_hooked(void) { return carry_transfer_original != NULL; }
+void tfp_render_slot_carry_counts(uint32_t *applied, uint32_t *refused) {
+  *applied = (uint32_t)InterlockedCompareExchange(&carry_applied, 0, 0);
+  *refused = (uint32_t)InterlockedCompareExchange(&carry_refused, 0, 0);
+}
+
 static bool ops_render(void *user, uint64_t world) {
   (void)user;
   LARGE_INTEGER t0, t1;

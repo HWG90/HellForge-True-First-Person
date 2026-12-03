@@ -113,7 +113,7 @@ typedef struct TfpCarryQueueWork {
   TfpCarryQueueMessage *messages;
   TfpCarryQueueEdit *edits;
   TfpCarryMissingNodes *missing;
-  unsigned message_capacity, graph_capacity;
+  unsigned message_capacity, graph_capacity, required_graphs;
 } TfpCarryQueueWork;
 
 /* Scan the serial queues as well as the worker queues so every native
@@ -163,7 +163,8 @@ static inline bool tfp_carry_update_pool(const TfpCarryNativeScene *scene, const
                                          const uint8_t *const *moves, unsigned graph_count, TfpCarryQueueWork work,
                                          TfpCarryIndexedWriter write_indices) {
   if (!scene || !scene->pool || !graphs || !moves || !graph_count || graph_count > work.graph_capacity ||
-      !work.messages || !work.edits || !work.missing || !work.message_capacity) return false;
+      work.required_graphs > graph_count || !work.messages || !work.edits ||
+      !work.missing || !work.message_capacity) return false;
   const TfpCarryNativePool *pool = scene->pool;
   const uint16_t num_queues = pool->queues;
   const uint32_t generation = pool->generation;
@@ -187,6 +188,8 @@ static inline bool tfp_carry_update_pool(const TfpCarryNativeScene *scene, const
   }
   if (!batch_count || !tfp_carry_plan_pool(work.messages, used, graphs, moves, graph_count, work.edits, work.missing))
     return false;
+  for (unsigned g = 0; g < work.required_graphs; ++g)
+    if (!work.missing[g].queue) return false;
   for (unsigned g = 0; g < graph_count; ++g) {
     const TfpCarryMissingNodes *pending = &work.missing[g];
     if (!pending->count) continue;

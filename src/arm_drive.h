@@ -11,6 +11,7 @@
 #include "arm_graft.h"
 #include "backend.h"
 #include "camera_helper.h"
+#include "carry_queue.h"
 #include "plant_skin.h"
 
 /* Why a primary render was not driven (the stats' `reason`, and tfp_arm_drive_reason_name). */
@@ -527,6 +528,9 @@ void tfp_arm_drive_set_fitted_skin(bool on, bool fit_in_socket);
 void tfp_arm_drive_set_skin_sink(uint64_t rig_worlds);
 const TfpArmSkinFrame *tfp_arm_drive_skin_pose(void);
 uint64_t tfp_arm_drive_skin_scene(uint64_t world);
+typedef enum TfpCarryTrialResult { TFP_CARRY_TRIAL_IDLE, TFP_CARRY_TRIAL_APPLIED, TFP_CARRY_TRIAL_REFUSED } TfpCarryTrialResult;
+TfpCarryTrialResult tfp_arm_drive_carry_pool(uintptr_t world, uint64_t now, TfpCarryIndexedWriter writer);
+void tfp_arm_drive_reset_carry(void);
 bool tfp_arm_drive_body_skin_scene(uint64_t world, uint64_t binding, uint64_t rig_worlds,
                                   uint32_t ref, const TfpArmSkinMesh *meshes);
 uint64_t tfp_arm_drive_kept_take(void);

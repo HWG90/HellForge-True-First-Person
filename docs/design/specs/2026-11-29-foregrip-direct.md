@@ -6419,6 +6419,35 @@ that proves producer ownership on the current draw.
 [Pre-transfer queue samples](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carry-handoff/consumer/producer-before-transfer.tsv) ·
 [Native queue bridge replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carry-handoff/consumer/native-queue-bridge-replay.log)
 
+#### Build the carry pool candidate
+
+The Windows candidate attaches to the native world pool transfer
+at exe+0x108780 with the launch marker `carry_pool_trial.txt`.
+It starts before the engine posts the outgoing pool, checks the
+game thread and active render manager, and requires matching
+messages for the local rig and receiver. It uses the original
+indexed writer when the existing skin hook is present. The
+experiment logs the number of accepted and refused updates.
+
+The first eligible hip frame establishes the camera-relative
+carry angle. Subsequent frames cap the rotation correction at
+2.5°. Aim, fire, reload, sprint and other supported actions
+release the correction over 167 ms and keep using the current
+native animation for the source pose. The producer includes the
+verified rig branch, gun tree and directly linked appearance
+pieces. The camera branch and game-side world matrices keep the
+game's values.
+
+The integrated host fixture uses recorded rig matrices and the
+exact producer entry, with the rig and weapon in different
+queues. It verifies that the receiver packet changes, the eye
+packet keeps its native matrix, and the code issues no native
+unit setter or update. The candidate is staged separately from
+the running RC4. In-game qualification still needs the candidate
+to show accepted updates through standing carry, strafing, aim
+and reload, and to verify that fire still follows the displayed
+weapon when carry releases.
+
 #### Trace moving casing ejection with Animated Arms off
 
 The RC4 fitted Liberator strafe capture measured gaps between the

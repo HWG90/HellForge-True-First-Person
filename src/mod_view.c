@@ -70,6 +70,7 @@ static const HfApi *hf;
 static HfMod *owner;
 #ifdef TFP_FEEL
 static bool casing_align_trial, casing_align_hooked;
+static bool carry_pool_trial;
 static void *casing_move_original;
 static volatile LONG casing_align_thread, casing_other_thread;
 static volatile LONG casing_results[TFP_CASING_RESULTS];
@@ -1514,6 +1515,28 @@ static void casing_align_tick(void) {
         counts[TFP_CASING_CORRECTED], counts[TFP_CASING_ALIGNED], counts[TFP_CASING_REFUSED]);
   }
 }
+
+static void carry_pool_tick(uint64_t now) {
+  static bool attempted;
+  static uint64_t report_at;
+  static uint32_t last_applied, last_refused;
+  const bool active = wire.controller.enabled;
+  if (!active || tfp_render_slot_carry_hooked()) (void)tfp_render_slot_carry_trial(active);
+  else if (!attempted) {
+    attempted = true;
+    const char *why = tfp_render_slot_carry_trial(true);
+    if (why) say("Carry pool trial refused: %s", why);
+    else say("Carry pool trial: native pool transfer active");
+  }
+  if (!tfp_render_slot_carry_hooked() || now < report_at) return;
+  report_at = now + 1000;
+  uint32_t applied, refused;
+  tfp_render_slot_carry_counts(&applied, &refused);
+  if (applied != last_applied || refused != last_refused) {
+    say("Carry pool trial: %u applied, %u refused", applied, refused);
+    last_applied = applied, last_refused = refused;
+  }
+}
 #endif
 static void arms_tick(void) {
   static uint64_t next_try, next_note;
@@ -1524,6 +1547,7 @@ static void arms_tick(void) {
   shake_try_poll(now);
   piece_try_poll(now);
   if (casing_align_trial) casing_align_tick();
+  if (carry_pool_trial) carry_pool_tick(now);
 #endif
   const bool wanted = (arms_live || arms_bend) && wire.controller.enabled;
   /* Round 63: with Animated arms off the game's own arms are posed by the game's IK onto the gun's IK_left, so the hook is
@@ -2469,9 +2493,9 @@ static void start(void) {
 #ifdef TFP_FEEL
         static const char *const arm_files[] = {"arms_live_keep.txt", "arms_live_restore.txt", "arm_bend.txt", "rest_trace.txt", "grip_off.txt", "game_ik_off.txt",
                                                 "visible_hand_on.txt", "arm_points.txt", "arms_prepare.txt", "arms_draw.txt", "visible_hand_off.txt",
-                                                "shake_trace.txt", "hand_trace.txt"};
+                                                "shake_trace.txt", "hand_trace.txt", "carry_pool_trial.txt"};
         bool *const arm_switches[] = {&arms_keep, &arms_restore, &arms_bend, &arms_rest_trace, &grip_off, &game_ik_off, &visible_hand_on, &arm_points,
-                                      &arms_prepare_file, &arms_draw, &visible_hand_off, &shake_trace, &hand_trace};
+                                      &arms_prepare_file, &arms_draw, &visible_hand_off, &shake_trace, &hand_trace, &carry_pool_trial};
         for (unsigned i = 0; i < sizeof arm_files / sizeof *arm_files; ++i) {
           strcpy(slash + 1, arm_files[i]);
           FILE *arm_file = fopen(parts_path, "r");
@@ -3347,6 +3371,7 @@ static void session_end(HfMod *mod, HfEvent event, void *unused) {
   unsigned restored = tfp_win_restore_slots();
 #ifdef TFP_FEEL
   InterlockedExchange(&casing_align_thread, 0);
+  (void)tfp_render_slot_carry_trial(false);
   restored += tfp_win_pose_restore_slots();
   restored += tfp_render_slot_restore();
 #endif
@@ -3383,6 +3408,7 @@ __declspec(dllexport) int hellforge_mod_unload(const HfApi *api, HfMod *mod, uin
   }
   unsigned render_restored = 0;
   if (!why && casing_align_hooked) why = "the casing alignment trial's renderer hook stays for the session";
+  if (!why && tfp_render_slot_carry_hooked()) why = "the carry pool trial's renderer hook stays for the session";
   if (!why) {
     /* The render hook comes out first; a world render that is inside it now (it stays inside for a whole draw)
      * must have returned before this build may be taken out of memory. */

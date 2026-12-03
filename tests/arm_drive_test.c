@@ -4878,6 +4878,69 @@ static void test_hand_trace(void) {
   tfp_arm_drive_set_hand_trace(false);
 }
 
+static void __attribute__((ms_abi)) carry_unexpected_append(TfpCarryNativeQueue *q, const TfpCarryCopyGraph *g,
+                                                          const int32_t *indices, uint32_t count) {
+  (void)q;
+  (void)g;
+  (void)indices;
+  (void)count;
+  CHECK(false); /* each graph has a complete native fixture message */
+}
+
+static void test_carry_pool_trial(void) {
+  fresh();
+  tfp_arm_drive_reset_carry();
+  TfpCarryNativeQueue queues[16] = {0};
+  TfpCarryNativePool pool = {.generation = 8, .queues = 2, .capacity = 16, .chunks = {queues}};
+  const TfpCarryNativeScene scene = {.pool = &pool};
+  p64(WORLD + TFP_SKIN_WORLD_SCENE, (uintptr_t)&scene);
+  TfpCarryNativeQueue *lists[] = {&pool.first, &pool.last, &queues[0], &queues[1]};
+  for (unsigned i = 0; i < 4; ++i) {
+    lists[i]->allocator = &pool;
+    lists[i]->reader = lists[i]->tail = &lists[i]->first;
+    lists[i]->kind = i >= 2 ? 3 : 0;
+  }
+  const uint32_t units[] = {RIG, GUN, OPTIC, SLEEVE, GLOVE}, nodes[] = {TFP_GRAFT_RIG_NODES, 4, 2, 8, 8};
+  TfpSkinMessage skins[5];
+  static _Alignas(16) uint8_t packets[5][4096];
+  for (unsigned i = 0; i < 5; ++i) {
+    n32(object_of(units[i]) + 0x64, units[i]);
+    memset(packets[i], 0, sizeof packets[i]);
+    const uint16_t payload_at = 0x20;
+    const uint32_t index_at = 0x18, data_at = (index_at + 2*nodes[i] + 15) & ~15u;
+    const uint32_t bytes = payload_at + data_at + TFP_SKIN_MATRIX * nodes[i], type = TFP_SKIN_TYPE;
+    uint8_t *p = packets[i] + payload_at;
+    memcpy(packets[i] + 8, &bytes, 4), memcpy(packets[i] + 0xe, &payload_at, 2);
+    memcpy(p, &type, 4), memcpy(p + 4, &units[i], 4), memcpy(p + 8, &nodes[i], 4);
+    memcpy(p + 0xc, &data_at, 4), memcpy(p + 0x10, &index_at, 4);
+    for (uint16_t n = 0; n < nodes[i]; ++n) {
+      TfpGraftMatrix matrix = vault_world(units[i], n);
+      memcpy(p + index_at + 2*n, &n, 2);
+      tfp_skin_pack_world(p + data_at + n*TFP_SKIN_MATRIX, (const uint8_t *)&matrix);
+    }
+    TfpCarryNativeQueue *queue = &queues[i == 0 ? 0 : 1];
+    TfpCarryQueueLink *packet = (TfpCarryQueueLink *)(void *)packets[i];
+    queue->tail->next = packet;
+    queue->tail = packet;
+    CHECK(tfp_skin_message(packets[i], &skins[i]));
+  }
+  CHECK(tfp_arm_drive_carry_pool(WORLD, 100, carry_unexpected_append) == TFP_CARRY_TRIAL_IDLE);
+  const unsigned origin = fl[TFP_GRAFT_RIG_ROOT] >> 16;
+  TfpGraftMatrix raw = vault_world(RIG, origin), pitch;
+  const float q[4] = {sinf(.015f), 0, 0, cosf(.015f)};
+  tfp_graft_axes(q, &pitch);
+  pitch = tfp_graft_product(&pitch, &raw);
+  put(worlds_of(RIG) + origin * 64, &pitch, sizeof pitch);
+  uint8_t original_eye[TFP_SKIN_MATRIX], original_rifle[TFP_SKIN_MATRIX];
+  memcpy(original_eye, skins[0].matrices + TFP_GRAFT_RIG_EYE * TFP_SKIN_MATRIX, sizeof original_eye);
+  memcpy(original_rifle, skins[1].matrices, sizeof original_rifle);
+  CHECK(tfp_arm_drive_carry_pool(WORLD, 133, carry_unexpected_append) == TFP_CARRY_TRIAL_APPLIED);
+  CHECK(!memcmp(original_eye, skins[0].matrices + TFP_GRAFT_RIG_EYE * TFP_SKIN_MATRIX, sizeof original_eye));
+  CHECK(memcmp(original_rifle, skins[1].matrices, sizeof original_rifle));
+  CHECK(!call_count && !sets && !updates); /* only the outgoing render messages changed */
+  tfp_arm_drive_reset_carry();
+}
+
 static void test_casing_alignment(void) {
   fresh();
   TfpSnapshot view;
@@ -6480,6 +6543,7 @@ int main(int argc, char **argv) {
   test_off_and_idle();
   test_shake_trace();
   test_hand_trace();
+  test_carry_pool_trial();
   test_casing_alignment();
   test_planted_carry();
   test_body_skin_mount();

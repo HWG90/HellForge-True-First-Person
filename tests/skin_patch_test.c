@@ -204,6 +204,38 @@ static void test_carry_dirty_vector(void) {
   CHECK(memcmp(view->previous + 31 * TFP_SKIN_MATRIX, native + 31 * TFP_SKIN_MATRIX, TFP_SKIN_MATRIX));
 }
 
+static void test_carry_anchor(void) {
+  TfpCarryAnchor anchor = {0};
+  TfpCarryBinding binding = {.scene = 1, .rig = 2, .weapon = 3};
+  TfpGraftMatrix view, local, transform;
+  const float view_yaw[] = {0, 0, sinf(.6f), cosf(.6f)};
+  const float hip_pitch[] = {sinf(.015f), 0, 0, cosf(.015f)};
+  tfp_graft_axes(view_yaw, &view);
+  tfp_graft_axes(hip_pitch, &local);
+  view.values[12] = 30;
+  TfpGraftMatrix placement = view;
+  placement.values[13] = 2;
+  CHECK(!tfp_carry_anchor_update(&anchor, binding, 100, TFP_CARRY_STANDING, &view, &placement, &transform));
+  TfpGraftMatrix moved = tfp_graft_product(&local, &placement);
+  for (unsigned now = 133; now <= 265; now += 33)
+    CHECK(tfp_carry_anchor_update(&anchor, binding, now, TFP_CARRY_STANDING, &view, &moved, &transform));
+  CHECK(tfp_carry_anchor_update(&anchor, binding, 300, TFP_CARRY_STANDING, &view, &moved, &transform));
+  assert_matrix_close(tfp_graft_product(&moved, &transform), placement);
+
+  TfpGraftMatrix release;
+  CHECK(tfp_carry_anchor_update(&anchor, binding, 316, TFP_CARRY_RELOAD, &view, &moved, &release));
+  assert_matrix_close(release, transform);
+  for (unsigned now = 349; now <= 481; now += 33)
+    CHECK(tfp_carry_anchor_update(&anchor, binding, now, TFP_CARRY_RELOAD, &view, &moved, &release));
+  CHECK(tfp_carry_anchor_update(&anchor, binding, 483, TFP_CARRY_RELOAD, &view, &moved, &release));
+  assert_matrix_close(release, rigid(0, 0, 0));
+  CHECK(!tfp_carry_anchor_update(&anchor, binding, 499, TFP_CARRY_RELOAD, &view, &moved, &release));
+
+  ++binding.weapon;
+  CHECK(!tfp_carry_anchor_update(&anchor, binding, 515, TFP_CARRY_RELOAD, &view, &moved, &release));
+  CHECK(!anchor.has_rest);
+}
+
 static void test_carry_rig_mask(void) {
   uint32_t links[TFP_GRAFT_RIG_NODES] = {
     [4] = 1, [5] = (4u << 16) | 1, [7] = (5u << 16) | 1, [8] = (7u << 16) | 1,
@@ -538,6 +570,7 @@ int main(void) {
   }
   test_carry_presentation();
   test_carry_dirty_vector();
+  test_carry_anchor();
   test_carry_rig_mask();
   test_carry_producer_copies();
   test_carry_queue_plan();

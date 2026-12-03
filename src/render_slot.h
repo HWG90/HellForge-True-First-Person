@@ -33,6 +33,9 @@ unsigned tfp_render_slot_restore(void);
 /* Every tick of the mod: which thread the game thread is, and when it last ran. The hook acts only on that
  * thread, within half a second of a tick. */
 void tfp_render_slot_tick(void);
+const char *tfp_render_slot_carry_trial(bool active);
+bool tfp_render_slot_carry_hooked(void);
+void tfp_render_slot_carry_counts(uint32_t *applied, uint32_t *refused);
 /* No call is inside the hook now (a call stays inside for a whole world render). */
 bool tfp_render_slot_idle(void);
 /* The arm drive's time inside the primary draw since the last call (game thread). */
