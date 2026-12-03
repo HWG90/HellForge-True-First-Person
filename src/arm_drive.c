@@ -3242,7 +3242,9 @@ void tfp_arm_drive_note_scene_casing(uintptr_t renderer, uint32_t particle, uint
   memcpy(pending->origin, queued->values + 12, sizeof pending->origin);
 }
 
-bool tfp_arm_drive_scene_casing_pending(void) { return d.scene_casing_count != 0; }
+bool tfp_arm_drive_scene_casing_pending(uintptr_t renderer) {
+  return d.scene_casing_count && (!renderer || d.scene_casings[0].binding.renderer == renderer);
+}
 
 TfpCasingResult tfp_arm_drive_take_scene_casing(uintptr_t renderer, uintptr_t *position_at, float position[3],
                                               bool *pump, const char **reason) {

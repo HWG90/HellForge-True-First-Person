@@ -1477,9 +1477,9 @@ static void casing_move(void *renderer, uint32_t particle, const TfpGraftMatrix 
     } else if (tfp_arm_drive_casing_candidate((uintptr_t)renderer, particle)) {
       const bool readable = tfp_win_read((uintptr_t)pose, &queued, sizeof queued);
       if (casing_update_hooked) {
-        const bool pending = tfp_arm_drive_scene_casing_pending();
+        const bool pending = tfp_arm_drive_scene_casing_pending(0);
         if (readable) tfp_arm_drive_note_scene_casing((uintptr_t)renderer, particle, (uintptr_t)pose, &queued);
-        if (!pending && tfp_arm_drive_scene_casing_pending()) scene_casing_recorded = GetTickCount64();
+        if (!pending && tfp_arm_drive_scene_casing_pending(0)) scene_casing_recorded = GetTickCount64();
       } else {
         const TfpCasingResult result = readable
             ? tfp_arm_drive_align_casing((uintptr_t)renderer, particle, (uintptr_t)pose, &queued, &aligned) : TFP_CASING_REFUSED;
@@ -1497,12 +1497,14 @@ static __declspec(noinline) void casing_update(void *renderer, float delta) {
   const DWORD game_thread = (DWORD)InterlockedCompareExchange(&casing_align_thread, 0, 0);
   if ((uintptr_t)_ReturnAddress() == tfp_win_exe() + 0x1b12e4 && game_thread == GetCurrentThreadId()) {
     const bool fresh = GetTickCount64() - scene_casing_recorded <= 24;
-    while (tfp_arm_drive_scene_casing_pending()) {
+    /* Another renderer can reach this update before the one that owns the emit. */
+    const uintptr_t owner = fresh ? (uintptr_t)renderer : 0;
+    while (tfp_arm_drive_scene_casing_pending(owner)) {
       float position[3];
       uintptr_t at;
       const char *reason;
       bool pump;
-      TfpCasingResult result = tfp_arm_drive_take_scene_casing(fresh ? (uintptr_t)renderer : 0, &at, position, &pump, &reason);
+      TfpCasingResult result = tfp_arm_drive_take_scene_casing(owner, &at, position, &pump, &reason);
       if (result == TFP_CASING_CORRECTED && !tfp_win_write((void *)at, position, sizeof position)) {
         result = TFP_CASING_REFUSED;
         reason = "could not write the event position";

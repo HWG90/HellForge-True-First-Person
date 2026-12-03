@@ -7071,6 +7071,51 @@ of two matched events change. Timing, velocity, orientation and
 other particles remain as authored. The new phase still needs
 live retesting with the fitted weapons.
 
+A read-only RC4 replay of the production planner accepted all four
+moving Liberator events across both Animated Arms modes and placed
+their proposed origins within 0.314 mm of the settled receiver palette.
+It accepted three Punisher events with Animated Arms off and one moving
+event with it on, with proposed origins within 0.328 mm. The other
+Animated Arms on samples expired while the external process read the
+renderer vector. The replay made no writes to the game.
+
+On the Punisher, the draw counter can advance 0.2–0.4 ms before the
+receiver palette is copied. The comparison uses the last sample in the
+next draw within 20 ms of the event where the native port and drawn
+receiver palette agree within 2 mm.
+
+[Liberator planner replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/e48553f/comparison/live-shadow.eOC0MlgM/result.json) ·
+[Punisher planner replay with Animated Arms off](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/e48553f/comparison/pump-shadow.WRmRctSA/result.json) ·
+[Punisher planner replay with Animated Arms on](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/e48553f/comparison/pump-shadow-retry.n9T9Ew3v/result.json)
+
+#### Keep each pending casing with its renderer
+
+The next Riggs’ Room trial recorded 12 Adjudicator and 12 Liberator
+corrections with no refusals across both Animated Arms modes. The
+external observer caught six events before and after their in-place
+origin changes. The changes were 61–134 mm and brought those events
+to the sampled ejector, with the same velocity. The strict rifle
+comparison was incomplete because two recordings missed queue or
+renderer samples. The window capture could not establish the first
+visible shell position consistently.
+
+All six scored Punisher shots hit the scene callback for a different
+renderer and lost their pending corrections. The four moving shells
+retained event origins 52.76–54.27 mm from the next drawn port. They
+kept the stock pump timing, with events 496–501 ms after the reported
+ammunition edge.
+
+The revised hook keeps a fresh event queued for its owning renderer.
+The existing 24 ms window still bounds the wait, and the matching
+update must still prove the event and receiver before writing. A
+regression case runs an unrelated update between queueing a Punisher
+casing and reaching the owning renderer. RC4 was restored after the
+trial. The revised build still needs a live comparison.
+
+[Rifle renderer observations](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/e48553f/comparison/retake.d7fY5uDq/rifle-renderer-followup.json) ·
+[Punisher event and draw measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/e48553f/comparison/retake.d7fY5uDq/punisher/event-report.json) ·
+[Punisher comparison footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/e48553f/comparison/retake.d7fY5uDq/punisher-strafe.mp4)
+
 #### Time the fitted Adjudicator's moving regrip on RC4
 
 One filmed strafe reload in each Animated Arms mode captured

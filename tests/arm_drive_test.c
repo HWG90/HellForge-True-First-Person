@@ -5432,10 +5432,13 @@ static void test_scene_casing_alignment(void) {
     CHECK(tfp_arm_drive_casing_candidate(renderer, particle));
     CHECK(tfp_arm_drive_align_casing(renderer, particle, move, &queued, &unused) == TFP_CASING_REFUSED);
     tfp_arm_drive_note_scene_casing(renderer, particle, move, &queued);
-    CHECK(tfp_arm_drive_scene_casing_pending());
+    CHECK(tfp_arm_drive_scene_casing_pending(0));
     tfp_arm_drive_note_scene_casing(renderer, particle, move + 96, &queued);
-    CHECK(tfp_arm_drive_scene_casing_pending());
+    CHECK(tfp_arm_drive_scene_casing_pending(renderer));
     n32(renderer + 0x2e8, 2);
+    /* The range can update a different renderer before the local weapon's. */
+    CHECK(!tfp_arm_drive_scene_casing_pending(renderer + 0x10000));
+    CHECK(tfp_arm_drive_scene_casing_pending(renderer));
     memcpy(socket.values + 12, shots[shot].port, 12);
     put(worlds_of(GUN) + 3 * 64, &socket, sizeof socket);
     uint8_t before[156], expected[156], after[156];
@@ -5446,7 +5449,7 @@ static void test_scene_casing_alignment(void) {
     CHECK(target == emitted + 8 && !memcmp(position, shots[shot].port, 12));
     put(target, position, sizeof position);
     CHECK(read_fake(&f, events, after, sizeof after) && !memcmp(after, expected, sizeof after));
-    CHECK(!tfp_arm_drive_scene_casing_pending());
+    CHECK(!tfp_arm_drive_scene_casing_pending(0));
   }
 
   for (unsigned refusal = 0; refusal < 6; ++refusal) {
@@ -5455,7 +5458,7 @@ static void test_scene_casing_alignment(void) {
     put(emitted + 8, queued.values + 12, 12);
     tfp_arm_drive_watch_casing(true);
     tfp_arm_drive_note_scene_casing(renderer, particle, move, &queued);
-    CHECK(tfp_arm_drive_scene_casing_pending());
+    CHECK(tfp_arm_drive_scene_casing_pending(0));
     if (refusal == 0) { /* expected vector index was never appended */
       n32(renderer + 0x2e8, 1);
     } else {
@@ -5465,8 +5468,8 @@ static void test_scene_casing_alignment(void) {
     if (refusal == 2) put(emitted + 8, socket.values + 12, 12);
     if (refusal == 3) tfp_arm_drive_watch_casing(false);
     if (refusal == 4) tfp_arm_drive_note_scene_casing(renderer, particle, move, &queued);
-    CHECK(tfp_arm_drive_take_scene_casing(renderer + (refusal == 5), &target, position, &pump, &reason) == TFP_CASING_REFUSED && reason);
-    CHECK(!tfp_arm_drive_scene_casing_pending());
+    CHECK(tfp_arm_drive_take_scene_casing(refusal == 5 ? 0 : renderer, &target, position, &pump, &reason) == TFP_CASING_REFUSED && reason);
+    CHECK(!tfp_arm_drive_scene_casing_pending(0));
   }
 
   /* The fitted Liberator's port was stale at the drain with Animated Arms
@@ -5484,7 +5487,7 @@ static void test_scene_casing_alignment(void) {
   put(worlds_of(GUN) + 3 * 64, &queued, sizeof queued);
   CHECK(tfp_arm_drive_align_casing(renderer, particle, move, &queued, &unused) == TFP_CASING_ALIGNED);
   tfp_arm_drive_note_scene_casing(renderer, particle, move, &queued);
-  CHECK(tfp_arm_drive_scene_casing_pending());
+  CHECK(tfp_arm_drive_scene_casing_pending(renderer));
   put(emitted + 8, first_origin, sizeof first_origin);
   n32(renderer + 0x2e8, 2);
   memcpy(queued.values + 12, second_origin, sizeof second_origin);
@@ -5507,7 +5510,7 @@ static void test_scene_casing_alignment(void) {
   CHECK(target == emitted + 8 && !memcmp(position, updated_port, sizeof updated_port));
   put(target, position, sizeof position);
   CHECK(read_fake(&f, events, written, sizeof written) && !memcmp(written, expected, sizeof written));
-  CHECK(!tfp_arm_drive_scene_casing_pending());
+  CHECK(!tfp_arm_drive_scene_casing_pending(0));
 }
 
 static TfpArmHands planted_draw(uint64_t at) {
