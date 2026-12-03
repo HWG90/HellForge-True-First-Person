@@ -6736,6 +6736,28 @@ in-game comparison.
 [Native move snapshot](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-pose-lifetime/move.asm) ·
 [Pose lifetime checks](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-pose-lifetime/guard.log)
 
+#### Retest both fittings in one staged session
+
+The casing comparison accepts a fresh RC4 session with the
+verified loader digest and Riggs' Room state. The paired mode
+starts with the Adjudicator while its launch fitting is available.
+It records the Liberator next and uses the tested spawn recipe if
+the current rifle differs from its RC4 control. The runner verifies
+all four mounted parts before equipping a freshly spawned
+Liberator. A failure on either rifle is recorded separately.
+
+An in-place rehearsal on RC4 spawned the exact four-part
+Liberator, drew it, and returned the original fitted Adjudicator
+to the hand without firing. The unused test Liberator remained
+in the room after the game refused its removal. A simulated
+paired run restored RC4 after success, an attachment mismatch
+and an exited trial process. The casing correction still needs
+its filmed in-game trial.
+
+[Current RC4 preflight](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/20ec331/comparison/both-preflight.log) ·
+[In-game fitting rehearsal](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/20ec331/comparison/fitted-liberator-rc4-rehearsal.json) ·
+[Rollback rehearsal](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/20ec331/comparison/transaction-rehearsal.log)
+
 #### Time the fitted Adjudicator's moving regrip on RC4
 
 One filmed strafe reload in each Animated Arms mode captured
