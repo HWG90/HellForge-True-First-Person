@@ -6031,3 +6031,50 @@ same capture.
 [Single-mesh comparison](/home/goose/.cache/tfp-knee-mesh.jMUrl20V/leg-mesh-comparison.jpg) ·
 [Mesh flag and pixel measurements](/home/goose/.cache/tfp-knee-mesh.jMUrl20V/leg-mesh-proof.json) ·
 [Camera and mesh positions](/home/goose/.cache/tfp-knee-mesh.jMUrl20V/leg-geometry.json)
+
+#### Separate the draw-time camera node from the rendered view
+
+An isolated RC2-based probe used the fitted Punisher Plasma at 120°
+FOV. It translated the evaluated camera node up or forward by up to
+20 cm and right by 8 cm during the draw. Pairs from the same frame
+confirmed the requested translations within 1.1 mm. During the
+−25° crouch, the recorded knee edge stayed within four pixels of
+its original screen row and the barrel moved at most two pixels.
+These captures establish that the late node edit missed the render
+view consumed by the scene.
+
+The same run identified the left thigh, knee, and foot on the local
+107-node diver body as nodes 17, 18, and 19 in the engine's one-based
+index. Between −25° and −55° in the stationary crouch, the knee moved
+1.2 mm in world space while the eye moved about 33 cm. This establishes
+the posed knee as a reference for testing camera changes.
+
+[Draw-time footage frames](/home/goose/.cache/tfp-crouch-eye.VhsHgFCj/paired/pitch--25-comparison.jpg) ·
+[Same-frame camera and knee measurements](/home/goose/.cache/tfp-crouch-eye.VhsHgFCj/paired/camera-position-proof.json) ·
+[Barrel position](/home/goose/.cache/tfp-crouch-eye.VhsHgFCj/paired/barrel-track.json) ·
+[Posed thigh, knee, and foot](/home/goose/.cache/tfp-crouch-eye.VhsHgFCj/paired/knee-joint-proof.json)
+
+#### Shift the camera before the scene evaluates it
+
+A second probe forwarded the translation through the existing
+camera setter on steady native hip frames, including frames where
+the continuity filter had no correction. The camera helper suite
+passed 839 checks, including the 6 cm shift at rest and the ordinary
+eye in full aim. The visual sweep repeated the fitted Plasma at
+120° FOV. Lifting the eye by up to 20 cm left the knee beside the
+rifle. Moving the eye forward by 20 cm reduced the visible left-leg
+region from about 12,500 to 336 pixels at −25°, and from about
+36,200 to 1,264 pixels at −55°. It also visibly changed the rifle
+framing and largely removed the look-down view of that leg.
+
+Keep the existing camera placement for crouch. The measured thigh
+and ankle positions give a pivot for an outward knee adjustment.
+A 10° swivel around their axis moves the measured crouched knee
+about 65 mm left and 13 mm down while holding the hip, foot and
+both limb lengths fixed. These are geometry calculations. The body
+pose, armor skinning and transitions still need in-game checks.
+
+[Shallow crouch frames](/home/goose/.cache/tfp-crouch-eye.VhsHgFCj/native/pitch--25-comparison.jpg) ·
+[Looking down frames](/home/goose/.cache/tfp-crouch-eye.VhsHgFCj/native/pitch--55-comparison.jpg) ·
+[Camera and pixel measurements](/home/goose/.cache/tfp-crouch-eye.VhsHgFCj/native/camera-position-proof.json) ·
+[Knee swivel calculation](/home/goose/.cache/tfp-crouch-eye.VhsHgFCj/native/crouch-knee-swivel.json)
