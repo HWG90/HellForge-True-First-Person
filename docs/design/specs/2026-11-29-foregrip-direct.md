@@ -6182,3 +6182,23 @@ reload and weapon swaps before it can be considered for release.
 
 [RC4 placement trace](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/rc4-native-placement.7RcdvJ2a/attributed-placement.json) ·
 [Carry replay and handoff measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carry-rotation/anchor-comparison.log)
+
+#### Measure room for a reload handoff
+
+In two recorded fitted Liberator reloads, the flag and the first drawn
+support-hand movement arrived on the same sampled update. The left
+wrist had moved 14.03 mm with Animated Arms off and 4.15 mm with it on
+by that update. On the following update it had moved about 61 mm in
+both modes. The reload flag gives a carry controller no advance frame
+to finish returning the placement to native.
+
+Releasing the anchored correction at 196 different points in the RC4
+carry recordings modeled up to 12.61 mm of added socket motion for an
+instant release and 3.80 mm for a 167 ms fade. A fade of that length
+can overlap native actions. It needs to affect the rendered assembly
+only, with a separate check for the first muzzle flash and casing
+after fire starts. The replay uses carry samples as its background
+motion and establishes the size of the correction alone.
+
+[Rendered reload timing](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carry-handoff/archive-timing.json) ·
+[Carry release replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carry-handoff/release-replay.json)
