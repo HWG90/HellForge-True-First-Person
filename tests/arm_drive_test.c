@@ -5504,6 +5504,14 @@ static void test_authored_casing_alignment(void) {
   CHECK(tfp_arm_drive_casing_candidate(renderer, particle));
   put(events + 8, queued.values + 12, 12);
 
+  /* A nearby same-effect emitter can use this particle and event
+   * without its queued origin matching the local receiver. */
+  n32(renderer + 0x2e8, 0);
+  TfpGraftMatrix nearby = queued;
+  nearby.values[12] += .12f;
+  tfp_arm_drive_note_scene_casing(renderer, particle, pose, &nearby);
+  CHECK(!tfp_arm_drive_scene_casing_pending(renderer));
+
   for (unsigned mode = 0; mode < 3; ++mode) {
     n32(renderer + 0x2e8, 0);
     tfp_arm_drive_note_scene_casing(renderer, particle, pose, &queued);
@@ -5663,6 +5671,7 @@ static void test_scene_casing_alignment(void) {
   put(emitted + 8, first_origin, sizeof first_origin);
   n32(renderer + 0x2e8, 2);
   memcpy(queued.values + 12, second_origin, sizeof second_origin);
+  put(worlds_of(GUN) + 3 * 64, &queued, sizeof queued);
   tfp_arm_drive_note_scene_casing(renderer, particle, move + 192, &queued);
   const uintptr_t second_event = emitted + 52;
   n32(second_event, particle), n32(second_event + 4, event_hash);

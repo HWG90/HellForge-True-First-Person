@@ -216,6 +216,7 @@ typedef struct {
   uintptr_t renderer, slot, receiver, queue, descriptor, projectile_record;
   uint64_t resource, receiver_resource, effect;
   uint32_t socket, weapon_ref;
+  float source_port[3];
   bool aiming, pump;
 } CasingBinding;
 
@@ -3221,11 +3222,10 @@ static bool casing_binding(CasingBinding *binding, bool discover) {
       binding->projectile_record = watch->projectile_record;
     }
     if (!casing_automatic(binding)) return false;
-    if (discover) {
-      uint32_t node;
-      float position[3];
-      if (!read_ejector(u.weapon, binding->socket, &node, position)) return false;
-    }
+  }
+  if (discover && !binding->pump) {
+    uint32_t node;
+    if (!read_ejector(u.weapon, binding->socket, &node, binding->source_port)) return false;
   }
   return true;
 }
@@ -3266,6 +3266,18 @@ static bool same_casing_owner(const CasingBinding *a, const CasingBinding *b) {
       a->descriptor == b->descriptor && a->resource == b->resource &&
       a->receiver_resource == b->receiver_resource && a->effect == b->effect &&
       a->socket == b->socket && a->aiming == b->aiming && a->pump == b->pump;
+}
+
+static bool casing_origin_matches(const CasingBinding *binding, const float origin[3]) {
+  /* The renderer can share a pooled particle ID among weapons with
+   * the same effect. An automatic emit starts at the held receiver's
+   * port, either as seen on the tick or still present at the drain. */
+  const float tolerance = .001f;
+  if (binding->pump || grip_gap(origin, d.casing_watch.source_port) <= tolerance) return true;
+  uint32_t node;
+  float current[3];
+  return read_ejector(binding->receiver, binding->socket, &node, current) &&
+      grip_gap(origin, current) <= tolerance;
 }
 
 /* Confirm the owned pooled particle is the casing in the live definition.
@@ -3324,6 +3336,7 @@ void tfp_arm_drive_note_scene_casing(uintptr_t renderer, uint32_t particle, uint
   CasingEvents events;
   if (!tfp_graft_rigid(queued) || !casing_binding(&binding, false) ||
       !same_casing_owner(&binding, &d.casing_watch) ||
+      !casing_origin_matches(&binding, queued->values + 12) ||
       !casing_events(renderer, &events))
     return;
   /* Each successive burst shot must identify a distinct appended record. */

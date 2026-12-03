@@ -7499,6 +7499,33 @@ restarted in-game retake.
 [Carbine draw births](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carbine-draw.6bqbCMcQ/rc4/draw-report.json) ·
 [Component lookup timing](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/authored-casing.2NgvKgf9/resolver-timing.json)
 
+#### Bind the first automatic eject to the held receiver
+
+Two newly fitted Liberator Carbines entered first person with their
+casing slots empty. In each Animated Arms setting, the slot acquired
+its particle during the first ammunition decrement. Both fresh
+weapons drew the first casing 137 mm from the next port and their
+second casing 119–121 mm away. The regular move and emit were present
+on the first shot in both captures.
+
+The live projectile manager showed that the Carbines, Liberator and
+Penetrator all used particle ID 4036 in the same renderer. Across 34
+captured automatic casing moves from these rifles and the Pummeler,
+the queued origin was within 0.01 mm of the held receiver's earlier
+port. The automatic trial now requires the move origin to match the port
+observed on the game tick or still present at the drain within 1 mm.
+The scene update still uses the current port for the correction.
+
+The new regression rejects a nearby move with the same particle and
+event when its origin differs from the held receiver. It also retains
+the cold-slot and successive-shot checks. Both recordings restored the
+original Adjudicator and saved settings. The new guard needs an in-game
+retake on the candidate build.
+
+[First-shot draw records](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carbine-cold-casing.o5iKeH9I/cold-report.json) ·
+[Shared particle IDs](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carbine-cold-casing.o5iKeH9I/particle-slot-ownership.json) ·
+[Queued origin against the previous port](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carbine-cold-casing.o5iKeH9I/queue-port-proximity.json)
+
 #### Time the fitted Adjudicator's moving regrip on RC4
 
 One filmed strafe reload in each Animated Arms mode captured
