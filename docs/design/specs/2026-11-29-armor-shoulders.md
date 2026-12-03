@@ -275,3 +275,37 @@ reproduction still needs to be matched to their image and setup.
 [Punisher Plasma mask sequence](/home/goose/.cache/tfp-riggs-plasma-geometry.Eh7LagGm/crouch-mask.mkv) ·
 [Visibility receipts](/home/goose/.cache/tfp-riggs-plasma-geometry.Eh7LagGm/plasma-geometry-measurements.json) ·
 [Discord report](https://discord.com/channels/1555635878775361606/1574781605258469456/1577364418017103976)
+
+## RC3 in-room armor change with a fitted Adjudicator
+
+Riggs' Room, 120° hip FOV, regular rig and Animated Arms on. The
+BR-14 Adjudicator used the Vertical Grip. The same diver changed from
+B-01 Tactical to SR-18 Roadblock while crouched and holding the rifle,
+then changed back. Both kit changes were applied in-game. The isolated
+profile's save and backend profile were byte-identical across each
+change. The normal devnew profile was byte-identical throughout the
+isolated gameplay check.
+
+The 15° crouch adjustment persisted on both sides of each kit change
+and across all 219 driven draws of a full crouched reload. An
+interrupted reload followed by a sidearm swap and return left the
+Adjudicator at 28 loaded, then the full reload brought it to 31.
+The next burst took it to 29. The fitted-grip wrist reached within
+1 mm of its solved target about 360 ms after the final logged reload
+exit. During the next crouched pan and strafe, 240 driven draws had a
+median target gap of 4.35 mm and a maximum of 9.28 mm.
+
+The new shoulder geometry is visible before the first weapon swap.
+It fills the lower-left of the view, with the hand and rifle still
+visible. The same obstruction appears on return to B-01 and clears
+after the next swap in both directions. This corrects the Round 83
+interpretation that the game draws no arm during that interval. The
+appearance rows changed immediately, and the collar pass refused
+their replacement pieces until a swap. The existing trace does not
+identify which ownership check refused them. Reproduce the ordinary
+ship armory flow and inspect the replacement pieces' parent and
+external pose matrices before changing the collar pass.
+
+[Recording](/home/goose/.cache/tfp-rc3-armor.fODulp3r/rc3-armor-reload.mp4) ·
+[Armor transition frames](/home/goose/.cache/tfp-rc3-armor.fODulp3r/rc3-armor-comparison.jpg) ·
+[Timeline, ammunition and grip measurements](/home/goose/.cache/tfp-rc3-armor.fODulp3r/armor-timeline.json)
