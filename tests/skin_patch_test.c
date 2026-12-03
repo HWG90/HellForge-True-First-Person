@@ -124,6 +124,28 @@ static void test_carry_presentation(void) {
   }
   CHECK(!memcmp(rig, baseline, sizeof rig) && !memcmp(receiver, baseline+3*B, B) &&
         !memcmp(attachments, baseline+4*B, sizeof attachments));
+  uint8_t history[12*B], previous_rifle[B];
+  const TfpGraftMatrix previous_gun = rigid(30.14f, 20.30f, 520.18f);
+  pack_palette_node(previous_rifle, &previous_gun);
+  TfpCarryPalette previous[] = {{rig, moves_rig, 71, 3}, {previous_rifle, NULL, 72, 1}, {attachments, NULL, 73, 2}};
+  const TfpQ half_rotation = tfp_slerp(identity, rotation, .5f);
+  TfpGraftMatrix previous_transform;
+  CHECK(tfp_carry_presentation_transform(half_rotation, &view, &pivot, &previous_transform));
+  CHECK(tfp_carry_copy_palette_pair(palettes, previous, graphs, 3, &transform, &previous_transform,
+                                    history, sizeof history) == sizeof history / 2);
+  CHECK(!memcmp(shown_all, history, sizeof shown_all));
+  assert_matrix_close(unpack_palette_node(history+9*B), tfp_graft_product(&previous_gun, &previous_transform));
+  previous[1].source = history; /* cannot overwrite a previous source while preparing current */
+  CHECK(!tfp_carry_copy_palette_pair(palettes, previous, graphs, 3, &transform, &previous_transform,
+                                     history, sizeof history));
+  previous[1].source = previous_rifle;
+  previous[2].nodes = 1;
+  CHECK(!tfp_carry_copy_palette_pair(palettes, previous, graphs, 3, &transform, &previous_transform,
+                                     history, sizeof history));
+  previous[2].nodes = 2;
+  previous[0].moves = NULL; /* the view may not be moved in the previous draw */
+  CHECK(!tfp_carry_copy_palette_pair(palettes, previous, graphs, 3, &transform, &previous_transform,
+                                     history, sizeof history));
   CHECK(!tfp_carry_copy_palettes(palettes, graphs, 3, &transform, shown_all, sizeof shown_all - 1));
   CHECK(!tfp_carry_copy_palettes(palettes, graphs, 3, &transform, rig, sizeof shown_all));
   palettes[2].graph = 74;

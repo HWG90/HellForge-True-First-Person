@@ -73,12 +73,9 @@ typedef struct TfpCarryPalette {
   uint32_t graph, nodes;
 } TfpCarryPalette;
 
-/* The caller supplies the complete list of owned render graphs and fresh
- * draw copies. Dirty-node skin messages cannot stand in for full palettes.
- * The copies are private scratch until this function returns successfully. */
-static inline size_t tfp_carry_copy_palettes(const TfpCarryPalette *palettes, const uint32_t *graphs, unsigned count,
-                                            const TfpGraftMatrix *transform, uint8_t *scratch, size_t capacity) {
-  if (!palettes || !graphs || !count || !scratch || !tfp_graft_rigid(transform)) return 0;
+static inline size_t tfp_carry_palette_bytes(const TfpCarryPalette *palettes, const uint32_t *graphs, unsigned count,
+                                             size_t capacity) {
+  if (!palettes || !graphs || !count) return 0;
   size_t bytes = 0;
   for (unsigned i = 0; i < count; ++i) {
     const TfpCarryPalette *p = &palettes[i];
@@ -88,16 +85,26 @@ static inline size_t tfp_carry_copy_palettes(const TfpCarryPalette *palettes, co
     if (size > capacity - bytes) return 0;
     bytes += size;
   }
+  return bytes;
+}
+
+static inline bool tfp_carry_palette_disjoint(const TfpCarryPalette *palettes, unsigned count,
+                                              const uint8_t *scratch, size_t bytes) {
   for (unsigned i = 0; i < count; ++i) {
     const TfpCarryPalette *p = &palettes[i];
     const uintptr_t src = (uintptr_t)p->source, dst = (uintptr_t)scratch;
     const size_t size = (size_t)p->nodes * TFP_SKIN_MATRIX;
-    if (src <= dst ? dst - src < size : src - dst < bytes) return 0;
+    if (src <= dst ? dst - src < size : src - dst < bytes) return false;
     if (p->moves) {
       const uintptr_t mask = (uintptr_t)p->moves;
-      if (mask <= dst ? dst - mask < p->nodes : mask - dst < bytes) return 0;
+      if (mask <= dst ? dst - mask < p->nodes : mask - dst < bytes) return false;
     }
   }
+  return true;
+}
+
+static inline bool tfp_carry_write_palettes(const TfpCarryPalette *palettes, unsigned count,
+                                            const TfpGraftMatrix *transform, uint8_t *scratch) {
   uint8_t *out = scratch;
   for (unsigned i = 0; i < count; ++i) {
     const TfpCarryPalette *p = &palettes[i];
@@ -114,11 +121,43 @@ static inline size_t tfp_carry_copy_palettes(const TfpCarryPalette *palettes, co
       for (unsigned r = 0; r < 3; ++r)
         for (unsigned c = 0; c < 4; ++c) {
           const float value = posed.values[4*c+r];
-          if (!isfinite(value)) return 0;
+          if (!isfinite(value)) return false;
           memcpy(out + 4*(4*r+c), &value, 4);
         }
     }
   }
+  return true;
+}
+
+/* The caller supplies the complete list of owned render graphs and fresh
+ * draw copies. Dirty-node skin messages cannot stand in for full palettes.
+ * The copies are private scratch until this function returns successfully. */
+static inline size_t tfp_carry_copy_palettes(const TfpCarryPalette *palettes, const uint32_t *graphs, unsigned count,
+                                            const TfpGraftMatrix *transform, uint8_t *scratch, size_t capacity) {
+  const size_t bytes = tfp_carry_palette_bytes(palettes, graphs, count, capacity);
+  if (!bytes || !scratch || !tfp_graft_rigid(transform) ||
+      !tfp_carry_palette_disjoint(palettes, count, scratch, bytes)) return 0;
+  return tfp_carry_write_palettes(palettes, count, transform, scratch) ? bytes : 0;
+}
+
+/* Skinning consumes current and previous poses together. The previous copy
+ * uses the correction from its own draw. The return value is the size of
+ * each half. Zero leaves both private copies unpublished. */
+static inline size_t tfp_carry_copy_palette_pair(const TfpCarryPalette *current, const TfpCarryPalette *previous,
+                                                const uint32_t *graphs, unsigned count, const TfpGraftMatrix *current_pose,
+                                                const TfpGraftMatrix *previous_pose, uint8_t *scratch, size_t capacity) {
+  const size_t bytes = tfp_carry_palette_bytes(current, graphs, count, capacity / 2);
+  if (!bytes || tfp_carry_palette_bytes(previous, graphs, count, capacity / 2) != bytes ||
+      !scratch || !tfp_graft_rigid(current_pose) || !tfp_graft_rigid(previous_pose) ||
+      !tfp_carry_palette_disjoint(current, count, scratch, 2 * bytes) ||
+      !tfp_carry_palette_disjoint(previous, count, scratch, 2 * bytes)) return 0;
+  for (unsigned i = 0; i < count; ++i) {
+    if (current[i].nodes != previous[i].nodes) return 0;
+    const uint8_t *mask = current[i].moves, *prior_mask = previous[i].moves;
+    if (mask != prior_mask && (!mask || !prior_mask || memcmp(mask, prior_mask, current[i].nodes))) return 0;
+  }
+  if (!tfp_carry_write_palettes(current, count, current_pose, scratch) ||
+      !tfp_carry_write_palettes(previous, count, previous_pose, scratch + bytes)) return 0;
   return bytes;
 }
 

@@ -6224,3 +6224,27 @@ the assembled copies and a check of the first shot after carry.
 
 [C render replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carry-handoff/c-render-replay.json) ·
 [Fitted Adjudicator palette inventory](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carry-handoff/render-graph-5fecab819f96a3e8.json)
+
+#### Identify the native skinning upload
+
+On build 25480438 the completed scene graph palettes at offsets
++0x18 and +0x30 feed the current and previous pose arguments of
+the skinning upload at exe+0x512b80. The function selects the default
+graph from the draw object or accepts an explicit graph. With the
+default graph it also records the resulting buffer offset on the draw
+object. Reusing the explicit graph path for a default draw would skip
+that store. The prototype now prepares the two palette copies with the
+corrections from their respective draws and rejects missing or changed
+graph topology before it publishes a pair.
+
+Read-only registration snapshots identified the fitted Adjudicator
+rig in the default upload list and the receiver and one attachment
+in the explicit graph list. Three attached units had assembled CPU
+palettes without a match in those lists during the stationary capture.
+Their draw path needs attribution before the visual correction can be
+applied to the whole assembly. The upload instructions match the
+running build byte for byte. The running mod has no upload hook for
+this trial.
+
+[Upload instruction checks](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carry-handoff/consumer/byte-witness.json) ·
+[Passive skinning registrations](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carry-handoff/consumer/registered-5fecab819f96a3e8.json)
