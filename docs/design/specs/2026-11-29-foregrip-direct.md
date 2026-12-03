@@ -5653,3 +5653,22 @@ the original profile to the ship.
 [Clean-install and gameplay measurements](/home/goose/.cache/tfp-release-071-reload.BpJOgBgK/release-proof.json) ·
 [Empty reload footage](/home/goose/.cache/tfp-release-071-reload.BpJOgBgK/release-held-reload.mp4) ·
 [Settings and placement editor footage](/home/goose/.cache/tfp-release-071-reload.BpJOgBgK/release-menus.mp4)
+
+### Replay aim changes around the fitted Liberator's empty reload
+
+Riggs' Room loaded the packaged 0.7.1 DLL at SHA-256
+`7b33b6cbbf0ebf6a19b7b6ea8e589cd6ed1f7e772995bf229b4b28be1c106577`.
+
+The fitted Liberator began both 60 FPS replays with an empty chamber
+and magazine. One replay released the 45° scope during reload. The
+other began at the hip. In both replays the late aim press left the
+camera at hip FOV. A fresh aim input after the reload returned the
+camera to 45° for the first shot.
+
+The draw trace had no frame gaps between reload and the next shot.
+On those shots, the support wrist was 0.042 mm and 0.032 mm from its
+measured grip. The trigger wrist traveled 340 mm during the bolt
+action in both replays.
+
+[Gameplay footage](/home/goose/.cache/tfp-liberator-aim-reentry.hNXS7Nah/liberator-reload-return-to-scope.mp4) ·
+[Draw and grip measurements](/home/goose/.cache/tfp-liberator-aim-reentry.hNXS7Nah/mixed-reload-proof.json)
