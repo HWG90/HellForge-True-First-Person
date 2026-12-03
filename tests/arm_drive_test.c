@@ -4937,6 +4937,10 @@ static void test_carry_pool_trial(void) {
   CHECK(tfp_arm_drive_carry_pool(WORLD, 133, carry_unexpected_append) == TFP_CARRY_TRIAL_APPLIED);
   CHECK(!memcmp(original_eye, skins[0].matrices + TFP_GRAFT_RIG_EYE * TFP_SKIN_MATRIX, sizeof original_eye));
   CHECK(memcmp(original_rifle, skins[1].matrices, sizeof original_rifle));
+  CHECK(tfp_arm_drive_carry_pool(WORLD, 265, carry_unexpected_append) == TFP_CARRY_TRIAL_APPLIED);
+  CHECK(!memcmp(original_eye, skins[0].matrices + TFP_GRAFT_RIG_EYE * TFP_SKIN_MATRIX, sizeof original_eye));
+  CHECK(!memcmp(original_rifle, skins[1].matrices, sizeof original_rifle));
+  CHECK(tfp_arm_drive_carry_pool(WORLD, 298, carry_unexpected_append) == TFP_CARRY_TRIAL_IDLE);
   CHECK(!call_count && !sets && !updates); /* only the outgoing render messages changed */
   tfp_arm_drive_reset_carry();
 }

@@ -82,12 +82,14 @@ static inline bool tfp_carry_anchor_update(TfpCarryAnchor *anchor, TfpCarryBindi
                                            TfpCarryMode mode, const TfpGraftMatrix *view,
                                            const TfpGraftMatrix *placement, TfpGraftMatrix *transform) {
   const TfpCarryPresentation *last = &anchor->presentation;
-  if (last->binding.scene != binding.scene || last->binding.rig != binding.rig ||
-      last->binding.weapon != binding.weapon || now < last->at || now - last->at > TFP_CARRY_FRAME_GAP_MS)
-    *anchor = (TfpCarryAnchor){0};
   TfpQ view_q, placement_q;
   if (!tfp_graft_rigid(view) || !tfp_graft_rigid(placement) || !tfp_matrix_q(view->values, &view_q) ||
       !tfp_matrix_q(placement->values, &placement_q)) return false;
+  const bool same_binding = last->binding.scene == binding.scene && last->binding.rig == binding.rig &&
+                            last->binding.weapon == binding.weapon;
+  const bool was_corrected = same_binding && anchor->corrected;
+  if (!same_binding || now < last->at || now - last->at > TFP_CARRY_FRAME_GAP_MS)
+    *anchor = (TfpCarryAnchor){0};
   const TfpQ native = tfp_q_mul(tfp_q_inv(view_q), placement_q);
   const TfpQ identity = tfp_q_identity();
   TfpQ desired = identity, shown;
@@ -97,7 +99,6 @@ static inline bool tfp_carry_anchor_update(TfpCarryAnchor *anchor, TfpCarryBindi
     const float degrees = tfp_degrees_between(identity, desired);
     if (degrees > 2.5f) desired = tfp_slerp(identity, desired, 2.5f / degrees);
   }
-  const bool was_corrected = anchor->corrected;
   anchor->corrected = tfp_carry_presentation_step(&anchor->presentation, binding, now, mode, desired, &shown);
   return (was_corrected || anchor->corrected) && tfp_carry_presentation_transform(shown, view, placement, transform);
 }

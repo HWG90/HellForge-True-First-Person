@@ -231,8 +231,16 @@ static void test_carry_anchor(void) {
   assert_matrix_close(release, rigid(0, 0, 0));
   CHECK(!tfp_carry_anchor_update(&anchor, binding, 499, TFP_CARRY_RELOAD, &view, &moved, &release));
 
+  CHECK(!tfp_carry_anchor_update(&anchor, binding, 515, TFP_CARRY_STANDING, &view, &placement, &transform));
+  CHECK(tfp_carry_anchor_update(&anchor, binding, 548, TFP_CARRY_STANDING, &view, &moved, &transform));
+  CHECK(tfp_carry_anchor_update(&anchor, binding, 680, TFP_CARRY_RELOAD, &view, &moved, &release));
+  assert_matrix_close(release, rigid(0, 0, 0));
+  CHECK(!tfp_carry_anchor_update(&anchor, binding, 713, TFP_CARRY_RELOAD, &view, &moved, &release));
+
+  CHECK(!tfp_carry_anchor_update(&anchor, binding, 746, TFP_CARRY_STANDING, &view, &placement, &transform));
+  CHECK(tfp_carry_anchor_update(&anchor, binding, 779, TFP_CARRY_STANDING, &view, &moved, &transform));
   ++binding.weapon;
-  CHECK(!tfp_carry_anchor_update(&anchor, binding, 515, TFP_CARRY_RELOAD, &view, &moved, &release));
+  CHECK(!tfp_carry_anchor_update(&anchor, binding, 911, TFP_CARRY_RELOAD, &view, &moved, &release));
   CHECK(!anchor.has_rest);
 }
 

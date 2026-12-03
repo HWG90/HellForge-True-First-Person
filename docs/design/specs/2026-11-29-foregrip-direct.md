@@ -6448,6 +6448,33 @@ to show accepted updates through standing carry, strafing, aim
 and reload, and to verify that fire still follows the displayed
 weapon when carry releases.
 
+#### Replay the compiled carry anchor
+
+The exact C anchor replay used the fitted Liberator's recorded
+camera and placement matrices for standing carry. Starting at
+the beginning of the idle settle, the largest adjacent socket
+step dropped from 10.82 to 9.39 mm with Animated Arms off and
+from 12.02 to 9.97 mm with it on. Starting the anchor at six
+points in the same idle settle put the candidate peaks between
+9.30 and 9.39 mm off and 9.97 and 10.07 mm on.
+
+The replay also initiated the release on 287 recorded carry
+draws. It retained the prior correction on the first action
+draw, contributed at most 3.83 mm to any adjacent socket step
+and cleared the correction by 167 ms. The test feeds captured
+carry poses through synthetic action boundaries. The actual
+reload and regrip still need visual verification.
+
+For the same world, rig, and weapon, a frame gap now sends one
+identity update to the assembly before the new anchor takes
+over. The regression reproduces a corrected receiver packet
+remaining in the queue across the gap and verifies that the
+reset restores its native matrices. A change of weapon discards
+the old correction with the old binding.
+
+[Exact carry replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carry-candidate-replay/gap-release-motion.json) ·
+[Action boundary replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/carry-candidate-replay/gap-release-action-interruptions.json)
+
 #### Trace moving casing ejection with Animated Arms off
 
 The RC4 fitted Liberator strafe capture measured gaps between the
