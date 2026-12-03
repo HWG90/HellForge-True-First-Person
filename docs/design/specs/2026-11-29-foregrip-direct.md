@@ -5756,3 +5756,36 @@ the original mods, settings, and profile to the ship.
 [Clean-install and in-game receipt](/home/goose/.cache/tfp-release-071-camera.Eqcl5Z9I/release-proof.json) ·
 [Settings screenshot](/home/goose/.cache/tfp-release-071-camera.Eqcl5Z9I/clean-settings.jpg) ·
 [Placement editor screenshot](/home/goose/.cache/tfp-release-071-camera.Eqcl5Z9I/clean-editor.jpg)
+
+### Check the fitted Punisher Plasma through a reload interruption
+
+The 0.7.1 camera-fix preview ran in Riggs' Room at 120 FPS with the
+Punisher Plasma and Vertical Grip. In the uninterrupted control,
+the support hand followed 140 mm of foregrip travel. All 298 reload
+draws had a fitted target and the peak wrist error was 2.34 mm.
+
+Turning and strafing continued as the Plasma returned from a swap
+to the equipped sidearm. Three replays interrupted the reload,
+including one in the pump phase after 140 mm of foregrip travel.
+The ammo check showed zero rounds after each interrupted swap.
+All three reloaded to ten rounds and fired a follow-up shot.
+Every reload draw in those replays had a fitted target. The wrist
+stayed within 2.85 mm of it during pump travel and within 0.05 mm
+at the shot.
+
+| Return to the fitted Plasma | First wrist distance to grip | Time to stay within 2 mm |
+| --- | ---: | ---: |
+| Ordinary sidearm swap | 61.56 mm | 235 ms |
+| After the magazine came out | 61.59 mm | 230 ms |
+| Just before the pump moved | 61.92 mm | 234 ms |
+| During the pump phase | 61.78 mm | 234 ms |
+
+Each swap held 80° FOV with consecutive draws. The test left the
+regular rig's draw animation in place. An attempted mid-pump
+take never started a reload after repeated reload tests.
+A fresh spawn with the same fitting supplied ammo for
+the mid-pump measurement above.
+
+[Mid-pump footage](/home/goose/.cache/tfp-plasma-reload-swap.VTVOPZ3w/plasma-pump-active-retake.mp4) ·
+[Ordinary swap footage](/home/goose/.cache/tfp-plasma-reload-swap.VTVOPZ3w/plasma-ordinary-swap.mp4) ·
+[Camera, grip, and ammo measurements](/home/goose/.cache/tfp-plasma-reload-swap.VTVOPZ3w/plasma-proof.json)
