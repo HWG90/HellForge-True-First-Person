@@ -5452,14 +5452,34 @@ static void test_casing_alignment(void) {
 }
 
 static const uintptr_t casing_projectile_record = 0x900280000ULL;
-static const uint64_t carbine_resource = UINT64_C(0xa7ee1ebf58fcdf1f);
-static const uint64_t deadeye_resource = UINT64_C(0xe6d932be83729076);
+typedef enum { CASING_CARBINE, CASING_DEADEYE, CASING_MG43 } AuthoredCasingFixture;
+static const struct {
+  uint64_t resource, effect, belt_effect;
+  uint32_t particle, anim_event;
+  unsigned move_index, event_index;
+  float origin[3], port[3];
+} authored_casings[] = {
+  [CASING_CARBINE] = {
+    UINT64_C(0xa7ee1ebf58fcdf1f), UINT64_C(0x5ae9276989f2bd5e), 0, 4036, 0, 5, 0,
+    {.89675438f, 24.22788811f, 521.49859619f}, {1.03111959f, 24.23010826f, 521.47918701f},
+  },
+  [CASING_DEADEYE] = {
+    UINT64_C(0xe6d932be83729076), UINT64_C(0xcda482684a202fd2), 0, 64486, UINT32_C(0xd9772077), 0, 0,
+    {1.92646039f, 61.52181625f, 521.39544678f}, {1.97398996f, 61.53544235f, 521.39166260f},
+  },
+  [CASING_MG43] = {
+    UINT64_C(0x11c27d3babb38956), UINT64_C(0x7fdd884ecd57231b), UINT64_C(0x8c0983098f06373f), 61391, 0, 5, 1,
+    {1.26647413f, 61.34154129f, 521.41357422f}, {1.39719260f, 61.35975266f, 521.39697266f},
+  },
+};
 
 static uintptr_t casing_projectile_fixture(uint64_t resource) {
-  return resource == carbine_resource || resource == deadeye_resource ? casing_projectile_record : 0;
+  for (unsigned i = 0; i < sizeof authored_casings / sizeof *authored_casings; ++i)
+    if (resource == authored_casings[i].resource) return casing_projectile_record;
+  return 0;
 }
 
-static void test_authored_casing_alignment(bool manual_eject) {
+static void test_authored_casing_alignment(AuthoredCasingFixture fixture) {
   fresh();
   const TfpArmDriveHost host = {
     .memory = memory, .executable = is_executable, .set_local = set_local,
@@ -5472,13 +5492,16 @@ static void test_authored_casing_alignment(bool manual_eject) {
   const uintptr_t descriptors = 0x900230000ULL, descriptor = 0x900240000ULL, rows = 0x900250000ULL;
   const uintptr_t events = 0x900260000ULL, effects = 0x900270000ULL;
   const uintptr_t record = casing_projectile_record, queue = WORLD + 0x170048;
-  const unsigned move_index = manual_eject ? 0 : 5;
+  const unsigned move_index = authored_casings[fixture].move_index;
+  const unsigned event_index = authored_casings[fixture].event_index;
   const uintptr_t pose = queue + move_index * 96 + 8, emit = pose + 88, counter = queue + 8192 * 96;
-  const uint32_t particle = manual_eject ? 64486 : 4036;
-  const uint32_t anim_event = manual_eject ? UINT32_C(0xd9772077) : 0;
+  const uintptr_t event = events + 52 * event_index, belt_event = event + 52;
+  const uint32_t particle = authored_casings[fixture].particle;
+  const uint32_t anim_event = authored_casings[fixture].anim_event;
   const uint32_t socket = UINT32_C(0x789b7d63), eject = UINT32_C(0xb232fef2);
-  const uint64_t resource = manual_eject ? deadeye_resource : carbine_resource;
-  const uint64_t effect = manual_eject ? UINT64_C(0xcda482684a202fd2) : UINT64_C(0x5ae9276989f2bd5e);
+  const uint64_t resource = authored_casings[fixture].resource, effect = authored_casings[fixture].effect;
+  const uint64_t belt_effect = authored_casings[fixture].belt_effect;
+  const uint32_t belt_particle = 66282;
   const uintptr_t names = names_of(GUN), palette = worlds_of(GUN);
   p64(memory.game + 0x346bfa0, WORLD), p64(WORLD + 0x170040, renderer);
   p64(memory.game + 0x33266d8, manager), p64(manager + 0x50, buckets);
@@ -5488,10 +5511,11 @@ static void test_authored_casing_alignment(bool manual_eject) {
   p64(descriptor, resource), n32(descriptor + 8, view.weapon);
   p64(object_of(GUN) + 0x358, resource), n32(names + 3 * 4, socket);
   block(record, 616), n32(record + 152, anim_event), p64(record + 176, effect), n32(record + 184, socket);
+  p64(record + 200, belt_effect);
   n32(counter, move_index + 2), n32(emit, particle), n32(emit + 4, eject), p64(emit + 88, 4);
   n32(renderer + 0x2ec, 8), p64(renderer + 0x2f0, events);
-  block(events, 52), n32(events, particle), n32(events + 4, eject);
-  put(events + 48, (uint8_t[]){1, 0, 1, 0}, 4);
+  block(events, 52 * 3), n32(event, particle), n32(event + 4, eject);
+  put(event + 48, (uint8_t[]){1, 0, 1, 0}, 4);
   n32(renderer + 0x100, 2), p64(renderer + 0x108, effects);
   n32(renderer + 0x118, 2), n32(renderer + 0x11c, 1);
   block(effects, 64);
@@ -5499,34 +5523,45 @@ static void test_authored_casing_alignment(bool manual_eject) {
   n32(effects + 32, particle), p64(effects + 40, effect), n32(effects + 56, UINT32_MAX);
 
   TfpGraftMatrix queued = ID, port = ID;
-  const float *origin = manual_eject ? (float[]){1.92646039f, 61.52181625f, 521.39544678f}
-                                     : (float[]){.89675438f, 24.22788811f, 521.49859619f};
-  const float *next_port = manual_eject ? (float[]){1.97398996f, 61.53544235f, 521.39166260f}
-                                        : (float[]){1.03111959f, 24.23010826f, 521.47918701f};
-  memcpy(queued.values + 12, origin, 12);
-  memcpy(port.values + 12, next_port, 12);
+  memcpy(queued.values + 12, authored_casings[fixture].origin, 12);
+  memcpy(port.values + 12, authored_casings[fixture].port, 12);
   put(palette + 3 * 64, &queued, sizeof queued);
   n32(rows + 0x90, 0);
+  if (belt_effect) n32(rows + 0x94, belt_particle);
   tfp_arm_drive_watch_casing(true);
   CHECK(!tfp_arm_drive_casing_candidate(renderer, particle));
   n32(rows + 0x90, particle);
   CHECK(tfp_arm_drive_casing_candidate(renderer, particle));
-  put(events + 8, queued.values + 12, 12);
 
   /* A nearby same-effect emitter can use this particle and event
    * without its queued origin matching the local receiver. */
-  n32(renderer + 0x2e8, 0);
+  n32(renderer + 0x2e8, event_index);
   TfpGraftMatrix nearby = queued;
   nearby.values[12] += .12f;
   tfp_arm_drive_note_scene_casing(renderer, particle, pose, &nearby);
   CHECK(!tfp_arm_drive_scene_casing_pending(renderer));
 
-  for (unsigned mode = 0; mode < 3; ++mode) {
-    n32(renderer + 0x2e8, 0);
+  for (unsigned mode = 0; mode < (belt_effect ? 4u : 3u); ++mode) {
+    n32(renderer + 0x2e8, event_index);
+    put(event + 8, queued.values + 12, 12);
     tfp_arm_drive_note_scene_casing(renderer, particle, pose, &queued);
     CHECK(tfp_arm_drive_scene_casing_pending(renderer));
     put(palette + 3 * 64, &port, sizeof port);
-    n32(renderer + 0x2e8, 1);
+    n32(renderer + 0x2e8, event_index + 1);
+    uint8_t saved_link[52];
+    if (belt_effect) {
+      TfpGraftMatrix link = ID;
+      memcpy(link.values + 12, (float[]){1.26525962f, 61.33213425f, 521.44836426f}, 12);
+      const uintptr_t link_emit = emit + 2 * 96;
+      n32(counter, move_index + 4), n32(link_emit, belt_particle), n32(link_emit + 4, eject), p64(link_emit + 88, 4);
+      tfp_arm_drive_note_scene_casing(renderer, belt_particle, pose + 2 * 96, &link);
+      n32(belt_event, belt_particle), n32(belt_event + 4, eject);
+      put(belt_event + 8, link.values + 12, 12);
+      put(belt_event + 48, (uint8_t[]){1, 0, 1, 0}, 4);
+      n32(renderer + 0x2e8, event_index + 2);
+      CHECK(read_fake(&f, belt_event, saved_link, sizeof saved_link));
+      if (mode == 3) n32(rows + 0x94, particle);
+    }
     if (mode == 1) p64(effects + 40, effect + 1);
     if (mode == 2) n32(effects + 24, 2); /* The owned key is beyond this invalid link. */
     uintptr_t target;
@@ -5535,13 +5570,22 @@ static void test_authored_casing_alignment(bool manual_eject) {
     const char *reason;
     CHECK(tfp_arm_drive_take_scene_casing(renderer, &target, position, &pump, &reason) ==
           (mode == 0 ? TFP_CASING_CORRECTED : TFP_CASING_REFUSED));
-    if (mode == 0) CHECK(!pump && !reason && target == events + 8 && !memcmp(position, port.values + 12, 12));
-    else CHECK(reason && !strcmp(reason, "casing effect differs from the owned projectile record"));
+    if (mode == 0) {
+      CHECK(!pump && !reason && target == event + 8 && !memcmp(position, port.values + 12, 12));
+      put(target, position, sizeof position);
+    } else CHECK(reason);
+    CHECK(!tfp_arm_drive_scene_casing_pending(renderer));
+    if (belt_effect) {
+      uint8_t link_after[52];
+      CHECK(read_fake(&f, belt_event, link_after, sizeof link_after));
+      CHECK(!memcmp(link_after, saved_link, sizeof link_after));
+      n32(rows + 0x94, belt_particle);
+    }
     p64(effects + 40, effect), n32(effects + 24, 1);
   }
 
   /* A component may name a socket the live receiver lacks. An unknown
-   * event, disabled fire eject, belt or extra socket cannot use this path. */
+   * event, disabled fire eject, or extra socket cannot use this path. */
   n32(names + 3 * 4, 0);
   tfp_arm_drive_watch_casing(true);
   CHECK(!tfp_arm_drive_casing_candidate(renderer, particle));
@@ -5552,13 +5596,17 @@ static void test_authored_casing_alignment(bool manual_eject) {
   tfp_arm_drive_watch_casing(true);
   CHECK(!tfp_arm_drive_casing_candidate(renderer, particle));
   n32(names + 2 * 4, original_socket);
-  const unsigned disqualifiers[] = {152, 188, 200, 564};
+  const unsigned disqualifiers[] = {152, 188, 564};
   for (unsigned i = 0; i < sizeof disqualifiers / sizeof *disqualifiers; ++i) {
     n32(record + disqualifiers[i], 1);
     tfp_arm_drive_watch_casing(true);
     CHECK(!tfp_arm_drive_casing_candidate(renderer, particle));
     n32(record + disqualifiers[i], disqualifiers[i] == 152 ? anim_event : 0);
   }
+  p64(record + 200, effect);
+  tfp_arm_drive_watch_casing(true);
+  CHECK(!tfp_arm_drive_casing_candidate(renderer, particle));
+  p64(record + 200, belt_effect);
   reload_flag(true);
   tfp_arm_drive_watch_casing(true);
   CHECK(!tfp_arm_drive_casing_candidate(renderer, particle));
@@ -7230,8 +7278,9 @@ int main(int argc, char **argv) {
   test_hand_trace();
   test_carry_pool_trial();
   test_casing_alignment();
-  test_authored_casing_alignment(false);
-  test_authored_casing_alignment(true);
+  test_authored_casing_alignment(CASING_CARBINE);
+  test_authored_casing_alignment(CASING_DEADEYE);
+  test_authored_casing_alignment(CASING_MG43);
   test_scene_casing_alignment();
   test_planted_carry();
   test_body_skin_mount();

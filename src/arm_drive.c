@@ -214,7 +214,7 @@ enum { GRIP_SPEED_MS = 80, GRIP_TRACK_MS = 250, GRIP_SETTLE_MS = 150, GRIP_SETTL
 
 typedef struct {
   uintptr_t renderer, slot, receiver, queue, descriptor, projectile_record;
-  uint64_t resource, receiver_resource, effect;
+  uint64_t resource, receiver_resource, effect, belt_effect;
   uint32_t socket, weapon_ref;
   float source_port[3];
   bool aiming, pump;
@@ -3155,7 +3155,8 @@ static uint32_t casing_socket(uint64_t resource, uint64_t receiver) {
 
 /* Build 25480438. The loader resolves the entity's own projectile
  * component. The Deadeye's ejection cue reaches the same owned renderer
- * event as automatic casings. Other cues and belt effects are unverified. */
+ * event as automatic casings. Belt-fed weapons can use the same event
+ * for a separate belt link, which the casing correction must leave alone. */
 static bool casing_authored(CasingBinding *binding) {
   struct {
     uint32_t event;
@@ -3170,7 +3171,7 @@ static bool casing_authored(CasingBinding *binding) {
       !rd(binding->projectile_record + 152, &source, sizeof source) ||
       !rd(binding->projectile_record + 564, &disabled, sizeof disabled) ||
       (source.event && source.event != CASING_ANIMATION_EVENT) ||
-      disabled || !source.effect || source.belt)
+      disabled || !source.effect || source.belt == source.effect)
     return false;
   for (unsigned i = 0; i < sizeof source.nodes / sizeof *source.nodes; ++i) {
     if (!source.nodes[i]) continue;
@@ -3178,6 +3179,7 @@ static bool casing_authored(CasingBinding *binding) {
     binding->socket = source.nodes[i];
   }
   binding->effect = source.effect;
+  binding->belt_effect = source.belt;
   return binding->socket != 0;
 }
 
@@ -3268,6 +3270,7 @@ static bool same_casing_owner(const CasingBinding *a, const CasingBinding *b) {
       a->receiver == b->receiver && a->weapon_ref == b->weapon_ref &&
       a->descriptor == b->descriptor && a->resource == b->resource &&
       a->receiver_resource == b->receiver_resource && a->effect == b->effect &&
+      a->belt_effect == b->belt_effect &&
       a->socket == b->socket && a->aiming == b->aiming && a->pump == b->pump;
 }
 
@@ -3287,6 +3290,8 @@ static bool casing_origin_matches(const CasingBinding *binding, const float orig
  * The native renderer uses a chained map with a separate bucket modulus. */
 static bool casing_effect_matches(const CasingBinding *binding, uint32_t particle) {
   if (!binding->effect) return true;
+  uint32_t link;
+  if (binding->belt_effect && (!u32(binding->slot + 4, &link) || link == particle)) return false;
   const uintptr_t map = binding->renderer + 0x100;
   uintptr_t rows;
   uint32_t slots, filled, buckets;
@@ -3379,7 +3384,7 @@ TfpCasingResult tfp_arm_drive_take_scene_casing(uintptr_t renderer, uintptr_t *p
     return TFP_CASING_REFUSED;
   *reason = "casing emitter changed";
   if (!u32(binding.slot, &pooled) || pooled != pending.particle) return TFP_CASING_REFUSED;
-  *reason = "casing effect differs from the owned projectile record";
+  *reason = "casing effect or particle slot differs from the owned projectile record";
   if (!casing_effect_matches(&binding, pooled)) return TFP_CASING_REFUSED;
   *reason = "scene event was not appended";
   if (!casing_events(renderer, &events) || pending.event_index >= events.count) return TFP_CASING_REFUSED;

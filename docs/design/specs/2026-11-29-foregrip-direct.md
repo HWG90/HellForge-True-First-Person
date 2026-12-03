@@ -7584,6 +7584,32 @@ Carbine retake remains pinned to 504c9db.
 [Rollback checks](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-suite.GEEXhjW6/transaction-checks.log) ·
 [Comparison runner](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/a365165/comparison/run.sh)
 
+#### Match a belt-fed casing independently of its belt link
+
+The fitted MG-43 was temporarily assigned to the primary slot for the
+RC4 comparison in Riggs’ Room. The optic, magazine and remaining mounted
+part matched the reference fitting. Each of six ammunition decrements
+produced a casing move and a separate belt-link move. Both renderer
+events used the same eject hash. The casing used particle 61391 in the
+weapon's +0x90 slot. The link used particle 66282 in the adjacent +0x94
+slot and had its own effect asset.
+
+The paired simulation and draw samples put stationary casings within
+0.56 mm of the port. In either strafe direction, moving casings started
+130–134 mm from it with Animated Arms on or off. The original fitted
+Adjudicator was restored immediately after the comparison.
+
+The trial can now qualify a belt-fed weapon whose authored casing and
+belt effects differ. It checks that the live particle slots remain
+distinct and uses the existing effect and receiver proofs before
+correcting the casing event. The MG-43 fixture replays the adjacent
+events and checks the bytes of the belt-link event after the casing
+write. It also rejects an ambiguous effect or reused slot. The new
+route needs an in-game retake, including the normal support slot.
+
+[MG-43 casing and link evidence](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/belt-casing.JzVT3gEf/belt-report.json) ·
+[Half-speed RC4 strafe footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/belt-casing.JzVT3gEf/mg43-rc4-casing-and-belt.mp4)
+
 #### Time the fitted Adjudicator's moving regrip on RC4
 
 One filmed strafe reload in each Animated Arms mode captured
