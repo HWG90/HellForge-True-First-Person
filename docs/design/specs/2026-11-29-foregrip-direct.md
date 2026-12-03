@@ -6606,6 +6606,15 @@ and both temporary arm settings were restored. The observer
 had no verified video source for this session. The updated
 casing trial still needs a live retake on the same rifle.
 
+An earlier RC4 window recording shows the same fitted BR-14
+ejecting while strafing with Animated Arms off. The matched
+left-strafe shot had 135.16 mm between the render event's
+origin and the ejection port. The casing is visible beside the
+receiver about 0.6 seconds into the trimmed clip.
+
+[Animated Arms off clip](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/window-capture/rc4-casing-strafe-arms-off.mp4) ·
+[Shot and video timestamps](/home/goose/.cache/tfp-live-desync.MmHsDDDb/queue-analysis/renderer/rc4-burst-video-sync/casing-video-sync.json)
+
 [Hip and full-aim control](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/report.json) ·
 [Full-aim move ordering](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/provenance/move-ordering.json) ·
 [C replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/replay.log)

@@ -127,6 +127,14 @@ class Helper(unittest.TestCase):
         sent = [line.split(" ", 1)[1] for line in (work / "sent.txt").read_text().splitlines()]
         return code, sent, (work / "result.txt").read_text()
 
+    def test_focus_requires_the_hellforge_executable(self):
+        with tempfile.TemporaryDirectory(dir=self.dir) as work:
+            self.assertEqual(subprocess.run([str(self.exe), "--focus"], cwd=work).returncode, 0)
+            wrong_game = subprocess.run(
+                [str(self.exe), "--focus"], cwd=work, env={"TFPV_TEST_WRONG_GAME": "1"},
+            )
+            self.assertEqual(wrong_game.returncode, 3)
+
     def test_a_kept_aim_button_stays_down(self):
         code, sent, result = self.play("down right; keep right; wait 0.35")
         self.assertEqual(code, 0)

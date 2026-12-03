@@ -5,7 +5,10 @@
 #define TFP_HARNESS_WIN_STUB_H
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <wchar.h>
+#include <wctype.h>
 
 typedef int BOOL;
 typedef unsigned long DWORD;
@@ -14,12 +17,16 @@ typedef unsigned long long ULONGLONG;
 typedef uintptr_t WPARAM;
 typedef intptr_t LPARAM;
 typedef void *HWND;
+typedef void *HANDLE;
 typedef struct { long left, top, right, bottom; } RECT;
 typedef struct { long x, y; } POINT;
 #define TRUE 1
 #define FALSE 0
 #define CALLBACK
 #define WINAPI
+#define MAX_PATH 260
+#define PROCESS_QUERY_LIMITED_INFORMATION 0x1000
+#define SW_RESTORE 9
 #define MAPVK_VK_TO_VSC 0
 #define INPUT_MOUSE 0
 #define INPUT_KEYBOARD 1
@@ -52,6 +59,7 @@ typedef BOOL (*WNDENUMPROC)(HWND, LPARAM);
 typedef BOOL (*PHANDLER_ROUTINE)(DWORD);
 
 static int stub_window;
+static int stub_process;
 static ULONGLONG stub_clock;
 static FILE *stub_sent(void) {
   static FILE *f;
@@ -64,6 +72,33 @@ static inline int GetClassNameA(HWND w, char *name, int size) { (void)w; snprint
 static inline BOOL GetClientRect(HWND w, RECT *r) { (void)w; r->left = r->top = 0, r->right = 1920, r->bottom = 1080; return TRUE; }
 static inline HWND GetForegroundWindow(void) { return (HWND)&stub_window; }
 static inline BOOL IsWindow(HWND w) { return w == (HWND)&stub_window; }
+static inline DWORD GetWindowThreadProcessId(HWND w, DWORD *pid) {
+  *pid = IsWindow(w) ? 100 : 0;
+  return *pid ? 1 : 0;
+}
+static inline HANDLE OpenProcess(DWORD access, BOOL inherit, DWORD pid) {
+  (void)inherit;
+  return access == PROCESS_QUERY_LIMITED_INFORMATION && pid == 100 ? &stub_process : NULL;
+}
+static inline BOOL QueryFullProcessImageNameW(HANDLE process, DWORD flags, wchar_t *image, DWORD *size) {
+  (void)flags;
+  const wchar_t *name = getenv("TFPV_TEST_WRONG_GAME")
+    ? L"C:\\Steam\\steamapps\\common\\Helldivers 2\\bin\\helldivers2.exe"
+    : L"C:\\users\\steamuser\\Documents\\HellForge\\game\\bin\\helldivers2.exe";
+  const size_t used = wcslen(name);
+  if (process != &stub_process || used >= *size) return FALSE;
+  wmemcpy(image, name, used + 1);
+  *size = used;
+  return TRUE;
+}
+static inline BOOL CloseHandle(HANDLE process) { return process == &stub_process; }
+static inline int _wcsicmp(const wchar_t *left, const wchar_t *right) {
+  while (*left && towlower(*left) == towlower(*right)) ++left, ++right;
+  return (int)towlower(*left) - (int)towlower(*right);
+}
+static inline BOOL IsIconic(HWND w) { (void)w; return FALSE; }
+static inline BOOL ShowWindowAsync(HWND w, int mode) { return IsWindow(w) && mode == SW_RESTORE; }
+static inline BOOL SetForegroundWindow(HWND w) { return IsWindow(w); }
 static inline unsigned MapVirtualKeyW(unsigned vk, unsigned type) { (void)type; return vk ? 0x10 + (vk & 0x7f) : 0; }
 static inline void Sleep(DWORD ms) { stub_clock += ms; }
 static inline ULONGLONG GetTickCount64(void) { return stub_clock; }

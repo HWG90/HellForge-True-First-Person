@@ -1,7 +1,11 @@
 from pathlib import Path
+import subprocess
 import sys
+import tempfile
 import unittest
 from unittest.mock import patch
+
+from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools" / "harness"))
 import drive
@@ -46,3 +50,46 @@ class TestFocus(unittest.TestCase):
         self.assertTrue(drive.focus(tries=2))
         wine_focus.assert_called_once_with()
         self.assertEqual(has_focus.call_count, 3)
+
+
+class TestScreenshot(unittest.TestCase):
+    def render(self, command, *, blank=False):
+        image = Image.new("RGB", (32, 32), "black")
+        if not blank:
+            image.putpixel((16, 16), (255, 0, 0))
+        output = Path(command[command.index("-o") + 1])
+        self.assertTrue(output.is_absolute())
+        image.save(output)
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    def test_blank_window_preserves_prior_capture(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "game.png"
+            path.write_bytes(b"prior shot")
+            with patch.object(drive, "has_focus", return_value=True), patch.object(
+                drive.subprocess, "run", side_effect=lambda command, **_: self.render(command, blank=True)
+            ):
+                with self.assertRaisesRegex(drive.DriveError, "blank game window"):
+                    drive.shot(path)
+            self.assertEqual(path.read_bytes(), b"prior shot")
+            self.assertEqual(list(path.parent.iterdir()), [path])
+
+    def test_losing_focus_discards_capture(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "game.png"
+            with patch.object(drive, "has_focus", side_effect=[True, False]), patch.object(
+                drive.subprocess, "run", side_effect=lambda command, **_: self.render(command)
+            ):
+                with self.assertRaisesRegex(drive.DriveError, "lost focus"):
+                    drive.shot(path)
+            self.assertFalse(path.exists())
+
+    def test_focused_game_publishes_valid_capture(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "game.png"
+            with patch.object(drive, "has_focus", return_value=True), patch.object(
+                drive.subprocess, "run", side_effect=lambda command, **_: self.render(command)
+            ):
+                self.assertEqual(drive.shot(path), path)
+            with Image.open(path) as image:
+                self.assertEqual(image.getpixel((16, 16)), (255, 0, 0))

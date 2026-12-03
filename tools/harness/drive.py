@@ -94,12 +94,31 @@ def focus(tries=5):
 
 
 def shot(path):
-    """Capture the active window (the game, once focused) to path."""
+    """Publish a usable compositor screenshot of the focused game."""
+    from PIL import Image
+
+    if not has_focus():
+        raise DriveError("the game does not have focus; no screenshot was taken")
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["spectacle", "-b", "-n", "-a", "-o", str(path)], capture_output=True, timeout=30)
-    if not path.exists() or path.stat().st_size < 1000:
-        raise DriveError(f"no capture at {path}")
+    with tempfile.TemporaryDirectory(prefix=".tfp-shot-", dir=path.parent.resolve()) as scratch:
+        image_path = Path(scratch) / path.name
+        result = subprocess.run(
+            ["spectacle", "-b", "-n", "-a", "-e", "-S", "-o", str(image_path)],
+            capture_output=True, text=True, timeout=30,
+        )
+        if result.returncode or not image_path.is_file():
+            raise DriveError(f"Spectacle did not capture the game window: {result.stderr.strip()}")
+        if not has_focus():
+            raise DriveError("the game lost focus during the screenshot")
+        try:
+            with Image.open(image_path) as image:
+                uniform = all(low == high for low, high in image.convert("RGB").getextrema())
+        except OSError as error:
+            raise DriveError(f"Spectacle returned an unreadable image: {error}") from error
+        if uniform:
+            raise DriveError("KDE captured a blank game window despite engine focus")
+        image_path.replace(path)
     return path
 
 
