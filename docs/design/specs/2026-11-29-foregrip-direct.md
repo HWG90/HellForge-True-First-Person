@@ -8742,3 +8742,20 @@ candidate Deadeye casings against their saved positions and draw times.
 [On/off footage at half speed](../../../work/tests/eruptor-moving-repeat.kobn51ng/eruptor-moving-casings.mp4) ·
 [Per-shot results](../../../work/tests/eruptor-moving-repeat.kobn51ng/measurements.json) ·
 [Deadeye scoring control](../../../work/tests/eruptor-moving-repeat.kobn51ng/deadeye-scoring-replay.json)
+
+### Fitted Eruptor ejection on the aim-release draw
+
+Eight scoped shots in Riggs’ Room placed the bolt ejection before, on, or
+after the draw where the player released aim while strafing. The two
+casings emitted on the aim-release draw started 65.975 mm and 66.280 mm
+from the displayed port with Animated Arms off and on, respectively.
+The other six started within 2.015 mm. The first draw copy arrived within
+4.45 ms for all eight. The observable fault on this route is where the
+casing starts. The shot-to-ejection interval includes the bolt cycle.
+
+The staged RC6 build still has this defect. The harness restored RC4
+and verified the fitted primary and ammunition in Riggs’ Room.
+
+[Moving aim-release footage](../../../work/tests/eruptor-aim-bolt.wtypq92b/eruptor-moving-casings.mp4) ·
+[Draw and port measurements](../../../work/tests/eruptor-aim-bolt.wtypq92b/measurements.json) ·
+[RC4 rollback](../../../work/tests/eruptor-aim-bolt.wtypq92b/restored-ready.json)
