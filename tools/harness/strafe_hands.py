@@ -30,8 +30,10 @@ def measure(folder):
     if not bound or tuple(map(int, bound.groups())) != (primary["unit"], primary["entity"]):
         raise ValueError("submitted palette belongs to a different weapon")
     start, _, resume = switch["steps"]
-    if not start[1].startswith("down d;") or not resume[1].startswith("down a;") or "hold r" in (start[1] + resume[1]):
-        raise ValueError("expected an ordinary right and left strafe without a reload")
+    directions = {"down a": "left", "down d": "right"}
+    sides = [directions.get(step[1].split(";")[0]) for step in (start, resume)]
+    if set(sides) != {"left", "right"} or any("tap r" in step[1] for step in (start, resume)):
+        raise ValueError("expected opposite strafes without a reload")
     trace = folder / "palette.tsv"
     draws = read_draws(trace)
     pose_samples = defaultdict(list)
@@ -66,7 +68,7 @@ def measure(folder):
     if len(idle) < 5 or any(d.reloading for d in idle):
         raise ValueError("missing pre-movement reference")
     results = {}
-    for side, (stamp, _) in (("right", start), ("left", resume)):
+    for side, (stamp, _) in zip(sides, (start, resume)):
         moving = [d for d in draws if stamp+.10 <= d.time < stamp+.75]
         if len(moving) < 12 or any(d.reloading or d.frame != moving[0].frame+i for i, d in enumerate(moving)):
             raise ValueError("missing uninterrupted strafe draws")
@@ -74,7 +76,7 @@ def measure(folder):
         travel = dist(camera[0], camera[-1])
         if travel < .2:
             raise ValueError("camera failed to travel during the requested strafe")
-        results[side] = dict(draws=len(moving), camera_travel_m=round(travel, 3),
+        results[side] = dict(after_swap=side == sides[1], draws=len(moving), camera_travel_m=round(travel, 3),
                              support_palm_in_grip=summarize([d.palm for d in moving], [d.palm for d in idle]),
                              trigger_wrist_in_socket=summarize(positions(moving, slice(3)), positions(idle, slice(3))),
                              port_in_view=summarize(positions(moving, slice(3, 6)), positions(idle, slice(3, 6))))
