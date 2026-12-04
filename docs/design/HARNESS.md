@@ -510,3 +510,11 @@ time from the last resumed reload draw until the palm stays within 0.5 mm
 of its pre-reload position. A sustained return requires three consecutive
 draws and no later departure in the observation window. The ammo values
 show which interruption stage each take actually reached.
+
+For a continuous-strafe take, run
+`python tools/harness/moving_reload_contact.py CAPTURE_DIR`. Its
+`stages.json` must include timestamped character positions in
+`strafe_samples` and the key release time in `strafe_release`.
+The palette trace must include a world-space camera position on each draw.
+The check projects horizontal travel onto the measured strafe direction
+and verifies that the character and camera kept advancing through contact.

@@ -33,3 +33,20 @@ class SubmittedContact(unittest.TestCase):
     def test_short_capture(self):
         with self.assertRaisesRegex(ValueError, "ended before"):
             self.score(capture([.1]*6))
+
+
+class MovingReturn(unittest.TestCase):
+    def check(self, coordinates, camera, released=3):
+        from moving_reload_contact import movement
+        return movement(list(enumerate(coordinates)), released, 1, 2, camera)["moving_through_return"]
+
+    def test_strafe_through_contact(self):
+        self.assertTrue(self.check([(0,0),(0,-1),(0,-2),(0,-3)], [(0,-1),(0,-1.4),(0,-2)]))
+
+    def test_actor_reverses_during_contact(self):
+        self.assertFalse(self.check([(0,0),(2,0),(1,0),(4,0)], [(1,0),(1.2,0)]))
+
+    def test_camera_stops_or_input_ends_before_contact(self):
+        poses = [(0,0),(1,0),(2,0),(3,0)]
+        self.assertFalse(self.check(poses, [(1,0),(1,0),(2,0)]))
+        self.assertFalse(self.check(poses, [(1,0),(2,0)], released=1.5))
