@@ -631,19 +631,48 @@ static void test_reload_landing_frame_rates(void) {
     CHECK(run(&s, &a, &near, true, dt, fps).reason == TFP_OG_HELD);
     s.native_carry_return = true;
     double last = 0;
+    bool faster_while_turning = false;
     int frame = 0;
     while (frame < fps && last < target_shift - 1e-5) {
-      const double next = run(&s, &a, &far, true, dt, 1).shoulder_m;
+      const TfpOffhandResult step = run(&s, &a, &far, true, dt, 1);
+      const double next = step.shoulder_m;
+      if (step.step_degrees > 30 * dt && next - last > .75 * dt)
+        faster_while_turning = true;
       CHECK(next >= last - 1e-6 && next <= target_shift + 1e-5);
       CHECK(next - last <= .5 * (TFP_OG_SHOULDER_MPS + TFP_OG_RELEASE_MPS) * dt + 1e-6);
       last = next;
       ++frame;
     }
+    CHECK(faster_while_turning);
     CHECK(fabs(last - target_shift) < 1e-5);
     earliest = fmin(earliest, frame * dt);
     latest = fmax(latest, frame * dt);
   }
   CHECK(latest - earliest <= 1.0 / 30 + 1e-6);
+}
+/* The joints have already turned to the fitted pose, but the shoulder
+ * still has some translation left after the native wrist reaches carry. */
+static void test_settled_reload_translation(void) {
+  const TfpGraftMatrix target = logged_target(1.149, .25, -.15, .3, NULL);
+  for (int fps = 30; fps <= 120; fps *= 2) {
+    const double dt = 1.0 / fps;
+    TfpOffhand s;
+    Arm arm;
+    tfp_offhand_reset(&s);
+    CHECK(run(&s, &arm, &target, true, dt, fps).reason == TFP_OG_HELD);
+    const double distance = tfp_og_len(s.shift);
+    CHECK(distance > .09);
+    memset(s.shift, 0, sizeof s.shift);
+    s.native_carry_return = true;
+    double last = 0;
+    for (int i = 0; i < fps / 2 && last < distance - 1e-6; ++i) {
+      const TfpOffhandResult step = run(&s, &arm, &target, true, dt, 1);
+      CHECK(step.step_degrees < 30 * dt + 1e-5);
+      CHECK(step.shoulder_m >= last - 1e-6 && step.shoulder_m - last <= .75 * dt + 1e-6);
+      last = step.shoulder_m;
+    }
+    CHECK(fabs(last - distance) < 1e-6);
+  }
 }
 /* Held while the body's arm jitters 20 degrees a frame, between 10 and 30 degrees from its pose, at 8.3 ms frames (a
  * body whose left arm follows the grip as the view turns): the drawn hand stays on the grip, the bones point where the
@@ -1624,6 +1653,7 @@ int main(void) {
   test_shoulder_speed();
   test_shoulder_reload_landing();
   test_reload_landing_frame_rates();
+  test_settled_reload_translation();
   test_reach();
   test_stretch();
   test_refused();

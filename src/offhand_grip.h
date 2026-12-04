@@ -726,6 +726,10 @@ static inline TfpOffhandResult tfp_offhand_step(TfpOffhand *s, TfpGraftMatrix *u
        * Spread the same reach over more draws while the wrist settles. */
       const double blend = (w - .5) * 2;
       speed = fmin(speed + .5 * (TFP_OG_RELEASE_MPS - speed) * blend * share, fmax(speed, gap / ramp_s));
+      /* After the joints have finished turning, shoulder travel shows up
+       * directly as a palm step. Keep the faster approach during rotation. */
+      if (w >= 1 && most <= (30.0 * TFP_OG_PI / 180.0) * seconds)
+        speed = fmin(speed, .75);
       s->shoulder_return_s = fmin(ramp_s, s->shoulder_return_s + seconds);
     } else s->shoulder_return_s = 0;
     const double may = speed * seconds;
