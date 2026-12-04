@@ -7909,6 +7909,35 @@ Both filmings restored the original Adjudicator and saved settings.
 [Rendered wrist and movement measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-tactical-grip.uavhfDm2/grip-report.json) ·
 [Matched tactical reload footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-tactical-grip.uavhfDm2/liberator-tactical-regrip.mp4)
 
+#### Separate rifle lowering from wrist placement after full aim
+
+The fitted AR-23 sprinted into full aim and returned to hip carry
+on RC4. The sight mode was confirmed by the native aim event.
+Separate exits resumed strafing or stayed standing. At about
+170 ms after aim exit, the visible ejector moved 84–86 mm relative
+to the camera across one draw in both arm modes. The standing
+camera moved less than 0.43 mm in world space across the same draw,
+and the field of view was already at 90 degrees. Both standing
+runs produced the same 85 mm rifle movement in world space.
+
+The trigger wrist moved at most 0.15 mm relative to the socket
+during lowering. With Animated Arms off, the support wrist stayed
+within 0.16 mm of its carry placement through the exit. With
+Animated Arms on, the full-aim wrist held about 52 mm from its
+hip carry placement in grip space. It came back within 20 mm of
+the hip placement after 438 ms while strafing and 471 ms while
+standing. This measures the return to the hip pose as well as
+the separate rifle lowering step.
+
+Full-aim samples came from the same rendered rig, grip and weapon
+graph checks as hip samples. The action used no ammunition and
+restored the fitted Adjudicator and saved settings.
+
+[Moving exit](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-sprint-aim.itUqGl9o/transition-report.json) ·
+[Standing exit](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-sprint-aim.itUqGl9o/stationary-report.json) ·
+[Camera and weapon step](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-sprint-aim.itUqGl9o/exit-peak.json) ·
+[Matched aim-exit footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-sprint-aim.itUqGl9o/liberator-aim-exit-comparison.mp4)
+
 [Hip and full-aim control](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/report.json) ·
 [Full-aim move ordering](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/provenance/move-ordering.json) ·
 [C replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/replay.log)
