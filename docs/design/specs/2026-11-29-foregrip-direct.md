@@ -8341,10 +8341,65 @@ RC4. The 217 ms difference exceeds the 160 ms allowance. At 800 ms the
 candidate elbow was still 39 mm from its settled position. Its motion
 stayed gradual through this interval. Shortening the return while
 preserving the peak speed and palm contact remains an acceptance gate.
-The candidate remains staged. The five pending casing paths have
-verified RC4 controls and still need runs on this candidate.
+The candidate remains staged while the standing elbow return is
+adjusted.
 
 [Standing measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/aim-high-rate.2wmOmD4L/standing_exit-score.json) ·
 [Moving measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/aim-high-rate.2wmOmD4L/moving_exit-score.json) ·
 [Elbow trajectories and verdicts](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/aim-high-rate.2wmOmD4L/high-rate-verdict.json) ·
 [Moving aim release footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/aim-high-rate.2wmOmD4L/liberator-moving-aim-release.mp4)
+
+The fixed-wrist C replay of the measured extension shortened the
+8 ms segment from 512 ms at a 0.30 m/s guide limit to 456 ms at
+0.335 m/s and 440 ms at 0.35 m/s. The live elbow already reached
+0.373 m/s with the current limit because the guide replay isolates
+one part of the rendered motion. The replay measures potential
+time saved. The full pose still needs a test that bounds the
+visible elbow step as well as the return time.
+
+[Fixed-wrist guide speed sweep](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/aim-high-rate.2wmOmD4L/replay-limits.json)
+
+#### Casing coverage on the same candidate
+
+The fitted Deadeye passed six moving shots across the early reload
+and lever-cycle routes in Riggs’ Room. The casing birth was within
+0.60 mm of the drawn port across both Animated Arms settings. The matched RC4
+error ranged from 48.2 to 53.2 mm. The fitted Stalwart and Heavy
+Machine Gun passed their stationary and both strafe routes in both
+settings. All eight strafing casing origins matched the port at the
+recorded precision. The twelve separate belt-link origins matched
+their queued position. The Stalwart and Heavy Machine Gun
+emission-to-draw times ranged from 2.07 to 2.83 ms.
+
+The initial cold Carbine observer saw a particle ID with an empty
+emitter owner during first-shot initialization. The MG-43 capture
+spent two rounds in the Animated Arms right-strafe route. The
+retake observer waits for the particle, owner and effect records to
+agree. The MG-43 retake uses a shorter trigger hold, an explicit
+release, and verifies one round spent on each route before moving on.
+
+In the retake the Carbine published two owned cold shots per arm
+mode. All four casings appeared at the port at the recorded
+precision. The original scorer required a pre-emission sample even
+when the emitter had no particle ID before the shot. The cold-first
+check accepts a 0-to-ID assignment for the same weapon and an exact
+match between the only simulation lane, the draw lane and the owned
+scene event within 6 ms. Later shots and cases with pre-emission
+samples use the original check. Replaying the RC4 control gives the
+same scores. Late, ambiguous, mismatched and wrong-owner samples
+are rejected.
+
+The MG-43 retake spent one round per route. Both arm settings
+passed the stationary and strafe checks. All four strafing casings
+matched the port, and the separate belt links matched their queued
+position. Across the five fitted weapons the 28 scored casings were
+within 0.63 mm of the port. The slowest event-to-draw sample was
+5.14 ms.
+
+[Initial five-case report](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/a365165/comparison/retake.1cD0Fb3j/casing-matrix-result.json) ·
+[Deadeye](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/a365165/comparison/retake.1cD0Fb3j/deadeye-reload-comparison.json) ·
+[Stalwart](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/a365165/comparison/retake.1cD0Fb3j/stalwart-support-comparison.json) ·
+[Heavy Machine Gun](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/a365165/comparison/retake.1cD0Fb3j/hmg-support-comparison.json) ·
+[Carbine retake scores](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/a365165/comparison/retake.anSKKzOk/carbine-cold-rescored.json) ·
+[MG-43 retake scores](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/a365165/comparison/retake.anSKKzOk/mg43-support-comparison.json) ·
+[Five-weapon evidence summary](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/a365165/comparison/retake.anSKKzOk/weapon-coverage.json)
