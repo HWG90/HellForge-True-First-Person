@@ -9726,3 +9726,13 @@ These captures distinguish the earlier shoulder movement from the
 single late draw of presentation delay. Keep this timing change
 experimental. Trial `fa2686d` starts the extra shoulder travel in
 the second half of the grip blend and limits the shoulder to 0.95 m/s.
+
+For ordinary Liberator swap captures, run
+`python tools/harness/strafe_hands.py <capture-directory>` to compare
+both strafes. The support palm is relative to the fitted grip, the
+trigger wrist to the weapon socket, and the ejection port to the camera.
+In the four measured strafes of the gradual-shoulder run, the camera
+traveled 1.07–1.51 m. The largest single-draw displacement was 0.23 mm
+for the support palm, 0.14 mm for the trigger wrist and 3.65 mm for
+the port in camera space (values rounded up). Wrist measurements here
+cover translation only.
