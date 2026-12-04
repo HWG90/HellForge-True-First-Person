@@ -8267,9 +8267,48 @@ and a rejected comparison. The wrapper restored the original build
 after both trial outcomes. The case runner retains measurements from
 completed cases and stops if the inventory or settings change.
 
-The candidate comparison needs a launch with the casing trial enabled.
-The wider seven-weapon-path check and the high-frame-rate arm checks
-remain separate acceptance tests.
+The live candidate passed both arm modes for Liberator aim-release
+casing ejection, Punisher pump ejection during the moving reload,
+standing aim lowering and moving aim lowering. The Liberator's eight
+aim-release casings were within 0.33 mm of the port. The four scored
+Punisher casings were within 0.38 mm of the port and retained the
+native pump timing.
+
+At 30 FPS, the peak visible port step during lowering fell from
+84.4–84.9 mm to 56.8–58.2 mm standing and from 80.8–82.7 mm to
+55.6–57.0 mm moving. With Animated Arms enabled, the standing support
+elbow peak fell from 15.6 mm to 10.6 mm and settled 234 ms sooner.
+The moving elbow peak fell from 14.1 mm to 10.7 mm. The largest
+candidate palm gap stayed below 0.17 mm in both cases.
+
+The first strafe-and-turn capture was rejected after extra shots
+during the Animated Arms off passes. Six individually comparable
+routes still passed the casing and timing limits. The retake adds
+explicit trigger releases after the pan and checks the ammunition
+count after each route. This prevents the harness from continuing
+after extra shots. The retake stopped at the first two-shot route
+with Animated Arms on. The two launches together supplied a
+single-shot, motion-matched capture for every route in both arms
+modes. In the eight moving routes, casing birth error fell from
+73–162 mm to 0–6.22 mm. The time from emission to the draw record
+stayed within 2.68 ms.
+
+The scene event sometimes appends a shell before the receiver
+finishes its next palette, so its birth can be several millimetres
+from both sampled origins. The rifle scorer now accepts a uniquely
+appended lane for an already verified owned shot and requires the
+same lane in simulation and draw. It scores the resulting distance
+to the settled port. It still rejects a reused or ambiguous slot
+when there is no position match. The wider seven-weapon-path and
+high-frame-rate arm checks remain separate acceptance tests.
+
+[Combined live scores](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/a365165/comparison/retake.WyYUOjft/matched-validation.json) ·
+[Standing lowering](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/a365165/comparison/retake.WyYUOjft/rifle-lowering-standing-score.json) ·
+[Moving lowering](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/a365165/comparison/retake.WyYUOjft/rifle-lowering-moving-score.json) ·
+[Before and after footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/a365165/comparison/retake.WyYUOjft/liberator-aim-lowering-comparison.mp4)
+
+[Accepted turn routes from both launches](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/a365165/comparison/retake.WyYUOjft/turn-routes-both-runs.json) ·
+[Restored Adjudicator](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/a365165/comparison/retake.WyYUOjft/rc4-restored-fit.json)
 
 [Combined preflight](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-aim-edge-trial/8f650a4/combined/live-preflight.log) ·
 [Rollback checks](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-aim-edge-trial/8f650a4/combined/transaction-checks.log) ·
