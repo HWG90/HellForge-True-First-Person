@@ -9768,3 +9768,12 @@ the fitting 60 mm without rotating it reproduced the wrist turn in the
 native fixture. The corrected fixture requires the hand to follow that
 translation while keeping each reported wrist angle within 0.1 degree
 and the final wrist within 1 mm of its target.
+
+Session `97dbf34124264734adad6a754428f99b` repeated both ordinary
+fitted Liberator swap routes with `bb7667c`. With steady arms on,
+the peak wrist turn relative to the foregrip after the swap fell from
+0.900 to 0.000 degrees on the left strafe and from 0.896 to 0.000 on
+the right, rounded to 0.001 degree. The support palm remained within
+0.155 mm of its pre-swap hold throughout both measured windows. The
+trigger wrist peak rounded to 0.000 degrees on both builds. The separate
+interrupted Liberator reload took three draws per arm mode on each build.
