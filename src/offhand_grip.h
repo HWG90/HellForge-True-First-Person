@@ -183,7 +183,6 @@ typedef struct TfpOffhand {
   bool has_side;
   double side[3];         /* the elbow's side of the last solve, for continuity */
   bool has_full, reaching;
-  bool landing_at_carry; /* local fitted hip reload has ended and the native wrist is back at rest */
   double full[3][3][3];   /* the last full reach: the three local rotations, and the shoulder's move */
   double full_shift[3];
   bool has_body;
@@ -662,8 +661,7 @@ static inline TfpOffhandResult tfp_offhand_step(TfpOffhand *s, TfpGraftMatrix *u
     double raw = going && s->has_full ? fmin(1, s->weight + seconds / TFP_OG_EASE_S) : fmax(0, s->weight - seconds / TFP_OG_EASE_S);
     double eased = raw * raw * (3 - 2 * raw);
     if (most_c > 1e-9) {
-      const double budget = s->landing_at_carry && going ? .75 : TFP_OG_EASE_BUDGET;
-      const double most = budget * limit / most_c;
+      const double most = TFP_OG_EASE_BUDGET * limit / most_c;
       if (fabs(eased - s->eased) > most) {
         eased = s->eased + (eased > s->eased ? most : -most);
         raw = eased >= 1 ? 1 : eased <= 0 ? 0 : .5 - sin(asin(1 - 2 * eased) / 3); /* the smoothstep's inverse */
