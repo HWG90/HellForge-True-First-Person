@@ -7734,6 +7734,27 @@ live retest.
 [Fast-turn footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-pan-casing.nWghRh2D/liberator-fast-turn.mp4) ·
 [Native casing regression](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-pan-casing.nWghRh2D/test-current.log)
 
+#### Retest the seven measured casing cases on one candidate
+
+The repeatable comparison pins build `072fb81` and seven fitted RC4
+controls. The routes cover the Carbine's first two casing births,
+the Punisher and Deadeye moving reloads, the Liberator's fast turns,
+and the MG-43, Stalwart and Heavy Machine Gun in their support slots.
+All seven control scores passed, with a game-window recording in
+each arm mode. A fresh Punisher capture reproduced the moving reload
+overlap with a 23.5–26.0 mm gap.
+
+The runner verifies the live candidate, loadout and saved settings
+between cases. An isolated capture or scoring failure can be recorded
+without discarding the remaining cases. A changed loadout stops the
+comparison. Offline exercises verified these paths and the outer
+transaction's RC4 restoration. The live candidate run remains pending.
+
+[Matrix preflight](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-matrix.guTpODI8/preflight-report.json) ·
+[Matrix sequencing checks](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-matrix.guTpODI8/matrix-checks.log) ·
+[Rollback checks](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-matrix.guTpODI8/transaction-checks.log) ·
+[Fresh Punisher footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-matrix.guTpODI8/punisher-reload-overlap.mp4)
+
 #### Time the fitted Adjudicator's moving regrip on RC4
 
 One filmed strafe reload in each Animated Arms mode captured
