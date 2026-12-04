@@ -9792,3 +9792,11 @@ the right, rounded to 0.001 degree. The support palm remained within
 0.155 mm of its pre-swap hold throughout both measured windows. The
 trigger wrist peak rounded to 0.000 degrees on both builds. The separate
 interrupted Liberator reload took three draws per arm mode on each build.
+
+The published RC21 DLL and candidate `bb7667c` ran the fitted Diligence
+late-interruption sequence in separate Riggs' Room launches. At 30 FPS,
+both arm settings went from 14 submitted draws to grip contact on RC21
+to 11 on the candidate. After the native wrist reached carry, the largest
+draw-to-draw palm step with Steady arms off was 25.2 mm on RC21 and
+25.3 mm on the candidate. With Steady arms on it went from 24.9 to
+28.8 mm. The shorter regrip still has a visible-motion tradeoff to assess.
