@@ -9913,6 +9913,67 @@ still hide a point that projects into the picture. The four takes had
 grip alignment enabled. The attempted menu click did not change the
 saved option, so this session supplies no alignment-disabled control.
 
+A second RC22 session toggled Align left hand to grip using the F10
+checkbox and verified the saved value after each click. Both captures
+used the same equipped Liberator, sidearm and four mounted parts. With
+alignment off, the palm stayed about 149.7 mm from the guided carry
+position in both Steady arms modes. With alignment on, it started
+85 mm away when it first entered the picture and reached the guided
+seat in about 200 ms in each mode. The menu setting was restored.
+
+Those two guided returns approached the grip continuously. The four
+earlier guided returns approached it, moved 14–26 mm away, then seated
+in 267–302 ms. The second session's camera was at most 24–25 mm from
+the rig eye in the first ten measured rifle draws; the earlier four
+were 182–224 mm apart. During the retreat, the native wrist moved at
+most 0.11 mm relative to the receiver, and the solved shoulder was
+translation-limited on all observed steps. Compare the camera-to-eye
+distance as well as the input route before attributing a smoother take
+to a new build.
+
+The rig-eye shoulder trial (2efa467) reached the same fitted Liberator
+in both strafe directions on build 25480438. Each take started with the
+projected palm in frame and the camera still 98–111 mm from the rig eye.
+The table measures the worst retreat from the hand's closest approach
+to its pre-swap seated position, then the time to sustained contact
+within 0.5 mm. Pixel distances project that same seated position into
+each 3840×2160 draw using the measured grip, port and palm transforms.
+
+| Steady arms | Return strafe | RC22 retreat / contact | Trial retreat / contact | Trial projected retreat |
+|---|---|---|---|---|
+| Off | Left | 14.3 mm / 267 ms | 0.0 mm / 202 ms | 19 px |
+| Off | Right | 25.4 mm / 301 ms | 0.0 mm / 201 ms | 18 px |
+| On | Left | 14.3 mm / 267 ms | 16.3 mm / 267 ms | 82 px |
+| On | Right | 26.3 mm / 301 ms | 12.2 mm / 266 ms | 78 px |
+
+These are four matched input routes across two launches. Camera offsets
+varied between launches. The off-mode result warrants a repeat, and the
+on-mode footage still shows the reversal. RC22 remains the prerelease.
+
+Trial 7d32dae observed the sidearm before testing whether the weapon had
+a fitted grip. The earlier planted trial (da6a6ad) missed that transition.
+Its new shoulder limit ran when the Liberator was first equipped, then
+ran on zero measured draws in all four returns to the same rifle. A
+native regression replayed that sequence. The shoulder limit ran on nine
+draws on first equip and zero on reselect before the change, and nine on
+each equip after it.
+
+On the corrected build, the planted shoulder was limited on four draws
+before the palm first entered the viewport and seven draws afterward in
+both directions. The camera was still 112–131 mm from the rig eye when
+the palm entered. The fitted Liberator took 100 ms to reach sustained
+contact in both planted takes, compared with 267 and 301 ms in the
+matching RC22 routes. The palm reversed by at most 0.3 pixels at 4K
+(82.5 and 86.1 pixels on RC22). The largest receiver-relative elbow
+step across those visible draws fell from 37–38 mm to 27 mm.
+
+With Steady arms off, contact took 201–202 ms. The mirrored take still
+retreated 2.5 mm in grip space and 27.8 pixels in projection; the other
+take showed no measurable three-dimensional retreat and 19.7 pixels
+in projection. Each build contributed one take per route and setting.
+
+RC23 regression run on the packaged DLL `8db4e0345b1b284c03607e603b0fd1afc2978928643eef154339cebf44087562` in Riggs’ Room: four fitted Diligence late reload interruptions regained grip in 11 draws each, matching RC22 with either arm setting. Four fitted Punisher ejections during strafing had measured port error of 0–0.449 mm and first motion at 31.9–34.1 ms. These measurements cover the tested pump phases and movement routes.
+
 ### Fitted Liberator raise with steady arms off
 
 In Riggs’ Room, the experimental DLL `e678c670b2cb73dd0f59053357eed2cfa6e30830a910e3a9658b66135d27d36f` used the shoulder position reachable on the current draw when bringing the support hand back to the fitted rifle. With grip alignment on and steady arms off, the ordinary and mirrored sidearm-to-rifle runs each reached the grip three draws after the palm entered the frame (about 0.10 s at 30 FPS). The same two routes on RC23 took about 0.20 s. The largest increase in projected palm-to-seat distance fell from 19.7 and 27.8 pixels to 0.1 pixel in both 3840 × 2160 captures. These figures describe the Liberator raise and do not assess reloads or pump ejection.
