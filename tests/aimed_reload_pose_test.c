@@ -45,7 +45,28 @@ static const TfpGraftMatrix lowered[3] = {
   }},
 };
 
+/* When one endpoint is away from the handle, an action should carry the wrist
+ * freely in either direction. Use the same orientation change as the seated case. */
+static bool follows_free_wrist(const TfpGraftMatrix from[3], const TfpGraftMatrix to[3]) {
+  const TfpGraftMatrix start = reach_wrist(from), end = reach_wrist(to);
+  for (unsigned step = 1; step < 20; ++step) {
+    const float t = step / 20.f;
+    TfpGraftMatrix arm[3], expected;
+    if (!aimed_reload_pose(from, to, t, arm) || !mix(&start, &end, t, &expected)) return false;
+    const TfpGraftMatrix actual = reach_wrist(arm);
+    if (!(grip_gap(actual.values + 12, expected.values + 12) < .0001f)) return false;
+  }
+  return true;
+}
+
 int main(void) {
+  TfpGraftMatrix away[3];
+  memcpy(away, lowered, sizeof away);
+  away[0].values[13] += .08f;
+  if (!follows_free_wrist(aimed, away) || !follows_free_wrist(away, aimed)) {
+    fputs("The detached wrist deviated from its action path.\n", stderr);
+    return 1;
+  }
   double peak = 0;
   for (unsigned step = 0; step <= 50; ++step) {
     TfpGraftMatrix arm[3];
