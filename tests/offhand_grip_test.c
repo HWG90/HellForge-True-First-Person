@@ -613,6 +613,35 @@ static void test_shoulder_reload_landing(void) {
   TfpOffhandResult next = run(&s, &a, &far, true, seconds, 1);
   CHECK(next.shoulder_limited && fabs(next.shoulder_m - reached.shoulder_m - TFP_OG_SHOULDER_MPS * seconds) < 1e-6);
 }
+/* The harness records at 30 FPS. Faster rendering should preserve elapsed
+ * time to the fitted shoulder position and the same per-second speed limit. */
+static void test_reload_landing_frame_rates(void) {
+  const TfpGraftMatrix near = logged_target(.90, .25, -.15, .3, NULL);
+  const TfpGraftMatrix far = logged_target(1.149, .25, -.15, .3, NULL);
+  const double target_shift = (UPPER + LOWER) * (1.149 - TFP_OG_STRETCH);
+  double earliest = 1, latest = 0;
+  for (int fps = 30; fps <= 120; fps *= 2) {
+    TfpOffhand s;
+    Arm a;
+    tfp_offhand_reset(&s);
+    const double dt = 1.0 / fps;
+    CHECK(run(&s, &a, &near, true, dt, fps).reason == TFP_OG_HELD);
+    s.native_carry_return = true;
+    double last = 0;
+    int frame = 0;
+    while (frame < fps && last < target_shift - 1e-5) {
+      const double next = run(&s, &a, &far, true, dt, 1).shoulder_m;
+      CHECK(next >= last - 1e-6 && next <= target_shift + 1e-5);
+      CHECK(next - last <= TFP_OG_RELEASE_MPS * dt + 1e-6);
+      last = next;
+      ++frame;
+    }
+    CHECK(fabs(last - target_shift) < 1e-5);
+    earliest = fmin(earliest, frame * dt);
+    latest = fmax(latest, frame * dt);
+  }
+  CHECK(latest - earliest <= 1.0 / 30 + 1e-6);
+}
 /* Held while the body's arm jitters 20 degrees a frame, between 10 and 30 degrees from its pose, at 8.3 ms frames (a
  * body whose left arm follows the grip as the view turns): the drawn hand stays on the grip, the bones point where the
  * reach puts them, and the twist about
@@ -1591,6 +1620,7 @@ int main(void) {
   test_straightening_return_guide();
   test_shoulder_speed();
   test_shoulder_reload_landing();
+  test_reload_landing_frame_rates();
   test_reach();
   test_stretch();
   test_refused();
