@@ -8991,3 +8991,17 @@ there, versus 43.2 mm on RC12. On draws 466–469 it closed to 35.5, 18.2,
 cleared, compared with 367 ms on RC12. This is one matched moving reload.
 [Wrist measurements](../../../work/tests/liberator-tactical-carry.yZ6pnFGa/written-contact.json)
 and [in-game recording](../../../work/tests/liberator-tactical-carry.yZ6pnFGa/liberator-default.mp4).
+
+A second clean-profile run of the same binary disabled Animated Arms and
+repeated the fitted Liberator route. All written samples in each take
+reported the intended arm mode. The wrist returned within 10 mm for three
+consecutive draws starting 68 ms after reload cleared with arms off and
+67 ms with arms on. Each take fired two rounds on the strafe and ended at
+46 after the reload.
+
+Across 45 written strafe draws per setting, the support wrist's grip-relative
+offset varied from its standing median by at most 0.128 mm with arms off
+and 0.109 mm with arms on. The trigger wrist's receiver-relative offsets
+were 1.226 mm and 0.081 mm respectively. Those measurements include firing
+during the strafe and cover positions only. [Both traces](../../../work/tests/liberator-tactical-arms-off.YstUnSZF/arms-comparison.json)
+and [arms-off recording](../../../work/tests/liberator-tactical-arms-off.YstUnSZF/liberator-default.mp4).
