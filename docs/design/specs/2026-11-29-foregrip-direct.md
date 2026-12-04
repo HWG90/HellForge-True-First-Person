@@ -9623,3 +9623,26 @@ The new timing check was being reset when the hand released the grip.
 The existing rig, weapon, grip and node identity check remains valid
 during this part of the reload. The revised experimental branch uses
 that check to retain timing across release. RC20 remains the baseline.
+
+### Fitted Adjudicator return after retaining reload timing
+
+On build 25480438 in Riggs’ Room, candidate `1b56e5b` kept the same
+receiver and four attachments through each primary–sidearm–primary
+sequence. The early holster retained the magazine. The late holster occurred
+with one chambered round. Each resumed reload spent one spare and ended
+at 31 rounds. The table measures return to within 0.5 mm of the submitted
+pre-reload palm position, sustained for the rest of the capture window.
+
+| Magazine at interruption | Animated Arms | RC20 diagnostic | Candidate | Largest palm turn per draw after native wrist reached carry |
+| --- | --- | --- | --- | --- |
+| Retained | Off | 167 ms (5 draws) | 134 ms (4 draws) | 5.07° → 5.51° |
+| Retained | On | 168 ms (5 draws) | 133 ms (4 draws) | 5.23° → 5.58° |
+| Removed | Off | 267 ms (8 draws) | 268 ms (8 draws) | 10.21° → 14.99° |
+| Removed | On | 267 ms (8 draws) | 267 ms (8 draws) | 10.47° → 15.55° |
+
+The revised forward reach shaved a draw in both early takes. Increasing
+the ordinary IK easing budget produced larger turns in both late takes
+without advancing contact. Trial `9448e78` retains the shorter forward
+reach and restores the original IK budget. These captures included a
+strafe at the start of each reload. Movement through the final regrip
+requires a separate take with position samples spanning the landing.
