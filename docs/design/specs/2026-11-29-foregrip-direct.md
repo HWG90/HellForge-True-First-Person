@@ -7801,6 +7801,27 @@ aim-entry input in the initial capture failed to enter full aim.
 [Aim-bit and shell capture](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-aim-edge-casing.Y9NhX0wm/aim-edge-report.json) ·
 [Focused correction replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-aim-edge-casing.Y9NhX0wm/fixed-regression.log)
 
+The fitted Liberator repeated eight moving aim-release shots on RC4.
+A read-only process ran the `8f650a4` casing planner on the sampled
+game state. It proposed a position within 0.29 mm of the settled
+port on five shots whose RC4 casing births were 66.0–97.2 mm away.
+Three of the five crossed the native full-aim flag between the watch
+and queued move, with both Animated Arms settings represented.
+RC4's measured renderer-to-draw birth was 1.6–2.7 ms across all eight
+shots.
+
+On the other three shots the planner lost receiver proof in one sample,
+captured renderer event index 0 before the owned event appeared at
+index 1 in another, and missed its queue capture once. The observer
+confirmed all eight native events and casing births. The external
+planner samples the queue and renderer independently, so those three
+results do not establish how the candidate's game-thread hooks would
+behave. The replay left the running build and saved settings in place
+and restored the original fitted Adjudicator. Candidate draw and
+on-screen timing remain unverified.
+
+[Read-only casing replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-aim-shadow.U68MKj4H/read-only-replay.json)
+
 #### Retest the seven measured casing cases on one candidate
 
 The repeatable comparison pins build `072fb81` and seven fitted RC4
