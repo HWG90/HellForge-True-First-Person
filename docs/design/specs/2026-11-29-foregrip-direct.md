@@ -7961,6 +7961,28 @@ The candidate still needs a moving and standing comparison in Riggs' Room.
 [RC4 setter trace](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-aim-placement.71Oh5UXw/placement-report.json) ·
 [C curve replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-aim-placement.71Oh5UXw/replay-weights.json)
 
+#### Verify palm contact during the aimed wrist turn
+
+Compare the handle point defined in `grip_fingers.h` in the submitted
+hand matrix with the same point in the submitted vertical-grip matrix.
+RC4 kept those points within 0.15 mm during raise, held aim, lowering,
+and carry on the fitted Liberator. This held with Animated Arms on and
+off in the three comparisons, including an exit into strafe and a
+standing aim with no preceding sprint. With Animated Arms on, the
+aimed wrist moved about 52 mm and the hand turned about 36 degrees
+around the palm contact. Keep the contact and wrist turn together.
+
+The support elbow's later carry return has its own timing. With
+Animated Arms on, it accelerated from 9 mm to 14 mm per draw near
+the end of the return, then settled. Its largest step landed about
+1.17 seconds after releasing aim in all three runs. The palm stayed
+seated across those draws. The fitted Adjudicator, saved settings, and
+test rifle's ammunition were verified after each comparison.
+
+[Grip-relative draw measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-palm-contact.gB2JjI3r/contact-report.json) ·
+[Standing aim comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-palm-contact.gB2JjI3r/aim-only/liberator-fitted-palm-comparison.mp4) ·
+[Strafing exit comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-palm-contact.gB2JjI3r/liberator-fitted-palm-comparison.mp4)
+
 [Hip and full-aim control](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/report.json) ·
 [Full-aim move ordering](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/provenance/move-ordering.json) ·
 [C replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/replay.log)
