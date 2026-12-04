@@ -2664,10 +2664,10 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   const bool was_retained = d.grip.reload_retention == TFP_RELOAD_GRIP_RETAINED;
   float retention_gap = d.vis.entry_node_m;
   /* A forward fitting can lie beyond the native wrist even in settled carry.
-   * During a hip reload the support arm may move toward that fitting while
-   * the trigger arm works the magazine and bolt. Release normally when the
-   * wrist leaves the support path or loses the factory support node. */
-  if (guided && reloading && !aimed_reload &&
+   * While the trigger arm works the magazine and bolt, the native support
+   * wrist may travel along that path even if aim changes. Keep testing the
+   * path and factory node on every draw until the support hand departs. */
+  if (guided && reloading &&
       (d.grip.reload_start_ammo == RELOAD_AMMO_EMPTY || d.grip.reload_start_ammo == RELOAD_AMMO_CHAMBERED) &&
       d.grip.reload_node_home > TFP_ARM_VIS_LET_GO_M && d.vis.has_entry_wrist && d.vis.entry_own_m <= TFP_ARM_VIS_LET_GO_M) {
     const float travel = grip_gap(d.vis.entry_wrist, d.grip.reload_path_wrist);
