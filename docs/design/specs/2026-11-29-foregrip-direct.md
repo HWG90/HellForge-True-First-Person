@@ -7920,6 +7920,45 @@ An approved live run uses `run.sh --fitted-casings`.
 [Preflight](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-aim-edge-trial/8f650a4/combined/fitted-preflight.log) ·
 [Rollback checks](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-aim-edge-trial/8f650a4/combined/fitted-transaction.log)
 
+The first launch reached Riggs’ Room at its hub spawn. The
+loadout check requires the firing area, so that run restored
+RC4 before taking a shot. The startup sequence now waits for
+the room and walks to the firing area before reading the
+fitted primary. The cold-arrival fixture exercises that order.
+
+The next launch loaded `8f650a4` and activated both casing hooks.
+All eight Adjudicator casings were born within 0.92 mm of the
+rendered port, compared with 65.5–93.8 mm in the RC4 control.
+Each arm mode captured a shot on the same draw as aim release.
+The release routes met the matched strafe and emission timing
+checks. The Adjudicator's native hook reported eight corrections
+and zero refusals for those shots.
+
+The initial Adjudicator score lacked a recent pre-emit sample
+for one shot because the recorder saves state changes only.
+A sample 0.078 ms after emit still showed identical draw and
+simulation lanes. The rescored run identifies the next new slot
+from that unchanged state. The regression requires both the
+prior state and the fresh unchanged witness when the normal
+pre-emit sample is missing.
+
+All four matched Punisher pump casings were born within
+0.48 mm of the rendered port, compared with 23.5–52.7 mm
+on RC4. Pump timing remained about 499 ms from the shot.
+The additional early-reload route had no observed ejection
+to score. Camera projection still put some newly aligned
+Adjudicator casings below the viewport at birth, so their
+geometry can delay visibility by one draw.
+
+The rollback confirmed the exact RC4 binary and all three
+settings files. A final check in the firing area found native
+first person active and the Adjudicator equipped with the same
+four mounted attachments.
+
+[Adjudicator score](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/a365165/comparison/retake.aFG1xyvn/adjudicator-aim-release-rescored.json) ·
+[Punisher score](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/a365165/comparison/retake.aFG1xyvn/punisher-pump-reload-rescored.json) ·
+[Restored rifle](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/a365165/comparison/retake.aFG1xyvn/rc4-restored-fit.json)
+
 #### Retest the seven measured casing cases on one candidate
 
 The repeatable comparison pins build `072fb81` and seven fitted RC4
