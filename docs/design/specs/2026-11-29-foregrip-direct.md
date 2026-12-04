@@ -9866,3 +9866,24 @@ carry was 25.3 and 26.2 mm versus 28.8 mm in the recorded RC22 control.
 With Steady arms off, it was 26.0 and 25.6 mm versus 25.3 mm.
 These figures compare two trial repetitions with one release take per
 mode. Fitted Liberator and Adjudicator comparisons remain outstanding.
+
+The fitted Liberator returned to its foregrip three submitted draws after
+an interrupted reload in both settings. RC22 took 102 ms with Steady
+arms off and 100 ms with it on. Trial `2e5a819` took 101 ms in each.
+The final palm steps into contact were 3.58 and 3.88 mm on RC22,
+4.17 and 3.88 mm on the trial.
+
+An ordinary sidearm swap has two distinct parts. In the four post-swap
+strafe windows per build (both directions, both settings), neither wrist
+turned relative to its mount at 0.001-degree precision. The support palm
+moved at most 0.21 mm between draws on RC22 and 0.19 mm on the trial.
+Immediately before that strafe, while raising the rifle, the submitted
+palm moved 352–387 mm relative to the grip in one draw on RC22 and
+385–554 mm on the trial. The ejection port moved only 0.010–0.093 mm
+relative to the grip at those steps, while traveling 124–218 mm relative
+to the camera. The two rifle landmarks therefore moved together. In the
+trial Steady arms on recording the largest step landed about 985 ms after
+rifle selection while the receiver was still entering the lower edge of
+the picture. The measurement alone cannot establish a visible hand snap.
+Before changing equip behavior, locate the glove on the first visible
+draws and compare the unmodified game's raise on the same fitted rifle.
