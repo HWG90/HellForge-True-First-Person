@@ -9887,3 +9887,14 @@ rifle selection while the receiver was still entering the lower edge of
 the picture. The measurement alone cannot establish a visible hand snap.
 Before changing equip behavior, locate the glove on the first visible
 draws and compare the unmodified game's raise on the same fitted rifle.
+
+The moving fitted Adjudicator completed all four matched interrupted
+reloads on `2e5a819`. The camera kept moving through contact, with
+character travel averaging 4.07–4.16 m/s. Early interruptions returned
+to grip contact on draw four (133–135 ms) and late ones on draw eight
+(267–268 ms). RC22 took four and eight draws respectively. The final
+step into contact grew by 0.29–0.53 mm in three cases and shrank by
+0.69 mm in the late interruption with Steady arms on. Keep RC22 and
+set aside the conditional shoulder speed change. Its smaller peak on
+the Diligence with Steady arms on did not translate into a consistent
+improvement across the other measured weapons.
