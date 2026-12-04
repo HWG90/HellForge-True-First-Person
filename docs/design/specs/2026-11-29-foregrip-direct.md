@@ -8532,3 +8532,27 @@ cap staged while both release checks remain open.
 [Renderer-timed verdict](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-cadence-guard.gdjZGHU3/render-clock-verdict.json) ·
 [Strafe clock pairs](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-cadence-guard.gdjZGHU3/dual-clock-report.json) ·
 [Half-speed strafe comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-cadence-guard.gdjZGHU3/liberator-moving-aim-release.mp4)
+
+#### Correct the primary stamp used for the submitted pose
+
+The renderer observer reads the live primary-entry stamp for the
+skin counter. The recorded palette labelled F carries the pose
+prepared and drawn under F−1. The speed calculations above used
+the interval one draw later. The rig solver reconstructs the
+recorded elbow to within 0.022 mm at the median from the F−1
+guides on three routes. The median error exceeds 2.58 mm with
+the F guides. The matching primary stamp follows preparation by
+0.14–0.16 ms at the median.
+
+With matched stamps, build `9374f14` passed both Liberator
+aim-release routes with both Animated Arms settings at the
+30 FPS cap and at roughly 118 primary draws per second.
+The high-rate peak was 0.347 m/s standing and 0.353 m/s strafing.
+Another moving retake also peaked at 0.353 m/s. The later pace
+caps still settled slower in the standing test, so the regular
+candidate returns to the `9374f14` runtime source. The harness
+now checks the frame pairing before using these intervals.
+
+[Pose reconstruction](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-submitted-clock.eosjnFhW/elbow-phase-proof.json) ·
+[Corrected verdicts](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-submitted-clock.eosjnFhW/submitted-clock-verdicts.json) ·
+[Frame pairing regression](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/tests/test_harness_render_clock.py)
