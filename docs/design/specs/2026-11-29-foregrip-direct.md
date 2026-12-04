@@ -9370,8 +9370,6 @@ on draw 55 and landed on draw 62. The wrist stayed within 1 mm of its
 eventual position on the fitting through 15 draws after the reload.
 Each pass filled the empty rifle to 45 and consumed one magazine.
 
-[Recorded Liberator comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-free-magazine.igUdvwsN/liberator-magazine-comparison.mp4)
-
 Session `899c74a738f949c8b58a9beb824b6038` repeated the four chambered Adjudicator passes
 on the same candidate. The support wrist reached the fitting 199–201 ms
 after reload exit and the target moved at most 0.1 mm relative to the
@@ -9406,11 +9404,22 @@ spare and finished with five rounds.
 | arms-on-enter | 140 | 0.041 mm | 0.140 mm |
 | arms-on-leave | 140 | 0.043 mm | 0.164 mm |
 
-[Before and after, aim entry](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/eruptor-pinned-aim.oD4DAwDz/eruptor-aim-comparison.mp4)
-
 The fitted Liberator repeated the same four empty reload passes on
 `9b5a9cb` in session `6a58548ec8914f6d95267c0ca959bfb0`.
 The support wrist followed the native magazine animation through draws
 10–54 in each pass, with a peak difference below 0.01 mm. It landed
 on the fitted grip on draw 62 of 90. Each pass used one spare and
 finished with 45 rounds.
+
+### RC18 package verification
+
+Riggs’ Room session `85638bc14f8245b6bebb857f29c2d162` verified the
+packaged build on the fitted Adjudicator. Entering or releasing aim
+during a moving tactical reload brought the wrist back to the fitting
+in six draws (199–201 ms) with Animated Arms on and off. All four
+reloads spent one spare and finished with 31 rounds including the chamber.
+
+The full bundle and the TFP-only archive contain the tested DLL with
+SHA-256 `8b70489f953ed93c901253f04e433f78313ce1f9917f3dacede62cd42e90d9e4`. HellForge’s Add Mods importer replaced an RC17
+installation in a temporary profile and preserved its four NEST files
+and 43 DBF-MCM files.
