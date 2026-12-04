@@ -5631,6 +5631,53 @@ static void test_authored_casing_alignment(AuthoredCasingFixture fixture) {
     p64(effects + 40, effect), n32(effects + 24, 1);
   }
 
+  if (fixture == CASING_ERUPTOR) {
+    /* The last scoped tick and the transient shoulder flag at bolt emission
+     * refer to the same held receiver. The next scene pose advances it. */
+    uintptr_t controls;
+    CHECK(read_fake(&f, memory.game + FP_CONTROLLER, &controls, sizeof controls));
+    const uintptr_t flags = AVATAR + FP_AVATAR_FLAGS;
+    put(controls + 4, (uint8_t[]){1}, 1);
+    put(flags + 6, (uint8_t[]){1}, 1);
+    put(palette + 3 * 64, &queued, sizeof queued);
+    tfp_arm_drive_watch_casing(true);
+    put(controls + 4, (uint8_t[]){0}, 1);
+    put(flags + 10, (uint8_t[]){4}, 1);
+    put(flags + 15, (uint8_t[]){32}, 1);
+    CHECK(tfp_snapshot(&memory, TFP_SNAPSHOT_FULL, &view, NULL, 0) && view.shoulder_aim);
+    TfpGraftMatrix aligned;
+    CHECK(tfp_arm_drive_align_casing(renderer, particle, pose, &queued, &aligned) == TFP_CASING_REFUSED);
+    n32(renderer + 0x2e8, event_index);
+    put(event + 8, queued.values + 12, 12);
+    tfp_arm_drive_note_scene_casing(renderer, particle, pose, &queued);
+    CHECK(tfp_arm_drive_scene_casing_pending(renderer));
+    put(flags + 6, (uint8_t[]){0}, 1);
+    put(palette + 3 * 64, &port, sizeof port);
+    n32(renderer + 0x2e8, event_index + 1);
+    uintptr_t target;
+    float position[3];
+    bool pump;
+    const char *reason;
+    CHECK(tfp_arm_drive_take_scene_casing(renderer, &target, position, &pump, &reason) == TFP_CASING_CORRECTED);
+    CHECK(target == event + 8 && !memcmp(position, port.values + 12, 12));
+
+    /* Raising the weapon from hip into shoulder aim has no scoped predecessor. */
+    put(flags + 15, (uint8_t[]){0}, 1);
+    put(palette + 3 * 64, &queued, sizeof queued);
+    tfp_arm_drive_watch_casing(true);
+    CHECK(tfp_arm_drive_casing_candidate(renderer, particle));
+    put(flags + 15, (uint8_t[]){32}, 1);
+    n32(renderer + 0x2e8, event_index);
+    tfp_arm_drive_note_scene_casing(renderer, particle, pose, &queued);
+    CHECK(!tfp_arm_drive_scene_casing_pending(renderer));
+
+    /* A sustained shoulder view cannot start a new watch. */
+    tfp_arm_drive_watch_casing(true);
+    CHECK(!tfp_arm_drive_casing_candidate(renderer, particle));
+    put(flags + 10, (uint8_t[]){0}, 1);
+    put(flags + 15, (uint8_t[]){0}, 1);
+  }
+
   /* A component may name a socket the live receiver lacks. An unknown
    * event, disabled fire eject, or extra socket cannot use this path. */
   n32(names + 3 * 4, 0);

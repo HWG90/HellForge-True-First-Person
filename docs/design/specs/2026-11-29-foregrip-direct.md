@@ -8749,6 +8749,10 @@ Eight scoped shots in Riggs’ Room placed the bolt ejection before, on, or
 after the draw where the player released aim while strafing. The two
 casings emitted on the aim-release draw started 65.975 mm and 66.280 mm
 from the displayed port with Animated Arms off and on, respectively.
+On the 1280 × 720 capture, those birth positions project 95.5 and
+96.2 pixels left of the receiver port. All eight casing centers project
+inside the viewport on their first draw. The camera samples used for
+these projections are within 4 ms of the corresponding particle samples.
 The other six started within 2.015 mm. The first draw copy arrived within
 4.45 ms for all eight. The observable fault on this route is where the
 casing starts. The shot-to-ejection interval includes the bolt cycle.
@@ -8758,4 +8762,22 @@ and verified the fitted primary and ammunition in Riggs’ Room.
 
 [Moving aim-release footage](../../../work/tests/eruptor-aim-bolt.wtypq92b/eruptor-moving-casings.mp4) ·
 [Draw and port measurements](../../../work/tests/eruptor-aim-bolt.wtypq92b/measurements.json) ·
+[First-draw viewport projection](../../../work/tests/eruptor-aim-bolt.wtypq92b/birth-projection.json) ·
 [RC4 rollback](../../../work/tests/eruptor-aim-bolt.wtypq92b/restored-ready.json)
+
+A diagnostic build joined the move callback to the independently sampled
+draw number and particle ID on eight more shots. For both same-draw
+releases, the game reported shoulder aim after the last scoped tick.
+The queued casing matched the current receiver port at the callback,
+but the shoulder-aim check discarded the emit before the scene could
+update its position. The measured misses were 65.941 mm and 66.316 mm.
+The other six callbacks accepted their emits.
+
+The scene path now admits this transition only when the previous watch
+saw the scope controller active and the player aiming. It still checks
+the local view, receiver, attachment, emitter and queued port. A fresh
+watch cannot start in shoulder aim. The Eruptor fixture reproduced the
+dropped emit on the prior code and exercises both scope exit and entry
+from the hip.
+
+[Callback and draw correlation](../../../work/tests/eruptor-bolt-trace.1QVVIX8E/joined.json)
