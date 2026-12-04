@@ -1446,7 +1446,16 @@ static void test_straightening_return_guide(void) {
   CHECK(gap(before, after) <= limit && gap(before, after) > .009);
 }
 
+static void test_return_interval(void) {
+  /* The faster of two completed draws limits a late pose write. */
+  const double interval = tfp_og_return_interval(9.3396, 8.3359);
+  CHECK(fabs(interval - 7.919105) < 1e-6);
+  CHECK(tfp_og_return_interval(7.5, 8.3359) == 7.5);
+  CHECK(tfp_og_return_interval(9.3396, 0) == 9.3396);
+}
+
 int main(void) {
+  test_return_interval();
   test_fitted_reload_return();
   test_reload_return_repeated_tick();
   test_fitted_reload_capture();

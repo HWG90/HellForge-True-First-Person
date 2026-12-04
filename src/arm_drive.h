@@ -112,7 +112,9 @@ typedef struct TfpArmDriveHost {
   bool (*update_unit)(void *user, uint64_t function, uint64_t world, uint32_t unit);
   bool (*camera_sample)(uint32_t camera_unit, TfpCameraDrawSample *out);
   uintptr_t (*projectile_record)(uint64_t resource);
-  double (*draw_clock_ms)(void); /* monotonic clock at the pose write, or zero when unavailable */
+  /* Current pose-write time and the shorter of the last two primary draw intervals, in ms.
+   * Either value is zero when unavailable. */
+  double (*draw_clock_ms)(double *recent_draw_ms);
 } TfpArmDriveHost;
 
 /* Once, before anything else. The struct is copied. */

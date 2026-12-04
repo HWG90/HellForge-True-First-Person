@@ -4116,15 +4116,16 @@ static void plant_pose(const Units *u, bool action, bool aiming, bool reloading,
   /* Follow a seated wrist from the start of a carry return. At the end,
    * save what was drawn so the next frame starts from that same pose. */
   const float support_share = d.plant.arm[0].share;
-  /* Use the time between actual pose writes for a continuous fixed-grip
-   * return. A coarse update tick can spend too much travel on one draw. */
-  const double draw_at = returning_fixed && d.host.draw_clock_ms ? d.host.draw_clock_ms() : 0;
+  /* Keep the fixed-grip return within both the pose and renderer cadence.
+   * The next primary draw can arrive earlier than this pose write predicts. */
+  double recent_draw_ms = 0;
+  const double draw_at = returning_fixed && d.host.draw_clock_ms ? d.host.draw_clock_ms(&recent_draw_ms) : 0;
   const double draw_elapsed = draw_at - d.plant.support_draw_at_ms;
   const bool timed_return = returning_fixed && d.plant.support_following && d.plant.support_draw_at_ms > 0 &&
       elapsed <= 80 && draw_elapsed > 0 && draw_elapsed <= 80;
   bool lagging = false;
   if (aim_handoff || stance_share > 0 || (support_share > 0 && (fitted_moving || returning))) {
-    const float interval = timed_return ? (float)draw_elapsed : elapsed;
+    const float interval = timed_return ? (float)tfp_og_return_interval(draw_elapsed, recent_draw_ms) : elapsed;
     const float follow_ms = returning_fixed ? fminf(interval, 40.f) : aim_handoff ? fminf(elapsed, 20.f) : -1.f;
     const double return_speed = returning_fixed ? (timed_return ? .000335 : .00030) : 0;
     const TfpGraftMatrix *wrist = &on_socket[wrists[0]];

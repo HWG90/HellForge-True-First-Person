@@ -370,6 +370,11 @@ static inline bool tfp_og_elbow_at(const double S[3], const double P[3], double 
   return true;
 }
 
+/* Leave a small margin because the next primary draw has yet to arrive. */
+static inline double tfp_og_return_interval(double write_ms, double recent_draw_ms) {
+  return recent_draw_ms > 0 ? fmin(write_ms, .95 * recent_draw_ms) : write_ms;
+}
+
 /* Compare the solved elbow to the preceding pose. A moving wrist can
  * spend part of the elbow's allowance before the guides advance. The
  * solve always aims for the new wrist. */
