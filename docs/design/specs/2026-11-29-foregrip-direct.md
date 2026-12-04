@@ -9164,3 +9164,33 @@ work was 0.141 mm. The arms-off take still shows a faster wrist through part
 of magazine travel, including 114.7 mm on draw six versus 68.0 mm of native
 travel. [Liberator measurements](../../../work/tests/liberator-seated-release.47BhZtMp/liberator-seated-release.47BhZtMp-departure.json)
 and [arms-off comparison](../../../work/tests/liberator-seated-release.47BhZtMp/liberator-moving-reload-half-speed.mp4).
+
+### Follow the native shoulder turn while releasing a fitted hand
+
+The arms-off reach previously unwound toward a solved local rotation from
+the last grip frame. During a magazine change the native shoulder and elbow
+can already be turning. Applying the current correction to the new joint
+while keeping the old rotational target did little for the fitted Liberator.
+Peak wrist travel perpendicular to the native wrist step increased from
+65.6 to 71.2 mm on that intermediate build. Moving the last full grip solve
+onto the current native joint before calculating the fade reduced that peak
+to 24.2 mm. The model-arm regression rotates a shoulder throughout the
+release and compares wrist endpoints to a rotated stationary control on
+every draw. It fails on the previous solver and passes on the revised one.
+
+The fitted Liberator and Adjudicator repeated the strafe, fire, chambered
+reload and regrip in one Riggs’ Room launch, once per Animated Arms setting.
+Across the first eight moving draws with arms off, the Liberator’s RMS
+perpendicular wrist travel fell from 40.0 to 17.1 mm per draw. The largest
+step in excess of native travel fell from 46.7 to 34.7 mm. Its initial
+140 mm grip offset then declined on every draw until it reached the native
+path. Total wrist travel over those draws rose from 594 to 600 mm. For the
+Adjudicator the largest excess fell from 39.0 to 28.9 mm, and total travel
+fell from 299 to 287 mm. Its wrist reached the native path within 1 mm one
+draw later. Arms-off standing contact returned 65 ms after reload exit on
+the Liberator and 99 ms on the Adjudicator. Both arms-on upper bounds
+during free magazine work were below 0.11 mm. The measurements are
+receiver-relative wrist positions for these fitted tactical reloads.
+[Directional measurements](../../../work/tests/reload-wrist-path.nUZ1pOuF/trajectory.json),
+[Liberator comparison](../../../work/tests/liberator-carried-release.A8O3QIN3/liberator-moving-reload-half-speed.mp4)
+and [Adjudicator comparison](../../../work/tests/adjudicator-carried-release.LB7HvMhV/adjudicator-moving-reload-half-speed.mp4).

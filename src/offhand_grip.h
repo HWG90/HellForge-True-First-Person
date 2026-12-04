@@ -610,7 +610,16 @@ static inline TfpOffhandResult tfp_offhand_step(TfpOffhand *s, TfpGraftMatrix *u
   /* how far the drive's own joints turned since the last frame (for the log: what the body did, not this) */
   double body = 0;
   for (unsigned j = 0; j < 3; ++j) {
-    if (s->has_body) body = fmax(body, tfp_og_angle(L[j].r, s->body[j]));
+    if (s->has_body) {
+      body = fmax(body, tfp_og_angle(L[j].r, s->body[j]));
+      if (s->release_with_animation && !wanted && !target && s->has_full && !s->return_owned) {
+        /* Move the solved rotation onto this draw's native joint. Its
+         * grip correction should fade independently of the magazine path. */
+        double correction[3][3];
+        tfp_og_rmul_t(s->full[j], s->body[j], correction);
+        tfp_og_rmul(correction, L[j].r, s->full[j]);
+      }
+    }
     memcpy(s->body[j], L[j].r, sizeof s->body[j]);
   }
   s->has_body = true, out.body_degrees = (float)(body * 180 / TFP_OG_PI);

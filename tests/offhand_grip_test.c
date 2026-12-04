@@ -331,6 +331,38 @@ static void test_magazine_reach_release(void) {
   CHECK(!state.active && !memcmp(&moving, &native, sizeof moving));
 }
 
+/* A native shoulder turn during magazine work should carry the unwinding
+ * grip correction with it. Its presence must not change the fade itself. */
+static void test_fitted_release_follows_native_turn(void) {
+  const Arm base = model();
+  const TfpOgFrame upper = tfp_og_frame(&base.upper);
+  double p[3];
+  around(.45, .4, .2, p);
+  const TfpGraftMatrix target = target_at(p, upper.r);
+  TfpOffhand still;
+  tfp_offhand_reset(&still);
+  Arm a;
+  CHECK(run(&still, &a, &target, true, 1 / 60., 90).reason == TFP_OG_HELD);
+  still.release_with_animation = true;
+  TfpOffhand moving = still;
+  for (int i = 0; i < 30; ++i) {
+    Arm fixed = base, rotated = base;
+    const double axis[3] = {0, 0, 1};
+    double turn[3][3], r[3][3];
+    rotation(axis, i * .045, turn);
+    tfp_og_rmul(upper.r, turn, r);
+    rotated.upper = matrix(r, upper.p);
+    tfp_offhand_step(&still, &fixed.upper, &fixed.fore, &fixed.hand, NULL, false, 1 / 60.);
+    tfp_offhand_step(&moving, &rotated.upper, &rotated.fore, &rotated.hand, NULL, false, 1 / 60.);
+    const TfpOgFrame fading = tfp_og_frame(&fixed.upper);
+    tfp_og_rmul(fading.r, turn, r);
+    fixed.upper = matrix(r, upper.p);
+    const World expected = world(&fixed), drawn = world(&rotated);
+    CHECK(gap(expected.h.p, drawn.h.p) < .0001);
+  }
+  CHECK(!moving.active && !still.active);
+}
+
 /* Random target paths, held, with jumps and with the target dropping out: no written joint ever turns more than the
  * frame's limit, at 8, 16.7, 33.3 and 50 ms a frame. */
 static void test_step_limit(void) {
@@ -1524,6 +1556,7 @@ int main(void) {
   test_too_far_keep();
   test_release();
   test_magazine_reach_release();
+  test_fitted_release_follows_native_turn();
   test_step_limit();
   test_behind();
   test_short_way();
