@@ -584,6 +584,23 @@ static void test_shoulder_reload_landing(void) {
   const TfpGraftMatrix near = logged_target(.90, .25, -.15, .3, NULL);
   const TfpGraftMatrix far = logged_target(1.149, .25, -.15, .3, NULL);
   CHECK(run(&s, &a, &near, true, seconds, 30).reason == TFP_OG_HELD);
+  /* Returning from the magazine can still be blending even after the
+   * native wrist has reached carry. Compare that stretch of the reach
+   * against an ordinary acquisition from the same partially released arm. */
+  TfpOffhand ordinary = s;
+  run(&ordinary, &a, NULL, false, seconds, 2);
+  TfpOffhand landing = ordinary;
+  landing.native_carry_return = true;
+  bool limited_during_blend = false;
+  for (unsigned frame = 0; frame < 20; ++frame) {
+    Arm plain;
+    const TfpOffhandResult control = run(&ordinary, &plain, &far, true, seconds, 1);
+    const TfpOffhandResult observed = run(&landing, &a, &far, true, seconds, 1);
+    if (control.weight >= 1) break;
+    CHECK(observed.weight == control.weight && !memcmp(&a, &plain, sizeof a));
+    limited_during_blend |= control.shoulder_limited;
+  }
+  CHECK(limited_during_blend);
   s.native_carry_return = true;
   TfpOffhandResult reached = run(&s, &a, &far, true, seconds, 1);
   CHECK(reached.shoulder_limited && fabs(reached.shoulder_m - TFP_OG_RELEASE_MPS * seconds) < 1e-6);
