@@ -20,7 +20,7 @@ typedef long LONG;
 typedef struct { int (*hook)(void *, uintptr_t, void *, void **); } HfApi;
 static const uintptr_t game_exe = 0x140000000;
 static struct { struct { bool enabled; } controller; } wire;
-static bool casing_align_trial = true, casing_align_hooked, casing_update_hooked;
+static bool casing_align_hooked, casing_update_hooked;
 static LONG casing_align_thread, casing_other_thread;
 static LONG casing_results[TFP_CASING_RESULTS], pump_casing_results[TFP_CASING_RESULTS];
 static void *casing_move_original, *casing_update_original, *owner;

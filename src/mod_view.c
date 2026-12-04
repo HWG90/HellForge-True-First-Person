@@ -69,7 +69,7 @@ void tfp_wire_engine_allow_arms(bool allowed); /* wire_engine.c: beyond-retail s
 static const HfApi *hf;
 static HfMod *owner;
 #ifdef TFP_FEEL
-static bool casing_align_trial, casing_align_hooked, casing_update_hooked;
+static bool casing_align_hooked, casing_update_hooked;
 static bool carry_pool_trial;
 static void *casing_move_original, *casing_update_original;
 static volatile LONG casing_align_thread, casing_other_thread;
@@ -1559,7 +1559,7 @@ static void casing_align_tick(void) {
   static bool attempted;
   static LONG reported[TFP_CASING_RESULTS], pump_reported[TFP_CASING_RESULTS], reported_other_thread;
   const uintptr_t exe = tfp_win_exe();
-  if (casing_align_trial && wire.controller.enabled && !attempted) {
+  if (wire.controller.enabled && !attempted) {
     attempted = true;
     casing_align_hooked = casing_install_hooks(exe);
     say("Casing alignment trial: %s", casing_align_hooked ? "renderer move active" : "renderer move refused");
@@ -1619,7 +1619,7 @@ static void arms_tick(void) {
 #ifdef TFP_FEEL
   shake_try_poll(now);
   piece_try_poll(now);
-  if (casing_align_trial) casing_align_tick();
+  casing_align_tick();
   if (carry_pool_trial) carry_pool_tick(now);
 #endif
   const bool wanted = (arms_live || arms_bend) && wire.controller.enabled;
@@ -2576,10 +2576,6 @@ static void start(void) {
           *arm_switches[i] = arm_file != NULL;
         }
         tfp_arm_drive_set_hand_trace(hand_trace);
-        strcpy(slash + 1, "casing_align_trial.txt");
-        FILE *casing_file = fopen(parts_path, "r");
-        casing_align_trial = casing_file != NULL;
-        if (casing_file) fclose(casing_file);
         strcpy(slash + 1, "vault_mount_on.txt");
         FILE *vault_mount_file = fopen(parts_path, "r");
         vault_translation_trial = vault_mount_file != NULL;
