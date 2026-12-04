@@ -9451,3 +9451,28 @@ against the receiver. PipeWire timestamps measure delivery. They do not
 establish the physical display latency. Keep the current port correction
 for this case. Turning, reversals, and reload interruptions remain separate
 reproduction cases.
+
+### RC18 casing while reversing a strafe and turning
+
+In Riggs’ Room run `56a981af13d748a58cacec536c4372ed`, each shot with the
+four-part Adjudicator crossed a measured strafe reversal during a camera
+turn. The test used the 60 FPS cap. The submitted casing center had a
+repeatable error with Animated Arms off.
+
+| Animated Arms | Turn | Camera yaw at emission | Distance to current port | Distance to previous port |
+| --- | --- | ---: | ---: | ---: |
+| Off | Left | −198°/s | 16.042 mm | 6.067 mm |
+| Off | Right | +197°/s | 16.006 mm | 8.755 mm |
+| On | Left | −149°/s | 0.000 mm | 5.206 mm |
+| On | Right | +203°/s | 0.000 mm | 13.980 mm |
+
+With Animated Arms off the casing matched the intermediate native socket
+sample within the trace precision. The next native and palette samples
+agreed with each other at the new location. The change was nearly
+horizontal and reversed direction with the turn. The steady-strafe
+results above therefore cannot establish alignment when turning.
+
+To compare a new capture, run
+`python tools/harness/casing_port.py CAPTURE_DIR SCORE_JSON`.
+The measurement rejects missing or conflicting settled poses near the
+first draw, and checks both the game session and the weapon identity.

@@ -1,0 +1,36 @@
+from pathlib import Path
+import sys
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools/harness"))
+from casing_port import compare, settled_samples
+
+
+class CasingPort(unittest.TestCase):
+    shot = {"emit_at": 1., "event_to_draw_ms": 3., "event_frame": 80, "birth": [.067, 0, 0]}
+
+    def samples(self):
+        return list(settled_samples([
+            "phase .990 80 1 2 0 0 0 0 0 0",
+            "phase 1.002 81 1 2 .067 0 0 0 0 0",       # Pending palette
+            "phase 1.003 81 1 3 .202 0 0 .202 0 0",    # Other receiver
+            "phase 1.003 81 1 2 .067 0 0 .067 0 0",
+            "phase 1.018 81 1 2 .134 0 0 .134 0 0",    # Following pose, same counter
+        ], 1, 2))
+
+    def test_first_draw_uses_time_and_counter(self):
+        metric = compare(self.samples(), self.shot)
+        self.assertEqual((metric["current_port_mm"], metric["prior_port_mm"]), (0., 67.))
+
+    def test_missing_birth_sample(self):
+        with self.assertRaisesRegex(ValueError, "Missing"):
+            compare([s for s in self.samples() if s.time != 1.003], self.shot)
+
+    def test_ambiguous_birth_sample(self):
+        samples = self.samples()
+        with self.assertRaisesRegex(ValueError, "Conflicting"):
+            compare(samples + [samples[-1]._replace(time=1.004)], self.shot)
+
+
+if __name__ == "__main__":
+    unittest.main()
