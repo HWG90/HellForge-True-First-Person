@@ -10007,3 +10007,16 @@ With RC24 and the fitted vertical grip, four late reload interruptions reached t
 Repeating those four interrupted reloads on RC24 with Align left hand to grip off placed the resting palm 152.78–152.79 mm from its aligned position on the same fitted Diligence. It reached its own resting pose in three draws with Steady arms off (100–101 ms), and four with Steady arms on (133–135 ms). At draw 11 it was still 152.78–152.79 mm away. With alignment on, the palm was within 0.04–0.09 mm of its fitted resting position at draw 11. Distances are measured in the mounted grip’s local coordinates with matching attachments, reload phases and ammunition outcomes.
 
 Experimental build `f7859fd` paced the presented wrist turn in grip space once the native wrist settled during a hip reload. Across four matched fitted Diligence interruptions, the largest single-draw closure fell to 50.3–53.5 pixels at 3840 × 2160. The palm kept approaching on every fully visible draw and reached the grip on draw 11 in all four takes (367–368 ms). The limit engaged on draws 4–9 or 4–10, after the reload flag cleared. The earlier experiment at `126ac76` never engaged during these returns because it required a settled grip on the preceding draw. The comparison covers both Steady arms settings on this rifle.
+
+### Wrist timing on shorter reload returns
+
+In Riggs’ Room, RC24 and experiment `f7859fd` used the same four mounted parts per rifle and the same sidearm interruptions. The player kept strafing through the return. Each row shows the number of rendered frames after the last reload frame until the palm stayed within 0.5 mm of its pre-reload position in grip space.
+
+| Fitted rifle | Interruption | Steady arms | RC24 | Paced wrist |
+| --- | --- | --- | ---: | ---: |
+| Adjudicator | Before magazine removal | Either | 4 | 4 |
+| Adjudicator | After magazine removal | Either | 8 | 9 |
+| Liberator | Before or after magazine removal | Off | 3 | 3 |
+| Liberator | Before or after magazine removal | On | 2 | 3 |
+
+On the late Adjudicator return with Steady arms on, the wrist was within 0.17 mm of its settled position on frame 8, with 4.78 degrees of wrist rotation left. The palm was still 4.27 mm away. All eight Liberator takes completed with 46 rounds and used one spare magazine. These recordings are the controls for checking whether easing out the angular limit over the last 30 mm of wrist travel preserves both the short returns and the Diligence improvement.
