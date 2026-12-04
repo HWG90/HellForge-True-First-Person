@@ -9930,3 +9930,22 @@ most 0.11 mm relative to the receiver, and the solved shoulder was
 translation-limited on all observed steps. Compare the camera-to-eye
 distance as well as the input route before attributing a smoother take
 to a new build.
+
+The rig-eye shoulder trial (2efa467) reached the same fitted Liberator
+in both strafe directions on build 25480438. Each take started with the
+projected palm in frame and the camera still 98–111 mm from the rig eye.
+The table measures the worst retreat from the hand's closest approach
+to its pre-swap seated position, then the time to sustained contact
+within 0.5 mm. Pixel distances project that same seated position into
+each 3840×2160 draw using the measured grip, port and palm transforms.
+
+| Steady arms | Return strafe | RC22 retreat / contact | Trial retreat / contact | Trial projected retreat |
+|---|---|---|---|---|
+| Off | Left | 14.3 mm / 267 ms | 0.0 mm / 202 ms | 19 px |
+| Off | Right | 25.4 mm / 301 ms | 0.0 mm / 201 ms | 18 px |
+| On | Left | 14.3 mm / 267 ms | 16.3 mm / 267 ms | 82 px |
+| On | Right | 26.3 mm / 301 ms | 12.2 mm / 266 ms | 78 px |
+
+These are four matched input routes across two launches. Camera offsets
+varied between launches. The off-mode result warrants a repeat, and the
+on-mode footage still shows the reversal. RC22 remains the prerelease.
