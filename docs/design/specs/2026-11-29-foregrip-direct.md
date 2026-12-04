@@ -9250,3 +9250,87 @@ offset during insertion was 0.132 mm. Both takes loaded 30 rounds from
 an empty chamber and used one spare. The fitted target returned on draw
 88 of 90, and standing contact returned 100–101 ms after reload exit.
 [Adjudicator measurements](../../../work/tests/adjudicator-empty-support.AtSVUOzK/arms-comparison.json).
+
+### Chambered reload during a strafe reversal, 2026-12-04
+
+Build `b7a6e6e` adds the fitted regrip change directly to RC17. Riggs’ Room
+loaded DLL `1e753cd4e5d9640c9b5b4d9744dbc6581a7767f23f3de7665a27498d77b28010`
+in session `0e34eee89e7249a8b12d2094142d52cf`. Each rifle had four mounted
+attachments. All four reloads used one spare. Contact below means a
+receiver-relative wrist distance under 1 mm from the solved grip target.
+Frame counts begin on the first draw after the reload flag cleared.
+
+| Rifle | Animated Arms | First contact | Wrist error when carry blending began |
+| --- | --- | ---: | ---: |
+| R-63 Diligence | On | Frame 6 | 0.022 mm |
+| R-63 Diligence | Off | Frame 8 | Carry blending disabled |
+| AR-23 Liberator, first take | On | Frame 2 | 0.023 mm |
+| AR-23 Liberator, second take | On | Frame 2 | 0.012 mm |
+
+After the Liberator reached full carry weight, the wrist moved at most
+0.135 mm and 0.285 mm relative to the fitted grip node over 18 and 20
+draws, respectively. The fitted target can move as the elbow turns, so
+target error alone cannot measure drift from an already seated hold.
+The Diligence recording ended before full carry weight.
+
+### Sidearm interruption on the fitted Adjudicator
+
+In Riggs’ Room session `e897cf9e608d4ea4b957652d3c545ad5`, the same
+isolated build switched from the four-attachment Adjudicator to the
+sidearm during an early chambered reload while strafing. The reload flag
+was present on five draws with Animated Arms on and four with it off.
+The sidearm appeared on 22 recorded draws in each pass.
+
+On returning to the rifle, the chamber, round count and spare count
+matched their values before the interrupted reload in both passes.
+The support wrist came within 1 mm of the fitted target on the ninth
+recorded rifle draw in each. A second reload input completed a 55-draw
+reload, spent one spare and brought the rifle to 31 rounds including
+the chamber. The wrist regained contact five draws after completion
+with Animated Arms on and four with it off. These runs cover interruption
+before the magazine change.
+
+Session `22dab4761e6046a4a3f62750d9876388` repeated the sidearm swap
+later in the chambered reload with the same build and fittings. Both
+Animated Arms modes showed 23 reload draws at the earlier timing and
+42 at the later timing before interruption. All four returned with
+one chambered round and their original spare count. Pressing reload
+again took 33 draws, loaded 31 rounds including the chamber and used
+one spare. The support wrist came within 1 mm of the fitted target on
+draw 8 or 9 after re-equipping and draw 7 after the resumed reload.
+Both timings exercised the magazine-out stage. During the resumed
+animation, the wrist came within 1 mm of the native pose on the fifth
+reload draw with Animated Arms on and the ninth with it off.
+
+### Aiming during a moving tactical reload
+
+Riggs’ Room session `8e4a9fc8cad34a96b44664fde0ac749b` tested the
+four-attachment Adjudicator on build `b7a6e6e`. All four chambered
+reloads ended with 31 rounds and consumed one spare. Releasing aim
+during reload brought the support wrist within 1 mm of its target in
+about 200 ms after the last reload draw in both Animated Arms modes.
+Entering aim during reload took 201 ms with Animated Arms off and
+335 ms with it on.
+
+The latter pass shows two motions. Between draws 365 and 379 the
+computed wrist target moved 33.6 mm relative to the grip node as the
+rifle rose. On draws 369 and 370 the wrist itself went from 41.2 to
+46.6 mm away from where it eventually landed, then closed the remaining
+distance. Once both arms reached full carry weight, the span of the
+wrist offset from the grip node was 0.21 mm or less over 28 draws.
+
+Session `7179af723a0c403abfcb223037a472b2` reproduced the aim-entry
+result on three passes with Animated Arms enabled. On the first attempt,
+a repeat, and a repeat after aiming for 1.2 seconds back in hip carry
+before the reload, contact took 335–336 ms. Target travel relative
+to the fitting was 33.8–34.0 mm in the first 15 post-reload draws.
+
+Candidate `1198f45` uses the learned fitted carry landing when aim
+starts during reload before the planted arm has an aimed hold.
+Session `9e9ee1dcd32048198f0a146aa7e98839` repeated the same four
+Adjudicator passes. Entering aim with Animated Arms on took 202 ms.
+On the six draws after the reload cleared, the wrist closed from
+116.4 through 88.0, 56.5, 27.1 and 6.4 mm to contact. The target
+moved at most 0.1 mm in the fitting's frame over the first 15 draws.
+The other three passes took 201 ms. These measurements cover the
+Adjudicator's chambered reload with the recorded attachments.
