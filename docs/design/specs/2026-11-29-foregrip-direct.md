@@ -7870,6 +7870,32 @@ existing casing captures after the staged run.
 [Adjudicator frames](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-viewport.3go6RUq7/adjudicator-full-viewport.png) ·
 [Liberator frames](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-viewport.3go6RUq7/liberator-full-viewport.png)
 
+The fitted Adjudicator fired stationary and strafing each way in
+stock third person and RC4 first person. The six shots shared
+the same receiver, socket, particle and casing effect. Shot-to-draw
+time bounded by the ammunition observations was 2.6–3.4 ms in
+stock third person and 3.2–4.1 ms in RC4 first person.
+
+The right strafe matched receiver lateral speed within 11%.
+Both views drew the case at the old point, 144 mm from the new
+port in stock and 137 mm in RC4. From the sampled camera,
+those displacements projected to about 17 and 125 pixels,
+respectively. The shell was visible on the first illuminated
+TFPV frame. It could not be identified separately in the
+stock frames. The left strafe missed the speed-matching
+range, so it only contributes to the timing bounds.
+
+Stock view stopped the mod's draw ordinal. The stock proof
+used the first changed palette that matched the native port
+and the independent simulation and draw records. It did not
+infer a stock frame number from the mod's counter. These
+controls show where positional correction matters and leave
+native ejection timing as the candidate's reference.
+First person and the fitted Adjudicator were restored.
+
+[Stock and TFPV comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-stock-timing.Ks4PQDHp/comparison.json) ·
+[Right-strafe frames](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-stock-timing.Ks4PQDHp/right-strafe-frames.png)
+
 #### Retest the seven measured casing cases on one candidate
 
 The repeatable comparison pins build `072fb81` and seven fitted RC4
