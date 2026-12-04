@@ -986,13 +986,10 @@ void tfp_render_slot_tick(void) {
 /* Round 81's check: the game thread's primary draws, entry to entry (src/hook_cost.h), for the Cost line. */
 static TfpFrameTimes frame_times;
 static LONG64 frame_last;
-static LONG64 frame_interval, frame_prior_interval;
 static void frame_time(void) {
   LARGE_INTEGER now, rate;
   QueryPerformanceCounter(&now), QueryPerformanceFrequency(&rate);
-  frame_prior_interval = frame_interval;
-  frame_interval = frame_last && now.QuadPart > frame_last ? now.QuadPart - frame_last : 0;
-  if (frame_interval) tfp_frame_times_add(&frame_times, (uint64_t)frame_interval, (uint64_t)((double)rate.QuadPart * TFP_FRAME_SLOW_MS / 1000.0));
+  if (frame_last && now.QuadPart > frame_last) tfp_frame_times_add(&frame_times, (uint64_t)(now.QuadPart - frame_last), (uint64_t)((double)rate.QuadPart * TFP_FRAME_SLOW_MS / 1000.0));
   frame_last = now.QuadPart;
 }
 void tfp_render_slot_frame_line(char *out, size_t size) {
@@ -1254,19 +1251,12 @@ static uintptr_t host_projectile_record(uint64_t resource) {
   const uintptr_t record = hf->component_record("ProjectileWeaponComponentData", resource, &stride);
   return stride == sizeof(HfProjectileWeapon) ? record : 0;
 }
-static double host_draw_clock_ms(double *recent_draw_ms) {
+static double host_draw_clock_ms(void) {
   static LARGE_INTEGER frequency;
   LARGE_INTEGER now;
-  *recent_draw_ms = 0;
   if ((!frequency.QuadPart && !QueryPerformanceFrequency(&frequency)) ||
       !QueryPerformanceCounter(&now)) return 0;
-  const double ms_per_tick = 1000.0 / (double)frequency.QuadPart;
-  const double latest = (double)frame_interval * ms_per_tick;
-  const double prior = (double)frame_prior_interval * ms_per_tick;
-  if (latest >= 2 && latest <= 80 && prior >= 2 && prior <= 80 &&
-      now.QuadPart >= frame_last && (double)(now.QuadPart - frame_last) * ms_per_tick <= 2 * latest)
-    *recent_draw_ms = latest < prior ? latest : prior;
-  return (double)now.QuadPart * ms_per_tick;
+  return (double)now.QuadPart * 1000.0 / (double)frequency.QuadPart;
 }
 void tfp_render_slot_setup(const HfApi *api) {
   TfpArmDriveHost host;
