@@ -77,14 +77,16 @@ static inline float tfp_reload_grip_approach(float home, float carry_gap) {
       : TFP_RELOAD_GRIP_APPROACH_M;
 }
 
-static inline bool tfp_reload_grip_return(TfpReloadGrip *s, bool reloading, uint64_t tick, float gap, float approach) {
+static inline bool tfp_reload_grip_return(TfpReloadGrip *s, bool reloading, uint64_t tick, float gap, float approach, bool at_carry) {
   if (!reloading || !tick || !isfinite(gap) || gap < 0) {
     *s = (TfpReloadGrip){0};
     return false;
   }
   if (tick < s->tick || tick - s->tick > 80) *s = (TfpReloadGrip){0};
   const unsigned elapsed = s->tick ? (unsigned)(tick - s->tick) : 0;
-  if (s->returning && gap > .17f) {
+  /* A fitted hold rotates with the animated arm. It can pass the release
+   * radius even as the native wrist arrives at its learned carry position. */
+  if (s->returning && gap > .17f && !at_carry) {
     s->returning = false;
     s->away = 0;
   } else if (tick == s->tick) {

@@ -2648,7 +2648,8 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   /* The returning support wrist can steady the receiver while the
    * trigger hand is still working the bolt, including with aim held. */
   const bool was_returning = d.grip.reload.returning && d.now >= d.grip.reload.tick && d.now - d.grip.reload.tick <= 40;
-  const bool returning = tfp_reload_grip_return(&d.grip.reload, guided && reloading, d.now, return_gap, approach);
+  const bool at_carry = !aimed_reload && d.grip.reload_start_ammo == RELOAD_AMMO_CHAMBERED && carry_gap <= .01f;
+  const bool returning = tfp_reload_grip_return(&d.grip.reload, guided && reloading, d.now, return_gap, approach, at_carry);
   const bool was_retained = d.grip.reload_retention == TFP_RELOAD_GRIP_RETAINED;
   float retention_gap = d.vis.entry_node_m;
   /* A forward fitting can lie beyond the native wrist even in settled carry.

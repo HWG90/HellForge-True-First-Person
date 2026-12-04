@@ -8972,3 +8972,22 @@ Preserve the magazine reach and the standing hold. A trace sample at the
 arm write point measures wrist placement; it does not establish individual
 finger contact. [Per-draw measurements](../../../work/tests/rc12-liberator-grip-transition.JzK0ZaYJ/written-contact.json)
 and [repeat capture](../../../work/tests/rc12-liberator-grip-transition.JzK0ZaYJ/liberator-default.mp4).
+
+### Fitted Liberator keeps its return through the last tactical reload draw
+
+On the RC12 recording the native wrist on draw 465 was 174.52 mm from the
+preceding drawn grip target and 0.084 mm from its learned carry position.
+The moving target crossed the 170 mm release threshold. A chambered hip
+reload now keeps an already active return while the native wrist is within
+10 mm of its learned carry on the same fitting. This rule cannot initiate
+a return or acquire a new grip.
+
+The clean-profile retest in Riggs’ Room used the same fitted AR-23, packaged
+settings and strafe sequence. Both runs left the grip on draw 408, fired two
+rounds and completed the tactical reload with 46. The candidate kept its
+target on draw 465. The written wrist was still 59.3 mm from settled carry
+there, versus 43.2 mm on RC12. On draws 466–469 it closed to 35.5, 18.2,
+6.3 and 0.6 mm. Sustained contact within 10 mm took 67 ms after reload
+cleared, compared with 367 ms on RC12. This is one matched moving reload.
+[Wrist measurements](../../../work/tests/liberator-tactical-carry.yZ6pnFGa/written-contact.json)
+and [in-game recording](../../../work/tests/liberator-tactical-carry.yZ6pnFGa/liberator-default.mp4).

@@ -1246,49 +1246,49 @@ static void test_thumb_forward_on_bind(void) {
 
 static void test_fitted_reload_return(void) {
   TfpReloadGrip reload = {0};
-  CHECK(!tfp_reload_grip_return(&reload, true, 100, .10f, TFP_RELOAD_GRIP_APPROACH_M));
-  CHECK(!tfp_reload_grip_return(&reload, true, 120, .08f, TFP_RELOAD_GRIP_APPROACH_M));
-  CHECK(!tfp_reload_grip_return(&reload, true, 140, .34f, TFP_RELOAD_GRIP_APPROACH_M));
-  CHECK(!tfp_reload_grip_return(&reload, true, 160, .35f, TFP_RELOAD_GRIP_APPROACH_M));
-  CHECK(!tfp_reload_grip_return(&reload, true, 180, .10f, TFP_RELOAD_GRIP_APPROACH_M));
+  CHECK(!tfp_reload_grip_return(&reload, true, 100, .10f, TFP_RELOAD_GRIP_APPROACH_M, false));
+  CHECK(!tfp_reload_grip_return(&reload, true, 120, .08f, TFP_RELOAD_GRIP_APPROACH_M, false));
+  CHECK(!tfp_reload_grip_return(&reload, true, 140, .34f, TFP_RELOAD_GRIP_APPROACH_M, false));
+  CHECK(!tfp_reload_grip_return(&reload, true, 160, .35f, TFP_RELOAD_GRIP_APPROACH_M, false));
+  CHECK(!tfp_reload_grip_return(&reload, true, 180, .10f, TFP_RELOAD_GRIP_APPROACH_M, false));
 
   /* The reload has to take the hand away before the fitted reach can resume. */
   for (uint64_t tick = 200; tick <= 360; tick += 20)
-    CHECK(!tfp_reload_grip_return(&reload, true, tick, .45f, TFP_RELOAD_GRIP_APPROACH_M));
-  CHECK(!tfp_reload_grip_return(&reload, true, 380, .14f, TFP_RELOAD_GRIP_APPROACH_M));
-  CHECK(tfp_reload_grip_return(&reload, true, 400, .104f, TFP_RELOAD_GRIP_APPROACH_M));
-  CHECK(tfp_reload_grip_return(&reload, true, 420, .069f, TFP_RELOAD_GRIP_APPROACH_M));
-  CHECK(tfp_reload_grip_return(&reload, true, 440, .137f, TFP_RELOAD_GRIP_APPROACH_M));
-  CHECK(!tfp_reload_grip_return(&reload, true, 460, .18f, TFP_RELOAD_GRIP_APPROACH_M));
-  CHECK(!tfp_reload_grip_return(&reload, true, 480, .10f, TFP_RELOAD_GRIP_APPROACH_M));
+    CHECK(!tfp_reload_grip_return(&reload, true, tick, .45f, TFP_RELOAD_GRIP_APPROACH_M, false));
+  CHECK(!tfp_reload_grip_return(&reload, true, 380, .14f, TFP_RELOAD_GRIP_APPROACH_M, false));
+  CHECK(tfp_reload_grip_return(&reload, true, 400, .104f, TFP_RELOAD_GRIP_APPROACH_M, false));
+  CHECK(tfp_reload_grip_return(&reload, true, 420, .069f, TFP_RELOAD_GRIP_APPROACH_M, false));
+  CHECK(tfp_reload_grip_return(&reload, true, 440, .137f, TFP_RELOAD_GRIP_APPROACH_M, false));
+  CHECK(!tfp_reload_grip_return(&reload, true, 460, .18f, TFP_RELOAD_GRIP_APPROACH_M, false));
+  CHECK(!tfp_reload_grip_return(&reload, true, 480, .10f, TFP_RELOAD_GRIP_APPROACH_M, false));
 
   for (uint64_t tick = 500; tick <= 660; tick += 20)
-    CHECK(!tfp_reload_grip_return(&reload, true, tick, .45f, TFP_RELOAD_GRIP_APPROACH_M));
-  CHECK(!tfp_reload_grip_return(&reload, true, 780, .10f, TFP_RELOAD_GRIP_APPROACH_M));
-  CHECK(!tfp_reload_grip_return(&reload, true, 800, NAN, TFP_RELOAD_GRIP_APPROACH_M));
-  CHECK(!tfp_reload_grip_return(&reload, false, 820, .07f, TFP_RELOAD_GRIP_APPROACH_M));
+    CHECK(!tfp_reload_grip_return(&reload, true, tick, .45f, TFP_RELOAD_GRIP_APPROACH_M, false));
+  CHECK(!tfp_reload_grip_return(&reload, true, 780, .10f, TFP_RELOAD_GRIP_APPROACH_M, false));
+  CHECK(!tfp_reload_grip_return(&reload, true, 800, NAN, TFP_RELOAD_GRIP_APPROACH_M, false));
+  CHECK(!tfp_reload_grip_return(&reload, false, 820, .07f, TFP_RELOAD_GRIP_APPROACH_M, false));
 }
 
 static void test_reload_return_repeated_tick(void) {
   const float approach = TFP_RELOAD_GRIP_APPROACH_M;
   TfpReloadGrip reload = {0};
   for (uint64_t tick = 100; tick <= 200; tick += 20)
-    CHECK(!tfp_reload_grip_return(&reload, true, tick, .42f, approach));
+    CHECK(!tfp_reload_grip_return(&reload, true, tick, .42f, approach, false));
 
-  CHECK(!tfp_reload_grip_return(&reload, true, 220, .14f, approach));
+  CHECK(!tfp_reload_grip_return(&reload, true, 220, .14f, approach, false));
   /* A second draw can read the closer pose before the update clock
    * advances. The next update still needs to see that approach. */
-  CHECK(!tfp_reload_grip_return(&reload, true, 220, .098f, approach));
-  CHECK(tfp_reload_grip_return(&reload, true, 240, .098f, approach));
+  CHECK(!tfp_reload_grip_return(&reload, true, 220, .098f, approach, false));
+  CHECK(tfp_reload_grip_return(&reload, true, 240, .098f, approach, false));
 
   /* A departure still releases the hold immediately, even on a repeat. */
-  CHECK(!tfp_reload_grip_return(&reload, true, 240, .29f, approach));
-  CHECK(!tfp_reload_grip_return(&reload, true, 240, .095f, approach));
+  CHECK(!tfp_reload_grip_return(&reload, true, 240, .29f, approach, false));
+  CHECK(!tfp_reload_grip_return(&reload, true, 240, .095f, approach, false));
   for (uint64_t tick = 260; tick <= 340; tick += 20) {
-    CHECK(!tfp_reload_grip_return(&reload, true, tick, .39f, approach));
-    CHECK(!tfp_reload_grip_return(&reload, true, tick, .16f, approach));
+    CHECK(!tfp_reload_grip_return(&reload, true, tick, .39f, approach, false));
+    CHECK(!tfp_reload_grip_return(&reload, true, tick, .16f, approach, false));
   }
-  CHECK(tfp_reload_grip_return(&reload, true, 360, .092f, approach));
+  CHECK(tfp_reload_grip_return(&reload, true, 360, .092f, approach, false));
 }
 
 static void test_fitted_reload_capture(void) {
@@ -1317,15 +1317,20 @@ static void test_fitted_reload_capture(void) {
 static void test_adaptive_reload_return(void) {
   TfpReloadGrip reload = {0};
   for (uint64_t tick = 100; tick <= 240; tick += 20)
-    CHECK(!tfp_reload_grip_return(&reload, true, tick, .46f, tfp_reload_grip_approach(.153f, .32f)));
+    CHECK(!tfp_reload_grip_return(&reload, true, tick, .46f, tfp_reload_grip_approach(.153f, .32f), false));
 
   /* A closer pass during magazine work is still far below the stock grip. */
-  CHECK(!tfp_reload_grip_return(&reload, true, 260, .18f, tfp_reload_grip_approach(.153f, .12f)));
-  CHECK(!tfp_reload_grip_return(&reload, true, 280, .13f, tfp_reload_grip_approach(.153f, .12f)));
-  CHECK(!tfp_reload_grip_return(&reload, true, 300, .25f, tfp_reload_grip_approach(.153f, .12f)));
-  CHECK(!tfp_reload_grip_return(&reload, true, 320, .147f, tfp_reload_grip_approach(.153f, .08f)));
-  CHECK(tfp_reload_grip_return(&reload, true, 340, .139f, tfp_reload_grip_approach(.153f, .06f)));
-  CHECK(tfp_reload_grip_return(&reload, true, 360, .152f, tfp_reload_grip_approach(.153f, .00f)));
+  CHECK(!tfp_reload_grip_return(&reload, true, 260, .18f, tfp_reload_grip_approach(.153f, .12f), false));
+  CHECK(!tfp_reload_grip_return(&reload, true, 280, .13f, tfp_reload_grip_approach(.153f, .12f), false));
+  CHECK(!tfp_reload_grip_return(&reload, true, 300, .25f, tfp_reload_grip_approach(.153f, .12f), false));
+  CHECK(!tfp_reload_grip_return(&reload, true, 320, .147f, tfp_reload_grip_approach(.153f, .08f), false));
+  CHECK(tfp_reload_grip_return(&reload, true, 340, .139f, tfp_reload_grip_approach(.153f, .06f), false));
+  CHECK(tfp_reload_grip_return(&reload, true, 360, .152f, tfp_reload_grip_approach(.153f, .00f), false));
+  /* Fitted Liberator, moving tactical reload. The preceding hold places the
+   * target 174.52 mm from a wrist that is already 0.084 mm from carry. */
+  CHECK(tfp_reload_grip_return(&reload, true, 393, .17452f, .13251f, true));
+  CHECK(!tfp_reload_grip_return(&reload, true, 426, .17452f, .105f, false));
+  CHECK(!tfp_reload_grip_return(&reload, true, 459, .17452f, .13251f, true));
   CHECK(tfp_reload_grip_approach(0, .06f) == TFP_RELOAD_GRIP_APPROACH_M);
   CHECK(tfp_reload_grip_approach(.153f, INFINITY) == TFP_RELOAD_GRIP_APPROACH_M);
   CHECK(tfp_reload_grip_approach(.23f, .06f) == .16f);
