@@ -8781,3 +8781,23 @@ dropped emit on the prior code and exercises both scope exit and entry
 from the hip.
 
 [Callback and draw correlation](../../../work/tests/eruptor-bolt-trace.1QVVIX8E/joined.json)
+
+Build `46d752d` repeated all eight routes on the fitted Eruptor. Both
+same-draw releases passed. With Animated Arms off the casing started
+1.257 mm from the displayed port, previously 65.975 mm. With Animated
+Arms on the casing and port coincided to measurement precision,
+previously 66.280 mm apart. The four matched runs strafed at
+1.994–2.022 m/s between distinct camera position updates. Measuring
+across repeated polls of a stationary matrix had underestimated speed
+in the earlier arms-on control. All eight candidate casings started
+within 1.605 mm of the displayed port.
+
+The simulation can append the new particle before the renderer copies
+its position. In that case the scorer follows the same appended slot
+for at most 5 ms and requires its simulation coordinates to stay fixed
+until the draw copy agrees. Replaying the twelve independent Deadeye
+controls preserved their measured birth positions and draw times.
+
+[Same-draw comparison](../../../work/tests/eruptor-scope-release.ErQagPjB/comparison.json) ·
+[Before and after footage](../../../work/tests/eruptor-scope-release.ErQagPjB/eruptor-before-after.mp4) ·
+[All eight candidate shots](../../../work/tests/eruptor-scope-release.ErQagPjB/measurements.json)
