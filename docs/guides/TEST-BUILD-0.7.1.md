@@ -4,11 +4,12 @@ This preview targets HellForge’s offline game build 25480438. Switch off other
 
 ## Install
 
-1. Close the game and the HellForge launcher.
-2. Extract the bundle. On the Mods page, add the `hellforge-mod.json` in each of the three extracted folders. For a manual installation, copy the folders into HellForge’s `mods` folder.
-3. Enable True First Person and NEST. Enable DBF-MCM if you want the shared settings menu. If you already have compatible versions of the companion mods, keep those installations and add only True First Person.
+Exit the game, then open the Mods page in the HellForge launcher.
 
-The bundle includes NEST 0.8.3-tfp.4 and DBF-MCM 0.1.74-hellforge.4. HellForge imports one mod per ZIP, so extract the three-mod bundle before using Add Mods.
+- **Existing NEST installation.** Add the `TFP-Only.zip` directly with **Add Mods**. This archive contains True First Person only. Keep your current compatible NEST and shared settings installation.
+- **New installation.** Extract the full bundle. Add the manifests from `true-first-person` and `overlay-host` individually. To use the shared DBF-MCM settings menu, also add the `mcm` manifest.
+
+Enable True First Person and one copy of NEST for the settings panel and placement editor. The full bundle supplies NEST 0.8.3-tfp.4 and DBF-MCM 0.1.74-hellforge.4.
 
 ## Use
 
