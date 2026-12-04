@@ -563,6 +563,9 @@ static void test_shoulder_speed(void) {
       const TfpOffhandResult res = run(&s, &a, way ? &near : &far, true, 1 / 30.0, 1);
       const double moved = fabs(res.shoulder_m - last);
       CHECK(moved <= .02 + 1e-6);
+      if (res.shoulder_limited) CHECK(res.cut && fabs(moved - .02) < 1e-6);
+      if (fabs(moved - .02) < 1e-6) CHECK(res.shoulder_limited);
+      CHECK(!res.endpoint_limited);
       if (moved > most) most = moved;
       last = res.shoulder_m;
       if (!there && fabs(res.shoulder_m - (way ? 0 : lack)) < 1e-5) there = i + 1;
