@@ -9047,3 +9047,15 @@ after reload cleared, versus 132 ms on RC13. On the first clear draw it was
 within 0.11 mm of the standing support-wrist offset. The candidate still
 needs a live regression on the fitted Liberator. [Timing and grip measurements](../../../work/tests/adjudicator-node-return.9bFTKUIe/comparison.json)
 and [captured reload](../../../work/tests/adjudicator-node-return.9bFTKUIe/arms-on/adjudicator-tactical.mp4).
+
+The fitted Liberator regression on this DLL ran both Animated Arms settings
+in the same clean-profile Riggs’ Room session. Each take began with 45 rounds,
+fired to 43 on the strafe, then reloaded to 46 and used one spare. In each
+mode the third draw at or after reload exit started three consecutive wrist
+samples within 10 mm of standing carry, 66 ms after exit. On RC13 the same
+measure was 67 ms with arms on and 68 ms with arms off. Across 45 strafe
+draws per mode, the largest support-wrist offset from standing was 0.123 mm
+on and 0.148 mm off. On the first clear draw the wrist was still 42.0 mm
+from standing with arms on and 35.2 mm with arms off. This check covers one
+moving tactical reload each. [Both measurements](../../../work/tests/node-return-liberator.kvjDXqtf/arms-comparison.json)
+and [arms-on footage](../../../work/tests/node-return-liberator.kvjDXqtf/arms-on/liberator-default.mp4).
