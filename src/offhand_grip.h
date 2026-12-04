@@ -167,6 +167,7 @@ typedef struct TfpOffhand {
   double body[3][3][3];   /* the drive's local rotations last frame */
   bool pinned;            /* set by the caller each frame: the body's own hand is on the target (the game pins it there);
                            * once held, the drawn hand's distance from the target is then not asked (round 36b) */
+  bool release_with_animation; /* yield to the native magazine reach while removing the fitted grip correction */
   bool track_target;      /* follow a confirmed first-person grip directly once the hand is fully planted */
   bool freeze_return;      /* use the three joint poses captured at the start of this reload recovery */
   bool return_frozen, return_owned;
@@ -659,7 +660,9 @@ static inline TfpOffhandResult tfp_offhand_step(TfpOffhand *s, TfpGraftMatrix *u
     } else {
       double from[3][3], to[3][3];
       bool held;
-      if (s->active) memcpy(from, s->o[j], sizeof from);
+      if (s->active && s->release_with_animation && !wanted && !s->return_owned)
+        tfp_og_rmul(s->c[j], L[j].r, from);
+      else if (s->active) memcpy(from, s->o[j], sizeof from);
       else memcpy(from, L[j].r, sizeof from);
       tfp_og_rmul(want[j], L[j].r, to);
       const double moved = tfp_og_towards(from, to, follow ? TFP_OG_PI : limit, next[j], &held);

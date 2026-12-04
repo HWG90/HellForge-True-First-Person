@@ -312,6 +312,25 @@ static void test_release(void) {
   } while (s.active && ++frames < 200);
   CHECK(!s.active && frames > 1 && frames < 60 && !memcmp(&a, &base, sizeof a) && res.reason == TFP_OG_IDLE);
 }
+/* Once the grip correction has decayed, a rapid native magazine reach
+ * must not acquire a new correction just because the last draw was still. */
+static void test_magazine_reach_release(void) {
+  const Arm base = model();
+  Arm moving = base;
+  const double axis[3] = {0, 0, 1};
+  double turned[3][3];
+  rotation(axis, -1.5, turned);
+  moving.upper = matrix(turned, SHOULDER);
+  TfpOffhand state;
+  tfp_offhand_reset(&state);
+  state.active = state.release_with_animation = true;
+  const TfpOgFrame previous = tfp_og_frame(&base.upper);
+  memcpy(state.o[0], previous.r, sizeof previous.r);
+  const Arm native = moving;
+  tfp_offhand_step(&state, &moving.upper, &moving.fore, &moving.hand, NULL, false, 1. / 30.);
+  CHECK(!state.active && !memcmp(&moving, &native, sizeof moving));
+}
+
 /* Random target paths, held, with jumps and with the target dropping out: no written joint ever turns more than the
  * frame's limit, at 8, 16.7, 33.3 and 50 ms a frame. */
 static void test_step_limit(void) {
@@ -1474,6 +1493,7 @@ int main(void) {
   test_refused();
   test_too_far_keep();
   test_release();
+  test_magazine_reach_release();
   test_step_limit();
   test_behind();
   test_short_way();

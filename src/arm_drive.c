@@ -2794,6 +2794,8 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   /* A settled hand must follow its fitted grip through a change in the native arm pose. Keep the reach's normal
    * acquisition and release when the grip is new or the game takes the hand away. */
   d.grip.ik.track_target = have && same_grip;
+  d.grip.ik.release_with_animation = carry_pose && reloading && !wanted &&
+      d.grip.reload_retention == TFP_RELOAD_GRIP_RELEASED;
   /* Let the hip reach approach from one sampled chain. The last
    * frames of the native reload can pull that chain back from the grip. */
   const bool hip_return = !aiming && !aimed_reload && !recovering;
