@@ -663,6 +663,83 @@ static bool meter_is_applied(void) { /* the meter's commanded shift is what the 
   return applied_is(pose.meter.shift[0], pose.meter.shift[1], pose.meter.shift[2]);
 }
 
+static int hip_return(const TfpOpsPoseHelper *H, const TfpOpsHelperConfig *base) {
+  TfpOpsHelperConfig c = *base;
+  c.blend_ms = 180;
+  TfpOpsText why;
+  TfpOpsHandle *handle = NULL;
+  TfpOpsHelperStats stats;
+  void *native = NULL;
+  bool has_stats = false;
+  pose_world_third_person();
+  CHECK(H->prepare(H->user, &c, &native, &why) == TFP_OPS_TRUE);
+  CHECK(H->begin(H->user, &c, native, &handle, &why) == TFP_OPS_TRUE);
+  pose_world_first_person();
+  game_frame(handle, &stats, 300);
+  CHECK(H->set_placement(H->user, handle, .076, .15, -.017, &why) == TFP_OPS_TRUE);
+  TfpOpsPhase phase = {.has_epoch = true, .has_progress = true, .epoch = 1, .progress = 1, .ads = 1};
+  pose_world_aim(1);
+  CHECK(H->transition(H->user, handle, &phase, &why) == TFP_OPS_TRUE);
+  game_frame(handle, &stats, 16);
+  CHECK(stats.blend == 0 && applied_is(0, 0, 0));
+  pose_world_aim(0);
+  phase.epoch++; phase.progress = 0; phase.ads = 0;
+  CHECK(H->transition(H->user, handle, &phase, &why) == TFP_OPS_TRUE);
+  game_frame(handle, &stats, 16);
+  CHECK(stats.blend == 0 && applied_is(0, 0, 0));
+  float previous[3] = {forwarded[0], forwarded[1], forwarded[2]};
+  double peak = 0;
+  for (int frame = 1; frame <= 10; ++frame) {
+    phase.progress = fmin(1, frame * 33.0 / 180);
+    CHECK(H->transition(H->user, handle, &phase, &why) == TFP_OPS_TRUE);
+    const double x = frame < 5 ? .076 + (.114 - .076) * frame / 5 : .114;
+    const double y = frame < 5 ? .15 + .10 * frame / 5 : .25;
+    const double z = frame < 5 ? -.017 - .067 * frame / 5 : -.084;
+    CHECK(H->set_placement(H->user, handle, x, y, z, &why) == TFP_OPS_TRUE);
+    game_frame(handle, &stats, 33);
+    CHECK(meter_is_applied());
+    if (frame == 6) CHECK(stats.blend < .8);
+    const double dx = forwarded[0] - previous[0], dy = forwarded[1] - previous[1], dz = forwarded[2] - previous[2];
+    peak = fmax(peak, sqrt(dx*dx + dy*dy + dz*dz));
+    memcpy(previous, forwarded, sizeof previous);
+  }
+  CHECK(peak < .060 && stats.blend == 1 && applied_is(.114, .25, -.084));
+
+  /* A second aim issued during a wide return takes over at the drawn weight. */
+  pose_world_aim(1);
+  phase.epoch++; phase.ads = 1;
+  CHECK(H->transition(H->user, handle, &phase, &why) == TFP_OPS_TRUE);
+  game_frame(handle, &stats, 16);
+  pose_world_aim(0);
+  phase.epoch++; phase.progress = 0; phase.ads = 0;
+  CHECK(H->transition(H->user, handle, &phase, &why) == TFP_OPS_TRUE);
+  game_frame(handle, &stats, 16);
+  phase.progress = .5;
+  CHECK(H->transition(H->user, handle, &phase, &why) == TFP_OPS_TRUE);
+  game_frame(handle, &stats, 90);
+  const double interrupted = stats.blend;
+  CHECK(interrupted > 0 && interrupted < .5);
+  pose_world_aim(1);
+  phase.epoch++; phase.progress = 0; phase.ads = 1;
+  CHECK(H->transition(H->user, handle, &phase, &why) == TFP_OPS_TRUE);
+  game_frame(handle, &stats, 16);
+  CHECK(near(stats.blend, interrupted, 1e-6) && meter_is_applied());
+  phase.progress = 1;
+  CHECK(H->transition(H->user, handle, &phase, &why) == TFP_OPS_TRUE);
+  game_frame(handle, &stats, 180);
+  CHECK(stats.blend == 0 && applied_is(0, 0, 0));
+
+  CHECK(H->set_placement(H->user, handle, .04, .04, 0, &why) == TFP_OPS_TRUE);
+  pose_world_aim(0);
+  phase.epoch++; phase.progress = .5; phase.ads = 0;
+  CHECK(H->transition(H->user, handle, &phase, &why) == TFP_OPS_TRUE);
+  game_frame(handle, &stats, 16);
+  CHECK(stats.blend == .5 && applied_is(.02, .02, 0));
+  CHECK(H->finish(H->user, handle, &has_stats, &stats, &why) == TFP_OPS_TRUE);
+  pose_world_third_person();
+  return 0;
+}
+
 /* ---- round 20, the review's B1 (2026-11-24): the gun and the near clip, frame by frame ----
  * The pose helper moves the gun toward the eye in one frame; the near clip has to be there in the same frame, or it
  * stands behind the sight's rear and cuts into the sight. Here both real helpers, each on its own fake game memory
@@ -1714,6 +1791,7 @@ static int real(void) {
   if (ads_frames(H, &c)) return 1;
   if (ads_zoom_frames(H, &c)) return 1;
   if (ads_default_frames(H, &c)) return 1;
+  if (hip_return(H, &c)) return 1;
   CHECK(lock_faults == 0 && lock_depth[0] == 0 && lock_depth[1] == 0);
   return 0;
 }

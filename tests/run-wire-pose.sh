@@ -14,7 +14,7 @@ if [ "$(uname -s)" != Linux ] || ! command -v "$TFP_CXX" >/dev/null; then
 fi
 TFP_WORK="$TFP_ROOT/work/tests/wire_pose"
 mkdir -p "$TFP_WORK"
-TFP_FLAGS=(-ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -g -I "$TFP_ROOT/src" -I "$TFP_ROOT/tests")
+TFP_FLAGS=(-DTFP_FEEL=1 -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -g -I "$TFP_ROOT/src" -I "$TFP_ROOT/tests")
 TFP_OBJECTS=()
 for tfp_unit in wire_pose pose_adapter pose_helper wire_rt wire_off wire_recovery wire_log tfp_runtime backend_ops controller recovery \
     transition camera_adapter fov_adapter near_adapter blur_adapter near_helper; do

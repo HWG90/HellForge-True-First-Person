@@ -7938,6 +7938,29 @@ restored the fitted Adjudicator and saved settings.
 [Camera and weapon step](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-sprint-aim.itUqGl9o/exit-peak.json) ·
 [Matched aim-exit footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-sprint-aim.itUqGl9o/liberator-aim-exit-comparison.mp4)
 
+#### Ease the added hip placement after aim exit
+
+A second standing capture paired the live game's rig setter input
+with the local transform actually written on the same draw. The visible
+port stepped 82.3 mm with Animated Arms off and 83.6 mm with it on.
+The native setter input moved 0.005 and 0.036 mm on those draws.
+The added placement moved 83.4 and 84.6 mm, respectively.
+
+The feel build now gives a large translation more time when the rig
+leaves full aim. The offset begins at the drawn weight and returns to
+the existing hip pose. Smaller translations use the shared phase.
+A new aim takes over at the weight already drawn. The sight seat
+continues to follow the same weight as the hip translation.
+
+Replaying the captured transforms through the C curve, with either
+of the first two zero-weight draws as the handoff, took 299–317 ms.
+The peak hip-translation step fell from 82.7–82.9 mm to 47.0–56.3 mm.
+Those figures measure the added translation in offline replay.
+The candidate still needs a moving and standing comparison in Riggs' Room.
+
+[RC4 setter trace](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-aim-placement.71Oh5UXw/placement-report.json) ·
+[C curve replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-aim-placement.71Oh5UXw/replay-weights.json)
+
 [Hip and full-aim control](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/report.json) ·
 [Full-aim move ordering](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/provenance/move-ordering.json) ·
 [C replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/replay.log)

@@ -306,6 +306,9 @@ typedef struct Policy {
   float ads_share; /* not in retail (round 20): the share of the sight's pull, src/ads_seat.h */
   float rotation[4]; /* {0,0,0,1} */
   TfpPhase shared; float weight, target /* 1 */, start_weight; uint64_t blend_start;
+#ifdef TFP_FEEL
+  uint32_t hip_return_ms;
+#endif
   /* Entry guard and trace for rig node 5's rotation (see entry_rotation). */
   bool entry_position_seen, steady;
   uint64_t armed_at; bool guard_have[2], guard_seen; uint32_t guarded, trace_count, guard_still; float guard_previous[4];
@@ -1531,6 +1534,27 @@ static void position_locked(uint32_t unit, uint32_t node, const float *pose, uin
   /* A shared phase changes only our common rig modifier. Every callback
    * still consumes the current native arm/weapon animation without filtering. */
   const float target = policy.full_ads ? 0.0f : 1.0f;
+#ifdef TFP_FEEL
+  if (policy.full_ads && policy.hip_return_ms) {
+    policy.hip_return_ms = 0;
+    policy.target = target;
+    policy.start_weight = policy.weight;
+    policy.blend_start = now;
+  } else if (!policy.full_ads && policy.target == 0.0f) {
+    const float placement[] = {policy.c.offset_x + policy.motion[0], policy.c.offset_y + policy.motion[1],
+                               policy.c.offset_z + policy.motion[2]};
+    policy.hip_return_ms = tfp_hip_return_duration(placement, policy.weight, policy.c.blend_ms);
+    if (policy.hip_return_ms) {
+      policy.target = target;
+      policy.start_weight = policy.weight;
+      policy.blend_start = now;
+    }
+  }
+  if (policy.hip_return_ms) {
+    policy.weight = tfp_hip_return_weight(policy.start_weight, now - policy.blend_start, policy.hip_return_ms);
+    if (policy.weight == 1.0f) policy.hip_return_ms = 0;
+  } else
+#endif
   if (tfp_phase_matches(&policy.shared, policy.full_ads, now)) {
     policy.weight += (target - policy.weight)*tfp_phase_step(&policy.shared, policy.full_ads);
     policy.target = target; policy.start_weight = policy.weight; policy.blend_start = now;

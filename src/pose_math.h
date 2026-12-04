@@ -51,6 +51,21 @@ static inline float tfp_phase_step(TfpPhase *s, bool actual_ads) {
   s->used = current; return amount;
 }
 
+/* Large hip offsets need more time to return after lowering the sights.
+ * Size the cubic from the translation already available at the handoff,
+ * while the action profile may still be moving toward its hip value. */
+static inline uint32_t tfp_hip_return_duration(const float placement[3], float from, uint32_t nominal_ms) {
+  const float distance = sqrtf(placement[0]*placement[0] + placement[1]*placement[1] + placement[2]*placement[2]);
+  const float required = distance * (1.0f - from) * (1500.0f / 0.85f);
+  const float span = fminf(required, 360.0f);
+  return isfinite(required) && span > nominal_ms ? (uint32_t)ceilf(span) : 0;
+}
+
+static inline float tfp_hip_return_weight(float from, uint64_t elapsed_ms, uint32_t span_ms) {
+  if (elapsed_ms >= span_ms) return 1.0f;
+  return from + (1.0f - from)*tfp_phase_eased((float)elapsed_ms/(float)span_ms);
+}
+
 /* ---- zoom_input_math.h: the helpers (its own prepare() is not called by the editor) ---- */
 typedef double (*TfpExpFn)(double);
 #define TFP_ZOOM_RAD_TO_DEG 57.2957763671875f /* zin:18 */
