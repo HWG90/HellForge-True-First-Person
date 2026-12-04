@@ -8669,3 +8669,26 @@ insertion samples. Both arm settings loaded 30 rounds from empty and spent one s
 [Before and after at quarter speed](../../../work/tests/bolt-trigger-release.9PuVOTab/bolt-slow.mp4) ·
 [Release frames](../../../work/tests/bolt-trigger-release.9PuVOTab/bolt-comparison.json) ·
 [Hand return while strafing](../../../work/tests/bolt-trigger-release.9PuVOTab/regrip.json)
+
+### Penetrator empty-reload retest on the regular rig
+
+The fitted Penetrator used the same candidate DLL as the Adjudicator bolt test
+and the same four attachments as the earlier RC4 Penetrator recording. Each mode
+started with an empty chamber and magazine. Each loaded 45 rounds and spent one spare.
+The ammo observer recorded magazine insertion, chambering and reload completion
+in the same take as the hand trace and video.
+
+| Animated Arms | Chambered before reload ended | Fitted reach began before reload ended | Sustained grip after reload ended | Largest wrist drift in following strafe |
+| --- | ---: | ---: | ---: | ---: |
+| Off | 468 ms | 71 ms | 68 ms | 0.127 mm |
+| On | 475 ms | 33 ms | 67 ms | 0.112 mm |
+
+Both reaches began after chambering. The earlier RC4 reach began about 1.20 s
+before the reload ended in both modes. With Animated Arms off, that recording
+ended without a sustained regrip. The candidate held contact through both
+subsequent strafes. Contact here requires at least 120 ms within 20 mm of
+the standing wrist position. Frame intervals during reload were at most 40 ms.
+
+[On/off recording](../../../work/tests/penetrator-bolt-handoff.Hlm4pTV8/penetrator-empty-reload.mp4) ·
+[Comparison with RC4](../../../work/tests/penetrator-bolt-handoff.Hlm4pTV8/comparison.json) ·
+[Chamber and reach timings](../../../work/tests/penetrator-bolt-handoff.Hlm4pTV8/chamber-handoff.json)
