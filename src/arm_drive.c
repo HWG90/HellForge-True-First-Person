@@ -2690,6 +2690,12 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
     else if (d.grip.aim_reload.has_hold && isfinite(d.vis.entry_m) && d.vis.entry_m >= .28f)
       d.grip.aim_reload.departed = true;
   }
+  /* The carry plant already blends its saved fitted arm into the live
+   * magazine reach. On an empty reload, yield the underlying chain until
+   * the bolt has chambered and the native wrist starts its return. */
+  if (carry_pose && d.plant.arm[0].has && guided && reloading && d.grip.reload_empty &&
+      !aimed_reload && !wanted && !returning && d.grip.ik.active)
+    tfp_offhand_reset(&d.grip.ik);
   const bool correct = wanted || d.grip.ik.active || d.grip.ik.weight > 0 || d.grip.finger_weight > 0;
   if (!correct && !save_reload) {
     tfp_reload_capture(&d.grip.reload_capture, returning, false, false, d.now);

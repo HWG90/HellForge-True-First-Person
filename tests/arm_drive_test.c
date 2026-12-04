@@ -5927,7 +5927,7 @@ static void test_scene_casing_alignment(void) {
   }
 }
 
-static TfpArmHands planted_draw(uint64_t at) {
+static TfpArmHands planted_draw_pair(uint64_t at, TfpArmHands *entry) {
   evaluate_all(RIG);
   evaluate_all(GUN);
   tfp_arm_drive_set_rest(at, TFP_ARM_REST_STAND, 0);
@@ -5935,8 +5935,11 @@ static TfpArmHands planted_draw(uint64_t at) {
   TfpArmHands rows[2];
   CHECK(tfp_arm_drive_hand_take(rows, 2) == 2 && rows[1].written && rows[1].planted);
   if (put_back) tfp_arm_drive_after_render();
+  if (entry) *entry = rows[0];
   return rows[1];
 }
+
+static TfpArmHands planted_draw(uint64_t at) { return planted_draw_pair(at, NULL); }
 
 static float hand_trace_gap(const float a[3], const float b[3]) {
   const float dx = a[0] - b[0], dy = a[1] - b[1], dz = a[2] - b[2];
@@ -6695,8 +6698,19 @@ static void test_hip_reload_regrip(ReloadFixture fixture) {
   TfpGraftLocal wrist = game_locals[13];
   wrist.position[1] += .48f;
   put(locals_of(RIG) + 64 * 13, &wrist, sizeof wrist);
-  for (uint64_t now = 2816; now < 3136; now += 16)
-    CHECK(!planted_draw(now).has_reach);
+  for (uint64_t now = 2816; now < 3136; now += 16) {
+    if (fixture == RELOAD_LIBERATOR_EMPTY) {
+      const TfpGraftLocal shoulder = tfp_graft_bend_z(game_locals[10], 45.f * sinf((now - 2816) * .023f));
+      put(locals_of(RIG) + 64 * 10, &shoulder, sizeof shoulder);
+    }
+    TfpArmHands entry;
+    const TfpArmHands drawn = planted_draw_pair(now, &entry);
+    CHECK(!drawn.has_reach);
+    if (fixture == RELOAD_LIBERATOR_EMPTY && drawn.left_plant == 0)
+      CHECK(hand_trace_gap(drawn.left_wrist, entry.left_wrist) < .001f);
+  }
+  if (fixture == RELOAD_LIBERATOR_EMPTY)
+    put(locals_of(RIG) + 64 * 10, &game_locals[10], sizeof wrist);
   put(locals_of(RIG) + 64 * 13, &game_locals[13], sizeof wrist);
   evaluate_all(RIG), evaluate_all(GUN);
 

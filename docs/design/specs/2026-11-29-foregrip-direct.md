@@ -8634,3 +8634,21 @@ the pump emitting roughly 500 ms after the shot.
 [Punisher recording](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-normal-launch.HqS3Xv1O/punisher-pump-reload.mp4)
 
 [Matched Adjudicator comparisons for both arm settings](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-aim-default-retake.ztcGa9qG/adjudicator-qualified.json)
+
+### Fitted Liberator empty reload while strafing
+
+With Animated Arms enabled, the previous build displaced the support wrist by a median
+of 113.81 mm during magazine insertion. The empty reload now hands the underlying arm
+back to the native animation when the fitted foregrip releases. The existing planted
+pose handles the initial blend, and the fitted reach resumes on the chambered return.
+
+In Riggs’ Room the support wrist followed the native wrist to the trace's 0.01 mm
+resolution on all 17 insertion samples with Animated Arms on and off. The replacement
+magazine stayed in the support hand in the recording. Both empty reloads loaded 45
+rounds and spent one spare. With Animated Arms on, the hand returned within 5 mm of
+its pre-reload position 166 ms after the last reload sample. It stayed within 0.18 mm
+of that position over the following 59 strafing samples. This capture covers hip fire
+on the Liberator with four verified attachments.
+
+[Before and after recording](../../../work/tests/empty-magazine-release.vG14KVvl/empty-reload-before-after.mp4) ·
+[Pose measurements](../../../work/tests/empty-magazine-release.vG14KVvl/comparison.json)
