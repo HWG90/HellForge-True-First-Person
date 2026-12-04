@@ -32,4 +32,4 @@ Enable True First Person and one copy of NEST for the settings panel and placeme
 - The camera-fix build reduces the camera jump when you draw your sidearm while moving during a reload.
 - The first attached draw and the exit from a sprint vault have gentler camera and weapon transitions.
 
-The Liberator with a Vertical Grip was the main test setup. Reload checks also covered fitted Adjudicator and Punisher Plasma loadouts. Grip positioning can vary by weapon and attachment. The private first-person rig is a separate preview.
+The Liberator with a Vertical Grip was the main test setup. RC25 also tested interrupted reloads on the fitted Diligence and Adjudicator with **Steady arms while moving** both on and off. Earlier reload checks covered the Punisher Plasma. Grip positioning can vary by weapon and attachment. The private first-person rig is a separate preview.
