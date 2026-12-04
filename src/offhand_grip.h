@@ -322,7 +322,7 @@ static inline double tfp_og_towards(const double from[3][3], const double to[3][
  * after a hip reload. Only the final hand orientation is presented this way.
  * The magazine animation, elbow and wrist position use the ordinary solve. */
 static inline bool tfp_og_present_carry_wrist(TfpOffhand *s, TfpGraftMatrix arm[3],
-                                              const TfpGraftMatrix *mount, double seconds) {
+                                              const TfpGraftMatrix *mount, double seconds, double to_target_m) {
   const TfpOgFrame upper = tfp_og_frame(&arm[0]), fore = tfp_og_frame(&arm[1]);
   const TfpOgFrame hand = tfp_og_frame(&arm[2]), grip = tfp_og_frame(mount);
   double parent[3][3], wrist[3][3], relative[3][3];
@@ -333,7 +333,16 @@ static inline bool tfp_og_present_carry_wrist(TfpOffhand *s, TfpGraftMatrix arm[
   if (s->has_carry_wrist) {
     const double dt = seconds >= 0 && seconds <= .25 ? seconds : 0;
     double shown[3][3];
-    tfp_og_towards(s->carry_wrist, relative, 200 * (TFP_OG_PI / 180) * dt, shown, &limited);
+    double limit = 200 * (TFP_OG_PI / 180) * dt;
+    /* Ease out the angular limit over the last 30 mm of the solved reach.
+     * At contact the palm takes the fitted orientation on the same draw. */
+    if (dt > 0 && to_target_m < .030) {
+      const double x = fmax(0, to_target_m / .030);
+      const double share = x * x * (3 - 2 * x);
+      const double angle = tfp_og_angle(relative, s->carry_wrist);
+      limit = angle - share * fmax(0, angle - limit);
+    }
+    tfp_og_towards(s->carry_wrist, relative, limit, shown, &limited);
     memcpy(relative, shown, sizeof relative);
     if (limited) {
       tfp_og_rmul(relative, grip.r, wrist);

@@ -611,30 +611,37 @@ static void test_reload_wrist_turn_in_grip_space(void) {
   TfpGraftMatrix grip = matrix(id, zero);
   TfpOffhand s = {0};
   const double dt = 1. / 30, step = 200 * dt;
-  CHECK(!tfp_og_present_carry_wrist(&s, arm, &grip, dt));
+  CHECK(!tfp_og_present_carry_wrist(&s, arm, &grip, dt, .040));
   /* Turn the entire mount together. Even a zero-time draw should follow it. */
   double r[3][3];
   rotation(axis, .43, r);
   grip = matrix(r, zero);
   arm[0] = tfp_graft_product(&base.upper, &grip);
-  CHECK(!tfp_og_present_carry_wrist(&s, arm, &grip, dt));
+  CHECK(!tfp_og_present_carry_wrist(&s, arm, &grip, dt, .040));
   CHECK(!memcmp(&arm[2], &base.hand, sizeof base.hand));
   /* An independent turn at the wrist is paced and leaves both bones in place. */
   const TfpGraftMatrix turn = matrix(r, zero);
   const TfpGraftMatrix target = tfp_graft_product(&turn, &base.hand);
   arm[2] = target;
   const TfpGraftMatrix upper = arm[0];
-  CHECK(tfp_og_present_carry_wrist(&s, arm, &grip, dt));
+  CHECK(tfp_og_present_carry_wrist(&s, arm, &grip, dt, .040));
   CHECK(fabs(degrees(&base.hand, &arm[2]) - step) < .002);
   CHECK(!memcmp(&arm[2].values[12], &target.values[12], 4*sizeof(float)));
   CHECK(!memcmp(arm, &upper, sizeof upper) && !memcmp(&arm[1], &base.fore, sizeof base.fore));
+  TfpOffhand close = s;
+  TfpGraftMatrix landing[] = {arm[0], arm[1], target};
+  CHECK(tfp_og_present_carry_wrist(&close, landing, &grip, dt, .015));
+  CHECK(degrees(&base.hand, &landing[2]) > 2 * step);
+  landing[2] = target;
+  CHECK(!tfp_og_present_carry_wrist(&close, landing, &grip, dt, 0));
+  CHECK(!memcmp(&landing[2], &target, sizeof target));
   const TfpGraftMatrix previous = arm[2];
   arm[2] = target;
-  CHECK(tfp_og_present_carry_wrist(&s, arm, &grip, 0));
+  CHECK(tfp_og_present_carry_wrist(&s, arm, &grip, 0, .040));
   CHECK(degrees(&previous, &arm[2]) < .04);
   for (unsigned i = 0; i < 4; ++i) {
     arm[2] = target;
-    tfp_og_present_carry_wrist(&s, arm, &grip, dt);
+    tfp_og_present_carry_wrist(&s, arm, &grip, dt, .040);
   }
   CHECK(!memcmp(&arm[2], &target, sizeof target));
 }

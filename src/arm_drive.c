@@ -2921,7 +2921,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
         !d.grip.action && !returning && !recovering && !d.grip.hip_reload_at;
     r = tfp_offhand_step(&d.grip.ik, &arm[0], &arm[1], &arm[2], have ? &aim : NULL, have, seated_release ? 0 : seconds);
     if (pace_wrist && have && (r.reason == TFP_OG_EASING || r.reason == TFP_OG_HELD)) {
-      if (tfp_og_present_carry_wrist(&d.grip.ik, arm, &mount, seconds)) {
+      if (tfp_og_present_carry_wrist(&d.grip.ik, arm, &mount, seconds, r.to_target_m)) {
         r.reason = TFP_OG_EASING;
         r.carry_wrist_limited = r.cut = true;
       }
