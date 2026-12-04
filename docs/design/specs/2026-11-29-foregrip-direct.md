@@ -9668,3 +9668,30 @@ frames were 30–40 ms apart. The stock third-person Adjudicator traces in
 33.5 ms strafing right and 31.4 ms strafing left. Those stock routes used
 a steady heading. They establish the usual draw cadence; they do not
 measure a stock turn and reversal.
+
+### Matched turning shots and interrupted reloads
+
+Riggs’ Room session `3aa9c7a71f8f417ebcd163ba754a7c8d` ran `15955a9`
+at 30 FPS with the same fitted Adjudicator in both views. Each route
+requested a strafe reversal and turn before firing. The delay from the
+renderer event to the first submitted casing was 2.2–2.6 ms.
+
+| View | Turn input | First casing travel over 1 mm after birth | Distance from prior port at birth |
+| --- | --- | ---: | ---: |
+| Stock third person | Left | 33.29 ms | — |
+| Stock third person | Right | 33.34 ms | — |
+| First person, steady arms off | Left | 33.07 ms | 21.84 mm |
+| First person, steady arms off | Right | 32.93 ms | 24.13 mm |
+
+Both first-person casings were centered on the current port at birth.
+The right-turn stock shot had a 202 ms gap in camera sampling around
+the shot. Its casing draw and travel were measurable, but its turn speed
+and strafe reversal could not be confirmed from camera motion.
+
+With continuous strafing in first person, an interrupted reload that
+retained the magazine regained grip contact in four draws (133 ms with
+steady arms off, 135 ms on). Interrupting during the chamber-only stage
+took seven draws (234 ms off, 235 ms on). The camera traveled at least
+136 mm per draw through all four returns. Compare future shoulder changes
+at the same reload stage and measure peak palm displacement as well as
+time to regain contact.
