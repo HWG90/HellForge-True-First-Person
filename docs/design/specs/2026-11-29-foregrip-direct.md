@@ -8513,3 +8513,22 @@ five to ten percent longer than the recent renderer interval.
 
 [Standing retake](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-render-budget.AyXsDk5K/render-clock-verdict.json) ·
 [Revised source and build receipt](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-cadence-guard.gdjZGHU3/staged/receipt.json)
+
+The isolated game-window retake recorded both arm settings on
+both routes at roughly 118 primary draws per second. With Animated
+Arms enabled, the standing elbow peaked at 0.357 m/s and settled
+after 900 ms. The settling limit was 883 ms. Strafing reduced the
+largest measured step from 7.20 mm on RC4 to 2.96 mm, but the peak
+speed was 0.390 m/s against the 0.380 m/s limit. The largest
+support palm gap was 0.193 mm across the two routes with Animated
+Arms enabled.
+
+The two remaining strafe peaks arrived on shorter renderer
+intervals than either interval in the cap's history. Pose writes
+had been steady before both peaks. The tested renderer history
+therefore did not predict those shorter draws. Keep the revised
+cap staged while both release checks remain open.
+
+[Renderer-timed verdict](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-cadence-guard.gdjZGHU3/render-clock-verdict.json) ·
+[Strafe clock pairs](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-cadence-guard.gdjZGHU3/dual-clock-report.json) ·
+[Half-speed strafe comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-cadence-guard.gdjZGHU3/liberator-moving-aim-release.mp4)
