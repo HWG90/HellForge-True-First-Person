@@ -635,7 +635,10 @@ static void test_reload_landing_frame_rates(void) {
     while (frame < fps && last < target_shift - 1e-5) {
       const double next = run(&s, &a, &far, true, dt, 1).shoulder_m;
       CHECK(next >= last - 1e-6 && next <= target_shift + 1e-5);
-      CHECK(next - last <= .5 * (TFP_OG_SHOULDER_MPS + TFP_OG_RELEASE_MPS) * dt + 1e-6);
+      /* In the Diligence late return, once wrist rotation settles, the
+       * palm travels almost exactly as far as the shoulder. Allow 25 mm
+       * at 30 FPS, scaled to the duration of a draw. */
+      CHECK(next - last <= .75 * dt + 1e-6);
       last = next;
       ++frame;
     }

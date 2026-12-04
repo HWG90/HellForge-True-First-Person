@@ -51,6 +51,7 @@ enum { TFP_OG_UPPER = 0, TFP_OG_FORE = 2, TFP_OG_HAND = 3 };
 #define TFP_OG_REACH_KEEP 1.18  /* ...and one held already is let go only beyond this share (round 26) */
 #define TFP_OG_SHOULDER .21     /* the shoulder comes forward by at most this share of the arm's length (round 26) */
 #define TFP_OG_SHOULDER_MPS .6  /* ...moving by at most this many metres a second */
+#define TFP_OG_RETURN_MPS .75   /* shoulder speed as the fitted hand settles after a reload */
 #define TFP_OG_RELEASE_MPS 1.3  /* endpoint speed during a captured reload reach and its handoff */
 #define TFP_OG_SHIFT_M .60      /* a target further than this from the hand the body's pose drew is not taken... */
 #define TFP_OG_SHIFT_KEEP_M .75 /* ...and one held already is let go only beyond this (round 36b; not asked while pinned) */
@@ -725,7 +726,7 @@ static inline TfpOffhandResult tfp_offhand_step(TfpOffhand *s, TfpGraftMatrix *u
       /* Introduce shoulder travel during the second half of the return.
        * Spread the same reach over more draws while the wrist settles. */
       const double blend = (w - .5) * 2;
-      speed = fmin(speed + .5 * (TFP_OG_RELEASE_MPS - speed) * blend * share, fmax(speed, gap / ramp_s));
+      speed = fmin(speed + (TFP_OG_RETURN_MPS - speed) * blend * share, fmax(speed, gap / ramp_s));
       s->shoulder_return_s = fmin(ramp_s, s->shoulder_return_s + seconds);
     } else s->shoulder_return_s = 0;
     const double may = speed * seconds;
