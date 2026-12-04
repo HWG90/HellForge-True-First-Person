@@ -604,6 +604,40 @@ static void test_shoulder_speed(void) {
            way ? "back to 0.9 of the arm" : "from 0.9 to 1.149 of the arm", most, way ? "back" : "0.106 m forward", there);
   }
 }
+static void test_reload_wrist_turn_in_grip_space(void) {
+  const double id[3][3] = {{1,0,0},{0,1,0},{0,0,1}}, zero[3] = {0}, axis[3] = {0,1,0};
+  const Arm base = model();
+  TfpGraftMatrix arm[] = {base.upper, base.fore, base.hand};
+  TfpGraftMatrix grip = matrix(id, zero);
+  TfpOffhand s = {0};
+  const double dt = 1. / 30, step = 200 * dt;
+  CHECK(!tfp_og_present_carry_wrist(&s, arm, &grip, dt));
+  /* Turn the entire mount together. Even a zero-time draw should follow it. */
+  double r[3][3];
+  rotation(axis, .43, r);
+  grip = matrix(r, zero);
+  arm[0] = tfp_graft_product(&base.upper, &grip);
+  CHECK(!tfp_og_present_carry_wrist(&s, arm, &grip, dt));
+  CHECK(!memcmp(&arm[2], &base.hand, sizeof base.hand));
+  /* An independent turn at the wrist is paced and leaves both bones in place. */
+  const TfpGraftMatrix turn = matrix(r, zero);
+  const TfpGraftMatrix target = tfp_graft_product(&turn, &base.hand);
+  arm[2] = target;
+  const TfpGraftMatrix upper = arm[0];
+  CHECK(tfp_og_present_carry_wrist(&s, arm, &grip, dt));
+  CHECK(fabs(degrees(&base.hand, &arm[2]) - step) < .002);
+  CHECK(!memcmp(&arm[2].values[12], &target.values[12], 4*sizeof(float)));
+  CHECK(!memcmp(arm, &upper, sizeof upper) && !memcmp(&arm[1], &base.fore, sizeof base.fore));
+  const TfpGraftMatrix previous = arm[2];
+  arm[2] = target;
+  CHECK(tfp_og_present_carry_wrist(&s, arm, &grip, 0));
+  CHECK(degrees(&previous, &arm[2]) < .04);
+  for (unsigned i = 0; i < 4; ++i) {
+    arm[2] = target;
+    tfp_og_present_carry_wrist(&s, arm, &grip, dt);
+  }
+  CHECK(!memcmp(&arm[2], &target, sizeof target));
+}
 static void test_shoulder_reload_landing(void) {
   TfpOffhand s;
   tfp_offhand_reset(&s);
@@ -1653,6 +1687,7 @@ int main(void) {
   test_fitted_raise_anchor_after_contact(60);
   test_fitted_raise_anchor_after_contact(120);
   test_shoulder_speed();
+  test_reload_wrist_turn_in_grip_space();
   test_shoulder_reload_landing();
   test_reload_landing_frame_rates();
   test_reach();

@@ -193,6 +193,8 @@ typedef struct TfpOffhand {
   bool track_target;      /* follow a confirmed first-person grip directly once the hand is fully planted */
   bool limit_raise_anchor; /* solve from the shoulder position attainable on this fitted draw */
   bool native_carry_return; /* fitted hip reload ended and the native wrist has reached carry */
+  bool has_carry_wrist;
+  double carry_wrist[3][3]; /* presented wrist rotation in the fitted grip frame */
   double shoulder_return_s; /* time spent closing the final fitted shoulder gap */
   bool freeze_return;      /* use the three joint poses captured at the start of this reload recovery */
   bool return_frozen, return_owned;
@@ -215,7 +217,7 @@ typedef struct TfpOffhandResult {
   float weight;           /* the share of the reach in force */
   float to_target_m;      /* the hand as written from the target; 0 without a target */
   float shift_m;          /* the hand as written from where the drive's pose had it */
-  bool raise_anchor_limited;
+  bool raise_anchor_limited, carry_wrist_limited;
   bool shoulder_limited, endpoint_limited; /* limits applied on this solve */
   float shoulder_m;       /* the shoulder as written from the drive's */
   float reach_share;      /* the target from the drive's shoulder, in arm lengths; 0 without a target */
@@ -315,6 +317,34 @@ static inline double tfp_og_towards(const double from[3][3], const double to[3][
   tfp_og_part(rel, limit / angle, part);
   tfp_og_rmul(part, from, out);
   return limit;
+}
+/* Keep the palm from turning away as the wrist closes on a fitted grip
+ * after a hip reload. Only the final hand orientation is presented this way.
+ * The magazine animation, elbow and wrist position use the ordinary solve. */
+static inline bool tfp_og_present_carry_wrist(TfpOffhand *s, TfpGraftMatrix arm[3],
+                                              const TfpGraftMatrix *mount, double seconds) {
+  const TfpOgFrame upper = tfp_og_frame(&arm[0]), fore = tfp_og_frame(&arm[1]);
+  const TfpOgFrame hand = tfp_og_frame(&arm[2]), grip = tfp_og_frame(mount);
+  double parent[3][3], wrist[3][3], relative[3][3];
+  tfp_og_rmul(fore.r, upper.r, parent);
+  tfp_og_rmul(hand.r, parent, wrist);
+  tfp_og_rmul_t(wrist, grip.r, relative);
+  bool limited = false;
+  if (s->has_carry_wrist) {
+    const double dt = seconds >= 0 && seconds <= .25 ? seconds : 0;
+    double shown[3][3];
+    tfp_og_towards(s->carry_wrist, relative, 200 * (TFP_OG_PI / 180) * dt, shown, &limited);
+    memcpy(relative, shown, sizeof relative);
+    if (limited) {
+      tfp_og_rmul(relative, grip.r, wrist);
+      tfp_og_rmul_t(wrist, parent, wrist);
+      for (unsigned axis = 0; axis < 3; ++axis)
+        for (unsigned j = 0; j < 3; ++j) arm[2].values[4 * axis + j] = (float)wrist[axis][j];
+    }
+  }
+  memcpy(s->carry_wrist, relative, sizeof relative);
+  s->has_carry_wrist = true;
+  return limited;
 }
 /* Each axis (row) turned about `axis` (unit) by `angle` radians, as a world rotation turns a vector. */
 static inline void tfp_og_turn_rows(double r[3][3], const double axis[3], double angle) {
