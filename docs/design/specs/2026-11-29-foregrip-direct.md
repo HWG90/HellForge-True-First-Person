@@ -8891,3 +8891,11 @@ Build `2bc34a8` recognizes a chambered start for the forward-grip hold. An unrec
 In the same session the fitted Liberator released the support wrist during the magazine change and returned to its fitted hold, in both arm settings. In each pass the wrist followed the native arm without an assisted reach for 53 of 59 reload draws. Each reload spent one spare and ended with 46 rounds total.
 
 [RC8 contact](../../../work/tests/eruptor-tactical-rc8.uurr4bdw/contact.json) · [Updated contact](../../../work/tests/eruptor-chambered-brace.u5yvk7k9/contact.json) · [Fitted Liberator check](../../../work/tests/eruptor-chambered-brace.u5yvk7k9/liberator-regression.json) · [Before-and-after video](../../../work/tests/eruptor-chambered-brace.u5yvk7k9/eruptor-before-after.mp4)
+
+#### Trigger hand leaving the Eruptor during a chambered reload
+
+On RC9 with Animated Arms on, the game moved the Eruptor's trigger wrist 34 mm on the third reload draw. The planted wrist moved 12 mm. Two draws later it moved 11.22 mm farther than the native wrist in a single draw. The maximum separation between the incoming and written wrist was 30.56 mm. These measurements use each pose relative to its receiver and refer to the right wrist. The support palm stayed seated.
+
+Build `f3f5d19` carries the last seated trigger offset into the native reach while the plant fades on recognized chambered reloads, using the existing empty-reload handoff. In the moving Eruptor retest the largest extra step was 5.74 mm and the largest offset was 19.90 mm. With Animated Arms off the largest extra step was 0.09 mm on both builds. The updated build retained support contact within 0.21 mm across 83 reload draws per setting. The fitted Liberator released its support wrist for 53 of 59 reload draws in both settings, regripped, and ended both reloads with 46 rounds. Its trigger wrist took at most 0.16 mm of extra movement in a single draw on the updated build.
+
+[RC9 trigger trace](../../../work/tests/eruptor-chambered-brace.u5yvk7k9/trigger-review.json) · [Updated trigger trace](../../../work/tests/eruptor-trigger-reach.KVYP2vOX/trigger-review.json) · [Moving reload comparison](../../../work/tests/eruptor-trigger-reach.KVYP2vOX/trigger-reach-comparison.mp4) · [Liberator control](../../../work/tests/eruptor-trigger-reach.KVYP2vOX/liberator-trigger.json)
