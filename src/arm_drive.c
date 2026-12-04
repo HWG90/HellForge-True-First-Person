@@ -2653,6 +2653,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   const bool was_returning = d.grip.reload.returning && d.now >= d.grip.reload.tick && d.now - d.grip.reload.tick <= 40;
   const bool at_carry = !aimed_reload && d.grip.reload_start_ammo == RELOAD_AMMO_CHAMBERED && carry_gap <= .01f;
   const bool returning = tfp_reload_grip_return(&d.grip.reload, guided && reloading, d.now, return_gap, approach, at_carry);
+  const bool first_reload_draw = d.grip.reload_retention == TFP_RELOAD_GRIP_IDLE;
   const bool was_retained = d.grip.reload_retention == TFP_RELOAD_GRIP_RETAINED;
   float retention_gap = d.vis.entry_node_m;
   /* A forward fitting can lie beyond the native wrist even in settled carry.
@@ -2851,7 +2852,12 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
       d.grip.aim_reload.started = 0;
       if (!native_contact) have = false;
     }
-    r = tfp_offhand_step(&d.grip.ik, &arm[0], &arm[1], &arm[2], have ? &aim : NULL, have, seconds);
+    /* On a chambered hip reload the flag can arrive one draw before the
+     * native wrist departs. Start release time at that seated sample. */
+    const bool seated_release = !d.on && guided && same_grip && reloading && first_reload_draw &&
+        at_carry && !aiming && !have && d.grip.reload_retention == TFP_RELOAD_GRIP_RELEASED &&
+        d.grip.ik.reaching && d.grip.ik.eased >= 1;
+    r = tfp_offhand_step(&d.grip.ik, &arm[0], &arm[1], &arm[2], have ? &aim : NULL, have, seated_release ? 0 : seconds);
     if (returning && have && r.reason == TFP_OG_EASING) d.grip.reload_return_gap = r.to_target_m;
   }
   if (save_reload) {

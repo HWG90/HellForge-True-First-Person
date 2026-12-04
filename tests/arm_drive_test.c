@@ -6023,17 +6023,19 @@ static void test_scene_casing_alignment(void) {
   }
 }
 
-static TfpArmHands planted_draw_pair(uint64_t at, TfpArmHands *entry) {
+static TfpArmHands hand_draw_pair(uint64_t at, TfpArmHands *entry, bool planted) {
   evaluate_all(RIG);
   evaluate_all(GUN);
   tfp_arm_drive_set_rest(at, TFP_ARM_REST_STAND, 0);
   const bool put_back = tfp_arm_drive_render(WORLD, true);
   TfpArmHands rows[2];
-  CHECK(tfp_arm_drive_hand_take(rows, 2) == 2 && rows[1].written && rows[1].planted);
+  CHECK(tfp_arm_drive_hand_take(rows, 2) == 2 && rows[1].written && rows[1].planted == planted);
   if (put_back) tfp_arm_drive_after_render();
   if (entry) *entry = rows[0];
   return rows[1];
 }
+
+static TfpArmHands planted_draw_pair(uint64_t at, TfpArmHands *entry) { return hand_draw_pair(at, entry, true); }
 
 static TfpArmHands planted_draw(uint64_t at) { return planted_draw_pair(at, NULL); }
 
@@ -6742,11 +6744,12 @@ static void test_planted_fitted_contact(bool enabled) {
 }
 
 typedef enum {
-  RELOAD_STANDARD, RELOAD_BR14_TACTICAL, RELOAD_BR14_EMPTY, RELOAD_PENETRATOR_EMPTY,
+  RELOAD_STANDARD, RELOAD_BR14_TACTICAL_ARMS_OFF, RELOAD_BR14_TACTICAL, RELOAD_BR14_EMPTY, RELOAD_PENETRATOR_EMPTY,
   RELOAD_LIBERATOR_TACTICAL, RELOAD_LIBERATOR_EMPTY, RELOAD_ERUPTOR_BRACE, RELOAD_ERUPTOR_TACTICAL, RELOAD_ERUPTOR_ALREADY_REACHING, RELOAD_OTHER_DESCRIPTOR
 } ReloadFixture;
 
 static void test_hip_reload_regrip(ReloadFixture fixture) {
+  const bool arms_off = fixture == RELOAD_BR14_TACTICAL_ARMS_OFF;
   const bool chambered_eruptor = fixture == RELOAD_ERUPTOR_TACTICAL || fixture == RELOAD_ERUPTOR_ALREADY_REACHING;
   const bool eruptor = fixture == RELOAD_ERUPTOR_BRACE || chambered_eruptor;
   const bool forward_brace = eruptor || fixture == RELOAD_OTHER_DESCRIPTOR;
@@ -6761,7 +6764,11 @@ static void test_hip_reload_regrip(ReloadFixture fixture) {
   evaluate_all(CAMERA);
   if (forward_brace) CHECK(vis_grip_m() > .25f);
   else CHECK(vis_grip_m() > .055f && vis_grip_m() < .105f);
-  tfp_arm_drive_set(true, true, 1);
+  tfp_arm_drive_set(!arms_off, true, 1);
+  if (arms_off) {
+    tfp_arm_drive_set_game_ik_alone(true);
+    tfp_arm_drive_set_visible_hand(true);
+  }
   tfp_arm_drive_set_grip(true, false);
   tfp_arm_drive_set_game_ik(true);
   tfp_arm_drive_set_planted(true, TFP_ARM_REST_STAND, true);
@@ -6792,6 +6799,20 @@ static void test_hip_reload_regrip(ReloadFixture fixture) {
     block(feed, 16), block(reserve, 12);
     if (!empty) n32(feed + 8, 135);
     if (chambered_eruptor) n32(feed, 2), n32(reserve + 4, 2);
+  }
+  if (arms_off) {
+    for (uint64_t now = 1000; now < 2800; now += 16) hand_draw_pair(now, NULL, false);
+    const TfpArmHands carry = hand_draw_pair(2800, NULL, false);
+    CHECK(carry.has_reach);
+    reload_flag(true);
+    const TfpArmHands first = hand_draw_pair(2816, NULL, false);
+    CHECK(first.reloading && !first.has_reach && hand_trace_gap(first.left_wrist, carry.left_wrist) < .001f);
+    const TfpArmHands second = hand_draw_pair(2832, NULL, false);
+    CHECK(hand_trace_gap(first.left_wrist, second.left_wrist) > .001f);
+    reload_flag(false);
+    tfp_arm_drive_set_fitted_reload_return(false);
+    tfp_arm_drive_set_hand_trace(false);
+    return;
   }
   for (uint64_t now = 1000; now < 2800; now += 16) planted_draw(now);
   const TfpArmHands carry = planted_draw(2800);
@@ -7572,6 +7593,7 @@ int main(int argc, char **argv) {
   test_planted_fitted_contact(false);
   test_planted_fitted_contact(true);
   test_hip_reload_regrip(RELOAD_STANDARD);
+  test_hip_reload_regrip(RELOAD_BR14_TACTICAL_ARMS_OFF);
   test_hip_reload_regrip(RELOAD_BR14_TACTICAL);
   test_hip_reload_regrip(RELOAD_BR14_EMPTY);
   test_hip_reload_regrip(RELOAD_PENETRATOR_EMPTY);

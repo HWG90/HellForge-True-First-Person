@@ -9126,3 +9126,29 @@ RC4 was restored on the live game after capture.
 [Both modes](../../../work/tests/adjudicator-magazine-handoff.t2uahaaD/arms-comparison.json),
 [half-speed footage](../../../work/tests/adjudicator-magazine-handoff.t2uahaaD/adjudicator-moving-reload-half-speed.mp4)
 and [import receipt](../../../work/tests/adjudicator-magazine-handoff.t2uahaaD/import-result.json).
+
+### Opening draw with Animated Arms disabled
+
+A chambered reload can signal the fitted support hand to release while the
+native wrist is still at its learned carry location. The regular arms-off
+reach formerly used the preceding draw interval to unwind the grip at that
+sample. The first release now spends zero elapsed time when the chambered
+hip reload starts from a settled grip within 10 mm of native carry. The
+following draw resumes the usual reach solver. A fake-rig case exercised a
+stationary first sample and failed on RC15. A separate control moved the
+native wrist 120 mm before the first sample and produced the same 119.21 mm
+displayed wrist movement on both builds.
+
+Two moving, fitted Adjudicator reloads with Animated Arms disabled measured
+0.002 and 0.033 mm of first-draw wrist movement versus 20.879 mm on RC15.
+The first attempt's arms-on control fired only one round from 31 and the
+reload input consumed no spare. The retake fired two bursts and consumed one
+spare in each mode. The arms-off wrist reached the native magazine path within
+1 mm on draw eight versus draw seven on RC15. The returning grip target
+appeared on draw 53 of 55 in both modes. After reload exit, the arms-off
+wrist settled within 10 mm of standing in 101 ms and the arms-on wrist in
+100 ms. The opening-draw change leaves a measurable difference later in the
+reach. On the sixth draw the arms-off wrist moved 74.6 mm against 40.2 mm
+of native wrist travel.
+[Per-draw trace](../../../work/tests/adjudicator-seated-retake.FOlbiqPw/adjudicator-seated-retake.FOlbiqPw-departure.json)
+and [half-speed comparison](../../../work/tests/adjudicator-seated-retake.FOlbiqPw/adjudicator-moving-reload-half-speed.mp4).
