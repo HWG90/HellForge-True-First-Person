@@ -523,7 +523,9 @@ static void test_logged_ease(void) {
   const TfpGraftMatrix t = logged_target(.80, yaw, -.15, .3, &from_hand);
   printf("offhand grip: the eased-in grip is %.3f m from the drawn hand\n", from_hand);
   CHECK(from_hand > .3 && from_hand < TFP_OG_SHIFT_M);
-  for (int way = 0; way < 2; way++) {
+  int ordinary_frames = 0;
+  for (int way = 0; way < 3; way++) {
+    const bool fitted_landing = way == 2;
     TfpOffhand s;
     tfp_offhand_reset(&s);
     const Arm base = model();
@@ -532,18 +534,22 @@ static void test_logged_ease(void) {
     int frames = 0;
     for (int i = 0; i < 90; i++) {
       const bool in = i < 45;
+      s.landing_at_carry = fitted_landing && in;
       a = base;
       const TfpOffhandResult res = tfp_offhand_step(&s, &a.upper, &a.fore, &a.hand, in || way == 0 ? &t : NULL, in, 1 / 30.0);
       const double step = fmax(degrees(&a.upper, &prev.upper), fmax(degrees(&a.fore, &prev.fore), degrees(&a.hand, &prev.hand)));
-      CHECK(step <= .5 * res.limit_degrees + 1e-3 && res.step_degrees <= .5 * res.limit_degrees + 1e-3); /* half the allowance: 12 degrees */
+      const double budget = s.landing_at_carry ? .75 : .5;
+      CHECK(step <= budget * res.limit_degrees + 1e-3 && res.step_degrees <= budget * res.limit_degrees + 1e-3);
       if (step > most) most = step;
       if (in && res.reason == TFP_OG_HELD && !frames) frames = i + 1;
       prev = a;
     }
     CHECK(frames > 4 && frames < 30 && !s.active && !memcmp(&a, &base, sizeof a));
-    CHECK(most > 11.9 && most < 12.1); /* the measured 12.0: the ease is held back by the budget, not under it by chance */
+    if (!way) ordinary_frames = frames;
+    if (fitted_landing) CHECK(frames < ordinary_frames && most > 12.1 && most <= 18.001);
+    else CHECK(most > 11.9 && most < 12.1);
     printf("offhand grip: eased %s at 33.3 ms frames: on the grip after %d frames, largest joint step %.1f degrees (allowed %.1f)\n",
-           way ? "in, then out as the target goes" : "in and out", frames, most, TFP_OG_TURN_DPS / 30);
+           fitted_landing ? "in after native carry" : way ? "in, then out as the target goes" : "in and out", frames, most, TFP_OG_TURN_DPS / 30);
   }
 }
 /* The shoulder's top speed: held at 0.9 of the arm (no shoulder move), the grip jumps to 1.149 (a vertical grip, the
