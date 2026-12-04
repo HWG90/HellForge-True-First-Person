@@ -2900,7 +2900,10 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
     aimed_path = have_mount && (d.grip.aim_reload.departed || d.grip.aim_reload.started || d.grip.aim_reload.planted) &&
                  aimed_reload_reach(u, &mount, aiming, from_drawn, native_carry, seconds, arm, &aim, &r);
   }
-  const bool pace_wrist = have_mount && hip_return && at_native_carry && !aimed_path && same_grip;
+  /* The reload identity check resets wrist history on a fitting change.
+   * same_grip requires a settled hold on the preceding draw, so it drops
+   * throughout the return that the wrist presentation needs to pace. */
+  const bool pace_wrist = have_mount && hip_return && at_native_carry && !aimed_path;
   if (aimed_path) d.grip.ik.has_carry_wrist = false;
   if (!aimed_path) {
     if (!reloading) {
