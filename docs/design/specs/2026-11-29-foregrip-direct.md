@@ -7778,6 +7778,29 @@ warm-up shot from the test Liberator.
 [Combined-movement casing measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-strafe-turn-casing.0zCB3dbk/strafe-turn-report.json) ·
 [Combined-movement footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-strafe-turn-casing.0zCB3dbk/liberator-strafe-turn-slow-motion.mp4)
 
+#### Keep the casing with its receiver across an aim edge
+
+Eight fitted Liberator strafe shots on RC4 sampled the native aim bit
+alongside the casing. Five ejections landed on the same game draw as
+the full-aim flag falling. Those shells started 66.0–66.3 mm from
+the submitted port while the receiver and casing slot remained bound.
+The two Animated Arms modes both reproduced it.
+
+The scene correction had treated the full-aim bit as part of casing
+ownership. Keep the same scene casing across that bit changing.
+The queue, renderer, receiver, descriptor, emitter effect, socket,
+and original event position still have to match their proofs.
+
+The filmed release supplied the recorded positions and velocity for
+the tests. One test flips the aim bit before capture of the queued
+move and the other flips it after capture. The old correction refused
+the first test. The new correction passes both and changes only the
+event position. The live capture covers aim release. A simultaneous
+aim-entry input in the initial capture failed to enter full aim.
+
+[Aim-bit and shell capture](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-aim-edge-casing.Y9NhX0wm/aim-edge-report.json) ·
+[Focused correction replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-aim-edge-casing.Y9NhX0wm/fixed-regression.log)
+
 #### Retest the seven measured casing cases on one candidate
 
 The repeatable comparison pins build `072fb81` and seven fitted RC4

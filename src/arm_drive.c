@@ -3267,12 +3267,13 @@ static bool casing_emit_follows(uintptr_t queue, uintptr_t pose, uint32_t partic
 }
 
 static bool same_casing_owner(const CasingBinding *a, const CasingBinding *b) {
+  /* The same receiver and emitter carry their casing across a native aim edge. */
   return a->renderer == b->renderer && a->slot == b->slot && a->queue == b->queue &&
       a->receiver == b->receiver && a->weapon_ref == b->weapon_ref &&
       a->descriptor == b->descriptor && a->resource == b->resource &&
       a->receiver_resource == b->receiver_resource && a->effect == b->effect &&
       a->belt_effect == b->belt_effect &&
-      a->socket == b->socket && a->aiming == b->aiming && a->pump == b->pump;
+      a->socket == b->socket && a->pump == b->pump;
 }
 
 static bool casing_origin_matches(const CasingBinding *binding, const float origin[3]) {
@@ -3416,7 +3417,7 @@ TfpCasingResult tfp_arm_drive_align_casing(uintptr_t renderer, uint32_t particle
   /* A cached slot only identifies a candidate. Recheck the local weapon,
    * view and pool at the drain, including aim changes since the tick. */
   if (!particle || particle == UINT32_MAX || !watch->slot || watch->renderer != renderer || !tfp_graft_rigid(queued) ||
-      !casing_binding(&binding, false) || binding.pump || !same_casing_owner(&binding, watch) ||
+      !casing_binding(&binding, false) || binding.pump || binding.aiming != watch->aiming || !same_casing_owner(&binding, watch) ||
       !u32(binding.slot, &pooled) || pooled != particle || !casing_effect_matches(&binding, particle) ||
       !casing_emit_follows(binding.queue, pose, particle))
     return TFP_CASING_REFUSED;
