@@ -9602,3 +9602,24 @@ relative to the fitting was 0.115 mm on the Liberator with Animated Arms off,
 0.124 mm with them on, and 0.133 mm on the Adjudicator with them on. The
 largest draw-to-draw right-wrist step relative to the weapon socket across
 those takes was 0.102 mm. These measurements cover lateral movement in hip fire.
+
+### Which fitted reach owns the Adjudicator return
+
+The RC20 diagnostic sampled the solver state on the same weapon and draw
+as the written wrist. After an early interruption the IK reach was
+already active before reload exit. The next draw switched to the timed
+forward hip return and its progress reached 1 on the fifth draw. After
+a magazine-out interruption the native animation continued past the
+reload flag and ordinary IK brought the wrist back. Its ease reached
+1 on the seventh draw and the submitted palm settled on the eighth.
+Both Animated Arms settings took the same paths.
+
+Candidate `b304697` shortened the minimum forward hip return and allowed
+ordinary IK a larger share of its joint turn budget once the native
+wrist reached carry. A logged-arm fixture reached contact in six draws
+instead of eight, within its 24° per-draw limit. On screen the candidate
+still took five and eight draws in the four fitted Adjudicator takes.
+The new timing check was being reset when the hand released the grip.
+The existing rig, weapon, grip and node identity check remains valid
+during this part of the reload. The revised experimental branch uses
+that check to retain timing across release. RC20 remains the baseline.
