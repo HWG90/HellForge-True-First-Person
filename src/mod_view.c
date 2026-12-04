@@ -1652,7 +1652,7 @@ static void arms_tick(void) {
       want.slots |= 1u << (TFP_WRITE_POINT_PREPARE - 1);
     /* Add the scene hook once the usual drawing path is ready, so a scene slot
      * refusal cannot prevent that path from starting. */
-    if (plant_skin_requested && want.early && animated && skin_hooked && (points & want.slots) == want.slots)
+    if (plant_skin_requested && want.early && (animated || (ik_alone && want.reach)) && skin_hooked && (points & want.slots) == want.slots)
       want.slots |= 1u << (TFP_WRITE_POINT_SCENE - 1);
 #endif
     const TfpWritePointSync sync = tfp_write_point_sync(points, skin_hooked, want);

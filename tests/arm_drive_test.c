@@ -4103,6 +4103,48 @@ static void test_animated_stock_grip_uses_native_hand(void) {
   CHECK(grip.gate == TFP_ARM_GATE_RIG_AWAY && grip.state == TFP_ARM_GRIP_FREE && grip.let_far == 1);
   game_locals[10] = shoulder;
 }
+/* A pending native socket local models a direction change between the
+ * particle update and the arm draw. Re-evaluating the rig would move it. */
+static void test_fitted_support_skin(void) {
+  float ahead[3];
+  forward_of_socket(.12f, -.04f, ahead);
+  visible_world(ahead, true);
+  tfp_arm_drive_set(false, true, 1);
+  tfp_arm_drive_set_grip(true, false);
+  tfp_arm_drive_set_game_ik(true);
+  tfp_arm_drive_set_game_ik_alone(true);
+  tfp_arm_drive_set_visible_hand(true);
+  for (unsigned i = 0; i < 60; ++i) vis_draw(1000 + i * 16, NULL);
+  tfp_arm_drive_set_early_point(true);
+  tfp_arm_drive_set_plant_skin(true);
+  tfp_arm_drive_set_fitted_skin(true, true);
+  tfp_arm_drive_set_skin_sink(worlds_of(RIG));
+  const unsigned socket = TFP_GRAFT_RIG_SOCKET;
+  TfpGraftLocal staged = game_locals[socket];
+  staged.position[0] += .016f;
+  put(locals_of(RIG) + 64 * socket, &staged, sizeof staged);
+  TfpGraftMatrix native, shown;
+  CHECK(read_fake(&f, worlds_of(RIG) + 64 * socket, &native, sizeof native));
+  /* World-space rounding on the fitted target must not wake the rig
+   * and apply the staged socket move during this draw. */
+  TfpGraftMatrix grip;
+  CHECK(read_fake(&f, worlds_of(FOREGRIP) + 64, &grip, sizeof grip));
+  grip.values[12] += .00005f;
+  put(worlds_of(FOREGRIP) + 64, &grip, sizeof grip);
+  forget_calls();
+  CHECK(!vis_draw(1960, NULL));
+  CHECK(!rig_sets() && !updates);
+  CHECK(read_fake(&f, worlds_of(RIG) + 64 * socket, &shown, sizeof shown));
+  CHECK(!memcmp(&native, &shown, sizeof native));
+  const TfpArmSkinFrame *pose = tfp_arm_drive_skin_pose();
+  CHECK(pose && pose->rig_worlds == worlds_of(RIG));
+  const TfpSkinEarly *rig = &pose->mesh[0].pose;
+  CHECK(rig->mask[13] && !rig->mask[34] && !rig->mask[socket] && !rig->mask[TFP_GRAFT_RIG_EYE]);
+  CHECK(tfp_arm_drive_skin_scene(WORLD) == pose->binding);
+  tfp_arm_drive_set(true, true, 1);
+  CHECK(!tfp_arm_drive_skin_scene(WORLD));
+}
+
 static void test_visible_hand_alone(void) {
   float ahead[3];
   forward_of_socket(.12f, -.04f, ahead); /* the standard vertical grip: 0.12 m forward and down from the gun's own node */
@@ -7682,6 +7724,7 @@ int main(int argc, char **argv) {
   test_game_ik_foregrip_choice();
   test_animated_foregrip_uses_native_hand();
   test_animated_stock_grip_uses_native_hand();
+  test_fitted_support_skin();
   test_visible_hand_alone();
   test_visible_hand_probe();
   test_gun_kept_together();

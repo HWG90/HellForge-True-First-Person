@@ -2581,6 +2581,10 @@ static float reload_carry_gap(void) {
  * node 7's frame (the rig's presentation root, which nothing of this mod writes), the fingers closed round it; written as the
  * drive writes (the game's record kept for restore() after the draw); only joints that differ. With carry_pose, return the
  * fitted hold for the carry solver and let the drive own the writes and restoration. */
+static bool plant_skin_prepare(const Units *u, uintptr_t rig_worlds, const TfpGraftLocal *target,
+                               const TfpGraftLocal *native_locals);
+static bool support_skin_published;
+
 static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose, bool update_mounts, bool fit_in_socket,
                         bool reloading, bool reload_allowed, bool aiming) {
   static TfpGraftLocal current[TFP_GRAFT_RIG_NODES], base[TFP_GRAFT_JOINTS], target[TFP_GRAFT_JOINTS];
@@ -2750,7 +2754,10 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
     base[i] = target[i] = carry_pose ? carry_pose[i] : current[m->fp[i]];
   TfpGraftMatrix draw_parent, grip, aim;
   const TfpGraftMatrix *root = &rig_now[TFP_GRAFT_RIG_ROOT];
-  if (fit_in_socket && tfp_plant_skin_parent(&base[TFP_GRAFT_JOINTS - 1], &rig_now[TFP_GRAFT_RIG_SOCKET], &draw_parent))
+  const bool support_skin = !carry_pose && !d.on && !d.hold && d.visible_hand && fitted &&
+      reload_allowed && !reloading && !aiming && d.early_point && plant_skin.requested &&
+      plant_skin.fitted && plant_skin.sink == rig_worlds && !d.gun_updated;
+  if ((fit_in_socket || support_skin) && tfp_plant_skin_parent(&base[TFP_GRAFT_JOINTS - 1], &rig_now[TFP_GRAFT_RIG_SOCKET], &draw_parent))
     root = &draw_parent;
   bool have = wanted && world_of(d.vis.grip, d.vis.grip_node, &grip) && tfp_graft_rigid(root);
   /* Keep the fitted wrist's settled angle while the hand is on the grip
@@ -2928,6 +2935,9 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
     memcpy(carry_pose, target, d.joints * sizeof *target);
     return;
   }
+  /* A full rig update also evaluates the socket again during a turn. Only
+   * the support arm needs the fitted pose on an ordinary hip-fire draw. */
+  if (support_skin && plant_skin_prepare(u, rig_worlds, target, current)) return;
   bool changed = false;
   for (unsigned i = 0; i < d.joints; ++i) {
     const unsigned node = m->fp[i];
@@ -4370,7 +4380,8 @@ static bool body_skin_map(const Units *u, uint8_t *mapping, TfpGraftMatrix *body
 /* Build a palette for the regular rig and its proven appearance units.
  * Without a planted target, remount only the body-owned appearance
  * units onto the rig evaluated by the usual aim or reload drive. */
-static bool plant_skin_prepare(const Units *u, uintptr_t rig_worlds, const TfpGraftLocal *target) {
+static bool plant_skin_prepare(const Units *u, uintptr_t rig_worlds, const TfpGraftLocal *target,
+                               const TfpGraftLocal *native_locals) {
   static TfpGraftMatrix rig_native[TFP_GRAFT_RIG_NODES];
   static TfpGraftMatrix native[TFP_SKIN_EARLY_NODES], drawn[TFP_SKIN_EARLY_NODES];
   static uint32_t links[TFP_SKIN_EARLY_NODES];
@@ -4386,6 +4397,16 @@ static bool plant_skin_prepare(const Units *u, uintptr_t rig_worlds, const TfpGr
   if (target) {
     if (!rd(rig_worlds, rig_native, sizeof rig_native) ||
         !tfp_plant_skin_rig(&d.map, target, rig_native, plant_skin.rig_drawn, &moved)) return false;
+    if (native_locals) {
+      moved = 0;
+      for (unsigned i = 0; i < TFP_GRAFT_JOINTS - 1; ++i) {
+        const unsigned node = d.map.fp[i], parent = d.map.parent[i];
+        if (memcmp(&native_locals[node], &target[i], 48) || (moved & (UINT64_C(1) << parent)))
+          moved |= UINT64_C(1) << node;
+        else
+          plant_skin.rig_drawn[node] = rig_native[node];
+      }
+    }
     rig_pose = plant_skin.rig_drawn;
     tfp_skin_early_keep(&frame->mesh[0].pose, (const uint8_t *)rig_native, (const uint8_t *)rig_pose,
                         TFP_GRAFT_RIG_NODES, socket, socket);
@@ -4407,7 +4428,7 @@ static bool plant_skin_prepare(const Units *u, uintptr_t rig_worlds, const TfpGr
     const bool on_rig = parent == u->rig && external == rig_worlds;
     if (on_rig && !target) continue;
     if (!on_rig) {
-      if (!plant_skin.redress || parent != u->body) continue;
+      if (native_locals || !plant_skin.redress || parent != u->body) continue;
       if (!body_worlds) {
         uintptr_t matrices;
         if (!ptr(u->body + L_UNIT_WORLDS, &matrices) || external != matrices ||
@@ -4441,6 +4462,7 @@ static bool plant_skin_prepare(const Units *u, uintptr_t rig_worlds, const TfpGr
   }
   if (!target && !frame->body) return false;
   frame->rig_worlds = rig_worlds;
+  support_skin_published = native_locals != NULL;
   frame->binding = tfp_plant_skin_binding(u->rig_ref, u->weapon_ref);
   return true;
 }
@@ -4539,7 +4561,7 @@ static uint32_t drive(const Units *u, bool action, bool aiming, bool reloading, 
   bool turned = false;
   if (prepare_skin) {
     if (!drop_pieces(&a, u->world, u->rig, rig_worlds)) return TFP_ARM_FAULT;
-    if (plant_skin_prepare(u, rig_worlds, target)) {
+    if (plant_skin_prepare(u, rig_worlds, target, NULL)) {
       turned = vault_turn(u, mask, &turn);
       if (!turned) {
         vis_measure(TFP_ARM_VIS_WRITTEN);
@@ -4582,7 +4604,7 @@ static uint32_t drive(const Units *u, bool action, bool aiming, bool reloading, 
   if (!d.bend && !prepare_skin && !drop_pieces(&a, u->world, u->rig, rig_worlds)) return TFP_ARM_FAULT; /* round 80b */
   if (plant_skin.redress && plant_skin.sink == rig_worlds && d.early_point &&
       !d.bend && !d.hold && !u->gun_away && !vault && !turned)
-    plant_skin_prepare(u, rig_worlds, NULL);
+    plant_skin_prepare(u, rig_worlds, NULL, NULL);
   vis_measure(TFP_ARM_VIS_WRITTEN); /* round 67: the probe's second point, as the draw is forwarded */
   vis_float(TFP_ARM_VIS_WRITTEN);
   hand_sample(u, true, reloading);
@@ -4693,8 +4715,9 @@ const TfpArmSkinFrame *tfp_arm_drive_skin_pose(void) {
 uint64_t tfp_arm_drive_skin_scene(uint64_t world) {
   /* The snapshot's world owns the entity tables. The bound rig records
    * the engine scene whose workers will copy its skin matrices. */
-  if (!d.has_host || !d.on || !d.bound || d.units.world != world ||
-      !d.plant.on || !plant_skin.requested || d.hold)
+  const bool supported = support_skin_published && !d.on && d.gik.alone && d.visible_hand && plant_skin.fitted;
+  if (!d.has_host || !d.bound || d.units.world != world ||
+      (!supported && (support_skin_published || !d.on || !d.plant.on)) || !plant_skin.requested || d.hold)
     return 0;
   TfpSnapshot scene;
   if (!tfp_snapshot(mem(), TFP_SNAPSHOT_FULL, &scene, NULL, 0) ||
@@ -5187,15 +5210,20 @@ static bool gik_alone_frame(uint64_t world) {
   float vault_offset[3];
   vault_owner(&u, mask);
   const bool vault = vault_target(&u, vault_offset);
+  const bool ready = !d.hold && !s.seated && !s.weapon_transition && s.weapon_ready;
+  const bool aiming = s.aiming || s.shoulder_aim;
+  uintptr_t rig_worlds;
+  const bool settled_fit = ready && !aiming && !s.reloading && !mask && !vault &&
+      d.visible_hand && d.bound && !d.bound_bend && d.vis.on && d.vis.gun == u.weapon &&
+      d.early_point && plant_skin.requested && plant_skin.fitted && plant_skin.sink &&
+      ptr(u.rig + L_UNIT_WORLDS, &rig_worlds) && plant_skin.sink == rig_worlds;
   d.grip.seen.ik_alone++;
   d.gun_updated = false;
-  gik_frame(&u, &a, false);
+  gik_frame(&u, &a, settled_fit);
   /* round 73: the gun's units together before the reach reads the grip (gik_frame's update moves the gun alone), and again
    * after the reach's update of the rig the gun hangs on */
   if (d.gun_updated && keep_gun_together(&u, &a) < 0) return false;
   const uint64_t joints = d.stats.joints;
-  const bool ready = !d.hold && !s.seated && !s.weapon_transition && s.weapon_ready;
-  const bool aiming = s.aiming || s.shoulder_aim;
   reach_alone(&u, &a, NULL, true, false, s.reloading, ready && !aiming, ready && aiming);
   if (d.stats.joints != joints && keep_gun_together(&u, &a) < 0) return false;
   TfpGraftMatrix turn;
