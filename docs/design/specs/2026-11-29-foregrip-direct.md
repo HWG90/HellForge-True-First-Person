@@ -9949,3 +9949,25 @@ each 3840×2160 draw using the measured grip, port and palm transforms.
 These are four matched input routes across two launches. Camera offsets
 varied between launches. The off-mode result warrants a repeat, and the
 on-mode footage still shows the reversal. RC22 remains the prerelease.
+
+Trial 7d32dae observed the sidearm before testing whether the weapon had
+a fitted grip. The earlier planted trial (da6a6ad) missed that transition.
+Its new shoulder limit ran when the Liberator was first equipped, then
+ran on zero measured draws in all four returns to the same rifle. A
+native regression replayed that sequence. The shoulder limit ran on nine
+draws on first equip and zero on reselect before the change, and nine on
+each equip after it.
+
+On the corrected build, the planted shoulder was limited on four draws
+before the palm first entered the viewport and seven draws afterward in
+both directions. The camera was still 112–131 mm from the rig eye when
+the palm entered. The fitted Liberator took 100 ms to reach sustained
+contact in both planted takes, compared with 267 and 301 ms in the
+matching RC22 routes. The palm reversed by at most 0.3 pixels at 4K
+(82.5 and 86.1 pixels on RC22). The largest receiver-relative elbow
+step across those visible draws fell from 37–38 mm to 27 mm.
+
+With Steady arms off, contact took 201–202 ms. The mirrored take still
+retreated 2.5 mm in grip space and 27.8 pixels in projection; the other
+take showed no measurable three-dimensional retreat and 19.7 pixels
+in projection. Each build contributed one take per route and setting.
