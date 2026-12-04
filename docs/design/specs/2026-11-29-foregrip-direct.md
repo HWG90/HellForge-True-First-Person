@@ -9808,3 +9808,10 @@ Candidate `bb7667c` measured 0.000° in both directions at 0.001° reporting
 precision. In the stationary control, 100–750 ms into the corresponding
 input window, RC21 measured 0.027° and the candidate 0.000°. The camera
 traveled 7.9 and 8.1 mm respectively in that window.
+
+The fitted Adjudicator crossed the grip-contact threshold one draw
+earlier after an early reload interruption while strafing. RC21 took
+167 ms with Steady arms off and 166 ms with it on. Candidate
+`bb7667c` took 134 ms in each mode. After a late interruption, both
+builds took eight draws (266–268 ms). The camera advanced at least
+135 mm per sampled step through contact in all eight recordings.
