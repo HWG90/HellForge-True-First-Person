@@ -36,10 +36,12 @@ game: [docs/design/HARNESS.md](docs/design/HARNESS.md) and the results sections 
 
 ## Install
 
-1. Build it (below), or take a build from Releases when there is one.
-2. With HellForge and the game closed, copy `goose_true_first_person.dll`, `hellforge-mod.json` and `settings.json` into `HellForge/mods/true-first-person/`.
-3. Switch the mod on on HellForge's Mods page. Switch any other first-person mod off.
-4. **F10** opens the settings: the mod's "True First Person" page in DBF-MCM for HellForge (`goose.mcm`) when it is switched on, else the mod's own panel (needs Goose Overlay Host, NEST).
+Packages are available on the [GitHub Releases page](https://github.com/HWG90/HellForge-True-First-Person/releases).
+
+1. Exit the game and open HellForge’s Mods page.
+2. If you already use a compatible NEST, choose **Add Mods** and select the **TFP-Only.zip**. For a first install, extract the full bundle and add the manifests in the `true-first-person` and `overlay-host` folders. Add `mcm` if you want the shared settings menu.
+3. Enable True First Person and NEST. Switch off other first-person mods.
+4. Press **F10** to open the True First Person settings. If DBF-MCM is enabled, the settings appear in its menu. Otherwise they open in the mod’s own NEST panel.
 
 Keys: **U** toggles the view (changeable in the menu; it was F11 until HellForge's Armor LUT editor took F11, and a saved F11 now reads as U), **F10** opens the settings, **Page Up** the placement editor. What the menu and the mod change is saved to `%LOCALAPPDATA%\Goose\HellForge\TrueFirstPerson\settings.json`; see [docs/guides/POSER-AND-MENU.md](docs/guides/POSER-AND-MENU.md).
 

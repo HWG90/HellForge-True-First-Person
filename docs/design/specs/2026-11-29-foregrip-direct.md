@@ -9243,3 +9243,10 @@ native path within 1 mm on draw nine and regained standing contact 101 ms
 after reload exit. Arms-on contact returned in 100 ms.
 [Before and after measurements](../../../work/tests/liberator-empty-handoff.Fn8GjwUQ/empty-score.json)
 and [half-speed comparison](../../../work/tests/liberator-empty-handoff.Fn8GjwUQ/liberator-empty-reload-half-speed.mp4).
+
+On the four-attachment Adjudicator, the RC17 opening step was 0.017 mm
+with Animated Arms off and 0.033 mm with it on. The maximum support-wrist
+offset during insertion was 0.132 mm. Both takes loaded 30 rounds from
+an empty chamber and used one spare. The fitted target returned on draw
+88 of 90, and standing contact returned 100–101 ms after reload exit.
+[Adjudicator measurements](../../../work/tests/adjudicator-empty-support.AtSVUOzK/arms-comparison.json).
