@@ -8555,4 +8555,34 @@ now checks the frame pairing before using these intervals.
 
 [Pose reconstruction](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-submitted-clock.eosjnFhW/elbow-phase-proof.json) ·
 [Corrected verdicts](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-submitted-clock.eosjnFhW/submitted-clock-verdicts.json) ·
-[Frame pairing regression](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/tests/test_harness_render_clock.py)
+[Frame pairing regression](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/tests/test_harness_render_clock.py) ·
+[Half-speed qualified aim-release comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-submitted-clock.eosjnFhW/liberator-moving-aim-release.mp4)
+
+The same DLL passed the 30 FPS fitted Punisher moving-reload
+and Liberator turn cases in both Animated Arms settings. The
+four tracked pump casings started within 0.471 mm of the port,
+with native pump timing of 498–502 ms. The eight Liberator
+casings were within 5.106 mm of the port through stationary,
+hip-turn and full-aim routes.
+
+The Deadeye recorded all six moving reload casings with a
+largest port gap of 1.465 mm. In one early reload the first
+scene event still carried the old origin. The captured current
+receiver port and the unique new slot shared by simulation
+and draw matched exactly, 4.542 ms after the owned event. The
+replay kept the existing ownership, timing and port checks.
+
+The fitted Carbine and belt-fed cases still need retakes. The
+Carbine emitter observer sampled before the owner initialized.
+The Stalwart and Heavy Machine Gun observers started before
+the warm-up had registered an emitter. The MG-43 recorded both
+arm settings, but the old route set did not match the scorer.
+The retake uses the existing cold-binding and one-round
+observers and a longer unmeasured warm-up for the two belt-fed
+fixtures.
+
+[Matrix run](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-matrix.kaLp1Rfo/casing-matrix-result.json) ·
+[Punisher comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-matrix.kaLp1Rfo/punisher-reload-comparison.json) ·
+[Liberator comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-matrix.kaLp1Rfo/liberator-turn-comparison.json) ·
+[Deadeye comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-matrix.kaLp1Rfo/deadeye-reload-rescored.json) ·
+[Prepared retake](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-matrix.pla3008p/matrix.py)
