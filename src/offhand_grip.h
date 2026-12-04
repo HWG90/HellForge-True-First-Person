@@ -109,6 +109,18 @@ typedef enum {
   TFP_RELOAD_GRIP_RELEASED
 } TfpReloadGripRetention;
 
+/* Distance of the native wrist from the segment joining its settled carry
+ * position to a fixed forward grip. All three distances use receiver space.
+ * At either end, use distance to the endpoint. */
+static inline float tfp_reload_support_path_gap(float span, float from_rest, float from_grip) {
+  if (!isfinite(span) || span <= 0 || !isfinite(from_rest) || from_rest < 0 ||
+      !isfinite(from_grip) || from_grip < 0) return INFINITY;
+  const float along = (span * span + from_rest * from_rest - from_grip * from_grip) / (2 * span);
+  if (along <= 0) return from_rest;
+  if (along >= span) return from_grip;
+  return sqrtf(fmaxf(0, from_rest * from_rest - along * along));
+}
+
 /* Some reloads move the magazine with the other hand. Carry an already
  * settled grip into that action while the native wrist stays near it.
  * A departure irrevocably hands the current reload to the return cue. */

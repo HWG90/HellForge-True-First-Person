@@ -306,7 +306,7 @@ static struct {
       float progress;
       bool has_hold, has_carry, departed, planted, aiming, canceled, retained_handoff, forward_hip, reload_aimed;
     } aim_reload;
-    float reload_home;
+    float reload_home, reload_node_home, reload_path_wrist[3];
     float reload_return_gap;
     float reload_wrist_home[3];
     uint32_t reload_rig, reload_weapon, reload_grip, reload_node;
@@ -1359,7 +1359,7 @@ static double grip_clock(uintptr_t rig, bool alone) {
       d.grip.reload_capture = (TfpReloadCapture){0};
       memset(&d.grip.aim_reload, 0, sizeof d.grip.aim_reload);
       d.grip.reload_retention = TFP_RELOAD_GRIP_IDLE;
-      d.grip.reload_home = 0;
+      d.grip.reload_home = d.grip.reload_node_home = 0;
     }
     d.grip.rig = rig;
   } else seconds = (double)(d.now - d.grip.at) / 1000;
@@ -2595,7 +2595,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
     d.grip.reload_retention = TFP_RELOAD_GRIP_IDLE;
     d.grip.reload_capture = (TfpReloadCapture){0};
     memset(&d.grip.aim_reload, 0, sizeof d.grip.aim_reload);
-    d.grip.reload_home = 0;
+    d.grip.reload_home = d.grip.reload_node_home = 0;
     d.grip.reload_ammo_known = d.grip.reload_empty = false;
     d.grip.reload_return_gap = 0;
     d.grip.reload_rig = u->rig_ref;
@@ -2606,9 +2606,15 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   /* Learn where the game's wrist sits for this verified fitting. A
    * forward grip can be beyond the fixed radius even in native carry. */
   if (fitted_reload_return && fitted && reload_allowed && !reloading && same_grip &&
-      d.vis.has_entry_wrist && isfinite(d.vis.entry_m) && d.vis.entry_m <= TFP_ARM_VIS_LET_GO_M) {
-    d.grip.reload_home = d.vis.entry_m;
-    memcpy(d.grip.reload_wrist_home, d.vis.entry_wrist, sizeof d.grip.reload_wrist_home);
+      d.vis.has_entry_wrist && isfinite(d.vis.entry_m)) {
+    if (d.vis.entry_m <= TFP_ARM_VIS_LET_GO_M) {
+      d.grip.reload_home = d.vis.entry_m;
+      memcpy(d.grip.reload_wrist_home, d.vis.entry_wrist, sizeof d.grip.reload_wrist_home);
+    }
+    if (!aiming && !d.grip.action && d.vis.entry_own_m <= TFP_ARM_VIS_LET_GO_M) {
+      d.grip.reload_node_home = d.vis.entry_node_m;
+      memcpy(d.grip.reload_path_wrist, d.vis.entry_wrist, sizeof d.grip.reload_path_wrist);
+    }
   }
   const float carry_gap = d.vis.has_entry_wrist && d.grip.reload_home > 0
       ? grip_gap(d.vis.entry_wrist, d.grip.reload_wrist_home) : INFINITY;
@@ -2642,9 +2648,19 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   const bool was_returning = d.grip.reload.returning && d.now >= d.grip.reload.tick && d.now - d.grip.reload.tick <= 40;
   const bool returning = tfp_reload_grip_return(&d.grip.reload, guided && reloading, d.now, return_gap, approach);
   const bool was_retained = d.grip.reload_retention == TFP_RELOAD_GRIP_RETAINED;
+  float retention_gap = d.vis.entry_node_m;
+  /* A forward fitting can lie beyond the native wrist even in settled carry.
+   * On an empty hip reload the support arm may move toward that fitting while
+   * the trigger arm works the magazine and bolt. Release normally when the
+   * wrist leaves the support path or loses the factory support node. */
+  if (guided && reloading && !aimed_reload && d.grip.reload_empty &&
+      d.grip.reload_node_home > TFP_ARM_VIS_LET_GO_M && d.vis.has_entry_wrist && d.vis.entry_own_m <= TFP_ARM_VIS_LET_GO_M) {
+    const float travel = grip_gap(d.vis.entry_wrist, d.grip.reload_path_wrist);
+    retention_gap = tfp_reload_support_path_gap(d.grip.reload_node_home, travel, d.vis.entry_node_m);
+  }
   const bool retained = tfp_reload_retain_grip(&d.grip.reload_retention, reloading,
       guided && same_grip && d.grip.ik.reaching && d.grip.ik.eased >= 1,
-      d.vis.entry_node_m);
+      retention_gap);
   /* A cut from fire or a retained hold can leave the native arm
    * ahead of the displayed pose as the reload ends. */
   const uint64_t reload_pose_at = d.grip.aim_reload.reload_pose_at;

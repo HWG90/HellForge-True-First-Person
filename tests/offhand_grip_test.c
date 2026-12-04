@@ -1345,6 +1345,18 @@ static void test_reload_retains_settled_grip(void) {
   CHECK(!tfp_reload_retain_grip(&retention, true, false, .039f));
   CHECK(!tfp_reload_retain_grip(&retention, true, true, .039f));
 
+  /* Fitted Eruptor, empty reload. Its native support wrist moves from
+   * settled carry toward the fitted grip while the right hand works. */
+  CHECK(!tfp_reload_retain_grip(&retention, false, true, 0));
+  CHECK(tfp_reload_retain_grip(&retention, true, true, tfp_reload_support_path_gap(.26475f, 0, .26475f)));
+  CHECK(tfp_reload_retain_grip(&retention, true, true, tfp_reload_support_path_gap(.26475f, .13926f, .13114f)));
+  CHECK(!tfp_reload_retain_grip(&retention, true, true, tfp_reload_support_path_gap(.26475f, .15f, .31f)));
+  CHECK(!tfp_reload_retain_grip(&retention, true, true, 0));
+  CHECK(tfp_reload_support_path_gap(.26f, .10f, .36f) > .099f);
+  CHECK(tfp_reload_support_path_gap(.26f, .36f, .10f) > .099f);
+  CHECK(isinf(tfp_reload_support_path_gap(0, 0, 0)));
+  CHECK(isinf(tfp_reload_support_path_gap(.26f, INFINITY, .26f)));
+
   const float departing[] = {.137f, .153f, .065f, INFINITY, NAN};
   for (unsigned i = 0; i < sizeof departing / sizeof *departing; ++i) {
     CHECK(!tfp_reload_retain_grip(&retention, false, true, .039f));
