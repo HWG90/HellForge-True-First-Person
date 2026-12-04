@@ -879,16 +879,33 @@ static void draw_view_note(void) {
 }
 
 static uint32_t head_draw_sample(uint64_t world, bool prepare) {
+  static uint64_t held_world;
+  static uint32_t held_body;
+  static unsigned preparations;
+  uint32_t armor_body = 0;
   if (swap_sleeves_on) {
     if (prepare) restore_swap_sleeves();
     if (!swap_sleeves.count) {
-      sleeve_refusal = tfp_wire_engine_swap_sleeves_begin(&wire, tfp_camera_lock_eye_held_body(), world,
-                                                         tfp_win_engine_set_camera_mesh, &swap_sleeves);
+      const uint32_t body = tfp_camera_lock_eye_held_body();
+      bool held_swap;
+      sleeve_refusal = tfp_wire_engine_swap_sleeves_begin(&wire, body, world,
+                                                         tfp_win_engine_set_camera_mesh, &swap_sleeves, &held_swap);
       if (swap_sleeves.count) ++sleeve_draws, sleeve_writes += swap_sleeves.count;
+      if (prepare) {
+        /* The game can show the head armor again before the first local holster draw.
+         * The transition snapshot identifies that draw even on outfits without separate sleeves. */
+        if (!held_swap || body != held_body || world != held_world) preparations = 0;
+        held_body = held_swap ? body : 0;
+        held_world = world;
+        if (held_swap && preparations < 2) {
+          ++preparations;
+          armor_body = body;
+        }
+      }
     }
   }
   const uint32_t swap_body = tfp_camera_swap_exit_body();
-  if (!swap_body && !head_draw_probe_on) return 0;
+  if (!swap_body && !armor_body && !head_draw_probe_on) return 0;
   static uint64_t leave;
   static unsigned shown;
   if (head_draw_probe_on) {
@@ -897,15 +914,16 @@ static uint32_t head_draw_sample(uint64_t world, bool prepare) {
     if (leave != stats.leaves) { leave = stats.leaves; shown = 0; }
   }
   const bool probing = head_draw_probe_on && leave && shown < 3;
-  if (!probing && !swap_body) return 0;
-  const uint32_t body = swap_body ? swap_body : tfp_camera_lock_eye_held_body();
+  if (!probing && !swap_body && !armor_body) return 0;
+  const uint32_t body = swap_body ? swap_body : armor_body;
+  const uint32_t watched_body = body ? body : tfp_camera_lock_eye_held_body();
   TfpHeadRenderWatch rows = {0};
-  if (body) {
-    const TfpHeadRenderHide hide = prepare && (swap_body || (head_draw_hide_on && shown < 2))
+  if (watched_body) {
+    const TfpHeadRenderHide hide = prepare && (swap_body || armor_body || (head_draw_hide_on && shown < 2))
         ? tfp_win_engine_hide_camera_mesh : NULL;
-    tfp_wire_engine_head_render_watch(&wire, body, world, hide, &rows);
+    tfp_wire_engine_head_render_watch(&wire, watched_body, world, hide, &rows);
   }
-  if (head_draw_probe_on && body && head_draw_count < sizeof head_draw_samples/sizeof head_draw_samples[0]) {
+  if (head_draw_probe_on && watched_body && head_draw_count < sizeof head_draw_samples/sizeof head_draw_samples[0]) {
     HeadDrawSample *sample = &head_draw_samples[head_draw_count++];
     *sample = (HeadDrawSample){.leave=leave, .sampled_at=GetTickCount64(), .frame=shown+1, .prepare=prepare, .rows=rows};
   }
