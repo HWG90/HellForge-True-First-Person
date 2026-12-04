@@ -2636,9 +2636,12 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   const bool was_aimed = d.grip.aim_reload.reload_aimed;
   const bool aimed_reload = guided && reloading && (aiming || was_aimed);
   d.grip.aim_reload.reload_aimed = aimed_reload;
-  if (guided && reloading && !aimed_reload) {
-    const ReloadAmmo ammo = reload_bolt_ammo(u);
+  ReloadAmmo ammo = RELOAD_AMMO_UNKNOWN;
+  if (guided && reloading && (!aimed_reload || d.grip.reload_start_ammo == RELOAD_AMMO_UNKNOWN)) {
+    ammo = reload_bolt_ammo(u);
     if (d.grip.reload_start_ammo == RELOAD_AMMO_UNKNOWN) d.grip.reload_start_ammo = ammo;
+  }
+  if (guided && reloading && !aimed_reload) {
     if (d.grip.reload_start_ammo == RELOAD_AMMO_CHAMBERED &&
         fabsf(d.vis.entry_m - d.vis.entry_node_m) <= .0005f)
       approach = tfp_reload_node_approach(approach, d.grip.reload_node_home, carry_gap);
@@ -2838,9 +2841,15 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   d.grip.ik.track_target = have && same_grip;
   /* Keep the native magazine movement as the base while the remaining
    * fitted correction winds down, including on the unplanted rig. */
-  const bool follow_magazine = guided && !d.on && !aimed_reload && magazine_reload;
+  const bool follow_magazine = guided && !d.on && magazine_reload;
   d.grip.ik.release_with_animation = (carry_pose || follow_magazine) && reloading && !wanted &&
       d.grip.reload_retention == TFP_RELOAD_GRIP_RELEASED;
+  /* Once a fitted magazine hand releases, carry its remaining correction
+   * on the moving native joints. An earlier reload can still own an
+   * absolute return chain even though the weapon now needs the hand. */
+  if (magazine_reload && d.grip.ik.release_with_animation && d.grip.ik.return_owned) {
+    d.grip.ik.return_owned = d.grip.ik.return_frozen = false;
+  }
   /* Let the hip reach approach from one sampled chain. The last
    * frames of the native reload can pull that chain back from the grip. */
   const bool hip_return = !aiming && !aimed_reload && !recovering;
