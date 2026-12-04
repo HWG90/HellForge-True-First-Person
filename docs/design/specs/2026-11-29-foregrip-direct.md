@@ -9835,3 +9835,16 @@ first measured motion beyond 1 mm followed 33.5–34.9 ms after that draw.
 The early interruption yielded no matching renderer event in either mode.
 Both the TFP-only and bundled prerelease ZIPs contain the tested DLL,
 SHA-256 `e1d9f8baf143acfe59fea17503c2cd5f00c008daa5419976a0f9467092824365`.
+
+#### Diligence shoulder speed follow-up
+
+The 0.75 m/s shoulder cap in trial `4d3a4ad` took 13 draws to regain
+contact on all four late reload interruptions. Both Steady arms settings
+were tested twice, in reverse order on the second pass. RC22 took 11
+draws under the same input sequence. After the native wrist returned
+to carry, the largest palm step with Steady arms on fell from 28.8 mm
+to 25.6 and 25.7 mm. With it off, the peak was 25.3 mm on RC22 and
+25.4 and 25.6 mm on the trial. Keep RC22. Capping the whole shoulder
+return spends two more draws even in the mode where palm motion did
+not improve. In the RC22 Steady arms on take, the 28.8 mm step occurred
+on draw nine, when the wrist turned only 0.17 degrees relative to the grip.
