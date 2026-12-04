@@ -1874,13 +1874,12 @@ static void arms_tick(void) {
           if (!sample->written && sample->has_grip && isfinite(sample->native_grip_gap) && at >= 0 && (size_t)at < sizeof line)
             snprintf(line + at, sizeof line - (size_t)at, " native_grip_gap=%.6f reload_home_gap=%.6f reload_carry_gap=%.6f",
                      (double)sample->native_grip_gap, (double)sample->reload_home_gap, (double)sample->reload_carry_gap);
+          say("%s melee=%d fire_down=%d", line, sample->melee, sample->fire_down);
           if (sample->written && sample->has_grip)
-            say("%s melee=%d fire_down=%d reload_returning=%d reaching_carry=%d forward_hip=%d reach_progress=%.3f ik_owned=%d ik_frozen=%d ik_eased=%.3f",
-                line, sample->melee, sample->fire_down, sample->reload_returning, sample->reaching_carry,
+            say("GripReturn: frame=%llu weapon=%u reload_returning=%d reaching_carry=%d forward_hip=%d reach_progress=%.3f ik_owned=%d ik_frozen=%d ik_eased=%.3f",
+                (unsigned long long)sample->frame, sample->weapon, sample->reload_returning, sample->reaching_carry,
                 sample->forward_hip, (double)sample->reach_progress, sample->ik_return_owned,
                 sample->ik_return_frozen, (double)sample->ik_eased);
-          else
-            say("%s melee=%d fire_down=%d", line, sample->melee, sample->fire_down);
           if (sample->has_mount_trace) {
             const char *const labels[] = {"camera", "eye", "root", "socket", "receiver"};
             const float *const frames[] = {sample->camera_world, sample->eye_world, sample->root_world,
