@@ -9971,3 +9971,5 @@ With Steady arms off, contact took 201–202 ms. The mirrored take still
 retreated 2.5 mm in grip space and 27.8 pixels in projection; the other
 take showed no measurable three-dimensional retreat and 19.7 pixels
 in projection. Each build contributed one take per route and setting.
+
+RC23 regression run on the packaged DLL `8db4e0345b1b284c03607e603b0fd1afc2978928643eef154339cebf44087562` in Riggs’ Room: four fitted Diligence late reload interruptions regained grip in 11 draws each, matching RC22 with either arm setting. Four fitted Punisher ejections during strafing had measured port error of 0–0.449 mm and first motion at 31.9–34.1 ms. These measurements cover the tested pump phases and movement routes.
