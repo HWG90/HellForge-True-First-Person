@@ -5244,6 +5244,45 @@ static void test_casing_alignment(void) {
   CHECK(!memcmp(aligned.values + 12, ads_socket, sizeof ads_socket));
   CHECK(!memcmp(aligned.values, queued.values, 12 * sizeof(float)));
 
+  /* The fitted AR-23 can first report shoulder aim at the watch itself.
+   * The old port still identifies this receiver through this one refresh. */
+  uintptr_t controls;
+  CHECK(read_fake(&f, memory.game + FP_CONTROLLER, &controls, sizeof controls));
+  put(controls + 4, (uint8_t[]){1}, 1);
+  tfp_arm_drive_watch_casing(true);
+  put(controls + 4, (uint8_t[]){0}, 1);
+  put(flags + 10, (uint8_t[]){4}, 1), put(flags + 15, (uint8_t[]){32}, 1);
+  put(worlds_of(GUN) + 4 * 64, &queued, sizeof queued);
+  tfp_arm_drive_watch_casing(true);
+  CHECK(tfp_arm_drive_casing_candidate(renderer, particle));
+  CHECK(tfp_arm_drive_align_casing(renderer, particle, pose, &queued, &aligned) == TFP_CASING_REFUSED);
+  const uintptr_t exit_events = 0x9002a0000ULL;
+  n32(renderer + 0x2e8, 0), n32(renderer + 0x2ec, 1), p64(renderer + 0x2f0, exit_events);
+  tfp_arm_drive_note_scene_casing(renderer, particle, pose, &queued);
+  CHECK(tfp_arm_drive_scene_casing_pending(renderer));
+  block(exit_events, 52), n32(exit_events, particle), n32(exit_events + 4, UINT32_C(0xb232fef2));
+  put(exit_events + 8, queued.values + 12, 12), put(exit_events + 48, (uint8_t[]){1}, 1);
+  n32(renderer + 0x2e8, 1);
+  put(worlds_of(GUN) + 4 * 64, &other_socket, sizeof other_socket);
+  uintptr_t exit_position;
+  bool exit_pump;
+  const char *exit_reason;
+  float exit_port[3];
+  CHECK(tfp_arm_drive_take_scene_casing(renderer, &exit_position, exit_port, &exit_pump, &exit_reason) == TFP_CASING_CORRECTED);
+  CHECK(exit_position == exit_events + 8 && !memcmp(exit_port, ads_socket, sizeof exit_port));
+  tfp_arm_drive_watch_casing(true);
+  CHECK(!tfp_arm_drive_casing_candidate(renderer, particle));
+  /* Even a populated replacement slot for the same particle cannot inherit the watch. */
+  put(controls + 4, (uint8_t[]){1}, 1);
+  tfp_arm_drive_watch_casing(true);
+  put(controls + 4, (uint8_t[]){0}, 1);
+  p64(manager + 0x78, replacement_rows), n32(replacement_rows + 0x90, particle);
+  tfp_arm_drive_watch_casing(true);
+  CHECK(!tfp_arm_drive_casing_candidate(renderer, particle));
+  p64(manager + 0x78, rows);
+  put(flags + 10, (uint8_t[]){0}, 1), put(flags + 15, (uint8_t[]){0}, 1);
+  tfp_arm_drive_watch_casing(true);
+
   make_unit(GUN2, 5, object_of(RIG), (TFP_GRAFT_RIG_SOCKET << 16) | 2u);
   p64(object_of(GUN2) + 0x358, ar23);
   n32(names_of(GUN2) + 4 * 4, UINT32_C(0xdc0a2993));

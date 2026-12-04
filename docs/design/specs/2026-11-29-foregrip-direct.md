@@ -8826,3 +8826,19 @@ of that standing wrist position.
 [Scope-release footage](../../../work/tests/liberator-rc6-scope.qDoj457E/liberator-strafe-release.mp4) ·
 [Reload comparison](../../../work/tests/liberator-rc6-scope.qDoj457E/reload/comparison.json) ·
 [Empty reload footage](../../../work/tests/liberator-rc6-scope.qDoj457E/reload/liberator-empty-reload.mp4)
+
+On an instrumented RC6 run, the same rifle missed by 65.559 mm at draw
+2047, one draw ahead of the native aim flag clearing. The move callback
+found the owned particle, but the mod had already cleared its watch on
+that draw because the scope controller briefly reported shoulder aim.
+Seven other casings in the run started within 0.312 mm of the port.
+This is a different event order from the Eruptor case. The watch itself
+saw the shoulder flag before the casing entered the queue drain.
+
+The revised watch can carry the same scoped receiver and emitter through
+one shoulder refresh. It re-reads the ejector and checks the owner during
+the refresh. A second shoulder refresh clears it. The Liberator regression
+reproduces RC6 dropping the watch and checks scene correction, expiry
+and rejection of an emitter slot replacement with the same particle ID.
+
+[Move callback matched to first-draw casing](../../../work/tests/liberator-pre-release-trace.OBm32JYN/joined.json)

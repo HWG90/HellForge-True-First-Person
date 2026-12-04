@@ -217,7 +217,7 @@ typedef struct {
   uint64_t resource, receiver_resource, effect, belt_effect;
   uint32_t socket, weapon_ref;
   float source_port[3];
-  bool aiming, scoped, pump;
+  bool aiming, scoped, scope_exit, pump;
 } CasingBinding;
 
 typedef struct {
@@ -3208,9 +3208,10 @@ static bool casing_binding(CasingBinding *binding, CasingSample sample) {
   if (!d.has_host || !ptr(m->game + B_GAME_MAIN_WORLD, &world) || !ptr(world + 0x170040, &binding->renderer) ||
       !tfp_snapshot(m, TFP_SNAPSHOT_FULL, &s, NULL, 0) || s.camera_kind != 6 ||
       !s.safe || s.weapon_transition ||
-      /* The native controller briefly reports shoulder aim on scoped exit.
-       * Only finish a scene emit already watched in the scoped view. */
-      (s.shoulder_aim && (sample != CASING_SCENE || !d.casing_watch.scoped)) ||
+      /* The shoulder flag can first appear at either the watch or the drain.
+       * Only a scoped watch may carry into one shoulder refresh. */
+      (s.shoulder_aim && (sample == CASING_MOVE ||
+                          !(d.casing_watch.scoped || (sample == CASING_SCENE && d.casing_watch.scope_exit)))) ||
       prove(world, &s, true, &u) != TFP_ARM_NONE || !u.weapon ||
       (u.gun_away && (!ptr(u.weapon + L_UNIT_WORLD, &receiver_world) || receiver_world != world ||
                       !ptr(u.weapon + L_UNIT_PARENT, &parent) || parent != u.body)) ||
@@ -3233,6 +3234,7 @@ static bool casing_binding(CasingBinding *binding, CasingSample sample) {
   binding->queue = world + 0x170048;
   binding->aiming = s.aiming;
   binding->scoped = s.aiming && s.controller_active;
+  binding->scope_exit = s.shoulder_aim;
   binding->pump = resource == PUNISHER;
   if (!binding->socket) {
     if (binding->pump || !d.host.projectile_record) return false;
@@ -3254,9 +3256,21 @@ static bool casing_binding(CasingBinding *binding, CasingSample sample) {
   return true;
 }
 
+static bool same_casing_owner(const CasingBinding *a, const CasingBinding *b) {
+  /* The same receiver and emitter carry their casing across a native aim edge. */
+  return a->renderer == b->renderer && a->slot == b->slot && a->queue == b->queue &&
+      a->receiver == b->receiver && a->weapon_ref == b->weapon_ref &&
+      a->descriptor == b->descriptor && a->resource == b->resource &&
+      a->receiver_resource == b->receiver_resource && a->effect == b->effect &&
+      a->belt_effect == b->belt_effect &&
+      a->socket == b->socket && a->pump == b->pump;
+}
+
 void tfp_arm_drive_watch_casing(bool enabled) {
   CasingBinding binding = {0};
-  d.casing_watch = enabled && casing_binding(&binding, CASING_WATCH) ? binding : (CasingBinding){0};
+  const bool valid = enabled && casing_binding(&binding, CASING_WATCH) &&
+      (!binding.scope_exit || same_casing_owner(&binding, &d.casing_watch));
+  d.casing_watch = valid ? binding : (CasingBinding){0};
   if (!enabled) d.scene_casing_count = 0;
 }
 
@@ -3282,16 +3296,6 @@ static bool casing_emit_follows(uintptr_t queue, uintptr_t pose, uint32_t partic
   const uintptr_t next = queue + offset + STRIDE;
   return rd(next, header, sizeof header) && header[0] == particle && header[1] == CASING_EVENT &&
       rd(next + OPCODE, &opcode, sizeof opcode) && opcode == EMIT;
-}
-
-static bool same_casing_owner(const CasingBinding *a, const CasingBinding *b) {
-  /* The same receiver and emitter carry their casing across a native aim edge. */
-  return a->renderer == b->renderer && a->slot == b->slot && a->queue == b->queue &&
-      a->receiver == b->receiver && a->weapon_ref == b->weapon_ref &&
-      a->descriptor == b->descriptor && a->resource == b->resource &&
-      a->receiver_resource == b->receiver_resource && a->effect == b->effect &&
-      a->belt_effect == b->belt_effect &&
-      a->socket == b->socket && a->pump == b->pump;
 }
 
 static bool casing_origin_matches(const CasingBinding *binding, const float origin[3]) {
@@ -3434,7 +3438,7 @@ TfpCasingResult tfp_arm_drive_align_casing(uintptr_t renderer, uint32_t particle
   uint32_t pooled, node;
   /* A cached slot only identifies a candidate. Recheck the local weapon,
    * view and pool at the drain, including aim changes since the tick. */
-  if (!particle || particle == UINT32_MAX || !watch->slot || watch->renderer != renderer || !tfp_graft_rigid(queued) ||
+  if (!particle || particle == UINT32_MAX || !watch->slot || watch->scope_exit || watch->renderer != renderer || !tfp_graft_rigid(queued) ||
       !casing_binding(&binding, CASING_MOVE) || binding.pump || binding.aiming != watch->aiming || !same_casing_owner(&binding, watch) ||
       !u32(binding.slot, &pooled) || pooled != particle || !casing_effect_matches(&binding, particle) ||
       !casing_emit_follows(binding.queue, pose, particle))
