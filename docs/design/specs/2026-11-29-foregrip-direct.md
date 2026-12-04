@@ -8500,3 +8500,16 @@ no recent, valid pair of intervals.
 
 [Matched pose and render intervals](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-double-clock.cEzfr8Wd/dual-clock-report.json) ·
 [Staged source and build receipt](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-render-budget.AyXsDk5K/staged/receipt.json)
+
+The first renderer cap brought the standing peak below the
+limit at 0.364 m/s. It took 934 ms to settle, above the standing
+allowance of 883 ms. The subsequent strafe capture lost the
+verified desktop video surface before recording. The transaction
+restored RC4 and verified the original fitted Adjudicator.
+
+The revised cap preserves steady intervals and progressively
+reduces the return budget only when the pose-write interval runs
+five to ten percent longer than the recent renderer interval.
+
+[Standing retake](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-render-budget.AyXsDk5K/render-clock-verdict.json) ·
+[Revised source and build receipt](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-cadence-guard.gdjZGHU3/staged/receipt.json)
