@@ -335,6 +335,15 @@ memory and call the game's own functions, as the user's other mods do.
 - Nothing the account owns changes and nothing is sent to the backend: every lever acts on the running mission's
   entities, alone and as the host (refused otherwise).
 
+In a long Riggs’ Room session, the inventory and test-rifle reads still
+worked after LuaJIT’s C type table filled. The first removal call then
+failed while parsing its function pointer declaration. The kernel now
+reserves the removal type before publishing any levers, and reuses
+parsed types across checked calls. The LuaJIT test fills the table,
+resolves the reserved removal signature, and still refuses a changed
+function fingerprint. The existing session’s exhausted table needs a
+fresh launch to load the new kernel.
+
 ### The levers, with what the game showed (sessions e139cf25 and 3efa0b55; files in `levers-2026-11-27/`)
 
 | Lever | Status | Evidence |

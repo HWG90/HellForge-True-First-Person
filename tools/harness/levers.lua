@@ -22,7 +22,6 @@ local process = kernel.TFPL_GetCurrentProcess()
 local old = K
 K = { version = VERSION, sites = SITES, journal = old and old.journal or {}, keep = old and old.keep or {},
     fn = {}, log = old and old.log or {}, types = old and old.types or {} }
-rawset(_G, 'TFP_LEVERS', K)
 
 local scratch, got = ffi.new('uint8_t[?]', 65536), ffi.new('size_t[1]')
 local region = ffi.new('TFPLRegion[1]')
@@ -30,6 +29,22 @@ local function say(text) K.log[#K.log + 1] = text; if #K.log > 400 then table.re
 K.say = say
 local function refuse(text) error('refused: ' .. text, 0) end
 K.refuse = refuse
+
+local remove_signature = 'void (*)(void *, uint32_t)'
+local function native_type(declaration)
+    if type(declaration) ~= 'string' then return declaration end
+    local parsed = K.types[declaration]
+    if not parsed then
+        parsed = ffi.typeof(declaration)
+        K.types[declaration] = parsed
+    end
+    return parsed
+end
+
+-- Reserve the cleanup type before publishing a kernel that can spawn
+-- equipment. LuaJIT can fill its type table during a long session.
+local cleanup_ready, cleanup_error = pcall(native_type, remove_signature)
+if not cleanup_ready then refuse('cannot reserve the equipment cleanup signature: ' .. tostring(cleanup_error)) end
 
 function K.read(address, size)
     if type(address) ~= 'number' or address < 65536 or address >= 2 ^ 47 or size < 1 or size > 65536 then return nil end
@@ -132,7 +147,7 @@ K.site = site_value
 function K.native(name, ctype)
     local at = site_value(name)                      -- checked at every call, cast once
     local f = K.fn[name]
-    if not f or f.at ~= at then f = { at = at, call = ffi.cast(ctype, at) }; K.fn[name] = f end
+    if not f or f.at ~= at then f = { at = at, call = ffi.cast(native_type(ctype), at) }; K.fn[name] = f end
     return f.call
 end
 function K.global(name) return ptr(site_value(name)) or refuse(name .. ': the global is empty (not in a session?)') end
@@ -159,7 +174,7 @@ function K.bridge(name, ctype)
     if h == nil then refuse('hellforge_modloader.dll is not in the game') end
     local p = kernel.TFPL_GetProcAddress(h, name)
     if p == nil then refuse('the loader does not export ' .. name) end
-    K.fn[key] = { call = ffi.cast(ctype, p) }
+    K.fn[key] = { call = ffi.cast(native_type(ctype), p) }
     return K.fn[key].call
 end
 function K.mod()
@@ -499,7 +514,7 @@ function K.remove(entity)
     for _, off in pairs(SLOT_OFFSET) do if word(inv.raw, off) == entity then refuse('entity ' .. entity .. ' is still carried') end end
     if K.in_hand(e) == entity then refuse('entity ' .. entity .. ' is still in the hand') end
     local d = K.descriptor(entity); if not d then return false end
-    K.native('REMOVE', 'void (*)(void *, uint32_t)')(ffi.cast('void *', K.global('WORLD')), entity)
+    K.native('REMOVE', remove_signature)(ffi.cast('void *', K.global('WORLD')), entity)
     say(string.format('removal of entity %d (%s) requested', entity, d.resource))
     return true
 end
@@ -676,4 +691,5 @@ function K.vehicles()
     end
     return out
 end
+rawset(_G, 'TFP_LEVERS', K)
 return 'kernel ' .. VERSION .. ' in'

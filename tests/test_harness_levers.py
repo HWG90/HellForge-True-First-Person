@@ -87,10 +87,22 @@ class Sites(unittest.TestCase):
         self.assertIn("r.state ~= 0x1000 or r.protection ~= 0x04 or r.type == 0x1000000", kernel)     # data pages only
         self.assertIn("K.journal[#K.journal + 1]", kernel)
         self.assertNotIn("ffi.cast('uint8_t *', address)", kernel)       # no raw dereference of a game address
-        casts = [line.strip() for line in kernel.splitlines() if "ffi.cast(ctype" in line]
+        casts = [line.strip() for line in kernel.splitlines() if "ffi.cast(native_type(ctype)" in line]
         self.assertEqual(len(casts), 2)       # a game function from its checked site, a loader export by its name: no other
-        self.assertIn("f = { at = at, call = ffi.cast(ctype, at) }", casts[0])
-        self.assertIn("K.fn[key] = { call = ffi.cast(ctype, p) }", casts[1])
+        self.assertIn("f = { at = at, call = ffi.cast(native_type(ctype), at) }", casts[0])
+        self.assertIn("K.fn[key] = { call = ffi.cast(native_type(ctype), p) }", casts[1])
+
+    def test_cleanup_signature_survives_full_luajit_type_table(self):
+        luajit = shutil.which("luajit")
+        if not luajit:
+            self.skipTest("LuaJIT is not available")
+        site = {"module": "game.dll", "rva": 0x100, "kind": "start", "pattern": "40534883ec20488b"}
+        with tempfile.NamedTemporaryFile("w", suffix=".lua") as handle:
+            handle.write(levers.kernel_source({"REMOVE": site}))
+            handle.flush()
+            probe = subprocess.run([luajit, ROOT / "tests/harness-lever-types.lua", handle.name],
+                                   capture_output=True, text=True, timeout=10)
+        self.assertEqual(probe.returncode, 0, probe.stderr)
 
 
 class Names(unittest.TestCase):
