@@ -2773,7 +2773,9 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   bool have = wanted && world_of(d.vis.grip, d.vis.grip_node, &grip) && tfp_graft_rigid(root);
   /* Keep the fitted wrist's settled angle while the hand is on the grip
    * during reload. The elbow can still bend to reach it. */
-  const bool keep_hold = ((!d.on && !carry_pose) || d.grip.aim_reload.planted || retained) &&
+  const bool planted_hip = d.grip.anchor_on && carry_pose && d.on && d.plant.on && wanted && native_contact &&
+                           !aiming && !reloading && !recovering && !d.grip.action && !d.fire;
+  const bool keep_hold = (planted_hip || (!d.on && !carry_pose) || d.grip.aim_reload.planted || retained) &&
                          same_grip && d.grip.natural_hold && d.grip.has_hold &&
                          d.grip.ik.reaching && d.grip.ik.eased >= 1;
   d.grip.has_hold = d.grip.has_along = false, d.grip.ik.has_anchor = d.grip.ik.has_pole = false;
