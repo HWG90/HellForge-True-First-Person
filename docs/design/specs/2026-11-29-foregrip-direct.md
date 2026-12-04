@@ -9509,3 +9509,35 @@ remain open.
 The full and TFP-only RC19 archives contain the tested DLL
 `76e288e0bccabf44f636a7e600cd9df2fc777e61cfcc88317361daee1153af00`. The HellForge Add Mods core importer replaced an RC18
 install and preserved all four NEST files and 43 DBF-MCM files.
+
+### Fitted Liberator holster during a strafe
+
+Two Riggs’ Room sessions ran the same sequence on RC19, with the camera
+aimed 4.5° below horizontal. The first used the normal visibility behavior.
+The second enabled the existing early armor hide diagnostic. Each session
+recorded the Liberator-to-sidearm holster both during a reload and without
+a reload. The table gives the percentage of the sampled left side that
+darkened relative to both neighboring video frames, at the largest
+transient in each holster window.
+
+| Holster | Regular RC19 | Early armor hide |
+| --- | ---: | ---: |
+| Animated Arms off, ordinary | 39.29% | 1.66% |
+| Animated Arms off, interrupted reload | 0.93% | 1.15% |
+| Animated Arms on, ordinary | 70.20% | 1.24% |
+| Animated Arms on, interrupted reload | 35.97% | 1.19% |
+
+Each of the three baseline spikes lasted one captured frame. The diagnostic
+had zero spikes above 10%. On the first head-camera draw, the baseline
+showed 29 tracked meshes in all four cases, including the visually clear
+one. With the diagnostic, preparation hid all 29 and the draw observed
+zero visible. The camera pitch at the last rifle draw for ordinary swaps
+with Animated Arms on was −5.96° and −5.90° respectively.
+
+This gives a reproducible test for a holster-specific visibility change.
+Individual mesh ownership of the flash remains open. The earlier Plasma
+test measured the opposite swap direction. These runs cover one session
+per condition and a single fitted rifle.
+
+[Quarter-speed comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-swap-head-mask.054LPtSK/mask-comparison.mp4) ·
+[Per-holster draw and video measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-swap-head-mask.054LPtSK/compared.json)
