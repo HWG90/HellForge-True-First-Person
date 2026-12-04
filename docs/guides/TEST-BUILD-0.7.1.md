@@ -21,6 +21,8 @@ Enable True First Person and one copy of NEST for the settings panel and placeme
 
 ## Changes in this preview
 
+- Casings follow the ejection port while strafing through scope release on the fitted Liberator and Eruptor.
+- On an empty reload, the fitted Liberator’s support hand follows the replacement magazine and the fitted Adjudicator’s trigger hand follows the bolt.
 - Animated Arms keeps both hands planted during ordinary first-person movement. The support hand returns to the fitted grip during reload recovery.
 - The support arm eases back to the grip from the last displayed pose when a reload ends at the hip. It can settle on the grip while the trigger hand finishes the bolt action on the fitted Liberator.
 - At wide locked fields of view, the regular rig eases the left knee outward in a crouch while preserving the foot pose and the body view when looking down.

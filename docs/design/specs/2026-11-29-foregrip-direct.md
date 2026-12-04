@@ -8842,3 +8842,17 @@ reproduces RC6 dropping the watch and checks scene correction, expiry
 and rejection of an emitter slot replacement with the same particle ID.
 
 [Move callback matched to first-draw casing](../../../work/tests/liberator-pre-release-trace.OBm32JYN/joined.json)
+
+Build `5ec09b5` captured 40 fitted Liberator shots across four comparisons
+with Animated Arms off and on. Eighteen casings emitted on the release
+draw and twelve on the preceding draw. The largest birth-to-port gap
+was 0.408 mm. A read-only observer sampled the candidate's held receiver,
+slot and scope-exit flag on the same draw clock as the particle observer.
+In the timing sweep, samples immediately before and after five emissions
+confirmed the refreshed watch was in use while the native aim flag still
+had one draw to go. The three arms-off gaps measured 0.085–0.252 mm and
+the two arms-on gaps measured 0.126 and 0.313 mm.
+
+[All forty shots](../../../work/tests/liberator-scope-watch.gfmCRsK1/release-window-summary.json) ·
+[Matched callback timing](../../../work/tests/liberator-watch-phase.KSwhWfuM/bracketed-watch.json) ·
+[RC6 and corrected footage](../../../work/tests/liberator-scope-watch.gfmCRsK1/liberator-watched-release.mp4)
