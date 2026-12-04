@@ -9423,3 +9423,31 @@ The full bundle and the TFP-only archive contain the tested DLL with
 SHA-256 `8b70489f953ed93c901253f04e433f78313ce1f9917f3dacede62cd42e90d9e4`. HellForge’s Add Mods importer replaced an RC17
 installation in a temporary profile and preserved its four NEST files
 and 43 DBF-MCM files.
+
+### RC18 Adjudicator casing during a steady strafe at 30 and 60 FPS
+
+Riggs’ Room runs `8e879a9f57774031b6e5d7495bcc8209` and
+`19ae0728724f43c2a78e88c87b6fdd6b` used the published RC18 DLL and
+the same four-part Adjudicator. Each run fired one hip shot to the left
+and one to the right in each Animated Arms mode. The third-person control
+spent one round with the first-person correction counters unchanged.
+
+| Harness FPS cap | Shots | First casing center to current port | First casing center to previous port | Time until first movement of at least 1 mm |
+| --- | ---: | ---: | ---: | ---: |
+| 30 | 4 | 0–0.478 mm | 134.6–138.5 mm | 31.6–33.2 ms |
+| 60 | 4 | 0–0.388 mm | 67.3–69.0 mm | 14.7–18.2 ms |
+
+Match the seated port to the timestamp of the first drawn casing. The old
+scorer looked up the last settled pose within 20 ms of emission under the
+same draw counter. At 60 FPS the following palette can already be visible
+before the counter increments. That lookup reported a spurious 65–66 mm
+error on both rightward shots. The time-matched samples were within
+0.57 ms of the first draw in all eight shots.
+
+The 30 FPS footage shows the casing overlapping the receiver on the first
+captured frame and clearing it on the next. At 60 FPS, the first measured
+movement happens sooner, but the casing can still be hard to distinguish
+against the receiver. PipeWire timestamps measure delivery. They do not
+establish the physical display latency. Keep the current port correction
+for this case. Turning, reversals, and reload interruptions remain separate
+reproduction cases.
