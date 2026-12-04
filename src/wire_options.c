@@ -25,9 +25,10 @@ bool tfp_wire_options_busy(const TfpWire *w) {
 }
 static void say(TfpWire *w, TfpFeature feature, const char *what, bool on, const char *file) {
   char line[300];
-  if (file) snprintf(line, sizeof line, "Option: %s: %s%s (test file %s beside the DLL; the option on the Locked view tab is %s and is not used)",
-                     NAMES[feature], what, on ? "on" : "off", file, option(w, feature) ? "on" : "off");
-  else snprintf(line, sizeof line, "Option: %s: %s%s (the option on the Locked view tab)", NAMES[feature], what, on ? "on" : "off");
+  const char *tab = feature == TFP_FEATURE_ARMS ? "First person" : "Locked view";
+  if (file) snprintf(line, sizeof line, "Option: %s: %s%s (test file %s beside the DLL; the option on the %s tab is %s and is not used)",
+                     NAMES[feature], what, on ? "on" : "off", file, tab, option(w, feature) ? "on" : "off");
+  else snprintf(line, sizeof line, "Option: %s: %s%s (the option on the %s tab)", NAMES[feature], what, on ? "on" : "off", tab);
   tfp_wire_say(w, line);
 }
 void tfp_wire_options_start(TfpWire *w, TfpWireOptions *o) {

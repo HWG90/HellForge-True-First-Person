@@ -1268,7 +1268,7 @@ static void arms_start(void) {
         arms_restore ? "; arms_live_restore.txt is here too and is overruled" : "");
   if (arms_live && arms_rest_trace) say("Test: rest_trace.txt: the \"Rest:\" line of the resting weapon pose comes every tick instead of once a second");
   if (grip_off) say("Test: grip_off.txt: the left hand is not put on the weapon's grip; it stays where the body's arm puts it (as before round 23), "
-                    "whatever First Person Arms says");
+                    "whatever Align left hand to grip says");
   else say("Grip: the left hand of the drawn arms is reached onto the weapon's grip node (a foregrip's or vertical grip's own node when one is fitted): "
            "with Animated arms on whenever the body's left hand is on a grip node, also while aiming (on the game's own aim pose, the left arm only); "
            "with Animated arms off %s; not for a handgun. A file grip_off.txt beside the DLL leaves the hand as the body puts it, to compare",
@@ -2831,7 +2831,7 @@ static void start(void) {
 
 #ifdef TFP_FEEL
 static unsigned menu_unavailable(void) {
-  /* Round 23: First Person Arms is the left hand on the grip, done by the arm drive: available while the drive's render hook
+  /* Round 23: Align left hand to grip is the left hand on the grip, done by the arm drive: available while the drive's render hook
    * contract holds, whatever the retail sleeves and hand grips (still held back) say. */
   bool arms = !arms_refusal[0] || tfp_wire_engine_state(&wire, TFP_WE_SLEEVES) != TFP_WE_REFUSED || tfp_wire_engine_state(&wire, TFP_WE_GRIP) != TFP_WE_REFUSED;
   return (arms ? 0 : TFP_MENU_NO_ARMS) | (tfp_mod_editor_available() ? 0 : TFP_MENU_NO_EDITOR);

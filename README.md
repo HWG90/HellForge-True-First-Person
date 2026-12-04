@@ -18,7 +18,8 @@ This is a C rewrite of the True First Person mode of Goose Gadget Kit (a Lua mod
 | Hip sensitivity that does not change with zoom level | In game since 0.6.0-feel.2 |
 | Depth of field and vignette handling, aim markers | In game |
 | Locked view: first person through every action (swap, grenade, stim, emote, vault, dive, prone) | In game since 0.6.0-feel.20; all 35 scripted actions pass with no frame out of first person (0.6.0-feel.34), stratagem list and throw included |
-| Animated arms: the first-person arms follow the character's own animation; pistol in one hand at the hip, two when aiming | In game since 0.6.0-feel.21 |
+| **Steady arms while moving** steadies the hands while looking and moving, then follows the character animation for actions such as reloads | First person tab (Animated arms in RC20) |
+| **Align left hand to grip** guides the support hand onto a fitted foregrip or the weapon’s own grip. Works with either arm motion setting | First person tab (First Person Arms in RC20) |
 | Weapon put-away shown before a swap, grenade or stim | In game since 0.6.0-feel.22 |
 | Smooth eye: no camera pops when the game changes its camera | In game since 0.6.0-feel.23 |
 | Field-of-view lock (one configurable field of view), view kicks from body movement | In game since 0.6.0-feel.20; the field-of-view lock works with the camera lock off since feel.34 |

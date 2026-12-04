@@ -606,7 +606,7 @@ static int list_part(void) {
       const TfpSettingsLockedInfo *info = tfp_settings_locked_info((TfpSettingsLockedId)c->locked);
       const bool feel = c->locked == TFP_LOCKED_idle_sway_strength || c->locked == TFP_LOCKED_weapon_cant_strength ||
                         c->locked == TFP_LOCKED_landing_dip_strength;
-      CHECK(info && c->page == (feel ? 1 : 2));
+      CHECK(info && c->page == (c->locked == TFP_LOCKED_animated_arms ? 0 : feel ? 1 : 2));
       if (c->kind == TFP_MK_SLIDER) CHECK(!info->is_bool && c->min == info->min && c->max == info->max && c->step == info->step);
       else if (c->kind == TFP_MK_CHOICE && !info->is_bool) CHECK(info->min == 1 && info->max == c->choice_count && info->step == 1); /* a choice over a number */
       else CHECK(info->is_bool && (c->kind == TFP_MK_TOGGLE || c->kind == TFP_MK_CHECK || (c->kind == TFP_MK_CHOICE && c->choice_count == 2)));
@@ -651,7 +651,11 @@ static int list_part(void) {
     CHECK(c);
   }
   for (int i = 0; i < count; i++)
-    if (!strcmp(controls[i].id, "fird_person_arms")) CHECK(!strcmp(controls[i].label, "First Person Arms"));
+    if (!strcmp(controls[i].id, "fird_person_arms")) {
+      CHECK(!strcmp(controls[i].label, "Align left hand to grip") && controls[i].page == 0);
+      CHECK(i + 1 < count && !strcmp(controls[i+1].id, "animated_arms") && controls[i+1].page == 0 &&
+            !strcmp(controls[i+1].label, "Steady arms while moving"));
+    }
     else if (!strcmp(controls[i].id, "camera_style"))
       CHECK(controls[i].kind == TFP_MK_CHOICE && controls[i].locked == TFP_LOCKED_bodycam && !strcmp(controls[i].choices[0], "Stable") && !strcmp(controls[i].choices[1], "Bodycam"));
     else if (!strcmp(controls[i].id, "one_handed_pistols")) CHECK(controls[i].note && controls[i].note_when == 0 && controls[i].inert);
@@ -1860,7 +1864,7 @@ int main(int argc, char **argv) {
     CHECK(strstr(definition, "{\"id\":\"" TFP_MENU_MOD_ID "\",") == definition && strstr(definition, "\"storage\":true"));
     CHECK(strcmp(TFP_MENU_MOD_ID, "goose_true_first_person") && strcmp(TFP_MENU_MOD_ID, "true_first_person") && strcmp(TFP_MENU_MOD_ID, "first_person"));
     CHECK(!strstr(definition, "Fird") && !strstr(definition, "fird_person_arms\",\"type\":\"toggle\",\"label\":\"Fird"));
-    CHECK(strstr(definition, "\"id\":\"fird_person_arms\",\"type\":\"toggle\",\"label\":\"First Person Arms\""));
+    CHECK(strstr(definition, "\"id\":\"fird_person_arms\",\"type\":\"toggle\",\"label\":\"Align left hand to grip\""));
     CHECK(strstr(definition, "{\"id\":\"locked_view\",\"name\":\"Locked view\""));
     CHECK(strstr(definition, "\"id\":\"fov_degrees\",\"type\":\"slider\",\"label\":\"Field of view (degrees)\",\"min\":50,\"max\":120,\"step\":1,\"default\":80"));
     CHECK(strstr(definition, "\"id\":\"camera_style\",\"type\":\"choice\",\"label\":\"Camera style\",\"presentation\":\"selector\",\"choices\":[\"Stable\",\"Bodycam\"],\"default\":1"));
@@ -1922,7 +1926,7 @@ int main(int argc, char **argv) {
     CHECK(tfp_settings_menu_number(s, TFP_MENU_motion_strength) == 150 && tfp_settings_menu_flag(s, TFP_MENU_show_torso));
     CHECK(tfp_wire_menu_toggle_key(&wire) == 121 && tfp_wire_menu_editor_key(&wire, 33) == 33);
     CHECK(strstr(mcm_disabled, "fird_person_arms") && strstr(mcm_disabled, "edit_placement") && logged("Ready: menu: registered with DBF-MCM as"));
-    CHECK(logged("\"First Person Arms\" is shown disabled") && !logged("Fird"));
+    CHECK(logged("\"Align left hand to grip\" is shown disabled") && !logged("Fird"));
     CHECK(logged("three pages") && mcm_is_disabled("one_handed_pistols"));
     /* the locked view's options: MCM's values reach the store at once; the Bodycam-only sliders follow the style */
     CHECK(mcm_is_disabled("kick_strength") && mcm_is_disabled("kick_max_degrees") && mcm_is_disabled("camera_damping") && !mcm_is_disabled("thrown_kick_strength"));

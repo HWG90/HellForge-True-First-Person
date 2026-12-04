@@ -39,11 +39,13 @@ static const Control CONTROLS[] = {
       TIP("Keep your torso armour visible in the moments without the first-person arms: holding a stratagem, turning a valve, swapping weapons. "
           "While the first-person arms are up the torso is always hidden. The head and shoulders stay hidden.")),
   /* retail's label is "Fird Person Arms", a typo; the stored key keeps retail's name */
-  ROW("fird_person_arms", TFP_MK_CHECK, "First Person Arms", 0, M(fird_person_arms),
-      TIP("The left hand holds the weapon the way it does in third person: on the vertical grip or fore-end grip when one is fitted, else on the "
-          "weapon's own grip. Handguns at the hip stay one-handed; aiming uses the game's own pose. Works with Animated arms. Off leaves the left "
-          "hand where your character's arm animation puts it."),
+  ROW("fird_person_arms", TFP_MK_CHECK, "Align left hand to grip", 0, M(fird_person_arms),
+      TIP("Guide your left hand onto the fitted foregrip or the weapon's own grip. Turn this off to let the animation place the hand. "
+          "Handguns stay one-handed at the hip."),
       .note = "The arm drive is refused on this build, so the hand grip cannot run."),
+  ROW("animated_arms", TFP_MK_TOGGLE, "Steady arms while moving", 0, L(animated_arms),
+      TIP("Keep your hands steady as you look around or strafe. Reloads and other actions still move the arms. "
+          "Turn this off to use the game's usual first-person arm motion.")),
   ROW("family_placement_defaults", TFP_MK_CHECK, "Use weapon-family placement defaults", 0, CFG(family_placement_defaults),
       TIP("Opt in to conservative defaults for catalogue-identified firearms. Saved weapon/action placements and your customised global placement "
           "take precedence. Unknown weapons retain the existing baseline.")),
@@ -125,17 +127,11 @@ static const Control CONTROLS[] = {
           "Default 70.")),
   ROW("camera_damping", TFP_MK_SLIDER, "Camera damping (%)", 2, L(camera_damping), RANGE(0, 100, 5), .bodycam_only = true,
       TIP("How much the view is steadied against your body's movement. 0 is the raw movement; higher is calmer and slower. Default 60.")),
-#ifdef TFP_FEEL
-  ROW("animated_arms", TFP_MK_TOGGLE, "Animated arms", 2, L(animated_arms),
-      TIP("Keep your hands planted on the weapon while looking and moving. The arms follow the game's animation when an action needs them.")),
-#else
-  ROW("animated_arms", TFP_MK_TOGGLE, "Animated arms", 2, L(animated_arms), TIP("The first-person arms follow your character's own animation.")),
-#endif
   /* stored, and nothing acts on it (src/wire_settings.h): always disabled, with the note */
   ROW("one_handed_pistols", TFP_MK_TOGGLE, "One-handed pistols", 2, L(one_handed_pistols),
-      TIP("One-handed weapons are held as your character holds them. This comes from the character's own animation while Animated arms is on; "
+      TIP("One-handed weapons are held as your character holds them. This comes from the character's own animation while Steady arms while moving is on; "
           "there is nothing to set here."),
-      .note = "Comes from your character's own animation while Animated arms is on.", .inert = true),
+      .note = "Comes from your character's own animation while Steady arms while moving is on.", .inert = true),
   /* round 42b (src/grip_fingers.h): Boolean `foregrip_thumb_wrapped` in the file, a choice of two here */
   ROW("foregrip_thumb", TFP_MK_CHOICE, "Foregrip thumb", 2, L(foregrip_thumb_wrapped), .choices = THUMBS, .choice_count = 2,
       TIP("How the left thumb holds a vertical foregrip. Straight: laid up along the grip. Wrapped: closed round it. Other grips and the "
@@ -325,7 +321,7 @@ size_t tfp_wire_menu_definition(TfpWire *w, int editor_key, char *out, size_t si
         snprintf(number, sizeof number, "],\"default\":%d", (int)value.number), at = put(out, size, at, number);
       }
       if (c->kind == TFP_MK_KEY) snprintf(number, sizeof number, ",\"default\":%d", (int)value.number), at = put(out, size, at, number);
-      const char *note = c->inert || c->note_when ? c->note : NULL;  /* First Person Arms' note holds only when it is refused: not here */
+      const char *note = c->inert || c->note_when ? c->note : NULL;  /* Align left hand to grip' note holds only when it is refused: not here */
       if (c->description || note) { /* MCM draws no line under a row: the note ends the description */
         char text[640];
         snprintf(text, sizeof text, "%s%s%s", c->description ? c->description : "", c->description && note ? " " : "", note ? note : "");
@@ -411,7 +407,7 @@ bool tfp_wire_menu_bind(TfpWire *w, const TfpMenuHost *host, unsigned unavailabl
   sync_cockpit(w, m);
   if (unavailable & TFP_MENU_NO_ARMS) {
     host->set_disabled(host->user, "fird_person_arms", true);
-    tfp_wire_say(w, "Menu: \"First Person Arms\" is shown disabled: the arm drive's render hook is refused, so the left hand cannot be put on the grip "
+    tfp_wire_say(w, "Menu: \"Align left hand to grip\" is shown disabled: the arm drive's render hook is refused, so the left hand cannot be put on the grip "
                     "(see the Arms lines)");
   }
   if ((unavailable & TFP_MENU_NO_EDITOR) || !edit) {

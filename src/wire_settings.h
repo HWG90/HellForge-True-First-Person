@@ -183,7 +183,7 @@ bool tfp_locked_view_optic_zoom(TfpWire *w);
 double tfp_locked_view_idle_sway_strength(TfpWire *w);
 double tfp_locked_view_weapon_cant_strength(TfpWire *w);
 double tfp_locked_view_landing_dip_strength(TfpWire *w);
-/* Round 23: the "First Person Arms" option (stored key fird_person_arms; true when nothing is stored), and whether the
+/* Round 23: the "Align left hand to grip" option (stored key fird_person_arms; true when nothing is stored), and whether the
  * weapon in hand (the placement's weapon key) is a handgun by the catalogue. */
 bool tfp_wire_settings_first_person_arms(TfpWire *w);
 bool tfp_wire_settings_sidearm(TfpWire *w);

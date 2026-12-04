@@ -653,7 +653,7 @@ static int panel_part(void) {
         drawn("tip:How long the gun takes to settle on the sight once the game enters aim. 0 is instant. Default 180. The game's own short "
               "wait before aiming is not changed.") &&
         !drawn_part("Zoom when aiming") && drawn("slider:View kick strength (%)=35[0..100] (disabled)") && drawn("slider:View kick limit (degrees)=8[0..20] (disabled)") &&
-        drawn("slider:View kick when thrown (%)=70[0..100]") && drawn("slider:Camera damping (%)=60[0..100] (disabled)") && drawn("check:Animated arms=on") && drawn("check:Weapon put-away=on") && drawn("check:Smooth eye=on"));
+        drawn("slider:View kick when thrown (%)=70[0..100]") && drawn("slider:Camera damping (%)=60[0..100] (disabled)") && drawn("check:Steady arms while moving=on") && drawn("check:Weapon put-away=on") && drawn("check:Smooth eye=on"));
   /* The camera style. Bodycam is off (the Stable camera): its row is directly above the kick sliders, with what the
    * two styles are; the three sliders only Bodycam uses are greyed through the host, with one line that says so, and
    * the thrown slider, which both styles use, is not. */
@@ -668,13 +668,13 @@ static int panel_part(void) {
     CHECK(drawn("tip:How much of your body's movement reaches the view while on foot. Default 35.") &&
           drawn("tip:How much of your body's movement reaches the view while you are thrown or ragdolled. The Stable camera uses half of it, as a slow sway. Default 70."));
   }
-  CHECK(drawn("tip:The first-person arms follow your character's own animation.") &&
+  CHECK(drawn("tip:Keep your hands steady as you look around or strafe. Reloads and other actions still move the arms. Turn this off to use the game's usual first-person arm motion.") &&
         drawn("tip:Keep first person while the weapon is put away for a swap, grenade or stim.") &&
         drawn("tip:No camera pops when the game changes its camera."));
   /* One-handed pistols sets nothing: greyed through the host, with a note that says where the behaviour comes from */
   CHECK(drawn("check:One-handed pistols=on (disabled)") && !drawn("check:One-handed pistols=on") && !drawn_part("Holster animation"));
-  CHECK(drawn("text:Comes from your character's own animation while Animated arms is on.") &&
-        drawn("tip:One-handed weapons are held as your character holds them. This comes from the character's own animation while Animated arms is on; there is nothing to set here."));
+  CHECK(drawn("text:Comes from your character's own animation while Steady arms while moving is on.") &&
+        drawn("tip:One-handed weapons are held as your character holds them. This comes from the character's own animation while Steady arms while moving is on; there is nothing to set here."));
   CHECK(!ov.tab_bars && !ov.tab_items && !ov.disabled_depth && !ov.disabled && !ov.lock_depth && ov.locks && !ov.bad_colours);
   /* A greyed item answers "not hovered" in the host, so each greyed row's description is carried by an unseen item
    * laid over it, of its own rectangle and not greyed: the three Bodycam sliders, One-handed pistols, and the two
@@ -784,7 +784,7 @@ static int panel_part(void) {
   CHECK(tfp_locked_view_kick_strength(&wire) == 50 && saves == 9 && strstr(saved_text, "\"kick_strength\": 50"));
   static const struct { const char *label; bool (*get)(TfpWire *); } flags[] = {
     {"Field of view lock", tfp_locked_view_fov_lock},
-    {"Animated arms", tfp_locked_view_animated_arms}, {"Weapon put-away", tfp_locked_view_put_away}, {"Smooth eye", tfp_locked_view_smooth_eye}};
+    {"Steady arms while moving", tfp_locked_view_animated_arms}, {"Weapon put-away", tfp_locked_view_put_away}, {"Smooth eye", tfp_locked_view_smooth_eye}};
   for (size_t i = 0; i < COUNT(flags); i++) {
     ov.flip = flags[i].label; draw_frame(); game_update();
     CHECK(!flags[i].get(&wire));
@@ -859,7 +859,7 @@ static int panel_part(void) {
   new_host(11);
   CHECK(tfp_wire_panel_bind(&wire, &api, &platform, TFP_MENU_NO_ARMS | TFP_MENU_NO_EDITOR, NULL));
   game_update(); draw_frame();
-  CHECK(drawn("check:First Person Arms=on (disabled)") && drawn("text:The arm drive is refused on this build, so the hand grip cannot run.") && !drawn_part("Fird") && drawn("button:Edit arms and weapon placement (disabled)") && drawn("button:Change##editor_key (disabled)"));
+  CHECK(drawn("check:Align left hand to grip=on (disabled)") && drawn("text:The arm drive is refused on this build, so the hand grip cannot run.") && !drawn_part("Fird") && drawn("button:Edit arms and weapon placement (disabled)") && drawn("button:Change##editor_key (disabled)"));
   CHECK(drawn("button:Change##toggle_key") && drawn("check:True First Person: show torso=off"));
   tfp_wire_menu_unbind(&wire);
   tfp_wire_panel_free(&wire);
@@ -1042,7 +1042,7 @@ static int choice_part(void) {
 }
 
 /* ---- the three live features: the option, the files, and when a change may be made ---- */
-static const char *const F_ARMS = "Animated arms", *const F_HOLD = "Weapon put-away", *const F_SMOOTH = "Smooth eye";
+static const char *const F_ARMS = "Steady arms while moving", *const F_HOLD = "Weapon put-away", *const F_SMOOTH = "Smooth eye";
 static bool bind_panel(void) {
   if (!start_wire()) return false;
   new_host(8);
@@ -1065,7 +1065,7 @@ static int options_part(void) {
   CHECK(feature(TFP_FEATURE_ARMS, 0, false) && feature(TFP_FEATURE_HOLD, 0, false) && feature(TFP_FEATURE_SMOOTH, 0, false));
   tfp_wire_options_start(&wire, &options);
   CHECK(feature(TFP_FEATURE_ARMS, 1, true) && feature(TFP_FEATURE_HOLD, 1, true) && feature(TFP_FEATURE_SMOOTH, 1, true));
-  CHECK(logged("Option: Animated arms: on (the option on the Locked view tab)") && logged("Option: Weapon put-away: on (the option on the Locked view tab)") &&
+  CHECK(logged("Option: Animated arms: on (the option on the First person tab)") && logged("Option: Weapon put-away: on (the option on the Locked view tab)") &&
         logged("Option: Smooth eye: on (the option on the Locked view tab)") && log_count("Option:") == 3);
   /* nothing changed: no setter is called again, however many updates pass */
   for (int i = 0; i < 5; i++) { draw_frame(); game_update(); }
@@ -1076,9 +1076,9 @@ static int options_part(void) {
   game_update();
   CHECK(!tfp_locked_view_animated_arms(&wire) && feature(TFP_FEATURE_ARMS, 2, false) && strstr(saved_text, "\"animated_arms\": false"));
   CHECK(feature(TFP_FEATURE_HOLD, 1, true) && feature(TFP_FEATURE_SMOOTH, 1, true));
-  CHECK(logged("Option: Animated arms: switched off (the option on the Locked view tab)"));
+  CHECK(logged("Option: Animated arms: switched off (the option on the First person tab)"));
   flip(F_ARMS);
-  CHECK(feature(TFP_FEATURE_ARMS, 3, true) && logged("Option: Animated arms: switched on (the option on the Locked view tab)"));
+  CHECK(feature(TFP_FEATURE_ARMS, 3, true) && logged("Option: Animated arms: switched on (the option on the First person tab)"));
   flip(F_HOLD);
   CHECK(!tfp_locked_view_put_away(&wire) && feature(TFP_FEATURE_HOLD, 2, false) && feature(TFP_FEATURE_ARMS, 3, true) && feature(TFP_FEATURE_SMOOTH, 1, true));
   flip(F_HOLD);
@@ -1128,7 +1128,7 @@ static int options_part(void) {
   line_count = 0;
   tfp_wire_options_start(&wire, &options);
   CHECK(feature(TFP_FEATURE_ARMS, 1, true) && feature(TFP_FEATURE_HOLD, 1, true) && feature(TFP_FEATURE_SMOOTH, 1, true));
-  CHECK(logged("Option: Animated arms: on (test file arms_live.txt beside the DLL; the option on the Locked view tab is off and is not used)"));
+  CHECK(logged("Option: Animated arms: on (test file arms_live.txt beside the DLL; the option on the First person tab is off and is not used)"));
   CHECK(logged("Option: Weapon put-away: on (test file hold_lease.txt beside the DLL; the option on the Locked view tab is off and is not used)"));
   CHECK(logged("Option: Smooth eye: on (the option on the Locked view tab)"));
   flip(F_ARMS); flip(F_HOLD);                                      /* the option on, off again: the file decides, no setter is called */
@@ -1146,7 +1146,7 @@ static int options_part(void) {
   line_count = 0;
   tfp_wire_options_start(&wire, &options);
   CHECK(feature(TFP_FEATURE_ARMS, 1, false) && feature(TFP_FEATURE_HOLD, 1, false) && feature(TFP_FEATURE_SMOOTH, 1, false));
-  CHECK(logged("Option: Animated arms: off (test file arms_off.txt beside the DLL; the option on the Locked view tab is on and is not used)"));
+  CHECK(logged("Option: Animated arms: off (test file arms_off.txt beside the DLL; the option on the First person tab is on and is not used)"));
   CHECK(logged("Option: Weapon put-away: off (test file hold_off.txt beside the DLL; the option on the Locked view tab is on and is not used)"));
   CHECK(logged("Option: Smooth eye: off (test file smooth_off.txt beside the DLL; the option on the Locked view tab is on and is not used)"));
   flip(F_ARMS); flip(F_HOLD); flip(F_SMOOTH);
