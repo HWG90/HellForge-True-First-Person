@@ -8856,3 +8856,12 @@ the two arms-on gaps measured 0.126 and 0.313 mm.
 [All forty shots](../../../work/tests/liberator-scope-watch.gfmCRsK1/release-window-summary.json) ·
 [Matched callback timing](../../../work/tests/liberator-watch-phase.KSwhWfuM/bracketed-watch.json) ·
 [RC6 and corrected footage](../../../work/tests/liberator-scope-watch.gfmCRsK1/liberator-watched-release.mp4)
+
+#### Fitted Eruptor regression on the Liberator casing fix
+
+Build `5ec09b5` recorded 16 Eruptor casings over two complete passes in Riggs’ Room. Each appeared within 1.496 mm of the displayed port. On the matched right strafe at 2.0 m/s, the bolt ejected on the same submitted draw as aim release. The older control missed by 65.975 mm with Animated Arms off and 66.280 mm with it on. The candidate measured 0.340 mm and 0.000 mm respectively. The bolt ejected about 967 ms after the shot in each mode. The first casing draw followed emission by 4.44 ms and 4.21 ms.
+
+An intermediate pass reached the firing area's lateral boundary after consecutive right strafes. The harness rolled that attempt back. The final pass returned toward the firing mark between shots.
+
+[Matched Eruptor measurements](../../../work/tests/eruptor-watch-retest.6xOs74CH/comparison.json) ·
+[Eruptor before and after](../../../work/tests/eruptor-watch-retest.6xOs74CH/eruptor-before-after.mp4)
