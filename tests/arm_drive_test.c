@@ -6745,7 +6745,7 @@ static void test_planted_fitted_contact(bool enabled) {
 
 typedef enum {
   RELOAD_STANDARD, RELOAD_BR14_TACTICAL_ARMS_OFF, RELOAD_BR14_TACTICAL, RELOAD_BR14_EMPTY, RELOAD_PENETRATOR_EMPTY,
-  RELOAD_LIBERATOR_TACTICAL, RELOAD_LIBERATOR_EMPTY, RELOAD_LIBERATOR_EMPTY_ARMS_OFF, RELOAD_ERUPTOR_BRACE, RELOAD_ERUPTOR_TACTICAL, RELOAD_ERUPTOR_ALREADY_REACHING, RELOAD_OTHER_DESCRIPTOR
+  RELOAD_LIBERATOR_TACTICAL, RELOAD_LIBERATOR_EARLY_EXIT, RELOAD_LIBERATOR_EMPTY, RELOAD_LIBERATOR_EMPTY_ARMS_OFF, RELOAD_ERUPTOR_BRACE, RELOAD_ERUPTOR_TACTICAL, RELOAD_ERUPTOR_ALREADY_REACHING, RELOAD_OTHER_DESCRIPTOR
 } ReloadFixture;
 
 static void test_hip_reload_regrip(ReloadFixture fixture) {
@@ -6779,14 +6779,15 @@ static void test_hip_reload_regrip(ReloadFixture fixture) {
   const uintptr_t feed = 0x9002b0000ULL, reserve = 0x9002c0000ULL;
   const bool empty = fixture == RELOAD_BR14_EMPTY || fixture == RELOAD_PENETRATOR_EMPTY ||
                      empty_liberator || fixture == RELOAD_ERUPTOR_BRACE || fixture == RELOAD_OTHER_DESCRIPTOR;
-  const bool tactical = fixture == RELOAD_BR14_TACTICAL || fixture == RELOAD_LIBERATOR_TACTICAL;
+  const bool liberator_tactical = fixture == RELOAD_LIBERATOR_TACTICAL || fixture == RELOAD_LIBERATOR_EARLY_EXIT;
+  const bool tactical = fixture == RELOAD_BR14_TACTICAL || liberator_tactical;
   if (fixture != RELOAD_STANDARD) {
     TfpSnapshot snapshot;
     CHECK(tfp_snapshot(&memory, TFP_SNAPSHOT_FULL, &snapshot, NULL, 0) && snapshot.weapon_unit == GUN);
     const uint64_t br14 = UINT64_C(0x5fecab819f96a3e8), ar23 = UINT64_C(0x968211c0033dce64);
     const uint64_t ar23p = UINT64_C(0x43cb1033961a2276);
     const bool penetrator = fixture == RELOAD_PENETRATOR_EMPTY;
-    const bool liberator = empty_liberator || fixture == RELOAD_LIBERATOR_TACTICAL;
+    const bool liberator = empty_liberator || liberator_tactical;
     const uint64_t receiver = forward_brace ? UINT64_C(0x80f1a156d9fa1e36) : (penetrator || liberator ? ar23 : br14);
     const uint64_t resource = eruptor ? UINT64_C(0xb6aff2195568767f) : (penetrator ? ar23p : receiver);
     p64(object_of(GUN) + 0x358, receiver);
@@ -6928,6 +6929,25 @@ static void test_hip_reload_regrip(ReloadFixture fixture) {
   now += 16;
   TfpArmHands reached = planted_draw(now);
   CHECK(reached.has_reach && hand_trace_gap(reached.left_wrist, reached.grip_target) <= gap + .001f);
+  if (fixture == RELOAD_LIBERATOR_EARLY_EXIT) {
+    /* End the animation while the reach is approaching a previously learned grip. */
+    reload_flag(false);
+    put(locals_of(RIG) + 64 * 13, &game_locals[13], sizeof wrist);
+    bool approaching = false;
+    for (unsigned draw = 0; draw < 40; ++draw) {
+      reached = planted_draw(now += 16);
+      CHECK(reached.has_reach);
+      if (hand_trace_gap(reached.grip_solved, reached.grip_target) > .001f) {
+        approaching = true;
+        CHECK(reached.left_plant == 0);
+      }
+    }
+    CHECK(approaching && reached.left_plant == 1);
+    CHECK(hand_trace_gap(reached.left_wrist, reached.grip_target) < .001f);
+    tfp_arm_drive_set_fitted_reload_return(false);
+    tfp_arm_drive_set_hand_trace(false);
+    return;
+  }
   const uint64_t settle = now + 288;
   for (now += 16; now <= settle; now += 16) reached = planted_draw(now);
   CHECK(reached.reloading && reached.has_reach && hand_trace_gap(reached.left_wrist, reached.grip_target) < .002f);
@@ -7600,6 +7620,7 @@ int main(int argc, char **argv) {
   test_hip_reload_regrip(RELOAD_BR14_EMPTY);
   test_hip_reload_regrip(RELOAD_PENETRATOR_EMPTY);
   test_hip_reload_regrip(RELOAD_LIBERATOR_TACTICAL);
+  test_hip_reload_regrip(RELOAD_LIBERATOR_EARLY_EXIT);
   test_hip_reload_regrip(RELOAD_LIBERATOR_EMPTY);
   test_hip_reload_regrip(RELOAD_LIBERATOR_EMPTY_ARMS_OFF);
   test_hip_reload_regrip(RELOAD_ERUPTOR_BRACE);

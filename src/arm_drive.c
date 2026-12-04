@@ -4094,7 +4094,10 @@ static void plant_pose(const Units *u, bool action, bool aiming, bool reloading,
                                (d.plant.has_support_grip ? fitted_contact : sprint_near);
     const bool keep_sprint = sprint_carry && d.plant.arm[side].share == 1 && sprint_contact &&
                              (side || d.plant.support_release == PLANT_SUPPORT_HELD);
-    const bool keep = (ready && (side ? near : !d.grip.aim_reload.started &&
+    /* Start blending a learned fitted hold only after the reach has settled.
+     * A nearby wrist can still be travelling at the end of a reload. */
+    const bool support_can_plant = holding || !d.plant.has_support_grip || fitted_hold;
+    const bool keep = (ready && (side ? near : support_can_plant && !d.grip.aim_reload.started &&
                        (near || fitted_contact) && d.plant.support_release == PLANT_SUPPORT_HELD)) ||
                        keep_trigger || keep_sprint || keep_reload;
     /* Yield quickly for the action. Give the elbow time to settle back into carry, especially after ADS. */
