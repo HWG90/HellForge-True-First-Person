@@ -316,6 +316,7 @@ static struct {
     float reload_return_gap;
     float reload_wrist_home[3];
     uint32_t reload_rig, reload_weapon, reload_grip, reload_node;
+    bool raising_fitted_weapon;
     uint64_t at;     /* the clock at the last frame it saw (0: none) */
     uintptr_t rig;
     /* The first-person reach can follow this attachment directly after it has settled on it. */
@@ -2608,6 +2609,8 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   const bool fitted = d.grip.on && !d.grip.one_handed && !u->gun_away && u->weapon && d.vis.on && d.vis.gun == u->weapon;
   if (u->rig_ref != d.grip.reload_rig || u->weapon_ref != d.grip.reload_weapon ||
       d.vis.grip_ref != d.grip.reload_grip || d.vis.grip_node != d.grip.reload_node) {
+    if (u->rig_ref != d.grip.reload_rig || u->weapon_ref != d.grip.reload_weapon)
+      d.grip.raising_fitted_weapon = true;
     d.grip.reload = (TfpReloadGrip){0};
     d.grip.reload_retention = TFP_RELOAD_GRIP_IDLE;
     d.grip.reload_capture = (TfpReloadCapture){0};
@@ -2637,6 +2640,8 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   }
   const float carry_gap = reload_carry_gap();
   const bool guided = fitted_reload_return && fitted && (aiming || reload_allowed);
+  if (reloading || aiming || d.sprinting || d.fire)
+    d.grip.raising_fitted_weapon = false;
   float return_gap = d.vis.entry_m;
   float approach = tfp_reload_grip_approach(d.grip.reload_home, carry_gap);
   const bool recovering = d.grip.aim_reload.started || d.grip.aim_reload.planted;
@@ -2800,6 +2805,14 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
         double w[3], rel[3];
         for (unsigned j = 0; j < 3; ++j)
           w[j] = camera.values[12 + j] + d.grip.anchor_eye[0] * camera.values[j] + d.grip.anchor_eye[1] * camera.values[4 + j] + d.grip.anchor_eye[2] * camera.values[8 + j];
+        /* The camera is still returning from the sidearm as the rifle
+         * rises. Start the shoulder at the rig eye and blend its origin
+         * back to the camera as the support hand takes the grip. */
+        if (d.grip.raising_fitted_weapon && guided && !d.grip.action && tfp_graft_rigid(&rig_now[TFP_GRAFT_RIG_EYE])) {
+          const double remaining = 1 - d.grip.ik.eased;
+          for (unsigned j = 0; j < 3; ++j)
+            w[j] += remaining * (rig_now[TFP_GRAFT_RIG_EYE].values[12 + j] - camera.values[12 + j]);
+        }
         /* During a settled, unanimated hip hold, keep the shoulder with
          * the same receiver instead of chasing the eye's movement. */
         unsigned stance = TFP_ARM_REST_NONE;
@@ -2916,6 +2929,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
     }
   }
   if (have && r.reason == TFP_OG_HELD) {
+    d.grip.raising_fitted_weapon = false;
     d.grip.settled_grip = d.vis.grip;
     d.grip.settled_grip_ref = d.vis.grip_ref;
     d.grip.settled_grip_node = d.vis.grip_node;
