@@ -7841,6 +7841,35 @@ The candidate still needs a paired live draw capture at the edge.
 
 [Fitted Adjudicator aim-release replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-aim-shadow.juitwuuH/read-only-replay.json)
 
+#### Compare shell visibility with the moving port
+
+The first recorded casing positions and the settled ports were
+projected through the camera sampled at birth. Seven of eight
+Adjudicator aim-release shots had both centers inside the viewport.
+One had both below it. In that clip the shell was clearly visible
+two capture frames after the strong muzzle illumination, about one
+30 FPS game draw. The eight Liberator aim-release shots placed both
+centers behind the sampled camera at birth.
+
+In both right-turn hip shots the Liberator's initial casing and
+the settled port projected below the viewport. The casing center
+first projected inside after roughly 33 ms. The first clearly
+identifiable casing in the Animated Arms off footage was four
+60 FPS capture frames after the first shot illumination. Camera
+projection does not account for occlusion or display scan-out.
+In the left-turn takes the old casing started inside the viewport
+while the settled port projected below it.
+
+Require the ejection position to follow the drawn port and preserve
+the native emit timing. Review when the casing becomes visible in
+matched footage because fixing the position can leave the corrected
+origin outside the viewport. The comparison tool reads the two
+existing casing captures after the staged run.
+
+[Viewport measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-viewport.3go6RUq7/visibility.json) ·
+[Adjudicator frames](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-viewport.3go6RUq7/adjudicator-full-viewport.png) ·
+[Liberator frames](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-viewport.3go6RUq7/liberator-full-viewport.png)
+
 #### Retest the seven measured casing cases on one candidate
 
 The repeatable comparison pins build `072fb81` and seven fitted RC4
