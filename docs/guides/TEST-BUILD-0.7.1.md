@@ -23,6 +23,8 @@ Enable True First Person and one copy of NEST for the settings panel and placeme
 
 ## Changes in this preview
 
+- With **Align left hand to grip** and **Steady arms while moving** enabled, the support palm stays on the fitted grip as the rifle rises into shoulder aim. The wrist and elbow continue their aiming animation.
+
 - Casings follow the ejection port while strafing through scope release on the fitted Liberator and Eruptor.
 - On an empty reload, the fitted Liberator’s support hand follows the replacement magazine and the fitted Adjudicator’s trigger hand follows the bolt.
 - The support arm eases back to the grip from the last displayed pose when a reload ends at the hip. It can settle on the grip while the trigger hand finishes the bolt action on the fitted Liberator.
