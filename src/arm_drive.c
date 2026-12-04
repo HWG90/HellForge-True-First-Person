@@ -4278,10 +4278,11 @@ static void plant_pose(const Units *u, bool action, bool aiming, bool reloading,
   const bool timed_return = returning_fixed && d.plant.support_following && d.plant.support_draw_at_ms > 0 &&
       elapsed <= 80 && draw_elapsed > 0 && draw_elapsed <= 80;
   bool lagging = false;
-  /* Aim fades the carry chain while a braced reload can still own the
+  /* Aim fades the carry chain while the fitted reach can still own the
    * same handle. Pin the blended arm to the solved wrist on those draws. */
-  const bool braced_aim = aiming && reloading && fitted && d.grip.reload_retention == TFP_RELOAD_GRIP_RETAINED &&
-                          support_share > 0 && support_share < 1;
+  const bool holding_aim_grip = reloading ? d.grip.reload_retention == TFP_RELOAD_GRIP_RETAINED
+                                          : d.grip.ik.reaching && d.grip.ik.eased >= 1;
+  const bool braced_aim = aiming && fitted && holding_aim_grip && support_share > 0 && support_share < 1;
   if (aim_handoff || braced_aim || stance_share > 0 || (support_share > 0 && (fitted_moving || returning))) {
     const float interval = timed_return ? (float)draw_elapsed : elapsed;
     const float follow_ms = returning_fixed ? fminf(interval, 40.f) : aim_handoff ? fminf(elapsed, 20.f) : -1.f;

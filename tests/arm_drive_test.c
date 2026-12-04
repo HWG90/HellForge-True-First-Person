@@ -6833,13 +6833,32 @@ static void test_planted_fitted_contact(bool enabled) {
     const TfpArmHands standing = planted_draw(4640);
     CHECK(standing.left_plant == 1);
 
+    /* Keep a settled wrist on a moving grip as the carry pose fades into aim. */
+    TfpGraftLocal fit;
+    CHECK(read_fake(&f, locals_of(FOREGRIP) + 64, &fit, sizeof fit));
+    const TfpGraftLocal original_fit = fit;
+    put(AVATAR + FP_AVATAR_FLAGS + 6, (uint8_t[]){1}, 1);
+    tfp_arm_drive_set_planted(true, TFP_ARM_REST_NONE, false);
+    for (uint64_t t = 4656; t <= 4800; t += 16) {
+      fit.position[0] += .004f;
+      put(locals_of(FOREGRIP) + 64, &fit, sizeof fit);
+      evaluate_all(FOREGRIP);
+      const TfpArmHands entering = planted_draw(t);
+      CHECK(entering.has_reach && hand_trace_gap(entering.left_wrist, entering.grip_target) < .001f);
+    }
+    put(locals_of(FOREGRIP) + 64, &original_fit, sizeof original_fit);
+    evaluate_all(FOREGRIP);
+    put(AVATAR + FP_AVATAR_FLAGS + 6, (uint8_t[]){0}, 1);
+    tfp_arm_drive_set_planted(true, TFP_ARM_REST_STAND, true);
+    for (uint64_t t = 4816; t <= 6240; t += 16) planted_draw(t);
+
     tfp_arm_drive_set_planted(true, TFP_ARM_REST_NONE, false);
     tfp_arm_drive_set_sprinting(true);
-    const TfpArmHands sprint = planted_draw(4656);
+    const TfpArmHands sprint = planted_draw(6256);
     CHECK(sprint.left_plant == 1 && sprint.right_plant == 1 && sprint.has_reach);
     CHECK(hand_trace_gap(standing.left_elbow, sprint.left_elbow) < .001f);
     reload_flag(true);
-    const TfpArmHands released = planted_draw(4672);
+    const TfpArmHands released = planted_draw(6272);
     CHECK(released.left_plant < 1 && !released.has_reach);
     reload_flag(false);
     tfp_arm_drive_set_sprinting(false);
