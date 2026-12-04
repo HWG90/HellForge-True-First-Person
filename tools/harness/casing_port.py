@@ -65,7 +65,8 @@ def first_motion(rows, shot):
     index = births[0]
     birth = rows[index]
     slot = shot["slot"]
-    count = birth[2][0][0]
+    initial_lanes = birth[2][0]
+    count = initial_lanes[0]
     if not 0 <= slot < count:
         raise ValueError("Casing slot outside submitted particle lanes")
 
@@ -80,7 +81,12 @@ def first_motion(rows, shot):
         raise ValueError("First drawn casing differs from the scored birth")
     last_stationary = birth[0]
     for row in rows[index + 1:]:
-        if row[0] - birth[0] > 180_000_000 or row[2][0][0] != count:
+        lanes = row[2][0]
+        # Older captures only recorded the count. Where available, a change
+        # of simulation buffer also invalidates the casing's slot identity.
+        if lanes[0] != count or lanes[2:3] != initial_lanes[2:3]:
+            break
+        if row[0] - birth[0] > 180_000_000:
             break
         if row[3] is None:
             continue

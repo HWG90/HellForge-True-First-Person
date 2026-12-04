@@ -33,6 +33,20 @@ class CasingPort(unittest.TestCase):
             compare(samples + [samples[-1]._replace(time=1.004)], self.shot)
 
 
+    def test_reallocated_particle_storage_ends_same_count_track(self):
+        def row(ns, allocation, x, submitted):
+            data = struct.pack("<4f", x, 0, 0, 1).hex()
+            return [ns, [], [[1, 0, allocation, data]], [0, data] if submitted else None]
+
+        rows = [
+            row(1_003_000_000, "old", .067, True),
+            row(1_020_000_000, "new", .180, False),
+            row(1_030_000_000, "new", .200, True),
+        ]
+        result = first_motion(rows, dict(self.shot, slot=0))
+        self.assertIsNone(result["first_outside_1mm_ms"])
+        self.assertEqual(result["last_within_1mm_ms"], 0.)
+
     def test_travel_brackets_observer_gap(self):
         def row(ms, x, count=1):
             return [1_003_000_000 + ms * 1_000_000, [], [[count]],
