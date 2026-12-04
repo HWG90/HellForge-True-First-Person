@@ -64,7 +64,20 @@ def measure(draws, start, equip, resume):
     if any(d.frame != end.frame + offset for offset, d in enumerate(post, 1)):
         raise ValueError("missing submitted draw in the post-reload window")
     settled = next((d for i, d in enumerate(post[:-2]) if max(gaps[i:]) < 0.5), None)
+    previous = end
+    for draw in post:
+        if not draw.time > previous.time:
+            raise ValueError("submitted draw timestamps must increase")
+        previous = draw
+    seat_step_mm = seat_speed_mps = None
+    if settled:
+        previous = end if settled == post[0] else post[post.index(settled) - 1]
+        travel = math.dist(settled.palm, previous.palm)
+        seat_step_mm = round(travel * 1000, 3)
+        seat_speed_mps = round(travel / (settled.time - previous.time), 3)
     return {
+        "seat_step_mm": seat_step_mm,
+        "seat_speed_mps": seat_speed_mps,
         "last_reload_frame": end.frame,
         "post_reload_draws": len(post),
         "first_gap_mm": round(gaps[0], 3),

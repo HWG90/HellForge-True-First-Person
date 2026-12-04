@@ -30,6 +30,19 @@ class SubmittedContact(unittest.TestCase):
         result = self.score(capture([5]*15 + [.1]*2))
         self.assertIsNone(result["draws_to_contact"])
 
+    def test_seating_step_uses_draw_interval_and_three_dimensional_travel(self):
+        draws = capture([5] + [0]*16)
+        draws[9] = Draw(21, .705, False, (.003, -.004, 0))
+        draws[10] = Draw(22, .725, False, (0, 0, 0))
+        result = self.score(draws)
+        self.assertEqual((result["seat_step_mm"], result["seat_speed_mps"]), (5, .25))
+
+    def test_repeated_submission_timestamp(self):
+        draws = capture([0]*17)
+        draws[9] = Draw(21, draws[8].time, False, (0, 0, 0))
+        with self.assertRaisesRegex(ValueError, "timestamps must increase"):
+            self.score(draws)
+
     def test_short_capture(self):
         with self.assertRaisesRegex(ValueError, "ended before"):
             self.score(capture([.1]*6))
