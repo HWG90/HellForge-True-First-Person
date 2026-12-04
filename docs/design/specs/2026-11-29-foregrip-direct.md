@@ -10064,3 +10064,11 @@ Riggs’ Room run `2fcc1e3eca8d4015860555a32db0e6e1` used the same rifle, four a
 Across all four moving reload takes, the hand returned in five or six draws, matching RC26 in each case. Its subsequent displacement stayed below 0.20 mm. Each tactical reload ended at 31 rounds and spent one spare. Compared at equal fractions of the active reload, the median difference from the RC26 palm path was 0.36–0.56 mm across the four takes. Eight separate aim-entry takes stayed within 0.15 mm on this build.
 
 The correction applies when both endpoint poses already hold the fitted handle. It lets the wrist turn around the palm contact point. A regression replays the captured arm poses through 51 blend positions, with separate controls for an offset grip and travel to and from a free-hand action.
+
+### Moving bursts on the fitted RC27 Liberator
+
+Run `dd6857a90b814888aea686d850a4ac25` compared a right strafe with and without a six-shot burst, with Steady arms on and off. Each take used the same four attachments. Shoulder aim stayed off in the observed windows. Peak palm displacement in the grip frame was 0.118 mm firing versus 0.116 mm in the dry control with Steady arms on, and 0.128 versus 0.133 mm with it off. Recoil still moved the rifle and trigger wrist.
+
+The renderer and ammo traces matched all 12 spent rounds to individual casings. At their first submitted draw, all 12 matched the current port at the precision of the trace. The previous draw’s port was 49–138 mm away. Elapsed time from the observed ammo change to the particle draw was 3.2–4.4 ms. The camera’s lateral velocity at those draws was 1.52–4.32 m/s.
+
+All 12 casing centers started below the viewport. Nine first projected inside 32.5–67.3 ms later. The other three traces ended without a confirmed in-frame sample. These timings measure the particle center’s projection. The cropped game footage does not establish the first frame of visible brass against the weapon.
