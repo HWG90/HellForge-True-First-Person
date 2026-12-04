@@ -6743,19 +6743,22 @@ static void test_planted_fitted_contact(bool enabled) {
 
 typedef enum {
   RELOAD_STANDARD, RELOAD_BR14_TACTICAL, RELOAD_BR14_EMPTY, RELOAD_PENETRATOR_EMPTY,
-  RELOAD_LIBERATOR_TACTICAL, RELOAD_LIBERATOR_EMPTY
+  RELOAD_LIBERATOR_TACTICAL, RELOAD_LIBERATOR_EMPTY, RELOAD_ERUPTOR_BRACE, RELOAD_OTHER_DESCRIPTOR
 } ReloadFixture;
 
 static void test_hip_reload_regrip(ReloadFixture fixture) {
+  const bool forward_brace = fixture == RELOAD_ERUPTOR_BRACE || fixture == RELOAD_OTHER_DESCRIPTOR;
   float ahead[3];
-  forward_of_socket(.085f, 0, ahead);
+  /* Keep the long span within this fixture arm's reachable workspace. */
+  forward_of_socket(forward_brace ? -.265f : .085f, 0, ahead);
   visible_world(ahead, true);
   tree_records(GUN, worlds_of(RIG), TFP_GRAFT_RIG_SOCKET, 4);
   tree_records(FOREGRIP, worlds_of(GUN), 1, 2);
   tree_records(OPTIC, worlds_of(GUN), 1, 2);
   evaluates_tree = cascades_rig = true;
   evaluate_all(CAMERA);
-  CHECK(vis_grip_m() > .055f && vis_grip_m() < .105f);
+  if (forward_brace) CHECK(vis_grip_m() > .25f);
+  else CHECK(vis_grip_m() > .055f && vis_grip_m() < .105f);
   tfp_arm_drive_set(true, true, 1);
   tfp_arm_drive_set_grip(true, false);
   tfp_arm_drive_set_game_ik(true);
@@ -6765,7 +6768,7 @@ static void test_hip_reload_regrip(ReloadFixture fixture) {
   const uintptr_t ammo = 0x900280000ULL, maps = 0x900290000ULL, descriptors = 0x9002a0000ULL;
   const uintptr_t feed = 0x9002b0000ULL, reserve = 0x9002c0000ULL;
   const bool empty = fixture == RELOAD_BR14_EMPTY || fixture == RELOAD_PENETRATOR_EMPTY ||
-                     fixture == RELOAD_LIBERATOR_EMPTY;
+                     fixture == RELOAD_LIBERATOR_EMPTY || forward_brace;
   const bool tactical = fixture == RELOAD_BR14_TACTICAL || fixture == RELOAD_LIBERATOR_TACTICAL;
   if (fixture != RELOAD_STANDARD) {
     TfpSnapshot snapshot;
@@ -6774,8 +6777,8 @@ static void test_hip_reload_regrip(ReloadFixture fixture) {
     const uint64_t ar23p = UINT64_C(0x43cb1033961a2276);
     const bool penetrator = fixture == RELOAD_PENETRATOR_EMPTY;
     const bool liberator = fixture == RELOAD_LIBERATOR_EMPTY || fixture == RELOAD_LIBERATOR_TACTICAL;
-    const uint64_t receiver = penetrator || liberator ? ar23 : br14;
-    const uint64_t resource = penetrator ? ar23p : receiver;
+    const uint64_t receiver = forward_brace ? UINT64_C(0x80f1a156d9fa1e36) : (penetrator || liberator ? ar23 : br14);
+    const uint64_t resource = fixture == RELOAD_ERUPTOR_BRACE ? UINT64_C(0xb6aff2195568767f) : (penetrator ? ar23p : receiver);
     p64(object_of(GUN) + 0x358, receiver);
     p64(WORLD + FP_ENTITY_ROWS + 24, resource);
     p64(snapshot.weapon_component_descriptor, resource);
@@ -6791,6 +6794,24 @@ static void test_hip_reload_regrip(ReloadFixture fixture) {
   CHECK(planted_draw(2800).has_reach);
 
   reload_flag(true);
+  if (forward_brace) {
+    const bool supported = fixture == RELOAD_ERUPTOR_BRACE;
+    tfp_arm_drive_set_planted(true, TFP_ARM_REST_NONE, false);
+    for (uint64_t now = 2816; now <= 3040; now += 16) {
+      const TfpArmHands frame = planted_draw(now);
+      CHECK(frame.reloading && frame.has_reach == supported);
+      if (supported) CHECK(hand_trace_gap(frame.left_wrist, frame.grip_target) < .001f);
+    }
+    TfpGraftLocal away = game_locals[13];
+    away.position[1] += .48f;
+    put(locals_of(RIG) + 64 * 13, &away, sizeof away);
+    CHECK(!planted_draw(3056).has_reach);
+    put(locals_of(RIG) + 64 * 13, &game_locals[13], sizeof away);
+    CHECK(!planted_draw(3072).has_reach);
+    reload_flag(false);
+    tfp_arm_drive_set_hand_trace(false);
+    return;
+  }
   TfpGraftLocal wrist = game_locals[13];
   wrist.position[1] += .48f;
   put(locals_of(RIG) + 64 * 13, &wrist, sizeof wrist);
@@ -7532,6 +7553,8 @@ int main(int argc, char **argv) {
   test_hip_reload_regrip(RELOAD_PENETRATOR_EMPTY);
   test_hip_reload_regrip(RELOAD_LIBERATOR_TACTICAL);
   test_hip_reload_regrip(RELOAD_LIBERATOR_EMPTY);
+  test_hip_reload_regrip(RELOAD_ERUPTOR_BRACE);
+  test_hip_reload_regrip(RELOAD_OTHER_DESCRIPTOR);
   test_planted_reload_retained_grip();
   test_planted_fitted_grip();
   test_planted_fitted_skin();
