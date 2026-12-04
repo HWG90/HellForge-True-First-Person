@@ -9476,3 +9476,16 @@ To compare a new capture, run
 `python tools/harness/casing_port.py CAPTURE_DIR SCORE_JSON`.
 The measurement rejects missing or conflicting settled poses near the
 first draw, and checks both the game session and the weapon identity.
+
+The independent repeat (`5c3fd840568e43efa63eded7f916f2a4`) measured
+16.247 and 16.042 mm with Animated Arms off and 0.000 mm on both shots
+with it on. Rebuilding the port from the live parent socket, receiver
+mount local, and port-to-root transform gave the same error at emission.
+
+The existing mod trace identifies the later change. In all four arms-off
+shots across both runs, the ejection port at entry to
+`tfp_arm_drive_render` matched the newborn casing within 0.006 mm. On
+return, it matched the submitted port within 0.007 mm, 16.0–16.3 mm
+from entry. Entry and return coincided within the trace precision on
+the four arms-on shots. The remaining discrepancy is inside the
+arms-off render path. Its individual calls still need to be isolated.
