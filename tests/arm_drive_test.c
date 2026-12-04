@@ -6784,6 +6784,25 @@ static void test_planted_fitted_skin(void) {
   tfp_arm_drive_set_hand_trace(false);
 }
 
+/* Sample the displayed palm in foregrip space before render restoration. */
+static void planted_palm_draw(uint64_t at, double palm[3]) {
+  evaluate_all(RIG);
+  evaluate_all(GUN);
+  tfp_arm_drive_set_rest(at, TFP_ARM_REST_STAND, 0);
+  const bool restore = tfp_arm_drive_render(WORLD, true);
+  TfpArmHands rows[2];
+  CHECK(tfp_arm_drive_hand_take(rows, 2) == 2 && rows[1].written && rows[1].has_reach);
+  TfpGraftMatrix hand, grip;
+  CHECK(read_fake(&f, worlds_of(RIG) + 64 * 13, &hand, sizeof hand));
+  CHECK(read_fake(&f, worlds_of(FOREGRIP) + 64, &grip, sizeof grip));
+  const TfpGraftMatrix in_grip = tfp_graft_relative(&hand, &grip);
+  for (unsigned j = 0; j < 3; ++j) {
+    palm[j] = in_grip.values[12 + j];
+    for (unsigned i = 0; i < 3; ++i) palm[j] += tfp_gf_handle_at[i] * in_grip.values[4 * i + j];
+  }
+  if (restore) tfp_arm_drive_after_render();
+}
+
 static void test_planted_fitted_contact(bool enabled) {
   float ahead[3];
   forward_of_socket(.12f, -.04f, ahead);
@@ -6833,7 +6852,9 @@ static void test_planted_fitted_contact(bool enabled) {
     const TfpArmHands standing = planted_draw(4640);
     CHECK(standing.left_plant == 1);
 
-    /* Keep a settled wrist on a moving grip as the carry pose fades into aim. */
+    /* Keep the same palm contact while the fitted grip moves through aim entry. */
+    double seated[3];
+    planted_palm_draw(4648, seated);
     TfpGraftLocal fit;
     CHECK(read_fake(&f, locals_of(FOREGRIP) + 64, &fit, sizeof fit));
     const TfpGraftLocal original_fit = fit;
@@ -6843,8 +6864,10 @@ static void test_planted_fitted_contact(bool enabled) {
       fit.position[0] += .004f;
       put(locals_of(FOREGRIP) + 64, &fit, sizeof fit);
       evaluate_all(FOREGRIP);
-      const TfpArmHands entering = planted_draw(t);
-      CHECK(entering.has_reach && hand_trace_gap(entering.left_wrist, entering.grip_target) < .001f);
+      double palm[3], delta[3];
+      planted_palm_draw(t, palm);
+      tfp_og_sub(palm, seated, delta);
+      CHECK(tfp_og_len(delta) < .001);
     }
     put(locals_of(FOREGRIP) + 64, &original_fit, sizeof original_fit);
     evaluate_all(FOREGRIP);

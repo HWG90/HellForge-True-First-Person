@@ -4280,9 +4280,8 @@ static void plant_pose(const Units *u, bool action, bool aiming, bool reloading,
   bool lagging = false;
   /* Aim fades the carry chain while the fitted reach can still own the
    * same handle. Pin the blended arm to the solved wrist on those draws. */
-  const bool holding_aim_grip = reloading ? d.grip.reload_retention == TFP_RELOAD_GRIP_RETAINED
-                                          : d.grip.ik.reaching && d.grip.ik.eased >= 1;
-  const bool braced_aim = aiming && fitted && holding_aim_grip && support_share > 0 && support_share < 1;
+  const bool blended_aim = aiming && fitted && support_share > 0 && support_share < 1;
+  const bool braced_aim = blended_aim && reloading && d.grip.reload_retention == TFP_RELOAD_GRIP_RETAINED;
   if (aim_handoff || braced_aim || stance_share > 0 || (support_share > 0 && (fitted_moving || returning))) {
     const float interval = timed_return ? (float)draw_elapsed : elapsed;
     const float follow_ms = returning_fixed ? fminf(interval, 40.f) : aim_handoff ? fminf(elapsed, 20.f) : -1.f;
@@ -4293,6 +4292,20 @@ static void plant_pose(const Units *u, bool action, bool aiming, bool reloading,
     if (returning_fixed)
       for (unsigned axis = 0; axis < 3; ++axis) d.plant.support_draw_wrist[axis] = wrist->values[12 + axis];
     if (returning_fixed && support_share == 1 && lagging) d.plant.arm[0].share = .99f;
+  } else if (blended_aim && !reloading && d.grip.ik.reaching && d.grip.ik.eased >= 1) {
+    /* Keep the palm on the grip while the native wrist angle and elbow
+     * bend ease in. Both points are in the upper arm parent's frame. */
+    const TfpGraftMatrix shown_arm[] = {tfp_graft_local_matrix(&target[TFP_OG_UPPER]),
+        tfp_graft_local_matrix(&target[TFP_OG_FORE]), tfp_graft_local_matrix(&target[TFP_OG_HAND])};
+    const TfpGraftMatrix shown = reach_wrist(shown_arm), held = tfp_graft_product(&on_socket[wrists[0]], &socket);
+    double at[3];
+    if (d.grip.pose_on && d.grip.has_k) tfp_grip_pose_in_hand(&d.grip.k, tfp_gf_handle_at, 1, at);
+    else memcpy(at, tfp_gf_handle_at, sizeof at);
+    for (unsigned j = 0; j < 3; ++j) {
+      double shift = held.values[12 + j] - shown.values[12 + j];
+      for (unsigned i = 0; i < 3; ++i) shift += at[i] * (held.values[4 * i + j] - shown.values[4 * i + j]);
+      target[TFP_OG_UPPER].position[j] += (float)shift;
+    }
   }
   d.plant.support_draw_at_ms = draw_at;
   d.plant.support_following = (returning && d.plant.arm[0].share < 1) || (aim_handoff && (support_share > 0 || lagging));
