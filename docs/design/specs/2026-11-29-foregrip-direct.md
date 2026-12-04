@@ -9359,3 +9359,15 @@ came within 1 mm of its eventual landing on draw 62 in all four passes.
 The planted landing improved aim entry, but the release during the
 following reload regressed. A good landing alone does not establish
 that the support hand followed the magazine.
+
+In session `dd208d90cbb5474da5c722d9da507b82`, candidate `ddcd555`
+sampled the magazine state on an aimed reload and released the previous
+absolute grip correction onto the moving native arm. In all four
+Liberator passes, written and native wrist positions matched to the
+trace precision on draws 10–54. The first draw within 1 mm was draw
+5 or 8 with Animated Arms on and draw 9 with it off. Each reach began
+on draw 55 and landed on draw 62. The wrist stayed within 1 mm of its
+eventual position on the fitting through 15 draws after the reload.
+Each pass filled the empty rifle to 45 and consumed one magazine.
+
+[Recorded Liberator comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-free-magazine.igUdvwsN/liberator-magazine-comparison.mp4)
