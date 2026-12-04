@@ -613,6 +613,8 @@ typedef struct TfpArmHands {
   float receiver[6], left_elbow[6], left_wrist[6], right_elbow[6], right_wrist[6];
   float grip_node[3], grip_target[3], grip_solved[3];
   float native_grip_gap, reload_home_gap, reload_carry_gap;
+  bool reload_returning, reaching_carry, forward_hip, ik_return_owned, ik_return_frozen;
+  float reach_progress, ik_eased;
   bool has_mount_trace;
   float camera_world[6], eye_world[6], root_world[6], socket_world[6], receiver_world[6];
   bool has_camera_sample;

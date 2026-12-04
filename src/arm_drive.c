@@ -3524,6 +3524,13 @@ static void hand_sample(const Units *u, bool written, bool reloading) {
                        .animated = d.on, .written = written, .weight = d.on && !d.plant.on ? d.weight : 0,
                        .planted = d.on && d.plant.on, .left_plant = d.plant.arm[0].share,
                        .right_plant = d.plant.arm[1].share, .fire_down = d.fire, .reloading = reloading};
+  sample.reload_returning = d.grip.reload.returning;
+  sample.reaching_carry = d.grip.aim_reload.started != 0;
+  sample.forward_hip = d.grip.aim_reload.forward_hip;
+  sample.reach_progress = d.grip.aim_reload.progress;
+  sample.ik_return_owned = d.grip.ik.return_owned;
+  sample.ik_return_frozen = d.grip.ik.return_frozen;
+  sample.ik_eased = (float)d.grip.ik.eased;
   sample.native_grip_gap = d.vis.entry_own_m;
   sample.reload_home_gap = d.grip.reload_home;
   sample.reload_carry_gap = reload_carry_gap();
