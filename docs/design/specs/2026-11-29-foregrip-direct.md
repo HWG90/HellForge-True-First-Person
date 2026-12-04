@@ -9152,3 +9152,15 @@ reach. On the sixth draw the arms-off wrist moved 74.6 mm against 40.2 mm
 of native wrist travel.
 [Per-draw trace](../../../work/tests/adjudicator-seated-retake.FOlbiqPw/adjudicator-seated-retake.FOlbiqPw-departure.json)
 and [half-speed comparison](../../../work/tests/adjudicator-seated-retake.FOlbiqPw/adjudicator-moving-reload-half-speed.mp4).
+
+The fitted Liberator repeated the two-burst strafe in both modes. Each take
+spent four rounds before the moving reload and consumed one spare. With
+arms off, the first-draw wrist step fell from 15.076 mm on RC15 to 0.051 mm.
+The submitted wrist reached the native path within 1 mm on draw nine versus
+draw eight on RC15. The grip target returned on draw 54 of 59 in both
+modes. Standing contact returned 66 ms after reload exit with arms off and
+67 ms with arms on. In the arms-on take the largest gap during free magazine
+work was 0.141 mm. The arms-off take still shows a faster wrist through part
+of magazine travel, including 114.7 mm on draw six versus 68.0 mm of native
+travel. [Liberator measurements](../../../work/tests/liberator-seated-release.47BhZtMp/liberator-seated-release.47BhZtMp-departure.json)
+and [arms-off comparison](../../../work/tests/liberator-seated-release.47BhZtMp/liberator-moving-reload-half-speed.mp4).
