@@ -8909,3 +8909,29 @@ The moving fitted Eruptor produced 83 consecutive reload draws per arm setting a
 The first session ended during the Liberator recording. The isolated retake loaded the identical DLL and completed both Liberator reloads. In each, the support wrist followed the native animation for 53 of 59 draws, regripped and finished with 46 rounds. The largest extra trigger-wrist step was below 0.07 mm in both settings.
 
 [Rendered trigger comparison](../../../work/tests/eruptor-braced-departure.5PMYcyF1/rendered-trigger.json) · [Eruptor video](../../../work/tests/eruptor-braced-departure.5PMYcyF1/trigger-reach-comparison.mp4) · [Liberator retake](../../../work/tests/liberator-braced-regression.pivbf5pq/liberator-regression.json)
+
+### RC12 moving casing origin and first travel in Riggs’ Room
+
+Run `98cbde66655149529f3174cca88101cc` loaded the packaged RC12 DLL
+(`d05cfa0b`) without a casing trial marker. The fitted Adjudicator passed
+eight strafing shots at the transition out of aim, four per Animated Arms mode.
+The first rendered casing center was within 1.338 mm of the newly settled port
+in every shot. In the recorded zero-offset aim-release route, the projected
+casing and port overlapped on the receiver in the first captured frame after
+birth. The next captured frame showed the casing outside the receiver in both
+modes. These are screen projections and do not establish depth occlusion.
+[RC12 frames](../../../work/tests/rc12-casing-travel.U2aTu0yM/rc12-projection.png)
+
+For the fitted Punisher, the two mid-pump and two post-pump strafing reloads
+emitted 498.9–501.0 ms after the shot. The initial rendered center was within
+0.503 mm of the port. The paired simulation and draw samples agreed on both
+slot and position. For one event the observer missed the corrected emitter
+position; its single newly appended lane identified the casing independently.
+Neither early reload produced an observed ejection. [Paired witnesses](../../../work/tests/rc12-casing-travel.U2aTu0yM/pump-witness.json)
+
+The first subsequent movement of at least 1 mm appeared 25.9–34.2 ms after
+birth on the Adjudicator and 32.8–33.9 ms on the Punisher. In the archived
+stock third-person Adjudicator control the first and subsequent movements
+occurred about every 33 ms while stationary and strafing. Preserve the
+native timing when evaluating how the casing clears the visible receiver.
+[Stock cadence](../../../work/tests/rc12-casing-travel.U2aTu0yM/stock-comparison.json)
