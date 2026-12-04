@@ -9541,3 +9541,29 @@ per condition and a single fitted rifle.
 
 [Quarter-speed comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-swap-head-mask.054LPtSK/mask-comparison.mp4) ·
 [Per-holster draw and video measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-swap-head-mask.054LPtSK/compared.json)
+
+### RC20 regular-rig holster
+
+Session `454e43e127284e60b9610e36a78c1c03` in Riggs’ Room tested the
+held-swap armor change in `4ce9b77` without the experimental armor hide
+switch. The camera check used the local held body, a current equip
+transition and the active head-visibility ownership checks. It hid 29
+reappearing meshes before the first head-camera draw in each of eight
+holsters. The draw observed zero visible tracked meshes in all eight.
+
+Each fitted rifle ran an ordinary and interrupted moving holster in both
+Animated Arms modes. None showed the one-frame left-side obstruction.
+The largest measured one-frame darkening across the eight was 1.32% of
+the sampled area. RC19 showed the obstruction in three of four matched
+Liberator holsters. Both Liberator interruptions returned to 46 rounds,
+and the submitted palm came back within 0.5 mm of its pre-reload position
+in two draws with Animated Arms off and four with it on. Both Adjudicator
+interruptions occurred before magazine removal and ended at 31 rounds.
+The pose sampler used the Liberator resource filter during the interrupted
+Adjudicator takes, so those captures establish the video and ammo results
+only. A later Adjudicator take used the correct receiver filter.
+
+The RC20 full and TFP-only archives contain the tested DLL
+`28376c02ba1be4d82584bd5e62b1647182f0a6767e59190db45e07b95e32b1ea`.
+HellForge’s core importer replaced an isolated RC19 installation with
+the TFP-only archive and preserved four NEST and 43 DBF-MCM files.
