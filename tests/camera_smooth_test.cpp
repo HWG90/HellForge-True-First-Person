@@ -676,6 +676,60 @@ int main() {
     CHECK(std::sqrt(to_wanted) < .01f && std::sqrt(to_other) > .25f);
     g.end();
   }
+  // The moving P-2 exit differs from the settled exit by (0.0290, -0.1457, 0.0702) m.
+  // Smooth native samples during a strafe used to replace the learned destination.
+  const auto distance3 = [](const float *a, const float *b) {
+    return std::sqrt((a[0]-b[0])*(a[0]-b[0]) + (a[1]-b[1])*(a[1]-b[1]) + (a[2]-b[2])*(a[2]-b[2]));
+  };
+  for (bool settle_again : {false, true}) {
+    fresh(true, false);
+    Game g; g.pose(0, 0, 0, 0); g.look(0, 0); g.hip(); g.begin();
+    const uint32_t pistol = 0x1111, rifle = 0x2222;
+    CHECK(tfp_camera_set_weapon_key(g.gen, pistol));
+    standing(g, 12, 16, false); standing(g, 30, 16, true);
+    float settled[3]; std::memcpy(settled, g.body, sizeof settled);
+    standing(g, 6, 16, false, 2); standing(g, 30, 16, true);
+    const float offset[3] = {.0290f, -.1457f, .0702f};
+    for (int i = 1; i <= 20; ++i) {
+      g.pose(.032f * i, 0, 0, 0);
+      for (int axis = 0; axis < 3; ++axis) g.eye[axis] += offset[axis] / 20;
+      g.native(); g.frame(16);
+    }
+    if (settle_again) standing(g, 25, 16, true);
+    float moving[3]; std::memcpy(moving, g.body, sizeof moving);
+    standing(g, 1, 16, false, 2);
+    CHECK(distance3(g.body, moving) < .01f); // the outgoing hold still follows the last native eye
+    CHECK(tfp_camera_set_weapon_key(g.gen, rifle));
+    g.eye[0] += .09f; standing(g, 30, 16, true);
+    CHECK(tfp_camera_set_weapon_key(g.gen, pistol));
+    standing(g, 55, 16, false, 2);
+    CHECK(distance3(g.body, settle_again ? moving : settled) < .01f);
+    g.end();
+  }
+  // A weapon's body-node entry can exist before it has a learned eye.
+  // A genuinely centered eye, by contrast, is a valid destination.
+  for (bool centered : {false, true}) {
+    fresh(true, false);
+    Game g; g.pose(0, 0, 0, 0); g.look(0, 0); g.hip(); g.begin();
+    const uint32_t pistol = 0x400006, rifle = 0x400007;
+    g.s.weapon[0].parent = 1;
+    CHECK(tfp_camera_set_weapon_key(g.gen, pistol));
+    standing(g, 12, 16, false);
+    if (centered) {
+      g.eye[0] = -.02f; g.eye[1] = .17f; g.eye[2] = .01f;
+      standing(g, 30, 16, true);
+      CHECK(g.from_head_eye() < 1e-5f);
+      standing(g, 6, 16, false, 2);
+    }
+    CHECK(tfp_camera_set_weapon_key(g.gen, rifle));
+    g.eye[1] = -.12f; standing(g, 30, 16, true);
+    float held[3]; std::memcpy(held, g.body, sizeof held);
+    CHECK(tfp_camera_set_weapon_key(g.gen, pistol));
+    standing(g, 55, 16, false, 2);
+    if (centered) CHECK(g.from_head_eye() < .001f);
+    else CHECK(distance3(g.body, held) < .001f);
+    g.end();
+  }
   // ---- 12. A stim (seen in the game 2026-11-23, 0.6.0-feel.25). Mask 0x40: the game keeps its first-person request
   // for about 0.85 s after the mod asked for the exit, the gun goes to the body, and the rig's eye goes to the head in
   // two frames (0.28 m, then 0.19 m: to 0.21 m behind the head camera's eye, inside the helmet). The binder says so

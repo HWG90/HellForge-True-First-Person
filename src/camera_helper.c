@@ -190,6 +190,8 @@ typedef struct Policy {
    * body is down (tfp_camera_down_stats); the animation chain was read this frame; which proof refused the frame. */
   bool lock_ragdoll, head_far, lock_down, foot_sampled; uint32_t why;
   uint32_t seated_frames, entry_trace_frame; TfpQ seated_q; bool seated_q_valid; uint32_t entry_trace_pad, entry_trace_count; TfpCameraEntryTraceRow entry_trace[TFP_CAMERA_ENTRY_TRACE_ROWS];
+  double eye_travel_until;
+  uint32_t outgoing_eye_key; float outgoing_eye[3];
 } Policy;
 /* Policy{}: the default member initialisers. Everything 0/false except the
  * correction's (progress 1, duration 150) and the identity quaternions. */
@@ -386,7 +388,7 @@ static _Thread_local struct {
 } draw_sample;
 static TfpTraceSelf trace_self; /* the window the eye opens itself (src/trace_edges.h); policy lock */
 /* The native eye is not remembered for its weapon while it is being moved about (set in the native view). */
-static float eye_watch[3]; static bool eye_watch_known; static double eye_unsettled_until;
+static float eye_watch[3], eye_watch_root[3]; static bool eye_watch_known; static double eye_unsettled_until;
 static void policy_init(Policy *p) {
   memset(p, 0, sizeof *p);
   tfp_correction_reset(&p->correction);
@@ -405,7 +407,7 @@ static Policy policy = {
 /* cpp:78-86 */
 typedef struct EyeMemory {
   uint32_t key; float delta[3];
-  bool ads_known; float ads[3], ads_candidate[3]; uint32_t ads_frames;
+  bool eye_known, ads_known; float ads[3], ads_candidate[3]; uint32_t ads_frames;
   bool tpv_known; uint32_t tpv_node;
 } EyeMemory;
 static EyeMemory eye_memory[16]; static uint32_t eye_memory_next = 0; /* policy_lock; kept across leases */
@@ -422,14 +424,16 @@ static EyeMemory *eye_memory_entry(uint32_t key) {
   return entry;
 }
 /* Beyond retail: an entry made for the aim anchor alone has no eye yet. */
-static bool eye_memory_recorded(uint32_t key) {
+static const float *return_eye(const Policy *p, uint32_t key) {
   const EyeMemory *entry = eye_memory_find(key);
-  return entry && entry->delta[0]*entry->delta[0]+entry->delta[1]*entry->delta[1]+entry->delta[2]*entry->delta[2] > 1e-6f;
+  if (entry && entry->eye_known) return entry->delta;
+  /* A throw can return directly to the outgoing weapon before any other
+   * native view. Its transient hold belongs only to that handoff. */
+  return key && key == p->outgoing_eye_key && key == p->native_weapon_key ? p->outgoing_eye : NULL;
 }
-/* cpp:97-99 */
 static void eye_memory_store(uint32_t key, const float *delta) {
   EyeMemory *entry = eye_memory_entry(key);
-  if (entry) memcpy(entry->delta, delta, 12);
+  if (entry) { memcpy(entry->delta, delta, sizeof entry->delta); entry->eye_known = true; }
 }
 
 /* cpp:100-122. The three display floats are kept as their bit patterns in
@@ -783,7 +787,7 @@ static bool basis(const Policy *p, float *forward, float *up) {
 static void reset(Policy *p, bool keep_native6) {
   p->tracking = false; p->blend = 0; p->last_dt = 0; p->forwarded_q_valid = false;
   if (!keep_native6) { p->native6_seen = false; tfp_correction_reset(&p->correction); p->relative_valid = false; tfp_ease_reset(&p->entry.ease); tfp_ease_reset(&p->turn.ease); p->native_q_valid = false; p->entry_waiting = false;
-    p->native_eye_valid = false; p->eye_delta_active = false; }
+    p->native_eye_valid = false; p->eye_delta_active = false; p->outgoing_eye_key = 0; p->eye_travel_until = 0; }
   atomic_fetch_add_explicit(&resets, 1, memory_order_relaxed);
 }
 /* cpp:432-445. The alignment test stays here; the page test is the host's. */
@@ -954,6 +958,14 @@ static uint32_t remember_native(Policy *p, const float *native, double tick, boo
     offset[component] += local[axis]*parent_basis[axis*3+component];
   for (unsigned axis = 0; axis < 3; ++axis) for (unsigned component = 0; component < 3; ++component)
     relative[axis] += (parent_position[component]+offset[component]-root[12+component])*root[axis*4+component];
+  /* Keep the current eye for the outgoing handoff, but do not teach the
+   * next draw an offset sampled while the diver was still travelling. */
+  if (p->lock_now && p->native_eye_valid && eye_watch_known && tick > p->native_eye_tick) {
+    const double elapsed = tick - p->native_eye_tick;
+    if (elapsed <= p->c.max_gap_ms && distance(root + 12, eye_watch_root) > .00025 * elapsed)
+      p->eye_travel_until = tick + 200.0;
+  }
+  memcpy(eye_watch_root, root + 12, sizeof eye_watch_root);
   memcpy(p->native_eye, relative, 12); p->native_eye_tick = tick; p->native_eye_valid = tfp_correction_finite(relative);
   if (sample && tfp_correction_remember(&p->correction, relative, p->current_weapon, tick)) {
     sample->valid = true; memcpy(sample->relative, relative, 12); memcpy(sample->root, root, 64);
@@ -2037,7 +2049,7 @@ void tfp_camera_setter_from(uint64_t caller, void *camera, uint32_t unit, const 
       atomic_fetch_add_explicit(&native6_forwarded, 1, memory_order_relaxed);
       if (current != OK) { atomic_store_explicit(&armed, 0, memory_order_release); reset(&policy, false); error(current); }
       else { reset(&policy, true); policy.native6_seen = true; policy.native6_at = tick; policy.relative_valid = false; tfp_ease_reset(&policy.turn.ease);
-        policy.eye_delta_active = false;
+        policy.eye_delta_active = false; policy.outgoing_eye_key = 0;
         policy.native_full_ads = policy.full_ads; policy.ads_gap_active = false;
         if (policy.anchor_ads && policy.full_ads && sample.valid && !sample.pending && policy.native_weapon_key
             && policy.native_weapon_key == policy.weapon_key) {
@@ -2227,12 +2239,17 @@ void tfp_camera_setter_from(uint64_t caller, void *camera, uint32_t unit, const 
                   /* More than a metre apart is a different view, not the same eye. */
                   if (isfinite(square) && square <= 1.0f) {
                     policy.eye_delta_active = true; policy.eye_hold_started = tick; policy.eye_swap_tick = tick;
-                    if (!(policy.lock_now && tick < eye_unsettled_until)) eye_memory_store(policy.native_weapon_key, policy.eye_delta);
+                    if (!(policy.lock_now && tick < eye_unsettled_until)) {
+                      if (policy.lock_now && tick < policy.eye_travel_until) {
+                        policy.outgoing_eye_key = policy.native_weapon_key;
+                        memcpy(policy.outgoing_eye, policy.eye_delta, sizeof policy.outgoing_eye);
+                      } else eye_memory_store(policy.native_weapon_key, policy.eye_delta);
+                    }
                   }
                 }
               }
               else if ((!policy.eye_delta_active || (policy.lock_now && tfp_eye_glide_releasing(&policy.eye_glide))) && policy.control_mask == 2 && policy.weapon_key
-                  && atomic_load_explicit(&tuning_eye_return, memory_order_relaxed) && eye_memory_recorded(policy.weapon_key)) {
+                  && atomic_load_explicit(&tuning_eye_return, memory_order_relaxed) && return_eye(&policy, policy.weapon_key)) {
                 /* Beyond retail: the eye let go (hands empty for longer than the tolerance) and a weapon whose eye
                  * is known is being drawn. Start from where the eye is and glide to that eye, so the native view
                  * returns to a camera that is already there. (Round 19: while it is being let go, from where it is
@@ -2252,7 +2269,7 @@ void tfp_camera_setter_from(uint64_t caller, void *camera, uint32_t unit, const 
                 const bool keep = tick-policy.eye_hold_started <= 2500.0 && (policy.control_mask == 2
                     || (policy.control_mask == 0 && tick >= policy.eye_swap_tick && tick-policy.eye_swap_tick <= idle));
                 /* A different weapon is coming up and its eye is known: glide there during the swap. */
-                const EyeMemory *incoming = keep && (policy.weapon_key != policy.native_weapon_key || policy.eye_returning) ? eye_memory_find(policy.weapon_key) : NULL;
+                const float *incoming = keep && (policy.weapon_key != policy.native_weapon_key || policy.eye_returning) ? return_eye(&policy, policy.weapon_key) : NULL;
                 /* (Beyond retail, in a frame the lock holds: a way of up to 0.2625 m is glided from rest to rest, so its
                  * first frame is no jump for the continuity to take up; a longer one is retail's there too. And an eye
                  * that is under way when there is no eye to go to any more comes to rest, it does not stop in the
@@ -2261,7 +2278,7 @@ void tfp_camera_setter_from(uint64_t caller, void *camera, uint32_t unit, const 
                  * eye on the release's rates; src/camera_glide.h THE RELEASE.) */
                 if (incoming) {
                   if (policy.lock_now && tfp_eye_glide_releasing(&policy.eye_glide)) {
-                    if (tfp_eye_glide_release(&policy.eye_glide, policy.eye_delta, incoming->delta, dt)) ++policy.eye_glides;
+                    if (tfp_eye_glide_release(&policy.eye_glide, policy.eye_delta, incoming, dt)) ++policy.eye_glides;
                   } else if (policy.lock_now) {
                     /* The verified head is low relative to the body root.
                      * Let the long glide start gently during this holster. */
@@ -2270,9 +2287,9 @@ void tfp_camera_setter_from(uint64_t caller, void *camera, uint32_t unit, const 
                         && kind == 4 && policy.control_mask == 2 && !policy.full_ads && !policy.shoulder
                         && !policy.lock_down && !policy.lock_off_foot && !atomic_load_explicit(&dive_on, memory_order_relaxed)
                         && local_head[2] >= .20f && local_head[2] <= .85f;
-                    if (tfp_eye_glide_lock_step_for_swap(&policy.eye_glide, policy.eye_delta, incoming->delta, dt, low_holster))
+                    if (tfp_eye_glide_lock_step_for_swap(&policy.eye_glide, policy.eye_delta, incoming, dt, low_holster))
                       ++policy.eye_glides;
-                  } else if (tfp_eye_glide_retail(policy.eye_delta, incoming->delta, dt)) ++policy.eye_glides;
+                  } else if (tfp_eye_glide_retail(policy.eye_delta, incoming, dt)) ++policy.eye_glides;
                 } else if (policy.lock_now && keep) tfp_eye_glide_rest(&policy.eye_glide, policy.eye_delta, dt);
                 if (!policy.lock_now) tfp_eye_glide_reset(&policy.eye_glide);
                 if (!keep && policy.lock_now) {
