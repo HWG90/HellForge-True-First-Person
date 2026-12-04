@@ -1,0 +1,35 @@
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools" / "harness"))
+from reload_contact import Draw, measure
+
+
+def capture(gaps):
+    def draw(i, reloading=False, gap=0):
+        return Draw(i, i / 30, reloading, (gap / 1000, 0, 0))
+    return ([draw(i) for i in range(7)] + [draw(7, True), draw(20, True)]
+            + [draw(21+i, gap=gap) for i, gap in enumerate(gaps)])
+
+
+class SubmittedContact(unittest.TestCase):
+    def score(self, draws):
+        return measure(draws, 0.2, 0.3, 0.6)
+
+    def test_brief_release_after_touch(self):
+        result = self.score(capture([3, .2, .1, 1] + [.1]*13))
+        self.assertEqual((result["draws_to_contact"], result["ms_to_contact"]), (5, 167))
+
+    def test_reject_missing_render_draw(self):
+        draws = capture([1]*3 + [.1]*14)
+        with self.assertRaisesRegex(ValueError, "missing submitted draw"):
+            self.score([d for d in draws if d.frame != 25])
+
+    def test_two_final_draws_do_not_prove_contact(self):
+        result = self.score(capture([5]*15 + [.1]*2))
+        self.assertIsNone(result["draws_to_contact"])
+
+    def test_short_capture(self):
+        with self.assertRaisesRegex(ValueError, "ended before"):
+            self.score(capture([.1]*6))

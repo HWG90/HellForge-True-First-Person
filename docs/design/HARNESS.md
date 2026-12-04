@@ -499,3 +499,14 @@ when comparing frame-rate-sensitive motion.
 [Native weapon selection](/home/goose/.cache/tfp-briefing-fps.ytWDOp75/primary-native.png) ·
 [In-mission weapon identity](/home/goose/.cache/tfp-briefing-fps.ytWDOp75/inventory.json) ·
 [Render timing](/home/goose/.cache/tfp-briefing-fps.ytWDOp75/frame-timing.json)
+
+### Measuring palm contact after an interrupted reload
+
+Run `python tools/harness/reload_contact.py CAPTURE_DIR [CAPTURE_DIR ...]` on
+the weapon-swap recordings from Riggs’ Room. Each directory must contain
+`palette.tsv`, `switch.json` and `receipt.json`. The tool checks the fitted
+weapon and uses the submitted palm position in grip space. It reports the
+time from the last resumed reload draw until the palm stays within 0.5 mm
+of its pre-reload position. A sustained return requires three consecutive
+draws and no later departure in the observation window. The ammo values
+show which interruption stage each take actually reached.
