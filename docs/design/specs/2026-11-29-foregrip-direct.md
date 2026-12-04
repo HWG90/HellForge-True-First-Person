@@ -8093,6 +8093,30 @@ RC4 session. The 120 FPS comparison still needs live measurements.
 [Standing RC4 scores](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/aim-acceptance.JZqMacbU/standing-score.json) ·
 [Strafing RC4 scores](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/aim-acceptance.JZqMacbU/moving-score.json)
 
+#### Test the casing and aim fixes in one Riggs' Room launch
+
+The shared rollback runner now has a combined mode pinned to `8f650a4`.
+It runs the fitted Liberator strafe and turn, casing at aim release,
+standing and strafing rifle lowering, and the Punisher pump during a
+moving reload. Each case uses both Animated Arms settings. The 30 FPS
+comparison measures casing position and timing, the visible port and
+rifle translation on lowering, and support palm and elbow motion.
+
+The live preflight matched RC4's current window and verified all five
+control recordings and the two palette reader binaries. Offline
+transaction tests exercised preflight refusal, a passing comparison,
+and a rejected comparison. The wrapper restored the original build
+after both trial outcomes. The case runner retains measurements from
+completed cases and stops if the inventory or settings change.
+
+The candidate comparison needs a launch with the casing trial enabled.
+The wider seven-weapon-path check and the high-frame-rate arm checks
+remain separate acceptance tests.
+
+[Combined preflight](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-aim-edge-trial/8f650a4/combined/live-preflight.log) ·
+[Rollback checks](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-aim-edge-trial/8f650a4/combined/transaction-checks.log) ·
+[Case sequencing checks](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-aim-edge-trial/8f650a4/combined/orchestration-checks.log)
+
 [Hip and full-aim control](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/report.json) ·
 [Full-aim move ordering](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/provenance/move-ordering.json) ·
 [C replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/replay.log)
