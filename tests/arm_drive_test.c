@@ -6743,11 +6743,12 @@ static void test_planted_fitted_contact(bool enabled) {
 
 typedef enum {
   RELOAD_STANDARD, RELOAD_BR14_TACTICAL, RELOAD_BR14_EMPTY, RELOAD_PENETRATOR_EMPTY,
-  RELOAD_LIBERATOR_TACTICAL, RELOAD_LIBERATOR_EMPTY, RELOAD_ERUPTOR_BRACE, RELOAD_ERUPTOR_TACTICAL, RELOAD_OTHER_DESCRIPTOR
+  RELOAD_LIBERATOR_TACTICAL, RELOAD_LIBERATOR_EMPTY, RELOAD_ERUPTOR_BRACE, RELOAD_ERUPTOR_TACTICAL, RELOAD_ERUPTOR_ALREADY_REACHING, RELOAD_OTHER_DESCRIPTOR
 } ReloadFixture;
 
 static void test_hip_reload_regrip(ReloadFixture fixture) {
-  const bool eruptor = fixture == RELOAD_ERUPTOR_BRACE || fixture == RELOAD_ERUPTOR_TACTICAL;
+  const bool chambered_eruptor = fixture == RELOAD_ERUPTOR_TACTICAL || fixture == RELOAD_ERUPTOR_ALREADY_REACHING;
+  const bool eruptor = fixture == RELOAD_ERUPTOR_BRACE || chambered_eruptor;
   const bool forward_brace = eruptor || fixture == RELOAD_OTHER_DESCRIPTOR;
   float ahead[3];
   /* Keep the long span within this fixture arm's reachable workspace. */
@@ -6790,7 +6791,7 @@ static void test_hip_reload_regrip(ReloadFixture fixture) {
     p64(ammo + 0x48, feed), p64(ammo + 0x50, reserve);
     block(feed, 16), block(reserve, 12);
     if (!empty) n32(feed + 8, 135);
-    if (fixture == RELOAD_ERUPTOR_TACTICAL) n32(feed, 2), n32(reserve + 4, 2);
+    if (chambered_eruptor) n32(feed, 2), n32(reserve + 4, 2);
   }
   for (uint64_t now = 1000; now < 2800; now += 16) planted_draw(now);
   CHECK(planted_draw(2800).has_reach);
@@ -6800,15 +6801,21 @@ static void test_hip_reload_regrip(ReloadFixture fixture) {
     const bool supported = eruptor;
     tfp_arm_drive_set_planted(true, TFP_ARM_REST_NONE, false);
     for (uint64_t now = 2816; now <= 3040; now += 16) {
-      if (fixture == RELOAD_ERUPTOR_TACTICAL && now == 2880) {
+      if (chambered_eruptor && (now == 2816 || now == 2832 || now == 2880)) {
         /* The trigger wrist leaves its seated pose while the other hand braces. */
         TfpGraftLocal reach = game_locals[30];
-        reach.position[0] += .040f;
+        float step = .016f;
+        if (now == 2816 && fixture == RELOAD_ERUPTOR_TACTICAL) step = .003f;
+        if (now == 2880) step = .040f;
+        reach.position[0] += step;
         put(locals_of(RIG) + 64 * 30, &reach, sizeof reach);
       }
       TfpArmHands entry;
       const TfpArmHands frame = planted_draw_pair(now, &entry);
-      if (fixture == RELOAD_ERUPTOR_TACTICAL && now == 2880) {
+      if (fixture == RELOAD_ERUPTOR_TACTICAL && now == 2816)
+        CHECK(frame.right_plant == 1);
+      if ((chambered_eruptor && (now == 2832 || now == 2880)) ||
+          (fixture == RELOAD_ERUPTOR_ALREADY_REACHING && now == 2816)) {
         CHECK(frame.right_plant > 0 && frame.right_plant < 1);
         CHECK(hand_trace_gap(frame.right_wrist, entry.right_wrist) < .005f);
       }
@@ -7568,6 +7575,7 @@ int main(int argc, char **argv) {
   test_hip_reload_regrip(RELOAD_LIBERATOR_EMPTY);
   test_hip_reload_regrip(RELOAD_ERUPTOR_BRACE);
   test_hip_reload_regrip(RELOAD_ERUPTOR_TACTICAL);
+  test_hip_reload_regrip(RELOAD_ERUPTOR_ALREADY_REACHING);
   test_hip_reload_regrip(RELOAD_OTHER_DESCRIPTOR);
   test_planted_reload_retained_grip();
   test_planted_fitted_grip();

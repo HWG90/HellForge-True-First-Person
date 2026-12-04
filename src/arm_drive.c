@@ -3959,6 +3959,10 @@ static void plant_pose(const Units *u, bool action, bool aiming, bool reloading,
                       d.grip.settled_weapon_ref == u->weapon_ref;
   const bool fitted_hold = ready && fitted;
   const bool reload_carry = reloading && !action && d.grip.reload_retention == TFP_RELOAD_GRIP_RETAINED;
+  /* During a chambered reload with the forward grip still braced, the
+   * trigger wrist starts the magazine reach while the support hand stays put. */
+  const bool braced_swap = reload_carry && fitted && !aiming && d.grip.reload_start_ammo == RELOAD_AMMO_CHAMBERED &&
+                           d.grip.reload_node_home > TFP_ARM_VIS_LET_GO_M;
   const bool fitted_available = fitted_hold || ((sprint_carry || reload_carry) && fitted);
   TfpGraftMatrix fitted_pose;
   if (fitted_available) fitted_pose = tfp_graft_relative(&d.grip.settled_grip_pose, &socket);
@@ -4051,7 +4055,7 @@ static void plant_pose(const Units *u, bool action, bool aiming, bool reloading,
      * the contact limit. The early cue is for a gradual departure. */
     const bool early_departure = m >= .008f && m < .016f && d.plant.trigger_departure_ms >= 60;
     const bool keep_trigger = reloading && !action && side == 1 && d.plant.arm[side].share == 1 &&
-                              m <= .020f && degrees <= 12.f && !early_departure;
+                              m <= (braced_swap ? .008f : .020f) && degrees <= 12.f && !early_departure;
     if (side && keep_trigger && (d.grip.reload_start_ammo == RELOAD_AMMO_EMPTY ||
                                  d.grip.reload_start_ammo == RELOAD_AMMO_CHAMBERED)) {
       /* Preserve the small contact correction on the last seated frame.
@@ -4205,6 +4209,10 @@ static void plant_pose(const Units *u, bool action, bool aiming, bool reloading,
         d.now - d.plant.trigger_contact_at <= 80) {
       held = tfp_graft_product(&d.plant.trigger_contact_offset, &on_socket[wrists[1]]);
       d.plant.trigger_contact_at = d.now;
+    } else if (d.plant.trigger_release && braced_swap && !d.plant.trigger_contact_at) {
+      /* A low-rate draw can see the reach already in progress on the
+       * first reload frame, before any seated offset could be sampled. */
+      held = on_socket[wrists[1]];
     }
     if (mix(&on_socket[wrists[1]], &held, trigger_share, &wrist))
       bend_lagging = plant_arm_to_wrist(1, &wrist, &socket, target, cover_bend ? fminf(elapsed, 40.f) : -1.f,
