@@ -7889,6 +7889,26 @@ the existing return. The new timing needs an in-game retake.
 [Assist-disabled comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-native-return.F9NYC79D/draw-return.json) ·
 [Chamber and wrist replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-empty-return.TJlhhLAC/gate-replay.log)
 
+#### Check the fitted Liberator during a moving tactical reload
+
+The same fitted AR-23 began each filmed RC4 reload with 26 rounds
+and a round chambered. Both runs consumed one reserve magazine.
+Before and after the action, the largest adjacent wrist steps were
+0.21 mm for the support wrist relative to the mounted Vertical Grip
+and 0.17 mm for the trigger wrist relative to the rig's weapon
+socket. The camera moved more than two meters in each strafe.
+
+The support wrist made a 208 mm step about 0.8 seconds before reload
+exit in both Animated Arms modes. The guided regrip was inactive at
+that step. By the first sampled draw after the reload flag cleared,
+the wrist was within 17.2 mm of its standing placement and it stayed
+within that distance during the resumed strafes. This gives the
+empty-reload fix a tactical control with measured settled contact.
+Both filmings restored the original Adjudicator and saved settings.
+
+[Rendered wrist and movement measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-tactical-grip.uavhfDm2/grip-report.json) ·
+[Matched tactical reload footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-tactical-grip.uavhfDm2/liberator-tactical-regrip.mp4)
+
 [Hip and full-aim control](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/report.json) ·
 [Full-aim move ordering](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/provenance/move-ordering.json) ·
 [C replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/replay.log)
