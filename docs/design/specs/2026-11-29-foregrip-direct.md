@@ -9912,3 +9912,21 @@ palm travel). These markers locate points on the rig; mesh occlusion can
 still hide a point that projects into the picture. The four takes had
 grip alignment enabled. The attempted menu click did not change the
 saved option, so this session supplies no alignment-disabled control.
+
+A second RC22 session toggled Align left hand to grip using the F10
+checkbox and verified the saved value after each click. Both captures
+used the same equipped Liberator, sidearm and four mounted parts. With
+alignment off, the palm stayed about 149.7 mm from the guided carry
+position in both Steady arms modes. With alignment on, it started
+85 mm away when it first entered the picture and reached the guided
+seat in about 200 ms in each mode. The menu setting was restored.
+
+Those two guided returns approached the grip continuously. The four
+earlier guided returns approached it, moved 14–26 mm away, then seated
+in 267–302 ms. The second session's camera was at most 24–25 mm from
+the rig eye in the first ten measured rifle draws; the earlier four
+were 182–224 mm apart. During the retreat, the native wrist moved at
+most 0.11 mm relative to the receiver, and the solved shoulder was
+translation-limited on all observed steps. Compare the camera-to-eye
+distance as well as the input route before attributing a smoother take
+to a new build.
