@@ -2635,6 +2635,9 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   if (guided && reloading && !aimed_reload) {
     const ReloadAmmo ammo = reload_bolt_ammo(u);
     if (d.grip.reload_start_ammo == RELOAD_AMMO_UNKNOWN) d.grip.reload_start_ammo = ammo;
+    if (d.grip.reload_start_ammo == RELOAD_AMMO_CHAMBERED &&
+        fabsf(d.vis.entry_m - d.vis.entry_node_m) <= .0005f)
+      approach = tfp_reload_node_approach(approach, d.grip.reload_node_home, carry_gap);
     if (d.grip.reload_start_ammo == RELOAD_AMMO_EMPTY) {
       /* The support wrist can pass the fitting during the bolt cycle.
        * Track departure until the gun has chambered a round and the

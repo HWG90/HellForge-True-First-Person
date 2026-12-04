@@ -1331,6 +1331,19 @@ static void test_adaptive_reload_return(void) {
   CHECK(tfp_reload_grip_return(&reload, true, 393, .17452f, .13251f, true));
   CHECK(!tfp_reload_grip_return(&reload, true, 426, .17452f, .105f, false));
   CHECK(!tfp_reload_grip_return(&reload, true, 459, .17452f, .13251f, true));
+  /* The Adjudicator has the same native node in both modes. Before the
+   * correction is reapplied the wrist is 156.6 mm from that node. */
+  const float on = tfp_reload_grip_approach(.164338f, .054749f);
+  const float off = tfp_reload_grip_approach(.167555f, .054782f);
+  CHECK(on < .15659f && off >= .15654f);
+  for (unsigned mode = 0; mode < 2; ++mode) {
+    TfpReloadGrip approach_state = {.away = 100, .tick = 100, .gap = .2057f};
+    const float raw = tfp_reload_node_approach(mode ? on : off, .15584f, .05478f);
+    CHECK(tfp_reload_grip_return(&approach_state, true, 133, .15659f, raw, false));
+  }
+  CHECK(tfp_reload_node_approach(on, .15584f, .0954f) == on);
+  CHECK(tfp_reload_node_approach(on, INFINITY, .05f) == on);
+  CHECK(tfp_reload_node_approach(on, .24f, .05f) == .16f);
   CHECK(tfp_reload_grip_approach(0, .06f) == TFP_RELOAD_GRIP_APPROACH_M);
   CHECK(tfp_reload_grip_approach(.153f, INFINITY) == TFP_RELOAD_GRIP_APPROACH_M);
   CHECK(tfp_reload_grip_approach(.23f, .06f) == .16f);

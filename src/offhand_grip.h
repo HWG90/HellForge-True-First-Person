@@ -77,6 +77,14 @@ static inline float tfp_reload_grip_approach(float home, float carry_gap) {
       : TFP_RELOAD_GRIP_APPROACH_M;
 }
 
+/* With the hand off the rifle, the measured target can be the bare node.
+ * A chambered return near native carry may reach the node's learned radius
+ * before reaching the radius measured with the palm correction applied. */
+static inline float tfp_reload_node_approach(float approach, float node_home, float carry_gap) {
+  if (!isfinite(node_home) || node_home <= 0 || !(carry_gap >= 0 && carry_gap <= .06f)) return approach;
+  return fmaxf(approach, fminf(.16f, node_home + .002f));
+}
+
 static inline bool tfp_reload_grip_return(TfpReloadGrip *s, bool reloading, uint64_t tick, float gap, float approach, bool at_carry) {
   if (!reloading || !tick || !isfinite(gap) || gap < 0) {
     *s = (TfpReloadGrip){0};

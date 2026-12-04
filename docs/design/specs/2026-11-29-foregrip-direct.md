@@ -9026,3 +9026,24 @@ Across 45 submitted strafe draws the support wrist stayed within 0.130 mm
 of its standing offset in both settings. [Both modes](../../../work/tests/rc13-adjudicator-tactical-on.2gNV3ujg/adjudicator-comparison.json),
 [return cue](../../../work/tests/rc13-adjudicator-tactical-on.2gNV3ujg/grip-return-cue.json)
 and [arms-on footage](../../../work/tests/rc13-adjudicator-tactical-on.2gNV3ujg/arms-on/adjudicator-tactical.mp4).
+
+### Adjudicator acquires the grip one draw earlier during a tactical reload
+
+Three draws before reload cleared, both native wrists were 156.6 mm from
+the attachment node and 54.8 mm from their learned carry position. The
+RC13 extended threshold used the standing distance to the corrected hand
+target. It was 154.3 mm with Animated Arms on and 157.6 mm with arms off.
+When the measured distances to the node and hand target agree within 0.5 mm,
+a chambered hip reload now also considers the standing distance to the node.
+This applies within 60 mm of learned carry, uses 2 mm of clearance and
+retains the 160 mm cap. The existing sustained departure and decreasing
+distance tests still govern acquisition.
+
+The fitted arms-on Adjudicator retake used the same input sequence, fired
+from 29 to 28 rounds and reloaded to 31. Its grip target appeared three draws
+before reload cleared. The written wrist stayed within 10 mm starting 100 ms
+after reload cleared, versus 132 ms on RC13. On the first clear draw it was
+64.2 mm from its standing offset, versus 91.2 mm. The 45 strafe draws stayed
+within 0.11 mm of the standing support-wrist offset. The candidate still
+needs a live regression on the fitted Liberator. [Timing and grip measurements](../../../work/tests/adjudicator-node-return.9bFTKUIe/comparison.json)
+and [captured reload](../../../work/tests/adjudicator-node-return.9bFTKUIe/arms-on/adjudicator-tactical.mp4).
