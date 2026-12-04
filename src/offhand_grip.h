@@ -191,6 +191,7 @@ typedef struct TfpOffhand {
                            * once held, the drawn hand's distance from the target is then not asked (round 36b) */
   bool release_with_animation; /* yield to the native magazine reach while removing the fitted grip correction */
   bool track_target;      /* follow a confirmed first-person grip directly once the hand is fully planted */
+  bool native_carry_return; /* fitted hip reload ended and the native wrist has reached carry */
   bool freeze_return;      /* use the three joint poses captured at the start of this reload recovery */
   bool return_frozen, return_owned;
   double written_position[3][3];
@@ -711,7 +712,10 @@ static inline TfpOffhandResult tfp_offhand_step(TfpOffhand *s, TfpGraftMatrix *u
   if (limit > 0) {
     double d[3];
     tfp_og_sub(want_shift, s->shift, d);
-    const double gap = tfp_og_len(d), may = TFP_OG_SHOULDER_MPS * seconds;
+    /* Once the native wrist has landed and the fitted reach has finished
+     * easing, bring the shoulder in at the captured reload endpoint speed. */
+    const bool landing = s->native_carry_return && going && w >= 1;
+    const double gap = tfp_og_len(d), may = (landing ? TFP_OG_RELEASE_MPS : TFP_OG_SHOULDER_MPS) * seconds;
     if (!follow && gap > may) {
       out.shoulder_limited = true;
       for (unsigned i = 0; i < 3; ++i) s->shift[i] += d[i] * (may / gap);

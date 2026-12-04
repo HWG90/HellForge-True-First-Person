@@ -1586,6 +1586,7 @@ static void grip_frame(const Units *u, const TfpGraftMatrix *body, TfpGraftLocal
   if (wanted || d.grip.ik.active || d.grip.ik.weight > 0) {
     d.grip.ik.pinned = wanted && d.grip.pinned; /* walking: the drawn hand swings off a grip the body's hand stays on (round 36b) */
     d.grip.ik.track_target = seen->gate == TFP_ARM_GATE_RIG_ON;
+    d.grip.ik.native_carry_return = false;
     r = tfp_offhand_step(&d.grip.ik, &arm[0], &arm[1], &arm[2], wanted ? &target : NULL, wanted, seconds);
     /* the three locals as the reach left them (untouched ones come back bit for bit) */
     tfp_graft_set_local(&mixed[TFP_OG_UPPER], &arm[0]), tfp_graft_set_local(&mixed[TFP_OG_FORE], &arm[1]), tfp_graft_set_local(&mixed[TFP_OG_HAND], &arm[2]);
@@ -2893,8 +2894,9 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
     const bool seated_release = follow_magazine && same_grip && reloading && first_reload_draw &&
         carry_gap <= .01f && !have && d.grip.reload_retention == TFP_RELOAD_GRIP_RELEASED &&
         d.grip.ik.reaching && d.grip.ik.eased >= 1;
+    d.grip.ik.native_carry_return = native_carry;
     r = tfp_offhand_step(&d.grip.ik, &arm[0], &arm[1], &arm[2], have ? &aim : NULL, have, seated_release ? 0 : seconds);
-    if (!reloading && d.grip.ik.eased >= 1) d.grip.hip_reload_at = 0;
+    if (!reloading && r.reason == TFP_OG_HELD) d.grip.hip_reload_at = 0;
     if (returning && have && r.reason == TFP_OG_EASING) d.grip.reload_return_gap = r.to_target_m;
   }
   if (save_reload) {

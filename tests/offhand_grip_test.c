@@ -576,6 +576,21 @@ static void test_shoulder_speed(void) {
            way ? "back to 0.9 of the arm" : "from 0.9 to 1.149 of the arm", most, way ? "back" : "0.106 m forward", there);
   }
 }
+static void test_shoulder_reload_landing(void) {
+  TfpOffhand s;
+  tfp_offhand_reset(&s);
+  Arm a;
+  const double seconds = 1.0 / 30;
+  const TfpGraftMatrix near = logged_target(.90, .25, -.15, .3, NULL);
+  const TfpGraftMatrix far = logged_target(1.149, .25, -.15, .3, NULL);
+  CHECK(run(&s, &a, &near, true, seconds, 30).reason == TFP_OG_HELD);
+  s.native_carry_return = true;
+  TfpOffhandResult reached = run(&s, &a, &far, true, seconds, 1);
+  CHECK(reached.shoulder_limited && fabs(reached.shoulder_m - TFP_OG_RELEASE_MPS * seconds) < 1e-6);
+  s.native_carry_return = false;
+  TfpOffhandResult next = run(&s, &a, &far, true, seconds, 1);
+  CHECK(next.shoulder_limited && fabs(next.shoulder_m - reached.shoulder_m - TFP_OG_SHOULDER_MPS * seconds) < 1e-6);
+}
 /* Held while the body's arm jitters 20 degrees a frame, between 10 and 30 degrees from its pose, at 8.3 ms frames (a
  * body whose left arm follows the grip as the view turns): the drawn hand stays on the grip, the bones point where the
  * reach puts them, and the twist about
@@ -1553,6 +1568,7 @@ int main(void) {
   test_planted_hand_follows_turn();
   test_straightening_return_guide();
   test_shoulder_speed();
+  test_shoulder_reload_landing();
   test_reach();
   test_stretch();
   test_refused();
