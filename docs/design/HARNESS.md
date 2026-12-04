@@ -518,3 +518,20 @@ For a continuous-strafe take, run
 The palette trace must include a world-space camera position on each draw.
 The check projects horizontal travel onto the measured strafe direction
 and verifies that the character and camera kept advancing through contact.
+
+### Reading first casing travel during a turn
+
+With a per-mode `draw.log`, `casing_port.py` also reports the last
+observation within 1 mm of the first drawn position and the first
+observation outside it. Both times are milliseconds from the first
+submitted casing. Tracking ends if the particle count changes because
+the renderer can rearrange its slots. A null first-outside time means
+that the observer could not establish movement for that casing.
+
+In the four-shot fitted Adjudicator reversal capture used for RC19,
+all four first positions coincided with the current port. For the
+right turn with steady arms off, the casing was still within 1 mm at
+7.594 ms and had travelled 22.03 mm by 42.009 ms. The adjacent captured
+video frames were delivered 26.3 ms before and 40.5 ms after birth.
+That 66.8 ms gap makes the footage inconclusive about the exact first
+motion. The other three shots first exceeded 1 mm by 17.1–18.3 ms.

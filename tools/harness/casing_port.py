@@ -6,7 +6,8 @@ scope.json files. The score supplies the first drawn position and timestamp.
 """
 import argparse
 import json
-from math import dist
+from math import dist, isfinite
+import struct
 from pathlib import Path
 from typing import NamedTuple
 
@@ -55,6 +56,44 @@ def compare(samples, shot):
     }
 
 
+def first_motion(rows, shot):
+    """Bracket the first observed millimetre of travel in the submitted particle buffer."""
+    drawn_ns = round((shot["emit_at"] + shot["event_to_draw_ms"] / 1000) * 1e9)
+    births = [i for i, row in enumerate(rows) if row[3] and abs(row[0] - drawn_ns) < 2000]
+    if len(births) != 1:
+        raise ValueError("Missing or ambiguous first drawn casing")
+    index = births[0]
+    birth = rows[index]
+    slot = shot["slot"]
+    count = birth[2][0][0]
+    if not 0 <= slot < count:
+        raise ValueError("Casing slot outside submitted particle lanes")
+
+    def position(row):
+        xyz = struct.unpack_from("<3f", bytes.fromhex(row[3][1]), 16 * slot)
+        if not all(map(isfinite, xyz)):
+            raise ValueError("Invalid casing coordinates")
+        return xyz
+
+    origin = position(birth)
+    if dist(origin, shot["birth"]) > .0001:
+        raise ValueError("First drawn casing differs from the scored birth")
+    last_stationary = birth[0]
+    for row in rows[index + 1:]:
+        if row[0] - birth[0] > 180_000_000 or row[2][0][0] != count:
+            break
+        if row[3] is None:
+            continue
+        travelled = 1000 * dist(position(row), origin)
+        if travelled >= 1:
+            return {"last_within_1mm_ms": round((last_stationary - birth[0]) / 1e6, 3),
+                    "first_outside_1mm_ms": round((row[0] - birth[0]) / 1e6, 3),
+                    "first_travel_mm": round(travelled, 3)}
+        last_stationary = row[0]
+    return {"last_within_1mm_ms": round((last_stationary - birth[0]) / 1e6, 3),
+            "first_outside_1mm_ms": None, "first_travel_mm": None}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("capture_dir", type=Path)
@@ -70,8 +109,18 @@ def main():
             raise ValueError(f"{mode} does not match the recorded game and receiver")
         with (directory / "native.log").open() as stream:
             samples = list(settled_samples(stream, scope["entity"], scope["unit"]))
+        draw_path = directory / "draw.log"
+        draws = None
+        if draw_path.exists():
+            with draw_path.open() as stream:
+                if not json.loads(next(stream)).get("ready"):
+                    raise ValueError("Casing draw observer was not ready")
+                draws = [json.loads(line) for line in stream]
         for route, shot in shots.items():
-            results.append({"mode": mode, "route": route, **compare(samples, shot)})
+            measurement = compare(samples, shot)
+            if draws is not None:
+                measurement.update(first_motion(draws, shot))
+            results.append({"mode": mode, "route": route, **measurement})
     print(json.dumps(results, indent=2))
 
 

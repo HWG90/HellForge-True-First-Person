@@ -1,9 +1,10 @@
 from pathlib import Path
+import struct
 import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools/harness"))
-from casing_port import compare, settled_samples
+from casing_port import compare, first_motion, settled_samples
 
 
 class CasingPort(unittest.TestCase):
@@ -30,6 +31,18 @@ class CasingPort(unittest.TestCase):
         samples = self.samples()
         with self.assertRaisesRegex(ValueError, "Conflicting"):
             compare(samples + [samples[-1]._replace(time=1.004)], self.shot)
+
+
+    def test_travel_brackets_observer_gap(self):
+        def row(ms, x, count=1):
+            return [1_003_000_000 + ms * 1_000_000, [], [[count]],
+                    [0, struct.pack("<4f", x, 0, 0, 1).hex()] if x is not None else None]
+        shot = dict(self.shot, slot=0)
+        rows = [row(0, .067), row(7, .0672), row(18, None), row(42, .089)]
+        result = first_motion(rows, shot)
+        self.assertEqual((result["last_within_1mm_ms"], result["first_outside_1mm_ms"]), (7, 42))
+        rows.insert(3, row(20, None, 0))
+        self.assertIsNone(first_motion(rows, shot)["first_outside_1mm_ms"])
 
 
 if __name__ == "__main__":
