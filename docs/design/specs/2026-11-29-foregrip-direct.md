@@ -9912,3 +9912,7 @@ palm travel). These markers locate points on the rig; mesh occlusion can
 still hide a point that projects into the picture. The four takes had
 grip alignment enabled. The attempted menu click did not change the
 saved option, so this session supplies no alignment-disabled control.
+
+### Fitted Liberator raise with steady arms off
+
+In Riggs’ Room, the experimental DLL `e678c670b2cb73dd0f59053357eed2cfa6e30830a910e3a9658b66135d27d36f` used the shoulder position reachable on the current draw when bringing the support hand back to the fitted rifle. With grip alignment on and steady arms off, the ordinary and mirrored sidearm-to-rifle runs each reached the grip three draws after the palm entered the frame (about 0.10 s at 30 FPS). The same two routes on RC23 took about 0.20 s. The largest increase in projected palm-to-seat distance fell from 19.7 and 27.8 pixels to 0.1 pixel in both 3840 × 2160 captures. These figures describe the Liberator raise and do not assess reloads or pump ejection.
