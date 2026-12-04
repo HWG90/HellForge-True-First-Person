@@ -7822,6 +7822,25 @@ on-screen timing remain unverified.
 
 [Read-only casing replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-aim-shadow.U68MKj4H/read-only-replay.json)
 
+The same aim-release capture repeated on the user's BR-14
+Adjudicator with its four attachments. Eight RC4 births were
+65.5–93.8 mm off the moving port and reached the draw buffer
+2.8–4.0 ms after the ammunition edge. The read-only planner
+proposed six positions within 1.04 mm of the settled port.
+Three of those shots crossed the native aim flag between
+the watch and the move, including both Animated Arms settings.
+The session retained the fitted weapon and saved settings.
+
+Both rifles had a shot where the read-only planner captured index
+0 and the owned event appeared at index 1. The in-game hook
+records the count during the move callback in the queue drain.
+The offline scene-casing fixtures cover an unrelated event
+already present at index 0 and the associated casing at index 1.
+They verify that the correction preserves the other record.
+The candidate still needs a paired live draw capture at the edge.
+
+[Fitted Adjudicator aim-release replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-aim-shadow.juitwuuH/read-only-replay.json)
+
 #### Retest the seven measured casing cases on one candidate
 
 The repeatable comparison pins build `072fb81` and seven fitted RC4
