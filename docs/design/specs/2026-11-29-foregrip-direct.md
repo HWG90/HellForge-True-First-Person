@@ -9800,3 +9800,11 @@ to 11 on the candidate. After the native wrist reached carry, the largest
 draw-to-draw palm step with Steady arms off was 25.2 mm on RC21 and
 25.3 mm on the candidate. With Steady arms on it went from 24.9 to
 28.8 mm. The shorter regrip still has a visible-motion tradeoff to assess.
+
+After switching from a sidearm back to the fitted Liberator with Steady
+arms on, the largest draw-to-draw change in support wrist angle relative
+to the grip on RC21 was 0.903° strafing left and 0.877° strafing right.
+Candidate `bb7667c` measured 0.000° in both directions at 0.001° reporting
+precision. In the stationary control, 100–750 ms into the corresponding
+input window, RC21 measured 0.027° and the candidate 0.000°. The camera
+traveled 7.9 and 8.1 mm respectively in that window.
