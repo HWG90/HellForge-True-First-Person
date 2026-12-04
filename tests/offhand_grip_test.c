@@ -603,7 +603,12 @@ static void test_shoulder_reload_landing(void) {
   CHECK(limited_during_blend);
   s.native_carry_return = true;
   TfpOffhandResult reached = run(&s, &a, &far, true, seconds, 1);
-  CHECK(reached.shoulder_limited && fabs(reached.shoulder_m - TFP_OG_RELEASE_MPS * seconds) < 1e-6);
+  CHECK(reached.shoulder_limited && reached.shoulder_m > TFP_OG_SHOULDER_MPS * seconds);
+  CHECK(reached.shoulder_m < TFP_OG_RELEASE_MPS * seconds);
+  const double first_step = reached.shoulder_m;
+  reached = run(&s, &a, &far, true, seconds, 1);
+  CHECK(reached.shoulder_m - first_step > first_step);
+  CHECK(reached.shoulder_m - first_step < TFP_OG_RELEASE_MPS * seconds);
   s.native_carry_return = false;
   TfpOffhandResult next = run(&s, &a, &far, true, seconds, 1);
   CHECK(next.shoulder_limited && fabs(next.shoulder_m - reached.shoulder_m - TFP_OG_SHOULDER_MPS * seconds) < 1e-6);

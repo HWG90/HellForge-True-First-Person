@@ -192,6 +192,7 @@ typedef struct TfpOffhand {
   bool release_with_animation; /* yield to the native magazine reach while removing the fitted grip correction */
   bool track_target;      /* follow a confirmed first-person grip directly once the hand is fully planted */
   bool native_carry_return; /* fitted hip reload ended and the native wrist has reached carry */
+  double shoulder_return_s; /* time spent closing the final fitted shoulder gap */
   bool freeze_return;      /* use the three joint poses captured at the start of this reload recovery */
   bool return_frozen, return_owned;
   double written_position[3][3];
@@ -567,6 +568,7 @@ static inline TfpOffhandResult tfp_offhand_step(TfpOffhand *s, TfpGraftMatrix *u
                                                 const TfpGraftMatrix *target, bool wanted, double seconds) {
   TfpOffhandResult out = {.reason = TFP_OG_IDLE};
   if (!(seconds >= 0) || seconds > .25) seconds = 0; /* a NaN, a clock that ran back, a long pause: no step */
+  if (!s->native_carry_return || !wanted || !target) s->shoulder_return_s = 0;
   const bool capture = s->freeze_return && !s->return_frozen;
   /* The native animation already moved during the interval that ends
    * at capture. Show the captured pose before advancing the reach. */
@@ -712,10 +714,18 @@ static inline TfpOffhandResult tfp_offhand_step(TfpOffhand *s, TfpGraftMatrix *u
   if (limit > 0) {
     double d[3];
     tfp_og_sub(want_shift, s->shift, d);
-    /* Once the native wrist has landed and the fitted reach has finished
-     * easing, bring the shoulder in at the captured reload endpoint speed. */
-    const bool landing = s->native_carry_return && going && w >= 1;
-    const double gap = tfp_og_len(d), may = (landing ? TFP_OG_RELEASE_MPS : TFP_OG_SHOULDER_MPS) * seconds;
+    const double gap = tfp_og_len(d);
+    double speed = TFP_OG_SHOULDER_MPS;
+    /* As the native wrist settles, accelerate from the ordinary shoulder
+     * speed over half the grip blend. Brake over the same time scale as
+     * the shoulder nears the requested position. */
+    if (s->native_carry_return && going && !follow && w >= 1 && gap > speed * seconds) {
+      const double ramp_s = .5 * TFP_OG_EASE_S;
+      const double share = fmin(1, (s->shoulder_return_s + .5 * seconds) / ramp_s);
+      speed = fmin(speed + (TFP_OG_RELEASE_MPS - speed) * share, fmax(speed, gap / ramp_s));
+      s->shoulder_return_s = fmin(ramp_s, s->shoulder_return_s + seconds);
+    } else s->shoulder_return_s = 0;
+    const double may = speed * seconds;
     if (!follow && gap > may) {
       out.shoulder_limited = true;
       for (unsigned i = 0; i < 3; ++i) s->shift[i] += d[i] * (may / gap);

@@ -2614,6 +2614,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
     memset(&d.grip.aim_reload, 0, sizeof d.grip.aim_reload);
     d.grip.reload_home = d.grip.reload_node_home = 0;
     d.grip.hip_reload_at = 0;
+    d.grip.ik.shoulder_return_s = 0;
     d.grip.reload_start_ammo = RELOAD_AMMO_UNKNOWN;
     d.grip.reload_return_gap = 0;
     d.grip.reload_rig = u->rig_ref;
@@ -2646,6 +2647,8 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   d.grip.aim_reload.reload_aimed = aimed_reload;
   /* The rig, weapon, grip and node identity check above resets this timestamp.
    * A reload releases the fitted hold while those identities stay current. */
+  if (reloading || !guided || aiming || was_aimed || d.grip.action || d.fire || carry_gap > .001f)
+    d.grip.ik.shoulder_return_s = 0;
   if (!guided || aiming || was_aimed || d.fire) d.grip.hip_reload_at = 0;
   else if (reloading) d.grip.hip_reload_at = d.now;
   ReloadAmmo ammo = RELOAD_AMMO_UNKNOWN;
@@ -2873,8 +2876,9 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   TfpOffhandResult r;
   TfpGraftMatrix mount;
   bool have_mount = false, aimed_path = false;
-  const bool native_carry = have && !reloading && !d.grip.action && !d.fire && d.grip.hip_reload_at &&
-      d.now >= d.grip.hip_reload_at && d.now - d.grip.hip_reload_at <= 300 && carry_gap <= .001f;
+  const bool at_native_carry = have && !reloading && !d.grip.action && !d.fire && d.grip.hip_reload_at &&
+      d.now >= d.grip.hip_reload_at && carry_gap <= .001f;
+  const bool native_carry = at_native_carry && d.now - d.grip.hip_reload_at <= 300;
   if (guided && have && (!reloading || returning)) {
     mount = tfp_graft_relative(&grip, root);
     have_mount = tfp_graft_rigid(&mount);
@@ -2894,7 +2898,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
     const bool seated_release = follow_magazine && same_grip && reloading && first_reload_draw &&
         carry_gap <= .01f && !have && d.grip.reload_retention == TFP_RELOAD_GRIP_RELEASED &&
         d.grip.ik.reaching && d.grip.ik.eased >= 1;
-    d.grip.ik.native_carry_return = native_carry;
+    d.grip.ik.native_carry_return = native_carry || (at_native_carry && d.grip.ik.shoulder_return_s > 0);
     r = tfp_offhand_step(&d.grip.ik, &arm[0], &arm[1], &arm[2], have ? &aim : NULL, have, seated_release ? 0 : seconds);
     if (!reloading && r.reason == TFP_OG_HELD) d.grip.hip_reload_at = 0;
     if (returning && have && r.reason == TFP_OG_EASING) d.grip.reload_return_gap = r.to_target_m;
