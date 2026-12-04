@@ -7896,6 +7896,30 @@ First person and the fitted Adjudicator were restored.
 [Stock and TFPV comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-stock-timing.Ks4PQDHp/comparison.json) ·
 [Right-strafe frames](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-stock-timing.Ks4PQDHp/right-strafe-frames.png)
 
+#### Retake the fitted Adjudicator and Punisher together
+
+The fitted casing suite pins the same `8f650a4` DLL as the
+five-case comparison. It uses the filmed RC4 Adjudicator
+aim-release shots and Punisher moving pump reload as controls.
+The candidate run records casing position and timing in both
+Animated Arms settings. A fresh launch initializes the current
+harness kernel before running the two comparisons. The outer
+transaction restores RC4 and verifies its settings even if a
+capture or score fails.
+
+Both sealed controls and the game-window source passed live
+preflight. Simulated transactions verified preflight refusal,
+restoration after a pass or a failed score, and continued
+Punisher capture after an Adjudicator score failure. The
+fitted candidate run itself is pending.
+
+Use `run.sh --fitted-casings-preflight` for the read-only check.
+An approved live run uses `run.sh --fitted-casings`.
+
+[Fitted suite runner](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/a365165/comparison/run.sh) ·
+[Preflight](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-aim-edge-trial/8f650a4/combined/fitted-preflight.log) ·
+[Rollback checks](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-aim-edge-trial/8f650a4/combined/fitted-transaction.log)
+
 #### Retest the seven measured casing cases on one candidate
 
 The repeatable comparison pins build `072fb81` and seven fitted RC4
