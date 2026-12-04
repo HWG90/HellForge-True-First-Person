@@ -8801,3 +8801,28 @@ controls preserved their measured birth positions and draw times.
 [Same-draw comparison](../../../work/tests/eruptor-scope-release.ErQagPjB/comparison.json) ·
 [Before and after footage](../../../work/tests/eruptor-scope-release.ErQagPjB/eruptor-before-after.mp4) ·
 [All eight candidate shots](../../../work/tests/eruptor-scope-release.ErQagPjB/measurements.json)
+
+### RC6 Liberator strafe, scope release and empty reload
+
+A fresh launch in Riggs’ Room verified the RC6 DLL and the same fitted
+Liberator as the RC4 control. Each arm setting fired four rounds while
+strafing through scope release. Four casings emitted on the release draw
+and started within 0.38 mm of the displayed port. Seven of the eight
+casings met the position check. With Animated Arms enabled, the shot one
+draw before release started 71.89 mm from the port and reached its draw
+slot 2.126 ms after emission. The native aim flag was still set, and
+the engine had queued the casing at the previous displayed port. The
+miss prevents this run from qualifying RC6 across the full timing range.
+
+Both empty reloads loaded 45 rounds and spent one spare magazine.
+The support wrist followed the native pose during magazine insertion
+in all 17 sampled draws per setting to 0.01 mm measurement precision.
+After the last reload sample it returned within 5 mm of its standing
+position in 166 ms with Animated Arms off and 169 ms with it on.
+The following 60 strafing draws in each setting stayed within 0.15 mm
+of that standing wrist position.
+
+[Casing measurements](../../../work/tests/liberator-rc6-scope.qDoj457E/casing-score.json) ·
+[Scope-release footage](../../../work/tests/liberator-rc6-scope.qDoj457E/liberator-strafe-release.mp4) ·
+[Reload comparison](../../../work/tests/liberator-rc6-scope.qDoj457E/reload/comparison.json) ·
+[Empty reload footage](../../../work/tests/liberator-rc6-scope.qDoj457E/reload/liberator-empty-reload.mp4)
