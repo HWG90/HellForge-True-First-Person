@@ -5794,17 +5794,23 @@ static void test_scene_casing_alignment(void) {
   CHECK(!tfp_arm_drive_scene_casing_pending(0));
 
   /* A fitted Liberator turn in place can leave the case 32 mm behind
-   * at the hip, or within tolerance on a slower full-aim turn. */
+   * at the hip, or within tolerance on a slower full-aim turn. While
+   * strafing and turning the gap was 162 mm. In one of those captures
+   * the current receiver had already advanced by the renderer sample. */
   const uint32_t pan_particle = 4036;
   const struct {
-    bool aiming;
+    bool aiming, advance_before_emit;
     TfpCasingResult result;
     float origin[3], port[3], velocity[3];
   } pan[] = {
-    {false, TFP_CASING_CORRECTED, {.23759791f, 24.16584778f, 521.45404053f},
+    {false, false, TFP_CASING_CORRECTED, {.23759791f, 24.16584778f, 521.45404053f},
      {.26455677f, 24.14927864f, 521.45410156f}, {.52385f, -.23078f, -.00366f}},
-    {true, TFP_CASING_ALIGNED, {.09687187f, 23.97041321f, 521.57537842f},
+    {true, false, TFP_CASING_ALIGNED, {.09687187f, 23.97041321f, 521.57537842f},
      {.09458441f, 23.97084236f, 521.57550049f}, {-.20267f, .03337f, 0}},
+    {false, false, TFP_CASING_CORRECTED, {1.14234889f, 24.11984825f, 521.43896484f},
+     {1.30043387f, 24.09530449f, 521.41772461f}, {4.74073f, -.49564f, -.55196f}},
+    {false, true, TFP_CASING_CORRECTED, {1.08346224f, 24.44700432f, 521.44805908f},
+     {1.24296618f, 24.42451668f, 521.43139648f}, {3.86805f, -.18717f, -.29618f}},
   };
   const uintptr_t pan_move = queue + 5 * 96, pan_emit = pan_move + 96;
   n32(rows + 0x90, pan_particle), n32(queue + 96 * 8192, 7);
@@ -5815,6 +5821,8 @@ static void test_scene_casing_alignment(void) {
     put(worlds_of(GUN) + 3 * 64, &queued, sizeof queued);
     n32(renderer + 0x2e8, 0);
     tfp_arm_drive_watch_casing(true);
+    memcpy(socket.values + 12, pan[i].port, 12);
+    if (pan[i].advance_before_emit) put(worlds_of(GUN) + 3 * 64, &socket, sizeof socket);
     tfp_arm_drive_note_scene_casing(renderer, pan_particle, pan_move + 8, &queued);
     CHECK(tfp_arm_drive_scene_casing_pending(renderer));
     n32(events, pan_particle), n32(events + 4, event_hash);
@@ -5822,8 +5830,7 @@ static void test_scene_casing_alignment(void) {
     put(events + 36, pan[i].velocity, 12);
     put(events + 48, (uint8_t[]){1, 0, 1, 0}, 4);
     n32(renderer + 0x2e8, 1);
-    memcpy(socket.values + 12, pan[i].port, 12);
-    put(worlds_of(GUN) + 3 * 64, &socket, sizeof socket);
+    if (!pan[i].advance_before_emit) put(worlds_of(GUN) + 3 * 64, &socket, sizeof socket);
     CHECK(read_fake(&f, events, expected, sizeof expected));
     target = 0;
     CHECK(tfp_arm_drive_take_scene_casing(renderer, &target, position, &pump, &reason) == pan[i].result);

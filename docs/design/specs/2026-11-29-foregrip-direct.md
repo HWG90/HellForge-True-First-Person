@@ -7756,6 +7756,28 @@ appearance changes at the same camera placement and draw rate.
 [Renderer and camera timing](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-visibility.FCALzXs2/visibility-report.json) ·
 [Slow-motion casing appearance](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-visibility.FCALzXs2/casing-visibility-slow-motion.mp4)
 
+#### Replay casing ejection while strafing and turning together
+
+The same fitted AR-23 fired one stationary shot and four shots while
+strafing and turning in each Animated Arms mode on RC4. The moving
+takes measured 2.66–4.78 m/s laterally and 142–153 degrees per second
+of yaw. The birth matched an earlier port in all eight moving takes.
+The offset from the submitted port was 106–162 mm at hip and
+73–78 mm in full aim. The stationary shots stayed within 0.32 mm.
+The moving shells reached the draw copy about 2.8–3.5 ms after the
+ammunition edge.
+
+In the two largest hip gaps, the native port was still at the old
+point at the emitter sample with Animated Arms off. It had advanced
+162 mm at the first sample with Animated Arms on. The native fixture
+exercises each ordering against the correction and checks that the
+emitter velocity and other bytes stay intact. The fitted Adjudicator
+and saved settings were restored after the ten scored rounds and one
+warm-up shot from the test Liberator.
+
+[Combined-movement casing measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-strafe-turn-casing.0zCB3dbk/strafe-turn-report.json) ·
+[Combined-movement footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-strafe-turn-casing.0zCB3dbk/liberator-strafe-turn-slow-motion.mp4)
+
 #### Retest the seven measured casing cases on one candidate
 
 The repeatable comparison pins build `072fb81` and seven fitted RC4
