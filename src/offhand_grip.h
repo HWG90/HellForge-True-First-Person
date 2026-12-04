@@ -370,14 +370,14 @@ static inline bool tfp_og_elbow_at(const double S[3], const double P[3], double 
   return true;
 }
 
-/* A straightening arm can move its elbow much farther than its guides.
- * Limit the proposed guide step in the elbow's solved space, around the
- * current wrist. The wrist and the final guide positions stay exact. */
-static inline bool tfp_og_limit_return_guide(const double current[2][3], double next[2][3], const double wrist[3],
-                                             double upper, double fore, double limit) {
+/* Compare the solved elbow to the preceding pose. A moving wrist can
+ * spend part of the elbow's allowance before the guides advance. The
+ * solve always aims for the new wrist. */
+static inline bool tfp_og_limit_return_guide_from(const double current[2][3], double next[2][3], const double wrist[3],
+                                                  const double previous_wrist[3], double upper, double fore, double limit) {
   double before[3], after[3], pole[3], difference[3];
   tfp_og_sub(current[1], current[0], pole);
-  if (!tfp_og_elbow_at(current[0], wrist, upper, fore, pole, before)) return false;
+  if (!tfp_og_elbow_at(current[0], previous_wrist, upper, fore, pole, before)) return false;
   tfp_og_sub(next[1], next[0], pole);
   if (!tfp_og_elbow_at(next[0], wrist, upper, fore, pole, after)) return false;
   tfp_og_sub(after, before, difference);
@@ -400,6 +400,10 @@ static inline bool tfp_og_limit_return_guide(const double current[2][3], double 
     for (unsigned axis = 0; axis < 3; ++axis)
       next[point][axis] = current[point][axis] + (next[point][axis] - current[point][axis]) * low;
   return true;
+}
+static inline bool tfp_og_limit_return_guide(const double current[2][3], double next[2][3], const double wrist[3],
+                                             double upper, double fore, double limit) {
+  return tfp_og_limit_return_guide_from(current, next, wrist, wrist, upper, fore, limit);
 }
 /* The full reach of the hand onto target T: the three local rotations; the shoulder forward along the line to T by
  * what the arm lacks at STRETCH, up to SHOULDER of its length. The bones point where the reach puts them; the twist

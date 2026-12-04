@@ -1430,6 +1430,20 @@ static void test_straightening_return_guide(void) {
   memcpy(finish, target, sizeof finish);
   CHECK(!tfp_og_limit_return_guide(next, finish, wrist, upper, fore, limit));
   CHECK(!memcmp(finish, target, sizeof finish));
+
+  /* The wrist shifts along the same direction as the elbow's return. */
+  const double moved_wrist[] = {wrist[0], wrist[1] + .001, wrist[2]};
+  memcpy(next, target, sizeof next);
+  CHECK(tfp_og_limit_return_guide(current, next, moved_wrist, upper, fore, limit));
+  tfp_og_sub(next[1], next[0], pole);
+  CHECK(tfp_og_elbow_at(next[0], moved_wrist, upper, fore, pole, after));
+  CHECK(gap(before, after) > limit);
+
+  memcpy(next, target, sizeof next);
+  CHECK(tfp_og_limit_return_guide_from(current, next, moved_wrist, wrist, upper, fore, limit));
+  tfp_og_sub(next[1], next[0], pole);
+  CHECK(tfp_og_elbow_at(next[0], moved_wrist, upper, fore, pole, after));
+  CHECK(gap(before, after) <= limit && gap(before, after) > .009);
 }
 
 int main(void) {

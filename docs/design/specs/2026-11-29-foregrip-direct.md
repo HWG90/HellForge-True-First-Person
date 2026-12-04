@@ -8403,3 +8403,69 @@ within 0.63 mm of the port. The slowest event-to-draw sample was
 [Carbine retake scores](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/a365165/comparison/retake.anSKKzOk/carbine-cold-rescored.json) ·
 [MG-43 retake scores](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/a365165/comparison/retake.anSKKzOk/mg43-support-comparison.json) ·
 [Five-weapon evidence summary](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/a365165/comparison/retake.anSKKzOk/weapon-coverage.json)
+
+#### Time the fitted support return at the pose write
+
+Two standing retakes of the previous candidate settled at 917 ms
+after aim release. The read-only trace paired the submitted
+elbow with the previous draw's guide state. The reconstructed elbow
+matched the palette to 0.019 mm at the median during the return.
+The guide advanced in whole-millisecond update intervals of 7–10 ms
+while the sampled draw interval had a median of 8.34 ms. One
+step used a 9 ms update interval with 6.54 ms between the corresponding
+palette samples.
+
+The first trial used the monotonic pose-write clock and a
+0.345 m/s limit for the continuous fixed-grip return. Standing
+settle time fell to 826 ms. The sampled elbow speeds reached
+0.404 m/s standing and 0.473 m/s strafing, above the 0.38 m/s
+allowance.
+
+The next trial limits the full solved elbow step using the previous
+wrist position and the new wrist target. This includes the
+movement due to the change in the wrist before advancing the
+shoulder and elbow guides. The timed limit is 0.335 m/s. The
+existing update clock and 0.30 m/s limit cover the first draw and
+a missing or discontinuous draw clock. The wrist target and the
+final planted pose follow the same grip.
+
+In the near-extension regression fixture, moving the wrist by
+1 mm could take the elbow 11.35 mm in a 10 mm step allowance.
+Accounting for both wrist positions limits that combined step
+to 10 mm while preserving the new wrist target.
+
+[Standing retake](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-high-guide.XWloME8X/standing_exit-score.json) ·
+[Guide and submitted elbow trace](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-high-guide.XWloME8X/guide-profile.json) ·
+[Pose-write clock trial](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-draw-clock.j7Vgpgdt/verdict.json) ·
+[Combined wrist and guide source](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-wrist-budget.8wKc8JEJ/staged/source.patch)
+
+With the wrist included, the standing elbow settled in 832 ms
+at about 116 draws per second. The largest observed support palm
+gap was 0.148 mm standing and 0.144 mm while strafing. The original
+polling-based score found peaks of 0.388 and 0.392 m/s. Those two
+steps measured 0.339 and 0.345 m/s against their corresponding
+pose-write intervals. Across the 98 samples with a matched
+pose-write interval, the largest speeds were 0.348 m/s standing
+and 0.346 m/s while strafing.
+
+The high-rate verdict stays open pending a matched primary-render
+clock comparison. The new observer reads the pinned renderer
+clock on both RC4 and the candidate alongside the submitted pose.
+The active Wine process reported a 10 MHz counter rate.
+
+[High-rate polling verdict](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-wrist-budget.75sEvgq4/verdict.json) ·
+[Matched pose-write intervals](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-wrist-budget.75sEvgq4/clock-evidence.json) ·
+[High-rate moving comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-wrist-budget.75sEvgq4/liberator-moving-aim-release.mp4) ·
+[Pinned primary-render observers](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-render-clock.MVSUr3VU/prepared.json)
+
+At the normal 30 FPS cap the renderer-clock comparison passed
+standing and strafing with both Animated Arms settings. The
+standing support elbow settled in 837 ms, down from 1,172 ms on
+RC4. The peak elbow speed with Animated Arms enabled fell from
+0.419 to 0.341 m/s standing and from 0.423 to 0.375 m/s strafing.
+The largest support palm gap was 0.207 mm, and the visible
+rifle-port step was 55.7–57.2 mm across all four candidate cases.
+The original polling scorer also passed these four cases.
+
+[30 FPS renderer-clock verdict](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-draw-clock-30.iwJnzHFx/render-clock-verdict.json) ·
+[30 FPS polling verdict](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-draw-clock-30.iwJnzHFx/verdict.json)

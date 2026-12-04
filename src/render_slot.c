@@ -1251,6 +1251,13 @@ static uintptr_t host_projectile_record(uint64_t resource) {
   const uintptr_t record = hf->component_record("ProjectileWeaponComponentData", resource, &stride);
   return stride == sizeof(HfProjectileWeapon) ? record : 0;
 }
+static double host_draw_clock_ms(void) {
+  static LARGE_INTEGER frequency;
+  LARGE_INTEGER now;
+  if ((!frequency.QuadPart && !QueryPerformanceFrequency(&frequency)) ||
+      !QueryPerformanceCounter(&now)) return 0;
+  return (double)now.QuadPart * 1000.0 / (double)frequency.QuadPart;
+}
 void tfp_render_slot_setup(const HfApi *api) {
   TfpArmDriveHost host;
   hf = api;
@@ -1260,5 +1267,6 @@ void tfp_render_slot_setup(const HfApi *api) {
   host.executable = host_executable, host.set_local = host_set_local, host.update_unit = host_update_unit;
   host.camera_sample = tfp_camera_draw_sample;
   if (api->component_record) host.projectile_record = host_projectile_record;
+  host.draw_clock_ms = host_draw_clock_ms;
   tfp_arm_drive_set_host(&host);
 }

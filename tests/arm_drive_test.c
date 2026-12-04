@@ -229,7 +229,10 @@ static void rig_locals(TfpGraftLocal out[TFP_GRAFT_RIG_NODES]) { CHECK(read_fake
 static void fresh(void) {
   world_setup();
   tfp_arm_drive_reset_for_tests();
-  const TfpArmDriveHost host = {NULL, memory, is_executable, set_local, update_unit, camera_sample, NULL};
+  const TfpArmDriveHost host = {
+    .memory = memory, .executable = is_executable, .set_local = set_local,
+    .update_unit = update_unit, .camera_sample = camera_sample,
+  };
   tfp_arm_drive_set_host(&host);
   forget_calls();
   fault_set_at = 0, not_executable = 0, evaluates = 0, evaluates_rig = evaluates_glove = evaluates_tree = cascades_rig = false;
