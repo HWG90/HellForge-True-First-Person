@@ -2621,6 +2621,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
     d.grip.reload_home = d.grip.reload_node_home = 0;
     d.grip.hip_reload_at = 0;
     d.grip.ik.shoulder_return_s = 0;
+    d.grip.ik.has_carry_wrist = false;
     d.grip.reload_start_ammo = RELOAD_AMMO_UNKNOWN;
     d.grip.reload_return_gap = 0;
     d.grip.reload_rig = u->rig_ref;
@@ -2655,8 +2656,10 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   d.grip.aim_reload.reload_aimed = aimed_reload;
   /* The rig, weapon, grip and node identity check above resets this timestamp.
    * A reload releases the fitted hold while those identities stay current. */
-  if (reloading || !guided || aiming || was_aimed || d.grip.action || d.fire || carry_gap > .001f)
+  if (reloading || !guided || aiming || was_aimed || d.grip.action || d.fire || carry_gap > .001f) {
     d.grip.ik.shoulder_return_s = 0;
+    d.grip.ik.has_carry_wrist = false;
+  }
   if (!guided || aiming || was_aimed || d.fire) d.grip.hip_reload_at = 0;
   else if (reloading) d.grip.hip_reload_at = d.now;
   ReloadAmmo ammo = RELOAD_AMMO_UNKNOWN;
@@ -2897,6 +2900,11 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
     aimed_path = have_mount && (d.grip.aim_reload.departed || d.grip.aim_reload.started || d.grip.aim_reload.planted) &&
                  aimed_reload_reach(u, &mount, aiming, from_drawn, native_carry, seconds, arm, &aim, &r);
   }
+  /* The reload identity check resets wrist history on a fitting change.
+   * same_grip requires a settled hold on the preceding draw, so it drops
+   * throughout the return that the wrist presentation needs to pace. */
+  const bool pace_wrist = have_mount && hip_return && at_native_carry && !aimed_path;
+  if (aimed_path) d.grip.ik.has_carry_wrist = false;
   if (!aimed_path) {
     if (!reloading) {
       d.grip.aim_reload.departed = d.grip.aim_reload.canceled = d.grip.aim_reload.retained_handoff = d.grip.aim_reload.forward_hip = false;
@@ -2912,6 +2920,12 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
     d.grip.ik.limit_raise_anchor = guided && d.grip.raising_fitted_weapon &&
         !d.grip.action && !returning && !recovering && !d.grip.hip_reload_at;
     r = tfp_offhand_step(&d.grip.ik, &arm[0], &arm[1], &arm[2], have ? &aim : NULL, have, seated_release ? 0 : seconds);
+    if (pace_wrist && have && (r.reason == TFP_OG_EASING || r.reason == TFP_OG_HELD)) {
+      if (tfp_og_present_carry_wrist(&d.grip.ik, arm, &mount, seconds, r.to_target_m)) {
+        r.reason = TFP_OG_EASING;
+        r.carry_wrist_limited = r.cut = true;
+      }
+    } else d.grip.ik.has_carry_wrist = false;
     if (!reloading && r.reason == TFP_OG_HELD) d.grip.hip_reload_at = 0;
     if (returning && have && r.reason == TFP_OG_EASING) d.grip.reload_return_gap = r.to_target_m;
   }
@@ -3189,7 +3203,7 @@ unsigned tfp_arm_drive_shake_take(TfpArmShake *out, unsigned max) {
 
 enum { HAND_RING = 256, RIG_RIGHT_SHOULDER = 30, RIG_RIGHT_ELBOW = 32, RIG_RIGHT_HAND = 34 };
 static struct {
-  bool on, has_reach, raise_anchor_limited, shoulder_shift_limited, endpoint_limited, reload_path;
+  bool on, has_reach, carry_wrist_limited, raise_anchor_limited, shoulder_shift_limited, endpoint_limited, reload_path;
   unsigned head, count;
   float grip_target[3], grip_solved[3];
   TfpArmHands ring[HAND_RING];
@@ -3212,6 +3226,7 @@ static void hand_trace_reach(const Units *u, const TfpGraftMatrix *root, const T
   memcpy(hands.grip_target, target.values + 12, sizeof hands.grip_target);
   memcpy(hands.grip_solved, solved.values + 12, sizeof hands.grip_solved);
   hands.raise_anchor_limited = solve->raise_anchor_limited;
+  hands.carry_wrist_limited = solve->carry_wrist_limited;
   hands.shoulder_shift_limited = solve->shoulder_limited;
   hands.endpoint_limited = solve->endpoint_limited;
   hands.reload_path = reload_path;
@@ -3603,6 +3618,7 @@ static void hand_sample(const Units *u, bool written, bool reloading) {
     memcpy(sample.grip_solved, hands.grip_solved, sizeof sample.grip_solved);
     sample.shoulder_anchor_limited = d.grip.receiver_shoulder_lagging;
     sample.raise_anchor_limited = hands.raise_anchor_limited;
+    sample.carry_wrist_limited = hands.carry_wrist_limited;
     sample.shoulder_shift_limited = hands.shoulder_shift_limited;
     sample.endpoint_limited = hands.endpoint_limited;
     sample.reload_path = hands.reload_path;
