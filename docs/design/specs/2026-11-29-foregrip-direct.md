@@ -8715,3 +8715,30 @@ takes cover the fitted R-63 with an empty chamber at hip fire.
 [Side-by-side recording](../../../work/tests/diligence-empty-reload.7ngi_loj/diligence-empty-reload.mp4) ·
 [Chamber timing](../../../work/tests/diligence-empty-reload.7ngi_loj/chamber-handoff.json) ·
 [Wrist contact](../../../work/tests/diligence-empty-reload.7ngi_loj/regrip.json)
+
+### Fitted Eruptor casing during the bolt cycle
+
+Eight strafing shots in Riggs’ Room covered an uninterrupted bolt cycle and
+three reload-input timings with Animated Arms off and on. The scope,
+muzzle, magazine and vertical grip matched the reference fitting. The live
+receiver identified itself as `80f1a156d9fa1e36` and the projectile weapon
+descriptor as `b6aff2195568767f`. Its casing effect had one render stage.
+
+Six casings emitted 966–969 ms after ammunition decreased, during the
+rifle's bolt animation. At emission the camera was moving laterally at
+2.83–4.14 m/s. Every casing reached its first draw copy within 4.85 ms
+of emission and within 1.05 mm of the displayed port. One leftward shot
+queued its casing at the previous port, 139.74 mm from the displayed
+port. Its first drawn casing missed the displayed port by 0.95 mm.
+Both early reloads used a spare magazine and produced no observed
+ejection during their capture. All six observed emissions occurred with
+the reload flag clear. This comparison gives no reason to add an Eruptor
+exception to the reload logic.
+
+The arm-drive fixture replays the leftward shot with the separate receiver
+and projectile descriptor IDs. The scorer also replays the six RC4 and six
+candidate Deadeye casings against their saved positions and draw times.
+
+[On/off footage at half speed](../../../work/tests/eruptor-moving-repeat.kobn51ng/eruptor-moving-casings.mp4) ·
+[Per-shot results](../../../work/tests/eruptor-moving-repeat.kobn51ng/measurements.json) ·
+[Deadeye scoring control](../../../work/tests/eruptor-moving-repeat.kobn51ng/deadeye-scoring-replay.json)

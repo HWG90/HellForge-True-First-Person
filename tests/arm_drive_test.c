@@ -5456,10 +5456,10 @@ static void test_casing_alignment(void) {
 
 static const uintptr_t casing_projectile_record = 0x900280000ULL;
 typedef enum {
-  CASING_CARBINE, CASING_DEADEYE, CASING_DEADEYE_RELOAD, CASING_MG43, CASING_STALWART, CASING_HMG
+  CASING_CARBINE, CASING_DEADEYE, CASING_DEADEYE_RELOAD, CASING_ERUPTOR, CASING_MG43, CASING_STALWART, CASING_HMG
 } AuthoredCasingFixture;
 static const struct {
-  uint64_t resource, effect, belt_effect;
+  uint64_t resource, receiver, effect, belt_effect;
   uint32_t particle, belt_particle, socket, anim_event;
   unsigned move_index, event_index;
   bool during_reload;
@@ -5481,6 +5481,15 @@ static const struct {
     .during_reload = true,
     .origin = {1.81815636f, 61.44639206f, 521.42346191f}, .port = {1.87119925f, 61.44959641f, 521.42504883f},
     .velocity = {1.45440f, -.03645f, -.22122f},
+  },
+  [CASING_ERUPTOR] = {
+    /* Fitted R-36, moving left. The rendered receiver and the projectile
+     * descriptor carry different resource IDs on this draw. */
+    .resource = UINT64_C(0xb6aff2195568767f), .receiver = UINT64_C(0x80f1a156d9fa1e36),
+    .effect = UINT64_C(0xab9e1ad1597d5d9e), .particle = 1045, .socket = UINT32_C(0x789b7d63),
+    .anim_event = UINT32_C(0xd9772077), .move_index = 2,
+    .origin = {5.49961758f, 24.55825806f, 521.48620605f}, .port = {5.36085939f, 24.54707718f, 521.47399902f},
+    .velocity = {-4.00070f, .15015f, -.35834f},
   },
   [CASING_MG43] = {
     .resource = UINT64_C(0x11c27d3babb38956), .effect = UINT64_C(0x7fdd884ecd57231b),
@@ -5541,7 +5550,8 @@ static void test_authored_casing_alignment(AuthoredCasingFixture fixture) {
   n32(buckets, view.weapon), n32(buckets + 4, 0);
   n32(manager + 0x38, 1), p64(manager + 0x68, descriptors), p64(descriptors, descriptor), p64(manager + 0x78, rows);
   p64(descriptor, resource), n32(descriptor + 8, view.weapon);
-  p64(object_of(GUN) + 0x358, resource), n32(names + 3 * 4, socket);
+  const uint64_t receiver = authored_casings[fixture].receiver;
+  p64(object_of(GUN) + 0x358, receiver ? receiver : resource), n32(names + 3 * 4, socket);
   block(record, 616), n32(record + 152, anim_event), p64(record + 176, effect), n32(record + 184, socket);
   p64(record + 200, belt_effect);
   n32(counter, move_index + 2), n32(emit, particle), n32(emit + 4, eject), p64(emit + 88, 4);
@@ -7408,6 +7418,7 @@ int main(int argc, char **argv) {
   test_authored_casing_alignment(CASING_CARBINE);
   test_authored_casing_alignment(CASING_DEADEYE);
   test_authored_casing_alignment(CASING_DEADEYE_RELOAD);
+  test_authored_casing_alignment(CASING_ERUPTOR);
   test_authored_casing_alignment(CASING_MG43);
   test_authored_casing_alignment(CASING_STALWART);
   test_authored_casing_alignment(CASING_HMG);
