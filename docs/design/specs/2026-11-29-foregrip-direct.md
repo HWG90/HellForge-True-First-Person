@@ -8299,8 +8299,8 @@ from both sampled origins. The rifle scorer now accepts a uniquely
 appended lane for an already verified owned shot and requires the
 same lane in simulation and draw. It scores the resulting distance
 to the settled port. It still rejects a reused or ambiguous slot
-when there is no position match. The wider seven-weapon-path and
-high-frame-rate arm checks remain separate acceptance tests.
+when there is no position match. The wider weapon check remains
+separate.
 
 [Combined live scores](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/a365165/comparison/retake.WyYUOjft/matched-validation.json) ·
 [Standing lowering](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/casing-alignment-trial/a365165/comparison/retake.WyYUOjft/rifle-lowering-standing-score.json) ·
@@ -8317,3 +8317,34 @@ high-frame-rate arm checks remain separate acceptance tests.
 [Hip and full-aim control](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/report.json) ·
 [Full-aim move ordering](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/provenance/move-ordering.json) ·
 [C replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/replay.log)
+
+#### Fitted Liberator aim release at 116–118 draws per second
+
+Riggs’ Room ran the same fitted Liberator and the same standing and
+strafing aim-release routes on RC4 and candidate 8f650a4. The harness
+applied a temporary 120 FPS cap to both builds and recorded the game
+window at 60 FPS. Peak steps and settling times come from the submitted
+pose samples. Two setup attempts stopped before the matched comparison.
+The retake kept the verified RC4 captures and used shorter inputs to
+reach the same firing mark on the candidate.
+
+During strafing, the largest visible port step fell from 20.8–23.0 mm
+to 11.7–13.5 mm. The support elbow step with Animated Arms enabled
+fell from 5.8 mm to 2.7 mm. Both Animated Arms settings passed.
+During standing aim release, the visible port step fell from
+21.7–23.3 mm to 14.3–14.7 mm and the Animated Arms elbow step fell
+from 6.4 mm to 3.1 mm. The candidate's largest support palm gap was
+0.158 mm across all four cases.
+
+The standing elbow settled in 925 ms on the candidate and 708 ms on
+RC4. The 217 ms difference exceeds the 160 ms allowance. At 800 ms the
+candidate elbow was still 39 mm from its settled position. Its motion
+stayed gradual through this interval. Shortening the return while
+preserving the peak speed and palm contact remains an acceptance gate.
+The candidate remains staged. The five pending casing paths have
+verified RC4 controls and still need runs on this candidate.
+
+[Standing measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/aim-high-rate.2wmOmD4L/standing_exit-score.json) ·
+[Moving measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/aim-high-rate.2wmOmD4L/moving_exit-score.json) ·
+[Elbow trajectories and verdicts](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/aim-high-rate.2wmOmD4L/high-rate-verdict.json) ·
+[Moving aim release footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/aim-high-rate.2wmOmD4L/liberator-moving-aim-release.mp4)
