@@ -12,6 +12,9 @@ TFP_FIXTURE="$TFP_ROOT/tests/reference/arm-graft/paired-poses.bin"
 TFP_RETIRED_FPC="${TFP_RETIRED_FPC:-$HOME/Projects/HellForge/Retired/true-first-person-controller-body14-20261118}"
 mkdir -p "$TFP_WORK"
 TFP_FLAGS=(-std=c11 -Wall -Wextra -Werror -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -g -I "$TFP_ROOT/src" -I "$TFP_ROOT/tests")
+"$TFP_CC" "${TFP_FLAGS[@]}" -Wno-unused-function "$TFP_ROOT/tests/aimed_reload_pose_test.c" "$TFP_ROOT/src/backend.c" \
+  "$TFP_ROOT/src/snapshot.c" -lm -o "$TFP_WORK/aimed_reload_pose"
+ASAN_OPTIONS=detect_leaks=0 "$TFP_WORK/aimed_reload_pose"
 "$TFP_CC" "${TFP_FLAGS[@]}" "$TFP_ROOT/tests/arm_graft_test.c" -lm -o "$TFP_WORK/arm_graft"
 "$TFP_WORK/arm_graft" "$TFP_FIXTURE"
 # The maths again as the game build compiles it (optimised, no sanitizer): the same bits.

@@ -2402,6 +2402,14 @@ static TfpGraftMatrix reach_wrist(const TfpGraftMatrix arm[3]) {
   return tfp_graft_product(&arm[2], &elbow);
 }
 
+/* The fitted contact point carried by a wrist, in the wrist matrix's parent frame. */
+static void fitted_palm(const TfpGraftMatrix *wrist, double out[3]) {
+  double at[3];
+  if (d.grip.pose_on && d.grip.has_k) tfp_grip_pose_in_hand(&d.grip.k, tfp_gf_handle_at, 1, at);
+  else memcpy(at, tfp_gf_handle_at, sizeof at);
+  tfp_arm_anchor_point(wrist, at, out);
+}
+
 /* Interpolate the wrist in grip space and solve the blended shoulder and
  * elbow to it. Interpolating the rotations alone can send the wrist in
  * the opposite direction before it reaches the grip. */
@@ -2416,6 +2424,19 @@ static bool aimed_reload_pose(const TfpGraftMatrix from[3], const TfpGraftMatrix
   const TfpGraftMatrix start = reach_wrist(from), end = reach_wrist(to);
   TfpGraftMatrix wrist;
   if (!mix(&start, &end, share, &wrist)) return false;
+  /* When both holds already touch the handle, rotate around the palm.
+   * A straight interpolation of the wrist cuts inside the grip on an aim change. */
+  double start_palm[3], end_palm[3], start_error[3], end_error[3];
+  fitted_palm(&start, start_palm);
+  fitted_palm(&end, end_palm);
+  tfp_og_sub(start_palm, tfp_gf_handle_at, start_error);
+  tfp_og_sub(end_palm, tfp_gf_handle_at, end_error);
+  if (tfp_og_len(start_error) <= .001 && tfp_og_len(end_error) <= .001) {
+    double shown[3];
+    fitted_palm(&wrist, shown);
+    for (unsigned j = 0; j < 3; ++j)
+      wrist.values[12 + j] += (float)(start_palm[j] + share * (end_palm[j] - start_palm[j]) - shown[j]);
+  }
   const TfpOgFrame local[3] = {tfp_og_frame(&arm[0]), tfp_og_frame(&arm[1]), tfp_og_frame(&arm[2])};
   const TfpOgFrame elbow = tfp_og_then(&local[1], &local[0]), goal = tfp_og_frame(&wrist);
   const double upper = tfp_og_len(local[1].p), fore = tfp_og_len(local[2].p);
@@ -4298,14 +4319,11 @@ static void plant_pose(const Units *u, bool action, bool aiming, bool reloading,
     const TfpGraftMatrix shown_arm[] = {tfp_graft_local_matrix(&target[TFP_OG_UPPER]),
         tfp_graft_local_matrix(&target[TFP_OG_FORE]), tfp_graft_local_matrix(&target[TFP_OG_HAND])};
     const TfpGraftMatrix shown = reach_wrist(shown_arm), held = tfp_graft_product(&on_socket[wrists[0]], &socket);
-    double at[3];
-    if (d.grip.pose_on && d.grip.has_k) tfp_grip_pose_in_hand(&d.grip.k, tfp_gf_handle_at, 1, at);
-    else memcpy(at, tfp_gf_handle_at, sizeof at);
-    for (unsigned j = 0; j < 3; ++j) {
-      double shift = held.values[12 + j] - shown.values[12 + j];
-      for (unsigned i = 0; i < 3; ++i) shift += at[i] * (held.values[4 * i + j] - shown.values[4 * i + j]);
-      target[TFP_OG_UPPER].position[j] += (float)shift;
-    }
+    double shown_palm[3], held_palm[3];
+    fitted_palm(&shown, shown_palm);
+    fitted_palm(&held, held_palm);
+    for (unsigned j = 0; j < 3; ++j)
+      target[TFP_OG_UPPER].position[j] += (float)(held_palm[j] - shown_palm[j]);
   }
   d.plant.support_draw_at_ms = draw_at;
   d.plant.support_following = (returning && d.plant.arm[0].share < 1) || (aim_handoff && (support_share > 0 || lagging));
