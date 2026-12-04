@@ -9371,3 +9371,11 @@ eventual position on the fitting through 15 draws after the reload.
 Each pass filled the empty rifle to 45 and consumed one magazine.
 
 [Recorded Liberator comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-free-magazine.igUdvwsN/liberator-magazine-comparison.mp4)
+
+Session `899c74a738f949c8b58a9beb824b6038` repeated the four chambered Adjudicator passes
+on the same candidate. The support wrist reached the fitting 199–201 ms
+after reload exit and the target moved at most 0.1 mm relative to the
+fitting in the first 15 post-reload draws. On the 44 magazine draws
+measured after initial release and before the guided return, the peak
+difference from the native wrist was 0.09 mm across all four passes.
+Each reload consumed one spare and left the rifle with 31 rounds.
