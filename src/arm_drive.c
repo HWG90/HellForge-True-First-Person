@@ -300,6 +300,7 @@ static struct {
   struct {
     bool on, one_handed, ready;
     ReloadAmmo reload_start_ammo;
+    uint64_t hip_reload_at;
     TfpOffhand ik;
     TfpReloadGrip reload;
     TfpReloadGripRetention reload_retention;
@@ -2498,7 +2499,7 @@ static bool aimed_reload_reach(const Units *u, const TfpGraftMatrix *mount, bool
    * endpoint speed limit and ease out from the approach. */
   const bool forward_hip = d.grip.aim_reload.forward_hip;
   const double travel = grip_gap(start.values + 12, end.values + 12);
-  const double duration = forward_hip ? fmax(.15, 2 * travel / speed)
+  const double duration = forward_hip ? fmax(.10, 2 * travel / speed)
                                      : fmax(canceled ? .15 : .23, 1.5 * travel / speed);
   const float previous = d.grip.aim_reload.progress;
   float next = fminf(1, previous + (float)(seconds / duration));
@@ -2610,6 +2611,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
     d.grip.reload_capture = (TfpReloadCapture){0};
     memset(&d.grip.aim_reload, 0, sizeof d.grip.aim_reload);
     d.grip.reload_home = d.grip.reload_node_home = 0;
+    d.grip.hip_reload_at = 0;
     d.grip.reload_start_ammo = RELOAD_AMMO_UNKNOWN;
     d.grip.reload_return_gap = 0;
     d.grip.reload_rig = u->rig_ref;
@@ -2640,6 +2642,8 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   const bool was_aimed = d.grip.aim_reload.reload_aimed;
   const bool aimed_reload = guided && reloading && (aiming || was_aimed);
   d.grip.aim_reload.reload_aimed = aimed_reload;
+  if (!guided || !same_grip || aiming || was_aimed || d.fire) d.grip.hip_reload_at = 0;
+  else if (reloading) d.grip.hip_reload_at = d.now;
   ReloadAmmo ammo = RELOAD_AMMO_UNKNOWN;
   if (guided && reloading && (!aimed_reload || d.grip.reload_start_ammo == RELOAD_AMMO_UNKNOWN)) {
     ammo = reload_bolt_ammo(u);
@@ -2884,7 +2888,14 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
     const bool seated_release = follow_magazine && same_grip && reloading && first_reload_draw &&
         carry_gap <= .01f && !have && d.grip.reload_retention == TFP_RELOAD_GRIP_RELEASED &&
         d.grip.ik.reaching && d.grip.ik.eased >= 1;
+    /* Once the native wrist reaches its learned hip carry, finish the fitted
+     * reach within the existing joint limits. Leave the magazine motion alone. */
+    d.grip.ik.landing_at_carry = have && !reloading && !d.grip.action && !d.fire &&
+        d.grip.hip_reload_at && d.now >= d.grip.hip_reload_at && d.now - d.grip.hip_reload_at <= 300 &&
+        carry_gap <= .001f;
     r = tfp_offhand_step(&d.grip.ik, &arm[0], &arm[1], &arm[2], have ? &aim : NULL, have, seated_release ? 0 : seconds);
+    d.grip.ik.landing_at_carry = false;
+    if (!reloading && d.grip.ik.eased >= 1) d.grip.hip_reload_at = 0;
     if (returning && have && r.reason == TFP_OG_EASING) d.grip.reload_return_gap = r.to_target_m;
   }
   if (save_reload) {
