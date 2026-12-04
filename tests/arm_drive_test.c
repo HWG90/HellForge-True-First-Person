@@ -6689,12 +6689,15 @@ static void test_fitted_rifle_reselect(bool planted) {
   make_unit(GUN2, 4, object_of(RIG), (8u << 16) | 2);
   gun_is(GUN2);
   tfp_arm_drive_set_grip(true, true);
-  for (unsigned i = 0; i < 20; ++i) hand_draw_pair(now += 33, NULL, planted);
+  for (unsigned i = 0; i < 20; ++i)
+    CHECK(!hand_draw_pair(now += 33, NULL, planted).raise_anchor_limited);
   gun_is(GUN);
   tfp_arm_drive_set_hold(false);
   tfp_arm_drive_set_grip(true, false);
   for (unsigned i = 0; i < 36; ++i) reacquired += hand_draw_pair(now += 33, NULL, planted).raise_anchor_limited;
   CHECK(acquired && reacquired);
+  for (unsigned i = 0; i < 6; ++i)
+    CHECK(!hand_draw_pair(now += 33, NULL, planted).raise_anchor_limited);
   tfp_arm_drive_set_reach_shoulder(NULL);
   tfp_arm_drive_set_fitted_reload_return(false);
   tfp_arm_drive_set_hand_trace(false);
