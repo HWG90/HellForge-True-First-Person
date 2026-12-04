@@ -9898,3 +9898,17 @@ step into contact grew by 0.29–0.53 mm in three cases and shrank by
 set aside the conditional shoulder speed change. Its smaller peak on
 the Diligence with Steady arms on did not translate into a consistent
 improvement across the other measured weapons.
+
+Four RC22 captures then sampled the support palm and fitted foregrip in
+camera space using the lens from the same draw. The scope mount provided
+an independent landmark on the footage. Both ends of the largest
+grip-relative palm step (355–397 mm) projected below the lower screen
+edge on all four swaps, in both strafe directions and both Steady arms
+settings. The palm center first entered the viewport 1.046–1.067 seconds
+after rifle selection. During the remaining raise, the largest change in
+projected palm-to-grip separation on consecutive fully in-frame samples
+was 78–91 pixels in the 3840×2160 recordings (29–33 mm of grip-relative
+palm travel). These markers locate points on the rig; mesh occlusion can
+still hide a point that projects into the picture. The four takes had
+grip alignment enabled. The attempted menu click did not change the
+saved option, so this session supplies no alignment-disabled control.
