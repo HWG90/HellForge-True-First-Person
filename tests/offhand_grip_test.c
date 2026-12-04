@@ -591,20 +591,23 @@ static void test_shoulder_reload_landing(void) {
   run(&ordinary, &a, NULL, false, seconds, 2);
   TfpOffhand landing = ordinary;
   landing.native_carry_return = true;
-  bool limited_during_blend = false;
+  bool limited_during_blend = false, shoulder_advanced = false;
   for (unsigned frame = 0; frame < 20; ++frame) {
     Arm plain;
     const TfpOffhandResult control = run(&ordinary, &plain, &far, true, seconds, 1);
     const TfpOffhandResult observed = run(&landing, &a, &far, true, seconds, 1);
     if (control.weight >= 1) break;
-    CHECK(observed.weight == control.weight && !memcmp(&a, &plain, sizeof a));
+    CHECK(observed.weight == control.weight);
+    if (control.weight <= .5f) CHECK(!memcmp(&a, &plain, sizeof a));
+    if (control.weight > .5f && observed.shoulder_m > control.shoulder_m + 1e-5)
+      shoulder_advanced = true;
     limited_during_blend |= control.shoulder_limited;
   }
-  CHECK(limited_during_blend);
+  CHECK(limited_during_blend && shoulder_advanced);
   s.native_carry_return = true;
   TfpOffhandResult reached = run(&s, &a, &far, true, seconds, 1);
   CHECK(reached.shoulder_limited && reached.shoulder_m > TFP_OG_SHOULDER_MPS * seconds);
-  CHECK(reached.shoulder_m < TFP_OG_RELEASE_MPS * seconds);
+  CHECK(reached.shoulder_m < .5 * (TFP_OG_SHOULDER_MPS + TFP_OG_RELEASE_MPS) * seconds);
   const double first_step = reached.shoulder_m;
   reached = run(&s, &a, &far, true, seconds, 1);
   CHECK(reached.shoulder_m - first_step > first_step);
@@ -632,7 +635,7 @@ static void test_reload_landing_frame_rates(void) {
     while (frame < fps && last < target_shift - 1e-5) {
       const double next = run(&s, &a, &far, true, dt, 1).shoulder_m;
       CHECK(next >= last - 1e-6 && next <= target_shift + 1e-5);
-      CHECK(next - last <= TFP_OG_RELEASE_MPS * dt + 1e-6);
+      CHECK(next - last <= .5 * (TFP_OG_SHOULDER_MPS + TFP_OG_RELEASE_MPS) * dt + 1e-6);
       last = next;
       ++frame;
     }

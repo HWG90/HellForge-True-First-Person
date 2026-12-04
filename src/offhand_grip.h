@@ -719,10 +719,13 @@ static inline TfpOffhandResult tfp_offhand_step(TfpOffhand *s, TfpGraftMatrix *u
     /* As the native wrist settles, accelerate from the ordinary shoulder
      * speed over half the grip blend. Brake over the same time scale as
      * the shoulder nears the requested position. */
-    if (s->native_carry_return && going && !follow && w >= 1 && gap > speed * seconds) {
+    if (s->native_carry_return && going && !follow && w > .5 && gap > speed * seconds) {
       const double ramp_s = .5 * TFP_OG_EASE_S;
       const double share = fmin(1, (s->shoulder_return_s + .5 * seconds) / ramp_s);
-      speed = fmin(speed + (TFP_OG_RELEASE_MPS - speed) * share, fmax(speed, gap / ramp_s));
+      /* Introduce shoulder travel during the second half of the return.
+       * Spread the same reach over more draws while the wrist settles. */
+      const double blend = (w - .5) * 2;
+      speed = fmin(speed + .5 * (TFP_OG_RELEASE_MPS - speed) * blend * share, fmax(speed, gap / ramp_s));
       s->shoulder_return_s = fmin(ramp_s, s->shoulder_return_s + seconds);
     } else s->shoulder_return_s = 0;
     const double may = speed * seconds;
