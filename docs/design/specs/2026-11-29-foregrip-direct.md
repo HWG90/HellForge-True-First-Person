@@ -9110,3 +9110,19 @@ handoff and moving magazine reach on the Adjudicator and Liberator fixtures.
 [Pose measurements](../../../work/tests/liberator-magazine-handoff.Kz7R1TkL/liberator-magazine-handoff.Kz7R1TkL-departure.json),
 [carry contact](../../../work/tests/liberator-magazine-handoff.Kz7R1TkL/arms-comparison.json)
 and [half-speed comparison](../../../work/tests/liberator-magazine-handoff.Kz7R1TkL/liberator-moving-reload-half-speed.mp4).
+
+The four-attachment Adjudicator repeated the moving chambered reload in
+Riggs’ Room on 2253d02. With Animated Arms enabled, the support wrist
+moved 0.069 mm on the first reload draw versus 6.671 mm on RC14. Once the
+plant faded, the largest difference from the native magazine path was
+0.116 mm versus 86.122 mm on RC14. The grip became a target again on draw
+53 of 55 in both takes. The three-draw return within 10 mm of standing
+started 102 ms after reload exit versus 100 ms on RC14. With Animated Arms
+off, the first submitted wrist step was 20.879 mm while the game's wrist
+moved 0.008 mm. That separate release still warrants work. Each take used
+one spare. The local RC15 TFP-only archive passed the HellForge Add Mods
+upgrade from 0.7.0, including checks of the four NEST and 43 DBF-MCM files.
+RC4 was restored on the live game after capture.
+[Both modes](../../../work/tests/adjudicator-magazine-handoff.t2uahaaD/arms-comparison.json),
+[half-speed footage](../../../work/tests/adjudicator-magazine-handoff.t2uahaaD/adjudicator-moving-reload-half-speed.mp4)
+and [import receipt](../../../work/tests/adjudicator-magazine-handoff.t2uahaaD/import-result.json).
