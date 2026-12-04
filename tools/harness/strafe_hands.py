@@ -2,7 +2,7 @@
 import argparse
 from collections import defaultdict
 import json
-from math import dist, isfinite
+from math import atan2, degrees, dist, hypot, isfinite
 from pathlib import Path
 import re
 from statistics import median
@@ -16,6 +16,34 @@ def summarize(positions, resting):
         "max_from_idle_mm": round(1000 * max(dist(center, p) for p in positions), 3),
         "max_between_draws_mm": round(1000 * max(dist(a, b) for a, b in zip(positions, positions[1:])), 3),
     }
+
+
+def wrist_rotation(samples, moving):
+    """Measure wrist angle changes using observed orthonormal bases in mount space."""
+    bases = []
+    for draw in moving:
+        observations = samples.get(draw.frame)
+        if not observations:
+            raise ValueError(f"missing wrist orientation on draw {draw.frame}")
+        center = tuple(map(median, zip(*observations)))
+        basis = min(observations, key=lambda row: dist(row, center))
+        axes = [basis[i:i+3] for i in (0, 3, 6)]
+        x, y, z = axes
+        cross = (x[1]*y[2]-x[2]*y[1], x[2]*y[0]-x[0]*y[2], x[0]*y[1]-x[1]*y[0])
+        if not all(isfinite(v) for v in basis) or any(abs(hypot(*axis)-1) > .001 for axis in axes) or dist(cross, z) > .002:
+            raise ValueError(f"invalid wrist orientation on draw {draw.frame}")
+        bases.append(axes)
+
+    def angle(a, b):
+        relative = [[sum(x*y for x, y in zip(left, right)) for right in b] for left in a]
+        sine = hypot(relative[1][2]-relative[2][1], relative[2][0]-relative[0][2], relative[0][1]-relative[1][0])
+        cosine = sum(relative[i][i] for i in range(3))-1
+        return degrees(atan2(sine, cosine))
+
+    steps = [angle(a, b) for a, b in zip(bases, bases[1:])]
+    index = max(range(len(steps)), key=steps.__getitem__)
+    return dict(peak_step_deg=round(steps[index], 3), peak_draw=moving[index+1].frame,
+                net_deg=round(angle(bases[0], bases[-1]), 3))
 
 
 def measure(folder):
@@ -37,6 +65,7 @@ def measure(folder):
     trace = folder / "palette.tsv"
     draws = read_draws(trace)
     pose_samples = defaultdict(list)
+    bases = {"contact": defaultdict(list), "trigger-basis": defaultdict(list)}
     with trace.open() as stream:
         for line in stream:
             fields = line.split()
@@ -45,6 +74,13 @@ def measure(folder):
                 if len(xyz) != 6 or not all(map(isfinite, xyz)):
                     raise ValueError("invalid submitted wrist or port")
                 pose_samples[int(fields[2])].append(xyz)
+            elif fields and fields[0] in bases:
+                # Older contact records lack the final three wrist basis vectors.
+                start_at = 13 if fields[0] == "contact" else 3
+                if len(fields) == start_at + 9:
+                    bases[fields[0]][int(fields[2])].append(tuple(map(float, fields[start_at:])))
+                elif fields[0] == "trigger-basis" or len(fields) > start_at:
+                    raise ValueError("partial wrist orientation")
 
     cameras = {}
     weapon = None
@@ -80,6 +116,9 @@ def measure(folder):
                              support_palm_in_grip=summarize([d.palm for d in moving], [d.palm for d in idle]),
                              trigger_wrist_in_socket=summarize(positions(moving, slice(3)), positions(idle, slice(3))),
                              port_in_view=summarize(positions(moving, slice(3, 6)), positions(idle, slice(3, 6))))
+        for tag, key in (("contact", "support_wrist_rotation"), ("trigger-basis", "trigger_wrist_rotation")):
+            if bases[tag]:
+                results[side][key] = wrist_rotation(bases[tag], moving)
     return dict(run=receipt["run"], case=folder.name, strafes=results)
 
 
