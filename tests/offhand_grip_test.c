@@ -563,6 +563,9 @@ static void test_shoulder_speed(void) {
       const TfpOffhandResult res = run(&s, &a, way ? &near : &far, true, 1 / 30.0, 1);
       const double moved = fabs(res.shoulder_m - last);
       CHECK(moved <= .02 + 1e-6);
+      if (res.shoulder_limited) CHECK(res.cut && fabs(moved - .02) < 1e-6);
+      if (fabs(moved - .02) < 1e-6) CHECK(res.shoulder_limited);
+      CHECK(!res.endpoint_limited);
       if (moved > most) most = moved;
       last = res.shoulder_m;
       if (!there && fabs(res.shoulder_m - (way ? 0 : lack)) < 1e-5) there = i + 1;
@@ -572,6 +575,75 @@ static void test_shoulder_speed(void) {
     printf("offhand grip: the grip jumping %s: the shoulder moves at most %.4f m a 33.3 ms frame, %s after %d frames\n",
            way ? "back to 0.9 of the arm" : "from 0.9 to 1.149 of the arm", most, way ? "back" : "0.106 m forward", there);
   }
+}
+static void test_shoulder_reload_landing(void) {
+  TfpOffhand s;
+  tfp_offhand_reset(&s);
+  Arm a;
+  const double seconds = 1.0 / 30;
+  const TfpGraftMatrix near = logged_target(.90, .25, -.15, .3, NULL);
+  const TfpGraftMatrix far = logged_target(1.149, .25, -.15, .3, NULL);
+  CHECK(run(&s, &a, &near, true, seconds, 30).reason == TFP_OG_HELD);
+  /* Returning from the magazine can still be blending even after the
+   * native wrist has reached carry. Compare that stretch of the reach
+   * against an ordinary acquisition from the same partially released arm. */
+  TfpOffhand ordinary = s;
+  run(&ordinary, &a, NULL, false, seconds, 2);
+  TfpOffhand landing = ordinary;
+  landing.native_carry_return = true;
+  bool limited_during_blend = false, shoulder_advanced = false;
+  for (unsigned frame = 0; frame < 20; ++frame) {
+    Arm plain;
+    const TfpOffhandResult control = run(&ordinary, &plain, &far, true, seconds, 1);
+    const TfpOffhandResult observed = run(&landing, &a, &far, true, seconds, 1);
+    if (control.weight >= 1) break;
+    CHECK(observed.weight == control.weight);
+    if (control.weight <= .5f) CHECK(!memcmp(&a, &plain, sizeof a));
+    if (control.weight > .5f && observed.shoulder_m > control.shoulder_m + 1e-5)
+      shoulder_advanced = true;
+    limited_during_blend |= control.shoulder_limited;
+  }
+  CHECK(limited_during_blend && shoulder_advanced);
+  s.native_carry_return = true;
+  TfpOffhandResult reached = run(&s, &a, &far, true, seconds, 1);
+  CHECK(reached.shoulder_limited && reached.shoulder_m > TFP_OG_SHOULDER_MPS * seconds);
+  CHECK(reached.shoulder_m < .5 * (TFP_OG_SHOULDER_MPS + TFP_OG_RELEASE_MPS) * seconds);
+  const double first_step = reached.shoulder_m;
+  reached = run(&s, &a, &far, true, seconds, 1);
+  CHECK(reached.shoulder_m - first_step > first_step);
+  CHECK(reached.shoulder_m - first_step < TFP_OG_RELEASE_MPS * seconds);
+  s.native_carry_return = false;
+  TfpOffhandResult next = run(&s, &a, &far, true, seconds, 1);
+  CHECK(next.shoulder_limited && fabs(next.shoulder_m - reached.shoulder_m - TFP_OG_SHOULDER_MPS * seconds) < 1e-6);
+}
+/* The harness records at 30 FPS. Faster rendering should preserve elapsed
+ * time to the fitted shoulder position and the same per-second speed limit. */
+static void test_reload_landing_frame_rates(void) {
+  const TfpGraftMatrix near = logged_target(.90, .25, -.15, .3, NULL);
+  const TfpGraftMatrix far = logged_target(1.149, .25, -.15, .3, NULL);
+  const double target_shift = (UPPER + LOWER) * (1.149 - TFP_OG_STRETCH);
+  double earliest = 1, latest = 0;
+  for (int fps = 30; fps <= 120; fps *= 2) {
+    TfpOffhand s;
+    Arm a;
+    tfp_offhand_reset(&s);
+    const double dt = 1.0 / fps;
+    CHECK(run(&s, &a, &near, true, dt, fps).reason == TFP_OG_HELD);
+    s.native_carry_return = true;
+    double last = 0;
+    int frame = 0;
+    while (frame < fps && last < target_shift - 1e-5) {
+      const double next = run(&s, &a, &far, true, dt, 1).shoulder_m;
+      CHECK(next >= last - 1e-6 && next <= target_shift + 1e-5);
+      CHECK(next - last <= .5 * (TFP_OG_SHOULDER_MPS + TFP_OG_RELEASE_MPS) * dt + 1e-6);
+      last = next;
+      ++frame;
+    }
+    CHECK(fabs(last - target_shift) < 1e-5);
+    earliest = fmin(earliest, frame * dt);
+    latest = fmax(latest, frame * dt);
+  }
+  CHECK(latest - earliest <= 1.0 / 30 + 1e-6);
 }
 /* Held while the body's arm jitters 20 degrees a frame, between 10 and 30 degrees from its pose, at 8.3 ms frames (a
  * body whose left arm follows the grip as the view turns): the drawn hand stays on the grip, the bones point where the
@@ -1550,6 +1622,8 @@ int main(void) {
   test_planted_hand_follows_turn();
   test_straightening_return_guide();
   test_shoulder_speed();
+  test_shoulder_reload_landing();
+  test_reload_landing_frame_rates();
   test_reach();
   test_stretch();
   test_refused();

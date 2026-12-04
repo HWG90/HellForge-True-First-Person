@@ -7068,6 +7068,48 @@ static void test_planted_reload_retained_grip(void) {
   tfp_arm_drive_set_hand_trace(false);
 }
 
+/* Translate an occupied fitting without rotating it. The planted hand
+ * must follow the grip and keep the wrist angle it acquired there. */
+static void test_planted_fitted_wrist_angle(void) {
+  float ahead[3];
+  forward_of_socket(.12f, -.04f, ahead);
+  visible_world(ahead, true);
+  tree_records(GUN, worlds_of(RIG), TFP_GRAFT_RIG_SOCKET, 4);
+  tree_records(FOREGRIP, worlds_of(GUN), 1, 2);
+  tree_records(OPTIC, worlds_of(GUN), 1, 2);
+  evaluates_tree = cascades_rig = true;
+  evaluate_all(CAMERA);
+  tfp_arm_drive_set(true, true, 1);
+  tfp_arm_drive_set_grip(true, false);
+  tfp_arm_drive_set_game_ik(true);
+  tfp_arm_drive_set_planted(true, TFP_ARM_REST_STAND, true);
+  tfp_arm_drive_set_reach_style(TFP_REACH_POLE_EYE, true, true);
+  TfpGraftMatrix camera;
+  CHECK(read_fake(&f, worlds_of(CAMERA), &camera, sizeof camera));
+  const TfpGraftMatrix home = tfp_graft_relative(&rig_world[10], &camera);
+  const double shoulder[3] = {home.values[12] - .02, home.values[13], home.values[14] - .04};
+  tfp_arm_drive_set_reach_shoulder(shoulder);
+  tfp_arm_drive_set_hand_trace(true);
+  TfpArmHands before, after;
+  for (uint64_t t = 1000; t < 3000; t += 16) before = planted_draw(t);
+  TfpArmDriveVisible held = vis_take();
+  CHECK(held.natural && held.reach_held > 10);
+  TfpGraftLocal fit;
+  CHECK(read_fake(&f, locals_of(FOREGRIP) + 64, &fit, sizeof fit));
+  fit.position[0] -= .06f;
+  put(locals_of(FOREGRIP) + 64, &fit, sizeof fit);
+  evaluate_all(FOREGRIP);
+  CHECK(before.has_reach);
+  for (uint64_t t = 3000; t < 3700; t += 16) {
+    after = planted_draw(t);
+    CHECK(after.has_reach);
+    for (unsigned i = 3; i < 6; ++i) CHECK(fabsf(before.left_wrist[i] - after.left_wrist[i]) < .1f);
+  }
+  CHECK(hand_trace_gap(before.grip_node, after.grip_node) > .05f);
+  CHECK(hand_trace_gap(after.left_wrist, after.grip_target) < .001f);
+  tfp_arm_drive_set_hand_trace(false);
+}
+
 static void test_planted_fitted_grip(void) {
   float ahead[3];
   forward_of_socket(.12f, -.04f, ahead);
@@ -7670,6 +7712,7 @@ int main(int argc, char **argv) {
   test_hip_reload_regrip(RELOAD_ERUPTOR_ALREADY_REACHING);
   test_hip_reload_regrip(RELOAD_OTHER_DESCRIPTOR);
   test_planted_reload_retained_grip();
+  test_planted_fitted_wrist_angle();
   test_planted_fitted_grip();
   test_planted_fitted_skin();
   test_leave_native_view();

@@ -9647,6 +9647,21 @@ reach and restores the original IK budget. These captures included a
 strafe at the start of each reload. Movement through the final regrip
 requires a separate take with position samples spanning the landing.
 
+The follow-up build `9448e78` repeated all four Adjudicator cases on the
+regular rig. With the magazine retained, the submitted palm settled in
+133 ms (four draws) in each arm-motion mode. With the magazine removed,
+it settled in 268 ms with steadier arms off and 265 ms with them on
+(eight draws each). After the native wrist reached carry, the largest
+palm turn in either late case was 10.0° per draw. RC20 measured
+10.2–10.5° and the rejected larger IK budget measured 15.0–15.6°.
+Each resumed reload spent one spare and finished at 31 rounds.
+
+A separate sustained-strafe take released the movement key between the
+reload command and position sampling. The character advanced only
+about 6 cm. That take cannot establish grip behavior during continuous
+lateral travel. Use the input helper's explicit key retention across
+commands and verify the character and camera samples through regrip.
+
 ### Fitted Adjudicator casing during a turning strafe reversal
 
 Riggs’ Room session `f0675f7970b44feea1dbd9d191b921d2` ran `5a088f1` at
