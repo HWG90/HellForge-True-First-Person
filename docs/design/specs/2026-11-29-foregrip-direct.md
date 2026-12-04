@@ -10056,3 +10056,11 @@ Four further RC26 takes turned during aim entry. With Steady arms on, peak entry
 On the fitted Adjudicator, run `71b828a311184a6c8faab95ba0e45394` repeated the same eight aim-entry takes. With Steady arms on, the peak palm displacement during a rapid turn fell from 1.82 to 0.11 mm standing and from 1.53 to 0.20 mm strafing. The wrist still turned up to 10.05 degrees per draw in the standing turn. With Steady arms off, both RC26 takes stayed within 0.11 mm at aim entry.
 
 A separate strafe test entered shoulder aim during a chambered reload, then released aim after the palm had returned to the foregrip. With Steady arms off, the return took five draws on both builds. On lowering the rifle, the palm briefly moved away again for five draws, peaking at 2.68 mm on RC25 and 2.64 mm on RC26. This reproduces a second displacement after the original return to contact.
+
+### RC27 lowering the Adjudicator after an aimed reload
+
+Riggs’ Room run `2fcc1e3eca8d4015860555a32db0e6e1` used the same rifle, four attachments, inputs and starting ammunition as the RC26 comparison. The candidate DLL was `6a5ba333`. With Steady arms off, the palm re-established contact five draws after the last reload draw in both runs. On the fourth draw after releasing aim, the displacement fell from 2.640 to 0.010 mm. Both points projected inside the frame throughout that draw. Their projected separation fell from 5.08 to 0.02 pixels at 3840 × 2160.
+
+Across all four moving reload takes, the hand returned in five or six draws, matching RC26 in each case. Its subsequent displacement stayed below 0.20 mm. Each tactical reload ended at 31 rounds and spent one spare. Compared at equal fractions of the active reload, the median difference from the RC26 palm path was 0.36–0.56 mm across the four takes. Eight separate aim-entry takes stayed within 0.15 mm on this build.
+
+The correction applies when both endpoint poses already hold the fitted handle. It lets the wrist turn around the palm contact point. A regression replays the captured arm poses through 51 blend positions, with separate controls for an offset grip and travel to and from a free-hand action.
