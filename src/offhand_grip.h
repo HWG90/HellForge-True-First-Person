@@ -212,6 +212,7 @@ typedef struct TfpOffhandResult {
   float weight;           /* the share of the reach in force */
   float to_target_m;      /* the hand as written from the target; 0 without a target */
   float shift_m;          /* the hand as written from where the drive's pose had it */
+  bool shoulder_limited, endpoint_limited; /* limits applied on this solve */
   float shoulder_m;       /* the shoulder as written from the drive's */
   float reach_share;      /* the target from the drive's shoulder, in arm lengths; 0 without a target */
   float step_degrees;     /* the largest turn of any of the three written joints from the previous frame */
@@ -712,6 +713,7 @@ static inline TfpOffhandResult tfp_offhand_step(TfpOffhand *s, TfpGraftMatrix *u
     tfp_og_sub(want_shift, s->shift, d);
     const double gap = tfp_og_len(d), may = TFP_OG_SHOULDER_MPS * seconds;
     if (!follow && gap > may) {
+      out.shoulder_limited = true;
       for (unsigned i = 0; i < 3; ++i) s->shift[i] += d[i] * (may / gap);
       cut = true;
     } else memcpy(s->shift, want_shift, sizeof want_shift);
@@ -724,6 +726,7 @@ static inline TfpOffhandResult tfp_offhand_step(TfpOffhand *s, TfpGraftMatrix *u
       tfp_og_bound_captured_step(s, next, position, TFP_OG_RELEASE_MPS * seconds, &most)) {
     for (unsigned j = 0; j < 3; ++j) tfp_og_rmul_t(next[j], L[j].r, s->c[j]);
     tfp_og_sub(position[0], S, s->shift);
+    out.endpoint_limited = true;
     cut = any = true;
   } else if (handoff) {
     /* Bound the combined elbow and wrist travel. The individual joint
@@ -739,6 +742,7 @@ static inline TfpOffhandResult tfp_offhand_step(TfpOffhand *s, TfpGraftMatrix *u
     travel += upper_len * angle[0] + fore_len * (angle[0] + angle[1]);
     const double step = TFP_OG_RELEASE_MPS * seconds;
     if (travel > step) {
+      out.endpoint_limited = true;
       const double fraction = step / travel;
       most = 0;
       for (unsigned j = 0; j < 3; ++j) {

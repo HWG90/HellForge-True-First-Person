@@ -1871,6 +1871,9 @@ static void arms_tick(void) {
             at += snprintf(line + at, sizeof line - (size_t)at, " %s=%.6f,%.6f,%.6f", names_grip[p],
                            (double)grip[p][0], (double)grip[p][1], (double)grip[p][2]);
           }
+          if (sample->has_reach && at >= 0 && (size_t)at < sizeof line)
+            snprintf(line + at, sizeof line - (size_t)at, " anchor_limited=%d shift_limited=%d endpoint_limited=%d reload_path=%d",
+                     sample->shoulder_anchor_limited, sample->shoulder_shift_limited, sample->endpoint_limited, sample->reload_path);
           if (!sample->written && sample->has_grip && isfinite(sample->native_grip_gap) && at >= 0 && (size_t)at < sizeof line)
             snprintf(line + at, sizeof line - (size_t)at, " native_grip_gap=%.6f reload_home_gap=%.6f reload_carry_gap=%.6f",
                      (double)sample->native_grip_gap, (double)sample->reload_home_gap, (double)sample->reload_carry_gap);

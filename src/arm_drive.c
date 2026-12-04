@@ -2356,7 +2356,8 @@ static void vis_begin(const Units *u, bool drive_on) {
     else v->ik_kept++;
   }
 }
-static void hand_trace_reach(const Units *u, const TfpGraftMatrix *root, const TfpGraftMatrix *aim, const TfpGraftMatrix arm[3]);
+static void hand_trace_reach(const Units *u, const TfpGraftMatrix *root, const TfpGraftMatrix *aim, const TfpGraftMatrix arm[3],
+                             const TfpOffhandResult *solve, bool reload_path);
 
 /* The eye can travel quickly relative to the rifle as it leaves ADS.
  * Limit shoulder motion in the rifle's frame before solving the
@@ -2930,7 +2931,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
       follow_reach_shoulder(u, false, TFP_ARM_REST_NONE, seconds, at);
     }
   }
-  if (have) hand_trace_reach(u, root, &aim, arm);
+  if (have) hand_trace_reach(u, root, &aim, arm, &r, aimed_path);
   tfp_graft_set_local(&target[TFP_OG_UPPER], &arm[0]), tfp_graft_set_local(&target[TFP_OG_FORE], &arm[1]), tfp_graft_set_local(&target[TFP_OG_HAND], &arm[2]);
   if (have) {
     d.grip.finger_weight = r.weight, d.grip.vertical = grip_vertical(u->weapon, grip.values + 4);
@@ -3169,7 +3170,7 @@ unsigned tfp_arm_drive_shake_take(TfpArmShake *out, unsigned max) {
 
 enum { HAND_RING = 256, RIG_RIGHT_SHOULDER = 30, RIG_RIGHT_ELBOW = 32, RIG_RIGHT_HAND = 34 };
 static struct {
-  bool on, has_reach;
+  bool on, has_reach, shoulder_shift_limited, endpoint_limited, reload_path;
   unsigned head, count;
   float grip_target[3], grip_solved[3];
   TfpArmHands ring[HAND_RING];
@@ -3179,7 +3180,8 @@ static struct {
   TfpArmEjector ring[HAND_RING];
 } ejectors;
 
-static void hand_trace_reach(const Units *u, const TfpGraftMatrix *root, const TfpGraftMatrix *aim, const TfpGraftMatrix arm[3]) {
+static void hand_trace_reach(const Units *u, const TfpGraftMatrix *root, const TfpGraftMatrix *aim, const TfpGraftMatrix arm[3],
+                             const TfpOffhandResult *solve, bool reload_path) {
   if (!hands.on) return;
   TfpGraftMatrix receiver;
   if (!world_of(u->weapon, 0, &receiver)) return;
@@ -3190,6 +3192,9 @@ static void hand_trace_reach(const Units *u, const TfpGraftMatrix *root, const T
   const TfpGraftMatrix solved = tfp_graft_product(&arm[2], &elbow);
   memcpy(hands.grip_target, target.values + 12, sizeof hands.grip_target);
   memcpy(hands.grip_solved, solved.values + 12, sizeof hands.grip_solved);
+  hands.shoulder_shift_limited = solve->shoulder_limited;
+  hands.endpoint_limited = solve->endpoint_limited;
+  hands.reload_path = reload_path;
   hands.has_reach = true;
 }
 
@@ -3576,6 +3581,10 @@ static void hand_sample(const Units *u, bool written, bool reloading) {
   if (written && hands.has_reach) {
     memcpy(sample.grip_target, hands.grip_target, sizeof sample.grip_target);
     memcpy(sample.grip_solved, hands.grip_solved, sizeof sample.grip_solved);
+    sample.shoulder_anchor_limited = d.grip.receiver_shoulder_lagging;
+    sample.shoulder_shift_limited = hands.shoulder_shift_limited;
+    sample.endpoint_limited = hands.endpoint_limited;
+    sample.reload_path = hands.reload_path;
     sample.has_reach = true;
   }
   hands.ring[(hands.head + hands.count) % HAND_RING] = sample;
