@@ -2642,7 +2642,9 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   const bool was_aimed = d.grip.aim_reload.reload_aimed;
   const bool aimed_reload = guided && reloading && (aiming || was_aimed);
   d.grip.aim_reload.reload_aimed = aimed_reload;
-  if (!guided || !same_grip || aiming || was_aimed || d.fire) d.grip.hip_reload_at = 0;
+  /* The rig, weapon, grip and node identity check above resets this timestamp.
+   * A reload releases the fitted hold while those identities stay current. */
+  if (!guided || aiming || was_aimed || d.fire) d.grip.hip_reload_at = 0;
   else if (reloading) d.grip.hip_reload_at = d.now;
   ReloadAmmo ammo = RELOAD_AMMO_UNKNOWN;
   if (guided && reloading && (!aimed_reload || d.grip.reload_start_ammo == RELOAD_AMMO_UNKNOWN)) {
