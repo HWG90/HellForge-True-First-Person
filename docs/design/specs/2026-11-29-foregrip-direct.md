@@ -8935,3 +8935,22 @@ stock third-person Adjudicator control the first and subsequent movements
 occurred about every 33 ms while stationary and strafing. Preserve the
 native timing when evaluating how the casing clears the visible receiver.
 [Stock cadence](../../../work/tests/rc12-casing-travel.U2aTu0yM/stock-comparison.json)
+
+### RC12 fitted Liberator with packaged defaults
+
+In Riggs’ Room run `05ab2434e12d4862af78b60d6f4379ff`, RC12 loaded the
+settings shipped beside its DLL, with no saved TFP placement or locked-view
+preferences present at startup. Both RC12 archives match the tested DLL and
+settings. The saved test profile had a per-action Liberator reload placement,
+90° Bodycam, wrapped thumb and visible torso. The clean run used the packaged
+placement and showed the 80° view with the straight-thumb setting.
+
+The four-attachment AR-23 fired two rounds during the strafe (45 to 43).
+Reloading while moving returned it to 46 with one fewer spare magazine.
+The support hand was back at the vertical grip in the settled footage.
+The reload trace shows one scene where the previous carry pose could not be
+reused. It provides no frame-specific measurement of hand contact at that
+transition. The filming setup was corrected after the first attempt mistook
+a wait-only input for a missing input acknowledgement.
+[Full-speed capture](../../../work/tests/rc12-default-liberator-retake.vxb1k07V/liberator-default.mp4)
+and [settings and input receipt](../../../work/tests/rc12-default-liberator-retake.vxb1k07V/default-result.json).
