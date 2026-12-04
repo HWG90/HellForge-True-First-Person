@@ -15,7 +15,8 @@ Enable True First Person and one copy of NEST for the settings panel and placeme
 
 - **U** toggles True First Person in a mission.
 - **F10** opens the True First Person page in DBF-MCM. With DBF-MCM disabled, F10 opens the mod’s own NEST panel.
-- **First Person Arms** in the **First person** tab enables fitted support-hand placement and reload recovery. It works with either **Animated Arms** setting.
+- **Align left hand to grip** guides your support hand onto the fitted foregrip or the weapon’s own grip. Turn it off to use the hand position from the game animation.
+- **Steady arms while moving** steadies your hands while looking around and strafing. Reloads and other actions still animate. Both controls are together on the **First person** tab and can be switched independently.
 - **Page Up** opens the weapon placement editor in a mission.
 - **Page Down** lists NEST panels.
 
@@ -23,7 +24,6 @@ Enable True First Person and one copy of NEST for the settings panel and placeme
 
 - Casings follow the ejection port while strafing through scope release on the fitted Liberator and Eruptor.
 - On an empty reload, the fitted Liberator’s support hand follows the replacement magazine and the fitted Adjudicator’s trigger hand follows the bolt.
-- Animated Arms keeps both hands planted during ordinary first-person movement. The support hand returns to the fitted grip during reload recovery.
 - The support arm eases back to the grip from the last displayed pose when a reload ends at the hip. It can settle on the grip while the trigger hand finishes the bolt action on the fitted Liberator.
 - At wide locked fields of view, the regular rig eases the left knee outward in a crouch while preserving the foot pose and the body view when looking down.
 - Swapping from a magnifying scope eases back to your hip field of view. Holding aim through the swap keeps that field of view on a sidearm with an unzoomed sight.

@@ -26,7 +26,7 @@ This is a C rewrite of the True First Person mode of Goose Gadget Kit (a Lua mod
 | Dying in first person (the view stays at the head of the body) | In game: seen standing, aiming, sprinting and mid-swap (0.6.0-feel.28) |
 | Own settings panel (F10, through NEST; DBF-MCM no longer needed) | In game since 0.6.0-feel.20; options switch live since feel.24; tabs, toggles, sliders and key rows used in the game (feel.34) |
 | Saving settings (`settings.json` for placements and menu, `locked_view.json` for the locked view) | In game; files written by feel.20 to feel.24 are converted on first start (0.6.0-feel.25) |
-| Sleeves and hand grips (retail's bone offsets) | Held back since 0.6.0-feel.19; superseded by Animated arms |
+| Sleeves and hand grips (retail's bone offsets) | Held back since 0.6.0-feel.19; superseded by **Steady arms while moving** |
 | Replacing the mod in a running game | Built in 0.6.0-feel.5, never run |
 | Placement editor ("poser") | Built in 0.6.0-feel.7: Page Up, or the panel's button; needs NEST. The eye-camera editor is not built |
 | Sharing the camera with Photo Mode | Not built: do not open Photo Mode with the view on |
