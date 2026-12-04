@@ -8602,3 +8602,27 @@ checks. The opt-in test artifact remains staged.
 [Combined casing evidence](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-submitted-clock.eosjnFhW/casing-coverage.json) ·
 [HMG retake](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-matrix.LfE2yyzs/hmg-support-comparison.json) ·
 [Offline shell checks](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-submitted-clock.eosjnFhW/shell-suite/results.tsv)
+
+### Default activation on the verified HellForge build
+
+The casing correction now starts with first person on the supported
+HellForge build. The previous marker file is no longer required. The
+existing executable and signature checks still gate installation.
+On a clean launch, the fitted Adjudicator fired one round in third
+person without changing the correction counters. Re-entering first
+person reused the same renderer registration.
+
+On the fresh build, all eight Adjudicator aim-release casings were
+within 1.233 mm of the displayed port and drew within 3.917 ms of
+emission. One Animated Arms run fell short of the minimum 0.8 speed
+ratio against RC4, reaching 0.790. The matched-motion comparison
+for that route needs a repeat. The fitted Punisher passed its
+comparison in both arm settings. The four matched pump casings
+drew within 0.456 mm of the port and 4.325 ms of emission, with
+the pump emitting roughly 500 ms after the shot.
+
+[Clean launch](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-normal-launch.HqS3Xv1O/clean-launch.json) ·
+[Adjudicator measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-normal-launch.HqS3Xv1O/adjudicator-score.json) ·
+[Punisher measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-normal-launch.HqS3Xv1O/punisher-score.json) ·
+[Adjudicator recording](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-normal-launch.HqS3Xv1O/adjudicator-aim-release.mp4) ·
+[Punisher recording](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-normal-launch.HqS3Xv1O/punisher-pump-reload.mp4)
