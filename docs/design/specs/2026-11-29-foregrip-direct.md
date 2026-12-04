@@ -9646,3 +9646,25 @@ without advancing contact. Trial `9448e78` retains the shorter forward
 reach and restores the original IK budget. These captures included a
 strafe at the start of each reload. Movement through the final regrip
 requires a separate take with position samples spanning the landing.
+
+### Fitted Adjudicator casing during a turning strafe reversal
+
+Riggs’ Room session `f0675f7970b44feea1dbd9d191b921d2` ran `5a088f1` at
+30 FPS. Each shot reversed the strafe direction during camera yaw. The
+first submitted casing center matched the current port to the resolution
+of the capture in all four shots.
+
+| Steady arms while moving | Strafe after reversal | Distance from previous port | First travel of at least 1 mm |
+| --- | --- | ---: | ---: |
+| Off | Left | 10.6 mm | 33.9 ms |
+| Off | Right | 16.9 mm | 33.9 ms |
+| On | Left | 20.1 mm | 36.4 ms |
+| On | Right | 40.6 mm | 34.3 ms |
+
+In each recording the first post-birth sample projected the casing onto the
+receiver. The second sample projected it clear of the port. The recorded
+frames were 30–40 ms apart. The stock third-person Adjudicator traces in
+`adjudicator-stock-timing.Ks4PQDHp` gave first travel at 32.8 ms standing,
+33.5 ms strafing right and 31.4 ms strafing left. Those stock routes used
+a steady heading. They establish the usual draw cadence; they do not
+measure a stock turn and reversal.
