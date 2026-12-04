@@ -7734,6 +7734,28 @@ live retest.
 [Fast-turn footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-pan-casing.nWghRh2D/liberator-fast-turn.mp4) ·
 [Native casing regression](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-pan-casing.nWghRh2D/test-current.log)
 
+#### Separate the visible casing appearance from the emitter timing
+
+In the filmed fast hip turn, the Liberator emitted 0.6–1.2 ms after
+the round was spent. Its first draw record appeared another 2.2–2.3 ms
+later, 29–32 mm from the submitted port. The recorded camera projects
+the shell's initial center below the bottom of the view in both arm
+modes. The submitted port also projects below that edge.
+
+The next shell step came 31–33 ms after its draw record first appeared
+and carried it 135–142 mm into view. The first clearly identifiable
+shell in the recording appeared two 60 FPS capture frames after
+the first muzzle illumination, about one 30 FPS game draw. The
+recording establishes that frame separation. It has no exact
+display scan-out timestamp.
+
+The live retake should check the new draw origin and preserve the
+authored event timing. The footage can then show how the on-screen
+appearance changes at the same camera placement and draw rate.
+
+[Renderer and camera timing](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-visibility.FCALzXs2/visibility-report.json) ·
+[Slow-motion casing appearance](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-visibility.FCALzXs2/casing-visibility-slow-motion.mp4)
+
 #### Retest the seven measured casing cases on one candidate
 
 The repeatable comparison pins build `072fb81` and seven fitted RC4
