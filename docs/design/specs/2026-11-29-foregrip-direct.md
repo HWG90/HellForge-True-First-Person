@@ -9005,3 +9005,24 @@ and 0.109 mm with arms on. The trigger wrist's receiver-relative offsets
 were 1.226 mm and 0.081 mm respectively. Those measurements include firing
 during the strafe and cover positions only. [Both traces](../../../work/tests/liberator-tactical-arms-off.YstUnSZF/arms-comparison.json)
 and [arms-off recording](../../../work/tests/liberator-tactical-arms-off.YstUnSZF/liberator-default.mp4).
+
+### RC13 fitted Adjudicator moving tactical reload
+
+Two fresh Riggs’ Room sessions loaded the packaged RC13 DLL. Both used the
+same four fittings and input sequence, fired from 29 to 28 rounds and
+reloaded to 31 using one spare. An earlier arms-on attempt began at 31,
+fired to 30 and produced no reload event. It is excluded from the comparison.
+
+The written support wrist reached three consecutive draws within 10 mm of
+its standing grip offset starting 101 ms after reload cleared with Animated
+Arms off and 132 ms with it on. Both closed continuously after reload. The
+target first appeared three draws before the flag cleared with arms off and
+two draws before with arms on. Three draws before the flag cleared, the native
+wrist was 54.8 mm from learned carry in both recordings. The different first
+target draw is a measurable lead for the remaining delay. The timing of the
+two traces alone does not identify which condition selected the target.
+
+Across 45 submitted strafe draws the support wrist stayed within 0.130 mm
+of its standing offset in both settings. [Both modes](../../../work/tests/rc13-adjudicator-tactical-on.2gNV3ujg/adjudicator-comparison.json),
+[return cue](../../../work/tests/rc13-adjudicator-tactical-on.2gNV3ujg/grip-return-cue.json)
+and [arms-on footage](../../../work/tests/rc13-adjudicator-tactical-on.2gNV3ujg/arms-on/adjudicator-tactical.mp4).
