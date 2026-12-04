@@ -8881,3 +8881,13 @@ Build `384fb28` recognizes the Eruptor’s gameplay descriptor paired with its a
 The updated run used the same four attachments and one spare magazine per reload, finishing with five rounds chambered and in the magazine combined. Each setting yielded 140 consecutive submitted reload draws. Peak palm error was 0.16 mm with Animated Arms off and 0.13 mm with it on. The trigger wrist traveled 582 mm from its initial pose in both modes. Reload duration was 4.672 and 4.676 seconds. These measurements cover a moving empty hip reload.
 
 [Matched comparison](../../../work/tests/eruptor-braced-ammo.e78qjw1x/brace-comparison.json) · [Rendered contact](../../../work/tests/eruptor-braced-ammo.e78qjw1x/palette-contact.json) · [Before and after](../../../work/tests/eruptor-braced-ammo.e78qjw1x/eruptor-before-after.mp4)
+
+#### Fitted Eruptor with a chambered round
+
+RC8 let the support palm leave the Eruptor's forward grip on a moving partial reload. The measured peak error was 230.88 mm in each arm setting. The magazine started with two rounds plus one chambered, and the game spent one spare and finished with six rounds total. The chamber remained occupied throughout.
+
+Build `2bc34a8` recognizes a chambered start for the forward-grip hold. An unrecognized receiver or a partially resumed magazine with an empty chamber keeps the previous handling. The native reload lasted 2.77 seconds, and the trigger wrist traveled 449 mm. Across 83 consecutive submitted reload draws in each mode, the fitted palm stayed within 0.107 mm with Animated Arms off and 0.149 mm with it on. The replay includes the loaded Eruptor and rejects a mismatched descriptor on the same receiver.
+
+In the same session the fitted Liberator released the support wrist during the magazine change and returned to its fitted hold, in both arm settings. In each pass the wrist followed the native arm without an assisted reach for 53 of 59 reload draws. Each reload spent one spare and ended with 46 rounds total.
+
+[RC8 contact](../../../work/tests/eruptor-tactical-rc8.uurr4bdw/contact.json) · [Updated contact](../../../work/tests/eruptor-chambered-brace.u5yvk7k9/contact.json) · [Fitted Liberator check](../../../work/tests/eruptor-chambered-brace.u5yvk7k9/liberator-regression.json) · [Before-and-after video](../../../work/tests/eruptor-chambered-brace.u5yvk7k9/eruptor-before-after.mp4)
