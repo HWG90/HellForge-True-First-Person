@@ -9379,3 +9379,31 @@ fitting in the first 15 post-reload draws. On the 44 magazine draws
 measured after initial release and before the guided return, the peak
 difference from the native wrist was 0.09 mm across all four passes.
 Each reload consumed one spare and left the rifle with 31 rounds.
+
+### Holding the fitted Eruptor through an aim change
+
+On `ddcd555`, entering aim during a moving empty reload released the
+support hand after 16 of the 140 reload draws. Starting the reload in
+aim and then releasing aim lost the grip on the first draw. The
+trigger hand was already performing the magazine and bolt animation.
+This occurred in both arm modes in session `8ddb74f2611b478cae058935afd5f944`.
+
+Build `e6fc8fa` kept checking the native wrist's path to the fitting
+through aim entry. The render sampler still measured palm errors of
+19.9, 26.3 and 15.4 mm on three consecutive draws while the carry
+blend faded. Build `9b5a9cb` keeps the blended support arm on the
+solved wrist for the duration of that transition.
+
+Session `4cc5384f5c164013bd24e9316fc736a7` used the four-attachment Eruptor.
+The table measures the submitted palm in the Vertical Grip's frame
+against the expected contact point. All four empty reloads spent one
+spare and finished with five rounds.
+
+| Aim input and arm setting | Consecutive reload draws | Median palm error | Peak palm error |
+| --- | ---: | ---: | ---: |
+| arms-off-enter | 140 | 0.043 mm | 0.190 mm |
+| arms-off-leave | 140 | 0.046 mm | 0.132 mm |
+| arms-on-enter | 140 | 0.041 mm | 0.140 mm |
+| arms-on-leave | 140 | 0.043 mm | 0.164 mm |
+
+[Before and after, aim entry](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/eruptor-pinned-aim.oD4DAwDz/eruptor-aim-comparison.mp4)
