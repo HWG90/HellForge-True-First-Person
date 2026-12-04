@@ -9695,3 +9695,34 @@ took seven draws (234 ms off, 235 ms on). The camera traveled at least
 136 mm per draw through all four returns. Compare future shoulder changes
 at the same reload stage and measure peak palm displacement as well as
 time to regain contact.
+
+### Gradual shoulder return on the fitted rifles
+
+Session `940520a4337342a3a1a01c625eb64fe2` compared `9d799d9`
+against `15955a9` in the same 30 FPS setup. The gradual shoulder
+acceleration started once the native wrist was back in carry and the
+grip blend had finished. Times below count from the last submitted
+reload pose to sustained contact within 0.5 mm of the pre-reload grip.
+
+| Interrupted return | Steady arms | Previous | Gradual |
+| --- | --- | ---: | ---: |
+| Diligence, chamber only | Off / on | 11 / 13 draws | 13 / 13 draws |
+| Liberator | Off / on | 3 / 3 draws | 3 / 3 draws |
+| Moving Adjudicator, magazine retained | Off / on | 4 / 4 draws | 4 / 4 draws |
+| Moving Adjudicator, chamber only | Off / on | 7 / 7 draws | 8 / 8 draws |
+
+The late Adjudicator peak palm step after the native wrist returned fell
+from 20.2 to 17.2 mm with steady arms off and from 19.5 to 16.2 mm with
+it on. Both late returns took one additional draw. The wrist solver
+and submitted palm reached contact on the same draw in all four
+Adjudicator captures. Continuous movement through each return was
+confirmed from the camera positions.
+
+On the Diligence the largest late palm step measured 36.2 and 35.4 mm.
+The shoulder traveled 36.0 and 35.1 mm on that draw. On draw 12 the
+solver and written wrist were at the grip in both modes, but the
+submitted palm remained 5.8 and 6.0 mm short until draw 13.
+These captures distinguish the earlier shoulder movement from the
+single late draw of presentation delay. Keep this timing change
+experimental. Trial `fa2686d` starts the extra shoulder travel in
+the second half of the grip blend and limits the shoulder to 0.95 m/s.
