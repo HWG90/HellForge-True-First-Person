@@ -9736,3 +9736,35 @@ traveled 1.07–1.51 m. The largest single-draw displacement was 0.23 mm
 for the support palm, 0.14 mm for the trigger wrist and 3.65 mm for
 the port in camera space (values rounded up). Wrist measurements here
 cover translation only.
+
+### Earlier shoulder return and mirrored rifle swaps
+
+Session `9632956669c1473090eeac9deeee9d03` tested `fa2686d` at
+30 FPS. Starting the shoulder earlier in the settled return brought
+the late fitted Diligence from 13 to 11 draws with steady arms both
+off and on. Its largest palm step after native carry fell from
+36.2 to 27.5 mm (off) and 35.4 to 26.1 mm (on). The solved and
+submitted wrists reached contact on draw 11 in both captures.
+The fitted Liberator held at three draws in both modes. During a
+continuous Adjudicator strafe, early returns took four draws and late
+returns took eight draws in both modes. These comparisons use the
+preceding gradual-shoulder candidate.
+
+The ordinary fitted Liberator swap was repeated with the strafe
+directions reversed. In each order the first strafe took place before
+the switch to the sidearm and the second after re-equipping the rifle.
+With steady arms on, the support wrist turned 0.900 degrees on one
+post-swap draw going left and 0.896 going right. Both pre-swap peaks
+and the trigger wrist's peak on all four legs rounded to zero degrees
+at 0.001-degree resolution. A separate post-swap recording with no
+strafe input had a peak of 0.021 degrees and 6.4 mm of camera travel
+in the same interval. That recording has pose and camera samples,
+but the input helper rejected a wait-only command before completing
+the normal receipt. The follow-up uses a timed wait on the host.
+
+Experimental change `bb7667c` preserves the seated fitted wrist's angle
+relative to its grip during camera-anchored planted hip carry. Moving
+the fitting 60 mm without rotating it reproduced the wrist turn in the
+native fixture. The corrected fixture requires the hand to follow that
+translation while keeping each reported wrist angle within 0.1 degree
+and the final wrist within 1 mm of its target.
