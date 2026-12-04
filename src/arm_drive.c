@@ -175,6 +175,8 @@ static bool fitted_reload_return;
 static bool fitted_reload_chain;
 static bool cover_elbow = true;
 typedef struct Api { uint64_t set_local, update_unit; } Api;
+#define ERUPTOR_RESOURCE UINT64_C(0xb6aff2195568767f)
+#define ERUPTOR_RECEIVER UINT64_C(0x80f1a156d9fa1e36)
 #define ADJUDICATOR_RESOURCE UINT64_C(0x5fecab819f96a3e8)
 #define LIBERATOR_RESOURCE UINT64_C(0x968211c0033dce64)
 #define PENETRATOR_RESOURCE UINT64_C(0x43cb1033961a2276)
@@ -2549,12 +2551,14 @@ static ReloadAmmo reload_bolt_ammo(const Units *u) {
   uint32_t index, feed[3], stock[2];
   if (!u->weapon_descriptor || !rd(u->weapon + L_UNIT_RESOURCE, &receiver, sizeof receiver))
     return RELOAD_AMMO_UNKNOWN;
-  /* The Liberator and Penetrator share a receiver identifier. Verify the
-   * gameplay descriptor before using the bolt cue for either rifle. */
-  if (receiver != ADJUDICATOR_RESOURCE &&
-      (receiver != LIBERATOR_RESOURCE || !rd(u->weapon_descriptor, &resource, sizeof resource) ||
-       (resource != LIBERATOR_RESOURCE && resource != PENETRATOR_RESOURCE)))
-    return RELOAD_AMMO_UNKNOWN;
+  /* Shared receiver units do not identify the equipped weapon. Only use
+   * the magazine and chamber cue on verified receiver/descriptor pairs. */
+  if (receiver != ADJUDICATOR_RESOURCE) {
+    if (!rd(u->weapon_descriptor, &resource, sizeof resource)) return RELOAD_AMMO_UNKNOWN;
+    const bool liberator = receiver == LIBERATOR_RESOURCE && (resource == LIBERATOR_RESOURCE || resource == PENETRATOR_RESOURCE);
+    const bool eruptor = receiver == ERUPTOR_RECEIVER && resource == ERUPTOR_RESOURCE;
+    if (!liberator && !eruptor) return RELOAD_AMMO_UNKNOWN;
+  }
   if (!ptr(mem()->game + 0x3326648, &manager) ||
       !fp_map(mem(), manager + 0x20, u->weapon_entity, 4096, &index) ||
       !ptr(manager + 0x38, &descriptors) || !ptr(descriptors + 8u * index, &descriptor) ||
