@@ -8484,3 +8484,19 @@ gap was 0.209 mm across both routes and arm settings. The regular
 candidate remains staged while the moving return is investigated.
 
 [High-rate primary-render verdict](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-render-clock.MVSUr3VU/render-clock-verdict.json)
+
+The next moving retake matched the pose-write and primary-render
+clocks on 49 pairs of consecutive submitted frames. The two steps above
+the 0.38 m/s allowance each arrived sooner at the renderer than
+the pose writer budgeted. The larger step was 3.286 mm in 7.387 ms
+at the renderer and 9.340 ms at the pose writer, yielding 0.445
+and 0.352 m/s respectively. The palm moved 0.151 mm on that step.
+
+The follow-up candidate limits each fixed-grip return step using
+the shorter of the last two completed primary-draw intervals, with
+five percent headroom for the upcoming draw. The pose-write
+interval still applies when it is shorter or the renderer has
+no recent, valid pair of intervals.
+
+[Matched pose and render intervals](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-double-clock.cEzfr8Wd/dual-clock-report.json) ·
+[Staged source and build receipt](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-render-budget.AyXsDk5K/staged/receipt.json)
