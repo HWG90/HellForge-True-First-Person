@@ -6653,9 +6653,21 @@ static void test_planted_melee(bool cover, bool native_strike) {
   tfp_arm_drive_set_hand_trace(false);
 }
 
+static bool fitted_raise_limited(uint64_t at, bool planted, bool align_grip) {
+  if (planted || align_grip) return hand_draw_pair(at, NULL, planted).raise_anchor_limited;
+  /* With both options off the draw leaves the game pose alone. */
+  evaluate_all(RIG);
+  evaluate_all(GUN);
+  tfp_arm_drive_set_rest(at, TFP_ARM_REST_STAND, 0);
+  CHECK(!tfp_arm_drive_render(WORLD, true));
+  TfpArmHands sample;
+  CHECK(!tfp_arm_drive_hand_take(&sample, 1));
+  return false;
+}
+
 /* The rifle releases before the sidearm appears, so the sidearm can skip
  * the fitted reach. Drawing the same rifle again still needs a fresh reach. */
-static void test_fitted_rifle_reselect(bool planted) {
+static void test_fitted_rifle_reselect(bool planted, bool align_grip) {
   float ahead[3];
   forward_of_socket(.085f, 0, ahead);
   visible_world(ahead, true);
@@ -6676,28 +6688,29 @@ static void test_fitted_rifle_reselect(bool planted) {
   }
   tfp_arm_drive_set_game_ik(true);
   tfp_arm_drive_set_fitted_reload_return(true);
-  tfp_arm_drive_set_grip(true, false);
+  tfp_arm_drive_set_grip(align_grip, false);
   tfp_arm_drive_set_anchor(true, true, anchor, NULL);
   tfp_arm_drive_set_reach_shoulder(anchor);
   tfp_arm_drive_set_planted(true, TFP_ARM_REST_STAND, true);
   tfp_arm_drive_set_hand_trace(true);
   uint64_t now = 1000;
   unsigned acquired = 0, reacquired = 0;
-  for (unsigned i = 0; i < 36; ++i) acquired += hand_draw_pair(now += 33, NULL, planted).raise_anchor_limited;
+  for (unsigned i = 0; i < 36; ++i) acquired += fitted_raise_limited(now += 33, planted, align_grip);
   tfp_arm_drive_set_hold(true);
-  for (unsigned i = 0; i < 30; ++i) hand_draw_pair(now += 33, NULL, planted);
+  for (unsigned i = 0; i < 30; ++i) fitted_raise_limited(now += 33, planted, align_grip);
   make_unit(GUN2, 4, object_of(RIG), (8u << 16) | 2);
   gun_is(GUN2);
-  tfp_arm_drive_set_grip(true, true);
+  tfp_arm_drive_set_grip(align_grip, true);
   for (unsigned i = 0; i < 20; ++i)
-    CHECK(!hand_draw_pair(now += 33, NULL, planted).raise_anchor_limited);
+    CHECK(!fitted_raise_limited(now += 33, planted, align_grip));
   gun_is(GUN);
   tfp_arm_drive_set_hold(false);
-  tfp_arm_drive_set_grip(true, false);
-  for (unsigned i = 0; i < 36; ++i) reacquired += hand_draw_pair(now += 33, NULL, planted).raise_anchor_limited;
-  CHECK(acquired && reacquired);
+  tfp_arm_drive_set_grip(align_grip, false);
+  for (unsigned i = 0; i < 36; ++i) reacquired += fitted_raise_limited(now += 33, planted, align_grip);
+  CHECK((acquired != 0) == align_grip);
+  CHECK((reacquired != 0) == align_grip);
   for (unsigned i = 0; i < 6; ++i)
-    CHECK(!hand_draw_pair(now += 33, NULL, planted).raise_anchor_limited);
+    CHECK(!fitted_raise_limited(now += 33, planted, align_grip));
   tfp_arm_drive_set_reach_shoulder(NULL);
   tfp_arm_drive_set_fitted_reload_return(false);
   tfp_arm_drive_set_hand_trace(false);
@@ -7764,8 +7777,10 @@ int main(int argc, char **argv) {
   test_planted_reload_retained_grip();
   test_planted_fitted_wrist_angle();
   test_planted_fitted_grip();
-  test_fitted_rifle_reselect(true);
-  test_fitted_rifle_reselect(false);
+  test_fitted_rifle_reselect(true, true);
+  test_fitted_rifle_reselect(true, false);
+  test_fitted_rifle_reselect(false, true);
+  test_fitted_rifle_reselect(false, false);
   test_planted_fitted_skin();
   test_leave_native_view();
   test_put_back_keeps_game_writes();
