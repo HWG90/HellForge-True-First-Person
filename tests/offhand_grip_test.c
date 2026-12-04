@@ -1406,6 +1406,32 @@ static void test_fitted_reload_chain(double travel) {
   }
 }
 
+static void test_straightening_return_guide(void) {
+  const double current[2][3] = {{-.252370396, -.300080153, -.005756419},
+                                {-.185518575, -.023620705, -.09071471}};
+  const double target[2][3] = {{-.255377814, -.306887544, -.003420856},
+                               {-.185524018, -.026474722, -.087400171}};
+  const double wrist[] = {-.07996047, .23518851, -.03351285};
+  const double upper = .30274, fore = .28718, limit = .010;
+  double next[2][3], before[3], after[3], pole[3];
+  memcpy(next, target, sizeof next);
+  tfp_og_sub(current[1], current[0], pole);
+  CHECK(tfp_og_elbow_at(current[0], wrist, upper, fore, pole, before));
+  tfp_og_sub(next[1], next[0], pole);
+  CHECK(tfp_og_elbow_at(next[0], wrist, upper, fore, pole, after));
+  CHECK(gap(before, after) > .014);
+
+  CHECK(tfp_og_limit_return_guide(current, next, wrist, upper, fore, limit));
+  tfp_og_sub(next[1], next[0], pole);
+  CHECK(tfp_og_elbow_at(next[0], wrist, upper, fore, pole, after));
+  CHECK(gap(before, after) <= limit && gap(before, after) > .009);
+
+  double finish[2][3];
+  memcpy(finish, target, sizeof finish);
+  CHECK(!tfp_og_limit_return_guide(next, finish, wrist, upper, fore, limit));
+  CHECK(!memcmp(finish, target, sizeof finish));
+}
+
 int main(void) {
   test_fitted_reload_return();
   test_reload_return_repeated_tick();
@@ -1427,6 +1453,7 @@ int main(void) {
   test_logged_ease();
   test_held_body_moves();
   test_planted_hand_follows_turn();
+  test_straightening_return_guide();
   test_shoulder_speed();
   test_reach();
   test_stretch();

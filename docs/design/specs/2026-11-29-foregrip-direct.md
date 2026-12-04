@@ -7983,6 +7983,29 @@ test rifle's ammunition were verified after each comparison.
 [Standing aim comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-palm-contact.gB2JjI3r/aim-only/liberator-fitted-palm-comparison.mp4) ·
 [Strafing exit comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-palm-contact.gB2JjI3r/liberator-fitted-palm-comparison.mp4)
 
+#### Limit the solved support-elbow step as the arm straightens
+
+The RC4 guide trace for stationary aim showed repeated shoulder steps
+of 7.8 mm as the arm straightened. The solved elbow reached 14.4 mm
+in one draw near 97 percent extension, while the wrist moved 0.047 mm.
+The arm solve amplifies the guide motion near full extension.
+
+During a fixed fitted-grip carry return, limit the elbow displacement
+caused by the guide step around the current wrist target. Use the
+actual draw interval up to 40 ms for that return. The solve still
+targets the same wrist and the return settles at the original guides.
+
+With the measured bone lengths, wrist and late-return guides held
+for replay, the peak elbow step at a 33 ms interval fell from
+14.4 to 9.9 mm. The same segment took 528 ms at 33 ms intervals
+and 512 ms at 16 and 8 ms intervals. Previously that segment took
+561, 336 and 328 ms, respectively. The fixed-wrist replay isolates
+the movement caused by the guides. The complete aim exit needs an
+in-game comparison with the candidate at both frame rates.
+
+[RC4 shoulder guides and drawn joints](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-elbow-guide.JLTPRP6H/guide-report.json) ·
+[C guide replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-elbow-guide.JLTPRP6H/replay-report.json)
+
 [Hip and full-aim control](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/report.json) ·
 [Full-aim move ordering](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/provenance/move-ordering.json) ·
 [C replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/replay.log)

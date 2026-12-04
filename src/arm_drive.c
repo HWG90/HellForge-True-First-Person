@@ -3709,27 +3709,34 @@ static void store_support_points(const TfpGraftMatrix *on_socket) {
 
 /* Fit the return around the wrist, with the other two joints approaching
  * carry in the rifle's frame. Each point is a guide for the rigid arm solve. */
-static bool follow_plant_support(const TfpGraftMatrix *socket, float elapsed, double shoulder[3], double elbow[3]) {
+static bool follow_plant_support(const TfpGraftMatrix *socket, float elapsed, double shoulder[3], double elbow[3],
+                                 const float wrist[3], double upper, double fore, bool returning) {
   const TfpOgFrame frame = tfp_og_frame(socket);
   const double limit = .00039 * elapsed;
   double *const points[] = {shoulder, elbow};
+  double (*const followed)[3] = d.plant.support_return_points;
+  double next[2][3];
   bool lagging = false;
   for (unsigned n = 0; n < 2; ++n) {
-    double rel[3], desired[3], delta[3];
-    double *followed = d.plant.support_return_points[n];
+    double rel[3], delta[3];
     tfp_og_sub(points[n], frame.p, rel);
-    for (unsigned i = 0; i < 3; ++i) desired[i] = tfp_og_dot(rel, frame.r[i]);
-    tfp_og_sub(desired, followed, delta);
+    for (unsigned i = 0; i < 3; ++i) next[n][i] = tfp_og_dot(rel, frame.r[i]);
+    tfp_og_sub(next[n], followed[n], delta);
     const double gap = tfp_og_len(delta);
-    if (gap <= limit) {
-      memcpy(followed, desired, sizeof desired);
-      continue;
+    if (gap > limit) {
+      lagging = true;
+      for (unsigned i = 0; i < 3; ++i) next[n][i] = followed[n][i] + delta[i] * (limit / gap);
     }
-    lagging = true;
-    for (unsigned i = 0; i < 3; ++i) followed[i] += delta[i] * (limit / gap);
+  }
+  if (returning && elapsed > 0) {
+    const double contact[] = {wrist[0], wrist[1], wrist[2]};
+    if (tfp_og_limit_return_guide(followed, next, contact, upper, fore, .00030 * elapsed)) lagging = true;
+  }
+  memcpy(followed, next, sizeof next);
+  for (unsigned n = 0; n < 2; ++n) {
     for (unsigned i = 0; i < 3; ++i) {
       points[n][i] = frame.p[i];
-      for (unsigned j = 0; j < 3; ++j) points[n][i] += followed[j] * frame.r[j][i];
+      for (unsigned j = 0; j < 3; ++j) points[n][i] += followed[n][j] * frame.r[j][i];
     }
   }
   return lagging;
@@ -3781,7 +3788,7 @@ static bool follow_cover_elbow(const TfpGraftMatrix *socket, float elapsed, cons
  * Use the blended shoulder and elbow to solve to the intended wrist.
  * A nonnegative interval follows the support guides or the trigger bend. */
 static bool plant_arm_to_wrist(unsigned side, const TfpGraftMatrix *wrist, const TfpGraftMatrix *socket, TfpGraftLocal *target,
-                              float follow_ms, bool keep_extension) {
+                              float follow_ms, bool keep_extension, bool limit_return) {
   static const unsigned bones[2][3] = {{10, RIG_ELBOW, RIG_HAND}, {RIG_RIGHT_SHOULDER, RIG_RIGHT_ELBOW, RIG_RIGHT_HAND}};
   const unsigned *nodes = bones[side];
   const unsigned upper = joint_of(nodes[0]), fore = joint_of(nodes[1]), hand = joint_of(nodes[2]);
@@ -3795,7 +3802,8 @@ static bool plant_arm_to_wrist(unsigned side, const TfpGraftMatrix *wrist, const
   double shoulder[3], guide[3];
   memcpy(shoulder, local[0].p, sizeof shoulder);
   memcpy(guide, elbow.p, sizeof guide);
-  bool lagging = !side && follow_ms >= 0 && follow_plant_support(socket, follow_ms, shoulder, guide);
+  bool lagging = !side && follow_ms >= 0 && follow_plant_support(socket, follow_ms, shoulder, guide,
+                                                                wrist->values + 12, upper_length, fore_length, limit_return);
   TfpOffhand reach = {.has_pole = true, .has_anchor = true};
   tfp_og_sub(guide, shoulder, reach.pole);
   if (side && follow_ms >= 0) lagging = follow_cover_elbow(socket, follow_ms, shoulder, goal.p, reach.pole);
@@ -4104,8 +4112,8 @@ static void plant_pose(const Units *u, bool action, bool aiming, bool reloading,
   const float support_share = d.plant.arm[0].share;
   bool lagging = false;
   if (aim_handoff || stance_share > 0 || (support_share > 0 && (fitted_moving || returning))) {
-    const float follow_ms = returning_fixed || aim_handoff ? fminf(elapsed, 20.f) : -1.f;
-    lagging = plant_arm_to_wrist(0, &on_socket[wrists[0]], &socket, target, follow_ms, false);
+    const float follow_ms = returning_fixed ? fminf(elapsed, 40.f) : aim_handoff ? fminf(elapsed, 20.f) : -1.f;
+    lagging = plant_arm_to_wrist(0, &on_socket[wrists[0]], &socket, target, follow_ms, false, returning_fixed);
     if (returning_fixed && support_share == 1 && lagging) d.plant.arm[0].share = .99f;
   }
   d.plant.support_following = (returning && d.plant.arm[0].share < 1) || (aim_handoff && (support_share > 0 || lagging));
@@ -4127,7 +4135,7 @@ static void plant_pose(const Units *u, bool action, bool aiming, bool reloading,
     TfpGraftMatrix wrist;
     if (mix(&on_socket[wrists[1]], &d.plant.arm[1].wrist, trigger_share, &wrist))
       bend_lagging = plant_arm_to_wrist(1, &wrist, &socket, target, cover_bend ? fminf(elapsed, 40.f) : -1.f,
-                                       d.plant.trigger_cover_arm > 0 || cover_bend);
+                                       d.plant.trigger_cover_arm > 0 || cover_bend, false);
   }
   if (!cover_bend || (!bend_lagging && d.plant.trigger_cover_arm == 0)) d.plant.has_trigger_bend = false;
 }
