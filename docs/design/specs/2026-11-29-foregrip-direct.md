@@ -8586,3 +8586,19 @@ fixtures.
 [Liberator comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-matrix.kaLp1Rfo/liberator-turn-comparison.json) ·
 [Deadeye comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-matrix.kaLp1Rfo/deadeye-reload-rescored.json) ·
 [Prepared retake](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-matrix.pla3008p/matrix.py)
+
+The follow-up qualified the Carbine cold starts, MG-43 and
+Stalwart on the same DLL. A final HMG retake used a 70 ms
+trigger pulse so the stationary route registered a shot
+with Animated Arms enabled. Each route still required
+exactly one ammo decrement and a casing owned by that weapon.
+
+The seven fitted cases account for 40 matched casings in both
+Animated Arms settings. The largest port gap was 5.106 mm on
+a Liberator turn. The HMG's largest gap was 0.447 mm. The
+regular build also passed 452 Python tests and 99 shell
+checks. The opt-in test artifact remains staged.
+
+[Combined casing evidence](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-submitted-clock.eosjnFhW/casing-coverage.json) ·
+[HMG retake](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-matrix.LfE2yyzs/hmg-support-comparison.json) ·
+[Offline shell checks](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-submitted-clock.eosjnFhW/shell-suite/results.tsv)
