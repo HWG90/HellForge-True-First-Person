@@ -549,6 +549,34 @@ static void test_logged_ease(void) {
 /* The shoulder's top speed: held at 0.9 of the arm (no shoulder move), the grip jumps to 1.149 (a vertical grip, the
  * logged most): the shoulder comes forward by at most 0.6 m/s (0.02 m a 33.3 ms frame) and gets there, the 0.106 m
  * in six frames; then the hand is on the grip. The grip jumping back, the shoulder goes back as fast and no faster. */
+/* The grip can seat before the camera reaches its carry position. Keep the
+ * wrist seated while the shoulder completes the rest of that motion. */
+static void test_fitted_raise_anchor_after_contact(unsigned fps) {
+  const double dt = 1.0 / fps;
+  double basis[3][3], grip[3];
+  tfp_og_identity(basis);
+  around(.45, .15, 0, grip);
+  TfpGraftMatrix target = target_at(grip, basis);
+  TfpOffhand s;
+  tfp_offhand_reset(&s);
+  s.track_target = s.pinned = s.has_anchor = s.limit_raise_anchor = true;
+  memcpy(s.anchor, SHOULDER, sizeof s.anchor);
+  Arm arm;
+  CHECK(run(&s, &arm, &target, true, dt, fps).reason == TFP_OG_HELD);
+  World previous = world(&arm);
+  s.anchor[0] += .12;
+  bool limited = false;
+  for (unsigned i = 0; i < fps; ++i) {
+    TfpOffhandResult result = run(&s, &arm, &target, true, dt, 1);
+    World current = world(&arm);
+    limited |= result.raise_anchor_limited;
+    CHECK(gap(current.u.p, previous.u.p) <= TFP_OG_SHOULDER_MPS * dt + 1e-5);
+    CHECK(gap(current.h.p, grip) < .0005);
+    previous = current;
+  }
+  CHECK(limited && gap(previous.u.p, s.anchor) < .0005);
+}
+
 static void test_shoulder_speed(void) {
   TfpOffhand s;
   tfp_offhand_reset(&s);
@@ -1621,6 +1649,9 @@ int main(void) {
   test_held_body_moves();
   test_planted_hand_follows_turn();
   test_straightening_return_guide();
+  test_fitted_raise_anchor_after_contact(30);
+  test_fitted_raise_anchor_after_contact(60);
+  test_fitted_raise_anchor_after_contact(120);
   test_shoulder_speed();
   test_shoulder_reload_landing();
   test_reload_landing_frame_rates();
