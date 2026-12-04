@@ -9848,3 +9848,12 @@ to 25.6 and 25.7 mm. With it off, the peak was 25.3 mm on RC22 and
 return spends two more draws even in the mode where palm motion did
 not improve. In the RC22 Steady arms on take, the 28.8 mm step occurred
 on draw nine, when the wrist turned only 0.17 degrees relative to the grip.
+
+The slower shoulder trial's two extra draws were split between the solve
+and presentation. In all four Diligence returns the solver reached the
+target on draw 12. The submitted palm settled on draw 13. In three cases
+every observed palm sample on draw 12 held the preceding gap (7.8–9.1
+mm), then every sample on draw 13 was within 0.1 mm. The fourth case
+had both positions on draw 12. RC22 solved and presented the settled
+grip on draw 11 in both recorded modes. Score both points separately
+when comparing changes near the end of this animation.
