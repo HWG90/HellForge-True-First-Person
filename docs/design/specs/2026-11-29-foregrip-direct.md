@@ -8954,3 +8954,21 @@ transition. The filming setup was corrected after the first attempt mistook
 a wait-only input for a missing input acknowledgement.
 [Full-speed capture](../../../work/tests/rc12-default-liberator-retake.vxb1k07V/liberator-default.mp4)
 and [settings and input receipt](../../../work/tests/rc12-default-liberator-retake.vxb1k07V/default-result.json).
+
+### Fresh-profile Liberator tactical reload returns late on RC12
+
+A repeat on the same fitted AR-23 used packaged defaults and the existing
+per-draw hand trace. The support wrist moved away on the second reload draw
+to work the magazine. The discrepancy occurred at the other end of the
+animation. On the final flagged draw (465), the written wrist was 43.2 mm
+from its standing offset relative to the grip. At draws 466–468 it backed
+away to 46.7, 53.0 and 59.1 mm. The first of three consecutive draws within
+10 mm was draw 477, 367 ms after the flag cleared. This sequence used the
+same attachment and weapon throughout. The native wrist was already within
+0.1 mm of its learned carry at draw 465.
+
+Use this trace to check a handoff change against the actual retreat.
+Preserve the magazine reach and the standing hold. A trace sample at the
+arm write point measures wrist placement; it does not establish individual
+finger contact. [Per-draw measurements](../../../work/tests/rc12-liberator-grip-transition.JzK0ZaYJ/written-contact.json)
+and [repeat capture](../../../work/tests/rc12-liberator-grip-transition.JzK0ZaYJ/liberator-default.mp4).
