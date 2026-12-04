@@ -9083,3 +9083,30 @@ reload attempts produced no observed ejection. This evidence covers these
 weapons and timings, not every casing effect.
 [Adjudicator](../../../work/tests/rc14-casing-travel.j2WE1EHl/adjudicator-travel.json)
 and [Punisher](../../../work/tests/rc14-casing-travel.j2WE1EHl/pump-witness.json).
+
+### Fitted support hand leaving for a chambered magazine change
+
+On the regular Liberator rig with Animated Arms enabled, RC14 submitted a
+support wrist up to 279 mm from the game's incoming wrist after the planted
+hold had faded and before the fitted grip became a target again. The fitted
+IK release was still contributing to the base pose. Clearing that correction
+at handoff restored the magazine path, but spent an interval on the very draw
+that captured the outgoing hold. That version slipped 33.8 mm before the
+native wrist moved. The revised handoff starts the fade on the following
+draw of a released, fully planted chambered grip.
+
+In Riggs’ Room the revised support wrist moved 0.047 mm on the first reload
+draw. From the fifth draw through the free magazine reach, the submitted
+wrist stayed within 0.150 mm of the native wrist in receiver space. The fitted
+target returned on draw 54 of 59. With Animated Arms off the support wrist
+reached the native path on draw eight, as on RC14. Both settings regained
+standing contact within 10 mm at 67 ms after reload exit. Each run consumed
+one spare. The arms-on firing input spent one round before the reload and
+the arms-off input spent two. These are pose-submission measurements on a
+moving fitted Liberator. The side-by-side recording is aligned to the start
+of the input sequence. A fake-rig regression exercises the stationary
+handoff and moving magazine reach on the Adjudicator and Liberator fixtures.
+
+[Pose measurements](../../../work/tests/liberator-magazine-handoff.Kz7R1TkL/liberator-magazine-handoff.Kz7R1TkL-departure.json),
+[carry contact](../../../work/tests/liberator-magazine-handoff.Kz7R1TkL/arms-comparison.json)
+and [half-speed comparison](../../../work/tests/liberator-magazine-handoff.Kz7R1TkL/liberator-moving-reload-half-speed.mp4).

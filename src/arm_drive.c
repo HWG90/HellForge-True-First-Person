@@ -2715,10 +2715,12 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
     else if (d.grip.aim_reload.has_hold && isfinite(d.vis.entry_m) && d.vis.entry_m >= .28f)
       d.grip.aim_reload.departed = true;
   }
-  /* The carry plant already blends its saved fitted arm into the live
-   * magazine reach. On an empty reload, yield the underlying chain until
-   * the bolt has chambered and the native wrist starts its return. */
-  if (carry_pose && d.plant.arm[0].has && guided && reloading && d.grip.reload_start_ammo == RELOAD_AMMO_EMPTY &&
+  /* The plant fades its saved hold into the magazine animation. Once a
+   * fitted hand has released, its IK correction must yield the base chain
+   * so the two release blends do not accumulate. */
+  const bool magazine_reload = d.grip.reload_start_ammo == RELOAD_AMMO_EMPTY ||
+                               d.grip.reload_start_ammo == RELOAD_AMMO_CHAMBERED;
+  if (carry_pose && d.plant.arm[0].has && guided && reloading && magazine_reload &&
       !aimed_reload && !wanted && !returning && d.grip.ik.active)
     tfp_offhand_reset(&d.grip.ik);
   const bool correct = wanted || d.grip.ik.active || d.grip.ik.weight > 0 || d.grip.finger_weight > 0;
@@ -4030,7 +4032,11 @@ static void plant_pose(const Units *u, bool action, bool aiming, bool reloading,
         }
         d.plant.support_release = reloading ? PLANT_SUPPORT_RELOAD : PLANT_SUPPORT_REACH;
         d.plant.arm[side].still_since = 0;
-        if (!reloading) continue;
+        /* Capture the fitted hold on the handoff draw. Its release time
+         * starts here, so only subsequent draw intervals count. */
+        if (!reloading || (d.plant.has_support_grip && d.plant.arm[side].share == 1 &&
+                           !aiming && d.grip.reload_retention == TFP_RELOAD_GRIP_RELEASED &&
+                           d.grip.reload_start_ammo == RELOAD_AMMO_CHAMBERED)) continue;
       }
       if (d.plant.support_release == PLANT_SUPPORT_REACH) {
         if (holding) {

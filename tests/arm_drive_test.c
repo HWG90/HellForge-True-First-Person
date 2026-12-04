@@ -6794,7 +6794,8 @@ static void test_hip_reload_regrip(ReloadFixture fixture) {
     if (chambered_eruptor) n32(feed, 2), n32(reserve + 4, 2);
   }
   for (uint64_t now = 1000; now < 2800; now += 16) planted_draw(now);
-  CHECK(planted_draw(2800).has_reach);
+  const TfpArmHands carry = planted_draw(2800);
+  CHECK(carry.has_reach);
 
   reload_flag(true);
   if (forward_brace) {
@@ -6834,9 +6835,10 @@ static void test_hip_reload_regrip(ReloadFixture fixture) {
   }
   TfpGraftLocal wrist = game_locals[13];
   wrist.position[1] += .48f;
-  put(locals_of(RIG) + 64 * 13, &wrist, sizeof wrist);
+  if (!tactical) put(locals_of(RIG) + 64 * 13, &wrist, sizeof wrist);
   for (uint64_t now = 2816; now < 3136; now += 16) {
-    if (empty) {
+    if (tactical && now == 2832) put(locals_of(RIG) + 64 * 13, &wrist, sizeof wrist);
+    if (empty || (tactical && now > 2816)) {
       const TfpGraftLocal shoulder = tfp_graft_bend_z(game_locals[10], 45.f * sinf((now - 2816) * .023f));
       put(locals_of(RIG) + 64 * 10, &shoulder, sizeof shoulder);
     }
@@ -6852,11 +6854,13 @@ static void test_hip_reload_regrip(ReloadFixture fixture) {
       CHECK(drawn.right_plant > 0 && drawn.right_plant < 1);
       CHECK(hand_trace_gap(drawn.right_wrist, entry.right_wrist) < .005f);
     }
-    if (empty && drawn.left_plant == 0)
+    if (tactical && now == 2816)
+      CHECK(hand_trace_gap(drawn.left_wrist, carry.left_wrist) < .001f);
+    if ((empty || tactical) && drawn.left_plant == 0)
       CHECK(hand_trace_gap(drawn.left_wrist, entry.left_wrist) < .001f);
   }
-  if (empty) {
-    put(locals_of(RIG) + 64 * 30, &game_locals[30], sizeof wrist);
+  if (empty) put(locals_of(RIG) + 64 * 30, &game_locals[30], sizeof wrist);
+  if (empty || tactical) {
     put(locals_of(RIG) + 64 * 10, &game_locals[10], sizeof wrist);
   }
   put(locals_of(RIG) + 64 * 13, &game_locals[13], sizeof wrist);
