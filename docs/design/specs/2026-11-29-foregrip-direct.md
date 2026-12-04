@@ -9489,3 +9489,23 @@ return, it matched the submitted port within 0.007 mm, 16.0–16.3 mm
 from entry. Entry and return coincided within the trace precision on
 the four arms-on shots. The remaining discrepancy is inside the
 arms-off render path. Its individual calls still need to be isolated.
+
+### RC19 fitted hip fire and moving Liberator reload
+
+Riggs’ Room session `59e3f4256c5a4fca90937325fd70889e` fired the fitted
+Adjudicator while reversing a strafe and turning. At the first submitted
+casing, the measured casing center and current port coincided on both shots
+in each Animated Arms mode. The previous arms-off runs missed by 16 mm.
+The rendered support palm stayed within 0.17 mm of the grip with arms off.
+
+Session `e53514cb7f25435c8c10bb7d516be0eb` reloaded the fitted Liberator
+while reversing a strafe. Each mode spent one spare and finished with 46 rounds
+including the chamber. Using the median submitted palm position per draw,
+the palm returned within 0.5 mm of its pre-reload position four draws after
+the reload flag cleared with arms off and two draws after with arms on.
+This covers a chambered reload in hip fire. Other interruption timings
+remain open.
+
+The full and TFP-only RC19 archives contain the tested DLL
+`76e288e0bccabf44f636a7e600cd9df2fc777e61cfcc88317361daee1153af00`. The HellForge Add Mods core importer replaced an RC18
+install and preserved all four NEST files and 43 DBF-MCM files.
