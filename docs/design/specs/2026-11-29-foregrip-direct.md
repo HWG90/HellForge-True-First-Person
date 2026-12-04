@@ -9815,3 +9815,13 @@ earlier after an early reload interruption while strafing. RC21 took
 `bb7667c` took 134 ms in each mode. After a late interruption, both
 builds took eight draws (266–268 ms). The camera advanced at least
 135 mm per sampled step through contact in all eight recordings.
+
+On the fitted Punisher, the archived RC4 and published RC21 captures
+matched the observed strafe speed, reload phase and ejection timing in
+both arm settings. RC4 submitted the casing at the prior port on all
+four observed ejections, 23.7–53.4 mm behind the current port. At the
+first submitted draw RC21 was within 0.045 mm of the current port,
+25.9–53.6 mm from the prior port. The current port was sampled within
+0.22 ms of that draw. The casing first traveled more than a millimetre
+33.0–34.3 ms after its initial draw on RC21 at 30 FPS. The earliest
+reload interruption had no matching renderer event in either arm setting.
