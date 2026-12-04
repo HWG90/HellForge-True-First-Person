@@ -8692,3 +8692,26 @@ the standing wrist position. Frame intervals during reload were at most 40 ms.
 [On/off recording](../../../work/tests/penetrator-bolt-handoff.Hlm4pTV8/penetrator-empty-reload.mp4) ·
 [Comparison with RC4](../../../work/tests/penetrator-bolt-handoff.Hlm4pTV8/comparison.json) ·
 [Chamber and reach timings](../../../work/tests/penetrator-bolt-handoff.Hlm4pTV8/chamber-handoff.json)
+
+### Diligence empty reload on the regular rig
+
+The R-63 Diligence uses the ordinary wrist-return logic. In Riggs’ Room the
+test verified the vertical grip, combat scope, extended magazine and muzzle
+on the equipped rifle. The player strafed through an empty hip-fire reload
+with Animated Arms off and on. Each reload filled 25 rounds and used one spare.
+
+| Animated Arms | First fitted reach after chambering | Wrist drift during the following strafe |
+| --- | ---: | ---: |
+| Off | 105 ms | 0.417 mm maximum |
+| On | 105 ms | 0.078 mm maximum |
+
+The ammo and wrist observers ran alongside each recording. Reload frame
+intervals reached 39 ms off and 37 ms on, so the 105 ms values are approximate.
+Both hands completed the reload. In both takes the support wrist reached
+sustained contact by the first frame after reload exit and stayed in contact
+for at least 2.9 seconds. Keep the ordinary return for this rifle. These
+takes cover the fitted R-63 with an empty chamber at hip fire.
+
+[Side-by-side recording](../../../work/tests/diligence-empty-reload.7ngi_loj/diligence-empty-reload.mp4) ·
+[Chamber timing](../../../work/tests/diligence-empty-reload.7ngi_loj/chamber-handoff.json) ·
+[Wrist contact](../../../work/tests/diligence-empty-reload.7ngi_loj/regrip.json)
