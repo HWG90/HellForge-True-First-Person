@@ -2808,14 +2808,6 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
         double w[3], rel[3];
         for (unsigned j = 0; j < 3; ++j)
           w[j] = camera.values[12 + j] + d.grip.anchor_eye[0] * camera.values[j] + d.grip.anchor_eye[1] * camera.values[4 + j] + d.grip.anchor_eye[2] * camera.values[8 + j];
-        /* The camera is still returning from the sidearm as the rifle
-         * rises. Start the shoulder at the rig eye and blend its origin
-         * back to the camera as the support hand takes the grip. */
-        if (!carry_pose && d.grip.raising_fitted_weapon && guided && !d.grip.action && tfp_graft_rigid(&rig_now[TFP_GRAFT_RIG_EYE])) {
-          const double remaining = 1 - d.grip.ik.eased;
-          for (unsigned j = 0; j < 3; ++j)
-            w[j] += remaining * (rig_now[TFP_GRAFT_RIG_EYE].values[12 + j] - camera.values[12 + j]);
-        }
         /* During a settled, unanimated hip hold, keep the shoulder with
          * the same receiver instead of chasing the eye's movement. */
         unsigned stance = TFP_ARM_REST_NONE;
@@ -2917,7 +2909,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
         carry_gap <= .01f && !have && d.grip.reload_retention == TFP_RELOAD_GRIP_RELEASED &&
         d.grip.ik.reaching && d.grip.ik.eased >= 1;
     d.grip.ik.native_carry_return = native_carry || (at_native_carry && d.grip.ik.shoulder_return_s > 0);
-    d.grip.ik.limit_raise_anchor = carry_pose && guided && d.grip.raising_fitted_weapon &&
+    d.grip.ik.limit_raise_anchor = guided && d.grip.raising_fitted_weapon &&
         !d.grip.action && !returning && !recovering && !d.grip.hip_reload_at;
     r = tfp_offhand_step(&d.grip.ik, &arm[0], &arm[1], &arm[2], have ? &aim : NULL, have, seated_release ? 0 : seconds);
     if (!reloading && r.reason == TFP_OG_HELD) d.grip.hip_reload_at = 0;
