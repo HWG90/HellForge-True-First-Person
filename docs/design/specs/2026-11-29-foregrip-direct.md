@@ -9825,3 +9825,13 @@ first submitted draw RC21 was within 0.045 mm of the current port,
 0.22 ms of that draw. The casing first traveled more than a millimetre
 33.0–34.3 ms after its initial draw on RC21 at 30 FPS. The earliest
 reload interruption had no matching renderer event in either arm setting.
+
+RC22 repeated the fitted Punisher comparison on HellForge build 25480438,
+30 FPS, with Steady arms on and off. On both mid-pump and post-pump
+reloads the first submitted casing was within 0.25 mm of the port sampled
+at its draw. The preceding port was 24.1–53.3 mm away. The pump emitted
+497.5–500.2 ms after firing, the draw followed in 3.9–6.1 ms, and the
+first measured motion beyond 1 mm followed 33.5–34.9 ms after that draw.
+The early interruption yielded no matching renderer event in either mode.
+Both the TFP-only and bundled prerelease ZIPs contain the tested DLL,
+SHA-256 `e1d9f8baf143acfe59fea17503c2cd5f00c008daa5419976a0f9467092824365`.
