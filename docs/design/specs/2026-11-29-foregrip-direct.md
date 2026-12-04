@@ -8865,3 +8865,9 @@ An intermediate pass reached the firing area's lateral boundary after consecutiv
 
 [Matched Eruptor measurements](../../../work/tests/eruptor-watch-retest.6xOs74CH/comparison.json) ·
 [Eruptor before and after](../../../work/tests/eruptor-watch-retest.6xOs74CH/eruptor-before-after.mp4)
+
+#### Support hand through the RC7 Liberator scope exit
+
+The 40 strafing shots above also captured 600 consecutive hand samples in 40 separate 15-draw windows. Each window spans five draws before the native aim release through nine draws after. The hand trace reports wrist orientation as a rotation vector in receiver space. Applying that rotation to the shipped hand-local handle point and subtracting the fitted grip node position gives its motion relative to the grip. Its largest displacement from the first draw was 0.200 mm with Animated Arms off and 0.195 mm with it on. With arms on the largest individual wrist step was 5.495 mm, while the handle point shifted at most 0.220 mm in one draw. These traces support retaining the wrist rotation as the elbow returns. They cover the fitted Liberator at roughly 30 draws/s.
+
+[Pose intervals](../../../work/tests/liberator-rc7-hand-contact.KyeRHJRl/pose-intervals.json) · [Measurement](../../../work/tests/liberator-rc7-hand-contact.KyeRHJRl/measure.py)
