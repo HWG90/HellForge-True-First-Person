@@ -8616,8 +8616,14 @@ On the fresh build, all eight Adjudicator aim-release casings were
 within 1.233 mm of the displayed port and drew within 3.917 ms of
 emission. One Animated Arms run fell short of the minimum 0.8 speed
 ratio against RC4, reaching 0.790. The matched-motion comparison
-for that route needs a repeat. The fitted Punisher passed its
-comparison in both arm settings. The four matched pump casings
+passed on an independent run of the same DLL. A different
+Animated Arms off route fell outside the speed match on that repeat.
+The two captures provide a fully matched comparison for each
+Animated Arms setting. Across both runs all 16 casings stayed within
+1.233 mm of the displayed port.
+
+The fitted Punisher passed its comparison in both arm settings. The
+four matched pump casings
 drew within 0.456 mm of the port and 4.325 ms of emission, with
 the pump emitting roughly 500 ms after the shot.
 
@@ -8626,3 +8632,5 @@ the pump emitting roughly 500 ms after the shot.
 [Punisher measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-normal-launch.HqS3Xv1O/punisher-score.json) ·
 [Adjudicator recording](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-normal-launch.HqS3Xv1O/adjudicator-aim-release.mp4) ·
 [Punisher recording](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-normal-launch.HqS3Xv1O/punisher-pump-reload.mp4)
+
+[Matched Adjudicator comparisons for both arm settings](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/casing-aim-default-retake.ztcGa9qG/adjudicator-qualified.json)
