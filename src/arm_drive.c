@@ -453,6 +453,8 @@ static struct {
     PlantArm arm[2];
     TfpGraftMatrix locals[TFP_GRAFT_JOINTS - 1], support_offset[TFP_GRAFT_JOINTS - 1];
     PlantMelee melee;
+    TfpGraftMatrix trigger_contact_offset;
+    uint64_t trigger_contact_at;
   } plant;
   bool plant_melee_on;
   struct {
@@ -3873,6 +3875,7 @@ static void plant_pose(const Units *u, bool action, bool aiming, bool reloading,
     d.plant.has_trigger_bend = false;
   }
   d.plant.at = d.now;
+  if (!reloading || new_binding || new_stance || u->gun_away || !u->weapon) d.plant.trigger_contact_at = 0;
   if (u->gun_away || !u->weapon || !d.now) {
     for (unsigned side = 0; side < 2; ++side) d.plant.arm[side].share = 0, d.plant.arm[side].still_since = 0;
     d.plant.support_release = PLANT_SUPPORT_HELD;
@@ -4020,6 +4023,12 @@ static void plant_pose(const Units *u, bool action, bool aiming, bool reloading,
     const bool early_departure = m >= .008f && m < .016f && d.plant.trigger_departure_ms >= 60;
     const bool keep_trigger = reloading && !action && side == 1 && d.plant.arm[side].share == 1 &&
                               m <= .020f && degrees <= 12.f && !early_departure;
+    if (side && keep_trigger && d.grip.reload_empty) {
+      /* Preserve the small contact correction on the last seated frame.
+       * The native wrist can travel several centimetres on the first bolt frame. */
+      d.plant.trigger_contact_offset = tfp_graft_relative(&d.plant.arm[1].wrist, wrist);
+      d.plant.trigger_contact_at = d.now;
+    }
     if (side && reloading && !keep_trigger && holding) d.plant.trigger_release = true;
     /* Sprint can move the rifle with both hands still on it. Retain an
      * already planted arm while its contact still qualifies. */
@@ -4160,7 +4169,14 @@ static void plant_pose(const Units *u, bool action, bool aiming, bool reloading,
   bool bend_lagging = false;
   if (d.plant.trigger_release || articulated_arm > 0 || cover_bend) {
     TfpGraftMatrix wrist;
-    if (mix(&on_socket[wrists[1]], &d.plant.arm[1].wrist, trigger_share, &wrist))
+    TfpGraftMatrix held = d.plant.arm[1].wrist;
+    if (d.plant.trigger_release && reloading && d.grip.reload_empty && !action && elapsed <= 80 &&
+        d.plant.trigger_contact_at && d.now >= d.plant.trigger_contact_at &&
+        d.now - d.plant.trigger_contact_at <= 80) {
+      held = tfp_graft_product(&d.plant.trigger_contact_offset, &on_socket[wrists[1]]);
+      d.plant.trigger_contact_at = d.now;
+    }
+    if (mix(&on_socket[wrists[1]], &held, trigger_share, &wrist))
       bend_lagging = plant_arm_to_wrist(1, &wrist, &socket, target, cover_bend ? fminf(elapsed, 40.f) : -1.f,
                                        d.plant.trigger_cover_arm > 0 || cover_bend, 0, NULL);
   }
@@ -5174,7 +5190,7 @@ static bool arm_drive_render(uint64_t world, bool game_thread) {
   d.grip.aim_reload.canceled = d.grip.aim_reload.retained_handoff = d.grip.aim_reload.forward_hip = false;
   d.grip.aim_reload.reload_aimed = false;
   d.grip.aim_reload.started = d.grip.aim_reload.reload_pose_at = 0;
-  d.plant.at = d.melee_started = 0;
+  d.plant.at = d.plant.trigger_contact_at = d.melee_started = 0;
   d.plant.support_following = false;
   d.plant.support_release = PLANT_SUPPORT_HELD;
   d.plant.trigger_release = false;

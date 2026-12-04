@@ -6703,12 +6703,23 @@ static void test_hip_reload_regrip(ReloadFixture fixture) {
       const TfpGraftLocal shoulder = tfp_graft_bend_z(game_locals[10], 45.f * sinf((now - 2816) * .023f));
       put(locals_of(RIG) + 64 * 10, &shoulder, sizeof shoulder);
     }
+    if (fixture == RELOAD_BR14_EMPTY && now == 2976) {
+      TfpGraftLocal bolt = game_locals[30];
+      bolt.position[0] += .078f;
+      put(locals_of(RIG) + 64 * 30, &bolt, sizeof bolt);
+    }
     TfpArmHands entry;
     const TfpArmHands drawn = planted_draw_pair(now, &entry);
     CHECK(!drawn.has_reach);
+    if (fixture == RELOAD_BR14_EMPTY && now == 2976) {
+      CHECK(drawn.right_plant > 0 && drawn.right_plant < 1);
+      CHECK(hand_trace_gap(drawn.right_wrist, entry.right_wrist) < .005f);
+    }
     if (fixture == RELOAD_LIBERATOR_EMPTY && drawn.left_plant == 0)
       CHECK(hand_trace_gap(drawn.left_wrist, entry.left_wrist) < .001f);
   }
+  if (fixture == RELOAD_BR14_EMPTY)
+    put(locals_of(RIG) + 64 * 30, &game_locals[30], sizeof wrist);
   if (fixture == RELOAD_LIBERATOR_EMPTY)
     put(locals_of(RIG) + 64 * 10, &game_locals[10], sizeof wrist);
   put(locals_of(RIG) + 64 * 13, &game_locals[13], sizeof wrist);

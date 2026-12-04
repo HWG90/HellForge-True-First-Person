@@ -8652,3 +8652,20 @@ on the Liberator with four verified attachments.
 
 [Before and after recording](../../../work/tests/empty-magazine-release.vG14KVvl/empty-reload-before-after.mp4) ·
 [Pose measurements](../../../work/tests/empty-magazine-release.vG14KVvl/comparison.json)
+
+### Adjudicator trigger hand on the empty-reload bolt
+
+With Animated Arms enabled, a strafing empty reload moved the native trigger wrist
+78.29 mm in one frame when the hand left for the bolt. The planted wrist moved
+22.76 mm. Its largest displacement from the native pose during release was 66.97 mm.
+
+The trigger wrist now carries its last seated correction with the moving native wrist
+and fades that correction over the existing release. On the same fitted Adjudicator,
+the native wrist moved 78.39 mm on the first release frame and the displayed wrist
+moved 81.16 mm. The gap fell from 3.78 mm to zero over four consecutive frames.
+The support wrist stayed within 0.08 mm of its native position across 17 magazine
+insertion samples. Both arm settings loaded 30 rounds from empty and spent one spare.
+
+[Before and after at quarter speed](../../../work/tests/bolt-trigger-release.9PuVOTab/bolt-slow.mp4) ·
+[Release frames](../../../work/tests/bolt-trigger-release.9PuVOTab/bolt-comparison.json) ·
+[Hand return while strafing](../../../work/tests/bolt-trigger-release.9PuVOTab/regrip.json)
