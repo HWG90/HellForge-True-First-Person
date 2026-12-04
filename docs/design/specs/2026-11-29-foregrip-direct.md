@@ -8469,3 +8469,18 @@ The original polling scorer also passed these four cases.
 
 [30 FPS renderer-clock verdict](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-draw-clock-30.iwJnzHFx/render-clock-verdict.json) ·
 [30 FPS polling verdict](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-draw-clock-30.iwJnzHFx/verdict.json)
+
+The matched high-rate retake used the same primary-render clock on
+RC4 and the candidate. At roughly 118 draws per second, the
+standing route passed. With Animated Arms enabled, the peak elbow
+speed declined from 0.793 to 0.378 m/s and the elbow settled at
+831 ms, within the 160 ms allowance relative to the 723 ms RC4
+control.
+
+The moving route reduced the largest elbow step from 7.20 to
+3.15 mm. At the measured draw interval, that was 0.388 m/s and
+still exceeded the 0.38 m/s allowance. The largest support palm
+gap was 0.209 mm across both routes and arm settings. The regular
+candidate remains staged while the moving return is investigated.
+
+[High-rate primary-render verdict](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-render-clock.MVSUr3VU/render-clock-verdict.json)
