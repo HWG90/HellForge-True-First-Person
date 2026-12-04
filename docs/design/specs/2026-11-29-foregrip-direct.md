@@ -9334,3 +9334,28 @@ On the six draws after the reload cleared, the wrist closed from
 moved at most 0.1 mm in the fitting's frame over the first 15 draws.
 The other three passes took 201 ms. These measurements cover the
 Adjudicator's chambered reload with the recorded attachments.
+
+### Empty Liberator magazine work across an aim change
+
+The same spawned four-attachment AR-23 with the Vertical Grip was fired
+empty, then reloaded while strafing. Four passes crossed aim entry and
+release with Animated Arms on and off. Every pass took 90 reload draws,
+chambered a round, filled to 45 and spent one spare. The displayed
+support wrist was measured in the receiver frame against the native
+wrist before the mod wrote that draw. Draws 10 through 54 cover
+magazine work after initial release and before the guided return.
+
+| Build | Animated Arms | Aim input | Mean wrist difference, draws 10–54 | Peak |
+| --- | --- | --- | ---: | ---: |
+| b7a6e6e | On | Enter | 0.0 mm | 0.0 mm |
+| 1198f45 | On | Enter | 0.0 mm | 0.0 mm |
+| b7a6e6e | On | Release | 0.6 mm | 24.7 mm |
+| 1198f45 | On | Release | 135.1 mm | 286.8 mm |
+| b7a6e6e | Off | Enter / release | 134.1 / 137.1 mm | 286.4 / 280.7 mm |
+| 1198f45 | Off | Enter / release | 134.0 / 135.0 mm | 286.9 / 285.8 mm |
+
+With `1198f45`, the guided reach opened on draw 55 and the wrist
+came within 1 mm of its eventual landing on draw 62 in all four passes.
+The planted landing improved aim entry, but the release during the
+following reload regressed. A good landing alone does not establish
+that the support hand followed the magazine.
