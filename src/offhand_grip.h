@@ -370,12 +370,9 @@ static inline bool tfp_og_elbow_at(const double S[3], const double P[3], double 
   return true;
 }
 
-/* Preserve steady write pacing. Soften a late write as its interval runs
- * five to ten percent past the recent renderer cadence. */
+/* Leave a small margin because the next primary draw has yet to arrive. */
 static inline double tfp_og_return_interval(double write_ms, double recent_draw_ms) {
-  if (!(recent_draw_ms > 0)) return write_ms;
-  const double overrun = write_ms - 1.05 * recent_draw_ms;
-  return overrun <= 0 ? write_ms : fmax(.95 * recent_draw_ms, write_ms - 3 * overrun);
+  return recent_draw_ms > 0 ? fmin(write_ms, .95 * recent_draw_ms) : write_ms;
 }
 
 /* Compare the solved elbow to the preceding pose. A moving wrist can

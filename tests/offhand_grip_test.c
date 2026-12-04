@@ -1452,8 +1452,6 @@ static void test_return_interval(void) {
   CHECK(fabs(interval - 7.919105) < 1e-6);
   CHECK(tfp_og_return_interval(7.5, 8.3359) == 7.5);
   CHECK(tfp_og_return_interval(9.3396, 0) == 9.3396);
-  CHECK(tfp_og_return_interval(8.6, 8.3359) == 8.6);
-  CHECK(fabs(tfp_og_return_interval(8.56, 8.0) - 8.08) < 1e-6);
 }
 
 int main(void) {
