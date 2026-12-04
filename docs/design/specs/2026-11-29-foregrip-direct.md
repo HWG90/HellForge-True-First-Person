@@ -9567,3 +9567,38 @@ The RC20 full and TFP-only archives contain the tested DLL
 `28376c02ba1be4d82584bd5e62b1647182f0a6767e59190db45e07b95e32b1ea`.
 HellForge’s core importer replaced an isolated RC19 installation with
 the TFP-only archive and preserved four NEST and 43 DBF-MCM files.
+
+### RC20 Adjudicator reload interruption before and after magazine removal
+
+Session `c4a68cf7a002469ebdaa5bc08f64f04e` recorded the fitted Adjudicator
+during a strafe in Riggs’ Room at the devnew profile's 30 FPS limit. The
+early holster retained the magazine. The later holster followed a live
+readback of one chambered round. Each take reselected the same rifle and
+resumed the reload. All four finished with 31 rounds and consumed one spare.
+
+The observer checked the Adjudicator receiver and mounted grip. The table
+measures the submitted support palm relative to its pre-reload position
+on that grip. Contact required a gap under 0.5 mm for at least three
+consecutive draws and every remaining draw in the 0.6 s observation window.
+
+| Sidearm interruption | Animated Arms | First post-reload gap | Sustained return |
+| --- | --- | ---: | ---: |
+| Before magazine removal | Off | 51.0 mm | 5 draws / 167 ms |
+| Before magazine removal | On | 50.1 mm | 5 draws / 168 ms |
+| After magazine removal | Off | 144.3 mm | 8 draws / 268 ms |
+| After magazine removal | On | 140.9 mm | 8 draws / 266 ms |
+
+The rig entry trace explains the three-draw difference. At the last reload
+draw in the early interruption, the game's support wrist had already returned
+within 1 mm of its learned carry position. After magazine removal it took
+three more draws to reach that position. In both cases the written wrist then
+took five draws to settle on the fitted target. This identifies the portion
+of the reach to compare when testing a quicker landing. Preserve the game's
+remaining wrist travel after the reload flag clears.
+
+A separate check of RC20's ordinary strafe before holstering sampled 20
+consecutive draws per take. The largest palm departure from its idle position
+relative to the fitting was 0.115 mm on the Liberator with Animated Arms off,
+0.124 mm with them on, and 0.133 mm on the Adjudicator with them on. The
+largest draw-to-draw right-wrist step relative to the weapon socket across
+those takes was 0.102 mm. These measurements cover lateral movement in hip fire.
