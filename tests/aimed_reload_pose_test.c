@@ -59,6 +59,33 @@ static bool follows_free_wrist(const TfpGraftMatrix from[3], const TfpGraftMatri
   return true;
 }
 
+static bool stays_seated(const char *label, const TfpGraftMatrix from[3], const TfpGraftMatrix to[3],
+                         const double in_hand[3]) {
+  double peak = 0;
+  for (unsigned step = 0; step <= 50; ++step) {
+    TfpGraftMatrix arm[3];
+    if (!aimed_reload_pose(from, to, step / 50.f, arm)) return false;
+    const TfpGraftMatrix wrist = reach_wrist(arm);
+    double palm[3], error[3];
+    tfp_arm_anchor_point(&wrist, in_hand, palm);
+    tfp_og_sub(palm, tfp_gf_handle_at, error);
+    if (!isfinite(tfp_og_len(error))) return false;
+    peak = fmax(peak, tfp_og_len(error));
+  }
+  printf("%s peak palm drift: %.3f mm\n", label, peak * 1000);
+  return peak <= .0001;
+}
+
+/* Seat this custom hand placement at the handle using its independently known
+ * wrist-local contact point. Keep all three observed joint orientations. */
+static void seat_custom(TfpGraftMatrix arm[3], const double in_hand[3]) {
+  const TfpGraftMatrix wrist = reach_wrist(arm);
+  double palm[3];
+  tfp_arm_anchor_point(&wrist, in_hand, palm);
+  for (unsigned j = 0; j < 3; ++j)
+    arm[0].values[12 + j] += (float)(tfp_gf_handle_at[j] - palm[j]);
+}
+
 int main(void) {
   TfpGraftMatrix away[3];
   memcpy(away, lowered, sizeof away);
@@ -67,17 +94,16 @@ int main(void) {
     fputs("The detached wrist deviated from its action path.\n", stderr);
     return 1;
   }
-  double peak = 0;
-  for (unsigned step = 0; step <= 50; ++step) {
-    TfpGraftMatrix arm[3];
-    if (!aimed_reload_pose(aimed, lowered, step / 50.f, arm)) return 1;
-    const TfpGraftMatrix wrist = reach_wrist(arm);
-    double palm[3], error[3];
-    tfp_arm_anchor_point(&wrist, tfp_gf_handle_at, palm);
-    tfp_og_sub(palm, tfp_gf_handle_at, error);
-    if (!isfinite(tfp_og_len(error))) return 1;
-    peak = fmax(peak, tfp_og_len(error));
-  }
-  printf("Adjudicator palm drift through aim release: %.3f mm\n", peak * 1000);
-  return peak > .0001;
+  if (!stays_seated("Recorded Adjudicator", aimed, lowered, tfp_gf_handle_at)) return 1;
+
+  /* Quarter turn about Z, plus a 2 cm wrist offset in grip space. */
+  d.grip.k = (TfpGraftMatrix){.values = {0,1,0,0, -1,0,0,0, 0,0,1,0, .02f,0,0,1}};
+  d.grip.pose_on = d.grip.has_k = true;
+  const double custom_point[] = {tfp_gf_handle_at[1], .02 - tfp_gf_handle_at[0], tfp_gf_handle_at[2]};
+  TfpGraftMatrix custom_aim[3], custom_lower[3];
+  memcpy(custom_aim, aimed, sizeof custom_aim);
+  memcpy(custom_lower, lowered, sizeof custom_lower);
+  seat_custom(custom_aim, custom_point);
+  seat_custom(custom_lower, custom_point);
+  return !stays_seated("Custom grip", custom_aim, custom_lower, custom_point);
 }
