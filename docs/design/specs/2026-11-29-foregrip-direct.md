@@ -9059,3 +9059,27 @@ on and 0.148 mm off. On the first clear draw the wrist was still 42.0 mm
 from standing with arms on and 35.2 mm with arms off. This check covers one
 moving tactical reload each. [Both measurements](../../../work/tests/node-return-liberator.kvjDXqtf/arms-comparison.json)
 and [arms-on footage](../../../work/tests/node-return-liberator.kvjDXqtf/arms-on/liberator-default.mp4).
+
+### RC14 casing position during uninterrupted hip-fire strafes
+
+The packaged RC14 DLL ran in Riggs’ Room with the four-part Adjudicator.
+Four shots kept hip fire through the entire route, one each while strafing
+left and right per Animated Arms setting. The camera moved laterally at
+4.06–4.41 m/s at emission. In each case, the first drawn casing center was
+134.5–138.0 mm from the preceding seated port position and within 0.88 mm
+of the new position. The first buffer movement of at least 1 mm followed
+32.6–33.3 ms later. In the original video crops the new casing overlaps
+the receiver on the first captured frame and is visible beside it on the
+next. The two video samples were about 33 ms apart. The native stock
+third-person control also moved its casing about once every 33 ms.
+[Prior and current port distances](../../../work/tests/rc14-casing-travel.j2WE1EHl/hip-prior.json),
+[original and annotated frames](../../../work/tests/rc14-casing-travel.j2WE1EHl/hip-projection.png)
+and [quarter-speed left strafe](../../../work/tests/rc14-casing-travel.j2WE1EHl/adjudicator-hip-fire.mp4).
+
+Eight additional shots during moving aim release were within 0.913 mm of
+the new Adjudicator port. Four emitted fitted Punisher shells were within
+0.432 mm of the new port, 499.4–500.5 ms after their shots. The two early
+reload attempts produced no observed ejection. This evidence covers these
+weapons and timings, not every casing effect.
+[Adjudicator](../../../work/tests/rc14-casing-travel.j2WE1EHl/adjudicator-travel.json)
+and [Punisher](../../../work/tests/rc14-casing-travel.j2WE1EHl/pump-witness.json).
