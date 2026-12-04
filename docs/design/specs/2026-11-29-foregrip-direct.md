@@ -9857,3 +9857,12 @@ mm), then every sample on draw 13 was within 0.1 mm. The fourth case
 had both positions on draw 12. RC22 solved and presented the settled
 grip on draw 11 in both recorded modes. Score both points separately
 when comparing changes near the end of this animation.
+
+Trial `2e5a819` applies the lower shoulder speed only at full blend
+once all three joints turn at most 30 degrees per second. The four
+fitted Diligence late reloads solved and presented grip contact on draw
+11 (367–368 ms). With Steady arms on, peak palm travel after native
+carry was 25.3 and 26.2 mm versus 28.8 mm in the recorded RC22 control.
+With Steady arms off, it was 26.0 and 25.6 mm versus 25.3 mm.
+These figures compare two trial repetitions with one release take per
+mode. Fitted Liberator and Adjudicator comparisons remain outstanding.
