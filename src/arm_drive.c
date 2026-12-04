@@ -316,6 +316,7 @@ static struct {
     float reload_return_gap;
     float reload_wrist_home[3];
     uint32_t reload_rig, reload_weapon, reload_grip, reload_node;
+    bool raising_fitted_weapon;
     uint64_t at;     /* the clock at the last frame it saw (0: none) */
     uintptr_t rig;
     /* The first-person reach can follow this attachment directly after it has settled on it. */
@@ -1587,6 +1588,7 @@ static void grip_frame(const Units *u, const TfpGraftMatrix *body, TfpGraftLocal
     d.grip.ik.pinned = wanted && d.grip.pinned; /* walking: the drawn hand swings off a grip the body's hand stays on (round 36b) */
     d.grip.ik.track_target = seen->gate == TFP_ARM_GATE_RIG_ON;
     d.grip.ik.native_carry_return = false;
+    d.grip.ik.limit_raise_anchor = false;
     r = tfp_offhand_step(&d.grip.ik, &arm[0], &arm[1], &arm[2], wanted ? &target : NULL, wanted, seconds);
     /* the three locals as the reach left them (untouched ones come back bit for bit) */
     tfp_graft_set_local(&mixed[TFP_OG_UPPER], &arm[0]), tfp_graft_set_local(&mixed[TFP_OG_FORE], &arm[1]), tfp_graft_set_local(&mixed[TFP_OG_HAND], &arm[2]);
@@ -2317,6 +2319,10 @@ static void vis_begin(const Units *u, bool drive_on) {
   d.vis.on = false, d.vis.has_written = false, d.vis.has_entry_wrist = false;
   d.vis.grip = 0, d.vis.entry_node_m = d.vis.entry_m = d.vis.entry_own_m = INFINITY;
   v->frames++, v->drive_frames += drive_on, v->reach_on = d.visible_hand;
+  /* A one-handed sidearm can skip the fitted reach entirely. Observe the
+   * receiver here so returning to the same rifle starts a fresh raise. */
+  if (u->rig_ref != d.vis.rig_ref || u->weapon_ref != d.vis.gun_ref)
+    d.grip.raising_fitted_weapon = true;
   /* round 73: the gun's units as the game left them (the float), whether or not a grip is fitted */
   d.vis.tree_on = !u->gun_away && u->weapon, d.vis.world = u->world, d.vis.rig = u->rig, d.vis.rig_ref = u->rig_ref;
   d.vis.gun = u->weapon, d.vis.gun_ref = u->weapon_ref, d.vis.body = u->body, d.vis.body_ref = u->body_ref;
@@ -2637,6 +2643,8 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   }
   const float carry_gap = reload_carry_gap();
   const bool guided = fitted_reload_return && fitted && (aiming || reload_allowed);
+  if (reloading || aiming || d.sprinting || d.fire)
+    d.grip.raising_fitted_weapon = false;
   float return_gap = d.vis.entry_m;
   float approach = tfp_reload_grip_approach(d.grip.reload_home, carry_gap);
   const bool recovering = d.grip.aim_reload.started || d.grip.aim_reload.planted;
@@ -2800,6 +2808,14 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
         double w[3], rel[3];
         for (unsigned j = 0; j < 3; ++j)
           w[j] = camera.values[12 + j] + d.grip.anchor_eye[0] * camera.values[j] + d.grip.anchor_eye[1] * camera.values[4 + j] + d.grip.anchor_eye[2] * camera.values[8 + j];
+        /* The camera is still returning from the sidearm as the rifle
+         * rises. Start the shoulder at the rig eye and blend its origin
+         * back to the camera as the support hand takes the grip. */
+        if (!carry_pose && d.grip.raising_fitted_weapon && guided && !d.grip.action && tfp_graft_rigid(&rig_now[TFP_GRAFT_RIG_EYE])) {
+          const double remaining = 1 - d.grip.ik.eased;
+          for (unsigned j = 0; j < 3; ++j)
+            w[j] += remaining * (rig_now[TFP_GRAFT_RIG_EYE].values[12 + j] - camera.values[12 + j]);
+        }
         /* During a settled, unanimated hip hold, keep the shoulder with
          * the same receiver instead of chasing the eye's movement. */
         unsigned stance = TFP_ARM_REST_NONE;
@@ -2901,6 +2917,8 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
         carry_gap <= .01f && !have && d.grip.reload_retention == TFP_RELOAD_GRIP_RELEASED &&
         d.grip.ik.reaching && d.grip.ik.eased >= 1;
     d.grip.ik.native_carry_return = native_carry || (at_native_carry && d.grip.ik.shoulder_return_s > 0);
+    d.grip.ik.limit_raise_anchor = carry_pose && guided && d.grip.raising_fitted_weapon &&
+        !d.grip.action && !returning && !recovering && !d.grip.hip_reload_at;
     r = tfp_offhand_step(&d.grip.ik, &arm[0], &arm[1], &arm[2], have ? &aim : NULL, have, seated_release ? 0 : seconds);
     if (!reloading && r.reason == TFP_OG_HELD) d.grip.hip_reload_at = 0;
     if (returning && have && r.reason == TFP_OG_EASING) d.grip.reload_return_gap = r.to_target_m;
@@ -2916,6 +2934,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
     }
   }
   if (have && r.reason == TFP_OG_HELD) {
+    if (!r.raise_anchor_limited) d.grip.raising_fitted_weapon = false;
     d.grip.settled_grip = d.vis.grip;
     d.grip.settled_grip_ref = d.vis.grip_ref;
     d.grip.settled_grip_node = d.vis.grip_node;
@@ -3178,7 +3197,7 @@ unsigned tfp_arm_drive_shake_take(TfpArmShake *out, unsigned max) {
 
 enum { HAND_RING = 256, RIG_RIGHT_SHOULDER = 30, RIG_RIGHT_ELBOW = 32, RIG_RIGHT_HAND = 34 };
 static struct {
-  bool on, has_reach, shoulder_shift_limited, endpoint_limited, reload_path;
+  bool on, has_reach, raise_anchor_limited, shoulder_shift_limited, endpoint_limited, reload_path;
   unsigned head, count;
   float grip_target[3], grip_solved[3];
   TfpArmHands ring[HAND_RING];
@@ -3200,6 +3219,7 @@ static void hand_trace_reach(const Units *u, const TfpGraftMatrix *root, const T
   const TfpGraftMatrix solved = tfp_graft_product(&arm[2], &elbow);
   memcpy(hands.grip_target, target.values + 12, sizeof hands.grip_target);
   memcpy(hands.grip_solved, solved.values + 12, sizeof hands.grip_solved);
+  hands.raise_anchor_limited = solve->raise_anchor_limited;
   hands.shoulder_shift_limited = solve->shoulder_limited;
   hands.endpoint_limited = solve->endpoint_limited;
   hands.reload_path = reload_path;
@@ -3590,6 +3610,7 @@ static void hand_sample(const Units *u, bool written, bool reloading) {
     memcpy(sample.grip_target, hands.grip_target, sizeof sample.grip_target);
     memcpy(sample.grip_solved, hands.grip_solved, sizeof sample.grip_solved);
     sample.shoulder_anchor_limited = d.grip.receiver_shoulder_lagging;
+    sample.raise_anchor_limited = hands.raise_anchor_limited;
     sample.shoulder_shift_limited = hands.shoulder_shift_limited;
     sample.endpoint_limited = hands.endpoint_limited;
     sample.reload_path = hands.reload_path;

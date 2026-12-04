@@ -191,6 +191,7 @@ typedef struct TfpOffhand {
                            * once held, the drawn hand's distance from the target is then not asked (round 36b) */
   bool release_with_animation; /* yield to the native magazine reach while removing the fitted grip correction */
   bool track_target;      /* follow a confirmed first-person grip directly once the hand is fully planted */
+  bool limit_raise_anchor; /* solve from the shoulder position attainable on this fitted draw */
   bool native_carry_return; /* fitted hip reload ended and the native wrist has reached carry */
   double shoulder_return_s; /* time spent closing the final fitted shoulder gap */
   bool freeze_return;      /* use the three joint poses captured at the start of this reload recovery */
@@ -214,6 +215,7 @@ typedef struct TfpOffhandResult {
   float weight;           /* the share of the reach in force */
   float to_target_m;      /* the hand as written from the target; 0 without a target */
   float shift_m;          /* the hand as written from where the drive's pose had it */
+  bool raise_anchor_limited;
   bool shoulder_limited, endpoint_limited; /* limits applied on this solve */
   float shoulder_m;       /* the shoulder as written from the drive's */
   float reach_share;      /* the target from the drive's shoulder, in arm lengths; 0 without a target */
@@ -611,6 +613,18 @@ static inline TfpOffhandResult tfp_offhand_step(TfpOffhand *s, TfpGraftMatrix *u
   if (!(a > 1e-4) || !(b > 1e-4)) { out.reason = TFP_OG_NOT_RIGID; return out; }
   double S0[3]; /* where the arm hangs from: the pose's shoulder, or the caller's anchor (round 70) */
   memcpy(S0, s->has_anchor ? s->anchor : S, sizeof S0);
+  if (s->limit_raise_anchor && s->has_anchor && wanted && target) {
+    /* The shoulder translation is speed-limited below. Bending the arm
+     * from a position it cannot reach yet makes the palm double back. */
+    double from[3], step[3];
+    for (unsigned i = 0; i < 3; ++i) from[i] = S[i] + s->shift[i];
+    tfp_og_sub(S0, from, step);
+    const double gap = tfp_og_len(step), available = TFP_OG_SHOULDER_MPS * seconds;
+    if (gap > available) {
+      for (unsigned i = 0; i < 3; ++i) S0[i] = from[i] + step[i] * (available / gap);
+      out.raise_anchor_limited = true;
+    }
+  }
   /* how far the drive's own joints turned since the last frame (for the log: what the body did, not this) */
   double body = 0;
   for (unsigned j = 0; j < 3; ++j) {
