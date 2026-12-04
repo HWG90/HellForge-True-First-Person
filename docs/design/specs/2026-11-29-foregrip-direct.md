@@ -4531,6 +4531,35 @@ The previous DLL is saved separately with its original digest.
 [Equipped weapon identity](/home/goose/.cache/tfp-dev-room-vault-turn.JVzKU7Mt/room-liberator.json) ·
 [Candidate load receipt](/home/goose/.cache/tfp-dev-room-vault-turn.JVzKU7Mt/room-trial-loader.log)
 
+#### Clean-install smoke test for the regular release candidate
+
+Build `769d8f1` from a clean source export. The local ZIP contained the
+regular DLL, manifest, and bundled settings, with the installed HellForge
+companion mods available. The harness extracted the ZIP, started with an
+empty TFP settings directory, and verified the loaded DLL digest against
+the ZIP. A separate run captured default carry without diagnostics. The
+measured run used the same package with the startup hand trace enabled.
+
+At 60 FPS, the fitted AR-23 Liberator kept both grips for all 352 measured
+default carry frames. The eye traveled 2.77 m and turned 9.02°. Wrist
+positions stayed within 0.15 mm of their starting points relative to the
+receiver. The explicit Animated Arms on repeat matched that result. With
+Animated Arms off, the game provided the arm movement and the support
+wrist traveled 6.01 mm relative to the receiver. Both settings kept the
+native first-person view during the carry replay.
+
+The tactical reload returned both hands to full grip before the follow-up
+shot. The support wrist was within 0.10 mm of its starting grip at the
+first follow-up input. A held-aim swap out of the 45° scope returned to
+80° hip FOV and back to the same rifle. The manual view toggle stopped
+and re-entered first person. The session quit cleanly and restored the
+installed mod files and user settings.
+
+[Local core ZIP](/home/goose/.cache/tfp-release-traced.PqJfKuNc/true-first-person-local-rc.zip) ·
+[Clean-install smoke measurements](/home/goose/.cache/tfp-release-traced.PqJfKuNc/release-smoke-proof.json) ·
+[Animated Arms comparison](/home/goose/.cache/tfp-release-traced.PqJfKuNc/regular-arms-comparison.mp4) ·
+[Reload and scope footage](/home/goose/.cache/tfp-release-traced.PqJfKuNc/regular-reload-and-scope.mp4)
+
 #### Keep long low holster glides smooth at the travel limit
 
 The descending prone Laser Cannon take requested 440.0 mm of
