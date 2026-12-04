@@ -6800,7 +6800,18 @@ static void test_hip_reload_regrip(ReloadFixture fixture) {
     const bool supported = eruptor;
     tfp_arm_drive_set_planted(true, TFP_ARM_REST_NONE, false);
     for (uint64_t now = 2816; now <= 3040; now += 16) {
-      const TfpArmHands frame = planted_draw(now);
+      if (fixture == RELOAD_ERUPTOR_TACTICAL && now == 2880) {
+        /* The trigger wrist leaves its seated pose while the other hand braces. */
+        TfpGraftLocal reach = game_locals[30];
+        reach.position[0] += .040f;
+        put(locals_of(RIG) + 64 * 30, &reach, sizeof reach);
+      }
+      TfpArmHands entry;
+      const TfpArmHands frame = planted_draw_pair(now, &entry);
+      if (fixture == RELOAD_ERUPTOR_TACTICAL && now == 2880) {
+        CHECK(frame.right_plant > 0 && frame.right_plant < 1);
+        CHECK(hand_trace_gap(frame.right_wrist, entry.right_wrist) < .005f);
+      }
       CHECK(frame.reloading && frame.has_reach == supported);
       if (supported) CHECK(hand_trace_gap(frame.left_wrist, frame.grip_target) < .001f);
     }

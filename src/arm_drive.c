@@ -4052,9 +4052,10 @@ static void plant_pose(const Units *u, bool action, bool aiming, bool reloading,
     const bool early_departure = m >= .008f && m < .016f && d.plant.trigger_departure_ms >= 60;
     const bool keep_trigger = reloading && !action && side == 1 && d.plant.arm[side].share == 1 &&
                               m <= .020f && degrees <= 12.f && !early_departure;
-    if (side && keep_trigger && d.grip.reload_start_ammo == RELOAD_AMMO_EMPTY) {
+    if (side && keep_trigger && (d.grip.reload_start_ammo == RELOAD_AMMO_EMPTY ||
+                                 d.grip.reload_start_ammo == RELOAD_AMMO_CHAMBERED)) {
       /* Preserve the small contact correction on the last seated frame.
-       * The native wrist can travel several centimetres on the first bolt frame. */
+       * The native wrist can travel several centimetres on the first reach frame. */
       d.plant.trigger_contact_offset = tfp_graft_relative(&d.plant.arm[1].wrist, wrist);
       d.plant.trigger_contact_at = d.now;
     }
@@ -4199,7 +4200,7 @@ static void plant_pose(const Units *u, bool action, bool aiming, bool reloading,
   if (d.plant.trigger_release || articulated_arm > 0 || cover_bend) {
     TfpGraftMatrix wrist;
     TfpGraftMatrix held = d.plant.arm[1].wrist;
-    if (d.plant.trigger_release && reloading && d.grip.reload_start_ammo == RELOAD_AMMO_EMPTY && !action && elapsed <= 80 &&
+    if (d.plant.trigger_release && reloading && !action && elapsed <= 80 &&
         d.plant.trigger_contact_at && d.now >= d.plant.trigger_contact_at &&
         d.now - d.plant.trigger_contact_at <= 80) {
       held = tfp_graft_product(&d.plant.trigger_contact_offset, &on_socket[wrists[1]]);
