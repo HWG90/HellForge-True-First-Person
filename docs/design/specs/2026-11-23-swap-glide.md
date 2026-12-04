@@ -329,3 +329,21 @@ The head camera's eye now stays off the head for up to 450 ms more than the fade
 - Whether anything of the body (the collar, the arms, a cape) is seen while the eye passes the head; the hidden meshes
   are head, torso and shoulders only.
 - Drawing a weapon during the 0.4 s (the take-over), and a dive or prone during it (`lock_off_foot`).
+
+### Moving sidearm holster in Riggs’ Room
+
+On the regular rig, the first stationary P-4 Senator holster established the
+camera position used on its next draw. Holstering into a fitted AR-23 Liberator
+during a 4.07 m/s strafe on RC11 overwrote that position by 102.38 mm. After the
+diver stopped moving, the next Senator draw ended 102.37 mm from the original
+position. The stationary control returned within 0.07 mm.
+[RC11 measurements](../../../work/tests/sidearm-eye-rc11-retake.ym5kqc3y/result.json)
+
+With 1689154, the outgoing camera still followed the moving pose by 101.41 mm
+during the 4.05 m/s strafe. The saved position stayed identical, and the next
+Senator draw settled within 0.035 mm of the original. A later stationary holster
+could still update the saved position. Moving throws retain a temporary eye for
+the immediate return to the same weapon. The camera regression covers a moving
+swap at 2 m/s, and all 73 throw checks passed.
+[Candidate measurements](../../../work/tests/sidearm-moving-eye.qgrHro0s/result.json)
+and [synchronized capture](../../../work/tests/sidearm-moving-eye.qgrHro0s/swap-comparison.mp4).
