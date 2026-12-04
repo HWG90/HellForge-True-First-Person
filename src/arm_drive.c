@@ -164,6 +164,8 @@ typedef struct PlantArm {
   float share;
   TfpGraftMatrix candidate, wrist;
 } PlantArm;
+typedef enum { RELOAD_AMMO_UNKNOWN, RELOAD_AMMO_EMPTY, RELOAD_AMMO_MAGAZINE, RELOAD_AMMO_CHAMBERED } ReloadAmmo;
+
 static struct {
   bool requested, fitted, fit_in_socket, redress;
   uint64_t sink;
@@ -296,7 +298,8 @@ static struct {
   unsigned why;
   /* the support hand on the weapon's grip (tfp_arm_drive_set_grip) */
   struct {
-    bool on, one_handed, ready, reload_ammo_known, reload_empty;
+    bool on, one_handed, ready;
+    ReloadAmmo reload_start_ammo;
     TfpOffhand ik;
     TfpReloadGrip reload;
     TfpReloadGripRetention reload_retention;
@@ -2543,8 +2546,6 @@ static bool aimed_reload_reach(const Units *u, const TfpGraftMatrix *mount, bool
   return true;
 }
 
-typedef enum { RELOAD_AMMO_UNKNOWN, RELOAD_AMMO_EMPTY, RELOAD_AMMO_MAGAZINE, RELOAD_AMMO_CHAMBERED } ReloadAmmo;
-
 static ReloadAmmo reload_bolt_ammo(const Units *u) {
   uintptr_t manager, descriptors, descriptor, magazine, reserve;
   uint64_t receiver, resource;
@@ -2600,7 +2601,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
     d.grip.reload_capture = (TfpReloadCapture){0};
     memset(&d.grip.aim_reload, 0, sizeof d.grip.aim_reload);
     d.grip.reload_home = d.grip.reload_node_home = 0;
-    d.grip.reload_ammo_known = d.grip.reload_empty = false;
+    d.grip.reload_start_ammo = RELOAD_AMMO_UNKNOWN;
     d.grip.reload_return_gap = 0;
     d.grip.reload_rig = u->rig_ref;
     d.grip.reload_weapon = u->weapon_ref;
@@ -2633,11 +2634,8 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   d.grip.aim_reload.reload_aimed = aimed_reload;
   if (guided && reloading && !aimed_reload) {
     const ReloadAmmo ammo = reload_bolt_ammo(u);
-    if (!d.grip.reload_ammo_known && ammo != RELOAD_AMMO_UNKNOWN) {
-      d.grip.reload_ammo_known = true;
-      d.grip.reload_empty = ammo == RELOAD_AMMO_EMPTY;
-    }
-    if (d.grip.reload_empty) {
+    if (d.grip.reload_start_ammo == RELOAD_AMMO_UNKNOWN) d.grip.reload_start_ammo = ammo;
+    if (d.grip.reload_start_ammo == RELOAD_AMMO_EMPTY) {
       /* The support wrist can pass the fitting during the bolt cycle.
        * Track departure until the gun has chambered a round and the
        * wrist moves into its learned native carry. */
@@ -2645,7 +2643,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
       approach = ammo == RELOAD_AMMO_CHAMBERED ? .040f : -INFINITY;
     }
   } else if (!reloading) {
-    d.grip.reload_ammo_known = d.grip.reload_empty = false;
+    d.grip.reload_start_ammo = RELOAD_AMMO_UNKNOWN;
   }
   /* The returning support wrist can steady the receiver while the
    * trigger hand is still working the bolt, including with aim held. */
@@ -2654,10 +2652,11 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   const bool was_retained = d.grip.reload_retention == TFP_RELOAD_GRIP_RETAINED;
   float retention_gap = d.vis.entry_node_m;
   /* A forward fitting can lie beyond the native wrist even in settled carry.
-   * On an empty hip reload the support arm may move toward that fitting while
+   * During a hip reload the support arm may move toward that fitting while
    * the trigger arm works the magazine and bolt. Release normally when the
    * wrist leaves the support path or loses the factory support node. */
-  if (guided && reloading && !aimed_reload && d.grip.reload_empty &&
+  if (guided && reloading && !aimed_reload &&
+      (d.grip.reload_start_ammo == RELOAD_AMMO_EMPTY || d.grip.reload_start_ammo == RELOAD_AMMO_CHAMBERED) &&
       d.grip.reload_node_home > TFP_ARM_VIS_LET_GO_M && d.vis.has_entry_wrist && d.vis.entry_own_m <= TFP_ARM_VIS_LET_GO_M) {
     const float travel = grip_gap(d.vis.entry_wrist, d.grip.reload_path_wrist);
     retention_gap = tfp_reload_support_path_gap(d.grip.reload_node_home, travel, d.vis.entry_node_m);
@@ -2715,7 +2714,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   /* The carry plant already blends its saved fitted arm into the live
    * magazine reach. On an empty reload, yield the underlying chain until
    * the bolt has chambered and the native wrist starts its return. */
-  if (carry_pose && d.plant.arm[0].has && guided && reloading && d.grip.reload_empty &&
+  if (carry_pose && d.plant.arm[0].has && guided && reloading && d.grip.reload_start_ammo == RELOAD_AMMO_EMPTY &&
       !aimed_reload && !wanted && !returning && d.grip.ik.active)
     tfp_offhand_reset(&d.grip.ik);
   const bool correct = wanted || d.grip.ik.active || d.grip.ik.weight > 0 || d.grip.finger_weight > 0;
@@ -4053,7 +4052,7 @@ static void plant_pose(const Units *u, bool action, bool aiming, bool reloading,
     const bool early_departure = m >= .008f && m < .016f && d.plant.trigger_departure_ms >= 60;
     const bool keep_trigger = reloading && !action && side == 1 && d.plant.arm[side].share == 1 &&
                               m <= .020f && degrees <= 12.f && !early_departure;
-    if (side && keep_trigger && d.grip.reload_empty) {
+    if (side && keep_trigger && d.grip.reload_start_ammo == RELOAD_AMMO_EMPTY) {
       /* Preserve the small contact correction on the last seated frame.
        * The native wrist can travel several centimetres on the first bolt frame. */
       d.plant.trigger_contact_offset = tfp_graft_relative(&d.plant.arm[1].wrist, wrist);
@@ -4200,7 +4199,7 @@ static void plant_pose(const Units *u, bool action, bool aiming, bool reloading,
   if (d.plant.trigger_release || articulated_arm > 0 || cover_bend) {
     TfpGraftMatrix wrist;
     TfpGraftMatrix held = d.plant.arm[1].wrist;
-    if (d.plant.trigger_release && reloading && d.grip.reload_empty && !action && elapsed <= 80 &&
+    if (d.plant.trigger_release && reloading && d.grip.reload_start_ammo == RELOAD_AMMO_EMPTY && !action && elapsed <= 80 &&
         d.plant.trigger_contact_at && d.now >= d.plant.trigger_contact_at &&
         d.now - d.plant.trigger_contact_at <= 80) {
       held = tfp_graft_product(&d.plant.trigger_contact_offset, &on_socket[wrists[1]]);
