@@ -2572,6 +2572,11 @@ static ReloadAmmo reload_bolt_ammo(const Units *u) {
   return feed[0] ? RELOAD_AMMO_MAGAZINE : RELOAD_AMMO_EMPTY;
 }
 
+static float reload_carry_gap(void) {
+  return d.vis.has_entry_wrist && d.grip.reload_home > 0
+      ? grip_gap(d.vis.entry_wrist, d.grip.reload_wrist_home) : INFINITY;
+}
+
 /* The left arm (nodes 10, 12, 13) of the game's own pose reached onto the fitted grip's node in
  * node 7's frame (the rig's presentation root, which nothing of this mod writes), the fingers closed round it; written as the
  * drive writes (the game's record kept for restore() after the draw); only joints that differ. With carry_pose, return the
@@ -2621,8 +2626,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
       memcpy(d.grip.reload_path_wrist, d.vis.entry_wrist, sizeof d.grip.reload_path_wrist);
     }
   }
-  const float carry_gap = d.vis.has_entry_wrist && d.grip.reload_home > 0
-      ? grip_gap(d.vis.entry_wrist, d.grip.reload_wrist_home) : INFINITY;
+  const float carry_gap = reload_carry_gap();
   const bool guided = fitted_reload_return && fitted && (aiming || reload_allowed);
   float return_gap = d.vis.entry_m;
   float approach = tfp_reload_grip_approach(d.grip.reload_home, carry_gap);
@@ -2830,8 +2834,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   d.grip.ik.track_target = have && same_grip;
   /* Keep the native magazine movement as the base while the remaining
    * fitted correction winds down, including on the unplanted rig. */
-  const bool follow_magazine = guided && !d.on && !aimed_reload &&
-                               d.grip.reload_start_ammo == RELOAD_AMMO_CHAMBERED;
+  const bool follow_magazine = guided && !d.on && !aimed_reload && magazine_reload;
   d.grip.ik.release_with_animation = (carry_pose || follow_magazine) && reloading && !wanted &&
       d.grip.reload_retention == TFP_RELOAD_GRIP_RELEASED;
   /* Let the hip reach approach from one sampled chain. The last
@@ -2856,10 +2859,10 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
       d.grip.aim_reload.started = 0;
       if (!native_contact) have = false;
     }
-    /* On a chambered hip reload the flag can arrive one draw before the
+    /* On a hip reload the flag can arrive one draw before the
      * native wrist departs. Start release time at that seated sample. */
-    const bool seated_release = !d.on && guided && same_grip && reloading && first_reload_draw &&
-        at_carry && !aiming && !have && d.grip.reload_retention == TFP_RELOAD_GRIP_RELEASED &&
+    const bool seated_release = follow_magazine && same_grip && reloading && first_reload_draw &&
+        carry_gap <= .01f && !have && d.grip.reload_retention == TFP_RELOAD_GRIP_RELEASED &&
         d.grip.ik.reaching && d.grip.ik.eased >= 1;
     r = tfp_offhand_step(&d.grip.ik, &arm[0], &arm[1], &arm[2], have ? &aim : NULL, have, seated_release ? 0 : seconds);
     if (returning && have && r.reason == TFP_OG_EASING) d.grip.reload_return_gap = r.to_target_m;
@@ -3500,8 +3503,7 @@ static void hand_sample(const Units *u, bool written, bool reloading) {
                        .right_plant = d.plant.arm[1].share, .fire_down = d.fire, .reloading = reloading};
   sample.native_grip_gap = d.vis.entry_own_m;
   sample.reload_home_gap = d.grip.reload_home;
-  sample.reload_carry_gap = d.vis.has_entry_wrist && d.grip.reload_home > 0
-      ? grip_gap(d.vis.entry_wrist, d.grip.reload_wrist_home) : INFINITY;
+  sample.reload_carry_gap = reload_carry_gap();
   sample.has_vault_mount = written && (d.owned & VAULT_ROOT_BIT);
   if (sample.has_vault_mount) {
     memcpy(sample.vault_offset, d.vault.offset, sizeof sample.vault_offset);
@@ -4046,7 +4048,8 @@ static void plant_pose(const Units *u, bool action, bool aiming, bool reloading,
          * starts here, so only subsequent draw intervals count. */
         if (!reloading || (d.plant.has_support_grip && d.plant.arm[side].share == 1 &&
                            !aiming && d.grip.reload_retention == TFP_RELOAD_GRIP_RELEASED &&
-                           d.grip.reload_start_ammo == RELOAD_AMMO_CHAMBERED)) continue;
+                           (d.grip.reload_start_ammo == RELOAD_AMMO_CHAMBERED ||
+                            (d.grip.reload_start_ammo == RELOAD_AMMO_EMPTY && reload_carry_gap() <= .01f)))) continue;
       }
       if (d.plant.support_release == PLANT_SUPPORT_REACH) {
         if (holding) {

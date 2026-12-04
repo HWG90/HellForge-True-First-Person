@@ -9194,3 +9194,23 @@ receiver-relative wrist positions for these fitted tactical reloads.
 [Directional measurements](../../../work/tests/reload-wrist-path.nUZ1pOuF/trajectory.json),
 [Liberator comparison](../../../work/tests/liberator-carried-release.A8O3QIN3/liberator-moving-reload-half-speed.mp4)
 and [Adjudicator comparison](../../../work/tests/adjudicator-carried-release.LB7HvMhV/adjudicator-moving-reload-half-speed.mp4).
+
+### Empty-magazine handoff in the regular rig
+
+The RC16 Liberator opened a moving empty reload with 14.217 mm of support
+wrist movement with Animated Arms off and 34.840 mm with it on. The native
+wrist moved under 0.04 mm in both cases. The fitted hand now keeps its
+opening sample when the native wrist is within 10 mm of learned carry.
+The arms-off solver fades the grip correction with the moving native
+joints through magazine work. The empty-reload return still waits for the
+chamber and native carry cues.
+
+With the same four fitted parts the revised opening steps were 0.013 mm
+off and 0.025 mm on. Both reloads lasted 90 draws, ejected the empty
+magazine, loaded 45 rounds and spent one spare. The support wrist matched
+native position on all 17 insertion samples per setting. The fitted target
+returned on draw 90 in both builds. The revised arms-off wrist reached the
+native path within 1 mm on draw nine and regained standing contact 101 ms
+after reload exit. Arms-on contact returned in 100 ms.
+[Before and after measurements](../../../work/tests/liberator-empty-handoff.Fn8GjwUQ/empty-score.json)
+and [half-speed comparison](../../../work/tests/liberator-empty-handoff.Fn8GjwUQ/liberator-empty-reload-half-speed.mp4).
