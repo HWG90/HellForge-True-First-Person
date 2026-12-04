@@ -8006,6 +8006,26 @@ in-game comparison with the candidate at both frame rates.
 [RC4 shoulder guides and drawn joints](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-elbow-guide.JLTPRP6H/guide-report.json) ·
 [C guide replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-elbow-guide.JLTPRP6H/replay-report.json)
 
+#### Match the live aim comparison to the loaded build and draw rate
+
+The comparison runner has separate palette readers for RC4 and the
+combined rifle and elbow candidate. It checks the live module code
+against its build, pairs recorded draws with the native aim event,
+and scores port, camera, palm and elbow motion. Comparisons require
+the same fitted parts, route and measured draw rate.
+
+The new runner completed both standing and strafing baselines with
+both arm settings on RC4. At a median draw interval of 33.3 ms, the
+largest visible port step by velocity was 84.4–84.9 mm standing and
+80.8–82.7 mm strafing. The palm point stayed within 0.17 mm of the
+grip. Both runs restored the Adjudicator and settings and consumed
+no ammunition. Candidate verification correctly rejected the active
+RC4 session. The 120 FPS comparison still needs live measurements.
+
+[Comparison runner](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/aim-elbow-trial/0820c89/comparison/run.sh) ·
+[Standing RC4 scores](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/aim-acceptance.JZqMacbU/standing-score.json) ·
+[Strafing RC4 scores](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/aim-acceptance.JZqMacbU/moving-score.json)
+
 [Hip and full-aim control](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/report.json) ·
 [Full-aim move ordering](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/provenance/move-ordering.json) ·
 [C replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/adjudicator-ads/replay.log)
