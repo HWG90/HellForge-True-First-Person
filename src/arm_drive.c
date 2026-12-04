@@ -2319,6 +2319,10 @@ static void vis_begin(const Units *u, bool drive_on) {
   d.vis.on = false, d.vis.has_written = false, d.vis.has_entry_wrist = false;
   d.vis.grip = 0, d.vis.entry_node_m = d.vis.entry_m = d.vis.entry_own_m = INFINITY;
   v->frames++, v->drive_frames += drive_on, v->reach_on = d.visible_hand;
+  /* A one-handed sidearm can skip the fitted reach entirely. Observe the
+   * receiver here so returning to the same rifle starts a fresh raise. */
+  if (u->rig_ref != d.vis.rig_ref || u->weapon_ref != d.vis.gun_ref)
+    d.grip.raising_fitted_weapon = true;
   /* round 73: the gun's units as the game left them (the float), whether or not a grip is fitted */
   d.vis.tree_on = !u->gun_away && u->weapon, d.vis.world = u->world, d.vis.rig = u->rig, d.vis.rig_ref = u->rig_ref;
   d.vis.gun = u->weapon, d.vis.gun_ref = u->weapon_ref, d.vis.body = u->body, d.vis.body_ref = u->body_ref;
@@ -2610,8 +2614,6 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   const bool fitted = d.grip.on && !d.grip.one_handed && !u->gun_away && u->weapon && d.vis.on && d.vis.gun == u->weapon;
   if (u->rig_ref != d.grip.reload_rig || u->weapon_ref != d.grip.reload_weapon ||
       d.vis.grip_ref != d.grip.reload_grip || d.vis.grip_node != d.grip.reload_node) {
-    if (u->rig_ref != d.grip.reload_rig || u->weapon_ref != d.grip.reload_weapon)
-      d.grip.raising_fitted_weapon = true;
     d.grip.reload = (TfpReloadGrip){0};
     d.grip.reload_retention = TFP_RELOAD_GRIP_IDLE;
     d.grip.reload_capture = (TfpReloadCapture){0};
