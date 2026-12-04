@@ -9407,3 +9407,10 @@ spare and finished with five rounds.
 | arms-on-leave | 140 | 0.043 mm | 0.164 mm |
 
 [Before and after, aim entry](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/eruptor-pinned-aim.oD4DAwDz/eruptor-aim-comparison.mp4)
+
+The fitted Liberator repeated the same four empty reload passes on
+`9b5a9cb` in session `6a58548ec8914f6d95267c0ca959bfb0`.
+The support wrist followed the native magazine animation through draws
+10–54 in each pass, with a peak difference below 0.01 mm. It landed
+on the fitted grip on draw 62 of 90. Each pass used one spare and
+finished with 45 rounds.
