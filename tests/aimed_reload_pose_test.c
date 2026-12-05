@@ -343,7 +343,51 @@ static bool fitted_grasp_shares_non_thumb_fingers(void) {
          straight[tip].basis[0] == 1 && straight[tip].position[0] == joint.values[12];
 }
 
+static bool diligence_keeps_a_clear_return_path(void) {
+  const TfpGraftMatrix mount = {.values = {0,1,0,0, -1,0,0,0, 0,0,1,0, .08f,-.04f,.03f,1}};
+  const unsigned joints[] = {TFP_OG_UPPER, TFP_OG_FORE, TFP_OG_HAND};
+  TfpGraftLocal pose[TFP_GRAFT_JOINTS] = {0}, original[TFP_GRAFT_JOINTS];
+  TfpGraftMatrix arm[3];
+  memcpy(arm, aimed, sizeof arm);
+  const TfpGraftMatrix home = reach_wrist(arm);
+  for (unsigned i = 0; i < 3; ++i)
+    arm[0].values[12+i] += tfp_vertical_grip_wrist.values[12+i] - home.values[12+i];
+  arm[0].values[12] += .060f;
+  arm[0] = tfp_graft_product(&arm[0], &mount);
+  for (unsigned i = 0; i < 3; ++i) tfp_graft_set_local(&pose[joints[i]], &arm[i]);
+  memcpy(original, pose, sizeof original);
+  d.map.parent[TFP_OG_UPPER] = TFP_GRAFT_RIG_ROOT;
+  d.map.parent[TFP_OG_FORE] = 10;
+  d.map.parent[TFP_OG_HAND] = RIG_ELBOW;
+  d.now = 1120;
+  d.grip.aim_reload.grip_return_at = 1000;
+  d.grip.aim_reload.chambered_return = true;
+  lift_diligence_return(pose, &mount);
+  if (memcmp(original, pose, sizeof pose)) return false;
+  d.vis.diligence_vertical = true;
+  d.grip.aim_reload.chambered_return = false;
+  lift_diligence_return(pose, &mount);
+  if (memcmp(original, pose, sizeof pose)) return false;
+  d.grip.aim_reload.chambered_return = true;
+  const TfpGraftMatrix was = reach_wrist(arm);
+  lift_diligence_return(pose, &mount);
+  for (unsigned i = 0; i < 3; ++i) {
+    const TfpGraftMatrix next = tfp_graft_local_matrix(&pose[joints[i]]);
+    if (i && memcmp(next.values + 12, arm[i].values + 12, 3*sizeof(float))) return false;
+    arm[i] = next;
+  }
+  const TfpGraftMatrix wrist = reach_wrist(arm), before = tfp_graft_relative(&was, &mount), after = tfp_graft_relative(&wrist, &mount);
+  d.vis.diligence_vertical = false;
+  d.grip.aim_reload.chambered_return = false;
+  d.grip.aim_reload.grip_return_at = 0;
+  return fabs(after.values[13] - before.values[13] - .041) < .0005 &&
+      fabs(after.values[12] - before.values[12]) < .0005 && fabs(after.values[14] - before.values[14]) < .0005 &&
+      diligence_return_lift(.267, 0) == 0 && diligence_return_lift(.002, 0) == 0 &&
+      fabs(diligence_return_lift(.060, 185) - .0205) < .00001 && diligence_return_lift(.060, 210) == 0;
+}
+
 int main(void) {
+  if (!diligence_keeps_a_clear_return_path()) { fputs("The Diligence return missed its arc or changed an unrelated pose.\n", stderr); return 1; }
   if (!fitted_grasp_shares_non_thumb_fingers()) { fputs("The fitted grasp changed its fingers or lost the separate thumb pose.\n", stderr); return 1; }
   if (!straight_thumb_reacquires_its_carry_pose()) { fputs("Straight thumb return moved an unrelated joint or missed its carry pose.\n", stderr); return 1; }
   if (!empty_reload_keeps_ring_contact()) { fputs("Ring finger left the grip during empty reload.\n", stderr); return 1; }
