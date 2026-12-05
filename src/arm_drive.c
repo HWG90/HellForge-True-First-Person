@@ -180,6 +180,7 @@ typedef struct Api { uint64_t set_local, update_unit; } Api;
 #define ERUPTOR_RESOURCE UINT64_C(0xb6aff2195568767f)
 #define ERUPTOR_RECEIVER UINT64_C(0x80f1a156d9fa1e36)
 #define ADJUDICATOR_RESOURCE UINT64_C(0x5fecab819f96a3e8)
+#define DILIGENCE_RESOURCE UINT64_C(0x03e67a19b07c6523)
 #define LIBERATOR_RESOURCE UINT64_C(0x968211c0033dce64)
 #define PENETRATOR_RESOURCE UINT64_C(0x43cb1033961a2276)
 enum { VAULT_ROOT_SLOT = TFP_GRAFT_JOINTS, OWNED_LOCALS = TFP_GRAFT_JOINTS + 1 };
@@ -2656,7 +2657,8 @@ static ReloadAmmo reload_bolt_ammo(const Units *u) {
     if (!rd(u->weapon_descriptor, &resource, sizeof resource)) return RELOAD_AMMO_UNKNOWN;
     const bool liberator = receiver == LIBERATOR_RESOURCE && (resource == LIBERATOR_RESOURCE || resource == PENETRATOR_RESOURCE);
     const bool eruptor = receiver == ERUPTOR_RECEIVER && resource == ERUPTOR_RESOURCE;
-    if (!liberator && !eruptor) return RELOAD_AMMO_UNKNOWN;
+    const bool diligence = receiver == DILIGENCE_RESOURCE && resource == DILIGENCE_RESOURCE;
+    if (!liberator && !eruptor && !diligence) return RELOAD_AMMO_UNKNOWN;
   }
   if (!ptr(mem()->game + 0x3326648, &manager) ||
       !fp_map(mem(), manager + 0x20, u->weapon_entity, 4096, &index) ||
