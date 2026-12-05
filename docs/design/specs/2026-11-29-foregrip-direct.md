@@ -10115,3 +10115,9 @@ In run `2ff11a2fccae4062ae2df2eac745175f`, the returning hand finished the reach
 RC33 Riggs’ Room runs `7e4b1b03c8024fb19e00fc4715377bc6` and `e1e0d89565674e66b5884f8b95b0be1b` recorded eight strafing tactical reloads at 30 FPS with the same four mounted attachments. Each run tested Steady arms on and off. The first run released Aim after contact or early in the reload. For the second run the late input moved 130 ms earlier. On the first draw with Aim released, the palm was still 4.3 mm from its pre-reload contact point with Steady arms on and 4.9 mm away with it off. Both reaches finished on the next draw.
 
 Across all eight takes, sustained contact began 66–68 ms after the last reload draw. Each reload finished with 46 rounds and consumed one spare. In both takes that released Aim during the reach, the palm stayed within 0.2 mm of its original contact point for the remainder of the action window.
+
+### Pressing Aim again during a seated wrist turn
+
+Riggs’ Room runs `27403f394f29419b913151d2ba0c6d6e` (RC33) and `f7764eb63ae241d49aedc023151e2d04` (candidate) recorded the fitted Adjudicator at 30 FPS in both Steady arms settings. After a strafing tactical reload the player released shoulder aim, then pressed Aim again four draws later. Separate controls kept Aim released. The reference was the settled pre-reload wrist orientation relative to the foregrip. Every draw in each reversal window was captured.
+
+With Steady arms on, RC33 continued turning toward hip from 11.77° to 19.61° after the second press. With it off, the angle grew from 12.84° to 20.60°. On the candidate the angle to the shoulder pose decreased on the next draw in both takes, from 7.44° to 7.01° and from 8.35° to 7.85° respectively. The palm stayed within 0.11 mm of the fitted handle from the second press through the next ten draws. When Aim remained released, both builds completed the turn toward hip. The recordings used different range lighting.
