@@ -4919,7 +4919,23 @@ static struct {
   unsigned count, nodes;
 } carry_pool;
 
-void tfp_arm_drive_reset_carry(void) { carry_anchor = (TfpCarryAnchor){0}; }
+typedef struct {
+  uintptr_t world;
+  uint32_t rig, receiver, original, replacement;
+  TfpGraftMatrix seat;
+  bool chambered, finished;
+} MagazineLift;
+static bool magazine_lift_trial;
+static MagazineLift magazine_lift;
+
+void tfp_arm_drive_set_magazine_lift(bool enabled) {
+  magazine_lift_trial = enabled;
+  magazine_lift = (MagazineLift){0};
+}
+void tfp_arm_drive_reset_carry(void) {
+  carry_anchor = (TfpCarryAnchor){0};
+  magazine_lift = (MagazineLift){0};
+}
 
 static bool carry_pool_graph(uintptr_t owner, const uint8_t *moves,
                              const TfpArmSkinMesh *skin, const TfpGraftMatrix *socket) {
@@ -5006,6 +5022,77 @@ static bool carry_pool_arm_pieces(const Units *u, uintptr_t rig_worlds,
   return true;
 }
 
+/* Experimental presentation of the standard Liberator magazine in hip view.
+ * Only the replacement's queued graph copy is posed. The original magazine
+ * supplies the seat before the reload and retains its authored removal. */
+static TfpCarryTrialResult magazine_lift_pool(const Units *u, const TfpSnapshot *s, TfpCarryIndexedWriter writer) {
+  uint64_t resource;
+  if (s->aiming || s->shoulder_aim || !u->weapon_descriptor ||
+      !rd(u->weapon_descriptor, &resource, sizeof resource) || resource != LIBERATOR_RESOURCE ||
+      !d.vis.on || d.vis.rig != u->rig || d.vis.gun != u->weapon ||
+      !d.grip.fingers.fitted_grasp || unit(d.vis.grip_ref) != d.vis.grip) {
+    magazine_lift = (MagazineLift){0};
+    return TFP_CARRY_TRIAL_IDLE;
+  }
+  if (magazine_lift.world != u->world || magazine_lift.rig != u->rig_ref || magazine_lift.receiver != u->weapon_ref)
+    magazine_lift = (MagazineLift){.world=u->world, .rig=u->rig_ref, .receiver=u->weapon_ref};
+  if (s->reloading && (!magazine_lift.original || !magazine_lift.chambered || magazine_lift.finished)) return TFP_CARRY_TRIAL_IDLE;
+  Tree tree;
+  if (!gun_tree(u, &tree)) return TFP_CARRY_TRIAL_IDLE;
+  const Part *mag = NULL;
+  for (unsigned i = 1; i < tree.count; ++i) {
+    const Part *part = &tree.units[i];
+    uintptr_t names;
+    uint32_t count, model, mesh;
+    if (part->parent != u->weapon || !part_owner(u->world, part) ||
+        !u32(part->object + L_UNIT_NODES, &count) || count != 18 ||
+        !ptr(part->object + L_UNIT_NAMES, &names) || !u32(names + 8, &model) || model != UINT32_C(0x81d6f519) ||
+        !u32(names + 17*4, &mesh) || mesh != UINT32_C(0x2737dd24)) continue;
+    if (mag) return TFP_CARRY_TRIAL_IDLE;
+    mag = part;
+  }
+  TfpGraftMatrix body, grip;
+  if (!mag || !world_of(mag->object, 9, &body) || !world_of(d.vis.grip, d.vis.grip_node, &grip)) return TFP_CARRY_TRIAL_IDLE;
+  const TfpGraftMatrix local = tfp_graft_relative(&body, &grip);
+  if (!s->reloading) {
+    magazine_lift.original = mag->ref;
+    magazine_lift.replacement = 0;
+    magazine_lift.seat = local;
+    magazine_lift.chambered = reload_bolt_ammo(u) == RELOAD_AMMO_CHAMBERED;
+    magazine_lift.finished = false;
+    return TFP_CARRY_TRIAL_IDLE;
+  }
+  if (mag->ref == magazine_lift.original) return TFP_CARRY_TRIAL_IDLE;
+  if (magazine_lift.replacement && mag->ref != magazine_lift.replacement) {
+    magazine_lift.finished = true;
+    return TFP_CARRY_TRIAL_IDLE;
+  }
+  magazine_lift.replacement = mag->ref;
+  const float distance = grip_gap(local.values + 12, magazine_lift.seat.values + 12);
+  float blend = fminf(1, fmaxf(0, (distance-.015f)/.095f));
+  blend *= blend*(3-2*blend);
+  TfpGraftMatrix wrist, shift = {.values = {[0]=1,[5]=1,[10]=1,[15]=1}};
+  uintptr_t scene;
+  if (!world_of(u->rig, RIG_HAND, &wrist) || !ptr(u->world + TFP_SKIN_WORLD_SCENE, &scene)) return TFP_CARRY_TRIAL_REFUSED;
+  const float contact[3] = {-.048748f,-.054618f,-.149569f};
+  for (unsigned j=0;j<3;++j) {
+    float at = body.values[12+j];
+    for (unsigned i=0;i<3;++i) at += contact[i]*body.values[4*i+j];
+    shift.values[12+j] = blend*(wrist.values[12+j]-at);
+  }
+  carry_pool.count = carry_pool.nodes = 0;
+  if (!carry_pool_graph(mag->object, NULL, NULL, NULL) || carry_pool.nodes != 18 ||
+      !tfp_carry_prepare_graph_copies(carry_pool.graphs, carry_pool.ids, carry_pool.moves, 1, &shift,
+                                     carry_pool.posed, CARRY_NODES, carry_pool.copies))
+    return TFP_CARRY_TRIAL_REFUSED;
+  const TfpCarryQueueWork work = {.messages=carry_pool.messages, .edits=carry_pool.edits, .missing=carry_pool.missing,
+                                  .message_capacity=CARRY_MESSAGES, .graph_capacity=1, .required_graphs=1};
+  if (!tfp_carry_update_pool((const TfpCarryNativeScene *)scene, carry_pool.copies, carry_pool.moves, 1, work, writer))
+    return TFP_CARRY_TRIAL_REFUSED;
+  magazine_lift.finished = distance < .012f;
+  return TFP_CARRY_TRIAL_APPLIED;
+}
+
 TfpCarryTrialResult tfp_arm_drive_carry_pool(uintptr_t world, uint64_t now, TfpCarryIndexedWriter writer,
                                            const TfpArmSkinFrame *prepared_skin) {
   uintptr_t main_world;
@@ -5029,6 +5116,7 @@ TfpCarryTrialResult tfp_arm_drive_carry_pool(uintptr_t world, uint64_t now, TfpC
     tfp_arm_drive_reset_carry();
     return TFP_CARRY_TRIAL_IDLE;
   }
+  if (magazine_lift_trial) return magazine_lift_pool(&u, &s, writer);
   TfpGraftMatrix view_pose, placement;
   if (!ptr(world + TFP_SKIN_WORLD_SCENE, &scene) || !ptr(u.rig + L_UNIT_LINKS, &links) ||
       !rd(links, rig_links, sizeof rig_links) || !tfp_graft_view_node(rig_links, &view) ||

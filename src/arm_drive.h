@@ -534,6 +534,7 @@ typedef enum TfpCarryTrialResult { TFP_CARRY_TRIAL_IDLE, TFP_CARRY_TRIAL_APPLIED
 TfpCarryTrialResult tfp_arm_drive_carry_pool(uintptr_t world, uint64_t now, TfpCarryIndexedWriter writer,
                                            const TfpArmSkinFrame *prepared_skin);
 void tfp_arm_drive_reset_carry(void);
+void tfp_arm_drive_set_magazine_lift(bool enabled);
 bool tfp_arm_drive_body_skin_scene(uint64_t world, uint64_t binding, uint64_t rig_worlds,
                                   uint32_t ref, const TfpArmSkinMesh *meshes);
 uint64_t tfp_arm_drive_kept_take(void);

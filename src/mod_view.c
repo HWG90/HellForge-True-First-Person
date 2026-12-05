@@ -70,7 +70,7 @@ static const HfApi *hf;
 static HfMod *owner;
 #ifdef TFP_FEEL
 static bool casing_align_hooked, casing_update_hooked;
-static bool carry_pool_trial;
+static bool carry_pool_trial, magazine_lift_trial;
 static void *casing_move_original, *casing_update_original;
 static volatile LONG casing_align_thread, casing_other_thread;
 static volatile LONG casing_results[TFP_CASING_RESULTS];
@@ -1639,7 +1639,7 @@ static void arms_tick(void) {
   shake_try_poll(now);
   piece_try_poll(now);
   casing_align_tick();
-  if (carry_pool_trial) carry_pool_tick(now);
+  if (carry_pool_trial || magazine_lift_trial) carry_pool_tick(now);
 #endif
   const bool wanted = (arms_live || arms_bend) && wire.controller.enabled;
   /* Round 63: with Animated arms off the game's own arms are posed by the game's IK onto the gun's IK_left, so the hook is
@@ -2588,15 +2588,16 @@ static void start(void) {
 #ifdef TFP_FEEL
         static const char *const arm_files[] = {"arms_live_keep.txt", "arms_live_restore.txt", "arm_bend.txt", "rest_trace.txt", "grip_off.txt", "game_ik_off.txt",
                                                 "visible_hand_on.txt", "arm_points.txt", "arms_prepare.txt", "arms_draw.txt", "visible_hand_off.txt",
-                                                "shake_trace.txt", "hand_trace.txt", "carry_pool_trial.txt"};
+                                                "shake_trace.txt", "hand_trace.txt", "carry_pool_trial.txt", "magazine_lift_trial.txt"};
         bool *const arm_switches[] = {&arms_keep, &arms_restore, &arms_bend, &arms_rest_trace, &grip_off, &game_ik_off, &visible_hand_on, &arm_points,
-                                      &arms_prepare_file, &arms_draw, &visible_hand_off, &shake_trace, &hand_trace, &carry_pool_trial};
+                                      &arms_prepare_file, &arms_draw, &visible_hand_off, &shake_trace, &hand_trace, &carry_pool_trial, &magazine_lift_trial};
         for (unsigned i = 0; i < sizeof arm_files / sizeof *arm_files; ++i) {
           strcpy(slash + 1, arm_files[i]);
           FILE *arm_file = fopen(parts_path, "r");
           if (arm_file) fclose(arm_file);
           *arm_switches[i] = arm_file != NULL;
         }
+        tfp_arm_drive_set_magazine_lift(magazine_lift_trial && !carry_pool_trial);
         tfp_arm_drive_set_hand_trace(hand_trace);
         strcpy(slash + 1, "vault_mount_on.txt");
         FILE *vault_mount_file = fopen(parts_path, "r");
