@@ -272,3 +272,40 @@ placement and camera configuration passed their checksum checks.
 In Riggs’ Room session `5caedd85f7984844b339ba1fddbe625a`, Page Up queued Normal aim on a fitted Liberator. Switching to the sidearm before releasing Aim cancelled that request. Returning to the same Liberator and repeating Page Up followed by aim release opened its placement editor. The recording shows the editor on the second take. The harness used an unrecognized key name for its final Escape command, so that run verifies cancellation on swap and reopening on the rifle. Manual dismissal was outside the verified sequence.
 
 Session `4cdbe871fc1447138746edb597b7ee88` exercised Escape on the published RC29 DLL. In the fitted Liberator's Normal aim editor, holding the right arrow moved the displayed right offset from about 7.6 cm to 18.1 cm. Escape closed the editor. Reopening it on the same rifle showed the original offset again. Escape closed it a second time. The settings file matched its initial bytes after each dismissal and the game retained focus.
+
+### RC55 release from shoulder aim at 30 FPS
+
+Riggs’ Room session `4d8cc063215a4dad926e200e09104f39` loaded the
+published RC55 DLL and used the fitted Liberator at the saved 90°
+field of view. Both Steady Arms modes ran a standing Aim release,
+a release while moving diagonally, and a release after switching to
+the sidearm and back with Aim held. A fresh Page Up request also
+opened after Aim release and Escape dismissed it without saving.
+
+The same rifle stayed the first-person target during each measured
+release. The foregrip moved 0.03–0.80 mm in the first draw after
+normal Aim release. The largest subsequent draw steps were
+31.49–33.07 mm, about 133 ms into the lowering motion. The measured
+palm step relative to the foregrip stayed below 0.18 mm. Opening the
+queued editor kept consecutive grip steps below 2.18 mm. An earlier
+moving take produced a 152 mm change when the camera and rig
+samples fell in different update phases. The recorded optic moved
+23 pixels at that moment, in the same range as the other lowering
+takes. The repeated capture agreed with the video.
+
+The original RC29 clip used a different order. It released Aim on
+the sidearm before switching back to the Liberator. RC55 repeated
+that order with both Steady Arms settings. The queued editor
+cancelled on the sidearm handoff, Aim released on that weapon, and
+the Liberator returned to hip view. A large support-palm reposition
+occurred at the start of the rifle draw. The reconstructed glove
+was below the 720-pixel viewport on both affected draws at 90°.
+Reprojecting the same poses at 115° put part of the glove inside
+the viewport. That FOV was evaluated from the capture and still
+needs a live comparison. The original weapon, ammo and settings
+were restored.
+
+[Shoulder release footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-shoulder-rc29-order.DZZ3MNp8/shoulder-release-comparison.mp4) ·
+[Standing, moving and editor draw measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-shoulder-snap-retake.8HINTOqr/shoulder-return.json) ·
+[RC29-order input and draw measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-shoulder-rc29-order.DZZ3MNp8/rc29-order.json) ·
+[Glove visibility measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-shoulder-rc29-order.DZZ3MNp8/glove-visibility.json)
