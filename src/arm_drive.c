@@ -2516,6 +2516,14 @@ static bool aimed_reload_reach(const Units *u, const TfpGraftMatrix *mount, bool
     fitted_palm(&new_wrist, new_palm);
     if (palm_on_handle(old_palm) && palm_on_handle(new_palm)) {
       retarget = d.grip.aim_reload.planted;
+      if (!retarget && d.grip.aim_reload.retained_handoff) {
+        /* The palm may already be seated mid-turn. A second Aim edge can
+         * reverse the wrist from its displayed pose without another reach. */
+        const TfpGraftMatrix drawn = reach_wrist(d.grip.aim_reload.drawn);
+        double palm[3];
+        fitted_palm(&drawn, palm);
+        retarget = palm_on_handle(palm);
+      }
       if (retarget) d.grip.aim_reload.retained_handoff = true;
     }
   }

@@ -118,7 +118,44 @@ static bool finishes_regrip(bool release, unsigned *arrived) {
   return *arrived > 5 && d.grip.aim_reload.planted;
 }
 
+/* A second Aim press while the seated wrist is still rotating toward hip
+ * should turn it back from the displayed pose. */
+static bool reverses_seated_turn(void) {
+  const Units units = {0};
+  const TfpGraftMatrix mount = {.values = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1}};
+  const TfpGraftMatrix shoulder = reach_wrist(aimed);
+  TfpGraftMatrix arm[3], target;
+  TfpOffhandResult result;
+  memset(&d.grip, 0, sizeof d.grip);
+  memcpy(arm, aimed, sizeof arm);
+  memcpy(d.grip.aim_reload.drawn, aimed, sizeof aimed);
+  memcpy(d.grip.aim_reload.landing, aimed, sizeof aimed);
+  memcpy(d.grip.aim_reload.hold, aimed, sizeof aimed);
+  memcpy(d.grip.aim_reload.carry, lowered, sizeof lowered);
+  d.grip.aim_reload.has_hold = d.grip.aim_reload.has_carry = true;
+  d.grip.aim_reload.planted = d.grip.aim_reload.aiming = true;
+  float before = 0;
+  for (unsigned frame = 0; frame < 18; ++frame) {
+    d.now = 1000 + frame * 33;
+    if (!aimed_reload_reach(&units, &mount, frame >= 3, false, false, .033, arm, &target, &result)) return false;
+    const TfpGraftMatrix wrist = reach_wrist(arm);
+    const float gap = grip_gap(wrist.values, shoulder.values);
+    double palm[3], error[3];
+    fitted_palm(&wrist, palm);
+    tfp_og_sub(palm, tfp_gf_handle_at, error);
+    if (tfp_og_len(error) > .0005 || result.weight < .999f) return false;
+    if (frame == 2) before = gap;
+    if (frame == 4 && !(gap < before && before > .001f)) {
+      fprintf(stderr, "Seated wrist direction error before and after pressing Aim: %.4f -> %.4f\n", before, gap);
+      return false;
+    }
+    if (frame == 17 && gap > .0001f) return false;
+  }
+  return true;
+}
+
 int main(void) {
+  if (!reverses_seated_turn()) return 1;
   unsigned held, released;
   if (!finishes_regrip(false, &held) || !finishes_regrip(true, &released) || released != held) {
     fputs("Releasing shoulder aim interrupted the return to the fitted grip.\n", stderr);
