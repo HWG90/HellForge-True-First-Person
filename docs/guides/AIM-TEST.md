@@ -490,3 +490,32 @@ both arm options enabled.
 [Four-way wrist comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-redraw-missing-rig.OU1GZ1XW/worn-sync-matrix.json) ·
 [Liberator redraw footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-redraw-missing-rig.OU1GZ1XW/liberator-redraw-comparison.mp4) ·
 [Exact staged source patch](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-redraw-missing-rig.OU1GZ1XW/staged/source.patch)
+
+### Moving reloads on the redraw trial
+
+The same `7789e42` DLL ran seven Liberator and five Adjudicator reloads
+at the saved 90° FOV in Riggs’ Room. Both movement axes were already
+active before reload and continued through its end. The fitted rifles
+covered partial and empty reloads, a direction reversal, held shoulder
+aim on the Liberator, and a diagonal reload after a sidearm round
+trip on each rifle. Both post-swap takes used Steady Arms off.
+
+The glove met the replacement magazine on its first visible draw in
+all 12 takes and held contact through seating across 83 visible draws.
+Once the palm reached the foregrip, the greatest departure was 2.21 mm.
+Nine matched takes returned within 3.4 ms of RC55. The Liberator
+direction-reversal take returned 35.4 ms later, about one draw at
+30 fps. The queue log recorded successful redraw refreshes before
+both post-swap reloads. The active reload intervals had no refresh
+attempts.
+
+The cleaned release candidate `41ea322` retains the queue refresh
+and its 867-check native queue suite. The full archive's three
+unpacked mods imported into an isolated HellForge install, and the
+TFP-only archive replaced RC55 in a separate install. Both paths
+produced the same candidate DLL. This receipt covers the archive and
+launcher import checks. The packaged DLL awaits the same live checks.
+
+[Matched reload measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-redraw-reload-retake.ePg6vPUO/reload-regression.json) ·
+[Liberator and Adjudicator footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-redraw-reload-retake.ePg6vPUO/moving-reload-comparison.mp4) ·
+[Candidate package receipt](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc56-redraw-release-candidate.xv3qM8JN/staged/receipt.json)
