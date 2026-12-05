@@ -255,7 +255,24 @@ static bool clears_fitted_handle(void) {
   return !grip_return_shape(0, false, sample) && !grip_return_shape(205, false, sample) && !grip_return_shape(NAN, true, sample);
 }
 
+/* Moving Penetrator reload with the fitted vertical grip, 107 ms before exit.
+ * This middle fingertip crossed the fitting while the other hand worked. */
+static bool returning_pad_stops_at_contact(void) {
+  TfpGraftMatrix wrist = {{0.85589665f, -0.00890186f, 0.51707351f, 0.00000000f, 0.26545525f, 0.86564285f, -0.42449740f, 0.00000000f, -0.44382128f, 0.50058419f, 0.74326313f, 0.00000000f, -0.03746227f, 0.03647625f, -0.02618331f, 1.00000000f}};
+  const TfpGraftMatrix middle[3] = {
+    {{0.52259001f, 0.02618344f, -0.85218427f, 0.00000000f, -0.36457694f, 0.91040049f, -0.19560069f, 0.00000000f, 0.77070739f, 0.41290370f, 0.48531039f, 0.00000000f, 0.09521874f, -0.00886162f, -0.01617967f, 1.00000000f}},
+    {{0.70999858f, 0.03628112f, -0.70327036f, 0.00000000f, -0.00107013f, 0.99872892f, 0.05044080f, 0.00000000f, 0.70420501f, -0.03506058f, 0.70913464f, 0.00000000f, 0.04119370f, 0.00001519f, 0.00000970f, 1.00000000f}},
+    {{0.85448871f, 0.04595454f, -0.51743829f, 0.00000000f, 0.00066456f, 0.99598447f, 0.08954970f, 0.00000000f, 0.51947293f, -0.07686228f, 0.85102548f, 0.00000000f, 0.03693801f, -0.00001657f, -0.00000080f, 1.00000000f}}
+  };
+  const double degrees = tfp_pad_open_angle(TFP_GF_MIDDLE, middle, &wrist);
+  if (fabs(degrees + 3.0625) > .13 || tfp_pad_clearance(TFP_GF_MIDDLE,middle,&wrist,0) >= -.4 ||
+      tfp_pad_clearance(TFP_GF_MIDDLE,middle,&wrist,degrees) < -.25) return false;
+  wrist.values[12] += .3f;
+  return tfp_pad_open_angle(TFP_GF_MIDDLE,middle,&wrist) == 0;
+}
+
 int main(void) {
+  if (!returning_pad_stops_at_contact()) { fputs("Fitted finger contact missed the recorded approach.\n", stderr); return 1; }
   if (!clears_fitted_handle()) { fputs("Vertical Grip return missed its fitted wrist or finger pose.\n", stderr); return 1; }
   const float approaching = first_return_step(.016f, 16);
   const float retreating = first_return_step(-.016f, 16);

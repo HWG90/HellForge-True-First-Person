@@ -4131,6 +4131,31 @@ static bool grip_return_shape(double distance_mm, bool empty, double out[11]) {
   return true;
 }
 
+#include "grip_pad_contact.h"
+
+static void clear_returning_fingertips(TfpGraftLocal *target, const TfpGraftMatrix *mount) {
+  const TfpGraftMatrix arm[] = {tfp_graft_local_matrix(&target[TFP_OG_UPPER]),
+      tfp_graft_local_matrix(&target[TFP_OG_FORE]), tfp_graft_local_matrix(&target[TFP_OG_HAND])};
+  const TfpGraftMatrix wrist = reach_wrist(arm), local = tfp_graft_relative(&wrist, mount);
+  if (!tfp_graft_rigid(&local)) return;
+  const double gap = grip_gap(local.values+12, tfp_vertical_grip_wrist.values+12);
+  if (!(gap > .012 && gap < .2)) return;
+  for (unsigned digit = 0; digit < TFP_GF_THUMB; ++digit) {
+    TfpGraftMatrix chain[3];
+    for (unsigned i = 0; i < 3; ++i)
+      chain[i] = tfp_graft_local_matrix(&target[d.grip.fingers.joint[digit][i]]);
+    const double angle = tfp_pad_open_angle(digit, chain, &local);
+    if (angle == 0) continue;
+    const double radians = angle * TFP_OG_PI/180, cosine = cos(radians), sine = sin(radians);
+    for (unsigned i = 0; i < 3; ++i) {
+      tfp_pad_open_joint(&chain[i], cosine, sine);
+      TfpGraftLocal *joint = &target[d.grip.fingers.joint[digit][i]];
+      for (unsigned row = 0; row < 3; ++row)
+        memcpy(joint->basis+3*row, chain[i].values+4*row, 3*sizeof(float));
+    }
+  }
+}
+
 static void apply_grip_return_pose(TfpGraftLocal *target, const TfpGraftMatrix *mount) {
   const TfpGraftMatrix arm[] = {tfp_graft_local_matrix(&target[TFP_OG_UPPER]),
       tfp_graft_local_matrix(&target[TFP_OG_FORE]), tfp_graft_local_matrix(&target[TFP_OG_HAND])};
@@ -4171,6 +4196,7 @@ static void apply_grip_return_pose(TfpGraftLocal *target, const TfpGraftMatrix *
         for (unsigned j = 0; j < 3; ++j) digit->basis[3*i+j] = (float)curled.r[i][j];
     }
   }
+  if (!empty) clear_returning_fingertips(target, mount);
 }
 
 static void clear_vertical_grip_on_return(TfpGraftLocal *target, const TfpGraftMatrix *rig_root) {
