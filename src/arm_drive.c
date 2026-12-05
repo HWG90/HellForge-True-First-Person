@@ -166,11 +166,12 @@ typedef struct PlantArm {
 } PlantArm;
 typedef enum { RELOAD_AMMO_UNKNOWN, RELOAD_AMMO_EMPTY, RELOAD_AMMO_MAGAZINE, RELOAD_AMMO_CHAMBERED } ReloadAmmo;
 
-typedef struct DiligenceEmptyHold {
+typedef struct EmptyGripHold {
   TfpGraftMatrix arm[3], fingers[TFP_GF_FINGERS][3];
+  float wrist[3];
   uint64_t contact_at, sampled_at, reload_at, blend_at;
   bool reloading, magazine_unchambered, chambered, seated;
-} DiligenceEmptyHold;
+} EmptyGripHold;
 
 static struct {
   bool requested, fitted, fit_in_socket, redress;
@@ -319,7 +320,7 @@ static struct {
       TfpGraftMatrix reload_pose[3];
       TfpGraftMatrix straight_thumb[3];
       float straight_wrist[3];
-      DiligenceEmptyHold empty_hold;
+      EmptyGripHold empty_hold;
       uint64_t started, reload_pose_at, grip_return_at;
       float progress, approach_speed;
       bool has_hold, has_carry, departed, planted, aiming, canceled, retained_handoff, forward_hip, reload_aimed;
@@ -427,7 +428,7 @@ static struct {
   struct {
     bool on;                 /* this draw is measured: the units below are of it */
     bool tree_on;            /* round 73: the gun's units of this draw are measured (the float), with or without a fitted grip */
-    bool diligence_vertical;
+    bool diligence_vertical, adjudicator_flashlight_grip;
     uintptr_t world;
     uintptr_t rig, rig_worlds, grip, camera, gun, body;
     uint32_t rig_ref, grip_ref, grip_node, camera_ref, gun_ref, body_ref;
@@ -2332,6 +2333,14 @@ static bool standard_vertical_grip(uintptr_t grip) {
       ptr(grip + L_UNIT_NAMES, &names) && u32(names + 4 * 2, &model_name) && model_name == UINT32_C(0xc4a53c5e) &&
       u32(names + 4 * 12, &mesh_name) && mesh_name == UINT32_C(0x3b086ad5);
 }
+
+static bool flashlight_vertical_grip(uintptr_t grip) {
+  uintptr_t names;
+  uint32_t count, model_name, mesh_name;
+  return u32(grip + L_UNIT_NODES, &count) && count == 14 &&
+      ptr(grip + L_UNIT_NAMES, &names) && u32(names + 4 * 2, &model_name) && model_name == UINT32_C(0x86fa91f4) &&
+      u32(names + 4 * 12, &mesh_name) && mesh_name == UINT32_C(0xf46d5b81);
+}
 /* The hook's entry, before any write of this mod: which grip node is the fitted one (gik_choose: the one the game's IK target
  * goes to), and the first point. */
 static void vis_begin(const Units *u, bool drive_on) {
@@ -2339,6 +2348,7 @@ static void vis_begin(const Units *u, bool drive_on) {
   uintptr_t rig_worlds, gun_worlds;
   uint32_t why;
   d.vis.on = false, d.vis.has_written = false, d.vis.has_entry_wrist = false, d.vis.diligence_vertical = false;
+  d.vis.adjudicator_flashlight_grip = false;
   d.grip.fingers.fitted_grasp = false;
   d.grip.fingers.wrapped_liberator_grip = false;
   d.vis.grip = 0, d.vis.entry_node_m = d.vis.entry_m = d.vis.entry_own_m = INFINITY;
@@ -2379,10 +2389,14 @@ static void vis_begin(const Units *u, bool drive_on) {
   uint64_t weapon_asset, receiver_asset;
   const bool standard_vertical = grip_node == 8 && standard_vertical_grip(grip);
   d.grip.fingers.fitted_grasp = standard_vertical && !d.grip.pose_on && d.grip.fingers.ok;
-  const bool standard_weapon = standard_vertical && u->weapon_descriptor && rd(u->weapon_descriptor, &weapon_asset, sizeof weapon_asset);
-  d.grip.fingers.wrapped_liberator_grip = standard_weapon && weapon_asset == LIBERATOR_RESOURCE;
-  d.vis.diligence_vertical = standard_weapon && weapon_asset == DILIGENCE_RESOURCE &&
+  const bool flashlight_vertical = grip_node == 8 && flashlight_vertical_grip(grip);
+  const bool known_weapon = (standard_vertical || flashlight_vertical) && u->weapon_descriptor &&
+      rd(u->weapon_descriptor, &weapon_asset, sizeof weapon_asset);
+  d.grip.fingers.wrapped_liberator_grip = standard_vertical && known_weapon && weapon_asset == LIBERATOR_RESOURCE;
+  d.vis.diligence_vertical = standard_vertical && known_weapon && weapon_asset == DILIGENCE_RESOURCE &&
       rd(u->weapon + L_UNIT_RESOURCE, &receiver_asset, sizeof receiver_asset) && receiver_asset == DILIGENCE_RESOURCE;
+  d.vis.adjudicator_flashlight_grip = flashlight_vertical && known_weapon && weapon_asset == ADJUDICATOR_RESOURCE &&
+      rd(u->weapon + L_UNIT_RESOURCE, &receiver_asset, sizeof receiver_asset) && receiver_asset == ADJUDICATOR_RESOURCE;
   d.vis.on = true, d.vis.rig = u->rig, d.vis.rig_ref = u->rig_ref, d.vis.rig_worlds = rig_worlds, d.vis.camera = u->camera, d.vis.camera_ref = u->camera_ref;
   d.vis.body = u->body, d.vis.body_ref = u->body_ref;
   d.vis.grip = grip, d.vis.grip_ref = grip_ref, d.vis.grip_node = grip_node, d.vis.gun = u->weapon, d.vis.gun_ref = u->weapon_ref;
@@ -2701,9 +2715,9 @@ static bool diligence_chambered_return(void) {
   return d.vis.diligence_vertical && d.grip.aim_reload.chambered_return;
 }
 
-static void diligence_empty_tick(bool allowed, bool reloading, ReloadAmmo ammo) {
-  DiligenceEmptyHold *hold = &d.grip.aim_reload.empty_hold;
-  if (!allowed || (reloading && !hold->reloading)) *hold = (DiligenceEmptyHold){0};
+static void empty_grip_tick(bool allowed, bool reloading, ReloadAmmo ammo) {
+  EmptyGripHold *hold = &d.grip.aim_reload.empty_hold;
+  if (!allowed || (reloading && !hold->reloading)) *hold = (EmptyGripHold){0};
   if (!allowed) return;
   hold->reloading = reloading;
   hold->magazine_unchambered = reloading && ammo == RELOAD_AMMO_MAGAZINE;
@@ -2782,14 +2796,17 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   }
   if (!guided || aiming || was_aimed || d.fire) d.grip.hip_reload_at = 0;
   else if (reloading) d.grip.hip_reload_at = d.now;
-  const bool diligence_empty = d.vis.diligence_vertical && d.grip.reload_start_ammo == RELOAD_AMMO_EMPTY;
+  const bool empty_grip_supported = (d.vis.diligence_vertical && d.grip.fingers.fitted_grasp) ||
+      (d.vis.adjudicator_flashlight_grip && d.grip.fingers.ok && !d.grip.pose_on &&
+       (aimed_reload || d.grip.aim_reload.empty_hold.seated));
+  const bool watch_empty_grip = empty_grip_supported && d.grip.reload_start_ammo == RELOAD_AMMO_EMPTY;
   ReloadAmmo ammo = RELOAD_AMMO_UNKNOWN;
-  if (guided && reloading && (!aimed_reload || d.grip.reload_start_ammo == RELOAD_AMMO_UNKNOWN || diligence_empty)) {
+  if (guided && reloading && (!aimed_reload || d.grip.reload_start_ammo == RELOAD_AMMO_UNKNOWN || watch_empty_grip)) {
     ammo = reload_bolt_ammo(u);
     if (d.grip.reload_start_ammo == RELOAD_AMMO_UNKNOWN) d.grip.reload_start_ammo = ammo;
   }
-  diligence_empty_tick(guided && d.vis.diligence_vertical && d.grip.fingers.fitted_grasp && !d.hold && !d.fire &&
-                          (reloading || !d.grip.action), reloading, diligence_empty ? ammo : RELOAD_AMMO_UNKNOWN);
+  empty_grip_tick(guided && empty_grip_supported && !d.hold && !d.fire && (reloading || !d.grip.action),
+                  reloading, watch_empty_grip ? ammo : RELOAD_AMMO_UNKNOWN);
   if (guided && reloading && !aimed_reload) {
     if (d.grip.reload_start_ammo == RELOAD_AMMO_CHAMBERED &&
         fabsf(d.vis.entry_m - d.vis.entry_node_m) <= .0005f)
@@ -4304,7 +4321,7 @@ static void lift_diligence_return(TfpGraftLocal *target, const TfpGraftMatrix *m
   plant_arm_to_wrist(0, &local, mount, target, -1, true, 0, NULL);
 }
 
-static bool diligence_contact_dwelled(DiligenceEmptyHold *hold, bool touching, uint64_t dwell_ms) {
+static bool empty_grip_contact_dwelled(EmptyGripHold *hold, bool touching, uint64_t dwell_ms) {
   if (!touching || !hold->sampled_at || d.now - hold->sampled_at > 50)
     hold->contact_at = 0;
   hold->sampled_at = touching ? d.now : 0;
@@ -4312,17 +4329,30 @@ static bool diligence_contact_dwelled(DiligenceEmptyHold *hold, bool touching, u
   return touching && hold->contact_at && d.now - hold->contact_at >= dwell_ms;
 }
 
-static void keep_diligence_empty_hold(TfpGraftLocal *target, const TfpGraftMatrix *mount) {
-  DiligenceEmptyHold *hold = &d.grip.aim_reload.empty_hold;
+static void keep_empty_grip_hold(TfpGraftLocal *target, const TfpGraftMatrix *mount) {
+  EmptyGripHold *hold = &d.grip.aim_reload.empty_hold;
   if (!hold->chambered && !hold->seated) return;
   const unsigned joints[] = {TFP_OG_UPPER, TFP_OG_FORE, TFP_OG_HAND};
   const TfpGraftMatrix arm[] = {tfp_graft_local_matrix(&target[joints[0]]), tfp_graft_local_matrix(&target[joints[1]]),
                                 tfp_graft_local_matrix(&target[joints[2]])};
   const TfpGraftMatrix wrist = reach_wrist(arm), local = tfp_graft_relative(&wrist, mount);
   if (!tfp_graft_rigid(&local)) return;
-  const bool touching = grip_gap(local.values + 12, tfp_vertical_grip_wrist.values + 12) <= .002f;
+  const bool flashlight = d.vis.adjudicator_flashlight_grip;
+  const float *reference = tfp_vertical_grip_wrist.values + 12;
+  if (flashlight) {
+    if (!hold->seated) {
+      /* The flashlight fitting has its own grasp. Compare to the settled
+       * shoulder-aim pose learned on this weapon and attachment. */
+      if (!d.grip.aim_reload.has_hold) return;
+      const TfpGraftMatrix learned = reach_wrist(d.grip.aim_reload.hold);
+      if (!tfp_graft_rigid(&learned)) return;
+      memcpy(hold->wrist, learned.values + 12, sizeof hold->wrist);
+    }
+    reference = hold->wrist;
+  }
+  const bool touching = grip_gap(local.values + 12, reference) <= (flashlight ? .004f : .002f);
   if (!hold->seated) {
-    if (!diligence_contact_dwelled(hold, hold->chambered && touching, 16)) return;
+    if (!empty_grip_contact_dwelled(hold, hold->chambered && touching, 16)) return;
     memcpy(hold->arm, arm, sizeof hold->arm);
     hold->arm[0] = tfp_graft_relative(&arm[0], mount);
     for (unsigned digit = 0; digit < TFP_GF_FINGERS; ++digit)
@@ -4336,11 +4366,11 @@ static void keep_diligence_empty_hold(TfpGraftLocal *target, const TfpGraftMatri
   /* The closed bolt leaves the support hand back on the grip. Bridge the
    * end of the reload until ordinary carry is seated in the same frame. */
   if (!hold->reloading && !hold->blend_at &&
-      (diligence_contact_dwelled(hold, touching, 35) || d.now - hold->reload_at >= 260))
+      (empty_grip_contact_dwelled(hold, touching, 35) || d.now - hold->reload_at >= 260))
     hold->blend_at = d.now;
   const uint64_t elapsed = hold->blend_at ? d.now - hold->blend_at : 0;
   if (elapsed >= 120) {
-    *hold = (DiligenceEmptyHold){0};
+    *hold = (EmptyGripHold){0};
     return;
   }
   const float t = (float)elapsed / 120;
@@ -4357,7 +4387,7 @@ static void keep_diligence_empty_hold(TfpGraftLocal *target, const TfpGraftMatri
 }
 
 static bool grip_return_active(void) {
-  const DiligenceEmptyHold *hold = &d.grip.aim_reload.empty_hold;
+  const EmptyGripHold *hold = &d.grip.aim_reload.empty_hold;
   return d.grip.aim_reload.grip_return_at || hold->magazine_unchambered || hold->chambered || hold->seated;
 }
 
@@ -4449,18 +4479,20 @@ static void guide_diligence_empty_approach(TfpGraftLocal *target, const TfpGraft
 
 static void clear_vertical_grip_on_return(TfpGraftLocal *target, const TfpGraftMatrix *rig_root) {
   TfpGraftMatrix grip;
-  if (!grip_return_active() || !d.grip.fingers.fitted_grasp || !d.vis.on ||
+  if (!grip_return_active() || (!d.grip.fingers.fitted_grasp && !d.vis.adjudicator_flashlight_grip) || !d.vis.on ||
       !tfp_graft_rigid(rig_root) || !world_of(d.vis.grip, d.vis.grip_node, &grip) || !tfp_graft_rigid(&grip)) return;
   const TfpGraftMatrix mount = tfp_graft_relative(&grip, rig_root);
-  if (d.grip.aim_reload.grip_return_at) {
-    apply_grip_return_pose(target, &mount);
-    if (d.grip.thumb_straight && d.grip.aim_reload.has_straight_thumb)
-      return_straight_thumb(target, &mount);
-    lift_diligence_return(target, &mount);
+  if (d.grip.fingers.fitted_grasp) {
+    if (d.grip.aim_reload.grip_return_at) {
+      apply_grip_return_pose(target, &mount);
+      if (d.grip.thumb_straight && d.grip.aim_reload.has_straight_thumb)
+        return_straight_thumb(target, &mount);
+      lift_diligence_return(target, &mount);
+    }
+    clear_diligence_thumb_on_bolt_reach(target, &mount);
+    guide_diligence_empty_approach(target, &mount);
   }
-  clear_diligence_thumb_on_bolt_reach(target, &mount);
-  guide_diligence_empty_approach(target, &mount);
-  keep_diligence_empty_hold(target, &mount);
+  keep_empty_grip_hold(target, &mount);
 }
 
 /* Capture the game's held pose. The two shoulder roots are kept in the
@@ -6058,7 +6090,7 @@ static bool arm_drive_render(uint64_t world, bool game_thread) {
   d.grip.aim_reload.has_hold = d.grip.aim_reload.departed = d.grip.aim_reload.planted = false;
   d.grip.aim_reload.canceled = d.grip.aim_reload.retained_handoff = d.grip.aim_reload.forward_hip = false;
   d.grip.aim_reload.reload_aimed = false;
-  d.grip.aim_reload.empty_hold = (DiligenceEmptyHold){0};
+  d.grip.aim_reload.empty_hold = (EmptyGripHold){0};
   d.grip.aim_reload.started = d.grip.aim_reload.reload_pose_at = 0;
   d.plant.at = d.plant.trigger_contact_at = d.melee_started = 0;
   d.plant.support_following = false;
