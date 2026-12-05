@@ -2424,7 +2424,8 @@ static TfpGraftMatrix reach_wrist(const TfpGraftMatrix arm[3]) {
 /* The fitted contact point carried by a wrist, in the wrist matrix's parent frame. */
 static void fitted_palm(const TfpGraftMatrix *wrist, double out[3]) {
   double at[3];
-  if (d.grip.pose_on && d.grip.has_k) tfp_grip_pose_in_hand(&d.grip.k, tfp_gf_handle_at, 1, at);
+  if (d.grip.fingers.fitted_grasp) tfp_grip_pose_in_hand(&tfp_vertical_grip_wrist, tfp_gf_handle_at, 1, at);
+  else if (d.grip.pose_on && d.grip.has_k) tfp_grip_pose_in_hand(&d.grip.k, tfp_gf_handle_at, 1, at);
   else memcpy(at, tfp_gf_handle_at, sizeof at);
   tfp_arm_anchor_point(wrist, at, out);
 }

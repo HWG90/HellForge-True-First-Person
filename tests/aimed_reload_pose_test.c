@@ -120,18 +120,28 @@ static bool finishes_regrip(bool release, unsigned *arrived) {
 
 /* A second Aim press while the seated wrist is still rotating toward hip
  * should turn it back from the displayed pose. */
-static bool reverses_seated_turn(void) {
+static bool reverses_seated_turn(bool vertical_grip) {
   const Units units = {0};
   const TfpGraftMatrix mount = {.values = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1}};
-  const TfpGraftMatrix shoulder = reach_wrist(aimed);
+  TfpGraftMatrix from[3], to[3];
+  memcpy(from, aimed, sizeof from);
+  memcpy(to, lowered, sizeof to);
+  if (vertical_grip) {
+    double contact[3];
+    tfp_grip_pose_in_hand(&tfp_vertical_grip_wrist, tfp_gf_handle_at, 1, contact);
+    seat_custom(from, contact);
+    seat_custom(to, contact);
+  }
+  const TfpGraftMatrix shoulder = reach_wrist(from);
   TfpGraftMatrix arm[3], target;
   TfpOffhandResult result;
   memset(&d.grip, 0, sizeof d.grip);
-  memcpy(arm, aimed, sizeof arm);
-  memcpy(d.grip.aim_reload.drawn, aimed, sizeof aimed);
-  memcpy(d.grip.aim_reload.landing, aimed, sizeof aimed);
-  memcpy(d.grip.aim_reload.hold, aimed, sizeof aimed);
-  memcpy(d.grip.aim_reload.carry, lowered, sizeof lowered);
+  memcpy(arm, from, sizeof arm);
+  memcpy(d.grip.aim_reload.drawn, from, sizeof from);
+  memcpy(d.grip.aim_reload.landing, from, sizeof from);
+  memcpy(d.grip.aim_reload.hold, from, sizeof from);
+  memcpy(d.grip.aim_reload.carry, to, sizeof to);
+  d.grip.fingers.fitted_grasp = vertical_grip;
   d.grip.aim_reload.has_hold = d.grip.aim_reload.has_carry = true;
   d.grip.aim_reload.planted = d.grip.aim_reload.aiming = true;
   float before = 0;
@@ -187,7 +197,10 @@ int main(void) {
     return 1;
   }
 
-  if (!reverses_seated_turn()) return 1;
+  if (!reverses_seated_turn(false) || !reverses_seated_turn(true)) {
+    fputs("Changing aim unseated the fitted hand or reopened its fingers.\n", stderr);
+    return 1;
+  }
   unsigned held, released;
   if (!finishes_regrip(false, &held) || !finishes_regrip(true, &released) || released != held) {
     fputs("Releasing shoulder aim interrupted the return to the fitted grip.\n", stderr);
