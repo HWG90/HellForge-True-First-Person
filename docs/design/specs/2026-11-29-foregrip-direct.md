@@ -10605,3 +10605,47 @@ The second session ran six more shots. Two released shoulder aim 15.08–16.25 m
 Across both sessions the pump event followed the shell count decrement by 449.67–469.30 ms. The first submitted shell followed the pump by 2.96–5.20 ms. At the first observed movement, all 14 render positions matched the contemporaneous simulation position. Four of those samples contained two observed simulation updates before that draw. At the tested camera placement, 12 shell centers started just behind the camera plane and the two reload-overlap centers projected below and to the right of the frame. The side-by-side films mark the first submission from the timestamps.
 
 The measurements and half-speed footage are under `work/tests/rc54-punisher-pump-aim.pMfJsjUa` and `work/tests/rc54-punisher-pump-overlap.eTESrrQl` in the regular aim worktree.
+
+### Check the regular Liberator rig during diagonal movement
+
+The reported input was diagonal movement before pressing reload. In
+session `382754bb746d4bafb7cf3c79cf08d316` the published RC54 ran eight fitted AR-23 takes:
+forward-right and forward-left, chambered and empty, each with Steady
+Arms enabled and disabled. The rifle stayed in hip view with Wrapped
+thumb and grip alignment. Both movement axes were already active for
+200 ms before reload and were still active at the end. Each take
+chambered a round and spent one spare magazine. The game used the
+120 fps preset and the harness ran in a 1280×720 window.
+
+The matching worn-glove skin and the standard magazine's rigid body
+met when the replacement magazine first projected into view. The
+largest sampled median separation through seating was zero for all
+eight takes. After four consecutive draws within 5 mm of the settled
+grip, the palm stayed within 4.16 mm through the first 380 ms after
+reload. That first sustained contact began 46.83–80.24 ms after reload
+end on partial reloads and 157.22–163.53 ms after empty reloads.
+
+[Diagonal motion and ammo receipts](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc54-liberator-diagonal-reload.jQGf4pT9/diagonal-reload-score.json) ·
+[Magazine and glove geometry](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc54-liberator-diagonal-reload.jQGf4pT9/diagonal-visible-magazine-seat.json)
+
+The installed RC4 reproduced the reported partial reload in session
+`717164ad97654d9ead754471e7c69c91` at a measured 30 fps. With forward and right held
+before and through reload, the magazine entered view about 100 ms
+before the glove touched it with Steady Arms on. The observed surface
+gap reached 97.87 mm. With Steady Arms off, the gap reached 114.63 mm
+and none of the visible samples through seating registered contact.
+
+The same inputs and fittings on RC54 session `abff3c4d92fd4e0fa3df711ae82b0b82` measured
+33.32–33.42 ms per draw. The glove met the magazine on its first
+visible sample and remained in contact on all seven sampled draws
+through seating in both settings. The support palm settled on the
+grip at 86.17–86.64 ms after the reload flag cleared and stayed within
+0.12 mm of that pose after initial contact. The installed RC54 DLL
+matched the tested release digest. The standard RC4 DLL was backed up,
+and both arm options and the Wrapped thumb stayed enabled. KWin
+reported the 1280×720 harness window on HDMI-A-1. The game presented
+HDR10 and the Gamescope relative cursor capture remained enabled.
+
+[RC4 reproduction](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc4-liberator-diagonal-control.iwTkBBLG/diagonal-visible-magazine-seat.json) ·
+[RC54 at the same cadence](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc54-liberator-diagonal-light.BUkTPqeB/diagonal-visible-magazine-seat.json) ·
+[Matched diagonal reload footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc54-liberator-diagonal-light.BUkTPqeB/diagonal-reload-comparison.mp4)
