@@ -166,6 +166,12 @@ typedef struct PlantArm {
 } PlantArm;
 typedef enum { RELOAD_AMMO_UNKNOWN, RELOAD_AMMO_EMPTY, RELOAD_AMMO_MAGAZINE, RELOAD_AMMO_CHAMBERED } ReloadAmmo;
 
+typedef struct DiligenceEmptyHold {
+  TfpGraftMatrix arm[3], fingers[TFP_GF_FINGERS][3];
+  uint64_t contact_at, sampled_at, reload_at, blend_at;
+  bool reloading, chambered, seated;
+} DiligenceEmptyHold;
+
 static struct {
   bool requested, fitted, fit_in_socket, redress;
   uint64_t sink;
@@ -313,6 +319,7 @@ static struct {
       TfpGraftMatrix reload_pose[3];
       TfpGraftMatrix straight_thumb[3];
       float straight_wrist[3];
+      DiligenceEmptyHold empty_hold;
       uint64_t started, reload_pose_at, grip_return_at;
       float progress, approach_speed;
       bool has_hold, has_carry, departed, planted, aiming, canceled, retained_handoff, forward_hip, reload_aimed;
@@ -2687,10 +2694,20 @@ static float reload_carry_gap(void) {
 static bool plant_skin_prepare(const Units *u, uintptr_t rig_worlds, const TfpGraftLocal *target,
                                const TfpGraftLocal *native_locals);
 static void clear_vertical_grip_on_return(TfpGraftLocal *target, const TfpGraftMatrix *rig_root);
+static bool grip_return_active(void);
 enum { DILIGENCE_RETURN_FADE_MS = 160, DILIGENCE_RETURN_END_MS = 210 };
 
 static bool diligence_chambered_return(void) {
   return d.vis.diligence_vertical && d.grip.aim_reload.chambered_return;
+}
+
+static void diligence_empty_tick(bool allowed, bool reloading, bool chambered) {
+  DiligenceEmptyHold *hold = &d.grip.aim_reload.empty_hold;
+  if (!allowed || (reloading && !hold->reloading)) *hold = (DiligenceEmptyHold){0};
+  if (!allowed) return;
+  hold->reloading = reloading;
+  hold->chambered = reloading && chambered;
+  if (reloading && (chambered || hold->seated)) hold->reload_at = d.now;
 }
 static void remember_straight_thumb(const TfpGraftLocal *target, const TfpGraftMatrix *wrist,
                                     const TfpGraftMatrix *grip);
@@ -2764,11 +2781,14 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   }
   if (!guided || aiming || was_aimed || d.fire) d.grip.hip_reload_at = 0;
   else if (reloading) d.grip.hip_reload_at = d.now;
+  const bool diligence_empty = d.vis.diligence_vertical && d.grip.reload_start_ammo == RELOAD_AMMO_EMPTY;
   ReloadAmmo ammo = RELOAD_AMMO_UNKNOWN;
-  if (guided && reloading && (!aimed_reload || d.grip.reload_start_ammo == RELOAD_AMMO_UNKNOWN)) {
+  if (guided && reloading && (!aimed_reload || d.grip.reload_start_ammo == RELOAD_AMMO_UNKNOWN || diligence_empty)) {
     ammo = reload_bolt_ammo(u);
     if (d.grip.reload_start_ammo == RELOAD_AMMO_UNKNOWN) d.grip.reload_start_ammo = ammo;
   }
+  diligence_empty_tick(guided && d.vis.diligence_vertical && d.grip.fingers.fitted_grasp && !d.hold && !d.fire &&
+                          (reloading || !d.grip.action), reloading, diligence_empty && ammo == RELOAD_AMMO_CHAMBERED);
   if (guided && reloading && !aimed_reload) {
     if (d.grip.reload_start_ammo == RELOAD_AMMO_CHAMBERED &&
         fabsf(d.vis.entry_m - d.vis.entry_node_m) <= .0005f)
@@ -2875,7 +2895,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
       !aimed_reload && !wanted && !returning && d.grip.ik.active)
     tfp_offhand_reset(&d.grip.ik);
   const bool correct = wanted || d.grip.ik.active || d.grip.ik.weight > 0 || d.grip.finger_weight > 0;
-  if (!correct && !save_reload && !d.grip.aim_reload.grip_return_at) {
+  if (!correct && !save_reload && !grip_return_active()) {
     tfp_reload_capture(&d.grip.reload_capture, returning, false, false, d.now);
     return;
   }
@@ -4283,15 +4303,74 @@ static void lift_diligence_return(TfpGraftLocal *target, const TfpGraftMatrix *m
   plant_arm_to_wrist(0, &local, mount, target, -1, true, 0, NULL);
 }
 
+static bool diligence_contact_dwelled(DiligenceEmptyHold *hold, bool touching, uint64_t dwell_ms) {
+  if (!touching || !hold->sampled_at || d.now - hold->sampled_at > 50)
+    hold->contact_at = 0;
+  hold->sampled_at = touching ? d.now : 0;
+  if (touching && !hold->contact_at) hold->contact_at = d.now;
+  return touching && hold->contact_at && d.now - hold->contact_at >= dwell_ms;
+}
+
+static void keep_diligence_empty_hold(TfpGraftLocal *target, const TfpGraftMatrix *mount) {
+  DiligenceEmptyHold *hold = &d.grip.aim_reload.empty_hold;
+  if (!hold->chambered && !hold->seated) return;
+  const unsigned joints[] = {TFP_OG_UPPER, TFP_OG_FORE, TFP_OG_HAND};
+  const TfpGraftMatrix arm[] = {tfp_graft_local_matrix(&target[joints[0]]), tfp_graft_local_matrix(&target[joints[1]]),
+                                tfp_graft_local_matrix(&target[joints[2]])};
+  const TfpGraftMatrix wrist = reach_wrist(arm), local = tfp_graft_relative(&wrist, mount);
+  if (!tfp_graft_rigid(&local)) return;
+  const bool touching = grip_gap(local.values + 12, tfp_vertical_grip_wrist.values + 12) <= .002f;
+  if (!hold->seated) {
+    if (!diligence_contact_dwelled(hold, hold->chambered && touching, 16)) return;
+    memcpy(hold->arm, arm, sizeof hold->arm);
+    hold->arm[0] = tfp_graft_relative(&arm[0], mount);
+    for (unsigned digit = 0; digit < TFP_GF_FINGERS; ++digit)
+      for (unsigned bone = 0; bone < 3; ++bone)
+        hold->fingers[digit][bone] = tfp_graft_local_matrix(&target[d.grip.fingers.joint[digit][bone]]);
+    hold->seated = true;
+    hold->contact_at = hold->sampled_at = 0;
+    return;
+  }
+
+  /* The closed bolt leaves the support hand back on the grip. Bridge the
+   * end of the reload until ordinary carry is seated in the same frame. */
+  if (!hold->reloading && !hold->blend_at &&
+      (diligence_contact_dwelled(hold, touching, 35) || d.now - hold->reload_at >= 260))
+    hold->blend_at = d.now;
+  const uint64_t elapsed = hold->blend_at ? d.now - hold->blend_at : 0;
+  if (elapsed >= 120) {
+    *hold = (DiligenceEmptyHold){0};
+    return;
+  }
+  const float t = (float)elapsed / 120;
+  const float keep = 1 - t*t*(3-2*t);
+  const TfpGraftMatrix shoulder = tfp_graft_product(&hold->arm[0], mount);
+  tfp_graft_mix(&target[joints[0]], &shoulder, keep, &target[joints[0]]);
+  for (unsigned joint = 1; joint < 3; ++joint)
+    tfp_graft_mix(&target[joints[joint]], &hold->arm[joint], keep, &target[joints[joint]]);
+  for (unsigned digit = 0; digit < TFP_GF_FINGERS; ++digit)
+    for (unsigned bone = 0; bone < 3; ++bone) {
+      TfpGraftLocal *target_bone = &target[d.grip.fingers.joint[digit][bone]];
+      tfp_graft_mix(target_bone, &hold->fingers[digit][bone], keep, target_bone);
+    }
+}
+
+static bool grip_return_active(void) {
+  return d.grip.aim_reload.grip_return_at || d.grip.aim_reload.empty_hold.chambered || d.grip.aim_reload.empty_hold.seated;
+}
+
 static void clear_vertical_grip_on_return(TfpGraftLocal *target, const TfpGraftMatrix *rig_root) {
   TfpGraftMatrix grip;
-  if (!d.grip.aim_reload.grip_return_at || !d.grip.fingers.fitted_grasp || !d.vis.on ||
+  if (!grip_return_active() || !d.grip.fingers.fitted_grasp || !d.vis.on ||
       !tfp_graft_rigid(rig_root) || !world_of(d.vis.grip, d.vis.grip_node, &grip) || !tfp_graft_rigid(&grip)) return;
   const TfpGraftMatrix mount = tfp_graft_relative(&grip, rig_root);
-  apply_grip_return_pose(target, &mount);
-  if (d.grip.thumb_straight && d.grip.aim_reload.has_straight_thumb)
-    return_straight_thumb(target, &mount);
-  lift_diligence_return(target, &mount);
+  if (d.grip.aim_reload.grip_return_at) {
+    apply_grip_return_pose(target, &mount);
+    if (d.grip.thumb_straight && d.grip.aim_reload.has_straight_thumb)
+      return_straight_thumb(target, &mount);
+    lift_diligence_return(target, &mount);
+  }
+  keep_diligence_empty_hold(target, &mount);
 }
 
 /* Capture the game's held pose. The two shoulder roots are kept in the
@@ -4922,7 +5001,7 @@ static uint32_t drive(const Units *u, bool action, bool aiming, bool reloading, 
     }
     plant_pose(u, action, aiming, reloading, pose, target);
     TfpGraftMatrix return_root;
-    if (d.grip.aim_reload.grip_return_at && world_of(u->rig, TFP_GRAFT_RIG_ROOT, &return_root))
+    if (grip_return_active() && world_of(u->rig, TFP_GRAFT_RIG_ROOT, &return_root))
       clear_vertical_grip_on_return(target, &return_root);
     if (d.plant_melee_on) d.plant.melee.written = plant_melee(u, action, reloading, target);
   } else {
@@ -5889,6 +5968,7 @@ static bool arm_drive_render(uint64_t world, bool game_thread) {
   d.grip.aim_reload.has_hold = d.grip.aim_reload.departed = d.grip.aim_reload.planted = false;
   d.grip.aim_reload.canceled = d.grip.aim_reload.retained_handoff = d.grip.aim_reload.forward_hip = false;
   d.grip.aim_reload.reload_aimed = false;
+  d.grip.aim_reload.empty_hold = (DiligenceEmptyHold){0};
   d.grip.aim_reload.started = d.grip.aim_reload.reload_pose_at = 0;
   d.plant.at = d.plant.trigger_contact_at = d.melee_started = 0;
   d.plant.support_following = false;
