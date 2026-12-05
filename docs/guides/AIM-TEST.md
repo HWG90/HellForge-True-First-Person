@@ -436,3 +436,57 @@ after restoring the Riggs’ Room harness.
 
 [Paired palette timings and queue results](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-redraw-producer-trial.RENB1nKx/redraw-comparison.json) ·
 [Trial glove projection](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-redraw-producer-trial.RENB1nKx/glove-visibility.json)
+
+The first wide draw on RC55 also separated the worn glove wrist from
+the submitted rig wrist by 520–524 mm, using 63 stable samples per arm
+mode. The producer trial matched the wrists in all 63–64 samples per
+mode. Across the following draw, the trial's shared visible glove
+vertices still moved a median 88–95 pixels at 720p. The foregrip moved
+124–140 mm and the ejection port moved 114–117 mm in the same camera
+frame. Both draws sampled the evaluated wrist and the worn palette in
+agreement. The rise continues with the rifle after the queue correction.
+These results support refreshing the stale skin pose while preserving
+the timing of the game's raise.
+
+[Worn and rig wrist comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-redraw-producer-trial.RENB1nKx/worn-sync-comparison.json) ·
+[Visible glove vertex motion](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-redraw-producer-trial.RENB1nKx/redraw-visibility-comparison.json) ·
+[Foregrip and ejection port motion](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-redraw-producer-trial.RENB1nKx/redraw-mount-comparison.json)
+
+### Repeat the refresh with a worn-piece producer
+
+The first receiver-independent trial matched the wrists on the first
+wide Liberator draw with Steady Arms off. With Steady Arms on, the
+first producer pass found an arm piece packet before the rig packet.
+The refresh waited for the rig packet and landed on the next draw,
+leaving a 520 mm worn-to-rig gap on the first wide draw. Stock RC55
+already matched on the first wide draw in two fitted Adjudicator
+controls. Use the Adjudicator to check for a regression.
+
+The revised trial uses the existing skin worker for the worn piece to
+stage the missing support-arm nodes in the same producer generation.
+Its queue fixture checks the previous refusal, a failed append leaving
+the queue and palette unchanged, and a successful append containing
+only the masked rig nodes. The native suite passed 867 checks.
+
+[Receiver-independent Liberator trial](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-regular-redraw-matrix.YpUVCLPc/worn-sync-matrix.json) ·
+[Stock Adjudicator controls](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-adjudicator-redraw-control.mzZKpYtV/worn-sync.json)
+
+Trial `7789e42` ran four fitted weapon round trips in session
+`923fba8784524fe0bc6a728a9642b616`. On the first completed 115° draw,
+the evaluated rig, submitted rig and worn wrist agreed to trace
+precision in both Steady Arms modes on the Liberator and Adjudicator.
+The editor cancelled on the sidearm handoff and reopened after a new
+request on the rifle in all four takes. The Liberator's next draw
+moved the shared visible glove vertices by a median 80–87 pixels while
+the rifle continued its raise. The broader native suite reported the
+same eight retail camera comparison differences on the trial and its
+baseline source, with byte-identical logs.
+
+The harness returned to RC55 in Riggs’ Room on the original fitted
+Adjudicator. The installed DLL and saved settings passed byte checks,
+and the restored session sampled the native first-person camera with
+both arm options enabled.
+
+[Four-way wrist comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-redraw-missing-rig.OU1GZ1XW/worn-sync-matrix.json) ·
+[Liberator redraw footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-redraw-missing-rig.OU1GZ1XW/liberator-redraw-comparison.mp4) ·
+[Exact staged source patch](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-redraw-missing-rig.OU1GZ1XW/staged/source.patch)
