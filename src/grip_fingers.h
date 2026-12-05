@@ -50,6 +50,8 @@ enum { TFP_GF_THUMB_WRAPPED = 0, TFP_GF_THUMB_STRAIGHT };
 static const double tfp_gf_handle_at[3] = {.071, 0, -.049}; /* a point of the vertical grip's axis, in the hand's frame */
 static const double tfp_gf_handle_up[3] = {.009, -.9955, .094}; /* along it, towards the gun (a unit vector) */
 
+#include "vertical_grip_grasp.h"
+
 typedef struct TfpGripFingers {
   bool ok;
   unsigned joint[TFP_GF_FINGERS][3]; /* joints of the drive's map (TfpGraft.fp[joint] is the rig node) */
@@ -60,7 +62,7 @@ typedef struct TfpGripFingers {
   /* round 70: the way the straight thumb lies, in the hand's frame (a unit vector): up the handle (handle_up, the default and
    * every round before) or along the gun's forward, beside the handle (the caller's) */
   double thumb_along[3];
-  bool wrapped_liberator_grip;
+  bool wrapped_liberator_grip, fitted_grasp;
 } TfpGripFingers;
 
 /* fp_cha_avatar's left fingers, joints 1 to 3 (the engine's 32-bit name ids; filediver's thin hash list) */
@@ -140,6 +142,17 @@ static inline void tfp_grip_thumb_straight(const TfpGripFingers *fingers, TfpGra
 static inline void tfp_grip_fingers_close(const TfpGripFingers *fingers, TfpGraftLocal *locals, double weight, unsigned thumb) {
   if (!fingers->ok || !(weight > 0)) return;
   if (weight > 1) weight = 1;
+  if (fingers->fitted_grasp && thumb == TFP_GF_THUMB_WRAPPED) {
+    for (unsigned digit = 0; digit < TFP_GF_FINGERS; ++digit)
+      for (unsigned joint = 0; joint < 3; ++joint) {
+        TfpGraftLocal *local = &locals[fingers->joint[digit][joint]];
+        TfpGraftLocal seated = *local;
+        memcpy(seated.basis, tfp_vertical_grip_digit[3 * digit + joint], sizeof seated.basis);
+        const TfpGraftMatrix goal = tfp_graft_local_matrix(&seated);
+        tfp_graft_mix(local, &goal, (float)weight, local);
+      }
+    return;
+  }
   if (thumb == TFP_GF_THUMB_STRAIGHT) tfp_grip_thumb_straight(fingers, locals, weight);
   if (thumb == TFP_GF_THUMB_WRAPPED && fingers->wrapped_liberator_grip) {
     /* Swing the thumb from its base so its last bone wraps round the
