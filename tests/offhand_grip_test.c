@@ -964,9 +964,9 @@ static void test_fitted_vertical_grip_thumb(void) {
           continue;
         }
         const TfpGraftMatrix a = tfp_graft_local_matrix(&stock[i]), b = tfp_graft_local_matrix(&fitted[i]);
-        /* The pad gains at most one degree of clearance between open and held. */
+        /* The pad gains at most 1.5 degrees of clearance between open and held. */
         const double expected[] = {0, 7.0 / 27, 20.0 / 27, 1, 1};
-        const double clearance_degrees[] = {0, .5625, 1, .5625, 0};
+        const double clearance_degrees[] = {0, 0.00567770004272, 0.287109375, 1.42765188217, 0};
         const double angle = (24 * expected[step] + clearance_degrees[step]) * TFP_OG_PI / 180;
         for (unsigned axis = 0; axis < 3; ++axis) {
           const float *old = &a.values[4 * axis], *now = &b.values[4 * axis];

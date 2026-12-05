@@ -154,10 +154,11 @@ static inline void tfp_grip_fingers_close(const TfpGripFingers *fingers, TfpGraf
        * it back to the animated pose. Regripping follows the same path. */
       const double blend = fmin(weight / .75, 1.0);
       const double swing = blend * blend * (3.0 - 2.0 * blend);
-      /* Let the pad clear the grip lip as it passes, with zero extra
+      /* Peak near the held pose where the pad passes the grip lip, with zero extra
        * rotation and zero extra angular speed at either endpoint. */
-      const double transit = 4.0 * weight * (1.0 - weight);
-      const double degrees = 24.0 * swing + transit * transit;
+      const double closure = weight * weight * weight;
+      const double transit = 4.0 * closure * (1.0 - closure);
+      const double degrees = 24.0 * swing + 1.5 * transit * transit;
       tfp_og_turn_rows(frame.r, thumb_swing, degrees * TFP_OG_PI / 180.0);
       for (unsigned i = 0; i < 3; ++i)
         for (unsigned j = 0; j < 3; ++j) base->basis[3 * i + j] = (float)frame.r[i][j];
