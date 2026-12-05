@@ -5638,6 +5638,63 @@ static TfpCarryTrialResult magazine_lift_pool(const Units *u, const TfpSnapshot 
   return TFP_CARRY_TRIAL_APPLIED;
 }
 
+/* A weapon change can publish one of the worn pieces before its rig.
+ * Refresh the pending support-arm copies from the evaluated local pose. */
+enum { REDRAW_UPPER_ARM = 10, REDRAW_POOL_PASSES = 3, REDRAW_AVATAR_TIMEOUT_MS = 1500 };
+static struct {
+  uintptr_t world, body;
+  uint32_t avatar, weapon;
+  uint64_t seen_at;
+  unsigned passes;
+} redraw_pose;
+
+static void refresh_redrawn_support_arm(const Units *u, const TfpSnapshot *s, uint64_t now, TfpCarryIndexedWriter writer) {
+  const bool continuing = redraw_pose.world == u->world && redraw_pose.body == u->body &&
+      redraw_pose.avatar == u->avatar && now >= redraw_pose.seen_at && now - redraw_pose.seen_at <= REDRAW_AVATAR_TIMEOUT_MS;
+  if (!continuing || redraw_pose.weapon != u->weapon_ref) {
+    redraw_pose.passes = continuing && redraw_pose.weapon ? REDRAW_POOL_PASSES : 0;
+    redraw_pose.world = u->world;
+    redraw_pose.body = u->body;
+    redraw_pose.avatar = u->avatar;
+    redraw_pose.weapon = u->weapon_ref;
+  }
+  redraw_pose.seen_at = now;
+  if (s->reloading || s->aiming || s->shoulder_aim || s->controller_active) redraw_pose.passes = 0;
+  if (!redraw_pose.passes) return;
+  --redraw_pose.passes;
+
+  uintptr_t scene, rig_worlds, links, names;
+  uint32_t hierarchy[TFP_GRAFT_RIG_NODES], shoulder, hand;
+  if (!ptr(u->world + TFP_SKIN_WORLD_SCENE, &scene) ||
+      !ptr(u->rig + L_UNIT_WORLDS, &rig_worlds) || !ptr(u->rig + L_UNIT_LINKS, &links) ||
+      !rd(links, hierarchy, sizeof hierarchy) || !ptr(u->rig + L_UNIT_NAMES, &names) ||
+      !u32(names + REDRAW_UPPER_ARM * 4, &shoulder) || shoulder != TFP_GRAFT_NAME_L_SHOULDER ||
+      !u32(names + RIG_HAND * 4, &hand) || hand != TFP_GRAFT_NAME_L_HAND) return;
+
+  uint8_t *const mask = carry_pool.masks[0];
+  memset(mask, 0, TFP_GRAFT_RIG_NODES);
+  mask[REDRAW_UPPER_ARM] = 1;
+  for (unsigned i = REDRAW_UPPER_ARM + 1; i < TFP_GRAFT_RIG_NODES; ++i) {
+    const unsigned link = hierarchy[i], parent = link >> 16;
+    if ((link & 65535) == 1 && parent < i) mask[i] = mask[parent];
+  }
+  if (!mask[RIG_ELBOW] || !mask[RIG_HAND] || mask[TFP_GRAFT_RIG_SOCKET] || mask[TFP_GRAFT_RIG_EYE] ||
+      mask[RIG_RIGHT_HAND]) return;
+  static const TfpGraftMatrix identity = {.values = {[0]=1,[5]=1,[10]=1,[15]=1}};
+  carry_pool.count = carry_pool.nodes = 0;
+  if (!carry_pool_graph(u->rig, mask, NULL, NULL) || carry_pool.nodes != TFP_GRAFT_RIG_NODES ||
+      !carry_pool_arm_pieces(u, rig_worlds, NULL, NULL) ||
+      !tfp_carry_prepare_graph_copies(carry_pool.graphs, carry_pool.ids, carry_pool.moves, carry_pool.count,
+                                     &identity, carry_pool.posed, CARRY_NODES, carry_pool.copies)) return;
+
+  /* A worn piece may have a skin packet before its rig. Use that scene
+   * packet as the worker anchor for the missing masked rig nodes. */
+  const TfpCarryQueueWork work = {.messages=carry_pool.messages, .edits=carry_pool.edits, .missing=carry_pool.missing,
+      .message_capacity=CARRY_MESSAGES, .graph_capacity=CARRY_GRAPHS};
+  tfp_carry_update_pool_result((const TfpCarryNativeScene *)scene,
+      carry_pool.copies, carry_pool.moves, carry_pool.count, work, writer);
+}
+
 TfpCarryTrialResult tfp_arm_drive_carry_pool(uintptr_t world, uint64_t now, TfpCarryIndexedWriter writer,
                                            const TfpArmSkinFrame *prepared_skin) {
   uintptr_t main_world;
@@ -5656,8 +5713,10 @@ TfpCarryTrialResult tfp_arm_drive_carry_pool(uintptr_t world, uint64_t now, TfpC
   /* The verified vault request still draws this rig. Let go of the
    * correction over the handoff while the local weapon remains proven. */
   const bool vault = has_snapshot && vault_action_mask(&s) == 0x20;
-  if (!has_snapshot || (!s.safe && !vault) || !s.request_local || s.camera_kind != 6 || s.seated || s.weapon_transition ||
-      prove(world, &s, false, &u) != TFP_ARM_NONE) {
+  const bool bound = has_snapshot && (s.safe || vault) && s.request_local && s.camera_kind == 6 && !s.seated &&
+                     prove(world, &s, false, &u) == TFP_ARM_NONE;
+  if (bound && s.safe && magazine_lift_enabled) refresh_redrawn_support_arm(&u, &s, now, writer);
+  if (!bound || s.weapon_transition) {
     tfp_arm_drive_reset_carry();
     return TFP_CARRY_TRIAL_IDLE;
   }
