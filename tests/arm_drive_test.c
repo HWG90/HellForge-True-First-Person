@@ -5327,8 +5327,21 @@ static void test_casing_alignment(void) {
   float exit_port[3];
   CHECK(tfp_arm_drive_take_scene_casing(renderer, &exit_position, exit_port, &exit_pump, &exit_reason) == TFP_CASING_CORRECTED);
   CHECK(exit_position == exit_events + 8 && !memcmp(exit_port, ads_socket, sizeof exit_port));
+  /* RC34 emitted all twelve sustained shoulder strafe shots at the prior
+   * port. Start the watch in shoulder aim without a preceding scope. */
+  tfp_arm_drive_watch_casing(false);
+  put(worlds_of(GUN) + 4 * 64, &queued, sizeof queued);
   tfp_arm_drive_watch_casing(true);
-  CHECK(!tfp_arm_drive_casing_candidate(renderer, particle));
+  CHECK(tfp_arm_drive_casing_candidate(renderer, particle));
+  CHECK(tfp_arm_drive_align_casing(renderer, particle, pose, &queued, &aligned) == TFP_CASING_REFUSED);
+  n32(renderer + 0x2e8, 0);
+  tfp_arm_drive_note_scene_casing(renderer, particle, pose, &queued);
+  CHECK(tfp_arm_drive_scene_casing_pending(renderer));
+  put(exit_events + 8, queued.values + 12, 12);
+  n32(renderer + 0x2e8, 1);
+  put(worlds_of(GUN) + 4 * 64, &other_socket, sizeof other_socket);
+  CHECK(tfp_arm_drive_take_scene_casing(renderer, &exit_position, exit_port, &exit_pump, &exit_reason) == TFP_CASING_CORRECTED);
+  CHECK(exit_position == exit_events + 8 && !memcmp(exit_port, ads_socket, sizeof exit_port));
   /* Even a populated replacement slot for the same particle cannot inherit the watch. */
   put(controls + 4, (uint8_t[]){1}, 1);
   tfp_arm_drive_watch_casing(true);

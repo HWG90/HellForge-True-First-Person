@@ -3376,12 +3376,13 @@ static bool casing_binding(CasingBinding *binding, CasingSample sample) {
       !rd(descriptor, &resource, sizeof resource) || !rd(u.weapon + L_UNIT_RESOURCE, &unit_resource, sizeof unit_resource) ||
       !u32(descriptor + 8, &entity) || entity != s.weapon || !ptr(manager + 0x78, &rows))
     return false;
-  /* A Punisher pump emits from the same owned receiver throughout shoulder
-   * aim. Its port is corrected at scene update, after the receiver moves.
-   * Other receivers may carry their scoped watch through one shoulder refresh. */
+  /* A known receiver/socket pair can track a fresh emission through
+   * sustained shoulder aim. Authored effects still need the scoped handoff.
+   * Both paths wait for the scene to publish the final receiver pose. */
+  binding->socket = casing_socket(resource, unit_resource);
   binding->pump = resource == PUNISHER;
   if (s.shoulder_aim && (sample == CASING_MOVE ||
-      (!binding->pump && !(d.casing_watch.scoped || (sample == CASING_SCENE && d.casing_watch.scope_exit)))))
+      (!binding->socket && !(d.casing_watch.scoped || (sample == CASING_SCENE && d.casing_watch.scope_exit)))))
     return false;
   /* The Punisher pump and Deadeye lever can emit the fired shell after
    * loading begins. The emitter and receiver must still prove ownership. */
@@ -3389,14 +3390,13 @@ static bool casing_binding(CasingBinding *binding, CasingSample sample) {
   binding->descriptor = descriptor;
   binding->resource = resource;
   binding->receiver_resource = unit_resource;
-  binding->socket = casing_socket(resource, unit_resource);
   binding->slot = rows + 0xa8u * index + 0x90u;
   binding->receiver = u.weapon;
   binding->weapon_ref = u.weapon_ref;
   binding->queue = world + 0x170048;
   binding->aiming = s.aiming;
   binding->scoped = s.aiming && s.controller_active;
-  binding->scope_exit = s.shoulder_aim && !binding->pump;
+  binding->scope_exit = s.shoulder_aim && !binding->pump && (!binding->socket || d.casing_watch.scoped);
   if (!binding->socket) {
     if (binding->pump || !d.host.projectile_record) return false;
     const CasingBinding *watch = &d.casing_watch;
