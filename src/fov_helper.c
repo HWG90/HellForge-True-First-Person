@@ -885,7 +885,7 @@ void tfp_fov_setter_from(uint64_t caller, void *camera, float native) {
         reset_shoulder(&policy); reset_lens(&policy);
         if (policy.fird) request_field_clear(&policy.input_lens);
       }
-      reloading = policy.reloading && policy.safe &&
+      reloading = lock_radians > 0 && policy.reloading && policy.safe &&
           (policy.fird ? native_ads_request(&policy) : hook_ads_request(&policy));
     }
   }
