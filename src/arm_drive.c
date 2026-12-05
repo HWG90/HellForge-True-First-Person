@@ -4926,7 +4926,7 @@ typedef struct {
   uintptr_t world;
   uint32_t rig, receiver, original, replacement;
   TfpGraftMatrix seat;
-  bool chambered, finished;
+  bool reloading, chambered, finished;
 } MagazineLift;
 static bool magazine_lift_trial;
 static MagazineLift magazine_lift;
@@ -5042,6 +5042,14 @@ static TfpCarryTrialResult magazine_lift_pool(const Units *u, const TfpSnapshot 
   }
   if (magazine_lift.world != u->world || magazine_lift.rig != u->rig_ref || magazine_lift.receiver != u->weapon_ref)
     magazine_lift = (MagazineLift){.world=u->world, .rig=u->rig_ref, .receiver=u->weapon_ref};
+  if (!s->reloading) {
+    magazine_lift.original = 0;
+    magazine_lift.replacement = 0;
+    magazine_lift.finished = false;
+  } else if (!magazine_lift.reloading) {
+    magazine_lift.chambered = reload_bolt_ammo(u) == RELOAD_AMMO_CHAMBERED;
+  }
+  magazine_lift.reloading = s->reloading;
   if (s->reloading && (!magazine_lift.original || !magazine_lift.chambered || magazine_lift.finished)) return TFP_CARRY_TRIAL_IDLE;
   Tree tree;
   if (!gun_tree(u, &tree)) return TFP_CARRY_TRIAL_IDLE;
@@ -5067,10 +5075,7 @@ static TfpCarryTrialResult magazine_lift_pool(const Units *u, const TfpSnapshot 
   const TfpGraftMatrix local = tfp_graft_relative(&body, &grip);
   if (!s->reloading) {
     magazine_lift.original = mag->ref;
-    magazine_lift.replacement = 0;
     magazine_lift.seat = local;
-    magazine_lift.chambered = reload_bolt_ammo(u) == RELOAD_AMMO_CHAMBERED;
-    magazine_lift.finished = false;
     return TFP_CARRY_TRIAL_IDLE;
   }
   if (mag->ref == magazine_lift.original) return TFP_CARRY_TRIAL_IDLE;

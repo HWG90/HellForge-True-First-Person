@@ -7008,6 +7008,61 @@ typedef enum {
   RELOAD_LIBERATOR_TACTICAL, RELOAD_LIBERATOR_ELBOW, RELOAD_LIBERATOR_EARLY_EXIT, RELOAD_LIBERATOR_EMPTY, RELOAD_LIBERATOR_EMPTY_ARMS_OFF, RELOAD_ERUPTOR_BRACE, RELOAD_ERUPTOR_TACTICAL, RELOAD_ERUPTOR_ALREADY_REACHING, RELOAD_OTHER_DESCRIPTOR
 } ReloadFixture;
 
+static const uintptr_t reload_feed = 0x9002b0000ULL, reload_reserve = 0x9002c0000ULL;
+static void set_reload_ammo(const TfpSnapshot *snapshot, unsigned rounds, bool chambered) {
+  const uintptr_t ammo = 0x900280000ULL, maps = 0x900290000ULL, descriptors = 0x9002a0000ULL;
+  p64(memory.game + 0x3326648, ammo);
+  p64(ammo + 0x20, maps), n32(ammo + 0x28, 1), n32(ammo + 0x2c, UINT32_MAX), n32(ammo + 0x30, 1);
+  n32(maps, snapshot->weapon), n32(maps + 4, 0);
+  p64(ammo + 0x38, descriptors), p64(descriptors, snapshot->weapon_component_descriptor);
+  p64(ammo + 0x48, reload_feed), p64(ammo + 0x50, reload_reserve);
+  block(reload_feed, 16), block(reload_reserve, 12);
+  n32(reload_feed, rounds), n32(reload_reserve + 4, rounds);
+  n32(reload_feed + 8, chambered ? 135 : 0);
+}
+
+/* The last round can fire between the last idle render and the first
+ * reload render. Rechambering during insertion cannot change that reload. */
+static void test_magazine_lift_chamber_at_entry(void) {
+  fresh();
+  TfpSnapshot snapshot;
+  CHECK(tfp_snapshot(&memory, TFP_SNAPSHOT_FULL, &snapshot, NULL, 0));
+  const uint64_t liberator_id = UINT64_C(0x968211c0033dce64);
+  p64(object_of(GUN) + 0x358, liberator_id);
+  p64(snapshot.weapon_component_descriptor, liberator_id);
+  p64(WORLD + FP_ENTITY_ROWS + 24, liberator_id);
+  p64(memory.game + 0x346bfa0, WORLD);
+  make_unit(FOREGRIP, 13, object_of(GUN), 2);
+  n32(names_of(FOREGRIP) + 8, UINT32_C(0xc4a53c5e));
+  n32(names_of(FOREGRIP) + 48, UINT32_C(0x3b086ad5));
+  const uint32_t magazines[] = {OPTIC, LOOSE_GRIP};
+  for (unsigned i = 0; i < 2; ++i) {
+    make_unit(magazines[i], 18, object_of(GUN), 2);
+    n32(names_of(magazines[i]) + 8, UINT32_C(0x81d6f519));
+    n32(names_of(magazines[i]) + 68, UINT32_C(0x2737dd24));
+  }
+  p64(object_of(GUN) + 0x1d8, object_of(FOREGRIP));
+  for (unsigned chambered = 0; chambered <= 1; ++chambered) {
+    tfp_arm_drive_set_magazine_lift(true);
+    reload_flag(false);
+    p64(object_of(FOREGRIP) + 0x1e0, object_of(OPTIC));
+    set_reload_ammo(&snapshot, 1, true);
+    CHECK(tfp_arm_drive_carry_pool(WORLD, 100, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_IDLE);
+    set_reload_ammo(&snapshot, chambered, chambered != 0);
+    reload_flag(true);
+    CHECK(tfp_arm_drive_carry_pool(WORLD, 116, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_IDLE);
+    p64(object_of(FOREGRIP) + 0x1e0, object_of(LOOSE_GRIP));
+    set_reload_ammo(&snapshot, 30, true);
+    /* Without a renderer scene, an eligible replacement reaches the wrist
+     * and scene check; the empty reload must never request presentation. */
+    const uint32_t before = tfp_arm_drive_lift_queue_counts()[TFP_LIFT_WRIST];
+    CHECK(tfp_arm_drive_carry_pool(WORLD, 132, carry_unexpected_append, NULL) ==
+          (chambered ? TFP_CARRY_TRIAL_REFUSED : TFP_CARRY_TRIAL_IDLE));
+    CHECK(tfp_arm_drive_lift_queue_counts()[TFP_LIFT_WRIST] == before + chambered);
+  }
+  tfp_arm_drive_set_magazine_lift(false);
+}
+
 static void test_hip_reload_regrip(ReloadFixture fixture) {
   const bool empty_liberator = fixture == RELOAD_LIBERATOR_EMPTY || fixture == RELOAD_LIBERATOR_EMPTY_ARMS_OFF;
   const bool arms_off = fixture == RELOAD_BR14_TACTICAL_ARMS_OFF || fixture == RELOAD_LIBERATOR_EMPTY_ARMS_OFF;
@@ -7035,8 +7090,6 @@ static void test_hip_reload_regrip(ReloadFixture fixture) {
   tfp_arm_drive_set_planted(true, TFP_ARM_REST_STAND, true);
   tfp_arm_drive_set_hand_trace(true);
   tfp_arm_drive_set_fitted_reload_return(true);
-  const uintptr_t ammo = 0x900280000ULL, maps = 0x900290000ULL, descriptors = 0x9002a0000ULL;
-  const uintptr_t feed = 0x9002b0000ULL, reserve = 0x9002c0000ULL;
   const bool empty_elbow = fixture == RELOAD_BR14_EMPTY_ELBOW;
   const bool empty = empty_elbow || fixture == RELOAD_BR14_EMPTY || fixture == RELOAD_PENETRATOR_EMPTY ||
                      empty_liberator || fixture == RELOAD_ERUPTOR_BRACE || fixture == RELOAD_OTHER_DESCRIPTOR;
@@ -7055,14 +7108,7 @@ static void test_hip_reload_regrip(ReloadFixture fixture) {
     p64(object_of(GUN) + 0x358, receiver);
     p64(WORLD + FP_ENTITY_ROWS + 24, resource);
     p64(snapshot.weapon_component_descriptor, resource);
-    p64(memory.game + 0x3326648, ammo);
-    p64(ammo + 0x20, maps), n32(ammo + 0x28, 1), n32(ammo + 0x2c, UINT32_MAX), n32(ammo + 0x30, 1);
-    n32(maps, snapshot.weapon), n32(maps + 4, 0);
-    p64(ammo + 0x38, descriptors), p64(descriptors, snapshot.weapon_component_descriptor);
-    p64(ammo + 0x48, feed), p64(ammo + 0x50, reserve);
-    block(feed, 16), block(reserve, 12);
-    if (!empty) n32(feed + 8, 135);
-    if (chambered_eruptor) n32(feed, 2), n32(reserve + 4, 2);
+    set_reload_ammo(&snapshot, chambered_eruptor ? 2 : 0, !empty);
   }
   if (arms_off) {
     for (uint64_t now = 1000; now < 2800; now += 16) hand_draw_pair(now, NULL, false);
@@ -7192,15 +7238,15 @@ static void test_hip_reload_regrip(ReloadFixture fixture) {
       wrist.position[i] += .055f * (native.values[12 + j] - fitting.values[12 + j]) * fore.values[4 * i + j] / native_gap;
 
   uint64_t now = 3136;
-  if (tactical) n32(feed + 8, 0);
+  if (tactical) n32(reload_feed + 8, 0);
   if (empty) {
     /* The verified empty reloads pass the fitting during the bolt cycle.
      * Keep the support wrist native through that pass and the time it
      * spends away from its learned carry pose. */
-    n32(feed, 29), n32(reserve + 4, 29);
+    n32(reload_feed, 29), n32(reload_reserve + 4, 29);
     for (; now < 3200; now += 16) CHECK(!planted_draw(now).has_reach);
     put(locals_of(RIG) + 64 * 13, &wrist, sizeof wrist);
-    n32(feed + 8, 135);
+    n32(reload_feed + 8, 135);
     for (; now < 3380; now += 16) CHECK(!planted_draw(now).has_reach);
   }
   put(locals_of(RIG) + 64 * 13, &wrist, sizeof wrist);
@@ -7920,6 +7966,7 @@ int main(int argc, char **argv) {
   test_shake_trace();
   test_hand_trace();
   test_carry_pool_trial();
+  test_magazine_lift_chamber_at_entry();
   test_casing_alignment();
   for (unsigned i = 0; i < sizeof authored_casings / sizeof *authored_casings; ++i) {
     test_authored_casing_alignment(i, false);
