@@ -10708,6 +10708,29 @@ shows the backward and diagonal-reversal takes.
 [Liberator measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-diagonal-reload.LyjVp2y6/diagonal-reload-score.json) ·
 [Adjudicator measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-adjudicator-diagonal.BuhGl1wn/diagonal-reload-score.json)
 
+### Repeat reloads with both diagonal movement keys held
+
+Riggs’ Room session `f6420c09ed5c4e5a88a868c9ef1ec0b6` ran eight
+regular-rig takes on the published RC55 DLL. The fitted AR-23 Liberator
+used the standard magazine and Vertical Grip. Tests began with both
+movement inputs held for 800 ms. The movement samples confirmed both
+axes before reload and through the last reload draw. The takes covered
+all four diagonal directions, one direction reversal during reload,
+two shoulder-aim reloads with Steady Arms on and off, and an empty
+reload. Align left hand to grip remained enabled.
+
+The median draw intervals were 33.19–33.61 ms. The worn glove met the
+replacement magazine on its first visible draw and stayed in contact
+through seating across all 42 visible draws. The support palm
+returned within 5 mm of its settled grip pose 83–152 ms after the
+last reload draw and stayed within 2.23 mm through the measured return.
+The harness ended on the original Adjudicator with 30 rounds and eight
+spare magazines. The RC55 DLL and saved settings passed byte checks.
+
+[Four diagonal directions at half speed](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-diagonal-user-repro.NSblEw5q/liberator-diagonal-reload.mp4) ·
+[Movement and foregrip measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-diagonal-user-repro.NSblEw5q/diagonal-reload-score.json) ·
+[Magazine contact measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-diagonal-user-repro.NSblEw5q/diagonal-visible-magazine-seat.json)
+
 ### Track RC55 Liberator ejection during diagonal reversals
 
 The same RC55 Riggs’ Room session used the fitted AR-23 with the

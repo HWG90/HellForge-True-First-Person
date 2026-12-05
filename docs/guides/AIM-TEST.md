@@ -414,3 +414,25 @@ arm options and FOV were restored.
 [Active producer-pool samples](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-redraw-skin-messages.9P7WOwTN/skin-messages.json) ·
 [Detached worker packet to palette matches](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-redraw-pool-history.kfgJ3tqV/worker-palette-timing.json) ·
 [Pre-switch cue repeat](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-redraw-pool-handoff.bOKooLEc/worker-palette-timing.json)
+
+### Producer-side wrist refresh trial
+
+A trial updated the fitted Liberator's queued support-arm pose on
+rifle redraw using the game-evaluated joints. In each of the two
+115° takes, the first two attempts found no eligible graph update.
+The third applied in both takes. The first completed wide draw
+matched the evaluated wrist to the precision of the trace, with
+Steady Arms enabled and disabled. The stock RC55 captures at the
+same boundary measured a 522–525 mm gap.
+
+The largest submitted palm step still measured 395–402 mm across
+the earlier field-of-view transition. Glove projection at the
+actual FOV moved from below the frame to y=708–709 on a 720-line
+frame. The tested intervention therefore resolves the first wide
+palette mismatch in those two takes. Further validation of the
+visible entry and other rifle fittings is needed before release.
+The published RC55 DLL and all saved settings passed byte checks
+after restoring the Riggs’ Room harness.
+
+[Paired palette timings and queue results](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-redraw-producer-trial.RENB1nKx/redraw-comparison.json) ·
+[Trial glove projection](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-redraw-producer-trial.RENB1nKx/glove-visibility.json)
