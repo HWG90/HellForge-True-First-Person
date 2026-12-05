@@ -4280,12 +4280,16 @@ static void plant_pose(const Units *u, bool action, bool aiming, bool reloading,
   bool trigger_articulates = false;
   if (trigger_share > 0 && reloading && !action) {
     trigger_articulates = d.grip.one_handed || d.plant.trigger_reload_arm > 0;
-    if (!trigger_articulates && trigger_share == 1 && d.plant.trigger_offset_ms >= 80) {
+    const bool chambered = d.grip.reload_start_ammo == RELOAD_AMMO_CHAMBERED;
+    if (!trigger_articulates && trigger_share == 1 && (chambered || d.plant.trigger_offset_ms >= 80)) {
       /* A sustained wrist offset can precede the actual reach. Give the
        * elbow time to follow while the solved wrist stays on the trigger. */
       const unsigned upper = joint_of(RIG_RIGHT_SHOULDER), fore = joint_of(RIG_RIGHT_ELBOW);
       const TfpGraftMatrix held_elbow = tfp_graft_product(&d.plant.locals[fore], &d.plant.locals[upper]);
-      trigger_articulates = !within(&held_elbow, &on_socket[fore], .025f, INFINITY);
+      /* The rifle can roll into a reload with the wrist still on the
+       * trigger. Let a large elbow departure articulate the planted chain. */
+      const float distance = d.plant.trigger_offset_ms >= 80 ? .025f : .060f;
+      trigger_articulates = !within(&held_elbow, &on_socket[fore], distance, INFINITY);
     }
   }
   const float articulation_ms = trigger_articulates && !d.grip.one_handed ?
