@@ -7118,6 +7118,23 @@ static void test_magazine_lift_chamber_at_entry(bool extended, bool start_aimed,
       CHECK(tfp_arm_drive_carry_pool(WORLD, 164, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_IDLE);
     }
   }
+  /* A native scope can take over after the reload has already started.
+   * Its replacement palette belongs to that view until this reload ends. */
+  tfp_arm_drive_set_magazine_lift(true, NULL);
+  reload_flag(false);
+  p64(object_of(FOREGRIP) + 0x1e0, object_of(OPTIC));
+  CHECK(tfp_arm_drive_carry_pool(WORLD, 180, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_IDLE);
+  reload_flag(true);
+  CHECK(tfp_arm_drive_carry_pool(WORLD, 196, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_IDLE);
+  p64(object_of(FOREGRIP) + 0x1e0, object_of(LOOSE_GRIP));
+  put(snapshot.controller + 4, (uint8_t[]){1}, 1);
+  put(AVATAR + FP_AVATAR_FLAGS + 6, (uint8_t[]){1}, 1);
+  memcpy(skin.matrices, native, sizeof native);
+  CHECK(tfp_arm_drive_carry_pool(WORLD, 212, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_IDLE);
+  put(snapshot.controller + 4, (uint8_t[]){0}, 1);
+  put(AVATAR + FP_AVATAR_FLAGS + 6, (uint8_t[]){0}, 1);
+  CHECK(tfp_arm_drive_carry_pool(WORLD, 228, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_IDLE);
+  CHECK(!memcmp(native, skin.matrices, sizeof native));
   tfp_arm_drive_set_magazine_lift(false, NULL);
 }
 
