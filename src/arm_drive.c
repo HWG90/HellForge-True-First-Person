@@ -4359,6 +4359,63 @@ static bool grip_return_active(void) {
   return d.grip.aim_reload.grip_return_at || d.grip.aim_reload.empty_hold.chambered || d.grip.aim_reload.empty_hold.seated;
 }
 
+/* The empty Diligence approaches the fitting from above and behind. Clear
+ * the thumb first, then turn the palm around the grip into the seated hold.
+ * Keys and translations are in grip-space mm. The rotation vector is in
+ * grip-space degrees and the last column turns the thumb about its own Y. */
+static bool diligence_empty_approach(double distance_mm, double offset[7]) {
+  static const double keys[] = {2, 19, 38, 66, 102, 143, 182, 220};
+  static const double pose[][7] = {
+    {0},
+    {  0,      14.700,  16.800, 8.990, -8.990, 0,     -13.640},
+    { -6.888,  18.900,  13.020, 4.060, -8.178, 1.450,  -9.680},
+    {-15.120,  20.076,   7.140, 1.682, -6.380, 2.610,  -9.680},
+    {-21.084,  23.940,  -6.636, 3.480,  0.870, 0,     -11.440},
+    {-13.020,  13.020, -13.020, 4.060,  8.990, 0,      -4.752},
+    { -5.460,   5.460,  -5.460, 1.160,  3.770, 0,      -2.200},
+    {0}
+  };
+  if (!(distance_mm > keys[0] && distance_mm < keys[sizeof keys/sizeof *keys - 1])) return false;
+  size_t i = 0;
+  while (distance_mm > keys[i + 1]) ++i;
+  const double t = (distance_mm - keys[i]) / (keys[i + 1] - keys[i]);
+  const double share = t*t*(3-2*t);
+  for (unsigned j = 0; j < 7; ++j) offset[j] = pose[i][j] + share*(pose[i + 1][j] - pose[i][j]);
+  return true;
+}
+
+static void guide_diligence_empty_approach(TfpGraftLocal *target, const TfpGraftMatrix *mount) {
+  if (!d.grip.aim_reload.empty_hold.chambered || d.grip.aim_reload.empty_hold.seated) return;
+  const TfpGraftMatrix arm[] = {tfp_graft_local_matrix(&target[TFP_OG_UPPER]),
+      tfp_graft_local_matrix(&target[TFP_OG_FORE]), tfp_graft_local_matrix(&target[TFP_OG_HAND])};
+  const TfpGraftMatrix wrist = reach_wrist(arm);
+  TfpGraftMatrix local = tfp_graft_relative(&wrist, mount);
+  if (!tfp_graft_rigid(&local)) return;
+  double offset[7];
+  if (!diligence_empty_approach(1000*grip_gap(local.values + 12, tfp_vertical_grip_wrist.values + 12), offset)) return;
+  TfpGraftLocal *thumb = &target[d.grip.fingers.joint[TFP_GF_THUMB][0]];
+  const TfpGraftMatrix thumb_local = tfp_graft_local_matrix(thumb);
+  if (!tfp_graft_rigid(&thumb_local)) return;
+
+  TfpOgFrame hand = tfp_og_frame(&local);
+  const double angle = tfp_og_len(offset + 3);
+  if (angle > 1e-8) {
+    const double axis[] = {offset[3]/angle, offset[4]/angle, offset[5]/angle};
+    tfp_og_turn_rows(hand.r, axis, angle*TFP_OG_PI/180);
+  }
+  for (unsigned row = 0; row < 3; ++row) {
+    local.values[12+row] += (float)(offset[row]*.001);
+    for (unsigned axis = 0; axis < 3; ++axis) local.values[4*row+axis] = (float)hand.r[row][axis];
+  }
+  plant_arm_to_wrist(0, &local, mount, target, -1, true, 0, NULL);
+
+  TfpOgFrame thumb_pose = tfp_og_frame(&thumb_local);
+  const double axis[] = {thumb_pose.r[1][0], thumb_pose.r[1][1], thumb_pose.r[1][2]};
+  tfp_og_turn_rows(thumb_pose.r, axis, offset[6]*TFP_OG_PI/180);
+  for (unsigned row = 0; row < 3; ++row)
+    for (unsigned j = 0; j < 3; ++j) thumb->basis[3*row+j] = (float)thumb_pose.r[row][j];
+}
+
 static void clear_vertical_grip_on_return(TfpGraftLocal *target, const TfpGraftMatrix *rig_root) {
   TfpGraftMatrix grip;
   if (!grip_return_active() || !d.grip.fingers.fitted_grasp || !d.vis.on ||
@@ -4370,6 +4427,7 @@ static void clear_vertical_grip_on_return(TfpGraftLocal *target, const TfpGraftM
       return_straight_thumb(target, &mount);
     lift_diligence_return(target, &mount);
   }
+  guide_diligence_empty_approach(target, &mount);
   keep_diligence_empty_hold(target, &mount);
 }
 

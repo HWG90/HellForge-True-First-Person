@@ -437,7 +437,56 @@ static bool diligence_empty_handoff_stays_seated(void) {
   return !grip_return_active();
 }
 
+static bool diligence_empty_approach_tracks_the_fitting(void) {
+  const TfpGraftMatrix mount = {.values = {0,1,0,0, -1,0,0,0, 0,0,1,0, .08f,-.04f,.03f,1}};
+  const TfpGraftMatrix thumb = {.values = {[0]=1,[5]=1,[10]=1,[12]=.021f,[13]=.003f,[15]=1}};
+  const unsigned joints[] = {TFP_OG_UPPER, TFP_OG_FORE, TFP_OG_HAND}, thumb_joint = 18;
+  TfpGraftMatrix arm[3];
+  TfpGraftLocal pose[TFP_GRAFT_JOINTS] = {0}, start[TFP_GRAFT_JOINTS];
+  memcpy(arm, aimed, sizeof arm);
+  const TfpGraftMatrix initial = reach_wrist(arm);
+  for (unsigned i = 0; i < 3; ++i)
+    arm[0].values[12+i] += tfp_vertical_grip_wrist.values[12+i] - initial.values[12+i];
+  arm[0].values[12] += .102f;
+  arm[0] = tfp_graft_product(&arm[0], &mount);
+  for (unsigned i = 0; i < 3; ++i) tfp_graft_set_local(&pose[joints[i]], &arm[i]);
+  tfp_graft_set_local(&pose[thumb_joint], &thumb);
+  memcpy(start, pose, sizeof start);
+  const TfpGraftMatrix before = reach_wrist(arm), local_before = tfp_graft_relative(&before, &mount);
+  d.map.parent[TFP_OG_UPPER] = TFP_GRAFT_RIG_ROOT;
+  d.map.parent[TFP_OG_FORE] = 10;
+  d.map.parent[TFP_OG_HAND] = RIG_ELBOW;
+  d.grip.fingers.joint[TFP_GF_THUMB][0] = thumb_joint;
+  guide_diligence_empty_approach(pose, &mount);
+  if (memcmp(start, pose, sizeof pose)) return false;
+  d.grip.aim_reload.empty_hold.chambered = true;
+  d.grip.aim_reload.empty_hold.seated = true;
+  guide_diligence_empty_approach(pose, &mount);
+  if (memcmp(start, pose, sizeof pose)) return false;
+  d.grip.aim_reload.empty_hold.seated = false;
+  guide_diligence_empty_approach(pose, &mount);
+  d.grip.aim_reload.empty_hold.chambered = false;
+  for (unsigned i = 0; i < 3; ++i) {
+    const TfpGraftMatrix next = tfp_graft_local_matrix(&pose[joints[i]]);
+    if (i && memcmp(next.values + 12, arm[i].values + 12, 3*sizeof(float))) return false;
+    arm[i] = next;
+  }
+  const TfpGraftMatrix after = reach_wrist(arm), local_after = tfp_graft_relative(&after, &mount);
+  const double expected[] = {-.021084, .02394, -.006636};
+  for (unsigned i = 0; i < 3; ++i)
+    if (fabs(local_after.values[12+i] - local_before.values[12+i] - expected[i]) > .0005) return false;
+  const TfpOgFrame old_wrist = tfp_og_frame(&local_before), new_wrist = tfp_og_frame(&local_after);
+  const double turn = tfp_og_angle(old_wrist.r, new_wrist.r)*180/TFP_OG_PI;
+  double offset[7];
+  return tfp_graft_rigid(&local_after) && !diligence_empty_approach(2, offset) && !diligence_empty_approach(220, offset) &&
+      fabs(turn - hypot(3.48, .87)) < .05 &&
+      fabs(pose[thumb_joint].basis[0] - cos(11.44*TFP_OG_PI/180)) < .0001 &&
+      !memcmp(pose[thumb_joint].position, start[thumb_joint].position, 3*sizeof(float)) &&
+      !memcmp(&pose[thumb_joint+1], &start[thumb_joint+1], sizeof pose[thumb_joint+1]);
+}
+
 int main(void) {
+  if (!diligence_empty_approach_tracks_the_fitting()) { fputs("The empty Diligence approach missed the fitting or disturbed unrelated joints.\n", stderr); return 1; }
   if (!diligence_empty_handoff_stays_seated()) { fputs("The fitted Diligence dropped its empty-reload hold or retained an unrelated pose.\n", stderr); return 1; }
   if (!diligence_keeps_a_clear_return_path()) { fputs("The Diligence return missed its arc or changed an unrelated pose.\n", stderr); return 1; }
   if (!fitted_grasp_shares_non_thumb_fingers()) { fputs("The fitted grasp changed its fingers or lost the separate thumb pose.\n", stderr); return 1; }
