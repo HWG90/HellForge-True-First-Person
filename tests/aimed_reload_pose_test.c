@@ -187,7 +187,52 @@ static float first_return_step(float previous_offset, unsigned age) {
   return start.values[13] - next.values[13];
 }
 
+/* Reproduce the measured 88 mm approach key in a rotated fitting frame.
+ * Verify the wrist, both bone lengths and one curl axis on each finger. */
+static bool clears_fitted_handle(void) {
+  const TfpGraftMatrix mount = {.values = {0,1,0,0, -1,0,0,0, 0,0,1,0, .08f,-.04f,.03f,1}};
+  TfpGraftLocal pose[TFP_GRAFT_JOINTS] = {0};
+  d.map.parent[TFP_OG_UPPER] = TFP_GRAFT_RIG_ROOT;
+  d.map.parent[TFP_OG_FORE] = 10;
+  d.map.parent[TFP_OG_HAND] = RIG_ELBOW;
+  TfpGraftMatrix arm[3];
+  memcpy(arm, aimed, sizeof arm);
+  const TfpGraftMatrix before = reach_wrist(arm);
+  for (unsigned i = 0; i < 3; ++i)
+    arm[0].values[12+i] += tfp_vertical_grip_wrist.values[12+i] - before.values[12+i];
+  arm[0].values[12] += .088f;
+  arm[0] = tfp_graft_product(&arm[0], &mount);
+  const unsigned joints[3] = {TFP_OG_UPPER, TFP_OG_FORE, TFP_OG_HAND};
+  for (unsigned i = 0; i < 3; ++i) tfp_graft_set_local(&pose[joints[i]], &arm[i]);
+  const TfpGraftMatrix identity = {.values = {[0]=1,[5]=1,[10]=1,[15]=1}};
+  for (unsigned f = 0; f < TFP_GF_FINGERS; ++f)
+    for (unsigned k = 0; k < 3; ++k) {
+      const unsigned j = 4+3*f+k;
+      d.grip.fingers.joint[f][k] = j;
+      tfp_graft_set_local(&pose[j], &identity);
+    }
+  apply_grip_return_pose(pose, &mount);
+  for (unsigned i = 0; i < 3; ++i) {
+    const TfpGraftMatrix next = tfp_graft_local_matrix(&pose[joints[i]]);
+    if (i && memcmp(next.values+12, arm[i].values+12, 3*sizeof(float))) return false;
+    arm[i] = next;
+  }
+  const TfpGraftMatrix after = reach_wrist(arm), in_grip = tfp_graft_relative(&after, &mount);
+  const double offset[] = {.088+.0226, .0055, .0126};
+  for (unsigned i = 0; i < 3; ++i)
+    if (fabs(in_grip.values[12+i]-tfp_vertical_grip_wrist.values[12+i]-offset[i])>.0001) return false;
+  const double curl[] = {-18.4,-8.6,-.5,-3.1,-10.4};
+  for (unsigned f = 0; f < TFP_GF_FINGERS; ++f) {
+    const TfpGraftLocal *digit = &pose[d.grip.fingers.joint[f][1]];
+    const double radians = atan2(f == TFP_GF_THUMB ? digit->basis[1] : -digit->basis[2], digit->basis[0]);
+    if (fabs(radians*180/TFP_OG_PI-curl[f])>.01) return false;
+  }
+  double sample[11];
+  return !grip_return_shape(0, sample) && !grip_return_shape(205, sample) && !grip_return_shape(NAN, sample);
+}
+
 int main(void) {
+  if (!clears_fitted_handle()) { fputs("Vertical Grip return missed its fitted wrist or finger pose.\n", stderr); return 1; }
   const float approaching = first_return_step(.016f, 16);
   const float retreating = first_return_step(-.016f, 16);
   const float expired = first_return_step(.016f, 80);

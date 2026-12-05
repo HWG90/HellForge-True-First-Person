@@ -310,7 +310,7 @@ static struct {
     struct {
       TfpGraftMatrix hold[3], carry[3], from[3], landing[3], drawn[3]; /* shoulder in grip space, elbow and wrist in parent space */
       TfpGraftMatrix reload_pose[3];
-      uint64_t started, reload_pose_at;
+      uint64_t started, reload_pose_at, grip_return_at;
       float progress, approach_speed;
       bool has_hold, has_carry, departed, planted, aiming, canceled, retained_handoff, forward_hip, reload_aimed;
     } aim_reload;
@@ -2678,6 +2678,7 @@ static float reload_carry_gap(void) {
  * fitted hold for the carry solver and let the drive own the writes and restoration. */
 static bool plant_skin_prepare(const Units *u, uintptr_t rig_worlds, const TfpGraftLocal *target,
                                const TfpGraftLocal *native_locals);
+static void clear_vertical_grip_on_return(TfpGraftLocal *target, const TfpGraftMatrix *rig_root);
 static bool support_skin_published;
 
 static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose, bool update_mounts, bool fit_in_socket,
@@ -2843,11 +2844,21 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
    * so the two release blends do not accumulate. */
   const bool magazine_reload = d.grip.reload_start_ammo == RELOAD_AMMO_EMPTY ||
                                d.grip.reload_start_ammo == RELOAD_AMMO_CHAMBERED;
+  /* The handle can intersect the native approach before IK owns the wrist.
+   * Wait for the hand to leave for the magazine. Keep the last few draws
+   * across reload exit so a partially returned hand finishes the gesture. */
+  if (!guided || !d.grip.fingers.fitted_grasp || d.fire || (!reloading && d.grip.action))
+    d.grip.aim_reload.grip_return_at = 0;
+  else if (reloading && magazine_reload &&
+           (d.grip.aim_reload.grip_return_at || (isfinite(d.vis.entry_m) && d.vis.entry_m >= .28f)))
+    d.grip.aim_reload.grip_return_at = d.now;
+  else if (!reloading && (d.now < d.grip.aim_reload.grip_return_at || d.now - d.grip.aim_reload.grip_return_at > 120))
+    d.grip.aim_reload.grip_return_at = 0;
   if (carry_pose && d.plant.arm[0].has && guided && reloading && magazine_reload &&
       !aimed_reload && !wanted && !returning && d.grip.ik.active)
     tfp_offhand_reset(&d.grip.ik);
   const bool correct = wanted || d.grip.ik.active || d.grip.ik.weight > 0 || d.grip.finger_weight > 0;
-  if (!correct && !save_reload) {
+  if (!correct && !save_reload && !d.grip.aim_reload.grip_return_at) {
     tfp_reload_capture(&d.grip.reload_capture, returning, false, false, d.now);
     return;
   }
@@ -3069,6 +3080,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   }
   /* A full rig update also evaluates the socket again during a turn. Only
    * the support arm needs the fitted pose on an ordinary hip-fire draw. */
+  clear_vertical_grip_on_return(target, root);
   if (support_skin && plant_skin_prepare(u, rig_worlds, target, current)) return;
   bool changed = false;
   for (unsigned i = 0; i < d.joints; ++i) {
@@ -4071,6 +4083,78 @@ static bool plant_arm_to_wrist(unsigned side, const TfpGraftMatrix *wrist, const
   return lagging;
 }
 
+/* The support wrist and glove pass around the front edge of the standard
+ * Vertical Grip on the way back from the magazine. The key positions are
+ * distances to the settled wrist. Offsets are in the fitting's frame (mm),
+ * rotations in the wrist's and each finger's own frame (degrees). */
+static bool grip_return_shape(double distance_mm, double out[11]) {
+  static const double distance[] = {0, 20, 42, 64, 88, 116, 155, 205};
+  static const double pose[][11] = {
+    {0},
+    { .1, .7, 1.4, 2.2,-3.6, -.4, -3.0, -.5,  0, -1.2, -1.2},
+    {8.3,2.7, 2.8, 9.5,-7.5,-5.9, -8.5,-4.3,  0, -3.3, -2.5},
+    {16.8,4.3,6.7,13.7,-11.6,-12.3,-13.7,-7.1,-.7,-3.3,-6.1},
+    {22.6,5.5,12.6,16.3,-15.2,-18.5,-18.4,-8.6,-.5,-3.1,-10.4},
+    {23.7,6.4,16.3,16.1,-19.8,-23.7,-20.5,-8.3,-.5,-3.0,-10.0},
+    {21.9,6.1,15.3,15.0,-19.0,-22.3,-19.4,-7.7,-.5,-2.8,-9.3},
+    {0}
+  };
+  const size_t last = sizeof distance / sizeof distance[0] - 1;
+  if (!(distance_mm > 0 && distance_mm < distance[last])) return false;
+  size_t i = 0;
+  while (distance_mm > distance[i+1]) ++i;
+  const double span = distance[i+1]-distance[i], t = (distance_mm-distance[i])/span, u = 1-t;
+  for (unsigned j = 0; j < 11; ++j) {
+    const double a = i ? (pose[i+1][j]-pose[i-1][j])/(distance[i+1]-distance[i-1]) : 0;
+    const double b = i+1 < last ? (pose[i+2][j]-pose[i][j])/(distance[i+2]-distance[i]) : 0;
+    out[j] = (1+2*t)*u*u*pose[i][j] + t*u*u*span*a + t*t*(3-2*t)*pose[i+1][j] - t*t*u*span*b;
+  }
+  return true;
+}
+
+static void apply_grip_return_pose(TfpGraftLocal *target, const TfpGraftMatrix *mount) {
+  const TfpGraftMatrix arm[] = {tfp_graft_local_matrix(&target[TFP_OG_UPPER]),
+      tfp_graft_local_matrix(&target[TFP_OG_FORE]), tfp_graft_local_matrix(&target[TFP_OG_HAND])};
+  const TfpGraftMatrix wrist = reach_wrist(arm);
+  TfpGraftMatrix local = tfp_graft_relative(&wrist, mount);
+  if (!tfp_graft_rigid(&local)) return;
+  const double distance = grip_gap(local.values+12, tfp_vertical_grip_wrist.values+12);
+  if (distance <= .002) {
+    d.grip.aim_reload.grip_return_at = 0;
+    return;
+  }
+  double offsets[11];
+  if (!grip_return_shape(distance*1000, offsets)) return;
+  const TfpOgFrame basis = tfp_og_frame(&local);
+  TfpOgFrame turned = basis;
+  for (unsigned axis = 0; axis < 3; ++axis)
+    tfp_og_turn_rows(turned.r, basis.r[axis], offsets[3+axis]*TFP_OG_PI/180);
+  for (unsigned i = 0; i < 3; ++i) {
+    local.values[12+i] += (float)(offsets[i]*.001);
+    for (unsigned j = 0; j < 3; ++j) local.values[4*i+j] = (float)turned.r[i][j];
+  }
+  plant_arm_to_wrist(0, &local, mount, target, -1, true, 0, NULL);
+  for (unsigned f = 0; f < TFP_GF_FINGERS; ++f) {
+    for (unsigned k = 0; k < 3; ++k) {
+      TfpGraftLocal *digit = &target[d.grip.fingers.joint[f][k]];
+      const TfpGraftMatrix joint = tfp_graft_local_matrix(digit);
+      const TfpOgFrame original = tfp_og_frame(&joint);
+      TfpOgFrame curled = original;
+      tfp_og_turn_rows(curled.r, original.r[f == TFP_GF_THUMB ? 2 : 1], offsets[6+f]*TFP_OG_PI/180);
+      for (unsigned i = 0; i < 3; ++i)
+        for (unsigned j = 0; j < 3; ++j) digit->basis[3*i+j] = (float)curled.r[i][j];
+    }
+  }
+}
+
+static void clear_vertical_grip_on_return(TfpGraftLocal *target, const TfpGraftMatrix *rig_root) {
+  TfpGraftMatrix grip;
+  if (!d.grip.aim_reload.grip_return_at || !d.grip.fingers.fitted_grasp || !d.vis.on ||
+      !tfp_graft_rigid(rig_root) || !world_of(d.vis.grip, d.vis.grip_node, &grip) || !tfp_graft_rigid(&grip)) return;
+  const TfpGraftMatrix mount = tfp_graft_relative(&grip, rig_root);
+  apply_grip_return_pose(target, &mount);
+}
+
 /* Capture the game's held pose. The two shoulder roots are kept in the
  * weapon socket's frame and everything below them keeps its own local pose.
  * Because the weapon still uses the game's socket, the hands follow recoil,
@@ -4698,6 +4782,9 @@ static uint32_t drive(const Units *u, bool action, bool aiming, bool reloading, 
       pose = fitted;
     }
     plant_pose(u, action, aiming, reloading, pose, target);
+    TfpGraftMatrix return_root;
+    if (d.grip.aim_reload.grip_return_at && world_of(u->rig, TFP_GRAFT_RIG_ROOT, &return_root))
+      clear_vertical_grip_on_return(target, &return_root);
     if (d.plant_melee_on) d.plant.melee.written = plant_melee(u, action, reloading, target);
   } else {
     if (!align(u, body, base)) return TFP_ARM_POSE;
