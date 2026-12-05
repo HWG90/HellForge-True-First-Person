@@ -169,7 +169,7 @@ typedef enum { RELOAD_AMMO_UNKNOWN, RELOAD_AMMO_EMPTY, RELOAD_AMMO_MAGAZINE, REL
 typedef struct DiligenceEmptyHold {
   TfpGraftMatrix arm[3], fingers[TFP_GF_FINGERS][3];
   uint64_t contact_at, sampled_at, reload_at, blend_at;
-  bool reloading, chambered, seated;
+  bool reloading, magazine_unchambered, chambered, seated;
 } DiligenceEmptyHold;
 
 static struct {
@@ -2701,13 +2701,14 @@ static bool diligence_chambered_return(void) {
   return d.vis.diligence_vertical && d.grip.aim_reload.chambered_return;
 }
 
-static void diligence_empty_tick(bool allowed, bool reloading, bool chambered) {
+static void diligence_empty_tick(bool allowed, bool reloading, ReloadAmmo ammo) {
   DiligenceEmptyHold *hold = &d.grip.aim_reload.empty_hold;
   if (!allowed || (reloading && !hold->reloading)) *hold = (DiligenceEmptyHold){0};
   if (!allowed) return;
   hold->reloading = reloading;
-  hold->chambered = reloading && chambered;
-  if (reloading && (chambered || hold->seated)) hold->reload_at = d.now;
+  hold->magazine_unchambered = reloading && ammo == RELOAD_AMMO_MAGAZINE;
+  hold->chambered = reloading && ammo == RELOAD_AMMO_CHAMBERED;
+  if (reloading && (hold->chambered || hold->seated)) hold->reload_at = d.now;
 }
 static void remember_straight_thumb(const TfpGraftLocal *target, const TfpGraftMatrix *wrist,
                                     const TfpGraftMatrix *grip);
@@ -2788,7 +2789,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
     if (d.grip.reload_start_ammo == RELOAD_AMMO_UNKNOWN) d.grip.reload_start_ammo = ammo;
   }
   diligence_empty_tick(guided && d.vis.diligence_vertical && d.grip.fingers.fitted_grasp && !d.hold && !d.fire &&
-                          (reloading || !d.grip.action), reloading, diligence_empty && ammo == RELOAD_AMMO_CHAMBERED);
+                          (reloading || !d.grip.action), reloading, diligence_empty ? ammo : RELOAD_AMMO_UNKNOWN);
   if (guided && reloading && !aimed_reload) {
     if (d.grip.reload_start_ammo == RELOAD_AMMO_CHAMBERED &&
         fabsf(d.vis.entry_m - d.vis.entry_node_m) <= .0005f)
@@ -4356,7 +4357,41 @@ static void keep_diligence_empty_hold(TfpGraftLocal *target, const TfpGraftMatri
 }
 
 static bool grip_return_active(void) {
-  return d.grip.aim_reload.grip_return_at || d.grip.aim_reload.empty_hold.chambered || d.grip.aim_reload.empty_hold.seated;
+  const DiligenceEmptyHold *hold = &d.grip.aim_reload.empty_hold;
+  return d.grip.aim_reload.grip_return_at || hold->magazine_unchambered || hold->chambered || hold->seated;
+}
+
+static void turn_thumb_y(TfpGraftLocal *thumb, const TfpGraftMatrix *local, double degrees) {
+  TfpOgFrame pose = tfp_og_frame(local);
+  const double axis[] = {pose.r[1][0], pose.r[1][1], pose.r[1][2]};
+  tfp_og_turn_rows(pose.r, axis, degrees*TFP_OG_PI/180);
+  for (unsigned row = 0; row < 3; ++row)
+    for (unsigned j = 0; j < 3; ++j) thumb->basis[3*row+j] = (float)pose.r[row][j];
+}
+
+/* On an empty reload, the thumb brushes the fitting between the newly
+ * seated magazine and the bolt. Ease the thumb out of the way while the
+ * wrist passes through this part of grip space, measured in mm. */
+static double diligence_bolt_thumb_angle(const float *wrist) {
+  const double x = 1000*wrist[0], y = 1000*wrist[1], z = 1000*wrist[2];
+  const double edge = fmin(95 - fabs(y - 91), 85 - fabs(z + 100));
+  if (!(x > -100 && x < 104 && edge > 0)) return 0;
+  const double travel = x < 22 ? (x + 100)/122 : (104 - x)/82;
+  const double side = fmin(1, edge/45);
+  return 21*travel*travel*(3 - 2*travel)*side*side*(3 - 2*side);
+}
+
+static void clear_diligence_thumb_on_bolt_reach(TfpGraftLocal *target, const TfpGraftMatrix *mount) {
+  if (!d.grip.aim_reload.empty_hold.magazine_unchambered) return;
+  const TfpGraftMatrix arm[] = {tfp_graft_local_matrix(&target[TFP_OG_UPPER]),
+      tfp_graft_local_matrix(&target[TFP_OG_FORE]), tfp_graft_local_matrix(&target[TFP_OG_HAND])};
+  const TfpGraftMatrix wrist = reach_wrist(arm), local = tfp_graft_relative(&wrist, mount);
+  if (!tfp_graft_rigid(&local)) return;
+  const double angle = diligence_bolt_thumb_angle(local.values + 12);
+  if (angle == 0) return;
+  TfpGraftLocal *thumb = &target[d.grip.fingers.joint[TFP_GF_THUMB][0]];
+  const TfpGraftMatrix thumb_local = tfp_graft_local_matrix(thumb);
+  if (tfp_graft_rigid(&thumb_local)) turn_thumb_y(thumb, &thumb_local, angle);
 }
 
 /* The empty Diligence approaches the fitting from above and behind. Clear
@@ -4409,11 +4444,7 @@ static void guide_diligence_empty_approach(TfpGraftLocal *target, const TfpGraft
   }
   plant_arm_to_wrist(0, &local, mount, target, -1, true, 0, NULL);
 
-  TfpOgFrame thumb_pose = tfp_og_frame(&thumb_local);
-  const double axis[] = {thumb_pose.r[1][0], thumb_pose.r[1][1], thumb_pose.r[1][2]};
-  tfp_og_turn_rows(thumb_pose.r, axis, offset[6]*TFP_OG_PI/180);
-  for (unsigned row = 0; row < 3; ++row)
-    for (unsigned j = 0; j < 3; ++j) thumb->basis[3*row+j] = (float)thumb_pose.r[row][j];
+  turn_thumb_y(thumb, &thumb_local, offset[6]);
 }
 
 static void clear_vertical_grip_on_return(TfpGraftLocal *target, const TfpGraftMatrix *rig_root) {
@@ -4427,6 +4458,7 @@ static void clear_vertical_grip_on_return(TfpGraftLocal *target, const TfpGraftM
       return_straight_thumb(target, &mount);
     lift_diligence_return(target, &mount);
   }
+  clear_diligence_thumb_on_bolt_reach(target, &mount);
   guide_diligence_empty_approach(target, &mount);
   keep_diligence_empty_hold(target, &mount);
 }
