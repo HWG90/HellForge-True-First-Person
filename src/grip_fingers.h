@@ -60,6 +60,7 @@ typedef struct TfpGripFingers {
   /* round 70: the way the straight thumb lies, in the hand's frame (a unit vector): up the handle (handle_up, the default and
    * every round before) or along the gun's forward, beside the handle (the caller's) */
   double thumb_along[3];
+  bool wrapped_liberator_grip;
 } TfpGripFingers;
 
 /* fp_cha_avatar's left fingers, joints 1 to 3 (the engine's 32-bit name ids; filediver's thin hash list) */
@@ -140,6 +141,19 @@ static inline void tfp_grip_fingers_close(const TfpGripFingers *fingers, TfpGraf
   if (!fingers->ok || !(weight > 0)) return;
   if (weight > 1) weight = 1;
   if (thumb == TFP_GF_THUMB_STRAIGHT) tfp_grip_thumb_straight(fingers, locals, weight);
+  if (thumb == TFP_GF_THUMB_WRAPPED && fingers->wrapped_liberator_grip) {
+    /* Swing the thumb from its base so its last bone wraps round the
+     * upper lip of the standard vertical grip when the wrist is seated. */
+    TfpGraftLocal *base = &locals[fingers->joint[TFP_GF_THUMB][0]];
+    const TfpGraftMatrix pose = tfp_graft_local_matrix(base);
+    if (tfp_graft_rigid(&pose)) {
+      TfpOgFrame frame = tfp_og_frame(&pose);
+      const double palm_normal[3] = {0, 0, -1};
+      tfp_og_turn_rows(frame.r, palm_normal, 17.0 * TFP_OG_PI / 180.0 * weight);
+      for (unsigned i = 0; i < 3; ++i)
+        for (unsigned j = 0; j < 3; ++j) base->basis[3 * i + j] = (float)frame.r[i][j];
+    }
+  }
   for (unsigned f = 0; f < (thumb == TFP_GF_THUMB_STRAIGHT ? (unsigned)TFP_GF_THUMB : (unsigned)TFP_GF_FINGERS); ++f)
     for (unsigned k = f == TFP_GF_THUMB ? 1 : 0; k < 3; ++k) {
       TfpGraftLocal *l = &locals[fingers->joint[f][k]];

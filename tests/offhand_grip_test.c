@@ -941,6 +941,41 @@ static double vgrip_dist(const double p[3], double *along) {
   for (unsigned j = 0; j < 3; j++) q[j] -= t * dir[j];
   return tfp_og_len(q);
 }
+static void test_fitted_liberator_thumb(void) {
+  TfpGraft g;
+  uint32_t names[TFP_GRAFT_RIG_NODES];
+  TfpGraftLocal bind[TFP_GRAFT_JOINTS], stock[TFP_GRAFT_JOINTS], fitted[TFP_GRAFT_JOINTS];
+  TfpGripFingers fingers;
+  bind_locals(&g, names, bind);
+  CHECK(tfp_grip_fingers_find(&g, names, &fingers));
+  const unsigned base = fingers.joint[TFP_GF_THUMB][0];
+  for (unsigned style = TFP_GF_THUMB_WRAPPED; style <= TFP_GF_THUMB_STRAIGHT; ++style) {
+    for (unsigned step = 0; step <= 4; ++step) {
+      const double weight = step * .25;
+      memcpy(stock, bind, sizeof stock);
+      memcpy(fitted, bind, sizeof fitted);
+      fingers.wrapped_liberator_grip = false;
+      tfp_grip_fingers_close(&fingers, stock, weight, style);
+      fingers.wrapped_liberator_grip = true;
+      tfp_grip_fingers_close(&fingers, fitted, weight, style);
+      for (unsigned i = 0; i < TFP_GRAFT_JOINTS; ++i) {
+        if (i != base || style == TFP_GF_THUMB_STRAIGHT || !step) {
+          CHECK(!memcmp(&stock[i], &fitted[i], sizeof stock[i]));
+          continue;
+        }
+        const TfpGraftMatrix a = tfp_graft_local_matrix(&stock[i]), b = tfp_graft_local_matrix(&fitted[i]);
+        const double angle = -17 * TFP_OG_PI / 180 * weight;
+        for (unsigned axis = 0; axis < 3; ++axis) {
+          const float *old = &a.values[4 * axis], *now = &b.values[4 * axis];
+          CHECK(fabs(now[0] - (cos(angle) * old[0] - sin(angle) * old[1])) < 1e-5);
+          CHECK(fabs(now[1] - (sin(angle) * old[0] + cos(angle) * old[1])) < 1e-5);
+          CHECK(fabs(now[2] - old[2]) < 1e-5);
+        }
+        CHECK(!memcmp(a.values + 12, b.values + 12, 3 * sizeof(float)));
+      }
+    }
+  }
+}
 static void test_fingers_on_bind(void) {
   TfpGraft g;
   uint32_t fn[TFP_GRAFT_RIG_NODES];
@@ -1678,6 +1713,7 @@ int main(void) {
   test_fitted_reload_chain(.22);
   test_fingers();
   test_fingers_on_bind();
+  test_fitted_liberator_thumb();
   test_thumb_straight_on_bind();
   test_anchor_and_poles();
   test_natural_hold();
