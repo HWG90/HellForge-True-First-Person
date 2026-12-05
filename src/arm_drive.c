@@ -3258,6 +3258,8 @@ static void hand_trace_reach(const Units *u, const TfpGraftMatrix *root, const T
 #define EJECTOR_SOCKET UINT32_C(0xdc0a2993)
 #define PUNISHER UINT64_C(0x41eac4a03987faa0)
 #define DEADEYE UINT64_C(0xe6d932be83729076)
+/* Keep sub-millimetre pose noise from rewriting an already seated emitter. */
+#define CASING_PORT_TOLERANCE_M .00025f
 #define CASING_EVENT UINT32_C(0xb232fef2)
 #define CASING_ANIMATION_EVENT UINT32_C(0xd9772077)
 
@@ -3553,7 +3555,7 @@ TfpCasingResult tfp_arm_drive_take_scene_casing(uintptr_t renderer, uintptr_t *p
   if (!read_ejector(binding.receiver, binding.socket, &node, position)) return TFP_CASING_REFUSED;
   const float gap = grip_gap(event.position, position);
   *reason = NULL;
-  if (gap < .005f) return TFP_CASING_ALIGNED;
+  if (gap < CASING_PORT_TOLERANCE_M) return TFP_CASING_ALIGNED;
   if (!(gap <= .30f)) {
     *reason = "ejection port too far from the original event";
     return TFP_CASING_REFUSED;
@@ -3577,7 +3579,7 @@ TfpCasingResult tfp_arm_drive_align_casing(uintptr_t renderer, uint32_t particle
   float position[3];
   if (!read_ejector(binding.receiver, binding.socket, &node, position)) return TFP_CASING_REFUSED;
   const float gap = grip_gap(queued->values + 12, position);
-  if (gap < .005f) return TFP_CASING_ALIGNED;
+  if (gap < CASING_PORT_TOLERANCE_M) return TFP_CASING_ALIGNED;
   if (!(gap <= .30f)) return TFP_CASING_REFUSED;
   *aligned = *queued;
   memcpy(aligned->values + 12, position, sizeof position);

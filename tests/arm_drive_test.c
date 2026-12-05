@@ -5161,6 +5161,12 @@ static void test_casing_alignment(void) {
   const TfpGraftMatrix prior_alignment = aligned;
   CHECK(tfp_arm_drive_align_casing(renderer, particle, pose, &socket, &aligned) == TFP_CASING_ALIGNED);
   CHECK(memcmp(&prior_alignment, &aligned, sizeof aligned) == 0);
+  TfpGraftMatrix nearby = socket;
+  nearby.values[12] += .001f;
+  CHECK(tfp_arm_drive_align_casing(renderer, particle, pose, &nearby, &aligned) == TFP_CASING_CORRECTED);
+  CHECK(!memcmp(socket.values + 12, aligned.values + 12, 3 * sizeof(float)));
+  nearby.values[12] = socket.values[12] + .0001f;
+  CHECK(tfp_arm_drive_align_casing(renderer, particle, pose, &nearby, &aligned) == TFP_CASING_ALIGNED);
   /* The same owned receiver is on the local body before its rig pose is applied. */
   p64(object_of(GUN) + 0x1d0, object_of(BODY));
   tfp_arm_drive_watch_casing(true);
@@ -5935,7 +5941,7 @@ static void test_scene_casing_alignment(void) {
   CHECK(!tfp_arm_drive_scene_casing_pending(0));
 
   /* A fitted Liberator turn in place can leave the case 32 mm behind
-   * at the hip, or within tolerance on a slower full-aim turn. While
+   * at the hip, or 2.3 mm behind on a slower full-aim turn. While
    * strafing and turning the gap was 162 mm. In one of those captures
    * the current receiver had already advanced by the renderer sample.
    * On aim release, exercise both sides of the queue-to-scene handoff. */
@@ -5945,9 +5951,14 @@ static void test_scene_casing_alignment(void) {
     TfpCasingResult result;
     float origin[3], port[3], velocity[3];
   } pan[] = {
+    /* Fourth shot of two RC27 bursts, as the player reversed direction. */
+    {false, false, false, false, TFP_CASING_CORRECTED, {-2.33177090f, 23.70930672f, 521.49938965f},
+     {-2.33392048f, 23.70944595f, 521.50109863f}, {0}},
+    {false, false, false, false, TFP_CASING_CORRECTED, {1.90649462f, 24.52690697f, 521.49591064f},
+     {1.90669501f, 24.52743340f, 521.49688721f}, {0}},
     {false, false, false, false, TFP_CASING_CORRECTED, {.23759791f, 24.16584778f, 521.45404053f},
      {.26455677f, 24.14927864f, 521.45410156f}, {.52385f, -.23078f, -.00366f}},
-    {true, true, true, false, TFP_CASING_ALIGNED, {.09687187f, 23.97041321f, 521.57537842f},
+    {true, true, true, false, TFP_CASING_CORRECTED, {.09687187f, 23.97041321f, 521.57537842f},
      {.09458441f, 23.97084236f, 521.57550049f}, {-.20267f, .03337f, 0}},
     {false, false, false, false, TFP_CASING_CORRECTED, {1.14234889f, 24.11984825f, 521.43896484f},
      {1.30043387f, 24.09530449f, 521.41772461f}, {4.74073f, -.49564f, -.55196f}},
