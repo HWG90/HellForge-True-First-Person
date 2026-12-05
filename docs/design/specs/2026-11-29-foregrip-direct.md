@@ -10097,3 +10097,9 @@ On both short holds the rifle turned back from its partial raise. Six draws afte
 Reviewing the forearm separately revealed a one-frame loss of the armored sleeve on entry in all four RC30 takes. The separate hand observer also caught one sample 149.7 mm from the planted palm reference, although the per-draw median hid it. The first shoulder scene had already rejected the planted skin pose before the evaluated arm reached the renderer.
 
 Candidate run `6be76a7a5c3f4ecd8ae60e4399a0e27b` repeated the four holds with the same Liberator fittings. The sleeve stayed visible across the entry frames. Every sampled palm position stayed within 2.1 mm of its pre-entry reference. Short releases still reversed partway through the raise. The range was darker on the candidate run. Each clip was also checked with a contrast curve held fixed across its frames.
+
+### Fitted Adjudicator shoulder entry with both arm settings
+
+RC31 session `b52827fa26eb478aa139cb1c39115111` reproduced the one-frame forearm flash with Steady arms off on the 80 ms tap. The corresponding footage with Steady arms on held the sleeve in place. The support-hand-only path still rejected its last fitted hip pose on entering shoulder aim.
+
+Session `e866d5751e8047658182db7867d65529` repeated the 80, 130, 200 and 800 ms inputs in each mode with the same four mounted parts. The sleeve stayed visible across all eight entries. The largest sampled displacement of the palm contact point relative to its pre-entry position on the foregrip was 0.233 mm with Steady arms on and 0.173 mm with it off. Each scored window included consecutive draws. The range lighting differed between sessions. Comparisons used adjacent frames within each recording.
