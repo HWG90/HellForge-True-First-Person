@@ -2319,7 +2319,7 @@ static void vis_begin(const Units *u, bool drive_on) {
   uintptr_t rig_worlds, gun_worlds;
   uint32_t why;
   d.vis.on = false, d.vis.has_written = false, d.vis.has_entry_wrist = false;
-  d.grip.fingers.wrapped_liberator_grip = false;
+  d.grip.fingers.wrapped_vertical_grip = false;
   d.vis.grip = 0, d.vis.entry_node_m = d.vis.entry_m = d.vis.entry_own_m = INFINITY;
   v->frames++, v->drive_frames += drive_on, v->reach_on = d.visible_hand;
   /* A one-handed sidearm can skip the fitted reach entirely. Observe the
@@ -2355,12 +2355,10 @@ static void vis_begin(const Units *u, bool drive_on) {
   if (fitted != 1) { v->no_grip++; return; }
   /* Fitted attachment instances can have a zero resource field. Identify
    * the Vertical Grip by its named root and mesh in the 13-node model. */
-  uint64_t weapon_asset;
   uintptr_t names;
   uint32_t count, model_name, mesh_name;
-  d.grip.fingers.wrapped_liberator_grip =
-      grip_node == 8 && u->weapon_descriptor && rd(u->weapon_descriptor, &weapon_asset, sizeof weapon_asset) &&
-      weapon_asset == LIBERATOR_RESOURCE && u32(grip + L_UNIT_NODES, &count) && count == 13 &&
+  d.grip.fingers.wrapped_vertical_grip =
+      grip_node == 8 && u32(grip + L_UNIT_NODES, &count) && count == 13 &&
       ptr(grip + L_UNIT_NAMES, &names) && u32(names + 4 * 2, &model_name) && model_name == UINT32_C(0xc4a53c5e) &&
       u32(names + 4 * 12, &mesh_name) && mesh_name == UINT32_C(0x3b086ad5);
   d.vis.on = true, d.vis.rig = u->rig, d.vis.rig_ref = u->rig_ref, d.vis.rig_worlds = rig_worlds, d.vis.camera = u->camera, d.vis.camera_ref = u->camera_ref;

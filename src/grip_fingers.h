@@ -60,7 +60,7 @@ typedef struct TfpGripFingers {
   /* round 70: the way the straight thumb lies, in the hand's frame (a unit vector): up the handle (handle_up, the default and
    * every round before) or along the gun's forward, beside the handle (the caller's) */
   double thumb_along[3];
-  bool wrapped_liberator_grip;
+  bool wrapped_vertical_grip;
 } TfpGripFingers;
 
 /* fp_cha_avatar's left fingers, joints 1 to 3 (the engine's 32-bit name ids; filediver's thin hash list) */
@@ -141,7 +141,7 @@ static inline void tfp_grip_fingers_close(const TfpGripFingers *fingers, TfpGraf
   if (!fingers->ok || !(weight > 0)) return;
   if (weight > 1) weight = 1;
   if (thumb == TFP_GF_THUMB_STRAIGHT) tfp_grip_thumb_straight(fingers, locals, weight);
-  if (thumb == TFP_GF_THUMB_WRAPPED && fingers->wrapped_liberator_grip) {
+  if (thumb == TFP_GF_THUMB_WRAPPED && fingers->wrapped_vertical_grip) {
     /* Swing the thumb from its base so its last bone wraps round the
      * upper lip of the standard vertical grip when the wrist is seated. */
     TfpGraftLocal *base = &locals[fingers->joint[TFP_GF_THUMB][0]];

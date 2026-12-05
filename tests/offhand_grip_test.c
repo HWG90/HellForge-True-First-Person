@@ -941,7 +941,7 @@ static double vgrip_dist(const double p[3], double *along) {
   for (unsigned j = 0; j < 3; j++) q[j] -= t * dir[j];
   return tfp_og_len(q);
 }
-static void test_fitted_liberator_thumb(void) {
+static void test_fitted_vertical_grip_thumb(void) {
   TfpGraft g;
   uint32_t names[TFP_GRAFT_RIG_NODES];
   TfpGraftLocal bind[TFP_GRAFT_JOINTS], stock[TFP_GRAFT_JOINTS], fitted[TFP_GRAFT_JOINTS];
@@ -954,9 +954,9 @@ static void test_fitted_liberator_thumb(void) {
       const double weight = step * .25;
       memcpy(stock, bind, sizeof stock);
       memcpy(fitted, bind, sizeof fitted);
-      fingers.wrapped_liberator_grip = false;
+      fingers.wrapped_vertical_grip = false;
       tfp_grip_fingers_close(&fingers, stock, weight, style);
-      fingers.wrapped_liberator_grip = true;
+      fingers.wrapped_vertical_grip = true;
       tfp_grip_fingers_close(&fingers, fitted, weight, style);
       for (unsigned i = 0; i < TFP_GRAFT_JOINTS; ++i) {
         if (i != base || style == TFP_GF_THUMB_STRAIGHT || !step) {
@@ -1719,7 +1719,7 @@ int main(void) {
   test_fitted_reload_chain(.22);
   test_fingers();
   test_fingers_on_bind();
-  test_fitted_liberator_thumb();
+  test_fitted_vertical_grip_thumb();
   test_thumb_straight_on_bind();
   test_anchor_and_poles();
   test_natural_hold();
