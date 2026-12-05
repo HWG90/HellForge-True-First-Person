@@ -4141,6 +4141,15 @@ static void test_fitted_support_skin(void) {
   const TfpSkinEarly *rig = &pose->mesh[0].pose;
   CHECK(rig->mask[13] && !rig->mask[34] && !rig->mask[socket] && !rig->mask[TFP_GRAFT_RIG_EYE]);
   CHECK(tfp_arm_drive_skin_scene(WORLD) == pose->binding);
+  const uintptr_t flags = AVATAR + FP_AVATAR_FLAGS;
+  put(flags + 10, (uint8_t[]){4}, 1);
+  put(flags + 15, (uint8_t[]){32}, 1);
+  CHECK(tfp_arm_drive_skin_scene(WORLD) == pose->binding);
+  reload_flag(true);
+  CHECK(!tfp_arm_drive_skin_scene(WORLD));
+  reload_flag(false);
+  put(flags + 10, (uint8_t[]){0}, 1);
+  put(flags + 15, (uint8_t[]){0}, 1);
   tfp_arm_drive_set(true, true, 1);
   CHECK(!tfp_arm_drive_skin_scene(WORLD));
 }

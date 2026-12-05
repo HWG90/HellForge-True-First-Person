@@ -4814,9 +4814,9 @@ uint64_t tfp_arm_drive_skin_scene(uint64_t world) {
       scene.reloading) return 0;
   if (scene.aiming || scene.shoulder_aim) {
     /* The first shoulder scene consumes the preceding hip draw before
-     * the evaluated arm reaches the workers. Keep that fitted pose on
-     * its own rig for this handoff. Aimed draws publish no planted rig. */
-    if (!scene.shoulder_aim || scene.controller_active || supported || !plant_skin.fitted ||
+     * the evaluated arm reaches the workers. Keep the preceding fitted grip on
+     * its own rig for this handoff, including the support-hand-only pose. */
+    if (!scene.shoulder_aim || scene.controller_active || !plant_skin.fitted ||
         !d.grip.ik.active || !plant_skin.frame.mesh[0].worlds) return 0;
   }
   return tfp_plant_skin_binding(scene.viewmodel, scene.weapon_unit);
