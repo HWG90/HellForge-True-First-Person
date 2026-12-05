@@ -107,7 +107,8 @@ class CasingStartupTests(unittest.TestCase):
     def test_pair_registration_and_disable(self):
         source = (ROOT / "src/mod_view.c").read_text()
         start = source.index("static bool casing_install_hooks(")
-        stop = source.index("static void carry_pool_tick(", start)
+        tick = source.index("static void casing_align_tick(", start)
+        stop = source.index("\n}\n", tick) + len("\n}\n")
         with tempfile.TemporaryDirectory(prefix="tfp-casing-hooks-") as temp:
             path = Path(temp)
             driver = path / "driver.c"
