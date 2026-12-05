@@ -4928,7 +4928,7 @@ typedef struct {
   TfpGraftMatrix seat;
   bool reloading, chambered, finished;
 } MagazineLift;
-static bool magazine_lift_trial;
+static bool magazine_lift_enabled;
 static TfpCarryAddWorker magazine_add_worker;
 static MagazineLift magazine_lift;
 static uint32_t lift_queue_counts[TFP_LIFT_COUNT];
@@ -4938,7 +4938,7 @@ const uint32_t *tfp_arm_drive_lift_queue_counts(void) {
 }
 
 void tfp_arm_drive_set_magazine_lift(bool enabled, TfpCarryAddWorker add_worker) {
-  magazine_lift_trial = enabled;
+  magazine_lift_enabled = enabled;
   magazine_add_worker = add_worker;
   magazine_lift = (MagazineLift){0};
 }
@@ -5131,7 +5131,7 @@ static TfpCarryTrialResult magazine_lift_pool(const Units *u, const TfpSnapshot 
   if (result == TFP_QUEUE_NO_GRAPH && magazine_add_worker)
     result = tfp_carry_create_magazine_worker((const TfpCarryNativeScene *)scene, &carry_pool.copies[0],
                                               writer, magazine_add_worker);
-  if (result == TFP_QUEUE_NO_GRAPH) {
+  if (result == TFP_QUEUE_NO_GRAPH && hands.on) {
     /* The complete pool scan accepted every list. Record what was
      * available on this pass before the producer hands the pool over. */
     const TfpCarryNativePool *pool = ((const TfpCarryNativeScene *)scene)->pool;
@@ -5183,7 +5183,7 @@ TfpCarryTrialResult tfp_arm_drive_carry_pool(uintptr_t world, uint64_t now, TfpC
     tfp_arm_drive_reset_carry();
     return TFP_CARRY_TRIAL_IDLE;
   }
-  if (magazine_lift_trial) return magazine_lift_pool(&u, &s, writer);
+  if (magazine_lift_enabled) return magazine_lift_pool(&u, &s, writer);
   TfpGraftMatrix view_pose, placement;
   if (!ptr(world + TFP_SKIN_WORLD_SCENE, &scene) || !ptr(u.rig + L_UNIT_LINKS, &links) ||
       !rd(links, rig_links, sizeof rig_links) || !tfp_graft_view_node(rig_links, &view) ||
