@@ -310,9 +310,12 @@ static struct {
     struct {
       TfpGraftMatrix hold[3], carry[3], from[3], landing[3], drawn[3]; /* shoulder in grip space, elbow and wrist in parent space */
       TfpGraftMatrix reload_pose[3];
+      TfpGraftMatrix straight_thumb[3];
+      float straight_wrist[3];
       uint64_t started, reload_pose_at, grip_return_at;
       float progress, approach_speed;
       bool has_hold, has_carry, departed, planted, aiming, canceled, retained_handoff, forward_hip, reload_aimed;
+      bool has_straight_thumb;
     } aim_reload;
     float reload_home, reload_node_home, reload_path_wrist[3];
     float reload_return_gap;
@@ -416,6 +419,7 @@ static struct {
   struct {
     bool on;                 /* this draw is measured: the units below are of it */
     bool tree_on;            /* round 73: the gun's units of this draw are measured (the float), with or without a fitted grip */
+    bool standard_vertical;
     uintptr_t world;
     uintptr_t rig, rig_worlds, grip, camera, gun, body;
     uint32_t rig_ref, grip_ref, grip_node, camera_ref, gun_ref, body_ref;
@@ -2326,7 +2330,7 @@ static void vis_begin(const Units *u, bool drive_on) {
   TfpArmDriveVisible *v = &d.vis.seen;
   uintptr_t rig_worlds, gun_worlds;
   uint32_t why;
-  d.vis.on = false, d.vis.has_written = false, d.vis.has_entry_wrist = false;
+  d.vis.on = false, d.vis.has_written = false, d.vis.has_entry_wrist = false, d.vis.standard_vertical = false;
   d.grip.fingers.fitted_grasp = false;
   d.grip.fingers.wrapped_liberator_grip = false;
   d.vis.grip = 0, d.vis.entry_node_m = d.vis.entry_m = d.vis.entry_own_m = INFINITY;
@@ -2366,6 +2370,7 @@ static void vis_begin(const Units *u, bool drive_on) {
    * the Vertical Grip by its named root and mesh in the 13-node model. */
   uint64_t weapon_asset;
   const bool standard_vertical = grip_node == 8 && standard_vertical_grip(grip);
+  d.vis.standard_vertical = standard_vertical;
   d.grip.fingers.fitted_grasp = standard_vertical && !d.grip.thumb_straight && !d.grip.pose_on && d.grip.fingers.ok;
   d.grip.fingers.wrapped_liberator_grip = standard_vertical && u->weapon_descriptor &&
       rd(u->weapon_descriptor, &weapon_asset, sizeof weapon_asset) && weapon_asset == LIBERATOR_RESOURCE;
@@ -2679,6 +2684,8 @@ static float reload_carry_gap(void) {
 static bool plant_skin_prepare(const Units *u, uintptr_t rig_worlds, const TfpGraftLocal *target,
                                const TfpGraftLocal *native_locals);
 static void clear_vertical_grip_on_return(TfpGraftLocal *target, const TfpGraftMatrix *rig_root);
+static void remember_straight_thumb(const TfpGraftLocal *target, const TfpGraftMatrix *wrist,
+                                    const TfpGraftMatrix *grip);
 static bool support_skin_published;
 
 static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose, bool update_mounts, bool fit_in_socket,
@@ -2847,7 +2854,9 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   /* The handle can intersect the native approach before IK owns the wrist.
    * Wait for the hand to leave for the magazine. Keep the last few draws
    * across reload exit so a partially returned hand finishes the gesture. */
-  if (!guided || !d.grip.fingers.fitted_grasp || d.fire || (!reloading && d.grip.action))
+  const bool straight_return = d.vis.standard_vertical && d.grip.thumb_straight && d.grip.aim_reload.has_straight_thumb &&
+                               !d.grip.pose_on && d.grip.fingers.ok;
+  if (!guided || !(d.grip.fingers.fitted_grasp || straight_return) || d.fire || (!reloading && d.grip.action))
     d.grip.aim_reload.grip_return_at = 0;
   else if (reloading && magazine_reload &&
            (d.grip.aim_reload.grip_return_at || (isfinite(d.vis.entry_m) && d.vis.entry_m >= .28f)))
@@ -3072,6 +3081,12 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   } else d.grip.finger_weight = fmax(0, d.grip.finger_weight - seconds / TFP_OG_EASE_S);
   grip_pose_fingers();
   tfp_grip_fingers_close(&d.grip.fingers, target, d.grip.finger_weight, d.grip.thumb);
+  if (guided && have && !reloading && !d.grip.action && !d.fire && !d.grip.aim_reload.grip_return_at &&
+      r.reason == TFP_OG_HELD && d.grip.finger_weight >= 1 && d.grip.thumb == TFP_GF_THUMB_STRAIGHT &&
+      d.vis.standard_vertical && !d.grip.pose_on && d.grip.fingers.ok) {
+    const TfpGraftMatrix wrist = reach_wrist(arm), mount = tfp_graft_relative(&grip, root);
+    remember_straight_thumb(target, &wrist, &mount);
+  }
   d.grip.seen.vertical = have && d.grip.vertical, d.grip.seen.thumb_straight += d.grip.finger_weight > 0 && d.grip.thumb == TFP_GF_THUMB_STRAIGHT;
   v->reach_frames += r.weight > 0, v->reach_held += r.reason == TFP_OG_HELD;
   if (carry_pose) {
@@ -4199,12 +4214,48 @@ static void apply_grip_return_pose(TfpGraftLocal *target, const TfpGraftMatrix *
   clear_returning_fingertips(target, mount);
 }
 
+static void remember_straight_thumb(const TfpGraftLocal *target, const TfpGraftMatrix *wrist,
+                                    const TfpGraftMatrix *grip) {
+  const TfpGraftMatrix in_grip = tfp_graft_relative(wrist, grip);
+  if (!tfp_graft_rigid(&in_grip)) return;
+  TfpGraftMatrix joints[3];
+  for (unsigned i = 0; i < 3; ++i) {
+    joints[i] = tfp_graft_local_matrix(&target[d.grip.fingers.joint[TFP_GF_THUMB][i]]);
+    if (!tfp_graft_rigid(&joints[i])) return;
+  }
+  memcpy(d.grip.aim_reload.straight_thumb, joints, sizeof joints);
+  memcpy(d.grip.aim_reload.straight_wrist, in_grip.values + 12, sizeof d.grip.aim_reload.straight_wrist);
+  d.grip.aim_reload.has_straight_thumb = true;
+}
+
+static void return_straight_thumb(TfpGraftLocal *target, const TfpGraftMatrix *mount) {
+  const TfpGraftMatrix arm[] = {tfp_graft_local_matrix(&target[TFP_OG_UPPER]),
+      tfp_graft_local_matrix(&target[TFP_OG_FORE]), tfp_graft_local_matrix(&target[TFP_OG_HAND])};
+  const TfpGraftMatrix wrist = reach_wrist(arm), local = tfp_graft_relative(&wrist, mount);
+  if (!tfp_graft_rigid(&local)) return;
+  const double gap = grip_gap(local.values + 12, d.grip.aim_reload.straight_wrist);
+  if (!(gap < .115)) return;
+  /* Start once the thumb is approaching the grip again. The usual reach
+   * takes over as the reload finishes and the thumb settles. */
+  const double approach = fmin(1, (.115 - gap)/.035);
+  const double release = fmax(0, fmin(1, (120.0 - (double)(d.now - d.grip.aim_reload.grip_return_at))/50.0));
+  const float weight = (float)(approach*approach*(3-2*approach) * release*release*(3-2*release));
+  for (unsigned i = 0; i < 3; ++i) {
+    TfpGraftLocal *joint = &target[d.grip.fingers.joint[TFP_GF_THUMB][i]];
+    TfpGraftMatrix goal = d.grip.aim_reload.straight_thumb[i];
+    memcpy(goal.values + 12, joint->position, sizeof joint->position);
+    tfp_graft_mix(joint, &goal, weight, joint);
+  }
+}
+
 static void clear_vertical_grip_on_return(TfpGraftLocal *target, const TfpGraftMatrix *rig_root) {
   TfpGraftMatrix grip;
-  if (!d.grip.aim_reload.grip_return_at || !d.grip.fingers.fitted_grasp || !d.vis.on ||
+  if (!d.grip.aim_reload.grip_return_at || !d.vis.standard_vertical || !d.grip.fingers.ok || !d.vis.on ||
       !tfp_graft_rigid(rig_root) || !world_of(d.vis.grip, d.vis.grip_node, &grip) || !tfp_graft_rigid(&grip)) return;
   const TfpGraftMatrix mount = tfp_graft_relative(&grip, rig_root);
-  apply_grip_return_pose(target, &mount);
+  if (d.grip.fingers.fitted_grasp) apply_grip_return_pose(target, &mount);
+  else if (d.grip.thumb_straight && d.grip.aim_reload.has_straight_thumb && !d.grip.pose_on)
+    return_straight_thumb(target, &mount);
 }
 
 /* Capture the game's held pose. The two shoulder roots are kept in the
@@ -4941,7 +4992,10 @@ void tfp_arm_drive_set_vault_mount(bool rotation, bool translation) {
 void tfp_arm_drive_set_grip(bool on, bool one_handed) { d.grip.on = on, d.grip.one_handed = one_handed; }
 void tfp_arm_drive_set_game_ik(bool on) { d.gik.on = on; }
 void tfp_arm_drive_set_game_ik_alone(bool on) { d.gik.alone = on; }
-void tfp_arm_drive_set_grip_thumb(bool straight) { d.grip.thumb_straight = straight; }
+void tfp_arm_drive_set_grip_thumb(bool straight) {
+  if (d.grip.thumb_straight != straight) d.grip.aim_reload.has_straight_thumb = false;
+  d.grip.thumb_straight = straight;
+}
 /* Round 68: what the fingers close to, for the hand's pose on the grip: the pose's curls and thumb turn, and the handle's axis
  * (src/grip_fingers.h, measured in the node's frame) carried into the hand's by K; with the pose off, the constants. */
 static void grip_pose_fingers(void) {
