@@ -177,7 +177,77 @@ static float first_return_step(float previous_offset, unsigned age) {
   return start.values[13] - next.values[13];
 }
 
+/* Fitted Liberator in shoulder aim, drawn chain at the start and end of
+ * the RC39 return (Riggs’ Room, steady-on, draws 3711 and 3727). */
+static const TfpGraftMatrix liberator_approach[3] = {
+  {.values = {
+    0.65006917f, 0.74742390f, -0.13699548f, 0.00000000f,
+    -0.73128606f, 0.66434782f, 0.15447218f, 0.00000000f,
+    0.20646937f, -0.00023491f, 0.97845501f, 0.00000000f,
+    -0.55838001f, -0.05617744f, 0.07056770f, 1.00000000f,
+  }},
+  {.values = {
+    0.13517642f, -0.99028349f, 0.03264129f, 0.00000000f,
+    0.99062723f, 0.13442434f, -0.02424777f, 0.00000000f,
+    0.01962430f, 0.03561295f, 0.99917364f, 0.00000000f,
+    0.30274428f, -0.00000872f, 0.00001534f, 1.00000000f,
+  }},
+  {.values = {
+    0.56742394f, 0.82299697f, -0.02656522f, 0.00000000f,
+    -0.45034149f, 0.28316048f, -0.84676671f, 0.00000000f,
+    -0.68936354f, 0.49243903f, 0.53130215f, 0.00000000f,
+    0.28718947f, -0.00000003f, 0.00001650f, 1.00000000f,
+  }},
+};
+
+static const TfpGraftMatrix liberator_hold[3] = {
+  {.values = {
+    0.80003177f, 0.52156475f, 0.29651604f, 0.00000000f,
+    -0.59900783f, 0.72223101f, 0.34579665f, 0.00000000f,
+    -0.03379730f, -0.45426173f, 0.89022760f, 0.00000000f,
+    -0.47028723f, 0.02252319f, -0.08705811f, 1.00000000f,
+  }},
+  {.values = {
+    0.33637545f, -0.90960294f, 0.24387495f, 0.00000000f,
+    0.93904167f, 0.34352097f, -0.01395263f, 0.00000000f,
+    -0.07108457f, 0.23370232f, 0.96970654f, 0.00000000f,
+    0.30274630f, -0.00001123f, 0.00000125f, 1.00000000f,
+  }},
+  {.values = {
+    0.88234901f, 0.41235855f, -0.22676468f, 0.00000000f,
+    -0.46874443f, 0.81282741f, -0.34581882f, 0.00000000f,
+    0.04171899f, 0.41142768f, 0.91048765f, 0.00000000f,
+    0.28720427f, -0.00000708f, -0.00000315f, 1.00000000f,
+  }},
+};
+
+static bool keeps_liberator_return_moving(void) {
+  const Units units = {0};
+  const TfpGraftMatrix mount = {.values = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1}};
+  TfpGraftMatrix arm[3], target;
+  TfpOffhandResult result;
+  memset(&d.grip, 0, sizeof d.grip);
+  memcpy(arm, liberator_approach, sizeof arm);
+  memcpy(d.grip.aim_reload.from, arm, sizeof arm);
+  memcpy(d.grip.aim_reload.drawn, arm, sizeof arm);
+  memcpy(d.grip.aim_reload.landing, liberator_hold, sizeof arm);
+  d.grip.aim_reload.aiming = true;
+  d.grip.aim_reload.started = 1000;
+  d.grip.aim_reload.approach_speed = 1.206475f;
+  d.now = 1017;
+  double dt = .01685;
+  if (!aimed_reload_reach(&units, &mount, true, false, false, 0, dt, arm, &target, &result)) return false;
+  const TfpGraftMatrix from = reach_wrist(liberator_approach), to = reach_wrist(arm);
+  const TfpGraftMatrix before = tfp_graft_product(&liberator_approach[1], &liberator_approach[0]);
+  const TfpGraftMatrix after = tfp_graft_product(&arm[1], &arm[0]);
+  double wrist = grip_gap(from.values + 12, to.values + 12);
+  double elbow = grip_gap(before.values + 12, after.values + 12);
+  printf("Liberator return step: wrist %.3f mm, elbow %.3f mm\n", 1000*wrist, 1000*elbow);
+  return wrist > .014 && elbow <= TFP_OG_RELEASE_MPS * dt + .00001;
+}
+
 int main(void) {
+  if (!keeps_liberator_return_moving()) return 1;
   const float approaching = first_return_step(.016f, 16);
   const float retreating = first_return_step(-.016f, 16);
   const float expired = first_return_step(.016f, 80);

@@ -2593,21 +2593,29 @@ static bool aimed_reload_reach(const Units *u, const TfpGraftMatrix *mount, bool
   TfpGraftMatrix pose[3];
   memcpy(pose, d.grip.aim_reload.drawn, sizeof pose);
   const TfpGraftMatrix previous_elbow = tfp_graft_product(&pose[1], &pose[0]);
-  for (unsigned attempt = 0; next > previous && attempt < 6; ++attempt) {
+  /* A moving wrist can exceed a limit by a small amount. Keep the best
+   * admissible pose while narrowing the interval from the original draw. */
+  const TfpGraftMatrix *drawn = d.grip.aim_reload.drawn;
+  float accepted = previous, rejected = next;
+  for (unsigned attempt = 0; next > accepted && attempt < 6; ++attempt) {
     const float share = forward_hip ? next * (2 - next) :
         next * next * (3 - 2 * next) + slope * next * (1 - next) * (1 - next);
     TfpGraftMatrix proposed[3];
     if (aimed_reload_pose(d.grip.aim_reload.from, d.grip.aim_reload.landing, share, proposed) &&
-        within(&proposed[0], &pose[0], INFINITY, limit) && within(&proposed[1], &pose[1], INFINITY, limit) &&
-        within(&proposed[2], &pose[2], INFINITY, limit)) {
+        within(&proposed[0], &drawn[0], INFINITY, limit) && within(&proposed[1], &drawn[1], INFINITY, limit) &&
+        within(&proposed[2], &drawn[2], INFINITY, limit)) {
       const TfpGraftMatrix elbow = tfp_graft_product(&proposed[1], &proposed[0]);
       if (grip_gap(elbow.values + 12, previous_elbow.values + 12) <= speed * seconds) {
         memcpy(pose, proposed, sizeof pose);
         d.grip.aim_reload.progress = next;
-        break;
+        accepted = next;
+        if (slope <= 0 || accepted == rejected) break;
+        next = .5f * (accepted + rejected);
+        continue;
       }
     }
-    next = .5f * (next + previous);
+    rejected = next;
+    next = .5f * (accepted + rejected);
   }
   memcpy(d.grip.aim_reload.drawn, pose, sizeof pose);
   *aim = tfp_graft_product(&end, mount);
