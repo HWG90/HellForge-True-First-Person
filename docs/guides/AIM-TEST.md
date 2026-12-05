@@ -309,3 +309,40 @@ were restored.
 [Standing, moving and editor draw measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-shoulder-snap-retake.8HINTOqr/shoulder-return.json) ·
 [RC29-order input and draw measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-shoulder-rc29-order.DZZ3MNp8/rc29-order.json) ·
 [Glove visibility measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-shoulder-rc29-order.DZZ3MNp8/glove-visibility.json)
+
+### RC55 rifle redraw at 115° FOV
+
+The same Riggs’ Room session repeated the RC29 input order with a
+temporary live override for 115° FOV. The native camera samples
+confirmed 115° on both measured redraws. At 90° the reconstructed
+glove remained below the frame at this handoff. At 115° the glove
+entered the bottom of the picture, and its upper edge rose
+90–95 pixels across one measured draw. The firearm was still in
+its draw animation. The queued editor cancelled on the sidearm
+handoff in both modes.
+
+The early palm step persisted when the fitted-hand skin correction
+was disabled. In an independent repeat, the paired first-person
+rig and renderer samples showed a 22.3 mm game-evaluated palm step
+and a 531.8 mm submitted palm step in the same rifle-grip frame
+with Steady Arms off. The two shapes agreed on the latter draw.
+With Steady Arms on, the evaluated palm did not move at the
+measured handoff and the submitted palm moved 398.6 mm. The first
+draw in that take straddled the camera transition.
+
+The control disabled both Steady Arms and Align left hand to grip
+while retaining the first-person camera. Its game-evaluated palm
+again held position across the measured pair. The submitted palm
+moved 402.1 mm and matched the evaluated pose on the latter draw.
+The first draw included samples at both camera FOVs. These
+comparisons reproduce the difference with the grip correction
+disabled and identify the first submitted rig pose as the next
+place to instrument. The live FOV override was removed. The saved
+90° FOV and both enabled arm options passed byte checks, and the
+original Adjudicator and its ammunition were restored.
+
+[Quarter-speed redraw comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-shoulder-wide-fov.NMJrZXwR/wide-fov-redraw-comparison.mp4) ·
+[Live glove projection](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-shoulder-wide-fov.NMJrZXwR/glove-visibility.json) ·
+[Fitted-hand skin control](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-wide-fov-skin-control.fPZVQstN/rc29-order.json) ·
+[Paired evaluated and submitted palms](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-wide-redraw-attribution.ddvsWuYv/attribution.json) ·
+[Both arm options off](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-wide-native-control.5m2pRj67/attribution.json)
