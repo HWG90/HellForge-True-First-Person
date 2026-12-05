@@ -5569,7 +5569,7 @@ typedef enum {
 } AuthoredCasingFixture;
 static const struct {
   uint64_t resource, receiver, effect, belt_effect;
-  uint32_t particle, belt_particle, socket, anim_event;
+  uint32_t particle, belt_particle, socket, belt_socket, anim_event;
   unsigned move_index, event_index;
   bool during_reload;
   float origin[3], port[3], belt_origin[3], velocity[3];
@@ -5602,6 +5602,7 @@ static const struct {
   },
   [CASING_MG43] = {
     .resource = UINT64_C(0x11c27d3babb38956), .effect = UINT64_C(0x7fdd884ecd57231b),
+    .belt_socket = UINT32_C(0xf528bc44),
     .belt_effect = UINT64_C(0x8c0983098f06373f), .particle = 61391, .belt_particle = 66282,
     .socket = UINT32_C(0x789b7d63), .move_index = 5, .event_index = 1,
     .origin = {1.26647413f, 61.34154129f, 521.41357422f}, .port = {1.39719260f, 61.35975266f, 521.39697266f},
@@ -5609,6 +5610,7 @@ static const struct {
   },
   [CASING_STALWART] = {
     .resource = UINT64_C(0xa6a735accb4a327f), .effect = UINT64_C(0x5ae9276989f2bd5e),
+    .belt_socket = UINT32_C(0x31eabe41),
     .belt_effect = UINT64_C(0x8055bf0900902d9a), .particle = 4036, .belt_particle = 69189,
     .socket = UINT32_C(0x50b98e76), .move_index = 5,
     .origin = {1.37223148f, 61.14117050f, 521.48651123f}, .port = {1.50692415f, 61.14787674f, 521.47106934f},
@@ -5616,6 +5618,7 @@ static const struct {
   },
   [CASING_HMG] = {
     .resource = UINT64_C(0x2152d5147b0ac418), .effect = UINT64_C(0x17c6e9bafcd646d2),
+    .belt_socket = UINT32_C(0x7d99cc77),
     .belt_effect = UINT64_C(0x8c0983098f06373f), .particle = 69742, .belt_particle = 66282,
     .socket = UINT32_C(0xb232fef2), .move_index = 3,
     .origin = {1.31215274f, 61.41113663f, 521.37152100f}, .port = {1.44064522f, 61.42288208f, 521.35565186f},
@@ -5790,10 +5793,9 @@ static void test_authored_casing_alignment(AuthoredCasingFixture fixture, bool s
     put(flags + 15, (uint8_t[]){0}, 1);
   }
 
-  if (fixture == CASING_STALWART) {
-    /* The RC36 link was drawn at the preceding pose of node 39 even when
-     * the shell already matched node 38. Replay the two distinct slots. */
-    const uint32_t belt_socket = UINT32_C(0x31eabe41);
+  if (belt_effect) {
+    /* Replay both queued particles using each weapon's authored socket names. */
+    const uint32_t belt_socket = authored_casings[fixture].belt_socket;
     n32(record + 208, belt_socket), n32(names + 2 * 4, belt_socket);
     TfpGraftMatrix link = queued, next = port;
     memcpy(link.values + 12, authored_casings[fixture].belt_origin, 12);
@@ -5835,6 +5837,15 @@ static void test_authored_casing_alignment(AuthoredCasingFixture fixture, bool s
       n32(rows + 0x94, belt_particle), p64(effects + 8, belt_effect);
     }
 
+    /* A missing or ambiguous belt node leaves the casing eligible. */
+    n32(names + 2 * 4, 0);
+    tfp_arm_drive_watch_casing(true);
+    CHECK(!tfp_arm_drive_casing_candidate(renderer, belt_particle));
+    CHECK(tfp_arm_drive_casing_candidate(renderer, particle));
+    n32(names + 2 * 4, belt_socket), n32(names + 4, belt_socket);
+    tfp_arm_drive_watch_casing(true);
+    CHECK(!tfp_arm_drive_casing_candidate(renderer, belt_particle));
+    CHECK(tfp_arm_drive_casing_candidate(renderer, particle));
   }
 
   /* A component may name a socket the live receiver lacks. An unknown
