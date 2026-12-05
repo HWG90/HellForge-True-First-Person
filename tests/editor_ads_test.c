@@ -33,6 +33,8 @@ static TfpEdPlace live;                                   /* the controller's pl
 static TfpEdPlace stored[3]; static bool has_stored[3];   /* the store, by action: idle, aim, ads */
 static char saved_action[16]; static unsigned saves;
 static TfpEdKind game_shoulder_aim;
+static const char *held_weapon = "HYENA";
+static unsigned placement_writes;
 static struct { double x, y, wheel; bool click, enter, right; } input;
 static double clock_now = 10;
 static double revision;
@@ -50,9 +52,9 @@ static bool ed_call(void *user, TfpEdCall which, const TfpEdArgs *a, TfpEdReply 
     case TFP_ED_A_CLOSE: case TFP_ED_I_SET_FOCUS: case TFP_ED_I_RELEASE: case TFP_ED_I_FOCUSED: case TFP_ED_C_START: case TFP_ED_I_ACQUIRE:
       r->a.kind = TFP_ED_TRUE; return true;
     case TFP_ED_C_RESULT: r->a.kind = TFP_ED_TABLE; snprintf(r->a.s, sizeof r->a.s, "running"); return true;
-    case TFP_ED_C_SET_PLACEMENT: live = tfp_editor_motion_controller_value(ed, &a->place); r->a.kind = TFP_ED_TRUE; return true; /* as src/wire_editor.c */
+    case TFP_ED_C_SET_PLACEMENT: placement_writes++; live = tfp_editor_motion_controller_value(ed, &a->place); r->a.kind = TFP_ED_TRUE; return true; /* as src/wire_editor.c */
     case TFP_ED_C_GET_PLACEMENT: case TFP_ED_S_GET: r->a.kind = TFP_ED_TABLE; r->place = live; return true;
-    case TFP_ED_S_TARGET: r->a.kind = r->b.kind = TFP_ED_TEXT; snprintf(r->a.s, sizeof r->a.s, "HYENA"); snprintf(r->b.s, sizeof r->b.s, "me"); return true;
+    case TFP_ED_S_TARGET: r->a.kind = r->b.kind = TFP_ED_TEXT; snprintf(r->a.s, sizeof r->a.s, "%s", held_weapon); snprintf(r->b.s, sizeof r->b.s, "me"); return true;
     case TFP_ED_S_SHOULDER_AIM: r->a.kind = game_shoulder_aim; return true;
     case TFP_ED_S_GET_ACTION: case TFP_ED_S_BASELINE: {
       const int slot = action_slot(a->text);
@@ -252,6 +254,16 @@ int main(void) {
   CHECK(frame() == 0 && frame() == 0);
   CHECK(tfp_editor_is_clean(ed) && !tfp_editor_holds_draft(ed) && saves == 1);
   CHECK(strstr(tfp_editor_status(ed), "aim state unavailable") != NULL);
+
+  /* Swap between the opening key and the game's aim release. */
+  game_shoulder_aim = TFP_ED_TRUE;
+  CHECK(tfp_editor_motion_open(ed, "weapon", TFP_OPS_TRUE, &shoulder, &selected).r1.kind == TFP_ED_TRUE);
+  const unsigned before_swap = placement_writes;
+  held_weapon = "SIDEARM";
+  game_shoulder_aim = TFP_ED_FALSE;
+  for (int i = 0; i < 3; i++) CHECK(frame() == 0);
+  CHECK(tfp_editor_is_clean(ed) && placement_writes == before_swap && saves == 1);
+  held_weapon = "HYENA";
 
   game_shoulder_aim = TFP_ED_TRUE;
   CHECK(tfp_editor_motion_open(ed, "weapon", TFP_OPS_TRUE, &shoulder, &selected).r1.kind == TFP_ED_TRUE);

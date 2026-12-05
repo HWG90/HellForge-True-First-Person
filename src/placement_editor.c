@@ -360,7 +360,21 @@ bool tfp_editor_preview_rotation(const TfpEditor *e, double out[3]) {
 bool tfp_editor_select_action(TfpEditor *e, const char *id) {   /* not in retail (round 20) */
   if (!e || !id || e->phase != QUEUED) return false;
   for (int i = 0; i < e->nactions && i < TFP_ED_ACTIONS; i++)
-    if (!strcmp(e->action_id[i], id)) { e->action_index = i + 1; return true; }
+    if (!strcmp(e->action_id[i], id)) {
+      e->action_index = i + 1;
+      if (!strcmp(id, "aim")) {
+        /* Shoulder aim can outlast the weapon that requested the editor. */
+        TfpEdLook l;
+        look(e, &l);
+        if (l.has_target) {
+          TfpEdReply target;
+          plain(e, TFP_ED_S_TARGET, NULL, &target);
+          e->weapon_key = target.a;
+          e->weapon_owner = target.b;
+        }
+      }
+      return true;
+    }
   return false;
 }
 bool tfp_editor_preview_place(const TfpEditor *e, double out[6]) {
@@ -466,6 +480,11 @@ TfpEdResult tfp_editor_update(TfpEditor *e) {   /* :227-394 */
       plain(e, TFP_ED_S_SHOULDER_AIM, NULL, &r);
       if (r.a.kind == TFP_ED_TRUE) return ok();
       if (r.a.kind != TFP_ED_FALSE) return close_editor(e, "Shoulder aim state unavailable; placement editing cancelled", false);
+      if (l.has_target) {
+        plain(e, TFP_ED_S_TARGET, NULL, &r);
+        if (!truthy(&e->weapon_key) || !same(&r.a, &e->weapon_key) || !same(&r.b, &e->weapon_owner))
+          return close_editor(e, "Weapon changed before aim release; placement editing cancelled", false);
+      }
     }
     if (enabled(e)) invoke(e, TFP_ED_C_GET_PLACEMENT, NULL, &r); else plain(e, TFP_ED_S_GET, NULL, &r);
     if (!valid(r.a.kind == TFP_ED_TABLE, &r.place)) return closef(e, "Saved placement unavailable: ", tostr_or(&r.b, "Invalid XYZ", scratch));
