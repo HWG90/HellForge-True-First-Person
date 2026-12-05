@@ -508,6 +508,35 @@ static void test_carry_native_pool(void) {
         worker[0].tail == (TfpCarryQueueLink *)(void *)allocator.packets[0] && !worker[1].first.next);
   CHECK(tfp_skin_message(allocator.packets[0], &corrected) && corrected.id == rig_lift[0].id && corrected.count == 2);
 
+  /* At redraw the dressed glove can have a packet before its rig.
+   * Stage the two masked rig nodes on that worker and keep the view node. */
+  test_carry_init_queue(&worker[0], &allocator, 3);
+  test_carry_init_queue(&worker[1], &allocator, 3);
+  test_carry_link(&worker[0], message(other_msg, 13, view_and_arm, 2, 40));
+  const TfpCarryCopyGraph redraw[] = {graphs[0], graphs[2]};
+  const uint8_t glove_mask[] = {0, 1};
+  const uint8_t *redraw_moves[] = {rig_mask, glove_mask};
+  const TfpCarryQueueLink *glove_tail = worker[0].tail;
+  allocator.count = 0;
+  work.required_graphs = 1;
+  CHECK(tfp_carry_update_pool_result(&scene, redraw, redraw_moves, 2, work, test_carry_write_indices) == TFP_QUEUE_REQUIRED);
+  CHECK(allocator.count == 0 && !glove_tail->next && first(other_msg, 1) == 52);
+  work.required_graphs = 0;
+  allocator.fail_at = 1;
+  CHECK(tfp_carry_update_pool_result(&scene, redraw, redraw_moves, 2, work, test_carry_write_indices) == TFP_QUEUE_APPEND);
+  CHECK(!glove_tail->next && first(other_msg, 0) == 40 && first(other_msg, 1) == 52);
+  allocator.count = 0;
+  allocator.fail_at = 0;
+  CHECK(tfp_carry_update_pool_result(&scene, redraw, redraw_moves, 2, work, test_carry_write_indices) == TFP_QUEUE_OK);
+  CHECK(allocator.count == 1 && worker[0].tail == (TfpCarryQueueLink *)(void *)allocator.packets[0]);
+  CHECK(first(other_msg, 0) == 40);
+  CHECK(tfp_skin_message(other_msg, &corrected));
+  assert_matrix_close(unpack_palette_node(corrected.matrices + TFP_SKIN_MATRIX), optic[1]);
+  CHECK(tfp_skin_message(allocator.packets[0], &corrected) && corrected.id == redraw[0].id && corrected.count == 2);
+  CHECK(corrected.indices[0] == 1 && corrected.indices[1] == 2);
+  assert_matrix_close(unpack_palette_node(corrected.matrices), rig[1]);
+  assert_matrix_close(unpack_palette_node(corrected.matrices + TFP_SKIN_MATRIX), rig[2]);
+
   test_carry_init_queue(&worker[0], &allocator, 4);
   test_carry_link(&worker[0], message(other_msg, 99, subset, 2, 40));
   CHECK(tfp_carry_submit_missing_magazine(&scene, lift, test_carry_write_indices) == TFP_QUEUE_NO_GRAPH);
