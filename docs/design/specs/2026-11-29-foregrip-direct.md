@@ -10561,3 +10561,5 @@ Brief pauses in the isolated Riggs’ Room session produced measured native draw
 A separate pair used consecutive long draws. RC53 session `495ad45eb9424b91993bfcfa974b32ad` recorded 56.96 and 59.13 ms gaps. The revision recorded 53.62 and 59.20 ms gaps. The measured re-aim times were 39.08 and 38.37 ms after the last reload draw. The wrist stayed within 0.15 mm on RC53 and 1.35 mm on the revision. The original 117 mm departure remains covered by the C replay of that capture. The largest RC53 departure in these live pause runs was 7.53 mm.
 
 Fresh and upgrade imports reproduced the `ca513ee` DLL used for the revised live takes.
+
+Published [RC54](https://github.com/HWG90/HellForge-True-First-Person/releases/tag/v0.7.1-rc.54) from the tested source, with the verified full and upgrade archives, SHA-256 checksums, and the delayed re-aim comparison footage.
