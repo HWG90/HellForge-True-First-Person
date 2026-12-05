@@ -149,7 +149,12 @@ static inline void tfp_grip_fingers_close(const TfpGripFingers *fingers, TfpGraf
     if (tfp_graft_rigid(&pose)) {
       TfpOgFrame frame = tfp_og_frame(&pose);
       const double thumb_swing[3] = {0, .7071067811865475, -.7071067811865475};
-      tfp_og_turn_rows(frame.r, thumb_swing, 24.0 * TFP_OG_PI / 180.0 * weight);
+      /* The wrist starts withdrawing while the pad is still beside the lip.
+       * Keep the thumb clear for the first quarter of the release, then ease
+       * it back to the animated pose. Regripping follows the same path. */
+      const double blend = fmin(weight / .75, 1.0);
+      const double swing = blend * blend * (3.0 - 2.0 * blend);
+      tfp_og_turn_rows(frame.r, thumb_swing, 24.0 * TFP_OG_PI / 180.0 * swing);
       for (unsigned i = 0; i < 3; ++i)
         for (unsigned j = 0; j < 3; ++j) base->basis[3 * i + j] = (float)frame.r[i][j];
     }
