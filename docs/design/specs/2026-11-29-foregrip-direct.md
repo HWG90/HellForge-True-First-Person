@@ -10243,3 +10243,11 @@ On the moving standard Liberator, the trial drew at 118–120 FPS and seated the
 The fitted Diligence needs less swing. An offline sweep in one-degree increments found that its settled thumb cleared the grip without extra rotation. With Steady arms off before reload, three degrees provided at least 0.25 mm clearance on all 35 draws. Applying the Liberator’s full correction would leave about 15 mm of clearance after settling. During each moving Diligence reload, the thumb also crossed the grip for six draws around 1.9 seconds after the reload began, while finger closure was already zero. This part of the hand path needs separate investigation.
 
 Two fitted Penetrator shots were recorded during continuous shoulder-aim strafes at 1.98 and 2.01 m/s. With Steady arms off and on respectively, the first drawn casing was 0.123 and 0.061 mm from the current port and about 17 mm from its prior position. The owned emission followed each observed ammunition decrement by 1.18 ms.
+
+### Contact on the equipped glove
+
+The 60 FPS Riggs’ Room run `556a7c91ec334d3e9520b04f72cb0552` used the standard fitted AR-23, Vertical Grip and Steady arms off. The local player's applied and pending customization records agreed on armor `61b31723` and left sleeve/glove `f6d665ef313b5a3c`. The 38 node names on the attached appearance piece matched the exported asset in order. The measurements skin the garment with that piece’s recorded render matrices in the grip frame.
+
+Of 309 thumb-dominant glove triangles, at least one crossed the handle on all 107 observed shoulder-aim draws outside reload and on five of 149 reload draws. In the 120 FPS capture, the reference avatar thumb cleared all 583 standard Liberator reload draws across both arm settings. The two meshes give different answers near the web of the thumb, where the equipped glove blends the hand, index and thumb joints. A reference-avatar clearance alone cannot validate this grip.
+
+On the 120 FPS seated Liberator pose, translating the whole hand 12 mm along the outward normal at the deepest palm point reduced the glove palm overlap from 9.7 to 2.9 mm in offline replay. It also pushed the middle and ring fingers about 6 and 7.5 mm into the handle. This rules out that uniform displacement as a fix. The palm position and the finger wrap need to be evaluated together.
