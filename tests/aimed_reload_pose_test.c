@@ -271,6 +271,33 @@ static bool returning_pad_stops_at_contact(void) {
   return tfp_pad_open_angle(TFP_GF_MIDDLE,middle,&wrist) == 0;
 }
 
+static bool empty_liberator_return_keeps_its_correction(void) {
+  memset(&d, 0, sizeof d);
+  d.now = 1000;
+  d.grip.reload_start_ammo = RELOAD_AMMO_EMPTY;
+  d.grip.fingers.wrapped_liberator_grip = true;
+  note_grip_return_draw();
+  d.grip.reload_start_ammo = RELOAD_AMMO_UNKNOWN;
+  d.now = 1132;
+  if (grip_return_end_ms() <= 132 || grip_return_pose_weight() != 1) return false;
+  d.now = 1300;
+  const double earlier = grip_return_pose_weight();
+  d.now += 8;
+  const double later = grip_return_pose_weight();
+  if (!(earlier < 1 && later > 0 && earlier > later && earlier - later < .13)) return false;
+  d.now = 1000 + grip_return_end_ms();
+  if (grip_return_pose_weight() != 0) return false;
+  d.grip.aim_reload.grip_return_at = 0;
+  if (grip_return_end_ms() != 120 || grip_return_pose_weight() != 1) return false;
+  d.grip.reload_start_ammo = RELOAD_AMMO_CHAMBERED;
+  note_grip_return_draw();
+  if (grip_return_end_ms() != 120 || grip_return_pose_weight() != 1) return false;
+  d.grip.reload_start_ammo = RELOAD_AMMO_EMPTY;
+  d.grip.fingers.wrapped_liberator_grip = false;
+  note_grip_return_draw();
+  return grip_return_end_ms() == 120 && grip_return_pose_weight() == 1;
+}
+
 /* The real ring pad passed just outside the grip in this empty reload.
  * A landmark attached rigidly to the nearest joint opened it too far. */
 static bool empty_reload_keeps_ring_contact(void) {
@@ -567,6 +594,10 @@ int main(void) {
   if (!empty_reload_keeps_ring_contact()) { fputs("Ring finger left the grip during empty reload.\n", stderr); return 1; }
   if (!returning_pad_stops_at_contact()) { fputs("Fitted finger contact missed the recorded approach.\n", stderr); return 1; }
   if (!clears_fitted_handle()) { fputs("Vertical Grip return missed its fitted wrist or finger pose.\n", stderr); return 1; }
+  if (!empty_liberator_return_keeps_its_correction()) {
+    fputs("The empty Liberator return dropped its correction before the support hand settled.\n", stderr);
+    return 1;
+  }
   const float approaching = first_return_step(.016f, 16);
   const float retreating = first_return_step(-.016f, 16);
   const float expired = first_return_step(.016f, 80);

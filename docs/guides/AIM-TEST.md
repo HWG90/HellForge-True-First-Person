@@ -671,3 +671,34 @@ published checksum list.
 
 [Archive import and gameplay evidence](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc57-scoped-reload-release.dWswMcf8/verified-gameplay.json) ·
 [Published asset record](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc57-scoped-reload-release.dWswMcf8/published-release.json)
+
+### RC58 diagonal empty reload
+
+With the fitted AR-23 Liberator at 90° in Riggs’ Room, hold both
+diagonal movement inputs for 800 ms before firing the last round and
+starting the reload. Keep both inputs held through the return to the
+Vertical Grip. On RC57 at 120 FPS the support palm approached the
+grip, then moved 32.4 mm farther away in one game draw about 132 ms
+after the last reload draw.
+
+The fitted return now retains the empty-reload state after the
+game clears its reload flag. Its pose correction covers the remaining
+approach and has a gradual fade if the arm takes longer to settle.
+At 120 FPS the three empty reloads covered forward-right, forward-left
+and Steady Arms off. The largest outward step after the first 50 ms
+of recovery was 0.67 mm. The glove held contact from the replacement
+magazine's first visible draw through seating. The partial reload
+control also maintained magazine contact.
+
+The same DLL ran two empty diagonal reloads at 30 FPS with Steady
+Arms on and off. The palm settled within 152.3 ms of the last reload
+draw and the largest outward step after the first 50 ms of recovery
+was 0.12 mm. Both reloads used one spare magazine and chambered a
+round. The full and TFP-only archives resolve to the tested DLL in
+separate HellForge installs. The upgrade preserved both companion
+mods and their 47 installed files.
+
+[120 FPS before and after footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-empty-return-retained.0x9GN1Eo/steady-on-empty-diagonal-d-comparison.mp4) ·
+[RC57 palm measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-empty-return-retained.0x9GN1Eo/before-return-steps.json) ·
+[120 FPS palm measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-empty-return-retained.0x9GN1Eo/return-steps.json) ·
+[30 FPS palm measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-empty-return-30fps.42ymdBaW/return-steps.json)
