@@ -534,7 +534,7 @@ typedef enum TfpCarryTrialResult { TFP_CARRY_TRIAL_IDLE, TFP_CARRY_TRIAL_APPLIED
 TfpCarryTrialResult tfp_arm_drive_carry_pool(uintptr_t world, uint64_t now, TfpCarryIndexedWriter writer,
                                            const TfpArmSkinFrame *prepared_skin);
 void tfp_arm_drive_reset_carry(void);
-void tfp_arm_drive_set_magazine_lift(bool enabled);
+void tfp_arm_drive_set_magazine_lift(bool enabled, TfpCarryAddWorker add_worker);
 enum { TFP_LIFT_WRIST = TFP_QUEUE_APPEND + 1, TFP_LIFT_COPY,
        TFP_LIFT_NO_WORKERS, TFP_LIFT_OTHER_WORKERS, TFP_LIFT_EMPTY_SKIN_WORKER, TFP_LIFT_BUSY_SKIN_WORKER,
        TFP_LIFT_SKIN_PACKET, TFP_LIFT_SERIAL, TFP_LIFT_COUNT };

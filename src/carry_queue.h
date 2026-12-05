@@ -18,7 +18,8 @@ typedef struct TfpCarryNativeQueue {
 } TfpCarryNativeQueue;
 
 typedef struct TfpCarryNativePool {
-  uint8_t reserved_00[0x90];
+  uint8_t reserved_00[0x88];
+  void *message_allocator;
   uint32_t generation;
   uint16_t queues, capacity;
   TfpCarryNativeQueue *chunks[4];
@@ -35,7 +36,8 @@ _Static_assert(offsetof(TfpCarryNativeQueue, tail) == TFP_SKIN_QUEUE_TAIL &&
                offsetof(TfpCarryNativeQueue, first) == TFP_SKIN_QUEUE_SENTINEL &&
                offsetof(TfpCarryNativeQueue, kind) == 0x28 &&
                sizeof(TfpCarryNativeQueue) == TFP_SKIN_QUEUE_SIZE, "native queue layout");
-_Static_assert(offsetof(TfpCarryNativePool, generation) == 0x90 &&
+_Static_assert(offsetof(TfpCarryNativePool, message_allocator) == 0x88 &&
+               offsetof(TfpCarryNativePool, generation) == 0x90 &&
                offsetof(TfpCarryNativePool, queues) == TFP_SKIN_POOL_COUNT &&
                offsetof(TfpCarryNativePool, chunks) == TFP_SKIN_POOL_CHUNKS &&
                offsetof(TfpCarryNativePool, first) == 0xb8 &&
@@ -91,6 +93,14 @@ typedef void (*TfpCarryIndexedWriter)(TfpCarryNativeQueue *, const TfpCarryCopyG
 #elif defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
 typedef void (__attribute__((ms_abi)) *TfpCarryIndexedWriter)(TfpCarryNativeQueue *, const TfpCarryCopyGraph *,
                                                               const int32_t *, uint32_t);
+#endif
+
+/* World.update_unit requests one kind-3 worker when none exists.
+ * Return value is the worker index before incrementing the count. */
+#if defined(_WIN32)
+typedef uint32_t (*TfpCarryAddWorker)(TfpCarryNativePool *, uint32_t, uint32_t);
+#else
+typedef uint32_t (__attribute__((ms_abi)) *TfpCarryAddWorker)(TfpCarryNativePool *, uint32_t, uint32_t);
 #endif
 
 /* Allocate off the outgoing list. The arena still owns any abandoned
@@ -219,6 +229,14 @@ static inline TfpCarryQueueResult tfp_carry_update_pool_result(const TfpCarryNat
   return TFP_QUEUE_OK;
 }
 
+static inline bool tfp_carry_stage_magazine(TfpCarryNativeQueue *packet, const TfpCarryCopyGraph *magazine,
+                                            TfpCarryIndexedWriter writer) {
+  packet->tail = packet->reader = &packet->first;
+  TfpCarryMissingNodes pending = {.count = magazine->nodes};
+  for (uint32_t i = 0; i < pending.count; ++i) pending.indices[i] = (int32_t)i;
+  return tfp_carry_stage_message(packet, magazine, &pending, writer);
+}
+
 /* Called only after a complete scan found no message for the local
  * magazine, receiver or rig. A worker already carrying a native skin
  * packet can also deliver the magazine's palette in this generation. */
@@ -231,17 +249,47 @@ static inline TfpCarryQueueResult tfp_carry_submit_missing_magazine(const TfpCar
     TfpCarryQueueState state = tfp_carry_bind_queue(scene, pool, q);
     TfpSkinMessage native;
     if (!state.queue || state.kind != 3 || !tfp_skin_message((uint8_t *)state.tail, &native)) continue;
-    TfpCarryMissingNodes pending = {.count = magazine->nodes};
-    for (uint32_t i = 0; i < pending.count; ++i) pending.indices[i] = (int32_t)i;
     TfpCarryNativeQueue packet = {.allocator = state.allocator, .kind = state.kind};
-    packet.tail = packet.reader = &packet.first;
-    if (!tfp_carry_stage_message(&packet, magazine, &pending, writer)) return TFP_QUEUE_APPEND;
+    if (!tfp_carry_stage_magazine(&packet, magazine, writer)) return TFP_QUEUE_APPEND;
     if (!tfp_carry_queue_unchanged(&state)) return TFP_QUEUE_CHANGED;
     state.tail->next = packet.first.next;
     state.queue->tail = packet.tail;
     return TFP_QUEUE_OK;
   }
   return TFP_QUEUE_NO_GRAPH;
+}
+
+/* Use only after the full scene scan found no native packet for this
+ * assembly. Stage the complete magazine before requesting a worker in
+ * an already allocated chunk. A failed copy leaves the pool untouched. */
+static inline TfpCarryQueueResult tfp_carry_create_magazine_worker(const TfpCarryNativeScene *scene,
+    const TfpCarryCopyGraph *magazine, TfpCarryIndexedWriter writer, TfpCarryAddWorker add_worker) {
+  const TfpCarryNativePool *pool = scene->pool;
+  if (!pool || !magazine->worlds || !magazine->nodes || magazine->nodes > TFP_SKIN_MAX_NODES)
+    return TFP_QUEUE_INVALID;
+  const uint16_t index = pool->queues;
+  if (!add_worker || !pool->message_allocator || index >= TFP_CARRY_POOL_QUEUES || index >= pool->capacity ||
+      !pool->chunks[index / 16]) return TFP_QUEUE_NO_GRAPH;
+  for (uint16_t i = 0; i < index; ++i) {
+    const TfpCarryNativeQueue *queue = tfp_carry_pool_queue(pool, i);
+    if (!queue || queue->kind == 3) return TFP_QUEUE_NO_GRAPH;
+  }
+  const uint32_t generation = pool->generation;
+  const TfpCarryNativeQueue *chunk = pool->chunks[index / 16];
+  TfpCarryNativeQueue packet = {.allocator = pool->message_allocator, .kind = 3};
+  if (!tfp_carry_stage_magazine(&packet, magazine, writer)) return TFP_QUEUE_APPEND;
+  if (scene->pool != pool || pool->generation != generation || pool->queues != index ||
+      pool->capacity <= index || pool->chunks[index / 16] != chunk || pool->message_allocator != packet.allocator)
+    return TFP_QUEUE_CHANGED;
+  if (add_worker((TfpCarryNativePool *)(uintptr_t)pool, 1, 3) != index || scene->pool != pool ||
+      pool->generation != generation || pool->queues != index + 1u || pool->chunks[index / 16] != chunk)
+    return TFP_QUEUE_CHANGED;
+  TfpCarryNativeQueue *queue = pool->chunks[index / 16] + index % 16;
+  if (queue->kind != 3 || queue->allocator != packet.allocator || queue->first.next ||
+      queue->reader != &queue->first || queue->tail != &queue->first) return TFP_QUEUE_CHANGED;
+  queue->first.next = packet.first.next;
+  queue->tail = packet.tail;
+  return TFP_QUEUE_OK;
 }
 
 static inline bool tfp_carry_update_pool(const TfpCarryNativeScene *scene, const TfpCarryCopyGraph *graphs,

@@ -1608,6 +1608,19 @@ static void casing_align_tick(void) {
   }
 }
 
+static TfpCarryAddWorker magazine_worker_allocator(void) {
+  const uintptr_t exe = tfp_win_exe();
+  /* Build 25480438: World.update_unit requests one worker of kind 3.
+   * The call target returns the first index in the new range. */
+  static const uint8_t call[] = {0xba,1,0,0,0,0x44,0x8d,0x42,2,0xe8,0x67,0xb4,0xee,0xff};
+  static const uint8_t entry[] = {0x48,0x89,0x5c,0x24,8,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18};
+  uint8_t live[sizeof entry];
+  if (!exe || !tfp_win_executable(exe + 0x9e570) ||
+      !tfp_win_read(exe + 0x1b30fb, live, sizeof call) || memcmp(live, call, sizeof call) ||
+      !tfp_win_read(exe + 0x9e570, live, sizeof entry) || memcmp(live, entry, sizeof entry)) return NULL;
+  return (TfpCarryAddWorker)(exe + 0x9e570);
+}
+
 static void carry_pool_tick(uint64_t now) {
   static bool attempted;
   static uint64_t report_at;
@@ -2608,7 +2621,8 @@ static void start(void) {
           if (arm_file) fclose(arm_file);
           *arm_switches[i] = arm_file != NULL;
         }
-        tfp_arm_drive_set_magazine_lift(magazine_lift_trial && !carry_pool_trial);
+        const bool lift_enabled = magazine_lift_trial && !carry_pool_trial;
+        tfp_arm_drive_set_magazine_lift(lift_enabled, lift_enabled ? magazine_worker_allocator() : NULL);
         tfp_arm_drive_set_hand_trace(hand_trace);
         strcpy(slash + 1, "vault_mount_on.txt");
         FILE *vault_mount_file = fopen(parts_path, "r");

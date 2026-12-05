@@ -4929,6 +4929,7 @@ typedef struct {
   bool reloading, chambered, finished;
 } MagazineLift;
 static bool magazine_lift_trial;
+static TfpCarryAddWorker magazine_add_worker;
 static MagazineLift magazine_lift;
 static uint32_t lift_queue_counts[TFP_LIFT_COUNT];
 
@@ -4936,8 +4937,9 @@ const uint32_t *tfp_arm_drive_lift_queue_counts(void) {
   return lift_queue_counts;
 }
 
-void tfp_arm_drive_set_magazine_lift(bool enabled) {
+void tfp_arm_drive_set_magazine_lift(bool enabled, TfpCarryAddWorker add_worker) {
   magazine_lift_trial = enabled;
+  magazine_add_worker = add_worker;
   magazine_lift = (MagazineLift){0};
 }
 void tfp_arm_drive_reset_carry(void) {
@@ -5126,6 +5128,9 @@ static TfpCarryTrialResult magazine_lift_pool(const Units *u, const TfpSnapshot 
       carry_pool.copies, carry_pool.moves, 3, work, writer);
   if (result == TFP_QUEUE_NO_GRAPH)
     result = tfp_carry_submit_missing_magazine((const TfpCarryNativeScene *)scene, &carry_pool.copies[0], writer);
+  if (result == TFP_QUEUE_NO_GRAPH && magazine_add_worker)
+    result = tfp_carry_create_magazine_worker((const TfpCarryNativeScene *)scene, &carry_pool.copies[0],
+                                              writer, magazine_add_worker);
   if (result == TFP_QUEUE_NO_GRAPH) {
     /* The complete pool scan accepted every list. Record what was
      * available on this pass before the producer hands the pool over. */

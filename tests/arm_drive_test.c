@@ -7067,7 +7067,7 @@ static void test_magazine_lift_chamber_at_entry(bool extended) {
   memcpy(native, skin.matrices, sizeof native);
   p64(object_of(GUN) + 0x1d8, object_of(FOREGRIP));
   for (unsigned chambered = 0; chambered <= 1; ++chambered) {
-    tfp_arm_drive_set_magazine_lift(true);
+    tfp_arm_drive_set_magazine_lift(true, NULL);
     reload_flag(false);
     p64(object_of(FOREGRIP) + 0x1e0, object_of(OPTIC));
     set_reload_ammo(&snapshot, 1, true);
@@ -7107,7 +7107,7 @@ static void test_magazine_lift_chamber_at_entry(bool extended) {
       CHECK(tfp_arm_drive_carry_pool(WORLD, 164, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_IDLE);
     }
   }
-  tfp_arm_drive_set_magazine_lift(false);
+  tfp_arm_drive_set_magazine_lift(false, NULL);
 }
 
 static void test_hip_reload_regrip(ReloadFixture fixture) {
