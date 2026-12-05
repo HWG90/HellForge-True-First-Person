@@ -136,21 +136,26 @@ static inline void tfp_grip_thumb_straight(const TfpGripFingers *fingers, TfpGra
   for (unsigned i = 0; i < 3; ++i)
     for (unsigned j = 0; j < 3; ++j) l->basis[3 * i + j] = (float)fr.r[i][j];
 }
-/* The hand closed on the grip by `weight` (0..1): each finger joint that share of the way from its curl to the grip's; the
- * thumb as `thumb` says: TFP_GF_THUMB_WRAPPED, joints 2 and 3 turned by that share of THUMB_TURN; TFP_GF_THUMB_STRAIGHT,
- * tfp_grip_thumb_straight. locals: the 42 joints in the map's order. */
+static inline void tfp_fitted_grip_fingers(const TfpGripFingers *fingers, TfpGraftLocal *locals,
+                                          double weight, unsigned digits) {
+  for (unsigned digit = 0; digit < digits; ++digit)
+    for (unsigned joint = 0; joint < 3; ++joint) {
+      TfpGraftLocal *local = &locals[fingers->joint[digit][joint]];
+      TfpGraftLocal seated = *local;
+      memcpy(seated.basis, tfp_vertical_grip_digit[3 * digit + joint], sizeof seated.basis);
+      const TfpGraftMatrix goal = tfp_graft_local_matrix(&seated);
+      tfp_graft_mix(local, &goal, (float)weight, local);
+    }
+}
+/* Close the hand by weight (0..1) and apply the selected thumb pose.
+ * Locals follow the rig map's joint order. */
 static inline void tfp_grip_fingers_close(const TfpGripFingers *fingers, TfpGraftLocal *locals, double weight, unsigned thumb) {
   if (!fingers->ok || !(weight > 0)) return;
   if (weight > 1) weight = 1;
-  if (fingers->fitted_grasp && thumb == TFP_GF_THUMB_WRAPPED) {
-    for (unsigned digit = 0; digit < TFP_GF_FINGERS; ++digit)
-      for (unsigned joint = 0; joint < 3; ++joint) {
-        TfpGraftLocal *local = &locals[fingers->joint[digit][joint]];
-        TfpGraftLocal seated = *local;
-        memcpy(seated.basis, tfp_vertical_grip_digit[3 * digit + joint], sizeof seated.basis);
-        const TfpGraftMatrix goal = tfp_graft_local_matrix(&seated);
-        tfp_graft_mix(local, &goal, (float)weight, local);
-      }
+  if (fingers->fitted_grasp) {
+    const bool straight = thumb == TFP_GF_THUMB_STRAIGHT;
+    tfp_fitted_grip_fingers(fingers, locals, weight, straight ? TFP_GF_THUMB : TFP_GF_FINGERS);
+    if (straight) tfp_grip_thumb_straight(fingers, locals, weight);
     return;
   }
   if (thumb == TFP_GF_THUMB_STRAIGHT) tfp_grip_thumb_straight(fingers, locals, weight);

@@ -320,7 +320,31 @@ static bool straight_thumb_reacquires_its_carry_pose(void) {
   return !d.grip.aim_reload.has_straight_thumb;
 }
 
+static bool fitted_grasp_shares_non_thumb_fingers(void) {
+  const TfpGraftMatrix joint = {.values = {[0]=1,[5]=1,[10]=1,[12]=.02f,[15]=1}};
+  TfpGraftLocal straight[TFP_GRAFT_JOINTS] = {0}, wrapped[TFP_GRAFT_JOINTS] = {0};
+  TfpGripFingers fingers = {.ok=true, .fitted_grasp=true, .thumb_along={0,1,0}, .handle_up={0,0,1}};
+  for (unsigned digit = 0; digit < TFP_GF_FINGERS; ++digit)
+    for (unsigned bone = 0; bone < 3; ++bone) {
+      const unsigned index = 3 * digit + bone;
+      fingers.joint[digit][bone] = index;
+      tfp_graft_set_local(&straight[index], &joint);
+      wrapped[index] = straight[index];
+    }
+  tfp_grip_fingers_close(&fingers, straight, 1, TFP_GF_THUMB_STRAIGHT);
+  tfp_grip_fingers_close(&fingers, wrapped, 1, TFP_GF_THUMB_WRAPPED);
+  for (unsigned digit = 0; digit < TFP_GF_THUMB; ++digit)
+    for (unsigned bone = 0; bone < 3; ++bone) {
+      const unsigned index = fingers.joint[digit][bone];
+      if (memcmp(&straight[index], &wrapped[index], sizeof straight[index])) return false;
+    }
+  const unsigned base = fingers.joint[TFP_GF_THUMB][0], tip = fingers.joint[TFP_GF_THUMB][2];
+  return memcmp(straight[base].basis, wrapped[base].basis, sizeof straight[base].basis) &&
+         straight[tip].basis[0] == 1 && straight[tip].position[0] == joint.values[12];
+}
+
 int main(void) {
+  if (!fitted_grasp_shares_non_thumb_fingers()) { fputs("The fitted grasp changed its fingers or lost the separate thumb pose.\n", stderr); return 1; }
   if (!straight_thumb_reacquires_its_carry_pose()) { fputs("Straight thumb return moved an unrelated joint or missed its carry pose.\n", stderr); return 1; }
   if (!empty_reload_keeps_ring_contact()) { fputs("Ring finger left the grip during empty reload.\n", stderr); return 1; }
   if (!returning_pad_stops_at_contact()) { fputs("Fitted finger contact missed the recorded approach.\n", stderr); return 1; }
