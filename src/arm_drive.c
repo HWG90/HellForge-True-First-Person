@@ -4280,8 +4280,9 @@ static void plant_pose(const Units *u, bool action, bool aiming, bool reloading,
   bool trigger_articulates = false;
   if (trigger_share > 0 && reloading && !action) {
     trigger_articulates = d.grip.one_handed || d.plant.trigger_reload_arm > 0;
-    const bool chambered = d.grip.reload_start_ammo == RELOAD_AMMO_CHAMBERED;
-    if (!trigger_articulates && trigger_share == 1 && (chambered || d.plant.trigger_offset_ms >= 80)) {
+    const bool magazine_reload = d.grip.reload_start_ammo == RELOAD_AMMO_CHAMBERED ||
+                                 d.grip.reload_start_ammo == RELOAD_AMMO_EMPTY;
+    if (!trigger_articulates && trigger_share == 1 && (magazine_reload || d.plant.trigger_offset_ms >= 80)) {
       /* A sustained wrist offset can precede the actual reach. Give the
        * elbow time to follow while the solved wrist stays on the trigger. */
       const unsigned upper = joint_of(RIG_RIGHT_SHOULDER), fore = joint_of(RIG_RIGHT_ELBOW);
