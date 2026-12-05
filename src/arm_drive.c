@@ -5086,14 +5086,19 @@ static TfpCarryTrialResult magazine_lift_pool(const Units *u, const TfpSnapshot 
     for (unsigned i=0;i<3;++i) at += contact[i]*body.values[4*i+j];
     shift.values[12+j] = blend*(wrist.values[12+j]-at);
   }
+  /* The magazine may have no native producer message while the receiver
+   * still has one. Use that local receiver's queue for missing magazine
+   * nodes. Its zero mask preserves every receiver matrix. */
+  static const uint8_t receiver_mask[TFP_SKIN_MAX_NODES] = {0};
   carry_pool.count = carry_pool.nodes = 0;
   if (!carry_pool_graph(mag->object, NULL, NULL, NULL) || carry_pool.nodes != 18 ||
-      !tfp_carry_prepare_graph_copies(carry_pool.graphs, carry_pool.ids, carry_pool.moves, 1, &shift,
+      !carry_pool_graph(u->weapon, receiver_mask, NULL, NULL) ||
+      !tfp_carry_prepare_graph_copies(carry_pool.graphs, carry_pool.ids, carry_pool.moves, 2, &shift,
                                      carry_pool.posed, CARRY_NODES, carry_pool.copies))
     return TFP_CARRY_TRIAL_REFUSED;
   const TfpCarryQueueWork work = {.messages=carry_pool.messages, .edits=carry_pool.edits, .missing=carry_pool.missing,
-                                  .message_capacity=CARRY_MESSAGES, .graph_capacity=1, .required_graphs=1};
-  if (!tfp_carry_update_pool((const TfpCarryNativeScene *)scene, carry_pool.copies, carry_pool.moves, 1, work, writer))
+                                  .message_capacity=CARRY_MESSAGES, .graph_capacity=2};
+  if (!tfp_carry_update_pool((const TfpCarryNativeScene *)scene, carry_pool.copies, carry_pool.moves, 2, work, writer))
     return TFP_CARRY_TRIAL_REFUSED;
   magazine_lift.finished = distance < .012f;
   return TFP_CARRY_TRIAL_APPLIED;

@@ -468,6 +468,26 @@ static void test_carry_native_pool(void) {
   CHECK(tfp_skin_message(receiver_msg, &corrected));
   TfpSkinMessage serial;
   CHECK(tfp_skin_message(serial_msg, &serial) && !memcmp(serial.matrices, corrected.matrices, 2 * TFP_SKIN_MATRIX));
+
+  /* A magazine with no queued nodes may use this receiver's worker.
+   * The receiver's two original palette entries must remain identical. */
+  test_carry_init_queue(&worker[0], &allocator, 3);
+  test_carry_init_queue(&worker[1], &allocator, 3);
+  test_carry_init_queue(&pool.last, &allocator, 0);
+  const TfpCarryCopyGraph lift[] = {graphs[2], graphs[1]};
+  const uint8_t unchanged[] = {0, 0, 0};
+  const uint8_t *lift_moves[] = {NULL, unchanged};
+  allocator.count = 0;
+  CHECK(!tfp_carry_update_pool(&scene, lift, lift_moves, 2, work, test_carry_write_indices));
+  test_carry_link(&worker[1], message(receiver_msg, 12, subset, 2, 20));
+  CHECK(tfp_skin_message(receiver_msg, &corrected));
+  uint8_t before[2 * TFP_SKIN_MATRIX];
+  memcpy(before, corrected.matrices, sizeof before);
+  CHECK(tfp_carry_update_pool(&scene, lift, lift_moves, 2, work, test_carry_write_indices));
+  CHECK(!memcmp(before, corrected.matrices, sizeof before) && allocator.count == 1 &&
+        worker[1].tail == (TfpCarryQueueLink *)(void *)allocator.packets[0] && !worker[0].first.next);
+  CHECK(tfp_skin_message(allocator.packets[0], &corrected) && corrected.id == lift[0].id && corrected.count == 2);
+  assert_matrix_close(unpack_palette_node(corrected.matrices), optic[0]);
 }
 
 int main(void) {
