@@ -964,12 +964,15 @@ static void test_fitted_liberator_thumb(void) {
           continue;
         }
         const TfpGraftMatrix a = tfp_graft_local_matrix(&stock[i]), b = tfp_graft_local_matrix(&fitted[i]);
-        const double angle = -17 * TFP_OG_PI / 180 * weight;
+        const double angle = 24 * TFP_OG_PI / 180 * weight;
         for (unsigned axis = 0; axis < 3; ++axis) {
           const float *old = &a.values[4 * axis], *now = &b.values[4 * axis];
-          CHECK(fabs(now[0] - (cos(angle) * old[0] - sin(angle) * old[1])) < 1e-5);
-          CHECK(fabs(now[1] - (sin(angle) * old[0] + cos(angle) * old[1])) < 1e-5);
-          CHECK(fabs(now[2] - old[2]) < 1e-5);
+          /* Resolve the original and swung bases into the swing plane
+           * (X and Y+Z) and the preserved hinge axis (Y-Z). */
+          const double k = sqrt(.5), across = k * (old[1] + old[2]);
+          CHECK(fabs(now[0] - (cos(angle) * old[0] + sin(angle) * across)) < 1e-5);
+          CHECK(fabs(k * (now[1] + now[2]) - (cos(angle) * across - sin(angle) * old[0])) < 1e-5);
+          CHECK(fabs((now[1] - now[2]) - (old[1] - old[2])) < 1e-5);
         }
         CHECK(!memcmp(a.values + 12, b.values + 12, 3 * sizeof(float)));
       }
