@@ -10093,3 +10093,7 @@ Riggs’ Room run `37db5e9f933b43098f8e802de867923d` recorded a stationary Liber
 | 800 ms | 802 ms | 126.0 mm |
 
 On both short holds the rifle turned back from its partial raise. Six draws after the game cleared shoulder aim, the port was within 2.3 mm of its starting position. The normal-speed footage and consecutive draw samples support keeping the current timing for this setup.
+
+Reviewing the forearm separately revealed a one-frame loss of the armored sleeve on entry in all four RC30 takes. The separate hand observer also caught one sample 149.7 mm from the planted palm reference, although the per-draw median hid it. The first shoulder scene had already rejected the planted skin pose before the evaluated arm reached the renderer.
+
+Candidate run `6be76a7a5c3f4ecd8ae60e4399a0e27b` repeated the four holds with the same Liberator fittings. The sleeve stayed visible across the entry frames. Every sampled palm position stayed within 2.1 mm of its pre-entry reference. Short releases still reversed partway through the raise. The range was darker on the candidate run. Each clip was also checked with a contrast curve held fixed across its frames.
