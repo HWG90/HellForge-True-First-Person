@@ -10109,3 +10109,9 @@ Session `e866d5751e8047658182db7867d65529` repeated the 80, 130, 200 and 800 ms 
 RC32 run `6e9b33718f3e4c0d953d3ece1fa56cad` compared two strafing tactical reloads on the fitted Adjudicator in both Steady arms modes. Pressing Aim about 67 ms into the reload and releasing it during the hand’s return restarted the reach about 25 mm from the grip. The palm regained sustained contact 433–435 ms after the last reload draw. Releasing Aim earlier, while the hand was away on the reload, gave a 200–201 ms return.
 
 In run `2ff11a2fccae4062ae2df2eac745175f`, the returning hand finished the reach before rotating between holds that meet at the same contact point. The late-release takes regained contact in 199 ms with each arm setting. The early-release controls took 200–202 ms. All four reloads reached 31 rounds, used one spare magazine, and moved the palm about 570 mm from the grip during the reload. Contact means four consecutive draws within 0.5 mm of the observed pre-reload contact point.
+
+### Releasing shoulder aim during the fitted Liberator’s regrip
+
+RC33 Riggs’ Room runs `7e4b1b03c8024fb19e00fc4715377bc6` and `e1e0d89565674e66b5884f8b95b0be1b` recorded eight strafing tactical reloads at 30 FPS with the same four mounted attachments. Each run tested Steady arms on and off. The first run released Aim after contact or early in the reload. For the second run the late input moved 130 ms earlier. On the first draw with Aim released, the palm was still 4.3 mm from its pre-reload contact point with Steady arms on and 4.9 mm away with it off. Both reaches finished on the next draw.
+
+Across all eight takes, sustained contact began 66–68 ms after the last reload draw. Each reload finished with 46 rounds and consumed one spare. In both takes that released Aim during the reach, the palm stayed within 0.2 mm of its original contact point for the remainder of the action window.
