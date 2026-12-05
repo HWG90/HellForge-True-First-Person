@@ -646,3 +646,28 @@ tested in both sessions was
 [Matched 30 FPS measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/scope-reload-paced.aEmS82VU/reload-comparison.json) ·
 [Three-build comparison at 30 FPS](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/scope-reload-paced.aEmS82VU/scoped-reload-30fps-comparison.mp4) ·
 [120 FPS scoped diagonal measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/scope-reload-paced-120fps.xBe2J1os/scoped-diagonal.json)
+
+### RC57 package and gameplay verification
+
+[RC57](https://github.com/HWG90/HellForge-True-First-Person/releases/tag/v0.7.1-rc.57)
+was published as a prerelease from `13ff105` for HellForge build
+25480438. Separate HellForge imports accepted the full bundle and the
+TFP-only upgrade. Both resolved to the same tested DLL. The upgrade
+replaced RC56 and preserved the installed NEST and DBF-MCM files.
+
+Riggs’ Room session `723d48cea3b94bb8a626cec7e51914f3` loaded the DLL
+from that upgrade. The fitted Penetrator’s two scoped reloads reached
+80° in about 233 ms at 30 FPS, with the largest sampled opening step
+about 26%. Both chambered a round and spent one magazine. An ordinary
+scope release ran as the control. At 90°, the fitted Liberator also
+completed a moving reload and a moving reload after a sidearm swap.
+In both takes the glove reached the replacement magazine on its first
+visible draw and the palm stayed within 2.22 mm of the grip after it
+settled. The two takes covered both Steady Arms settings.
+
+The published tag resolves to the tested source commit. All four
+downloaded assets matched their staged bytes, and both ZIPs passed the
+published checksum list.
+
+[Archive import and gameplay evidence](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc57-scoped-reload-release.dWswMcf8/verified-gameplay.json) ·
+[Published asset record](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc57-scoped-reload-release.dWswMcf8/published-release.json)
