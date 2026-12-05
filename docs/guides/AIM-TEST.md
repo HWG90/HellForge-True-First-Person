@@ -613,3 +613,36 @@ camera comparisons as RC56.
 [30 FPS trial measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/scope-reload-30fps.yaOZCnk0/reload-comparison.json) ·
 [Half-speed 120 FPS comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/scope-reload-lens-trial.twOqwlL5/scoped-reload-comparison.mp4) ·
 [Guarded build receipt](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/scope-reload-lens-trial.twOqwlL5/guarded-staged/receipt.json)
+
+### Pace the scope opening by magnification
+
+Source `b3d6f1a` varies the ease duration with the magnification it has
+to remove. The tested DLL used the same timings at either frame rate.
+In matched 30 FPS Penetrator captures with a 120° hip FOV, the paced
+build reached 80° in 234–235 ms. RC56 took 301 ms when Aim was released
+and 568 ms when it was held. The 225 ms trial had about 36% peak
+magnification change between sampled draws. The paced build measured
+26% in each take. The separate aim-release control reached 80° within
+3 ms of the matched RC56 control. Each completed rifle reload chambered
+a round and consumed one spare. The fitted Liberator also completed
+both reloads at 90°.
+
+At 120 FPS, the same DLL reached 80° roughly 210 ms into either scoped
+reload. The additional diagonal take verified movement on both axes at
+the start and end of the reload. The support palm reached the fitted
+foregrip 44 ms after the last reload draw and stayed within 4.46 mm.
+Both cadence checks switched to the sidearm during a reload and
+returned to the rifle with one chambered round and the other three
+attachments still fitted. The 30 FPS comparison shows different
+lighting on the paced take, so receiver color coverage was excluded
+from the paced comparison.
+
+The FOV helper and arithmetic suites passed 649 and 179 checks. The
+FOV differential output matched RC56 byte for byte. The broader native
+suite stopped on the same eight camera comparisons as RC56. The DLL
+tested in both sessions was
+`4938970a6427373b72be0b683601b5ef5e2dd54d121490209271e5e513817f3b`.
+
+[Matched 30 FPS measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/scope-reload-paced.aEmS82VU/reload-comparison.json) ·
+[Three-build comparison at 30 FPS](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/scope-reload-paced.aEmS82VU/scoped-reload-30fps-comparison.mp4) ·
+[120 FPS scoped diagonal measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/scope-reload-paced-120fps.xBe2J1os/scoped-diagonal.json)
