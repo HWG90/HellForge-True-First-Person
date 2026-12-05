@@ -855,12 +855,12 @@ static void test_fingers(void) {
    * joint 2, at 85: it would go into the handle); thumb joint 1 the body's, joints 2 and 3 the body's plus the turn; only
    * rotations about each bone's own +Y; positions and the rest of each record kept */
   memcpy(l, open, sizeof l);
-  tfp_grip_fingers_close(&fingers, l, 0, TFP_GF_THUMB_WRAPPED);
+  tfp_grip_fingers_close(&fingers, l, 0, TFP_GF_THUMB_WRAPPED, NULL, &(double){24});
   CHECK(!memcmp(l, open, sizeof l));
   for (unsigned half = 0; half < 2; half++) {
     const double w = half ? .5 : 1;
     memcpy(l, open, sizeof l);
-    tfp_grip_fingers_close(&fingers, l, w, TFP_GF_THUMB_WRAPPED);
+    tfp_grip_fingers_close(&fingers, l, w, TFP_GF_THUMB_WRAPPED, NULL, &(double){24});
     for (unsigned i = 0; i < TFP_GRAFT_JOINTS; i++) {
       const unsigned node = g.fp[i];
       const bool finger = node >= 14 && node <= 25, thumb = node >= 27 && node <= 28;
@@ -878,7 +878,7 @@ static void test_fingers(void) {
   /* no fingers found: nothing */
   TfpGripFingers none = {0};
   memcpy(l, open, sizeof l);
-  tfp_grip_fingers_close(&none, l, 1, TFP_GF_THUMB_WRAPPED);
+  tfp_grip_fingers_close(&none, l, 1, TFP_GF_THUMB_WRAPPED, NULL, &(double){24});
   CHECK(!memcmp(l, open, sizeof l));
   /* the drawn curl: the angle between the X axes of two world matrices */
   double r[3][3];
@@ -941,6 +941,22 @@ static double vgrip_dist(const double p[3], double *along) {
   for (unsigned j = 0; j < 3; j++) q[j] -= t * dir[j];
   return tfp_og_len(q);
 }
+/* The uncorrected Diligence hold from Riggs' Room, in the fitted grip frame.
+ * Moving the wrist across the bevel exercises both ends of the allowed swing. */
+static void test_held_thumb_clearance(void) {
+  TfpGraftMatrix pose[4] = {
+    {{ 0.88609666f, -0.41931397f, -0.19750504f, 0, 0.40934110f, 0.90784132f, -0.09090865f, 0, 0.21742222f, -0.00029335f, 0.97607738f, 0, 0.01873773f, 0.02981941f, 0.01284430f, 1 }},
+    {{ 0.42403287f, -0.70835882f, -0.56428969f, 0, 0.43172964f, -0.38961962f, 0.81351429f, 0, -0.79611850f, -0.58857840f, 0.14060844f, 0, 0.01158571f, -0.01828405f, -0.02014345f, 1 }},
+    {{ 0.76326770f, -0.00922843f, -0.64601535f, 0, -0.00700356f, 0.99972069f, -0.02255558f, 0, 0.64604324f, 0.02174106f, 0.76299095f, 0, 0.04518985f, 0.00001622f, 0.00000708f, 1 }},
+    {{ 0.98795038f, 0.00154972f, -0.15475808f, 0, 0.00121632f, 0.99984080f, 0.01777869f, 0, 0.15476038f, -0.01775201f, 0.98779213f, 0, 0.03602035f, 0.00001066f, 0.00001427f, 1 }}
+  };
+  const double angle = tfp_gf_held_swing(pose, pose+1, pose+2, pose+3);
+  CHECK(angle > 2.7 && angle < 2.8);
+  pose[0].values[12] -= .010f;
+  CHECK(tfp_gf_held_swing(pose, pose+1, pose+2, pose+3) == 0);
+  pose[0].values[12] += .100f;
+  CHECK(tfp_gf_held_swing(pose, pose+1, pose+2, pose+3) == 24);
+}
 static void test_fitted_vertical_grip_thumb(void) {
   TfpGraft g;
   uint32_t names[TFP_GRAFT_RIG_NODES];
@@ -955,9 +971,9 @@ static void test_fitted_vertical_grip_thumb(void) {
       memcpy(stock, bind, sizeof stock);
       memcpy(fitted, bind, sizeof fitted);
       fingers.wrapped_vertical_grip = false;
-      tfp_grip_fingers_close(&fingers, stock, weight, style);
+      tfp_grip_fingers_close(&fingers, stock, weight, style, NULL, &(double){24});
       fingers.wrapped_vertical_grip = true;
-      tfp_grip_fingers_close(&fingers, fitted, weight, style);
+      tfp_grip_fingers_close(&fingers, fitted, weight, style, NULL, &(double){24});
       for (unsigned i = 0; i < TFP_GRAFT_JOINTS; ++i) {
         if (i != base || style == TFP_GF_THUMB_STRAIGHT || !step) {
           CHECK(!memcmp(&stock[i], &fitted[i], sizeof stock[i]));
@@ -999,7 +1015,7 @@ static void test_fingers_on_bind(void) {
     TfpGraftLocal l[TFP_GRAFT_JOINTS];
     TfpGraftMatrix w[FP_HAND_LAST + 1];
     memcpy(l, bind, sizeof l);
-    tfp_grip_fingers_close(&fingers, l, weights[wi], TFP_GF_THUMB_WRAPPED);
+    tfp_grip_fingers_close(&fingers, l, weights[wi], TFP_GF_THUMB_WRAPPED, NULL, &(double){24});
     bind_hand_frame(l, w);
     /* the thumb: joint 1 the body's; its tip on the thumb's side of the palm (beyond the index knuckle, away from the
      * pinky), never inside the handle, and not swept across the hand (bind: tip at y -0.086, index knuckle -0.033) */
@@ -1199,15 +1215,15 @@ static void test_thumb_straight_on_bind(void) {
   CHECK(body.chord > 45 && body.chord < 52 && body.tip_m < .026); /* the body's own: across the handle's top */
   /* weight 0: nothing at all */
   memcpy(l, bind, sizeof l);
-  tfp_grip_fingers_close(&fingers, l, 0, TFP_GF_THUMB_STRAIGHT);
+  tfp_grip_fingers_close(&fingers, l, 0, TFP_GF_THUMB_STRAIGHT, NULL, &(double){24});
   CHECK(!memcmp(l, bind, sizeof l));
   double last_chord = body.chord;
   Thumb full = body;
   for (unsigned step = 1; step <= 4; step++) {
     const double weight = step / 4.;
     memcpy(l, bind, sizeof l), memcpy(wrapped, bind, sizeof wrapped);
-    tfp_grip_fingers_close(&fingers, l, weight, TFP_GF_THUMB_STRAIGHT);
-    tfp_grip_fingers_close(&fingers, wrapped, weight, TFP_GF_THUMB_WRAPPED);
+    tfp_grip_fingers_close(&fingers, l, weight, TFP_GF_THUMB_STRAIGHT, NULL, &(double){24});
+    tfp_grip_fingers_close(&fingers, wrapped, weight, TFP_GF_THUMB_WRAPPED, NULL, &(double){24});
     /* joints 2 and 3 the body's own, bit for bit; joint 1 turned only (its place and the record's other words kept);
      * the four fingers as with the wrapped thumb */
     CHECK(!memcmp(&l[27 - 10], &bind[27 - 10], 64) && !memcmp(&l[28 - 10], &bind[28 - 10], 64));
@@ -1244,13 +1260,13 @@ static void test_thumb_straight_on_bind(void) {
     for (unsigned i = 0; i < 3; i++) for (unsigned j = 0; j < 3; j++) other[26 - 10].basis[3 * i + j] = (float)fr.r[i][j];
   }
   memcpy(l, other, sizeof l);
-  tfp_grip_fingers_close(&fingers, l, 1, TFP_GF_THUMB_STRAIGHT);
+  tfp_grip_fingers_close(&fingers, l, 1, TFP_GF_THUMB_STRAIGHT, NULL, &(double){24});
   const Thumb o = thumb_of(l);
   CHECK(!memcmp(&l[27 - 10], &other[27 - 10], 64) && !memcmp(&l[28 - 10], &other[28 - 10], 64));
   CHECK(fabs(o.chord - TFP_GF_THUMB_LEAN_DEGREES) < .5 && o.outside && o.tip_m >= .035 && o.tip[1] < knuckle_y - .05 && o.tip[0] < axis_x);
   /* again on the result: already there, nothing more than rounding */
   memcpy(wrapped, l, sizeof l);
-  tfp_grip_fingers_close(&fingers, l, 1, TFP_GF_THUMB_STRAIGHT);
+  tfp_grip_fingers_close(&fingers, l, 1, TFP_GF_THUMB_STRAIGHT, NULL, &(double){24});
   for (unsigned j = 0; j < 9; j++) CHECK(fabsf(l[26 - 10].basis[j] - wrapped[26 - 10].basis[j]) < 1e-5f);
   printf("straight thumb on fp_cha_avatar's bind pose, on the vertical grip's node: joint 1 to the tip %.1f degrees from the handle's axis "
          "(the body's %.1f), the last bone %.1f; the tip %.1f cm from the axis (radius 2.3; the body's %.1f), y %.3f m; joints 2 and 3 the body's\n",
@@ -1444,7 +1460,7 @@ static void test_thumb_forward_on_bind(void) {
   for (unsigned j = 0; j < 3; j++) fwd[j] /= n, fingers.thumb_along[j] = fwd[j];
   const Thumb body = thumb_of(bind);
   memcpy(l, bind, sizeof l);
-  tfp_grip_fingers_close(&fingers, l, 1, TFP_GF_THUMB_STRAIGHT);
+  tfp_grip_fingers_close(&fingers, l, 1, TFP_GF_THUMB_STRAIGHT, NULL, &(double){24});
   TfpGraftMatrix w[FP_HAND_LAST + 1];
   bind_hand_frame(l, w);
   double tip[3], chord[3];
@@ -1719,6 +1735,7 @@ int main(void) {
   test_fitted_reload_chain(.22);
   test_fingers();
   test_fingers_on_bind();
+  test_held_thumb_clearance();
   test_fitted_vertical_grip_thumb();
   test_thumb_straight_on_bind();
   test_anchor_and_poles();

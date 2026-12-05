@@ -1551,7 +1551,9 @@ static uint32_t grip_target(const Units *u, const TfpGraftMatrix *body, const Tf
  * (src/arm_weight.h) and the eye the game seats by the socket does not move. Until round 36b the reach ran on the copy
  * before the blend and was not asked for while aiming: the game's aim pose then held the hand some 17 cm short of a
  * foregrip (retail grip_hand.lua) and the hand slid there at every aim edge. */
-static void grip_frame(const Units *u, const TfpGraftMatrix *body, TfpGraftLocal *mixed) {
+static double copied_thumb_degrees, visible_thumb_degrees;
+static TfpGraftMatrix reach_wrist(const TfpGraftMatrix arm[3]);
+static void grip_frame(const Units *u, const TfpGraftMatrix *body, TfpGraftLocal *mixed, bool reloading) {
   const TfpGraft *m = &d.map;
   TfpArmDriveGrip *seen = &d.grip.seen;
   if (m->fp[TFP_OG_UPPER] != 10 || m->parent[TFP_OG_UPPER] != TFP_GRAFT_RIG_ROOT || m->fp[TFP_OG_FORE] != 12 || m->parent[TFP_OG_FORE] != 10 ||
@@ -1620,7 +1622,15 @@ static void grip_frame(const Units *u, const TfpGraftMatrix *body, TfpGraftLocal
     d.grip.thumb = d.grip.thumb_straight && d.grip.vertical ? TFP_GF_THUMB_STRAIGHT : TFP_GF_THUMB_WRAPPED; /* kept while it eases out */
   } else d.grip.finger_weight = fmax(0, d.grip.finger_weight - seconds / TFP_OG_EASE_S);
   grip_pose_fingers();
-  tfp_grip_fingers_close(&d.grip.fingers, mixed, d.grip.finger_weight, d.grip.thumb);
+  TfpGraftMatrix wrist_in_grip;
+  const bool measure_thumb = !reloading && wanted && d.grip.has_rel && d.grip.fingers.wrapped_vertical_grip &&
+      d.grip.target_object == d.vis.grip && d.grip.target_node == d.vis.grip_node;
+  if (measure_thumb) {
+    const TfpGraftMatrix wrist = reach_wrist(arm), node = tfp_graft_product(&d.grip.rel, &socket);
+    wrist_in_grip = tfp_graft_relative(&wrist, &node);
+  }
+  tfp_grip_fingers_close(&d.grip.fingers, mixed, d.grip.finger_weight, d.grip.thumb,
+                         measure_thumb ? &wrist_in_grip : NULL, &copied_thumb_degrees);
   seen->vertical = d.grip.vertical && d.grip.attachment, seen->thumb_straight += d.grip.finger_weight > 0 && d.grip.thumb == TFP_GF_THUMB_STRAIGHT;
   seen->state = state, seen->weight = weight, seen->to_m = wanted ? to : 0;
   seen->reach = wanted ? r.reach_share : 0, seen->shoulder_m = r.shoulder_m;
@@ -2324,8 +2334,10 @@ static void vis_begin(const Units *u, bool drive_on) {
   v->frames++, v->drive_frames += drive_on, v->reach_on = d.visible_hand;
   /* A one-handed sidearm can skip the fitted reach entirely. Observe the
    * receiver here so returning to the same rifle starts a fresh raise. */
-  if (u->rig_ref != d.vis.rig_ref || u->weapon_ref != d.vis.gun_ref)
+  if (u->rig_ref != d.vis.rig_ref || u->weapon_ref != d.vis.gun_ref) {
     d.grip.raising_fitted_weapon = true;
+    copied_thumb_degrees = visible_thumb_degrees = 0;
+  }
   /* round 73: the gun's units as the game left them (the float), whether or not a grip is fitted */
   d.vis.tree_on = !u->gun_away && u->weapon, d.vis.world = u->world, d.vis.rig = u->rig, d.vis.rig_ref = u->rig_ref;
   d.vis.gun = u->weapon, d.vis.gun_ref = u->weapon_ref, d.vis.body = u->body, d.vis.body_ref = u->body_ref;
@@ -2352,6 +2364,7 @@ static void vis_begin(const Units *u, bool drive_on) {
       d.vis.has_entry_wrist = true;
     }
   }
+  if (fitted != 1 || grip_ref != d.vis.grip_ref) copied_thumb_degrees = visible_thumb_degrees = 0;
   if (fitted != 1) { v->no_grip++; return; }
   /* Fitted attachment instances can have a zero resource field. Identify
    * the Vertical Grip by its named root and mesh in the 13-node model. */
@@ -3056,7 +3069,14 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
     d.grip.thumb = d.grip.thumb_straight && d.grip.vertical ? TFP_GF_THUMB_STRAIGHT : TFP_GF_THUMB_WRAPPED; /* kept while it eases out */
   } else d.grip.finger_weight = fmax(0, d.grip.finger_weight - seconds / TFP_OG_EASE_S);
   grip_pose_fingers();
-  tfp_grip_fingers_close(&d.grip.fingers, target, d.grip.finger_weight, d.grip.thumb);
+  TfpGraftMatrix wrist_in_grip;
+  const bool measure_thumb = !reloading && have && d.grip.fingers.wrapped_vertical_grip;
+  if (measure_thumb) {
+    const TfpGraftMatrix wrist = reach_wrist(arm), node = tfp_graft_relative(&grip, root);
+    wrist_in_grip = tfp_graft_relative(&wrist, &node);
+  }
+  tfp_grip_fingers_close(&d.grip.fingers, target, d.grip.finger_weight, d.grip.thumb,
+                         measure_thumb ? &wrist_in_grip : NULL, &visible_thumb_degrees);
   d.grip.seen.vertical = have && d.grip.vertical, d.grip.seen.thumb_straight += d.grip.finger_weight > 0 && d.grip.thumb == TFP_GF_THUMB_STRAIGHT;
   v->reach_frames += r.weight > 0, v->reach_held += r.reason == TFP_OG_HELD;
   if (carry_pose) {
@@ -4697,7 +4717,7 @@ static uint32_t drive(const Units *u, bool action, bool aiming, bool reloading, 
     for (unsigned i = 0; i < d.joints; ++i)
       if (!tfp_graft_mix(&base[i], &poses[i], d.weight, &target[i])) return TFP_ARM_POSE;
     d.grip.measure = false; /* grip_frame says, when it runs */
-    if (d.grip.on || d.grip.ik.active || d.grip.ik.weight > 0 || d.grip.finger_weight > 0) grip_frame(u, body, target);
+    if (d.grip.on || d.grip.ik.active || d.grip.ik.weight > 0 || d.grip.finger_weight > 0) grip_frame(u, body, target, reloading);
     d.gun_updated = false;
     if (d.gik.on || d.gik.owned) gik_frame(u, &a, false); /* round 42b: the game's IK target, after grip_frame said what is held */
     /* For the log (stats.draw.sock_m): the socket as it is about to be drawn less the game's own, along the view.

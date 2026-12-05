@@ -134,36 +134,55 @@ static inline void tfp_grip_thumb_straight(const TfpGripFingers *fingers, TfpGra
   for (unsigned i = 0; i < 3; ++i)
     for (unsigned j = 0; j < 3; ++j) l->basis[3 * i + j] = (float)fr.r[i][j];
 }
+/* A point on the distal thumb pad has skin weights on the last two joints.
+ * Project it against the outside bevel of the named Vertical Grip in its IK_left
+ * frame. Both measurements use metres. Solve only for the base joint's swing. */
+static inline void tfp_gf_pad_point(const TfpGraftMatrix *joint, const double p[3], double weight, double out[3]) {
+  const float *m = joint->values;
+  for (unsigned i = 0; i < 3; ++i)
+    out[i] = p[0]*m[i] + p[1]*m[4+i] + p[2]*m[8+i] + weight*m[12+i];
+}
+static inline double tfp_gf_held_swing(const TfpGraftMatrix *wrist, const TfpGraftMatrix *base,
+                                       const TfpGraftMatrix *middle, const TfpGraftMatrix *tip) {
+  const double normal[3] = {-.87060671, -.05371765, -.48903820};
+  const double axis[3] = {0, .7071067811865475, -.7071067811865475};
+  const double distal_pad[3] = {.0169306, .0115790, -.0080841};
+  const double middle_pad[3] = {.0009061, .0002029, -.0001363};
+  double tip_in_middle[3], pad_in_base[3], arm[3], pivot[3], origin[3], n[3], cross[3];
+  tfp_gf_pad_point(tip, distal_pad, .9829853, tip_in_middle);
+  for (unsigned i = 0; i < 3; ++i) tip_in_middle[i] += middle_pad[i];
+  tfp_gf_pad_point(middle, tip_in_middle, 1, pad_in_base);
+  tfp_gf_pad_point(base, pad_in_base, 0, arm);
+  for (unsigned i = 0; i < 3; ++i) {
+    pivot[i] = base->values[12+i];
+    const float *row = wrist->values + 4*i;
+    n[i] = row[0]*normal[0] + row[1]*normal[1] + row[2]*normal[2];
+  }
+  tfp_gf_pad_point(wrist, pivot, 1, origin);
+  const double parallel = tfp_og_dot(axis, arm) * tfp_og_dot(axis, n);
+  tfp_og_cross(axis, arm, cross);
+  /* Rodrigues' rotation projected onto the bevel normal. The desired gap is 0.35 mm. */
+  const double constant = tfp_og_dot(origin, normal) + .0146512792 + parallel - .00035;
+  const double cosine = tfp_og_dot(arm, n) - parallel, sine = tfp_og_dot(cross, n);
+  if (constant + cosine >= 0) return 0;
+  const double rad = TFP_OG_PI / 180;
+  if (constant + cosine*cos(24*rad) + sine*sin(24*rad) <= 0) return 24;
+  double lo = 0, hi = 24;
+  for (unsigned i = 0; i < 10; ++i) {
+    const double mid = .5*(lo+hi);
+    if (constant + cosine*cos(mid*rad) + sine*sin(mid*rad) < 0) lo = mid;
+    else hi = mid;
+  }
+  return hi;
+}
 /* The hand closed on the grip by `weight` (0..1): each finger joint that share of the way from its curl to the grip's; the
  * thumb as `thumb` says: TFP_GF_THUMB_WRAPPED, joints 2 and 3 turned by that share of THUMB_TURN; TFP_GF_THUMB_STRAIGHT,
  * tfp_grip_thumb_straight. locals: the 42 joints in the map's order. */
-static inline void tfp_grip_fingers_close(const TfpGripFingers *fingers, TfpGraftLocal *locals, double weight, unsigned thumb) {
+static inline void tfp_grip_fingers_close(const TfpGripFingers *fingers, TfpGraftLocal *locals, double weight, unsigned thumb,
+                                          const TfpGraftMatrix *wrist_in_grip, double *held_degrees) {
   if (!fingers->ok || !(weight > 0)) return;
   if (weight > 1) weight = 1;
   if (thumb == TFP_GF_THUMB_STRAIGHT) tfp_grip_thumb_straight(fingers, locals, weight);
-  if (thumb == TFP_GF_THUMB_WRAPPED && fingers->wrapped_vertical_grip) {
-    /* Swing the thumb from its base so its last bone wraps round the
-     * upper lip of the standard vertical grip when the wrist is seated. */
-    TfpGraftLocal *base = &locals[fingers->joint[TFP_GF_THUMB][0]];
-    const TfpGraftMatrix pose = tfp_graft_local_matrix(base);
-    if (tfp_graft_rigid(&pose)) {
-      TfpOgFrame frame = tfp_og_frame(&pose);
-      const double thumb_swing[3] = {0, .7071067811865475, -.7071067811865475};
-      /* The wrist starts withdrawing while the pad is still beside the lip.
-       * Keep the thumb clear for the first quarter of the release, then ease
-       * it back to the animated pose. Regripping follows the same path. */
-      const double blend = fmin(weight / .75, 1.0);
-      const double swing = blend * blend * (3.0 - 2.0 * blend);
-      /* Peak near the held pose where the pad passes the grip lip, with zero extra
-       * rotation and zero extra angular speed at either endpoint. */
-      const double closure = weight * weight * weight;
-      const double transit = 4.0 * closure * (1.0 - closure);
-      const double degrees = 24.0 * swing + 1.5 * transit * transit;
-      tfp_og_turn_rows(frame.r, thumb_swing, degrees * TFP_OG_PI / 180.0);
-      for (unsigned i = 0; i < 3; ++i)
-        for (unsigned j = 0; j < 3; ++j) base->basis[3 * i + j] = (float)frame.r[i][j];
-    }
-  }
   for (unsigned f = 0; f < (thumb == TFP_GF_THUMB_STRAIGHT ? (unsigned)TFP_GF_THUMB : (unsigned)TFP_GF_FINGERS); ++f)
     for (unsigned k = f == TFP_GF_THUMB ? 1 : 0; k < 3; ++k) {
       TfpGraftLocal *l = &locals[fingers->joint[f][k]];
@@ -179,6 +198,35 @@ static inline void tfp_grip_fingers_close(const TfpGripFingers *fingers, TfpGraf
       for (unsigned i = 0; i < 3; ++i)
         for (unsigned j = 0; j < 3; ++j) l->basis[3 * i + j] = (float)fr.r[i][j];
     }
+  if (thumb == TFP_GF_THUMB_WRAPPED && fingers->wrapped_vertical_grip) {
+    /* Swing the thumb from its base so its last bone wraps round the
+     * upper lip of the standard vertical grip when the wrist is seated. */
+    TfpGraftLocal *base = &locals[fingers->joint[TFP_GF_THUMB][0]];
+    const TfpGraftMatrix pose = tfp_graft_local_matrix(base);
+    if (tfp_graft_rigid(&pose)) {
+      TfpOgFrame frame = tfp_og_frame(&pose);
+      const double thumb_swing[3] = {0, .7071067811865475, -.7071067811865475};
+      /* The wrist starts withdrawing while the pad is still beside the lip.
+       * Keep the thumb clear for the first quarter of the release, then ease
+       * it back to the animated pose. Regripping follows the same path. */
+      if (tfp_graft_rigid(wrist_in_grip)) {
+        const TfpGraftMatrix middle = tfp_graft_local_matrix(&locals[fingers->joint[TFP_GF_THUMB][1]]);
+        const TfpGraftMatrix tip = tfp_graft_local_matrix(&locals[fingers->joint[TFP_GF_THUMB][2]]);
+        if (tfp_graft_rigid(&middle) && tfp_graft_rigid(&tip))
+          *held_degrees = tfp_gf_held_swing(wrist_in_grip, &pose, &middle, &tip);
+      }
+      const double blend = fmin(weight / .75, 1.0);
+      const double swing = blend * blend * (3.0 - 2.0 * blend);
+      /* Peak near the held pose where the pad passes the grip lip, with zero extra
+       * rotation and zero extra angular speed at either endpoint. */
+      const double closure = weight * weight * weight;
+      const double transit = 4.0 * closure * (1.0 - closure);
+      const double degrees = *held_degrees * (swing + (1.5 / 24) * transit * transit);
+      tfp_og_turn_rows(frame.r, thumb_swing, degrees * TFP_OG_PI / 180.0);
+      for (unsigned i = 0; i < 3; ++i)
+        for (unsigned j = 0; j < 3; ++j) base->basis[3 * i + j] = (float)frame.r[i][j];
+    }
+  }
 }
 /* Degrees between the X axes of two world matrices (the drawn curl of a finger joint, for the log). */
 static inline double tfp_gf_x_degrees(const TfpGraftMatrix *a, const TfpGraftMatrix *b) {
