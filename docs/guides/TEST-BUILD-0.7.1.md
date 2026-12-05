@@ -23,6 +23,8 @@ Enable True First Person and one copy of NEST for the settings panel and placeme
 
 ## Changes in this preview
 
+- Casings track small movements of the ejection port when you reverse strafe and turn mid-burst. Verified on a fitted Liberator with Steady arms on and off.
+
 - If you enter shoulder aim during a reload and lower the rifle afterward, your support palm stays on the fitted grip as your wrist turns. Verified while strafing with the Adjudicator.
 
 - With **Align left hand to grip** and **Steady arms while moving** enabled, the support palm stays on the fitted grip as the rifle rises into shoulder aim. The wrist and elbow continue their aiming animation.
