@@ -102,7 +102,7 @@ static bool finishes_regrip(bool release, unsigned *arrived) {
   *arrived = 0;
   for (unsigned frame = 0; frame < 50; ++frame) {
     d.now = 1000 + frame * 33;
-    if (!aimed_reload_reach(&units, &mount, !release || frame < 5, false, false, .033, arm, &target, &result)) return false;
+    if (!aimed_reload_reach(&units, &mount, !release || frame < 5, false, false, 0, .033, arm, &target, &result)) return false;
     TfpGraftMatrix wrist = reach_wrist(arm);
     double palm[3], error[3];
     fitted_palm(&wrist, palm);
@@ -137,7 +137,7 @@ static bool reverses_seated_turn(void) {
   float before = 0;
   for (unsigned frame = 0; frame < 18; ++frame) {
     d.now = 1000 + frame * 33;
-    if (!aimed_reload_reach(&units, &mount, frame >= 3, false, false, .033, arm, &target, &result)) return false;
+    if (!aimed_reload_reach(&units, &mount, frame >= 3, false, false, 0, .033, arm, &target, &result)) return false;
     const TfpGraftMatrix wrist = reach_wrist(arm);
     const float gap = grip_gap(wrist.values, shoulder.values);
     double palm[3], error[3];
@@ -154,7 +154,39 @@ static bool reverses_seated_turn(void) {
   return true;
 }
 
+/* Measure the first travelling draw from the same shoulder pose, with
+ * a fresh incoming approach, a retreat, or an expired pose sample. */
+static float first_return_step(float previous_offset, unsigned age) {
+  const Units units = {0};
+  const TfpGraftMatrix mount = {.values = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1}};
+  TfpGraftMatrix arm[3], target;
+  TfpOffhandResult result;
+  memset(&d.grip, 0, sizeof d.grip);
+  memcpy(arm, aimed, sizeof arm);
+  arm[0].values[13] += .12f;
+  memcpy(d.grip.aim_reload.reload_pose, arm, sizeof arm);
+  d.grip.aim_reload.reload_pose[0].values[13] += previous_offset;
+  memcpy(d.grip.aim_reload.hold, aimed, sizeof aimed);
+  d.grip.aim_reload.has_hold = d.grip.aim_reload.departed = true;
+  d.now = 1000;
+  if (!aimed_reload_reach(&units, &mount, true, false, false, d.now - age, .016, arm, &target, &result)) return -1;
+  const TfpGraftMatrix start = reach_wrist(arm);
+  d.now += 16;
+  if (!aimed_reload_reach(&units, &mount, true, false, false, 0, .016, arm, &target, &result)) return -1;
+  const TfpGraftMatrix next = reach_wrist(arm);
+  return start.values[13] - next.values[13];
+}
+
 int main(void) {
+  const float approaching = first_return_step(.016f, 16);
+  const float retreating = first_return_step(-.016f, 16);
+  const float expired = first_return_step(.016f, 80);
+  if (!(approaching > .012f && approaching < .021f && retreating > 0 && retreating < .003f &&
+        fabsf(expired - retreating) < .00001f)) {
+    fprintf(stderr, "Unexpected shoulder return steps (m): %.5f %.5f %.5f\n", approaching, retreating, expired);
+    return 1;
+  }
+
   if (!reverses_seated_turn()) return 1;
   unsigned held, released;
   if (!finishes_regrip(false, &held) || !finishes_regrip(true, &released) || released != held) {
