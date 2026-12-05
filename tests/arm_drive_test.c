@@ -4941,6 +4941,30 @@ static void __attribute__((ms_abi)) carry_unexpected_append(TfpCarryNativeQueue 
   CHECK(false); /* each graph has a complete native fixture message */
 }
 
+static TfpSkinMessage carry_test_message(TfpCarryNativeQueue *queue, uint8_t packet_bytes[4096],
+                                         uint32_t unit, uint32_t nodes) {
+  TfpSkinMessage skin;
+  n32(object_of(unit) + 0x64, unit);
+  memset(packet_bytes, 0, 4096);
+  const uint16_t payload_at = 0x20;
+  const uint32_t index_at = 0x18, data_at = (index_at + 2*nodes + 15) & ~15u;
+  const uint32_t bytes = payload_at + data_at + TFP_SKIN_MATRIX * nodes, type = TFP_SKIN_TYPE;
+  uint8_t *p = packet_bytes + payload_at;
+  memcpy(packet_bytes + 8, &bytes, 4), memcpy(packet_bytes + 0xe, &payload_at, 2);
+  memcpy(p, &type, 4), memcpy(p + 4, &unit, 4), memcpy(p + 8, &nodes, 4);
+  memcpy(p + 0xc, &data_at, 4), memcpy(p + 0x10, &index_at, 4);
+  for (uint16_t n = 0; n < nodes; ++n) {
+    TfpGraftMatrix matrix = vault_world(unit, n);
+    memcpy(p + index_at + 2*n, &n, 2);
+    tfp_skin_pack_world(p + data_at + n*TFP_SKIN_MATRIX, (const uint8_t *)&matrix);
+  }
+  TfpCarryQueueLink *packet = (TfpCarryQueueLink *)(void *)packet_bytes;
+  queue->tail->next = packet;
+  queue->tail = packet;
+  CHECK(tfp_skin_message(packet_bytes, &skin));
+  return skin;
+}
+
 static void test_carry_pool_trial(void) {
   fresh();
   tfp_arm_drive_reset_carry();
@@ -4965,25 +4989,7 @@ static void test_carry_pool_trial(void) {
   TfpSkinMessage skins[GRAPHS];
   static _Alignas(16) uint8_t packets[GRAPHS][4096];
   for (unsigned i = 0; i < GRAPHS; ++i) {
-    n32(object_of(units[i]) + 0x64, units[i]);
-    memset(packets[i], 0, sizeof packets[i]);
-    const uint16_t payload_at = 0x20;
-    const uint32_t index_at = 0x18, data_at = (index_at + 2*nodes[i] + 15) & ~15u;
-    const uint32_t bytes = payload_at + data_at + TFP_SKIN_MATRIX * nodes[i], type = TFP_SKIN_TYPE;
-    uint8_t *p = packets[i] + payload_at;
-    memcpy(packets[i] + 8, &bytes, 4), memcpy(packets[i] + 0xe, &payload_at, 2);
-    memcpy(p, &type, 4), memcpy(p + 4, &units[i], 4), memcpy(p + 8, &nodes[i], 4);
-    memcpy(p + 0xc, &data_at, 4), memcpy(p + 0x10, &index_at, 4);
-    for (uint16_t n = 0; n < nodes[i]; ++n) {
-      TfpGraftMatrix matrix = vault_world(units[i], n);
-      memcpy(p + index_at + 2*n, &n, 2);
-      tfp_skin_pack_world(p + data_at + n*TFP_SKIN_MATRIX, (const uint8_t *)&matrix);
-    }
-    TfpCarryNativeQueue *queue = &queues[i == 0 ? 0 : 1];
-    TfpCarryQueueLink *packet = (TfpCarryQueueLink *)(void *)packets[i];
-    queue->tail->next = packet;
-    queue->tail = packet;
-    CHECK(tfp_skin_message(packets[i], &skins[i]));
+    skins[i] = carry_test_message(&queues[i == 0 ? 0 : 1], packets[i], units[i], nodes[i]);
   }
   CHECK(tfp_arm_drive_carry_pool(WORLD, 100, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_IDLE);
   const uintptr_t secondary_world = WORLD + 0x400000;
@@ -7043,6 +7049,22 @@ static void test_magazine_lift_chamber_at_entry(bool extended) {
     n32(names_of(magazines[i]) + 4 * (extended ? 6 : 9), UINT32_C(0xbccf91e5));
     n32(names_of(magazines[i]) + 68, UINT32_C(0x2737dd24));
   }
+  TfpCarryNativePool pool = {.generation = 3};
+  const TfpCarryNativeScene scene = {.pool = &pool};
+  p64(WORLD + TFP_SKIN_WORLD_SCENE, (uintptr_t)&scene);
+  pool.first.allocator = pool.last.allocator = &pool;
+  pool.first.reader = pool.first.tail = &pool.first.first;
+  pool.last.reader = pool.last.tail = &pool.last.first;
+  n32(object_of(GUN) + 0x64, GUN);
+  n32(object_of(RIG) + 0x64, RIG);
+  const unsigned body_joint = extended ? 6 : 9;
+  TfpGraftMatrix raised = ID;
+  raised.values[14] += .25f;
+  put(worlds_of(LOOSE_GRIP) + 64 * body_joint, &raised, sizeof raised);
+  _Alignas(16) uint8_t packet[4096];
+  TfpSkinMessage skin = carry_test_message(&pool.last, packet, LOOSE_GRIP, 18);
+  uint8_t native[18 * TFP_SKIN_MATRIX];
+  memcpy(native, skin.matrices, sizeof native);
   p64(object_of(GUN) + 0x1d8, object_of(FOREGRIP));
   for (unsigned chambered = 0; chambered <= 1; ++chambered) {
     tfp_arm_drive_set_magazine_lift(true);
@@ -7055,12 +7077,35 @@ static void test_magazine_lift_chamber_at_entry(bool extended) {
     CHECK(tfp_arm_drive_carry_pool(WORLD, 116, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_IDLE);
     p64(object_of(FOREGRIP) + 0x1e0, object_of(LOOSE_GRIP));
     set_reload_ammo(&snapshot, 30, true);
-    /* Without a renderer scene, an eligible replacement reaches the wrist
-     * and scene check; the empty reload must never request presentation. */
-    const uint32_t before = tfp_arm_drive_lift_queue_counts()[TFP_LIFT_WRIST];
     CHECK(tfp_arm_drive_carry_pool(WORLD, 132, carry_unexpected_append, NULL) ==
-          (chambered ? TFP_CARRY_TRIAL_REFUSED : TFP_CARRY_TRIAL_IDLE));
-    CHECK(tfp_arm_drive_lift_queue_counts()[TFP_LIFT_WRIST] == before + chambered);
+          (chambered ? TFP_CARRY_TRIAL_APPLIED : TFP_CARRY_TRIAL_IDLE));
+    CHECK((memcmp(native, skin.matrices, sizeof native) != 0) == (chambered != 0));
+    TfpGraftMatrix actual = vault_world(LOOSE_GRIP, body_joint);
+    CHECK(!memcmp(&actual, &raised, sizeof raised));
+    if (chambered) {
+      /* The visible magazine has the same axes as its authored pose.
+       * Its measured grasp point coincides with the recorded support wrist. */
+      float matrix[12];
+      const float contact[3] = {-.048748f, -.054618f, -.149569f};
+      memcpy(matrix, skin.matrices + body_joint * TFP_SKIN_MATRIX, sizeof matrix);
+      for (unsigned axis = 0; axis < 3; ++axis) {
+        float grip = matrix[4 * axis + 3];
+        for (unsigned j = 0; j < 3; ++j) {
+          CHECK(matrix[4 * axis + j] == raised.values[4 * j + axis]);
+          grip += matrix[4 * axis + j] * contact[j];
+        }
+        CHECK(fabsf(grip - rig_world[13].values[12 + axis]) < .00001f);
+      }
+      /* Once fully seated, no further replacement motion is applied for
+       * this reload, even if the game updates the same graph again. */
+      put(worlds_of(LOOSE_GRIP) + 64 * body_joint, &ID, sizeof ID);
+      CHECK(tfp_arm_drive_carry_pool(WORLD, 148, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_APPLIED);
+      uint8_t packed[TFP_SKIN_MATRIX];
+      tfp_skin_pack_world(packed, (const uint8_t *)&ID);
+      CHECK(!memcmp(packed, skin.matrices + body_joint * TFP_SKIN_MATRIX, sizeof packed));
+      put(worlds_of(LOOSE_GRIP) + 64 * body_joint, &raised, sizeof raised);
+      CHECK(tfp_arm_drive_carry_pool(WORLD, 164, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_IDLE);
+    }
   }
   tfp_arm_drive_set_magazine_lift(false);
 }
