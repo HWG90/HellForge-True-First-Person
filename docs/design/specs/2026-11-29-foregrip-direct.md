@@ -10364,3 +10364,5 @@ In Riggs’ Room run `af824d73a2234045a585b48b312fe28e`, the fitted standard Lib
 | steady-on-straight | 11.86 | 6.89 | 8.66 | 8.66 |
 
 The surfaces touched on all 91 sampled candidate draws through seating. Final socket error was at most 0.026 mm. The fit applies to the standard magazine and standard Vertical Grip in hip view.
+
+Clean-launch run `4e9124871f064a9ea09b3aa3874549fe` loaded RC44 DLL `27eff0b6edf47d0bfefc46585a9e1f90aa1cfb32716d30c493d72dc099532f34`. Three already-strafing partial reloads finished with 31 rounds and the last-shot reload finished with 30. Each consumed one spare. Both the full install and the TFP-only upgrade imported the same DLL.
