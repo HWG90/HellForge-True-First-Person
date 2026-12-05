@@ -251,3 +251,5 @@ placement and camera configuration passed their checksum checks.
 ### Weapon swap before releasing Aim
 
 In Riggs’ Room session `5caedd85f7984844b339ba1fddbe625a`, Page Up queued Normal aim on a fitted Liberator. Switching to the sidearm before releasing Aim cancelled that request. Returning to the same Liberator and repeating Page Up followed by aim release opened its placement editor. The recording shows the editor on the second take. The harness used an unrecognized key name for its final Escape command, so that run verifies cancellation on swap and reopening on the rifle. Manual dismissal was outside the verified sequence.
+
+Session `4cdbe871fc1447138746edb597b7ee88` exercised Escape on the published RC29 DLL. In the fitted Liberator's Normal aim editor, holding the right arrow moved the displayed right offset from about 7.6 cm to 18.1 cm. Escape closed the editor. Reopening it on the same rifle showed the original offset again. Escape closed it a second time. The settings file matched its initial bytes after each dismissal and the game retained focus.
