@@ -386,7 +386,59 @@ static bool diligence_keeps_a_clear_return_path(void) {
       fabs(diligence_return_lift(.060, 185) - .0205) < .00001 && diligence_return_lift(.060, 210) == 0;
 }
 
+static bool diligence_empty_handoff_stays_seated(void) {
+  const TfpGraftMatrix mount = {.values = {0,1,0,0, -1,0,0,0, 0,0,1,0, .08f,-.04f,.03f,1}};
+  const TfpGraftMatrix identity = {.values = {[0]=1,[5]=1,[10]=1,[15]=1}};
+  const TfpGraftMatrix open_finger = {.values = {0,1,0,0, -1,0,0,0, 0,0,1,0, 0,0,0,1}};
+  const unsigned joints[] = {TFP_OG_UPPER, TFP_OG_FORE, TFP_OG_HAND};
+  TfpGraftLocal seated[TFP_GRAFT_JOINTS] = {0}, pose[TFP_GRAFT_JOINTS];
+  TfpGraftMatrix arm[3];
+  memcpy(arm, aimed, sizeof arm);
+  const TfpGraftMatrix before = reach_wrist(arm);
+  for (unsigned i = 0; i < 3; ++i)
+    arm[0].values[12+i] += tfp_vertical_grip_wrist.values[12+i] - before.values[12+i];
+  arm[0] = tfp_graft_product(&arm[0], &mount);
+  for (unsigned i = 0; i < 3; ++i) tfp_graft_set_local(&seated[joints[i]], &arm[i]);
+  for (unsigned digit = 0; digit < TFP_GF_FINGERS; ++digit)
+    for (unsigned bone = 0; bone < 3; ++bone) {
+      const unsigned index = 4 + 3*digit + bone;
+      d.grip.fingers.joint[digit][bone] = index;
+      tfp_graft_set_local(&seated[index], &identity);
+    }
+  memcpy(pose, seated, sizeof pose);
+  for (d.now = 1000; d.now <= 1024; d.now += 8) {
+    diligence_empty_tick(true, true, false);
+    keep_diligence_empty_hold(pose, &mount);
+  }
+  if (d.grip.aim_reload.empty_hold.seated) return false;
+  for (d.now = 1032; d.now <= 1048; d.now += 8) {
+    diligence_empty_tick(true, true, true);
+    keep_diligence_empty_hold(pose, &mount);
+  }
+  if (!d.grip.aim_reload.empty_hold.seated) return false;
+
+  for (d.now = 1056; d.now <= 1136; d.now += 16) {
+    diligence_empty_tick(true, d.now < 1072, true);
+    memcpy(pose, seated, sizeof pose);
+    pose[joints[0]].position[0] += .08f;
+    tfp_graft_set_local(&pose[4], &open_finger);
+    pose[35].position[0] = .12f;
+    keep_diligence_empty_hold(pose, &mount);
+    if (fabsf(pose[joints[0]].position[0] - seated[joints[0]].position[0]) > .0001f ||
+        pose[4].basis[0] < .999f || pose[35].position[0] != .12f) return false;
+  }
+  for (d.now = 1152; d.now <= 1328; d.now += 16) {
+    diligence_empty_tick(true, false, false);
+    memcpy(pose, seated, sizeof pose);
+    keep_diligence_empty_hold(pose, &mount);
+  }
+  if (d.grip.aim_reload.empty_hold.seated) return false;
+  diligence_empty_tick(false, false, false);
+  return !grip_return_active();
+}
+
 int main(void) {
+  if (!diligence_empty_handoff_stays_seated()) { fputs("The fitted Diligence dropped its empty-reload hold or retained an unrelated pose.\n", stderr); return 1; }
   if (!diligence_keeps_a_clear_return_path()) { fputs("The Diligence return missed its arc or changed an unrelated pose.\n", stderr); return 1; }
   if (!fitted_grasp_shares_non_thumb_fingers()) { fputs("The fitted grasp changed its fingers or lost the separate thumb pose.\n", stderr); return 1; }
   if (!straight_thumb_reacquires_its_carry_pose()) { fputs("Straight thumb return moved an unrelated joint or missed its carry pose.\n", stderr); return 1; }
