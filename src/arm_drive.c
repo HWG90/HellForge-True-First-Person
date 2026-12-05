@@ -4196,7 +4196,7 @@ static void apply_grip_return_pose(TfpGraftLocal *target, const TfpGraftMatrix *
         for (unsigned j = 0; j < 3; ++j) digit->basis[3*i+j] = (float)curled.r[i][j];
     }
   }
-  if (!empty) clear_returning_fingertips(target, mount);
+  clear_returning_fingertips(target, mount);
 }
 
 static void clear_vertical_grip_on_return(TfpGraftLocal *target, const TfpGraftMatrix *rig_root) {

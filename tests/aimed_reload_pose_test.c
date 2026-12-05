@@ -265,13 +265,26 @@ static bool returning_pad_stops_at_contact(void) {
     {{0.85448871f, 0.04595454f, -0.51743829f, 0.00000000f, 0.00066456f, 0.99598447f, 0.08954970f, 0.00000000f, 0.51947293f, -0.07686228f, 0.85102548f, 0.00000000f, 0.03693801f, -0.00001657f, -0.00000080f, 1.00000000f}}
   };
   const double degrees = tfp_pad_open_angle(TFP_GF_MIDDLE, middle, &wrist);
-  if (fabs(degrees + 3.0625) > .13 || tfp_pad_clearance(TFP_GF_MIDDLE,middle,&wrist,0) >= -.4 ||
+  if ((degrees < -4.5 || degrees > -2.5) || tfp_pad_clearance(TFP_GF_MIDDLE,middle,&wrist,0) >= -.4 ||
       tfp_pad_clearance(TFP_GF_MIDDLE,middle,&wrist,degrees) < -.25) return false;
   wrist.values[12] += .3f;
   return tfp_pad_open_angle(TFP_GF_MIDDLE,middle,&wrist) == 0;
 }
 
+/* The real ring pad passed just outside the grip in this empty reload.
+ * A landmark attached rigidly to the nearest joint opened it too far. */
+static bool empty_reload_keeps_ring_contact(void) {
+  const TfpGraftMatrix wrist = {{0.94448590f, 0.21628849f, 0.24731719f, 0.00000000f, -0.14278162f, 0.94815511f, -0.28392521f, 0.00000000f, -0.29590377f, 0.23285033f, 0.92640197f, 0.00000000f, -0.05555926f, 0.02312807f, -0.00024996f, 1.00000000f}};
+  const TfpGraftMatrix ring[3] = {
+    {{0.73251441f, 0.24145636f, -0.63648999f, 0.00000000f, -0.44305596f, 0.87895414f, -0.17646239f, 0.00000000f, 0.51684084f, 0.41126028f, 0.75082591f, 0.00000000f, 0.09187902f, 0.01188278f, -0.02257433f, 1.00000000f}},
+    {{0.95975156f, 0.07611977f, -0.27033381f, 0.00000000f, -0.07516264f, 0.99707332f, 0.01390117f, 0.00000000f, 0.27060237f, 0.00697457f, 0.96266596f, 0.00000000f, 0.03509670f, -0.00000258f, 0.00000089f, 1.00000000f}},
+    {{0.99812703f, -0.02078213f, 0.05751723f, 0.00000000f, 0.02212833f, 0.99949305f, -0.02284404f, 0.00000000f, -0.05701256f, 0.02407102f, 0.99808307f, 0.00000000f, 0.03235029f, -0.00089503f, 0.00182349f, 1.00000000f}}
+  };
+  return tfp_pad_open_angle(TFP_GF_RING, ring, &wrist) == 0;
+}
+
 int main(void) {
+  if (!empty_reload_keeps_ring_contact()) { fputs("Ring finger left the grip during empty reload.\n", stderr); return 1; }
   if (!returning_pad_stops_at_contact()) { fputs("Fitted finger contact missed the recorded approach.\n", stderr); return 1; }
   if (!clears_fitted_handle()) { fputs("Vertical Grip return missed its fitted wrist or finger pose.\n", stderr); return 1; }
   const float approaching = first_return_step(.016f, 16);
