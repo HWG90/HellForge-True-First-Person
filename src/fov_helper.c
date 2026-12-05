@@ -78,6 +78,7 @@
 #define L_DESCRIPTOR_BODY   12     /* layout; snapshot.c */
 #define L_FLAG_SHOULDER_A   10     /* layout; snapshot.c flags[10]&4 */
 #define L_FLAG_SHOULDER_B   15     /* layout; snapshot.c flags[15]&32 */
+#define L_FLAG_RELOAD       15     /* layout; snapshot.c flags[15]&2 */
 #define L_FLAG_SEATED       14     /* layout; snapshot.c flags[14]&4 */
 #define L_CONTROL_AIM       4      /* layout; snapshot.c controller byte 4 (bytes 0-3 are the mask) */
 #define L_CONTROL_GUARD     5      /* layout; snapshot.c controller byte 5 */
@@ -115,7 +116,7 @@ typedef struct RequestField {
 } RequestField;
 typedef struct Policy {
   TfpFovConfig c; uint64_t controller, descriptor, registry, units, generations, body_object;
-  uint8_t descriptor_bytes[20]; bool shoulder_aim, full_ads, safe;
+  uint8_t descriptor_bytes[20]; bool shoulder_aim, full_ads, reloading, safe;
   bool shoulder_target, shoulder_clock; double shoulder_previous;
   float shoulder_weight;
   float last_native, last_applied, source_degrees;
@@ -374,6 +375,7 @@ static bool owner(Policy *p, bool capture) {
    * Full native ADS always wins, even while those shoulder flags linger. */
   p->full_ads = controls[L_CONTROL_AIM] != 0;
   p->shoulder_aim = !p->full_ads && (flags[L_FLAG_SHOULDER_A] & 4) != 0 && (flags[L_FLAG_SHOULDER_B] & 32) != 0;
+  p->reloading = (flags[L_FLAG_RELOAD] & 2) != 0;
   p->safe = (mask == 0 || mask == 2) && controls[L_CONTROL_GUARD] == 0 && (flags[L_FLAG_SEATED] & 4) == 0;
   return true;
 }
@@ -623,6 +625,12 @@ static bool hook_exit_request(const Policy *p) {
  * camera. 0 switches it off, and then nothing here runs. The value glides (80 ms) so switching it never pops. */
 static volatile float lock_radians, lock_seen_native, lock_shown, lock_aim = TFP_FOV_AIM_ZOOM; static _Atomic uint64_t lock_camera, lock_applied;
 static TfpFovLock lock_state;
+typedef struct ScopedReloadLens {
+  double began;
+  float from;
+  bool reloading, left_aim;
+} ScopedReloadLens;
+static ScopedReloadLens scoped_reload;
 static volatile double lock_clock; /* milliseconds, as the binder last gave them: only for a host clock that cannot be read */
 void tfp_fov_set_lock_aim(float radians, float aim, double now_ms) {
   lock_clock = now_ms; lock_aim = aim > .05f && aim < 3.0f ? aim : aim == TFP_FOV_AIM_LOCKED ? TFP_FOV_AIM_LOCKED : TFP_FOV_AIM_ZOOM;
@@ -721,6 +729,39 @@ static void aim_count(bool fresh, float applied, float shown, bool corrected) {
   ++a->frames;
 }
 static bool lock_recent(double at, double tick) { return at > 0 && tick >= at && tick - at <= TFP_FOV_LOCK_STALE_MS; }
+/* A reload can raise the rifle into the picture before the controller
+ * releases ADS. Widen from the last shown lens as the reload begins, then
+ * let the next native aim take over. Interpolate in log magnification so
+ * the first steps out of a narrow scope do not jump in screen space. */
+static float reload_lens(bool reloading, bool aiming, float aim_field, float hip, double tick) {
+  if (!reloading || !(hip > 0)) {
+    scoped_reload = (ScopedReloadLens){0};
+    return 0;
+  }
+  if (!scoped_reload.reloading) {
+    scoped_reload.reloading = true;
+    if (aiming && aim_field == TFP_FOV_AIM_ZOOM && lock_state.aimed &&
+        lock_recent(lock_state.at, tick) && lock_state.shown < hip - TFP_FOV_LOCK_DONE) {
+      scoped_reload.from = lock_state.shown;
+      scoped_reload.began = tick;
+    }
+  }
+  if (!(scoped_reload.from > 0)) return 0;
+  if ((scoped_reload.left_aim && aiming) || tick < scoped_reload.began) {
+    scoped_reload.from = 0;
+    return 0;
+  }
+  scoped_reload.left_aim |= !aiming;
+  const double elapsed = tick - scoped_reload.began;
+  if (!elapsed) return scoped_reload.from;
+  const float from = tanf(scoped_reload.from * .5f);
+  const float log_scale = logf(tanf(hip * .5f) / from);
+  /* A deeper scope takes longer to widen so its strongest part of the
+   * ease moves the background at the same rate on a 30 FPS draw. */
+  const double duration = fmax(225.0, 165.0 * fabsf(log_scale));
+  if (elapsed >= duration) return hip;
+  return 2 * atanf(from * expf(log_scale * phase_ease((float)(elapsed / duration))));
+}
 /* Round 77 (src/fov_lock.h tfp_fov_optic_magnifies): "Scopes: the game's zoom". Off until the binder hands the option
  * (tfp_fov_set_optic_zoom), so the helper starts as before. The hooked call decides it for the frame from the lens the
  * pose helper noted before it (lock_frame_optic); the forwarded call that follows keeps that answer. optic_shown: the
@@ -728,10 +769,11 @@ static bool lock_recent(double at, double tick) { return at > 0 && tick >= at &&
 static volatile uint32_t optic_zoom_on, lock_frame_optic, optic_shown;
 void tfp_fov_set_optic_zoom(bool on) { optic_zoom_on = on ? 1u : 0u; }
 bool tfp_fov_optic_zoom_shown(void) { return optic_shown != 0; }
-static float lock_field(void *camera, float native, float applied, bool aiming, bool decides) {
+static float lock_field(void *camera, float native, float applied, bool aiming, bool reloading, bool decides) {
   const float wanted = lock_radians;
   if ((uint64_t)(uintptr_t)camera != atomic_load_explicit(&lock_camera, memory_order_relaxed)) {
-    tfp_fov_lock_reset(&lock_state); lock_shown = 0; lock_frame_open = 0; lock_frame_at = lock_tail_at = 0; lock_frame_optic = 0; optic_shown = 0; return applied;
+    tfp_fov_lock_reset(&lock_state); scoped_reload = (ScopedReloadLens){0};
+    lock_shown = 0; lock_frame_open = 0; lock_frame_at = lock_tail_at = 0; lock_frame_optic = 0; optic_shown = 0; return applied;
   }
   lock_seen_native = native; /* the armed camera's only: the "Aim:" line's game field of view (review N3) */
   const float set_field = lock_aim;
@@ -752,7 +794,10 @@ static float lock_field(void *camera, float native, float applied, bool aiming, 
    * the lock nor a frame of full aim to count, nothing more is done here and no clock is read (as before). */
   const bool counting = decides && aiming && aim_watch, lock_on = wanted > 0 || chosen_aim || tfp_fov_lock_active(&lock_state);
   if (decides && !aiming) aim_shown_last = 0;
-  if (!lock_on && !counting) { lock_shown = 0; lock_frame_open = 0; lock_tail_at = 0; return applied; }
+  if (!lock_on && !counting) {
+    scoped_reload = (ScopedReloadLens){0};
+    lock_shown = 0; lock_frame_open = 0; lock_tail_at = 0; return applied;
+  }
   const double tick = lock_tick();
   /* The evaluator's numbers are this frame's when noted since the hooked call before. */
   const bool fresh = counting && aim_lens.note_at > aim_call_at && tick >= aim_lens.note_at && tick-aim_lens.note_at <= TFP_AIM_LENS_FRESH_MS;
@@ -780,7 +825,10 @@ static float lock_field(void *camera, float native, float applied, bool aiming, 
       && fabsf(goal - third) <= third * TFP_AIM_REST) goal = wanted;
   if (!decides) { aim = kept && lock_frame_aim; if (kept) goal = lock_frame_applied; }
   if (!(wanted > 0) && lock_recent(lock_tail_at, tick)) goal = lock_tail_native; /* gliding out: to what stays on screen */
-  float shown = tfp_fov_lock_step_enter(&lock_state, wanted, aim_field, aim, goal, tick, (float)ads_enter_ms); /* round 42: the aim-in time into aim */
+  float shown = decides ? reload_lens(reloading, aiming, aim_field, wanted, tick) :
+      kept && wanted > 0 && scoped_reload.from > 0 ? lock_frame_value : 0;
+  if (shown > 0) lock_state = (TfpFovLock){.shown=shown, .at=tick};
+  else shown = tfp_fov_lock_step_enter(&lock_state, wanted, aim_field, aim, goal, tick, (float)ads_enter_ms);
   const bool active = tfp_fov_lock_active(&lock_state);
   if (!active) shown = applied; /* let go (or never taken): the caller's own value, untouched */
   lock_shown = active ? shown : 0;
@@ -793,11 +841,11 @@ void tfp_fov_setter_from(uint64_t caller, void *camera, float native) {
   atomic_fetch_add_explicit(&seen, 1, memory_order_relaxed);
   if (!atomic_load_explicit(&armed, memory_order_acquire) || caller != atomic_load_explicit(&return_address, memory_order_relaxed)) {
     atomic_fetch_add_explicit(&forwarded, 1, memory_order_relaxed);
-    const float handed = lock_field(camera, native, native, false, false);
+    const float handed = lock_field(camera, native, native, false, false, false);
     pair_note(camera, native, handed, false); call_original(camera, handed); return;
   }
   policy_acquire();
-  float applied = native; bool diagnostics_changed = false;
+  float applied = native; bool diagnostics_changed = false, reloading = false;
   if (atomic_load_explicit(&armed, memory_order_acquire) && (uint64_t)(uintptr_t)camera == policy.c.camera) {
     atomic_store_explicit(&lock_camera, (uint64_t)(uintptr_t)camera, memory_order_relaxed);
     const uint32_t failure = owner_status(&policy, false);
@@ -840,9 +888,11 @@ void tfp_fov_setter_from(uint64_t caller, void *camera, float native) {
         reset_shoulder(&policy); reset_lens(&policy);
         if (policy.fird) request_field_clear(&policy.input_lens);
       }
+      reloading = lock_radians > 0 && policy.reloading && policy.safe &&
+          (policy.fird ? native_ads_request(&policy) : hook_ads_request(&policy));
     }
   }
-  applied = lock_field(camera, native, applied, policy.full_ads, true);
+  applied = lock_field(camera, native, applied, policy.full_ads, reloading, true);
   pair_note(camera, native, applied, true);
   atomic_fetch_add_explicit(&forwarded, 1, memory_order_relaxed); call_original(camera, applied);
   if (diagnostics_changed) publish_diagnostics(&policy);
@@ -1063,6 +1113,7 @@ void tfp_fov_reset_for_tests(void) {
   slot = 0; slot_image = 0; generation_counter = 0; owned_generation = 0; retired_generation = 0; possible = false;
   policy_init(&policy);
   lock_radians = 0; lock_seen_native = 0; lock_shown = 0; lock_aim = TFP_FOV_AIM_ZOOM; lock_clock = 0; tfp_fov_lock_reset(&lock_state);
+  scoped_reload = (ScopedReloadLens){0};
   lock_frame_at = 0; lock_tail_at = 0; lock_frame_value = 0; lock_frame_applied = 0; lock_tail_native = 0; lock_frame_open = 0; lock_frame_aim = 0;
   tfp_aim_lens_reset(&aim_lens); memset(&aim_second, 0, sizeof aim_second); aim_gate_known = false; aim_gate_last = false; aim_shown_last = 0; aim_call_at = 0; aim_watch = 0; aim_steady = 0; optic_zoom_on = 0; lock_frame_optic = 0; optic_shown = 0;
   atomic_store(&lock_camera, 0); atomic_store(&lock_applied, 0);
