@@ -1572,9 +1572,10 @@ static void grip_frame(const Units *u, const TfpGraftMatrix *body, TfpGraftLocal
   else if (d.grip.one_handed) state = TFP_ARM_GRIP_ONE_HANDED;
   else if (u->gun_away || !u->weapon) state = TFP_ARM_GRIP_NO_GUN;
   else state = grip_target(u, body, &socket, &target);
-  if (state == TFP_ARM_GRIP_HELD && d.anim.on && d.anim.has_left && d.grip.natural_hold && d.grip.has_rel) { /* round 85: round 70's hold */
+  if (state == TFP_ARM_GRIP_HELD && d.grip.has_rel) {
     const TfpGraftMatrix node = tfp_graft_product(&d.grip.rel, &socket);
-    anchor_hold(arm, &node, &target);
+    if (d.grip.fingers.fitted_grasp) target = tfp_graft_product(&tfp_vertical_grip_wrist, &node);
+    else if (d.anim.on && d.anim.has_left && d.grip.natural_hold) anchor_hold(arm, &node, &target);
   }
   if (state < TFP_ARM_GRIP_NO_GUN) seen->found = false, seen->nodes = seen->units = 0;
   if (state <= TFP_ARM_GRIP_NO_GUN) { /* the gate not asked: what it held is let go, and its track starts again */
@@ -2319,6 +2320,7 @@ static void vis_begin(const Units *u, bool drive_on) {
   uintptr_t rig_worlds, gun_worlds;
   uint32_t why;
   d.vis.on = false, d.vis.has_written = false, d.vis.has_entry_wrist = false;
+  d.grip.fingers.fitted_grasp = false;
   d.grip.fingers.wrapped_liberator_grip = false;
   d.vis.grip = 0, d.vis.entry_node_m = d.vis.entry_m = d.vis.entry_own_m = INFINITY;
   v->frames++, v->drive_frames += drive_on, v->reach_on = d.visible_hand;
@@ -2358,11 +2360,12 @@ static void vis_begin(const Units *u, bool drive_on) {
   uint64_t weapon_asset;
   uintptr_t names;
   uint32_t count, model_name, mesh_name;
-  d.grip.fingers.wrapped_liberator_grip =
-      grip_node == 8 && u->weapon_descriptor && rd(u->weapon_descriptor, &weapon_asset, sizeof weapon_asset) &&
-      weapon_asset == LIBERATOR_RESOURCE && u32(grip + L_UNIT_NODES, &count) && count == 13 &&
+  const bool standard_vertical = grip_node == 8 && u32(grip + L_UNIT_NODES, &count) && count == 13 &&
       ptr(grip + L_UNIT_NAMES, &names) && u32(names + 4 * 2, &model_name) && model_name == UINT32_C(0xc4a53c5e) &&
       u32(names + 4 * 12, &mesh_name) && mesh_name == UINT32_C(0x3b086ad5);
+  d.grip.fingers.fitted_grasp = standard_vertical && !d.grip.thumb_straight && !d.grip.pose_on && d.grip.fingers.ok;
+  d.grip.fingers.wrapped_liberator_grip = standard_vertical && u->weapon_descriptor &&
+      rd(u->weapon_descriptor, &weapon_asset, sizeof weapon_asset) && weapon_asset == LIBERATOR_RESOURCE;
   d.vis.on = true, d.vis.rig = u->rig, d.vis.rig_ref = u->rig_ref, d.vis.rig_worlds = rig_worlds, d.vis.camera = u->camera, d.vis.camera_ref = u->camera_ref;
   d.vis.body = u->body, d.vis.body_ref = u->body_ref;
   d.vis.grip = grip, d.vis.grip_ref = grip_ref, d.vis.grip_node = grip_node, d.vis.gun = u->weapon, d.vis.gun_ref = u->weapon_ref;
@@ -2916,7 +2919,11 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
         if (tfp_og_elbow_at(w, p, tfp_og_len(ua), tfp_og_len(fa), pole, e)) memcpy(elbow, e, sizeof elbow);
       }
     }
-    if (keep_hold) {
+    if (d.grip.fingers.fitted_grasp) {
+      d.grip.hold_k = tfp_vertical_grip_wrist;
+      d.grip.has_hold = true;
+      hold = tfp_graft_product(&d.grip.hold_k, &grip);
+    } else if (keep_hold) {
       hold = tfp_graft_product(&d.grip.hold_k, &grip);
       d.grip.has_hold = true;
     } else if (d.grip.natural_hold && tfp_graft_rigid(&rig_now[RIG_ELBOW])) {
