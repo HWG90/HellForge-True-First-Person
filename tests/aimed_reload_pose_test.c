@@ -407,18 +407,18 @@ static bool diligence_empty_handoff_stays_seated(void) {
     }
   memcpy(pose, seated, sizeof pose);
   for (d.now = 1000; d.now <= 1024; d.now += 8) {
-    diligence_empty_tick(true, true, false);
+    diligence_empty_tick(true, true, RELOAD_AMMO_EMPTY);
     keep_diligence_empty_hold(pose, &mount);
   }
   if (d.grip.aim_reload.empty_hold.seated) return false;
   for (d.now = 1032; d.now <= 1048; d.now += 8) {
-    diligence_empty_tick(true, true, true);
+    diligence_empty_tick(true, true, RELOAD_AMMO_CHAMBERED);
     keep_diligence_empty_hold(pose, &mount);
   }
   if (!d.grip.aim_reload.empty_hold.seated) return false;
 
   for (d.now = 1056; d.now <= 1136; d.now += 16) {
-    diligence_empty_tick(true, d.now < 1072, true);
+    diligence_empty_tick(true, d.now < 1072, RELOAD_AMMO_CHAMBERED);
     memcpy(pose, seated, sizeof pose);
     pose[joints[0]].position[0] += .08f;
     tfp_graft_set_local(&pose[4], &open_finger);
@@ -428,12 +428,12 @@ static bool diligence_empty_handoff_stays_seated(void) {
         pose[4].basis[0] < .999f || pose[35].position[0] != .12f) return false;
   }
   for (d.now = 1152; d.now <= 1328; d.now += 16) {
-    diligence_empty_tick(true, false, false);
+    diligence_empty_tick(true, false, RELOAD_AMMO_UNKNOWN);
     memcpy(pose, seated, sizeof pose);
     keep_diligence_empty_hold(pose, &mount);
   }
   if (d.grip.aim_reload.empty_hold.seated) return false;
-  diligence_empty_tick(false, false, false);
+  diligence_empty_tick(false, false, RELOAD_AMMO_UNKNOWN);
   return !grip_return_active();
 }
 
@@ -485,7 +485,50 @@ static bool diligence_empty_approach_tracks_the_fitting(void) {
       !memcmp(&pose[thumb_joint+1], &start[thumb_joint+1], sizeof pose[thumb_joint+1]);
 }
 
+static bool diligence_unloaded_chamber_clears_only_the_thumb(void) {
+  const TfpGraftMatrix mount = {.values = {0,1,0,0, -1,0,0,0, 0,0,1,0, .08f,-.04f,.03f,1}};
+  const TfpGraftMatrix thumb = {.values = {0,1,0,0, -1,0,0,0, 0,0,1,0, .021f,.003f,0,1}};
+  const unsigned joints[] = {TFP_OG_UPPER, TFP_OG_FORE, TFP_OG_HAND}, thumb_joint = 18;
+  const float passage[] = {.022f,.091f,-.100f};
+  const float approach[] = {-.039f,.091f,-.100f};
+  const float outside[] = {.105f,.091f,-.100f};
+  TfpGraftMatrix arm[3];
+  TfpGraftLocal pose[TFP_GRAFT_JOINTS] = {0}, start[TFP_GRAFT_JOINTS];
+  memcpy(arm, aimed, sizeof arm);
+  const TfpGraftMatrix initial = reach_wrist(arm);
+  for (unsigned i = 0; i < 3; ++i)
+    arm[0].values[12+i] += passage[i] - initial.values[12+i];
+  arm[0] = tfp_graft_product(&arm[0], &mount);
+  for (unsigned i = 0; i < 3; ++i) tfp_graft_set_local(&pose[joints[i]], &arm[i]);
+  tfp_graft_set_local(&pose[thumb_joint], &thumb);
+  d.grip.fingers.joint[TFP_GF_THUMB][0] = thumb_joint;
+  memcpy(start, pose, sizeof pose);
+
+  diligence_empty_tick(true, true, RELOAD_AMMO_EMPTY);
+  clear_diligence_thumb_on_bolt_reach(pose, &mount);
+  if (memcmp(start, pose, sizeof pose) || grip_return_active()) return false;
+  diligence_empty_tick(true, true, RELOAD_AMMO_MAGAZINE);
+  if (!grip_return_active()) return false;
+  clear_diligence_thumb_on_bolt_reach(pose, &mount);
+  const double radians = 21*TFP_OG_PI/180;
+  if (fabs(pose[thumb_joint].basis[1] - cos(radians)) > .0001 ||
+      fabs(pose[thumb_joint].basis[2] + sin(radians)) > .0001) return false;
+  memcpy(pose[thumb_joint].basis, start[thumb_joint].basis, sizeof pose[thumb_joint].basis);
+  if (memcmp(start, pose, sizeof pose)) return false;
+
+  diligence_empty_tick(true, true, RELOAD_AMMO_CHAMBERED);
+  clear_diligence_thumb_on_bolt_reach(pose, &mount);
+  if (memcmp(start, pose, sizeof pose)) return false;
+  diligence_empty_tick(false, true, RELOAD_AMMO_MAGAZINE);
+  clear_diligence_thumb_on_bolt_reach(pose, &mount);
+  if (memcmp(start, pose, sizeof pose) || grip_return_active()) return false;
+  diligence_empty_tick(true, false, RELOAD_AMMO_MAGAZINE);
+  return !grip_return_active() && fabs(diligence_bolt_thumb_angle(approach) - 10.5) < .0001 &&
+      diligence_bolt_thumb_angle(outside) == 0;
+}
+
 int main(void) {
+  if (!diligence_unloaded_chamber_clears_only_the_thumb()) { fputs("The Diligence bolt reach lost its thumb clearance or disturbed unrelated joints.\n", stderr); return 1; }
   if (!diligence_empty_approach_tracks_the_fitting()) { fputs("The empty Diligence approach missed the fitting or disturbed unrelated joints.\n", stderr); return 1; }
   if (!diligence_empty_handoff_stays_seated()) { fputs("The fitted Diligence dropped its empty-reload hold or retained an unrelated pose.\n", stderr); return 1; }
   if (!diligence_keeps_a_clear_return_path()) { fputs("The Diligence return missed its arc or changed an unrelated pose.\n", stderr); return 1; }
