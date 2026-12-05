@@ -428,7 +428,7 @@ static struct {
   struct {
     bool on;                 /* this draw is measured: the units below are of it */
     bool tree_on;            /* round 73: the gun's units of this draw are measured (the float), with or without a fitted grip */
-    bool diligence_vertical, adjudicator_flashlight_grip;
+    bool diligence_vertical, adjudicator_vertical_grip;
     uintptr_t world;
     uintptr_t rig, rig_worlds, grip, camera, gun, body;
     uint32_t rig_ref, grip_ref, grip_node, camera_ref, gun_ref, body_ref;
@@ -2348,7 +2348,7 @@ static void vis_begin(const Units *u, bool drive_on) {
   uintptr_t rig_worlds, gun_worlds;
   uint32_t why;
   d.vis.on = false, d.vis.has_written = false, d.vis.has_entry_wrist = false, d.vis.diligence_vertical = false;
-  d.vis.adjudicator_flashlight_grip = false;
+  d.vis.adjudicator_vertical_grip = false;
   d.grip.fingers.fitted_grasp = false;
   d.grip.fingers.wrapped_liberator_grip = false;
   d.vis.grip = 0, d.vis.entry_node_m = d.vis.entry_m = d.vis.entry_own_m = INFINITY;
@@ -2395,7 +2395,7 @@ static void vis_begin(const Units *u, bool drive_on) {
   d.grip.fingers.wrapped_liberator_grip = standard_vertical && known_weapon && weapon_asset == LIBERATOR_RESOURCE;
   d.vis.diligence_vertical = standard_vertical && known_weapon && weapon_asset == DILIGENCE_RESOURCE &&
       rd(u->weapon + L_UNIT_RESOURCE, &receiver_asset, sizeof receiver_asset) && receiver_asset == DILIGENCE_RESOURCE;
-  d.vis.adjudicator_flashlight_grip = flashlight_vertical && known_weapon && weapon_asset == ADJUDICATOR_RESOURCE &&
+  d.vis.adjudicator_vertical_grip = known_weapon && weapon_asset == ADJUDICATOR_RESOURCE &&
       rd(u->weapon + L_UNIT_RESOURCE, &receiver_asset, sizeof receiver_asset) && receiver_asset == ADJUDICATOR_RESOURCE;
   d.vis.on = true, d.vis.rig = u->rig, d.vis.rig_ref = u->rig_ref, d.vis.rig_worlds = rig_worlds, d.vis.camera = u->camera, d.vis.camera_ref = u->camera_ref;
   d.vis.body = u->body, d.vis.body_ref = u->body_ref;
@@ -2797,7 +2797,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   if (!guided || aiming || was_aimed || d.fire) d.grip.hip_reload_at = 0;
   else if (reloading) d.grip.hip_reload_at = d.now;
   const bool empty_grip_supported = (d.vis.diligence_vertical && d.grip.fingers.fitted_grasp) ||
-      (d.vis.adjudicator_flashlight_grip && d.grip.fingers.ok && !d.grip.pose_on &&
+      (d.vis.adjudicator_vertical_grip && d.grip.fingers.ok && !d.grip.pose_on &&
        (aimed_reload || d.grip.aim_reload.empty_hold.seated));
   const bool watch_empty_grip = empty_grip_supported && d.grip.reload_start_ammo == RELOAD_AMMO_EMPTY;
   ReloadAmmo ammo = RELOAD_AMMO_UNKNOWN;
@@ -4337,12 +4337,12 @@ static void keep_empty_grip_hold(TfpGraftLocal *target, const TfpGraftMatrix *mo
                                 tfp_graft_local_matrix(&target[joints[2]])};
   const TfpGraftMatrix wrist = reach_wrist(arm), local = tfp_graft_relative(&wrist, mount);
   if (!tfp_graft_rigid(&local)) return;
-  const bool flashlight = d.vis.adjudicator_flashlight_grip;
+  const bool learned_grasp = d.vis.adjudicator_vertical_grip;
   const float *reference = tfp_vertical_grip_wrist.values + 12;
-  if (flashlight) {
+  if (learned_grasp) {
     if (!hold->seated) {
-      /* The flashlight fitting has its own grasp. Compare to the settled
-       * shoulder-aim pose learned on this weapon and attachment. */
+      /* Each fitting has its own grasp. Compare to the settled shoulder-aim
+       * pose learned on this weapon and attachment. */
       if (!d.grip.aim_reload.has_hold) return;
       const TfpGraftMatrix learned = reach_wrist(d.grip.aim_reload.hold);
       if (!tfp_graft_rigid(&learned)) return;
@@ -4350,7 +4350,7 @@ static void keep_empty_grip_hold(TfpGraftLocal *target, const TfpGraftMatrix *mo
     }
     reference = hold->wrist;
   }
-  const bool touching = grip_gap(local.values + 12, reference) <= (flashlight ? .004f : .002f);
+  const bool touching = grip_gap(local.values + 12, reference) <= (learned_grasp ? .004f : .002f);
   if (!hold->seated) {
     if (!empty_grip_contact_dwelled(hold, hold->chambered && touching, 16)) return;
     memcpy(hold->arm, arm, sizeof hold->arm);
@@ -4479,7 +4479,7 @@ static void guide_diligence_empty_approach(TfpGraftLocal *target, const TfpGraft
 
 static void clear_vertical_grip_on_return(TfpGraftLocal *target, const TfpGraftMatrix *rig_root) {
   TfpGraftMatrix grip;
-  if (!grip_return_active() || (!d.grip.fingers.fitted_grasp && !d.vis.adjudicator_flashlight_grip) || !d.vis.on ||
+  if (!grip_return_active() || (!d.grip.fingers.fitted_grasp && !d.vis.adjudicator_vertical_grip) || !d.vis.on ||
       !tfp_graft_rigid(rig_root) || !world_of(d.vis.grip, d.vis.grip_node, &grip) || !tfp_graft_rigid(&grip)) return;
   const TfpGraftMatrix mount = tfp_graft_relative(&grip, rig_root);
   if (d.grip.fingers.fitted_grasp) {
@@ -4489,6 +4489,8 @@ static void clear_vertical_grip_on_return(TfpGraftLocal *target, const TfpGraftM
         return_straight_thumb(target, &mount);
       lift_diligence_return(target, &mount);
     }
+  }
+  if (d.vis.diligence_vertical) {
     clear_diligence_thumb_on_bolt_reach(target, &mount);
     guide_diligence_empty_approach(target, &mount);
   }
