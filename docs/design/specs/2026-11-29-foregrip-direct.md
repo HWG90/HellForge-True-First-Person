@@ -10593,3 +10593,15 @@ In both partial reloads the character reversed direction while raising shoulder 
 Both moving empty reloads that released Aim returned to shoulder aim at 156.78–157.22 ms after the last reload draw. The support palm stayed within 0.11 mm of the settled grip from that first shoulder draw through the measured return window. The other two empty reloads held shoulder aim through completion, entered the scope 165.12–165.44 ms later, fired one scoped shot, and switched back to shoulder aim. They finished with 44 rounds. Peak adjacent-draw support-wrist motion relative to the grip was 0.22 mm across the measured scope transitions.
 
 Gamescope exited when the first capture started. The verified retry retained the 120 fps game preset while recording at 30 fps. The measurements use the submitted poses; the footage uses the recorder cadence. Captures and renderer receipts are in `work/tests/rc54-penetrator-aim-retake.GdK2EwHs` in the regular aim worktree.
+
+### Verify RC54 Punisher ejection through Aim and reload timing
+
+Riggs’ Room sessions `12b009a7faae454892f9607018c6dde6` and `3120cca7e9b74497950031aba124bc94` used the published RC54 DLL with both Steady arms settings. The same fitted SG-8 Punisher and its two attachments were verified before equipping. The scopes and particle logs tied each pump event to the held receiver, the owned shell slot, and the first submitted shell. The game used the 60 fps preset. The independent recording used 30 fps.
+
+The first session captured eight shells while holding shoulder aim, releasing it during a continuous strafe, reversing direction as Aim went up, and asking for a reload after releasing Aim. Every first submitted shell was within 0.10 mm of the current port. The previous draw’s port was 9.37–34.75 mm away. The two reload inputs took effect 49.89–66.87 ms after the observed pump events.
+
+The second session ran six more shots. Two released shoulder aim 15.08–16.25 ms before ejection, with lateral movement at 1.70–1.97 m/s. Two entered reload 50.30–64.75 ms before ejection, with lateral movement at 1.39–1.47 m/s. The other two observed the reload flag within 1 ms of the initial pump event. All six shells were within 0.19 mm of the current port. The previous port was 11.25–33.08 mm away.
+
+Across both sessions the pump event followed the shell count decrement by 449.67–469.30 ms. The first submitted shell followed the pump by 2.96–5.20 ms. At the first observed movement, all 14 render positions matched the contemporaneous simulation position. Four of those samples contained two observed simulation updates before that draw. At the tested camera placement, 12 shell centers started just behind the camera plane and the two reload-overlap centers projected below and to the right of the frame. The side-by-side films mark the first submission from the timestamps.
+
+The measurements and half-speed footage are under `work/tests/rc54-punisher-pump-aim.pMfJsjUa` and `work/tests/rc54-punisher-pump-overlap.eTESrrQl` in the regular aim worktree.
