@@ -6760,6 +6760,16 @@ static void test_planted_fitted_skin(void) {
   const TfpArmHands settled = planted_draw(2848);
   CHECK(settled.skin && settled.has_reach && settled.left_plant == 1 && !sets && !updates);
   CHECK(hand_trace_gap(settled.left_wrist, settled.grip_target) < .001f);
+  /* Scene workers see the aim button before the first evaluated shoulder pose. */
+  const uintptr_t flags = AVATAR + FP_AVATAR_FLAGS;
+  put(flags + 10, (uint8_t[]){4}, 1);
+  put(flags + 15, (uint8_t[]){32}, 1);
+  CHECK(tfp_arm_drive_skin_scene(WORLD) == tfp_plant_skin_binding(RIG, GUN));
+  reload_flag(true);
+  CHECK(!tfp_arm_drive_skin_scene(WORLD));
+  reload_flag(false);
+  put(flags + 10, (uint8_t[]){0}, 1);
+  put(flags + 15, (uint8_t[]){0}, 1);
   const TfpArmDriveVisible skin = vis_take();
   CHECK(skin.skin_frames == 1 && skin.hand[TFP_ARM_VIS_ENTRY].n == 1);
   CHECK(!skin.hand[TFP_ARM_VIS_WRITTEN].n && !skin.hand[TFP_ARM_VIS_DRAWN].n);

@@ -4811,8 +4811,14 @@ uint64_t tfp_arm_drive_skin_scene(uint64_t world) {
   TfpSnapshot scene;
   if (!tfp_snapshot(mem(), TFP_SNAPSHOT_FULL, &scene, NULL, 0) ||
       scene.camera_kind != 6 || !scene.safe || !scene.weapon_ready ||
-      scene.aiming || scene.shoulder_aim || scene.reloading)
-    return 0;
+      scene.reloading) return 0;
+  if (scene.aiming || scene.shoulder_aim) {
+    /* The first shoulder scene consumes the preceding hip draw before
+     * the evaluated arm reaches the workers. Keep that fitted pose on
+     * its own rig for this handoff. Aimed draws publish no planted rig. */
+    if (!scene.shoulder_aim || scene.controller_active || supported || !plant_skin.fitted ||
+        !d.grip.ik.active || !plant_skin.frame.mesh[0].worlds) return 0;
+  }
   return tfp_plant_skin_binding(scene.viewmodel, scene.weapon_unit);
 }
 
