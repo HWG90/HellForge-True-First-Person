@@ -18,7 +18,7 @@ Enable True First Person and one copy of NEST for the settings panel and placeme
 - **Align left hand to grip** guides your support hand onto the fitted foregrip or the weapon’s own grip. Turn it off to use the hand position from the game animation.
 - **Steady arms while moving** steadies your hands while looking around and strafing. Reloads and other actions still animate. Both controls are together on the **First person** tab and can be switched independently.
 - For less camera motion while standing, choose **Stable** under **Camera style** on the **Locked view** tab. The rifle can still rise and fall with your stride.
-- **Page Up** opens the weapon placement editor in a mission.
+- **Page Up** opens the weapon placement editor in a mission. To edit **Normal aim**, press Page Up while in shoulder aim, then release Aim. Save the pose and hold Aim again to see it. If you see the view through the sights instead, switch aim mode while holding Aim (middle mouse by default). **ADS** has its own saved placement.
 - **Page Down** lists NEST panels.
 
 ## Changes in this preview

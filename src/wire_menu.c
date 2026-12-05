@@ -29,9 +29,10 @@ static const Control CONTROLS[] = {
   ROW("show_aim_markers", TFP_MK_CHECK, "Show aim markers", 0, CFG(show_aim_markers),
       TIP("Show the crosshair and aiming circle while aiming in first person. Both remain visible when not aiming. Saved weapon preferences apply "
           "until you change this option. Hit markers and scope markings keep their normal behavior.")),
-  ROW("edit_placement", TFP_MK_BUTTON, "Edit arms and weapon placement", 0, NONE),
+  ROW("edit_placement", TFP_MK_BUTTON, "Edit arms and weapon placement", 0, NONE,
+      TIP("Normal aim sets the weapon position in shoulder aim. ADS sets the position when looking through the sights.")),
   ROW("editor_key", TFP_MK_KEY, "Open / close placement editor", 0, M(editor_key),
-      TIP("Default Page Up (F8 is HellForge's own editor). Closing the editor restores unsaved placement and leaves first person on.")),
+      TIP("Default Page Up. In shoulder aim, press the editor key, then release Aim to edit Normal aim. Closing without saving discards your edits.")),
   ROW("toggle_key", TFP_MK_KEY, "Toggle True First Person", 0, M(toggle_key), TIP("Default U (F11 is HellForge's Armor LUT editor). Toggle True First Person; it stays enabled when changing weapons.")),
   ROW("true_native_ads", TFP_MK_CHECK, "True First Person: native ADS", 0, M(true_native_ads),
       TIP("Use the game's native sights and zoom while aiming in True First Person.")),
