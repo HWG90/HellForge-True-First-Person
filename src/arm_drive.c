@@ -2313,6 +2313,13 @@ static void vis_float(unsigned point) {
   vis_point(&v->gun_m[point], gun_m), vis_point(&v->gun_deg[point], gun_deg);
   v->float_parts = parts;
 }
+static bool standard_vertical_grip(uintptr_t grip) {
+  uintptr_t names;
+  uint32_t count, model_name, mesh_name;
+  return u32(grip + L_UNIT_NODES, &count) && count == 13 &&
+      ptr(grip + L_UNIT_NAMES, &names) && u32(names + 4 * 2, &model_name) && model_name == UINT32_C(0xc4a53c5e) &&
+      u32(names + 4 * 12, &mesh_name) && mesh_name == UINT32_C(0x3b086ad5);
+}
 /* The hook's entry, before any write of this mod: which grip node is the fitted one (gik_choose: the one the game's IK target
  * goes to), and the first point. */
 static void vis_begin(const Units *u, bool drive_on) {
@@ -2358,11 +2365,7 @@ static void vis_begin(const Units *u, bool drive_on) {
   /* Fitted attachment instances can have a zero resource field. Identify
    * the Vertical Grip by its named root and mesh in the 13-node model. */
   uint64_t weapon_asset;
-  uintptr_t names;
-  uint32_t count, model_name, mesh_name;
-  const bool standard_vertical = grip_node == 8 && u32(grip + L_UNIT_NODES, &count) && count == 13 &&
-      ptr(grip + L_UNIT_NAMES, &names) && u32(names + 4 * 2, &model_name) && model_name == UINT32_C(0xc4a53c5e) &&
-      u32(names + 4 * 12, &mesh_name) && mesh_name == UINT32_C(0x3b086ad5);
+  const bool standard_vertical = grip_node == 8 && standard_vertical_grip(grip);
   d.grip.fingers.fitted_grasp = standard_vertical && !d.grip.thumb_straight && !d.grip.pose_on && d.grip.fingers.ok;
   d.grip.fingers.wrapped_liberator_grip = standard_vertical && u->weapon_descriptor &&
       rd(u->weapon_descriptor, &weapon_asset, sizeof weapon_asset) && weapon_asset == LIBERATOR_RESOURCE;
@@ -4919,7 +4922,30 @@ static struct {
   unsigned count, nodes;
 } carry_pool;
 
-void tfp_arm_drive_reset_carry(void) { carry_anchor = (TfpCarryAnchor){0}; }
+typedef struct {
+  uintptr_t world;
+  uint32_t rig, receiver, original, replacement, body_node;
+  TfpGraftMatrix seat;
+  bool reloading, chambered, finished;
+} MagazineLift;
+static bool magazine_lift_enabled;
+static TfpCarryAddWorker magazine_add_worker;
+static MagazineLift magazine_lift;
+static uint32_t lift_queue_counts[TFP_LIFT_COUNT];
+
+const uint32_t *tfp_arm_drive_lift_queue_counts(void) {
+  return lift_queue_counts;
+}
+
+void tfp_arm_drive_set_magazine_lift(bool enabled, TfpCarryAddWorker add_worker) {
+  magazine_lift_enabled = enabled;
+  magazine_add_worker = add_worker;
+  magazine_lift = (MagazineLift){0};
+}
+void tfp_arm_drive_reset_carry(void) {
+  carry_anchor = (TfpCarryAnchor){0};
+  magazine_lift = (MagazineLift){0};
+}
 
 static bool carry_pool_graph(uintptr_t owner, const uint8_t *moves,
                              const TfpArmSkinMesh *skin, const TfpGraftMatrix *socket) {
@@ -5006,6 +5032,134 @@ static bool carry_pool_arm_pieces(const Units *u, uintptr_t rig_worlds,
   return true;
 }
 
+/* Experimental presentation of standard and extended Liberator magazines in hip view.
+ * Only the replacement's queued graph copy is posed. The original magazine
+ * supplies the seat before the reload and retains its authored removal. */
+static TfpCarryTrialResult magazine_lift_pool(const Units *u, const TfpSnapshot *s, TfpCarryIndexedWriter writer) {
+  uint64_t resource;
+  if (s->aiming || s->shoulder_aim || !u->weapon_descriptor ||
+      !rd(u->weapon_descriptor, &resource, sizeof resource) || (resource != LIBERATOR_RESOURCE && resource != PENETRATOR_RESOURCE)) {
+    magazine_lift = (MagazineLift){0};
+    return TFP_CARRY_TRIAL_IDLE;
+  }
+  if (magazine_lift.world != u->world || magazine_lift.rig != u->rig_ref || magazine_lift.receiver != u->weapon_ref)
+    magazine_lift = (MagazineLift){.world=u->world, .rig=u->rig_ref, .receiver=u->weapon_ref};
+  if (!s->reloading) {
+    magazine_lift.original = 0;
+    magazine_lift.replacement = 0;
+    magazine_lift.finished = false;
+  } else if (!magazine_lift.reloading) {
+    magazine_lift.chambered = reload_bolt_ammo(u) == RELOAD_AMMO_CHAMBERED;
+  }
+  magazine_lift.reloading = s->reloading;
+  if (s->reloading && (!magazine_lift.original || !magazine_lift.chambered || magazine_lift.finished)) return TFP_CARRY_TRIAL_IDLE;
+  Tree tree;
+  if (!gun_tree(u, &tree)) return TFP_CARRY_TRIAL_IDLE;
+  const Part *mag = NULL, *vertical = NULL;
+  uint32_t body_node = 0;
+  for (unsigned i = 1; i < tree.count; ++i) {
+    const Part *part = &tree.units[i];
+    uintptr_t names;
+    uint32_t count, model, mesh, root;
+    if (part->parent != u->weapon || !part_owner(u->world, part)) continue;
+    if (standard_vertical_grip(part->object)) {
+      if (vertical) return TFP_CARRY_TRIAL_IDLE;
+      vertical = part;
+      continue;
+    }
+    if (!u32(part->object + L_UNIT_NODES, &count) || count != 18 ||
+        !ptr(part->object + L_UNIT_NAMES, &names) || !u32(names + 8, &model) ||
+        !u32(names + 17*4, &mesh) || mesh != UINT32_C(0x2737dd24)) continue;
+    /* The two 18-node models put the rigid magazine body on different
+     * joints. Validate the named root before taking its world transform. */
+    if (model == UINT32_C(0x81d6f519)) body_node = 9;
+    else if (model == UINT32_C(0x04534db9)) body_node = 6;
+    else continue;
+    if (!u32(names + 4 * body_node, &root) || root != UINT32_C(0xbccf91e5) || mag)
+      return TFP_CARRY_TRIAL_IDLE;
+    mag = part;
+  }
+  TfpGraftMatrix body, grip;
+  if (!mag || !vertical || !world_of(mag->object, body_node, &body) || !world_of(vertical->object, 8, &grip)) return TFP_CARRY_TRIAL_IDLE;
+  const TfpGraftMatrix local = tfp_graft_relative(&body, &grip);
+  if (!s->reloading) {
+    magazine_lift.body_node = body_node;
+    magazine_lift.original = mag->ref;
+    magazine_lift.seat = local;
+    return TFP_CARRY_TRIAL_IDLE;
+  }
+  if (body_node != magazine_lift.body_node || mag->ref == magazine_lift.original) return TFP_CARRY_TRIAL_IDLE;
+  if (magazine_lift.replacement && mag->ref != magazine_lift.replacement) {
+    magazine_lift.finished = true;
+    return TFP_CARRY_TRIAL_IDLE;
+  }
+  magazine_lift.replacement = mag->ref;
+  const float distance = grip_gap(local.values + 12, magazine_lift.seat.values + 12);
+  float blend = fminf(1, fmaxf(0, (distance-.015f)/.095f));
+  blend *= blend*(3-2*blend);
+  TfpGraftMatrix wrist, shift = {.values = {[0]=1,[5]=1,[10]=1,[15]=1}};
+  uintptr_t scene;
+  if (!world_of(u->rig, RIG_HAND, &wrist) || !ptr(u->world + TFP_SKIN_WORLD_SCENE, &scene)) {
+    ++lift_queue_counts[TFP_LIFT_WRIST];
+    return TFP_CARRY_TRIAL_REFUSED;
+  }
+  const float contact[3] = {-.048748f,-.054618f,-.149569f};
+  for (unsigned j=0;j<3;++j) {
+    float at = body.values[12+j];
+    for (unsigned i=0;i<3;++i) at += contact[i]*body.values[4*i+j];
+    shift.values[12+j] = blend*(wrist.values[12+j]-at);
+  }
+  /* A moving magazine or receiver can have no type-2 message of its
+   * own. The first-person rig is another producer for this exact local
+   * assembly. Zero masks keep the receiver and rig palettes untouched. */
+  static const uint8_t anchor_mask[TFP_SKIN_MAX_NODES] = {0};
+  carry_pool.count = carry_pool.nodes = 0;
+  if (!carry_pool_graph(mag->object, NULL, NULL, NULL) || carry_pool.nodes != 18 ||
+      !carry_pool_graph(u->weapon, anchor_mask, NULL, NULL) ||
+      !carry_pool_graph(u->rig, anchor_mask, NULL, NULL) ||
+      !tfp_carry_prepare_graph_copies(carry_pool.graphs, carry_pool.ids, carry_pool.moves, 3, &shift,
+                                     carry_pool.posed, CARRY_NODES, carry_pool.copies)) {
+    ++lift_queue_counts[TFP_LIFT_COPY];
+    return TFP_CARRY_TRIAL_REFUSED;
+  }
+  const TfpCarryQueueWork work = {.messages=carry_pool.messages, .edits=carry_pool.edits, .missing=carry_pool.missing,
+                                  .message_capacity=CARRY_MESSAGES, .graph_capacity=3};
+  TfpCarryQueueResult result = tfp_carry_update_pool_result((const TfpCarryNativeScene *)scene,
+      carry_pool.copies, carry_pool.moves, 3, work, writer);
+  if (result == TFP_QUEUE_NO_GRAPH)
+    result = tfp_carry_submit_missing_magazine((const TfpCarryNativeScene *)scene, &carry_pool.copies[0], writer);
+  if (result == TFP_QUEUE_NO_GRAPH && magazine_add_worker)
+    result = tfp_carry_create_magazine_worker((const TfpCarryNativeScene *)scene, &carry_pool.copies[0],
+                                              writer, magazine_add_worker);
+  if (result == TFP_QUEUE_NO_GRAPH && hands.on) {
+    /* The complete pool scan accepted every list. Record what was
+     * available on this pass before the producer hands the pool over. */
+    const TfpCarryNativePool *pool = ((const TfpCarryNativeScene *)scene)->pool;
+    unsigned category = pool->queues ? TFP_LIFT_OTHER_WORKERS : TFP_LIFT_NO_WORKERS;
+    for (uint16_t i = 0; i < pool->queues; ++i) {
+      const TfpCarryNativeQueue *queue = tfp_carry_pool_queue(pool, i);
+      if (queue->kind != 3) continue;
+      unsigned found = queue->first.next ? TFP_LIFT_BUSY_SKIN_WORKER : TFP_LIFT_EMPTY_SKIN_WORKER;
+      for (TfpCarryQueueLink *link = queue->first.next; link; link = link->next) {
+        TfpSkinMessage skin;
+        if (tfp_skin_message((uint8_t *)link, &skin)) {
+          found = TFP_LIFT_SKIN_PACKET;
+          break;
+        }
+      }
+      if (found > category) category = found;
+      if (found == TFP_LIFT_SKIN_PACKET) break;
+    }
+    ++lift_queue_counts[category];
+    if (pool->first.first.next || pool->last.first.next) ++lift_queue_counts[TFP_LIFT_SERIAL];
+  }
+  ++lift_queue_counts[result];
+  if (result != TFP_QUEUE_OK)
+    return TFP_CARRY_TRIAL_REFUSED;
+  magazine_lift.finished = distance < .012f;
+  return TFP_CARRY_TRIAL_APPLIED;
+}
+
 TfpCarryTrialResult tfp_arm_drive_carry_pool(uintptr_t world, uint64_t now, TfpCarryIndexedWriter writer,
                                            const TfpArmSkinFrame *prepared_skin) {
   uintptr_t main_world;
@@ -5029,6 +5183,7 @@ TfpCarryTrialResult tfp_arm_drive_carry_pool(uintptr_t world, uint64_t now, TfpC
     tfp_arm_drive_reset_carry();
     return TFP_CARRY_TRIAL_IDLE;
   }
+  if (magazine_lift_enabled) return magazine_lift_pool(&u, &s, writer);
   TfpGraftMatrix view_pose, placement;
   if (!ptr(world + TFP_SKIN_WORLD_SCENE, &scene) || !ptr(u.rig + L_UNIT_LINKS, &links) ||
       !rd(links, rig_links, sizeof rig_links) || !tfp_graft_view_node(rig_links, &view) ||

@@ -4941,6 +4941,30 @@ static void __attribute__((ms_abi)) carry_unexpected_append(TfpCarryNativeQueue 
   CHECK(false); /* each graph has a complete native fixture message */
 }
 
+static TfpSkinMessage carry_test_message(TfpCarryNativeQueue *queue, uint8_t packet_bytes[4096],
+                                         uint32_t unit, uint32_t nodes) {
+  TfpSkinMessage skin;
+  n32(object_of(unit) + 0x64, unit);
+  memset(packet_bytes, 0, 4096);
+  const uint16_t payload_at = 0x20;
+  const uint32_t index_at = 0x18, data_at = (index_at + 2*nodes + 15) & ~15u;
+  const uint32_t bytes = payload_at + data_at + TFP_SKIN_MATRIX * nodes, type = TFP_SKIN_TYPE;
+  uint8_t *p = packet_bytes + payload_at;
+  memcpy(packet_bytes + 8, &bytes, 4), memcpy(packet_bytes + 0xe, &payload_at, 2);
+  memcpy(p, &type, 4), memcpy(p + 4, &unit, 4), memcpy(p + 8, &nodes, 4);
+  memcpy(p + 0xc, &data_at, 4), memcpy(p + 0x10, &index_at, 4);
+  for (uint16_t n = 0; n < nodes; ++n) {
+    TfpGraftMatrix matrix = vault_world(unit, n);
+    memcpy(p + index_at + 2*n, &n, 2);
+    tfp_skin_pack_world(p + data_at + n*TFP_SKIN_MATRIX, (const uint8_t *)&matrix);
+  }
+  TfpCarryQueueLink *packet = (TfpCarryQueueLink *)(void *)packet_bytes;
+  queue->tail->next = packet;
+  queue->tail = packet;
+  CHECK(tfp_skin_message(packet_bytes, &skin));
+  return skin;
+}
+
 static void test_carry_pool_trial(void) {
   fresh();
   tfp_arm_drive_reset_carry();
@@ -4965,25 +4989,7 @@ static void test_carry_pool_trial(void) {
   TfpSkinMessage skins[GRAPHS];
   static _Alignas(16) uint8_t packets[GRAPHS][4096];
   for (unsigned i = 0; i < GRAPHS; ++i) {
-    n32(object_of(units[i]) + 0x64, units[i]);
-    memset(packets[i], 0, sizeof packets[i]);
-    const uint16_t payload_at = 0x20;
-    const uint32_t index_at = 0x18, data_at = (index_at + 2*nodes[i] + 15) & ~15u;
-    const uint32_t bytes = payload_at + data_at + TFP_SKIN_MATRIX * nodes[i], type = TFP_SKIN_TYPE;
-    uint8_t *p = packets[i] + payload_at;
-    memcpy(packets[i] + 8, &bytes, 4), memcpy(packets[i] + 0xe, &payload_at, 2);
-    memcpy(p, &type, 4), memcpy(p + 4, &units[i], 4), memcpy(p + 8, &nodes[i], 4);
-    memcpy(p + 0xc, &data_at, 4), memcpy(p + 0x10, &index_at, 4);
-    for (uint16_t n = 0; n < nodes[i]; ++n) {
-      TfpGraftMatrix matrix = vault_world(units[i], n);
-      memcpy(p + index_at + 2*n, &n, 2);
-      tfp_skin_pack_world(p + data_at + n*TFP_SKIN_MATRIX, (const uint8_t *)&matrix);
-    }
-    TfpCarryNativeQueue *queue = &queues[i == 0 ? 0 : 1];
-    TfpCarryQueueLink *packet = (TfpCarryQueueLink *)(void *)packets[i];
-    queue->tail->next = packet;
-    queue->tail = packet;
-    CHECK(tfp_skin_message(packets[i], &skins[i]));
+    skins[i] = carry_test_message(&queues[i == 0 ? 0 : 1], packets[i], units[i], nodes[i]);
   }
   CHECK(tfp_arm_drive_carry_pool(WORLD, 100, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_IDLE);
   const uintptr_t secondary_world = WORLD + 0x400000;
@@ -7008,6 +7014,102 @@ typedef enum {
   RELOAD_LIBERATOR_TACTICAL, RELOAD_LIBERATOR_ELBOW, RELOAD_LIBERATOR_EARLY_EXIT, RELOAD_LIBERATOR_EMPTY, RELOAD_LIBERATOR_EMPTY_ARMS_OFF, RELOAD_ERUPTOR_BRACE, RELOAD_ERUPTOR_TACTICAL, RELOAD_ERUPTOR_ALREADY_REACHING, RELOAD_OTHER_DESCRIPTOR
 } ReloadFixture;
 
+static const uintptr_t reload_feed = 0x9002b0000ULL, reload_reserve = 0x9002c0000ULL;
+static void set_reload_ammo(const TfpSnapshot *snapshot, unsigned rounds, bool chambered) {
+  const uintptr_t ammo = 0x900280000ULL, maps = 0x900290000ULL, descriptors = 0x9002a0000ULL;
+  p64(memory.game + 0x3326648, ammo);
+  p64(ammo + 0x20, maps), n32(ammo + 0x28, 1), n32(ammo + 0x2c, UINT32_MAX), n32(ammo + 0x30, 1);
+  n32(maps, snapshot->weapon), n32(maps + 4, 0);
+  p64(ammo + 0x38, descriptors), p64(descriptors, snapshot->weapon_component_descriptor);
+  p64(ammo + 0x48, reload_feed), p64(ammo + 0x50, reload_reserve);
+  block(reload_feed, 16), block(reload_reserve, 12);
+  n32(reload_feed, rounds), n32(reload_reserve + 4, rounds);
+  n32(reload_feed + 8, chambered ? 135 : 0);
+}
+
+/* The last round can fire between the last idle render and the first
+ * reload render. Rechambering during insertion cannot change that reload. */
+static void test_magazine_lift_chamber_at_entry(bool extended) {
+  fresh();
+  TfpSnapshot snapshot;
+  CHECK(tfp_snapshot(&memory, TFP_SNAPSHOT_FULL, &snapshot, NULL, 0));
+  const uint64_t liberator_id = UINT64_C(0x968211c0033dce64);
+  p64(object_of(GUN) + 0x358, liberator_id);
+  const uint64_t weapon = extended ? UINT64_C(0x43cb1033961a2276) : liberator_id;
+  p64(snapshot.weapon_component_descriptor, weapon);
+  p64(WORLD + FP_ENTITY_ROWS + 24, weapon);
+  p64(memory.game + 0x346bfa0, WORLD);
+  make_unit(FOREGRIP, 13, object_of(GUN), 2);
+  n32(names_of(FOREGRIP) + 8, UINT32_C(0xc4a53c5e));
+  n32(names_of(FOREGRIP) + 48, UINT32_C(0x3b086ad5));
+  const uint32_t magazines[] = {OPTIC, LOOSE_GRIP};
+  for (unsigned i = 0; i < 2; ++i) {
+    make_unit(magazines[i], 18, object_of(GUN), 2);
+    n32(names_of(magazines[i]) + 8, extended ? UINT32_C(0x04534db9) : UINT32_C(0x81d6f519));
+    n32(names_of(magazines[i]) + 4 * (extended ? 6 : 9), UINT32_C(0xbccf91e5));
+    n32(names_of(magazines[i]) + 68, UINT32_C(0x2737dd24));
+  }
+  TfpCarryNativePool pool = {.generation = 3};
+  const TfpCarryNativeScene scene = {.pool = &pool};
+  p64(WORLD + TFP_SKIN_WORLD_SCENE, (uintptr_t)&scene);
+  pool.first.allocator = pool.last.allocator = &pool;
+  pool.first.reader = pool.first.tail = &pool.first.first;
+  pool.last.reader = pool.last.tail = &pool.last.first;
+  n32(object_of(GUN) + 0x64, GUN);
+  n32(object_of(RIG) + 0x64, RIG);
+  const unsigned body_joint = extended ? 6 : 9;
+  TfpGraftMatrix raised = ID;
+  raised.values[14] += .25f;
+  put(worlds_of(LOOSE_GRIP) + 64 * body_joint, &raised, sizeof raised);
+  _Alignas(16) uint8_t packet[4096];
+  TfpSkinMessage skin = carry_test_message(&pool.last, packet, LOOSE_GRIP, 18);
+  uint8_t native[18 * TFP_SKIN_MATRIX];
+  memcpy(native, skin.matrices, sizeof native);
+  p64(object_of(GUN) + 0x1d8, object_of(FOREGRIP));
+  for (unsigned chambered = 0; chambered <= 1; ++chambered) {
+    tfp_arm_drive_set_magazine_lift(true, NULL);
+    reload_flag(false);
+    p64(object_of(FOREGRIP) + 0x1e0, object_of(OPTIC));
+    set_reload_ammo(&snapshot, 1, true);
+    CHECK(tfp_arm_drive_carry_pool(WORLD, 100, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_IDLE);
+    set_reload_ammo(&snapshot, chambered, chambered != 0);
+    reload_flag(true);
+    CHECK(tfp_arm_drive_carry_pool(WORLD, 116, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_IDLE);
+    p64(object_of(FOREGRIP) + 0x1e0, object_of(LOOSE_GRIP));
+    set_reload_ammo(&snapshot, 30, true);
+    CHECK(tfp_arm_drive_carry_pool(WORLD, 132, carry_unexpected_append, NULL) ==
+          (chambered ? TFP_CARRY_TRIAL_APPLIED : TFP_CARRY_TRIAL_IDLE));
+    CHECK((memcmp(native, skin.matrices, sizeof native) != 0) == (chambered != 0));
+    TfpGraftMatrix actual = vault_world(LOOSE_GRIP, body_joint);
+    CHECK(!memcmp(&actual, &raised, sizeof raised));
+    if (chambered) {
+      /* The visible magazine has the same axes as its authored pose.
+       * Its measured grasp point coincides with the recorded support wrist. */
+      float matrix[12];
+      const float contact[3] = {-.048748f, -.054618f, -.149569f};
+      memcpy(matrix, skin.matrices + body_joint * TFP_SKIN_MATRIX, sizeof matrix);
+      for (unsigned axis = 0; axis < 3; ++axis) {
+        float grip = matrix[4 * axis + 3];
+        for (unsigned j = 0; j < 3; ++j) {
+          CHECK(matrix[4 * axis + j] == raised.values[4 * j + axis]);
+          grip += matrix[4 * axis + j] * contact[j];
+        }
+        CHECK(fabsf(grip - rig_world[13].values[12 + axis]) < .00001f);
+      }
+      /* Once fully seated, no further replacement motion is applied for
+       * this reload, even if the game updates the same graph again. */
+      put(worlds_of(LOOSE_GRIP) + 64 * body_joint, &ID, sizeof ID);
+      CHECK(tfp_arm_drive_carry_pool(WORLD, 148, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_APPLIED);
+      uint8_t packed[TFP_SKIN_MATRIX];
+      tfp_skin_pack_world(packed, (const uint8_t *)&ID);
+      CHECK(!memcmp(packed, skin.matrices + body_joint * TFP_SKIN_MATRIX, sizeof packed));
+      put(worlds_of(LOOSE_GRIP) + 64 * body_joint, &raised, sizeof raised);
+      CHECK(tfp_arm_drive_carry_pool(WORLD, 164, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_IDLE);
+    }
+  }
+  tfp_arm_drive_set_magazine_lift(false, NULL);
+}
+
 static void test_hip_reload_regrip(ReloadFixture fixture) {
   const bool empty_liberator = fixture == RELOAD_LIBERATOR_EMPTY || fixture == RELOAD_LIBERATOR_EMPTY_ARMS_OFF;
   const bool arms_off = fixture == RELOAD_BR14_TACTICAL_ARMS_OFF || fixture == RELOAD_LIBERATOR_EMPTY_ARMS_OFF;
@@ -7035,8 +7137,6 @@ static void test_hip_reload_regrip(ReloadFixture fixture) {
   tfp_arm_drive_set_planted(true, TFP_ARM_REST_STAND, true);
   tfp_arm_drive_set_hand_trace(true);
   tfp_arm_drive_set_fitted_reload_return(true);
-  const uintptr_t ammo = 0x900280000ULL, maps = 0x900290000ULL, descriptors = 0x9002a0000ULL;
-  const uintptr_t feed = 0x9002b0000ULL, reserve = 0x9002c0000ULL;
   const bool empty_elbow = fixture == RELOAD_BR14_EMPTY_ELBOW;
   const bool empty = empty_elbow || fixture == RELOAD_BR14_EMPTY || fixture == RELOAD_PENETRATOR_EMPTY ||
                      empty_liberator || fixture == RELOAD_ERUPTOR_BRACE || fixture == RELOAD_OTHER_DESCRIPTOR;
@@ -7055,14 +7155,7 @@ static void test_hip_reload_regrip(ReloadFixture fixture) {
     p64(object_of(GUN) + 0x358, receiver);
     p64(WORLD + FP_ENTITY_ROWS + 24, resource);
     p64(snapshot.weapon_component_descriptor, resource);
-    p64(memory.game + 0x3326648, ammo);
-    p64(ammo + 0x20, maps), n32(ammo + 0x28, 1), n32(ammo + 0x2c, UINT32_MAX), n32(ammo + 0x30, 1);
-    n32(maps, snapshot.weapon), n32(maps + 4, 0);
-    p64(ammo + 0x38, descriptors), p64(descriptors, snapshot.weapon_component_descriptor);
-    p64(ammo + 0x48, feed), p64(ammo + 0x50, reserve);
-    block(feed, 16), block(reserve, 12);
-    if (!empty) n32(feed + 8, 135);
-    if (chambered_eruptor) n32(feed, 2), n32(reserve + 4, 2);
+    set_reload_ammo(&snapshot, chambered_eruptor ? 2 : 0, !empty);
   }
   if (arms_off) {
     for (uint64_t now = 1000; now < 2800; now += 16) hand_draw_pair(now, NULL, false);
@@ -7192,15 +7285,15 @@ static void test_hip_reload_regrip(ReloadFixture fixture) {
       wrist.position[i] += .055f * (native.values[12 + j] - fitting.values[12 + j]) * fore.values[4 * i + j] / native_gap;
 
   uint64_t now = 3136;
-  if (tactical) n32(feed + 8, 0);
+  if (tactical) n32(reload_feed + 8, 0);
   if (empty) {
     /* The verified empty reloads pass the fitting during the bolt cycle.
      * Keep the support wrist native through that pass and the time it
      * spends away from its learned carry pose. */
-    n32(feed, 29), n32(reserve + 4, 29);
+    n32(reload_feed, 29), n32(reload_reserve + 4, 29);
     for (; now < 3200; now += 16) CHECK(!planted_draw(now).has_reach);
     put(locals_of(RIG) + 64 * 13, &wrist, sizeof wrist);
-    n32(feed + 8, 135);
+    n32(reload_feed + 8, 135);
     for (; now < 3380; now += 16) CHECK(!planted_draw(now).has_reach);
   }
   put(locals_of(RIG) + 64 * 13, &wrist, sizeof wrist);
@@ -7920,6 +8013,8 @@ int main(int argc, char **argv) {
   test_shake_trace();
   test_hand_trace();
   test_carry_pool_trial();
+  test_magazine_lift_chamber_at_entry(false);
+  test_magazine_lift_chamber_at_entry(true);
   test_casing_alignment();
   for (unsigned i = 0; i < sizeof authored_casings / sizeof *authored_casings; ++i) {
     test_authored_casing_alignment(i, false);

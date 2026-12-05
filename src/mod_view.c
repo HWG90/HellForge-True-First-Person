@@ -70,7 +70,7 @@ static const HfApi *hf;
 static HfMod *owner;
 #ifdef TFP_FEEL
 static bool casing_align_hooked, casing_update_hooked;
-static bool carry_pool_trial;
+static bool carry_pool_trial, magazine_lift_enabled;
 static void *casing_move_original, *casing_update_original;
 static volatile LONG casing_align_thread, casing_other_thread;
 static volatile LONG casing_results[TFP_CASING_RESULTS];
@@ -1608,6 +1608,19 @@ static void casing_align_tick(void) {
   }
 }
 
+static TfpCarryAddWorker magazine_worker_allocator(void) {
+  const uintptr_t exe = tfp_win_exe();
+  /* Build 25480438: World.update_unit requests one worker of kind 3.
+   * The call target returns the first index in the new range. */
+  static const uint8_t call[] = {0xba,1,0,0,0,0x44,0x8d,0x42,2,0xe8,0x67,0xb4,0xee,0xff};
+  static const uint8_t entry[] = {0x48,0x89,0x5c,0x24,8,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18};
+  uint8_t live[sizeof entry];
+  if (!exe || !tfp_win_executable(exe + 0x9e570) ||
+      !tfp_win_read(exe + 0x1b30fb, live, sizeof call) || memcmp(live, call, sizeof call) ||
+      !tfp_win_read(exe + 0x9e570, live, sizeof entry) || memcmp(live, entry, sizeof entry)) return NULL;
+  return (TfpCarryAddWorker)(exe + 0x9e570);
+}
+
 static void carry_pool_tick(uint64_t now) {
   static bool attempted;
   static uint64_t report_at;
@@ -1618,14 +1631,25 @@ static void carry_pool_tick(uint64_t now) {
     attempted = true;
     const char *why = tfp_render_slot_carry_trial(true);
     if (why) say("Carry pool trial refused: %s", why);
-    else say("Carry pool trial: native pool transfer active");
+    else say("Render queue active for %s", carry_pool_trial ? "carry trial" : "first-person magazine pickup");
   }
-  if (!tfp_render_slot_carry_hooked() || now < report_at) return;
+  if ((!carry_pool_trial && !hand_trace) || !tfp_render_slot_carry_hooked() || now < report_at) return;
   report_at = now + 1000;
   uint32_t applied, refused;
   tfp_render_slot_carry_counts(&applied, &refused);
   if (applied != last_applied || refused != last_refused) {
     say("Carry pool trial: %u applied, %u refused", applied, refused);
+    if (magazine_lift_enabled) {
+      const uint32_t *counts = tfp_arm_drive_lift_queue_counts();
+      say("Magazine queue: ok=%u invalid=%u scan=%u bind=%u missing=%u plan=%u required=%u changed=%u append=%u wrist=%u copy=%u",
+          counts[TFP_QUEUE_OK], counts[TFP_QUEUE_INVALID], counts[TFP_QUEUE_SCAN], counts[TFP_QUEUE_BIND],
+          counts[TFP_QUEUE_NO_GRAPH], counts[TFP_QUEUE_PLAN], counts[TFP_QUEUE_REQUIRED], counts[TFP_QUEUE_CHANGED],
+          counts[TFP_QUEUE_APPEND], counts[TFP_LIFT_WRIST], counts[TFP_LIFT_COPY]);
+      say("Missing magazine update: no workers=%u other workers only=%u empty kind 3=%u occupied kind 3=%u "
+          "kind 3 with skin=%u serial occupied=%u",
+          counts[TFP_LIFT_NO_WORKERS], counts[TFP_LIFT_OTHER_WORKERS], counts[TFP_LIFT_EMPTY_SKIN_WORKER],
+          counts[TFP_LIFT_BUSY_SKIN_WORKER], counts[TFP_LIFT_SKIN_PACKET], counts[TFP_LIFT_SERIAL]);
+    }
     last_applied = applied, last_refused = refused;
   }
 }
@@ -1639,7 +1663,7 @@ static void arms_tick(void) {
   shake_try_poll(now);
   piece_try_poll(now);
   casing_align_tick();
-  if (carry_pool_trial) carry_pool_tick(now);
+  if (carry_pool_trial || magazine_lift_enabled) carry_pool_tick(now);
 #endif
   const bool wanted = (arms_live || arms_bend) && wire.controller.enabled;
   /* Round 63: with Animated arms off the game's own arms are posed by the game's IK onto the gun's IK_left, so the hook is
@@ -2597,6 +2621,8 @@ static void start(void) {
           if (arm_file) fclose(arm_file);
           *arm_switches[i] = arm_file != NULL;
         }
+        magazine_lift_enabled = !carry_pool_trial;
+        tfp_arm_drive_set_magazine_lift(magazine_lift_enabled, magazine_lift_enabled ? magazine_worker_allocator() : NULL);
         tfp_arm_drive_set_hand_trace(hand_trace);
         strcpy(slash + 1, "vault_mount_on.txt");
         FILE *vault_mount_file = fopen(parts_path, "r");
