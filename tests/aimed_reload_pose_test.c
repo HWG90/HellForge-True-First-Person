@@ -86,7 +86,44 @@ static void seat_custom(TfpGraftMatrix arm[3], const double in_hand[3]) {
     arm[0].values[12 + j] += (float)(tfp_gf_handle_at[j] - palm[j]);
 }
 
+/* Start a returning hand 12 cm off the fitted grip. Release shoulder aim
+ * with the hand still travelling, then check the grip and the final hip pose. */
+static bool finishes_regrip(bool release, unsigned *arrived) {
+  const Units units = {0};
+  const TfpGraftMatrix mount = {.values = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1}};
+  TfpGraftMatrix arm[3], target;
+  TfpOffhandResult result;
+  memset(&d.grip, 0, sizeof d.grip);
+  memcpy(arm, aimed, sizeof arm);
+  arm[0].values[13] += .12f;
+  memcpy(d.grip.aim_reload.hold, aimed, sizeof aimed);
+  memcpy(d.grip.aim_reload.carry, lowered, sizeof lowered);
+  d.grip.aim_reload.has_hold = d.grip.aim_reload.has_carry = d.grip.aim_reload.departed = true;
+  *arrived = 0;
+  for (unsigned frame = 0; frame < 50; ++frame) {
+    d.now = 1000 + frame * 33;
+    if (!aimed_reload_reach(&units, &mount, !release || frame < 5, false, false, .033, arm, &target, &result)) return false;
+    TfpGraftMatrix wrist = reach_wrist(arm);
+    double palm[3], error[3];
+    fitted_palm(&wrist, palm);
+    tfp_og_sub(palm, tfp_gf_handle_at, error);
+    if (tfp_og_len(error) <= .0005) {
+      if (!*arrived) *arrived = frame;
+    } else if (*arrived) return false;
+  }
+  const TfpGraftMatrix expected = reach_wrist(release ? lowered : aimed);
+  const TfpGraftMatrix final = reach_wrist(arm);
+  for (unsigned i = 0; i < 16; ++i)
+    if (fabsf(final.values[i] - expected.values[i]) > .0001f) return false;
+  return *arrived > 5 && d.grip.aim_reload.planted;
+}
+
 int main(void) {
+  unsigned held, released;
+  if (!finishes_regrip(false, &held) || !finishes_regrip(true, &released) || released != held) {
+    fputs("Releasing shoulder aim interrupted the return to the fitted grip.\n", stderr);
+    return 1;
+  }
   TfpGraftMatrix away[3];
   memcpy(away, lowered, sizeof away);
   away[0].values[13] += .08f;

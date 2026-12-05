@@ -2410,6 +2410,12 @@ static void fitted_palm(const TfpGraftMatrix *wrist, double out[3]) {
   tfp_arm_anchor_point(wrist, at, out);
 }
 
+static bool palm_on_handle(const double palm[3]) {
+  double error[3];
+  tfp_og_sub(palm, tfp_gf_handle_at, error);
+  return tfp_og_len(error) <= .001;
+}
+
 /* Interpolate the wrist in grip space and solve the blended shoulder and
  * elbow to it. Interpolating the rotations alone can send the wrist in
  * the opposite direction before it reaches the grip. */
@@ -2426,12 +2432,10 @@ static bool aimed_reload_pose(const TfpGraftMatrix from[3], const TfpGraftMatrix
   if (!mix(&start, &end, share, &wrist)) return false;
   /* When both holds already touch the handle, rotate around the palm.
    * A straight interpolation of the wrist cuts inside the grip on an aim change. */
-  double start_palm[3], end_palm[3], start_error[3], end_error[3];
+  double start_palm[3], end_palm[3];
   fitted_palm(&start, start_palm);
   fitted_palm(&end, end_palm);
-  tfp_og_sub(start_palm, tfp_gf_handle_at, start_error);
-  tfp_og_sub(end_palm, tfp_gf_handle_at, end_error);
-  if (tfp_og_len(start_error) <= .001 && tfp_og_len(end_error) <= .001) {
+  if (palm_on_handle(start_palm) && palm_on_handle(end_palm)) {
     double shown[3];
     fitted_palm(&wrist, shown);
     for (unsigned j = 0; j < 3; ++j)
@@ -2499,8 +2503,22 @@ static bool aimed_reload_reach(const Units *u, const TfpGraftMatrix *mount, bool
     memcpy(d.grip.aim_reload.drawn, start, sizeof d.grip.aim_reload.drawn);
     d.grip.aim_reload.drawn[0] = tfp_graft_relative(&start[0], mount);
   }
-  const bool retarget = aiming != d.grip.aim_reload.aiming &&
-                        (aiming ? d.grip.aim_reload.has_hold : aimed_reload_carry(u, NULL));
+  TfpGraftMatrix carry[3];
+  bool retarget = aiming != d.grip.aim_reload.aiming &&
+                  (aiming ? d.grip.aim_reload.has_hold : aimed_reload_carry(u, carry));
+  if (retarget && !d.grip.aim_reload.departed && (d.grip.aim_reload.started || d.grip.aim_reload.planted)) {
+    /* If the two holds meet at the same handle, finish the current reach.
+     * The subsequent wrist rotation can then pivot around the seated palm. */
+    const TfpGraftMatrix old_wrist = reach_wrist(d.grip.aim_reload.landing);
+    const TfpGraftMatrix new_wrist = reach_wrist(aiming ? d.grip.aim_reload.hold : carry);
+    double old_palm[3], new_palm[3];
+    fitted_palm(&old_wrist, old_palm);
+    fitted_palm(&new_wrist, new_palm);
+    if (palm_on_handle(old_palm) && palm_on_handle(new_palm)) {
+      retarget = d.grip.aim_reload.planted;
+      if (retarget) d.grip.aim_reload.retained_handoff = true;
+    }
+  }
   if (d.grip.aim_reload.departed || retarget) {
     /* The forward hip path starts from the previous draw's owned chain.
      * Native and retargeted poses already describe the current draw. */
