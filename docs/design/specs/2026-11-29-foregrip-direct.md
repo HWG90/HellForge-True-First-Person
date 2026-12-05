@@ -10080,3 +10080,16 @@ At the same 115° field of view, run `324e9e6448a64011bd2d64692a0d866b` repeated
 In RC27 session `e35362ed2fd242b6a62fe670b0b4e51e`, each fitted Liberator burst fired eight rounds while the player reversed strafe and turned. Camera velocity changed sign mid-burst in all four takes (both directions, Steady arms on and off). Of 32 casing births, 30 matched the current port. The fourth shot in two takes matched the previous port instead. Its error was 2.750 mm turning right with Steady arms off and 1.127 mm turning left with it on. The measured palm displacement relative to the fitted grip stayed below 0.15 mm in all four takes. The owned particle events reached their first draw 2.43–4.71 ms after the observed ammo changes.
 
 The RC28 candidate repeated the four eight-shot bursts in session `364985d76f3344f69f7e25669af8c19c` at 59.65–59.82 measured FPS. All 32 births matched the current port to the trace's 0.001 mm reporting precision. On the right-to-left reversal with Steady arms on, the port moved 1.907 mm across the fourth shot, inside RC27's 5 mm tolerance. The candidate corrected it. Its largest support-palm displacement across the four bursts was 0.161 mm. This tests turning through a direction change with the fitted Liberator at 115° FOV.
+
+### Interrupted shoulder aim on the fitted RC30 Liberator
+
+Riggs’ Room run `37db5e9f933b43098f8e802de867923d` recorded a stationary Liberator with four attachments, Steady arms on, a 90° field of view and a 30 FPS cap. Each input began at hip level. The game registered all four presses as shoulder aim. The receiver landmark was the ejection port measured relative to the camera, using the median sample for each draw. Every draw in the four measurement windows was present.
+
+| Aim input | Observed aim state | Maximum displacement from hip |
+| --- | --- | --- |
+| 80 ms | 99 ms | 39.3 mm |
+| 130 ms | 133 ms | 72.9 mm |
+| 200 ms | 201 ms | 124.7 mm |
+| 800 ms | 802 ms | 126.0 mm |
+
+On both short holds the rifle turned back from its partial raise. Six draws after the game cleared shoulder aim, the port was within 2.3 mm of its starting position. The normal-speed footage and consecutive draw samples support keeping the current timing for this setup.
