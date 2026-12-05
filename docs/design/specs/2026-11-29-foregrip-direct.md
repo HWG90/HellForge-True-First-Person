@@ -10673,3 +10673,37 @@ the session continued on the verified RC54 DLL.
 [Diagonal grip measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc54-adjudicator-diagonal-light.g70ux7cV/diagonal-reload-score.json) ·
 [Same-draw magazine contact](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc54-adjudicator-diagonal-light.g70ux7cV/diagonal-visible-magazine-seat.json) ·
 [Forward-left empty reload footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc54-adjudicator-diagonal-light.g70ux7cV/adjudicator-diagonal-empty-reload.mp4)
+
+### Retest diagonal reloads on RC55
+
+Riggs’ Room session `4d8cc063215a4dad926e200e09104f39` loaded the published
+RC55 DLL at SHA-256
+`33562d15c4f8bd01b56684d1f656797a47e83e76db23a8168cc7746a93161071`.
+The fitted AR-23 Liberator and BR-14 Adjudicator used 30-round magazines
+and their verified vertical foregrips. The eight hip-view takes spanned
+forward-right and forward-left movement, backward-right movement
+and a reversal from forward-left to forward-right while reloading.
+They included chambered and empty reloads, with Steady Arms on for
+both rifles and an additional Steady Arms off take on the Liberator.
+Median draw intervals were 33.30–33.55 ms. Camera displacement
+confirmed both movement axes before and through reload in every take.
+
+The worn glove met the new magazine on its first visible draw and
+through seating in all eight takes, covering 59 sampled visible draws.
+In the Liberator takes the glove also stayed in contact with the old
+magazine on each visible draw between first grasp and first detachment.
+The support palm entered the 5 mm grip threshold 85–154 ms after the
+last reload draw and stayed within 2.38 mm of its settled pose through
+the measured return. Each take spent one spare magazine and chambered
+a round. The original Adjudicator returned with 30 rounds and eight
+spare magazines. Both arm options remained enabled.
+
+The earlier RC4 control showed an approximately 115 mm gap in the
+matched forward-right Liberator partial reload with Steady Arms off.
+The RC55 clip uses that same input and fitting. The Adjudicator clip
+shows the backward and diagonal-reversal takes.
+
+[RC4 and RC55 Liberator footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-diagonal-reload.LyjVp2y6/diagonal-reload-comparison.mp4) ·
+[RC55 Adjudicator directions footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-adjudicator-diagonal.BuhGl1wn/adjudicator-diagonal-directions.mp4) ·
+[Liberator measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-diagonal-reload.LyjVp2y6/diagonal-reload-score.json) ·
+[Adjudicator measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-adjudicator-diagonal.BuhGl1wn/diagonal-reload-score.json)
