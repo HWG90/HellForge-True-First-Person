@@ -247,3 +247,7 @@ placement and camera configuration passed their checksum checks.
 
 [Loader receipt](/home/goose/.cache/tfp-normal-aim-release-edit.zp7snzqk/promotion/promoted-loader.log) ·
 [Installed checksums](/home/goose/.cache/tfp-normal-aim-release-edit.zp7snzqk/promotion/promoted.sha256)
+
+### Weapon swap before releasing Aim
+
+In Riggs’ Room session `5caedd85f7984844b339ba1fddbe625a`, Page Up queued Normal aim on a fitted Liberator. Switching to the sidearm before releasing Aim cancelled that request. Returning to the same Liberator and repeating Page Up followed by aim release opened its placement editor. The recording shows the editor on the second take. The harness used an unrecognized key name for its final Escape command, so that run verifies cancellation on swap and reopening on the rifle. Manual dismissal was outside the verified sequence.
