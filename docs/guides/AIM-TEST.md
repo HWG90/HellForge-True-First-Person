@@ -519,3 +519,37 @@ launcher import checks. The packaged DLL awaits the same live checks.
 [Matched reload measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-redraw-reload-retake.ePg6vPUO/reload-regression.json) ·
 [Liberator and Adjudicator footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-redraw-reload-retake.ePg6vPUO/moving-reload-comparison.mp4) ·
 [Candidate package receipt](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc56-redraw-release-candidate.xv3qM8JN/staged/receipt.json)
+
+### RC56 packaged gameplay verification
+
+[RC56](https://github.com/HWG90/HellForge-True-First-Person/releases/tag/v0.7.1-rc.56)
+was published as a prerelease from `41ea322`. The DLL imported
+from the TFP-only archive loaded in Riggs’ Room session
+`62395d0c491d43b08ef480f885bcb95a`. It kept the worn glove and
+rig aligned on the first completed 115° redraw on the fitted
+Liberator and Adjudicator, with Steady Arms enabled and disabled.
+The four Normal aim placement requests cancelled on the confirmed
+sidearm handoffs. A fresh request opened after each rifle returned.
+
+At the saved 90° FOV, the same session ran four diagonal reloads.
+Each rifle ran one ordinary reload and one reload after returning
+from a sidearm. The glove met the replacement magazine on its first
+visible draw and stayed with it through seating across all 28
+visible draws. Maximum departure after foregrip contact was 2.13 mm.
+
+Session `f163f18dd94f460cae1b1e3d279a30a8` used the same archived
+DLL for the fitted Liberator casing check. In two diagonal bursts
+with a direction reversal, all 20 casings matched the current port
+at the observer's precision on their first submitted draw. Those
+draws occurred 2.89–4.37 ms after the corresponding observed ammo
+changes. The two bursts covered both Steady Arms settings.
+
+Both published archives were downloaded again and matched their
+staged checksums. The release tag resolves to the tested source
+commit. The harness returned to RC55 in Riggs’ Room with the saved
+settings and both arm options enabled. The restored first-person
+session verified the fitted Adjudicator.
+
+[Packaged gameplay evidence](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc56-release-gameplay-check.5aNkzRrq/verified-release-gameplay.json) ·
+[Casing measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc56-release-casing-verification.o6TpPh7L/casing-score.json) ·
+[Downloaded release record](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc56-release-gameplay-check.5aNkzRrq/published-release.json)
