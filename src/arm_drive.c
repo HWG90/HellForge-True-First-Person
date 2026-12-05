@@ -5058,12 +5058,13 @@ static void standard_magazine_grasp(const TfpGraftMatrix *body, const TfpGraftMa
   *shift = tfp_graft_product(&inverse, &posed);
 }
 
-/* Experimental presentation of standard and extended Liberator magazines in hip view.
+/* Presentation of the standard and extended Liberator magazines during reload.
  * Only the replacement's queued graph copy is posed. The original magazine
- * supplies the seat before the reload and retains its authored removal. */
+ * supplies the seat before the reload and retains its authored removal. The
+ * seat is grip-relative and remains valid when the player changes aim. */
 static TfpCarryTrialResult magazine_lift_pool(const Units *u, const TfpSnapshot *s, TfpCarryIndexedWriter writer) {
   uint64_t resource;
-  if (s->aiming || s->shoulder_aim || !u->weapon_descriptor ||
+  if ((s->aiming && s->controller_active) || !u->weapon_descriptor ||
       !rd(u->weapon_descriptor, &resource, sizeof resource) || (resource != LIBERATOR_RESOURCE && resource != PENETRATOR_RESOURCE)) {
     magazine_lift = (MagazineLift){0};
     return TFP_CARRY_TRIAL_IDLE;

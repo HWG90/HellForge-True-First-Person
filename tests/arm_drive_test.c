@@ -7029,7 +7029,7 @@ static void set_reload_ammo(const TfpSnapshot *snapshot, unsigned rounds, bool c
 
 /* The last round can fire between the last idle render and the first
  * reload render. Rechambering during insertion cannot change that reload. */
-static void test_magazine_lift_chamber_at_entry(bool extended) {
+static void test_magazine_lift_chamber_at_entry(bool extended, bool start_aimed, bool end_aimed) {
   fresh();
   TfpSnapshot snapshot;
   CHECK(tfp_snapshot(&memory, TFP_SNAPSHOT_FULL, &snapshot, NULL, 0));
@@ -7071,6 +7071,8 @@ static void test_magazine_lift_chamber_at_entry(bool extended) {
   p64(object_of(GUN) + 0x1d8, object_of(FOREGRIP));
   for (unsigned chambered = 0; chambered <= 1; ++chambered) {
     tfp_arm_drive_set_magazine_lift(true, NULL);
+    put(AVATAR + FP_AVATAR_FLAGS + 10, (uint8_t[]){start_aimed ? 4 : 0}, 1);
+    put(AVATAR + FP_AVATAR_FLAGS + 15, (uint8_t[]){start_aimed ? 32 : 0}, 1);
     reload_flag(false);
     p64(object_of(FOREGRIP) + 0x1e0, object_of(OPTIC));
     set_reload_ammo(&snapshot, 1, true);
@@ -7078,6 +7080,8 @@ static void test_magazine_lift_chamber_at_entry(bool extended) {
     set_reload_ammo(&snapshot, chambered, chambered != 0);
     reload_flag(true);
     CHECK(tfp_arm_drive_carry_pool(WORLD, 116, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_IDLE);
+    put(AVATAR + FP_AVATAR_FLAGS + 10, (uint8_t[]){end_aimed ? 4 : 0}, 1);
+    put(AVATAR + FP_AVATAR_FLAGS + 15, (uint8_t[]){end_aimed ? 34 : 2}, 1);
     p64(object_of(FOREGRIP) + 0x1e0, object_of(LOOSE_GRIP));
     set_reload_ammo(&snapshot, 30, true);
     CHECK(tfp_arm_drive_carry_pool(WORLD, 132, carry_unexpected_append, NULL) ==
@@ -8020,8 +8024,10 @@ int main(int argc, char **argv) {
   test_shake_trace();
   test_hand_trace();
   test_carry_pool_trial();
-  test_magazine_lift_chamber_at_entry(false);
-  test_magazine_lift_chamber_at_entry(true);
+  for (unsigned aim = 0; aim < 4; ++aim) {
+    test_magazine_lift_chamber_at_entry(false, (aim & 1) != 0, (aim & 2) != 0);
+    test_magazine_lift_chamber_at_entry(true, (aim & 1) != 0, (aim & 2) != 0);
+  }
   test_casing_alignment();
   for (unsigned i = 0; i < sizeof authored_casings / sizeof *authored_casings; ++i) {
     test_authored_casing_alignment(i, false);
