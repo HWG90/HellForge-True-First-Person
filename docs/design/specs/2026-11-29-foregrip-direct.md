@@ -10135,3 +10135,11 @@ A separate screen-space review tracked the rear optic in 109 captured frames acr
 RC34 session `6fc9d0f6bb5946caba115f5c60c904bb` tested reload input at three points after firing while strafing in Riggs’ Room. The fitted Punisher carried the same two attachments in both Steady arms modes. The median native draw interval corresponded to 59.41–59.69 FPS. All six shots spent a round. The early reload in each mode had no matching casing event. The remaining four shells were within 0.185 mm of the current port at their first submitted draw. The preceding port was 12.6–27.3 mm away. The first draw followed the pump event by 4.46–5.42 ms. The first measured shell travel beyond one millimetre followed that draw by 15.2–18.2 ms.
 
 With Steady arms off the mid-pump reload state began 49.2 ms before the shell event. With it on, reload was active at the event and both state changes shared a sampled timestamp, so their ordering is unresolved. The post-pump controls entered reload 272–285 ms later. These measurements locate the shell in the renderer. They do not time the first visible pixel of brass.
+
+### Casing origin during sustained shoulder aim
+
+RC34 session `88187d4410b2446287c72133b98aa289` repeated the fitted Punisher strafe with shoulder aim held. All four observed mid- and post-pump shells first appeared at the previous draw’s port, 19.3–34.5 mm from the current one. The same session recorded six shots from a fitted Liberator in each Steady arms mode. All twelve casings also started at the previous port, 33.1–33.8 mm behind the current one.
+
+In Punisher candidate session `0ed2739f97254d30a18626d7d84929d6`, the first drawn shell was within 0.21 mm of the current port in all four matched cases. The earliest reload in each mode produced no observed emission on either build.
+
+Session `62e89fefaf854fe99e6a91ea9e1aa158` tested the combined socket correction with the same attachments and strafes. All twelve Liberator rounds and all four observed Punisher shells started within 0.25 mm of the current port on the first draw. Steady arms off and on each accounted for six rifle rounds and two shotgun shells. Other receivers were outside this live comparison.
