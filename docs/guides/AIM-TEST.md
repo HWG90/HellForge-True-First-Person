@@ -553,3 +553,26 @@ session verified the fitted Adjudicator.
 [Packaged gameplay evidence](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc56-release-gameplay-check.5aNkzRrq/verified-release-gameplay.json) ·
 [Casing measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc56-release-casing-verification.o6TpPh7L/casing-score.json) ·
 [Downloaded release record](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc56-release-gameplay-check.5aNkzRrq/published-release.json)
+
+### RC56 diagonal reload retest
+
+The DLL extracted from the published RC56 TFP-only archive ran nine fitted
+Liberator and six fitted Adjudicator reloads in Riggs’ Room at 90° and
+30 FPS. Movement began 650–800 ms before pressing Reload. The camera
+samples confirmed both movement axes at the start and end of each
+reload. The takes covered backward diagonals, empty magazines, a return
+from the sidearm and Steady Arms on and off. The Liberator also tested
+shoulder aim and two strafe reversals during one reload. The second
+session used a fresh fitted Liberator after the ammo helper declined a
+refill at the backward route's starting point.
+
+The glove reached the replacement magazine on its first visible draw
+and maintained contact through seating across all 105 sampled visible
+draws. Once the palm returned to the foregrip, its greatest departure
+was 2.61 mm. The RC4 comparison uses the same rifle fittings and
+forward-right movement, with a 650 ms lead before Reload on RC4 and
+800 ms on RC56. The RC4 control had about 98 mm of separation between
+the glove and replacement magazine with Steady Arms enabled.
+
+[Combined measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc56-diagonal-reload-matrix.mzrCJJPU/matrix.json) ·
+[RC4 and RC56 footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc56-diagonal-reload-matrix.mzrCJJPU/diagonal-reload-comparison.mp4)
