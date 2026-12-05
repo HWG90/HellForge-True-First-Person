@@ -10427,3 +10427,18 @@ The Penetrator observer initially treated two isolated post-seat displacement sa
 Published [RC47](https://github.com/HWG90/HellForge-True-First-Person/releases/tag/v0.7.1-rc.47) from the tested source `be0391272819d7d7a94b90e597e1bed831c6b181`. Both archive imports produced the DLL loaded in clean session `74a26944670b411fb724ba1c9cb500a2`. Eleven fitted Liberator moving reloads completed, including an 11.12-degree turn followed by a 10.76-degree return during the reload. The two combined preview videos use game-speed footage. The saved arm settings were both enabled at launch and verified after restoration.
 
 The arm-drive suite passed 3,604,603 recorded-pose checks. All 470 Python tests passed after the casing startup fixture was limited to the casing functions. The native suite's external retail camera differential reported the same eight divergent cases on RC46 and RC47.
+
+### R-63 Diligence pickup during a shoulder-aim change
+
+Riggs’ Room runs `6fb1f747884c4c508a8e0898bf0034d8` and `1aeee64b9c3941e788c01192f6a925a9` compared RC46 and RC47 on the R-63 Diligence with the standard Vertical Grip, combat scope and extended magazine from the same fitted recipe. Four reloads per build started in a verified strafe. Partial reloads ended with 26 rounds and empty reloads with 25. Every take consumed one spare and chambered a round.
+
+| Moving Diligence reload | RC46 peak visible magazine-to-glove gap | RC47 peak visible magazine-to-glove gap |
+|---|---:|---:|
+| Partial, Steady arms on, raise shoulder aim | 1.59 mm | 1.57 mm |
+| Partial, Steady arms off, release shoulder aim | 120.23 mm | 118.82 mm |
+| Empty, Steady arms on, raise shoulder aim | 75.66 mm | 75.32 mm |
+| Empty, Steady arms off, release shoulder aim | 5.35 mm | 5.27 mm |
+
+The RC47 film shows the incoming replacement magazine at the bottom of the view before the support glove reaches it, about 1.27 s into the partial reload with Steady arms off. At the two large RC47 gaps, the written wrist had moved 178.54 and 84.87 mm from the wrist read at the start of the draw. The planted-arm share was zero at both samples. RC47's measured glove overlap with the grip during regrip remains near 14 mm on this rifle.
+
+A replay held the RC47 magazine and camera poses fixed and put the worn glove at the before-write wrist pose. It checked the logged written wrist against the rendered glove wrist in the grip frame before comparing contact. Across 30 coherent draws around the larger gap and 29 around the smaller gap, the reposed glove touched the magazine on every measured draw. A fresh RC47 run with grip alignment temporarily disabled will test the same handoff directly.
