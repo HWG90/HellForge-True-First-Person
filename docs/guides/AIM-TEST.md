@@ -346,3 +346,37 @@ original Adjudicator and its ammunition were restored.
 [Fitted-hand skin control](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-wide-fov-skin-control.fPZVQstN/rc29-order.json) ·
 [Paired evaluated and submitted palms](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-wide-redraw-attribution.ddvsWuYv/attribution.json) ·
 [Both arm options off](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-wide-native-control.5m2pRj67/attribution.json)
+
+### Primary draw timing during the wide-FOV rifle redraw
+
+The RC55 session repeated the original sidearm-release order at
+115° with the same fitted Liberator. The observer used the
+published DLL's matching symbols for the primary draw counter and
+entry and return clocks. It paired the game-evaluated palm and
+the CPU-side renderer palette in the same rifle-grip frame,
+retaining samples only when the counter and clocks agreed on
+both reads. The capture clock was bounded against observed
+entry changes to within 0.10 ms in both baseline takes.
+
+In both Steady Arms modes the first wide-FOV redraw still held an
+earlier support-hand pose after the primary render call returned.
+The renderer palette differed from the evaluated palm by
+521.7–525.0 mm in the first samples, captured 0.34–0.56 ms after
+the return. The evaluated palm moved about 22.4 mm across the
+pair. The next primary return, 33.51–33.71 ms later, had the
+current pose. This establishes that the mismatch survived a
+primary render call. The exact skin message responsible has
+yet to be traced.
+
+The existing late skin refill test setting did not clear the issue
+in both modes. With Steady Arms off at 115°, the palette still
+differed by 529.7 mm just after one primary return and agreed on
+the next. In the Steady Arms on take the stale sample occurred
+before the wider FOV engaged, so the two late-refill takes do not
+establish a consistent correction. The temporary test settings
+were removed, and the original weapon, ammo and saved preferences
+were verified after the run.
+
+[Baseline primary-return timings](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-redraw-render-boundary.QbEvOT23/primary-return-summary.json) ·
+[Baseline paired pose samples](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-redraw-render-boundary.QbEvOT23/render-boundary.json) ·
+[Late skin refill timing](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-redraw-late-refill.sf71HHw8/primary-return-summary.json)
