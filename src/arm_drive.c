@@ -3367,10 +3367,6 @@ static bool casing_binding(CasingBinding *binding, CasingSample sample) {
   if (!d.has_host || !ptr(m->game + B_GAME_MAIN_WORLD, &world) || !ptr(world + 0x170040, &binding->renderer) ||
       !tfp_snapshot(m, TFP_SNAPSHOT_FULL, &s, NULL, 0) || s.camera_kind != 6 ||
       !s.safe || s.weapon_transition ||
-      /* The shoulder flag can first appear at either the watch or the drain.
-       * Only a scoped watch may carry into one shoulder refresh. */
-      (s.shoulder_aim && (sample == CASING_MOVE ||
-                          !(d.casing_watch.scoped || (sample == CASING_SCENE && d.casing_watch.scope_exit)))) ||
       prove(world, &s, true, &u) != TFP_ARM_NONE || !u.weapon ||
       (u.gun_away && (!ptr(u.weapon + L_UNIT_WORLD, &receiver_world) || receiver_world != world ||
                       !ptr(u.weapon + L_UNIT_PARENT, &parent) || parent != u.body)) ||
@@ -3379,6 +3375,13 @@ static bool casing_binding(CasingBinding *binding, CasingSample sample) {
       !ptr(manager + 0x68, &descriptors) || !ptr(descriptors + 8u * index, &descriptor) ||
       !rd(descriptor, &resource, sizeof resource) || !rd(u.weapon + L_UNIT_RESOURCE, &unit_resource, sizeof unit_resource) ||
       !u32(descriptor + 8, &entity) || entity != s.weapon || !ptr(manager + 0x78, &rows))
+    return false;
+  /* A Punisher pump emits from the same owned receiver throughout shoulder
+   * aim. Its port is corrected at scene update, after the receiver moves.
+   * Other receivers may carry their scoped watch through one shoulder refresh. */
+  binding->pump = resource == PUNISHER;
+  if (s.shoulder_aim && (sample == CASING_MOVE ||
+      (!binding->pump && !(d.casing_watch.scoped || (sample == CASING_SCENE && d.casing_watch.scope_exit)))))
     return false;
   /* The Punisher pump and Deadeye lever can emit the fired shell after
    * loading begins. The emitter and receiver must still prove ownership. */
@@ -3393,8 +3396,7 @@ static bool casing_binding(CasingBinding *binding, CasingSample sample) {
   binding->queue = world + 0x170048;
   binding->aiming = s.aiming;
   binding->scoped = s.aiming && s.controller_active;
-  binding->scope_exit = s.shoulder_aim;
-  binding->pump = resource == PUNISHER;
+  binding->scope_exit = s.shoulder_aim && !binding->pump;
   if (!binding->socket) {
     if (binding->pump || !d.host.projectile_record) return false;
     const CasingBinding *watch = &d.casing_watch;

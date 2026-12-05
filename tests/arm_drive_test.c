@@ -5834,11 +5834,14 @@ static void test_scene_casing_alignment(void) {
   n32(emitted, particle), n32(emitted + 4, event_hash);
   put(emitted + 48, (uint8_t[]){1, 0, 1, 0}, 4);
   put(emitted + 36, (float[]){-1.56387f, -.41670f, .44241f}, 12);
-  const struct { bool reloading; float origin[3], port[3]; } shots[] = {
-    {false, {-6.80109f, 63.70559f, 520.57898f}, {-6.84785843f, 63.72928238f, 520.58197021f}},
-    {false, {-6.02656f, 63.64772f, 520.57019f}, {-5.97402191f, 63.66287231f, 520.56860352f}},
-    {true, {1.52633524f, 61.16924286f, 521.46557617f}, {1.50361669f, 61.16277695f, 521.45483398f}},
-    {true, {5.98273325f, 61.92378616f, 521.47137451f}, {5.96314478f, 61.91204834f, 521.46508789f}},
+  const struct { bool reloading, shoulder; float origin[3], port[3]; } shots[] = {
+    {false, false, {-6.80109f, 63.70559f, 520.57898f}, {-6.84785843f, 63.72928238f, 520.58197021f}},
+    {false, false, {-6.02656f, 63.64772f, 520.57019f}, {-5.97402191f, 63.66287231f, 520.56860352f}},
+    {true, false, {1.52633524f, 61.16924286f, 521.46557617f}, {1.50361669f, 61.16277695f, 521.45483398f}},
+    {true, false, {5.98273325f, 61.92378616f, 521.47137451f}, {5.96314478f, 61.91204834f, 521.46508789f}},
+    /* Fitted Punisher at 60 FPS, strafing in shoulder aim. */
+    {true, true, {.87461f, 26.14564f, 521.58643f}, {.85708255f, 26.13727379f, 521.58532715f}},
+    {false, true, {1.04273f, 26.17735f, 521.60547f}, {1.07700968f, 26.17193031f, 521.60595703f}},
   };
   TfpGraftMatrix queued = ID, socket = ID, unused;
   uintptr_t target;
@@ -5846,10 +5849,13 @@ static void test_scene_casing_alignment(void) {
   bool pump;
   float position[3];
   for (unsigned shot = 0; shot < sizeof shots / sizeof *shots; ++shot) {
-    /* The two moving reload shots enter the same scene with the reload
+    /* The moving reload shots enter the same scene with the reload
      * flag already set. Their pump event occupies slot zero. */
     const unsigned event_index = shots[shot].reloading ? 0 : 1;
     const uintptr_t case_event = events + event_index * 52;
+    put(AVATAR + FP_AVATAR_FLAGS + 10, (uint8_t[]){shots[shot].shoulder ? 4 : 0}, 1);
+    put(AVATAR + FP_AVATAR_FLAGS + 15, (uint8_t[]){shots[shot].shoulder ? 32 : 0}, 1);
+    CHECK(tfp_snapshot(&memory, TFP_SNAPSHOT_FULL, &view, NULL, 0) && view.shoulder_aim == shots[shot].shoulder);
     reload_flag(shots[shot].reloading);
     tfp_arm_drive_watch_casing(true);
     memcpy(queued.values + 12, shots[shot].origin, 12);
@@ -5880,6 +5886,9 @@ static void test_scene_casing_alignment(void) {
     CHECK(read_fake(&f, events, after, sizeof after) && !memcmp(after, expected, sizeof after));
     CHECK(!tfp_arm_drive_scene_casing_pending(0));
   }
+  put(AVATAR + FP_AVATAR_FLAGS + 10, (uint8_t[]){0}, 1);
+  put(AVATAR + FP_AVATAR_FLAGS + 15, (uint8_t[]){0}, 1);
+  reload_flag(true);
   const uint64_t adjudicator = UINT64_C(0x5fecab819f96a3e8);
   p64(object_of(GUN) + 0x358, adjudicator), p64(descriptor, adjudicator);
   tfp_arm_drive_watch_casing(true);
