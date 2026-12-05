@@ -123,6 +123,7 @@ typedef struct TfpEdResult { bool raised; TfpEdValue r1, r2; } TfpEdResult;
 TfpEditor *tfp_editor_new(const TfpEdHost *host);               /* M.new(controller, store, log, monotonic) */
 void tfp_editor_free(TfpEditor *e);
 bool tfp_editor_is_active(const TfpEditor *e);
+bool tfp_editor_waiting_for_shoulder_release(const TfpEditor *e);
 bool tfp_editor_is_clean(const TfpEditor *e);
 const char *tfp_editor_status(const TfpEditor *e);
 const char *tfp_editor_phase(const TfpEditor *e);               /* self.phase */

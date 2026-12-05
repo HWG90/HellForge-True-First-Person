@@ -267,12 +267,16 @@ int main(void) {
 
   game_shoulder_aim = TFP_ED_TRUE;
   CHECK(tfp_editor_motion_open(ed, "weapon", TFP_OPS_TRUE, &shoulder, &selected).r1.kind == TFP_ED_TRUE);
+  bool previewing;
   CHECK(selected && !strcmp(selected, "aim"));
+  CHECK(tfp_editor_motion_is_active(ed, &previewing) && !previewing);
   for (int i = 0; i < 4; i++) CHECK(frame() == 0);
   CHECK(!strcmp(tfp_editor_phase(ed), "handoff") && saves == 1);
+  CHECK(tfp_editor_motion_is_active(ed, &previewing) && !previewing);
   game_shoulder_aim = TFP_ED_FALSE;
   for (int i = 0; i < 3; i++) CHECK(frame() == 0);
   CHECK(!strcmp(tfp_editor_phase(ed), "active") && !strcmp(tfp_editor_preview_action(ed), "aim"));
+  CHECK(tfp_editor_motion_is_active(ed, &previewing) && previewing);
   CHECK(drag(900, 700, 1000, 700) == 0);
   input.enter = true; CHECK(frame() == 0); input.enter = false;
   CHECK(saves == 2 && !strcmp(saved_action, "aim") && has_stored[1]);

@@ -17,9 +17,9 @@
 #include "placement_editor.h"
 #include <string.h>
 
-/* editor:is_active(): self.phase ~= 'idle' (placement_editor.lua:192). Never raises. */
+/* Keep drawing the equipped weapon's gameplay placement until the shoulder draft takes over. */
 static inline bool tfp_editor_motion_is_active(const TfpEditor *e, bool *active) {
-  *active = e && tfp_editor_is_active(e);
+  *active = e && tfp_editor_is_active(e) && !tfp_editor_waiting_for_shoulder_release(e);
   return true;
 }
 /* editor:preview_rotation(): {yaw, pitch, roll} of the draft while active, else nil (placement_editor.lua:196). */

@@ -347,6 +347,9 @@ TfpEditor *tfp_editor_new(const TfpEdHost *host) {
 }
 void tfp_editor_free(TfpEditor *e) { free(e); }
 bool tfp_editor_is_active(const TfpEditor *e) { return e->phase != IDLE; }
+bool tfp_editor_waiting_for_shoulder_release(const TfpEditor *e) {
+  return (e->phase == QUEUED || e->phase == HANDOFF) && !strcmp(action(e), "aim");
+}
 bool tfp_editor_is_clean(const TfpEditor *e) { return e->phase == IDLE; }
 const char *tfp_editor_status(const TfpEditor *e) { return e->label; }
 const char *tfp_editor_phase(const TfpEditor *e) { return PHASE[e->phase]; }
