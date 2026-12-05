@@ -819,3 +819,31 @@ screen. The behavior remains opt-in pending checks in more states.
 
 [Render-stage trace](/home/goose/.cache/tfp-render-cape-hide.bJYSEoJG/render-draw-summary.json) ·
 [Standing swap footage](/home/goose/.cache/tfp-render-cape-hide.bJYSEoJG/wide-bodycam-standing-pan-during-draw.mp4)
+
+## Reload and return checks on RC56
+
+A range clip showed a brief helmet intrusion during an apparent reload.
+Its build, armor, weapon and exact input sequence were unconfirmed. The
+published RC56 DLL ran eight regular-rig replays in Riggs’ Room at the
+120 FPS cap, with Bodycam and both arm options enabled. The fitted
+Liberator used a 90° hip FOV and the fitted Liberator Penetrator used
+120°. Each ran a chambered reload during diagonal movement, a reload
+started in full aim followed by aim release, an empty reload, and a
+reload interrupted by a sidearm swap. The wide moving take also panned
+and pitched the camera during the reload.
+
+The six completed reloads stayed in native camera kind 6 throughout the
+recorded actions. Each spent one spare and chambered a round. Both
+interrupted reloads began in kind 6, passed through the kind 4 head
+camera on each swap, and returned to kind 6. The rifles returned with a
+chambered round and the non-magazine fittings still mounted. The frame
+review did not show helmet intrusion in either sequence.
+
+The Penetrator return sampled a 90° lens field during one draw of an
+otherwise 120° hip trace. The surrounding 13 video frames showed no
+corresponding change in the background's scale. This was a field
+sample without a confirmed on-screen zoom. The helmet report remains
+open for the reporter's actual setup.
+
+[Camera and reload timeline](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc56-reload-helmet.l7dvytmz/combined-visibility-receipt.json) ·
+[Half-speed reload and swap footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc56-reload-helmet.l7dvytmz/reload-visibility-comparison.mp4)
