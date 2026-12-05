@@ -4924,7 +4924,7 @@ static struct {
 
 typedef struct {
   uintptr_t world;
-  uint32_t rig, receiver, original, replacement;
+  uint32_t rig, receiver, original, replacement, body_node;
   TfpGraftMatrix seat;
   bool reloading, chambered, finished;
 } MagazineLift;
@@ -5030,13 +5030,13 @@ static bool carry_pool_arm_pieces(const Units *u, uintptr_t rig_worlds,
   return true;
 }
 
-/* Experimental presentation of the standard Liberator magazine in hip view.
+/* Experimental presentation of standard and extended Liberator magazines in hip view.
  * Only the replacement's queued graph copy is posed. The original magazine
  * supplies the seat before the reload and retains its authored removal. */
 static TfpCarryTrialResult magazine_lift_pool(const Units *u, const TfpSnapshot *s, TfpCarryIndexedWriter writer) {
   uint64_t resource;
   if (s->aiming || s->shoulder_aim || !u->weapon_descriptor ||
-      !rd(u->weapon_descriptor, &resource, sizeof resource) || resource != LIBERATOR_RESOURCE) {
+      !rd(u->weapon_descriptor, &resource, sizeof resource) || (resource != LIBERATOR_RESOURCE && resource != PENETRATOR_RESOURCE)) {
     magazine_lift = (MagazineLift){0};
     return TFP_CARRY_TRIAL_IDLE;
   }
@@ -5054,10 +5054,11 @@ static TfpCarryTrialResult magazine_lift_pool(const Units *u, const TfpSnapshot 
   Tree tree;
   if (!gun_tree(u, &tree)) return TFP_CARRY_TRIAL_IDLE;
   const Part *mag = NULL, *vertical = NULL;
+  uint32_t body_node = 0;
   for (unsigned i = 1; i < tree.count; ++i) {
     const Part *part = &tree.units[i];
     uintptr_t names;
-    uint32_t count, model, mesh;
+    uint32_t count, model, mesh, root;
     if (part->parent != u->weapon || !part_owner(u->world, part)) continue;
     if (standard_vertical_grip(part->object)) {
       if (vertical) return TFP_CARRY_TRIAL_IDLE;
@@ -5065,20 +5066,27 @@ static TfpCarryTrialResult magazine_lift_pool(const Units *u, const TfpSnapshot 
       continue;
     }
     if (!u32(part->object + L_UNIT_NODES, &count) || count != 18 ||
-        !ptr(part->object + L_UNIT_NAMES, &names) || !u32(names + 8, &model) || model != UINT32_C(0x81d6f519) ||
+        !ptr(part->object + L_UNIT_NAMES, &names) || !u32(names + 8, &model) ||
         !u32(names + 17*4, &mesh) || mesh != UINT32_C(0x2737dd24)) continue;
-    if (mag) return TFP_CARRY_TRIAL_IDLE;
+    /* The two 18-node models put the rigid magazine body on different
+     * joints. Validate the named root before taking its world transform. */
+    if (model == UINT32_C(0x81d6f519)) body_node = 9;
+    else if (model == UINT32_C(0x04534db9)) body_node = 6;
+    else continue;
+    if (!u32(names + 4 * body_node, &root) || root != UINT32_C(0xbccf91e5) || mag)
+      return TFP_CARRY_TRIAL_IDLE;
     mag = part;
   }
   TfpGraftMatrix body, grip;
-  if (!mag || !vertical || !world_of(mag->object, 9, &body) || !world_of(vertical->object, 8, &grip)) return TFP_CARRY_TRIAL_IDLE;
+  if (!mag || !vertical || !world_of(mag->object, body_node, &body) || !world_of(vertical->object, 8, &grip)) return TFP_CARRY_TRIAL_IDLE;
   const TfpGraftMatrix local = tfp_graft_relative(&body, &grip);
   if (!s->reloading) {
+    magazine_lift.body_node = body_node;
     magazine_lift.original = mag->ref;
     magazine_lift.seat = local;
     return TFP_CARRY_TRIAL_IDLE;
   }
-  if (mag->ref == magazine_lift.original) return TFP_CARRY_TRIAL_IDLE;
+  if (body_node != magazine_lift.body_node || mag->ref == magazine_lift.original) return TFP_CARRY_TRIAL_IDLE;
   if (magazine_lift.replacement && mag->ref != magazine_lift.replacement) {
     magazine_lift.finished = true;
     return TFP_CARRY_TRIAL_IDLE;

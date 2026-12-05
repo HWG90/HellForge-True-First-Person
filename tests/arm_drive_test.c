@@ -7023,14 +7023,15 @@ static void set_reload_ammo(const TfpSnapshot *snapshot, unsigned rounds, bool c
 
 /* The last round can fire between the last idle render and the first
  * reload render. Rechambering during insertion cannot change that reload. */
-static void test_magazine_lift_chamber_at_entry(void) {
+static void test_magazine_lift_chamber_at_entry(bool extended) {
   fresh();
   TfpSnapshot snapshot;
   CHECK(tfp_snapshot(&memory, TFP_SNAPSHOT_FULL, &snapshot, NULL, 0));
   const uint64_t liberator_id = UINT64_C(0x968211c0033dce64);
   p64(object_of(GUN) + 0x358, liberator_id);
-  p64(snapshot.weapon_component_descriptor, liberator_id);
-  p64(WORLD + FP_ENTITY_ROWS + 24, liberator_id);
+  const uint64_t weapon = extended ? UINT64_C(0x43cb1033961a2276) : liberator_id;
+  p64(snapshot.weapon_component_descriptor, weapon);
+  p64(WORLD + FP_ENTITY_ROWS + 24, weapon);
   p64(memory.game + 0x346bfa0, WORLD);
   make_unit(FOREGRIP, 13, object_of(GUN), 2);
   n32(names_of(FOREGRIP) + 8, UINT32_C(0xc4a53c5e));
@@ -7038,7 +7039,8 @@ static void test_magazine_lift_chamber_at_entry(void) {
   const uint32_t magazines[] = {OPTIC, LOOSE_GRIP};
   for (unsigned i = 0; i < 2; ++i) {
     make_unit(magazines[i], 18, object_of(GUN), 2);
-    n32(names_of(magazines[i]) + 8, UINT32_C(0x81d6f519));
+    n32(names_of(magazines[i]) + 8, extended ? UINT32_C(0x04534db9) : UINT32_C(0x81d6f519));
+    n32(names_of(magazines[i]) + 4 * (extended ? 6 : 9), UINT32_C(0xbccf91e5));
     n32(names_of(magazines[i]) + 68, UINT32_C(0x2737dd24));
   }
   p64(object_of(GUN) + 0x1d8, object_of(FOREGRIP));
@@ -7966,7 +7968,8 @@ int main(int argc, char **argv) {
   test_shake_trace();
   test_hand_trace();
   test_carry_pool_trial();
-  test_magazine_lift_chamber_at_entry();
+  test_magazine_lift_chamber_at_entry(false);
+  test_magazine_lift_chamber_at_entry(true);
   test_casing_alignment();
   for (unsigned i = 0; i < sizeof authored_casings / sizeof *authored_casings; ++i) {
     test_authored_casing_alignment(i, false);
