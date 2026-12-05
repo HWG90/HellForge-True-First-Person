@@ -2313,6 +2313,13 @@ static void vis_float(unsigned point) {
   vis_point(&v->gun_m[point], gun_m), vis_point(&v->gun_deg[point], gun_deg);
   v->float_parts = parts;
 }
+static bool standard_vertical_grip(uintptr_t grip) {
+  uintptr_t names;
+  uint32_t count, model_name, mesh_name;
+  return u32(grip + L_UNIT_NODES, &count) && count == 13 &&
+      ptr(grip + L_UNIT_NAMES, &names) && u32(names + 4 * 2, &model_name) && model_name == UINT32_C(0xc4a53c5e) &&
+      u32(names + 4 * 12, &mesh_name) && mesh_name == UINT32_C(0x3b086ad5);
+}
 /* The hook's entry, before any write of this mod: which grip node is the fitted one (gik_choose: the one the game's IK target
  * goes to), and the first point. */
 static void vis_begin(const Units *u, bool drive_on) {
@@ -2358,11 +2365,7 @@ static void vis_begin(const Units *u, bool drive_on) {
   /* Fitted attachment instances can have a zero resource field. Identify
    * the Vertical Grip by its named root and mesh in the 13-node model. */
   uint64_t weapon_asset;
-  uintptr_t names;
-  uint32_t count, model_name, mesh_name;
-  const bool standard_vertical = grip_node == 8 && u32(grip + L_UNIT_NODES, &count) && count == 13 &&
-      ptr(grip + L_UNIT_NAMES, &names) && u32(names + 4 * 2, &model_name) && model_name == UINT32_C(0xc4a53c5e) &&
-      u32(names + 4 * 12, &mesh_name) && mesh_name == UINT32_C(0x3b086ad5);
+  const bool standard_vertical = grip_node == 8 && standard_vertical_grip(grip);
   d.grip.fingers.fitted_grasp = standard_vertical && !d.grip.thumb_straight && !d.grip.pose_on && d.grip.fingers.ok;
   d.grip.fingers.wrapped_liberator_grip = standard_vertical && u->weapon_descriptor &&
       rd(u->weapon_descriptor, &weapon_asset, sizeof weapon_asset) && weapon_asset == LIBERATOR_RESOURCE;
@@ -5028,9 +5031,7 @@ static bool carry_pool_arm_pieces(const Units *u, uintptr_t rig_worlds,
 static TfpCarryTrialResult magazine_lift_pool(const Units *u, const TfpSnapshot *s, TfpCarryIndexedWriter writer) {
   uint64_t resource;
   if (s->aiming || s->shoulder_aim || !u->weapon_descriptor ||
-      !rd(u->weapon_descriptor, &resource, sizeof resource) || resource != LIBERATOR_RESOURCE ||
-      !d.vis.on || d.vis.rig != u->rig || d.vis.gun != u->weapon ||
-      !d.grip.fingers.fitted_grasp || unit(d.vis.grip_ref) != d.vis.grip) {
+      !rd(u->weapon_descriptor, &resource, sizeof resource) || resource != LIBERATOR_RESOURCE) {
     magazine_lift = (MagazineLift){0};
     return TFP_CARRY_TRIAL_IDLE;
   }
@@ -5039,20 +5040,25 @@ static TfpCarryTrialResult magazine_lift_pool(const Units *u, const TfpSnapshot 
   if (s->reloading && (!magazine_lift.original || !magazine_lift.chambered || magazine_lift.finished)) return TFP_CARRY_TRIAL_IDLE;
   Tree tree;
   if (!gun_tree(u, &tree)) return TFP_CARRY_TRIAL_IDLE;
-  const Part *mag = NULL;
+  const Part *mag = NULL, *vertical = NULL;
   for (unsigned i = 1; i < tree.count; ++i) {
     const Part *part = &tree.units[i];
     uintptr_t names;
     uint32_t count, model, mesh;
-    if (part->parent != u->weapon || !part_owner(u->world, part) ||
-        !u32(part->object + L_UNIT_NODES, &count) || count != 18 ||
+    if (part->parent != u->weapon || !part_owner(u->world, part)) continue;
+    if (standard_vertical_grip(part->object)) {
+      if (vertical) return TFP_CARRY_TRIAL_IDLE;
+      vertical = part;
+      continue;
+    }
+    if (!u32(part->object + L_UNIT_NODES, &count) || count != 18 ||
         !ptr(part->object + L_UNIT_NAMES, &names) || !u32(names + 8, &model) || model != UINT32_C(0x81d6f519) ||
         !u32(names + 17*4, &mesh) || mesh != UINT32_C(0x2737dd24)) continue;
     if (mag) return TFP_CARRY_TRIAL_IDLE;
     mag = part;
   }
   TfpGraftMatrix body, grip;
-  if (!mag || !world_of(mag->object, 9, &body) || !world_of(d.vis.grip, d.vis.grip_node, &grip)) return TFP_CARRY_TRIAL_IDLE;
+  if (!mag || !vertical || !world_of(mag->object, 9, &body) || !world_of(vertical->object, 8, &grip)) return TFP_CARRY_TRIAL_IDLE;
   const TfpGraftMatrix local = tfp_graft_relative(&body, &grip);
   if (!s->reloading) {
     magazine_lift.original = mag->ref;
