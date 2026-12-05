@@ -10707,3 +10707,32 @@ shows the backward and diagonal-reversal takes.
 [RC55 Adjudicator directions footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-adjudicator-diagonal.BuhGl1wn/adjudicator-diagonal-directions.mp4) ·
 [Liberator measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-diagonal-reload.LyjVp2y6/diagonal-reload-score.json) ·
 [Adjudicator measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-adjudicator-diagonal.BuhGl1wn/diagonal-reload-score.json)
+
+### Track RC55 Liberator ejection during diagonal reversals
+
+The same RC55 Riggs’ Room session used the fitted AR-23 with the
+standard 30-round magazine, Vertical Grip, optic and muzzle fitting.
+Four ten-shot automatic bursts started during diagonal movement.
+Forward input stayed held, and the strafe direction and view turned
+mid-burst. Camera measurements confirmed a lateral direction reversal
+before the last shot in all four takes. Both directions were tested
+with Steady Arms on and off. Median game draw intervals were
+33.27–33.37 ms at the saved 90° field of view.
+
+All 40 ammunition changes matched an owned particle event and its
+first submitted casing. Each birth matched the current port at the
+trace’s 0.001 mm reporting precision. The previous port was 39.7–125.7
+mm away. The first particle draw was 2.98–4.50 ms after the observed
+ammo change. In the 38 tracked first movements, the case traveled
+87–249 mm by the next draw, 31.82–34.68 ms after birth.
+
+Every casing center projected below the image at birth. Of the 40,
+31 entered the viewport 31.97–67.35 ms later within the recorded
+particle tracks. The other nine tracks ended without a confirmed
+in-frame center. Projection measures the particle center and the
+footage shows the visible brass during the bursts. The original
+Adjudicator and its ammunition were restored and both arm settings
+were verified enabled.
+
+[Quarter-speed footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-casing-diagonal-retake.ueHs6jXH/diagonal-casing-reversal.mp4) ·
+[Owned casing, port, movement and projection measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-casing-diagonal-retake.ueHs6jXH/diagonal-casing-motion.json)
