@@ -146,7 +146,13 @@ PREFIX = Path.home() / ".local/share/hellforge-prefix/pfx"
 GAME_EXE = r"C:\users\steamuser\Documents\HellForge\game\bin\helldivers2.exe"
 
 
+def key_name(name):
+    name = name.lower()
+    return "esc" if name == "escape" else name
+
+
 def _code(name):
+    name = key_name(name)
     if name in BUTTONS:
         return BUTTONS[name]
     if name in VK:
@@ -301,15 +307,17 @@ def refresh_capture_window():
 def held_after(script, held=()):
     """The names still down after `script` ran, given those down before: a `down` with a `keep` stays down, an `up`
     lets go; everything else the helper lets go of when it ends."""
-    held, downs, kept = set(held), set(), set()
+    held, downs, kept = {key_name(name) for name in held}, set(), set()
     for step in filter(None, (part.strip() for part in script.split(";"))):
         word, *rest = step.split()
         if word == "down":
-            downs.add(rest[0])
+            downs.add(key_name(rest[0]))
         elif word == "keep":
-            kept.add(rest[0])
+            kept.add(key_name(rest[0]))
         elif word in ("up", "key", "tap", "hold", "click"):
-            held.discard(rest[0]); downs.discard(rest[0])
+            name = key_name(rest[0])
+            held.discard(name)
+            downs.discard(name)
     return held | (downs & kept)
 
 

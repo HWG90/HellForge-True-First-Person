@@ -32,6 +32,13 @@ class KeyHold(unittest.TestCase):
         # two updates even at 10 a second, the slowest the sessions showed
         self.assertGreaterEqual(drive.POLLED_HOLD_S, 2 * 0.1)
 
+    def test_escape_and_esc_use_the_same_key_and_release(self):
+        self.assertEqual(drive.events("key escape"), drive.events("key esc"))
+        self.assertEqual(held_ms("key Escape"), {"27": [80]})
+        held = drive.held_after("down escape; keep esc")
+        self.assertEqual(held, {"esc"})
+        self.assertEqual(drive.held_after("up Escape", held), set())
+
     def test_the_games_keys_keep_80_ms(self):
         for name in ("r", "g", "c", "z", "1", "2", "ctrl", "space", "e", "pagedown", "arrowup"):
             with self.subTest(name=name):

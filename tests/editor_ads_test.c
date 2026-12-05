@@ -35,7 +35,7 @@ static char saved_action[16]; static unsigned saves;
 static TfpEdKind game_shoulder_aim;
 static const char *held_weapon = "HYENA";
 static unsigned placement_writes;
-static struct { double x, y, wheel; bool click, enter, right; } input;
+static struct { double x, y, wheel; bool click, enter, escape, right; } input;
 static double clock_now = 10;
 static double revision;
 
@@ -77,7 +77,7 @@ static bool ed_call(void *user, TfpEdCall which, const TfpEdArgs *a, TfpEdReply 
       r->sample.click = input.click; r->sample.x = input.x; r->sample.y = input.y; r->sample.wheel = input.wheel; r->sample.dt = 1.0 / 60;
       input.wheel = 0;
       return true;
-    case TFP_ED_I_DOWN: r->a.kind = ((int)a->number == 13 && input.enter) || ((int)a->number == 2 && input.right) ? TFP_ED_TRUE : TFP_ED_FALSE; return true;
+    case TFP_ED_I_DOWN: r->a.kind = ((int)a->number == 27 && input.escape) || ((int)a->number == 13 && input.enter) || ((int)a->number == 2 && input.right) ? TFP_ED_TRUE : TFP_ED_FALSE; return true;
     default: return true;
   }
 }
@@ -278,6 +278,20 @@ int main(void) {
   CHECK(saves == 2 && !strcmp(saved_action, "aim") && has_stored[1]);
   CHECK(fabs(stored[2].v[0] - saved_ads.v[0]) < 1e-9 && fabs(stored[2].v[1] - saved_ads.v[1]) < 1e-9);
   for (int i = 0; i < 3; i++) CHECK(frame() == 0);
+
+  /* Escape discards an unsaved shoulder edit and releases the editor. */
+  for (int i = 0; i < 60; i++) CHECK(frame() == 0);
+  const TfpEdPlace before_cancel = live, saved_shoulder = stored[1];
+  CHECK(open_editor(false, true) == 0);
+  CHECK(drag(900, 700, 1020, 700) == 0 && tfp_editor_holds_draft(ed));
+  input.escape = true;
+  CHECK(frame() == 0);
+  input.escape = false;
+  CHECK(tfp_editor_is_clean(ed) && saves == 2);
+  for (int axis = 0; axis < 6; axis++) {
+    CHECK(fabs(live.v[axis] - before_cancel.v[axis]) < 1e-9);
+    CHECK(fabs(stored[1].v[axis] - saved_shoulder.v[axis]) < 1e-9);
+  }
 
   tfp_editor_free(ed);
   printf("editor ads: %u checks passed (opened in full aim on the ADS action; drag, wheel and save move what full aim draws, live; cancel puts it back)\n", checks);
