@@ -576,3 +576,40 @@ the glove and replacement magazine with Steady Arms enabled.
 
 [Combined measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc56-diagonal-reload-matrix.mzrCJJPU/matrix.json) ·
 [RC4 and RC56 footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc56-diagonal-reload-matrix.mzrCJJPU/diagonal-reload-comparison.mp4)
+
+### Scope zoom at reload onset
+
+The fitted Penetrator used its native 25.7° scope and a 120° hip view.
+At 120 FPS in Riggs’ Room, RC56 stayed near 31° 100 ms into a reload
+initiated from full aim. The rifle was already moving off the sight
+line. With Aim held, RC56 crossed 80° after 563 ms. Releasing Aim after
+pressing Reload brought that to 292 ms. Both loaded 46 rounds and spent
+one spare. The ordinary aim-release control spent no spare.
+
+Trial `b3f5feb` starts widening at the confirmed reload, using the
+previously shown lens and a 225 ms ease in magnification. With the same
+rig, the two trials crossed 80° after 151 and 142 ms. Peak coverage of
+the visible orange receiver in the first 240 ms fell about 42–44% in
+the matched footage. With Aim held after reloading, the scope settled
+back to about 26° within 0.5 s on both builds. The ordinary aim-release
+control reached about 96° at 100 ms on both builds.
+
+The trial DLL repeated the actions at 30 FPS. Both reloads completed,
+and the lens crossed 80° after 200 and 172 ms. Peak sampled magnification
+change in the first 240 ms was about 36% between draws in both takes.
+The trial stays out of the release while the zoom speed at that draw
+rate is evaluated. The fixtures cover the scope exit, re-aim during
+reload, and the disabled FOV lock.
+
+The live trial’s extra request read also ran with the FOV lock disabled,
+producing six differences in the retail differential test. Guarded
+source `b9b99fb` passed all 639 helper checks and matched the RC56 FOV
+differential output byte for byte. Its rebuilt DLL is staged for in-game
+verification. The broader native suite stopped on the same eight
+camera comparisons as RC56.
+
+[Matched measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/scope-reload-lens-trial.twOqwlL5/reload-comparison.json) ·
+[Receiver coverage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/scope-reload-lens-trial.twOqwlL5/orange-receiver-coverage.json) ·
+[30 FPS trial measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/scope-reload-30fps.yaOZCnk0/reload-comparison.json) ·
+[Half-speed 120 FPS comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/scope-reload-lens-trial.twOqwlL5/scoped-reload-comparison.mp4) ·
+[Guarded build receipt](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/scope-reload-lens-trial.twOqwlL5/guarded-staged/receipt.json)
