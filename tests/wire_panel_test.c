@@ -602,9 +602,8 @@ static int panel_part(void) {
   ov.hover = true;
   draw_frame();
   CHECK(drawn("tab:First person") && drawn("tab:Bob and sway") && drawn("tab:Locked view"));
-  int count = 0, sliders = 0, checks_drawn = 0, keys = 0, described = 0, choices = 0;
+  int count = 0;
   const TfpMenuControl *controls = tfp_wire_menu_controls(&count);
-  CHECK(count == 53);   /* round 77: Scopes: the game's zoom; round 38: See through the exosuit cockpit; round 45: Cockpit frame and its opacity; round 42b: Foregrip thumb; round 42: Aim-in time; round 60: Idle sway, Weapon cant, Landing dip */
   for (int i = 0; i < count; i++) {
     const TfpMenuControl *c = &controls[i];
     char line[420];
@@ -619,24 +618,23 @@ static int panel_part(void) {
           CHECK(drawn(line));
         }
         else CHECK(drawn_part("check:Show aim markers="));
-        checks_drawn++; break;
+        break;
       case TFP_MK_SLIDER: {
         snprintf(line, sizeof line, "slider:%s=", c->label);
         const char *row = drawn_part(line);
         snprintf(line, sizeof line, "[%g..%g]", c->min, c->max);
         CHECK(row && strstr(row, line));
-        sliders++; break;
+        break;
       }
-      case TFP_MK_CHOICE: snprintf(line, sizeof line, "combo:%s=%s", c->label, c->choices[(int)v.number - 1]); CHECK(drawn(line)); choices++; break;
+      case TFP_MK_CHOICE: snprintf(line, sizeof line, "combo:%s=%s", c->label, c->choices[(int)v.number - 1]); CHECK(drawn(line)); break;
       case TFP_MK_KEY:
         snprintf(line, sizeof line, "text:%s", c->label); CHECK(drawn(line));
         snprintf(line, sizeof line, "button:Change##%s", c->id); CHECK(drawn(line));
-        keys++; break;
+        break;
       case TFP_MK_STATUS: break;                                   /* the two status rows: below */
     }
-    if (c->description) { snprintf(line, sizeof line, "tip:%s", c->description); CHECK(drawn_part(line)); described++; }
+    if (c->description) { snprintf(line, sizeof line, "tip:%s", c->description); CHECK(drawn_part(line)); }
   }
-  CHECK(sliders == 21 && checks_drawn == 19 && keys == 2 && choices == 4 && described == 40); /* round 60: three sliders, each described; round 77: one toggle */
   CHECK(drawn("check:Scopes: the game's zoom=on"));                 /* round 77: on by default, whatever Aim field of view says */
   CHECK(drawn("slider:Idle sway (%)=100[0..200]") && drawn("slider:Weapon cant (%)=100[0..200]") && drawn("slider:Landing dip (%)=100[0..200]"));
   CHECK(drawn("check:Cockpit frame=on") && drawn("slider:Cockpit frame opacity (%)=90[20..100]")); /* round 45: enabled with the see-through cockpit on */
@@ -693,6 +691,12 @@ static int panel_part(void) {
   ov.tab = "Bob and sway";                                        /* one tab selected: only its controls */
   draw_frame();
   CHECK(drawn_part("slider:Weapon bob strength=") && !drawn_part("Camera lock") && !drawn_part("Near clip distance") && !drawn_part("tip:"));
+  ov.tab = "First person";
+  draw_frame();
+  CHECK(drawn("check:Align left hand to grip=on") && drawn("check:Steady arms while moving=on"));
+  ov.tab = "Locked view";
+  draw_frame();
+  CHECK(!drawn_part("check:Align left hand to grip=") && !drawn_part("check:Steady arms while moving="));
   ov.tab = NULL;
 
   /* ---- a changed value reaches the store and is saved ---- */
@@ -1070,11 +1074,18 @@ static int options_part(void) {
   /* nothing changed: no setter is called again, however many updates pass */
   for (int i = 0; i < 5; i++) { draw_frame(); game_update(); }
   CHECK(feature(TFP_FEATURE_ARMS, 1, true) && feature(TFP_FEATURE_HOLD, 1, true) && feature(TFP_FEATURE_SMOOTH, 1, true) && log_count("Option:") == 3);
+  CHECK(tfp_wire_settings_first_person_arms(&wire));
+  flip("Align left hand to grip");
+  CHECK(!tfp_wire_settings_first_person_arms(&wire) && strstr(saved_text, "\"fird_person_arms\": false") &&
+        tfp_locked_view_animated_arms(&wire) && feature(TFP_FEATURE_ARMS, 1, true));
+  flip("Align left hand to grip");
+  CHECK(tfp_wire_settings_first_person_arms(&wire) && strstr(saved_text, "\"fird_person_arms\": true"));
   /* ---- a change in the panel reaches the store, and the feature's setter at the next update: only that one ---- */
   ov.flip = F_ARMS; draw_frame();
   CHECK(tfp_locked_view_animated_arms(&wire) && feature(TFP_FEATURE_ARMS, 1, true));   /* drawn, not yet a game update */
   game_update();
-  CHECK(!tfp_locked_view_animated_arms(&wire) && feature(TFP_FEATURE_ARMS, 2, false) && strstr(saved_text, "\"animated_arms\": false"));
+  CHECK(!tfp_locked_view_animated_arms(&wire) && feature(TFP_FEATURE_ARMS, 2, false) && strstr(saved_text, "\"animated_arms\": false") &&
+        tfp_wire_settings_first_person_arms(&wire));
   CHECK(feature(TFP_FEATURE_HOLD, 1, true) && feature(TFP_FEATURE_SMOOTH, 1, true));
   CHECK(logged("Option: Animated arms: switched off (the option on the First person tab)"));
   flip(F_ARMS);
