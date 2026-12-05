@@ -10573,3 +10573,13 @@ In the four partial takes, the support palm reached within 5 mm of the settled p
 The two Aim-held empty reloads then switched to the scope 166.70–167.64 ms after the last reload draw. Both fired one scoped follow-up, ended with 29 rounds and switched back to shoulder aim during the strafe. In each of the four scope entry and exit windows, the visible support wrist stayed within 0.17 mm per draw relative to the grip. The aligned scope footage uses the first native scope draw in each take. This comparison covers the standard fitting at the measured steady draw cadence.
 
 The capture receipts, motion scores and films are under `work/tests/rc54-liberator-aim-matrix.SyRvulwG` in the regular aim worktree.
+
+### Locate the Liberator’s late empty-reload receiver turn
+
+The previous clean RC54 captures show about 34° of accumulated rotation relative to the rig root across roughly 110 ms. The largest adjacent-draw turn fell 142–151 ms before reload end. At that peak the camera rotated 0.03° and the rig root rotated at most 0.07°. The turn accelerates and decelerates across consecutive draws, so the peak is part of a fast receiver movement.
+
+A repeat in Riggs’ Room session `3e287a31ee734e7a8058329df4f2838e` enabled the existing hand trace with the same RC54 DLL and standard Liberator fitting. The visible renderer samples were paired with the arm trace by draw number and checked against the observed grip-angle steps through the swing. The largest paired steps landed 149–150 ms before reload end at 7.63–8.32 ms per draw.
+
+In the Steady-on take the incoming receiver turned 5.204° relative to the camera. The written pose turned 5.216° and the submitted grip turned 5.216°. In the Steady-off take the three values were 5.272°, 5.265° and 5.274° respectively. The incoming rig socket rotated 5.22–5.31° relative to its root. The receiver’s rotation relative to the socket stayed within trace precision. The firing wrist moved about 22.9 mm relative to the receiver before the arm writes and changed by at most 0.01 mm after them. The support wrist moved at most 0.075 mm relative to the fitted grip on the peak draw.
+
+The visible swing follows the incoming reload socket animation. The camera and arm drive preserve it. Both takes also fired a scoped follow-up and finished with 29 rounds. Capture receipts, entry and written samples, and peak-aligned half-speed footage are under `work/tests/rc54-liberator-mount-attribution.nkOV5okT` in the regular aim worktree.
