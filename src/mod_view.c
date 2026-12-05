@@ -1632,6 +1632,10 @@ static void carry_pool_tick(uint64_t now) {
           counts[TFP_QUEUE_OK], counts[TFP_QUEUE_INVALID], counts[TFP_QUEUE_SCAN], counts[TFP_QUEUE_BIND],
           counts[TFP_QUEUE_NO_GRAPH], counts[TFP_QUEUE_PLAN], counts[TFP_QUEUE_REQUIRED], counts[TFP_QUEUE_CHANGED],
           counts[TFP_QUEUE_APPEND], counts[TFP_LIFT_WRIST], counts[TFP_LIFT_COPY]);
+      say("Missing magazine update: no workers=%u other workers only=%u empty kind 3=%u occupied kind 3=%u "
+          "kind 3 with skin=%u serial occupied=%u",
+          counts[TFP_LIFT_NO_WORKERS], counts[TFP_LIFT_OTHER_WORKERS], counts[TFP_LIFT_EMPTY_SKIN_WORKER],
+          counts[TFP_LIFT_BUSY_SKIN_WORKER], counts[TFP_LIFT_SKIN_PACKET], counts[TFP_LIFT_SERIAL]);
     }
     last_applied = applied, last_refused = refused;
   }

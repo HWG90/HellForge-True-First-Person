@@ -5126,6 +5126,28 @@ static TfpCarryTrialResult magazine_lift_pool(const Units *u, const TfpSnapshot 
       carry_pool.copies, carry_pool.moves, 3, work, writer);
   if (result == TFP_QUEUE_NO_GRAPH)
     result = tfp_carry_submit_missing_magazine((const TfpCarryNativeScene *)scene, &carry_pool.copies[0], writer);
+  if (result == TFP_QUEUE_NO_GRAPH) {
+    /* The complete pool scan accepted every list. Record what was
+     * available on this pass before the producer hands the pool over. */
+    const TfpCarryNativePool *pool = ((const TfpCarryNativeScene *)scene)->pool;
+    unsigned category = pool->queues ? TFP_LIFT_OTHER_WORKERS : TFP_LIFT_NO_WORKERS;
+    for (uint16_t i = 0; i < pool->queues; ++i) {
+      const TfpCarryNativeQueue *queue = tfp_carry_pool_queue(pool, i);
+      if (queue->kind != 3) continue;
+      unsigned found = queue->first.next ? TFP_LIFT_BUSY_SKIN_WORKER : TFP_LIFT_EMPTY_SKIN_WORKER;
+      for (TfpCarryQueueLink *link = queue->first.next; link; link = link->next) {
+        TfpSkinMessage skin;
+        if (tfp_skin_message((uint8_t *)link, &skin)) {
+          found = TFP_LIFT_SKIN_PACKET;
+          break;
+        }
+      }
+      if (found > category) category = found;
+      if (found == TFP_LIFT_SKIN_PACKET) break;
+    }
+    ++lift_queue_counts[category];
+    if (pool->first.first.next || pool->last.first.next) ++lift_queue_counts[TFP_LIFT_SERIAL];
+  }
   ++lift_queue_counts[result];
   if (result != TFP_QUEUE_OK)
     return TFP_CARRY_TRIAL_REFUSED;
