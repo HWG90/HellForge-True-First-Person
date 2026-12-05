@@ -380,3 +380,37 @@ were verified after the run.
 [Baseline primary-return timings](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-redraw-render-boundary.QbEvOT23/primary-return-summary.json) ·
 [Baseline paired pose samples](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-redraw-render-boundary.QbEvOT23/render-boundary.json) ·
 [Late skin refill timing](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-redraw-late-refill.sf71HHw8/primary-return-summary.json)
+
+### Skin worker packets during the RC55 rifle redraw
+
+A read-only observer followed the fitted Liberator's rig and
+foregrip graph IDs in the active scene pool at 115°. The scene
+and pool checks bracketed each sample. Reading the active pool
+captured rig wrist packets later in the draw animation. The
+pool histories also retained packets in detached generations
+while they passed to the renderer. The first stale draw
+provided no matched wrist packet in these captures.
+
+The queue-to-palette comparison used the rig's left wrist,
+transformed into world space from the recorded grip and camera
+matrices. In the first history capture, a worker packet sampled
+on draw 86543 differed from that draw's rendered wrist by
+146.759 mm. It matched all 56 sampled positions on draw 86544
+to the trace's reporting precision. In the Steady Arms off take,
+a packet sampled on draw 87337 matched all 58 positions on
+draw 87338. Cueing the observation before the rifle-switch input
+repeated the next-draw match in both arm modes. Across the two
+history captures, eight distinct worker packets showed a clear
+next-draw match.
+
+The confirmed packet-to-palette delay occurs during the raise
+and continues beyond the first wide-FOV discrepancy. A targeted
+correction needs to account for that handoff before the renderer
+consumes the first wide draw. These captures identify when the
+observed worker packets became visible in the palette. They leave
+the source of the first stale pose open. Original ammo, weapon,
+arm options and FOV were restored.
+
+[Active producer-pool samples](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-redraw-skin-messages.9P7WOwTN/skin-messages.json) ·
+[Detached worker packet to palette matches](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-redraw-pool-history.kfgJ3tqV/worker-palette-timing.json) ·
+[Pre-switch cue repeat](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-redraw-pool-handoff.bOKooLEc/worker-palette-timing.json)
