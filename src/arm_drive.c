@@ -311,7 +311,7 @@ static struct {
       TfpGraftMatrix hold[3], carry[3], from[3], landing[3], drawn[3]; /* shoulder in grip space, elbow and wrist in parent space */
       TfpGraftMatrix reload_pose[3];
       uint64_t started, reload_pose_at;
-      float progress;
+      float progress, approach_speed;
       bool has_hold, has_carry, departed, planted, aiming, canceled, retained_handoff, forward_hip, reload_aimed;
     } aim_reload;
     float reload_home, reload_node_home, reload_path_wrist[3];
@@ -2494,7 +2494,7 @@ static bool aimed_reload_carry(const Units *u, TfpGraftMatrix pose[3]) {
 /* Advance the wrist path only as far as the arm can turn this frame.
  * Keep the last drawn chain on the ordinary solver's books so that a
  * canceled reach can yield from the pose that was actually displayed. */
-static bool aimed_reload_reach(const Units *u, const TfpGraftMatrix *mount, bool aiming, bool from_drawn, bool native_carry, double seconds,
+static bool aimed_reload_reach(const Units *u, const TfpGraftMatrix *mount, bool aiming, bool from_drawn, bool native_carry, uint64_t previous_reload_at, double seconds,
                                 TfpGraftMatrix arm[3], TfpGraftMatrix *aim, TfpOffhandResult *result) {
   TfpOffhand *ik = &d.grip.ik;
   if (d.grip.aim_reload.departed && from_drawn) {
@@ -2547,6 +2547,23 @@ static bool aimed_reload_reach(const Units *u, const TfpGraftMatrix *mount, bool
     memcpy(d.grip.aim_reload.from, d.grip.aim_reload.drawn, sizeof d.grip.aim_reload.from);
     if ((aiming && d.grip.aim_reload.has_hold) || !aimed_reload_carry(u, d.grip.aim_reload.landing))
       memcpy(d.grip.aim_reload.landing, d.grip.aim_reload.hold, sizeof d.grip.aim_reload.landing);
+    d.grip.aim_reload.approach_speed = 0;
+    if (d.grip.aim_reload.departed && aiming && !from_drawn && !ik->return_owned &&
+        previous_reload_at && d.now > previous_reload_at && d.now - previous_reload_at <= 40) {
+      /* Retain the component of the animated wrist's velocity toward the
+       * fitted hold. The previous and current wrists are in grip space. */
+      const TfpGraftMatrix prior = reach_wrist(d.grip.aim_reload.reload_pose);
+      const TfpGraftMatrix begin = reach_wrist(d.grip.aim_reload.from);
+      const TfpGraftMatrix end = reach_wrist(d.grip.aim_reload.landing);
+      double along = 0;
+      const double distance = grip_gap(begin.values + 12, end.values + 12);
+      for (unsigned j = 12; j < 15; ++j)
+        along += (begin.values[j] - prior.values[j]) * (end.values[j] - begin.values[j]);
+      if (distance > .025) {
+        const double speed = along * 1000 / (distance * (d.now - previous_reload_at));
+        d.grip.aim_reload.approach_speed = (float)fmin(TFP_OG_RELEASE_MPS, fmax(0, speed));
+      }
+    }
     d.grip.aim_reload.aiming = aiming;
     if (aiming || from_drawn) d.grip.aim_reload.forward_hip = false;
     d.grip.aim_reload.progress = 0;
@@ -2569,6 +2586,7 @@ static bool aimed_reload_reach(const Units *u, const TfpGraftMatrix *mount, bool
   const double travel = grip_gap(start.values + 12, end.values + 12);
   const double duration = forward_hip ? fmax(native_carry ? .10 : .15, 2 * travel / speed)
                                      : fmax(canceled ? .15 : .23, 1.5 * travel / speed);
+  const float slope = travel > 0 ? (float)fmin(2, d.grip.aim_reload.approach_speed * duration / travel) : 0;
   const float previous = d.grip.aim_reload.progress;
   float next = fminf(1, previous + (float)(seconds / duration));
   const float limit = (float)fmin(TFP_OG_TURN_DPS * seconds, TFP_OG_TURN_CAP);
@@ -2576,7 +2594,8 @@ static bool aimed_reload_reach(const Units *u, const TfpGraftMatrix *mount, bool
   memcpy(pose, d.grip.aim_reload.drawn, sizeof pose);
   const TfpGraftMatrix previous_elbow = tfp_graft_product(&pose[1], &pose[0]);
   for (unsigned attempt = 0; next > previous && attempt < 6; ++attempt) {
-    const float share = forward_hip ? next * (2 - next) : next * next * (3 - 2 * next);
+    const float share = forward_hip ? next * (2 - next) :
+        next * next * (3 - 2 * next) + slope * next * (1 - next) * (1 - next);
     TfpGraftMatrix proposed[3];
     if (aimed_reload_pose(d.grip.aim_reload.from, d.grip.aim_reload.landing, share, proposed) &&
         within(&proposed[0], &pose[0], INFINITY, limit) && within(&proposed[1], &pose[1], INFINITY, limit) &&
@@ -2958,7 +2977,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
     /* Keep the finished chain as the carry blend starts. A fresh IK
      * solve on the same grip can put the elbow on a different bend. */
     aimed_path = have_mount && (d.grip.aim_reload.departed || d.grip.aim_reload.started || d.grip.aim_reload.planted) &&
-                 aimed_reload_reach(u, &mount, aiming, from_drawn, native_carry, seconds, arm, &aim, &r);
+                 aimed_reload_reach(u, &mount, aiming, from_drawn, native_carry, reloading ? reload_pose_at : 0, seconds, arm, &aim, &r);
   }
   /* The reload identity check resets wrist history on a fitting change.
    * same_grip requires a settled hold on the preceding draw, so it drops
