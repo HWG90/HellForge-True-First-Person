@@ -283,7 +283,45 @@ static bool empty_reload_keeps_ring_contact(void) {
   return tfp_pad_open_angle(TFP_GF_RING, ring, &wrist) == 0;
 }
 
+static bool straight_thumb_reacquires_its_carry_pose(void) {
+  const TfpGraftMatrix identity = {.values = {[0]=1,[5]=1,[10]=1,[15]=1}};
+  const TfpGraftMatrix curled = {.values = {0,1,0,0, -1,0,0,0, 0,0,1,0, .02f,0,0,1}};
+  TfpGraftLocal pose[TFP_GRAFT_JOINTS] = {0};
+  const unsigned arm[] = {TFP_OG_UPPER, TFP_OG_FORE, TFP_OG_HAND};
+  for (unsigned i = 0; i < 3; ++i) {
+    tfp_graft_set_local(&pose[arm[i]], &identity);
+    d.grip.fingers.joint[TFP_GF_THUMB][i] = 20 + i;
+    tfp_graft_set_local(&pose[20+i], &identity);
+  }
+  remember_straight_thumb(pose, &identity, &identity);
+  if (!d.grip.aim_reload.has_straight_thumb) return false;
+  d.now = d.grip.aim_reload.grip_return_at = 100;
+  for (unsigned i = 0; i < 3; ++i) tfp_graft_set_local(&pose[20+i], &curled);
+  pose[TFP_OG_HAND].position[0] = .2f;
+  TfpGraftLocal original[TFP_GRAFT_JOINTS];
+  memcpy(original, pose, sizeof original);
+  return_straight_thumb(pose, &identity);
+  if (memcmp(original, pose, sizeof pose)) return false;
+
+  pose[TFP_OG_HAND].position[0] = .05f;
+  memcpy(original, pose, sizeof original);
+  return_straight_thumb(pose, &identity);
+  for (unsigned i = 0; i < TFP_GRAFT_JOINTS; ++i) {
+    if (i >= 20 && i <= 22) {
+      if (pose[i].basis[0] != 1 || pose[i].basis[1] != 0 ||
+          memcmp(pose[i].position, original[i].position, sizeof pose[i].position)) return false;
+    } else if (memcmp(&pose[i], &original[i], sizeof pose[i])) return false;
+  }
+  d.now = 220;
+  return_straight_thumb(original, &identity);
+  if (original[20].basis[0] != 0 || original[20].basis[1] != 1) return false;
+  d.grip.thumb_straight = true;
+  tfp_arm_drive_set_grip_thumb(false);
+  return !d.grip.aim_reload.has_straight_thumb;
+}
+
 int main(void) {
+  if (!straight_thumb_reacquires_its_carry_pose()) { fputs("Straight thumb return moved an unrelated joint or missed its carry pose.\n", stderr); return 1; }
   if (!empty_reload_keeps_ring_contact()) { fputs("Ring finger left the grip during empty reload.\n", stderr); return 1; }
   if (!returning_pad_stops_at_contact()) { fputs("Fitted finger contact missed the recorded approach.\n", stderr); return 1; }
   if (!clears_fitted_handle()) { fputs("Vertical Grip return missed its fitted wrist or finger pose.\n", stderr); return 1; }
