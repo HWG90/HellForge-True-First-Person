@@ -10563,3 +10563,13 @@ A separate pair used consecutive long draws. RC53 session `495ad45eb9424b91993bf
 Fresh and upgrade imports reproduced the `ca513ee` DLL used for the revised live takes.
 
 Published [RC54](https://github.com/HWG90/HellForge-True-First-Person/releases/tag/v0.7.1-rc.54) from the tested source, with the verified full and upgrade archives, SHA-256 checksums, and the delayed re-aim comparison footage.
+
+### Verify RC54 on the standard fitted Liberator
+
+Riggs’ Room session `a388e6014d4748be927f8509060414fc` loaded the exact DLL extracted from the published RC54 upgrade archive. The AR-23 Liberator carried the standard 30-round box, 13-node Vertical Grip, optic and muzzle fitting. The harness verified all four parts after each take. Align left hand to grip stayed enabled with the Wrapped thumb. The six shoulder-aim runs tested Steady arms on and off, partial reload with Aim released, partial reload with Aim pressed again, and empty reload with Aim pressed again. The character had already moved 0.38 m in the 200 ms before each reload. Each reload chambered a round and spent one spare magazine.
+
+In the four partial takes, the support palm reached within 5 mm of the settled pose for four consecutive draws by 14.28–23.30 ms after the last reload draw, and stayed within 4.81 mm through 300 ms. The two empty shoulder re-entry takes reached that window within 6.17 ms and stayed within 0.13 mm. The former observed fast turn approximately 150 ms before reload end also appeared in both Aim-held controls. Their receiver turned 5.13–5.31° and their firing wrist moved 22.77–23.07 mm in its socket frame at peak adjacent draws. Their support wrist stayed within 0.19 mm per step relative to the grip during that tail.
+
+The two Aim-held empty reloads then switched to the scope 166.70–167.64 ms after the last reload draw. Both fired one scoped follow-up, ended with 29 rounds and switched back to shoulder aim during the strafe. In each of the four scope entry and exit windows, the visible support wrist stayed within 0.17 mm per draw relative to the grip. The aligned scope footage uses the first native scope draw in each take. This comparison covers the standard fitting at the measured steady draw cadence.
+
+The capture receipts, motion scores and films are under `work/tests/rc54-liberator-aim-matrix.SyRvulwG` in the regular aim worktree.
