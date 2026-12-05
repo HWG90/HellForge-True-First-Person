@@ -18,17 +18,15 @@ Enable True First Person and one copy of NEST for the settings panel and placeme
 - **Align left hand to grip** guides your support hand onto the fitted foregrip or the weapon’s own grip. Turn it off to use the hand position from the game animation.
 - **Steady arms while moving** steadies your hands while looking around and strafing. Reloads and other actions still animate. Both controls are together on the **First person** tab and can be switched independently.
 - For less camera motion while standing, choose **Stable** under **Camera style** on the **Locked view** tab. The rifle can still rise and fall with your stride.
-- **Page Up** opens the weapon placement editor in a mission. To edit **Normal aim**, press Page Up while in shoulder aim, then release Aim. Save the pose and hold Aim again to see it. If you see the view through the sights instead, switch aim mode while holding Aim (middle mouse by default). **ADS** has its own saved placement.
+- **Page Up** opens the weapon placement editor in a mission. To edit **Normal aim**, press Page Up while in shoulder aim, then release Aim. The rifle keeps its shoulder rotation as the editor opens. Switching weapons before releasing Aim cancels the pending edit. Save the pose and hold Aim again to see it. If you see the view through the sights instead, switch aim mode while holding Aim (middle mouse by default). **ADS** has its own saved placement.
 - **Page Down** lists NEST panels.
 
 ## Changes in this preview
 
-- Casings track small movements of the ejection port when you reverse strafe and turn mid-burst. Verified on a fitted Liberator with Steady arms on and off.
-
-- If you enter shoulder aim during a reload and lower the rifle afterward, your support palm stays on the fitted grip as your wrist turns. Verified while strafing with the Adjudicator.
-
-- With **Align left hand to grip** and **Steady arms while moving** enabled, the support palm stays on the fitted grip as the rifle rises into shoulder aim. The wrist and elbow continue their aiming animation.
-
+- Casings leave the current ejection port while you strafe in shoulder aim. On the Stalwart, MG-43 and MG-206, the casing and belt link each leave their own port. The Deadeye still ejects when its lever cycles.
+- With **Align left hand to grip** enabled, the support hand stays on the fitted grip as you raise the rifle into shoulder aim. The forearm stays visible even on a quick tap. This works with either **Steady arms while moving** setting.
+- Releasing shoulder aim as the support hand returns from a reload lets it finish the reach. If you aim again while the wrist is turning back to hip, it reverses from its current pose. Tested on the fitted Liberator while strafing.
+- Casings track the ejection port when you reverse strafe and turn mid-burst on the fitted Liberator.
 - Casings follow the ejection port while strafing through scope release on the fitted Liberator and Eruptor.
 - On an empty reload, the fitted Liberator’s support hand follows the replacement magazine and the fitted Adjudicator’s trigger hand follows the bolt.
 - The support arm eases back to the grip from the last displayed pose when a reload ends at the hip. It can settle on the grip while the trigger hand finishes the bolt action on the fitted Liberator.
