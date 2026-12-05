@@ -7011,7 +7011,7 @@ static void test_planted_fitted_contact(bool enabled) {
 
 typedef enum {
   RELOAD_STANDARD, RELOAD_BR14_TACTICAL_ARMS_OFF, RELOAD_BR14_TACTICAL, RELOAD_BR14_EMPTY, RELOAD_BR14_EMPTY_ELBOW, RELOAD_PENETRATOR_EMPTY,
-  RELOAD_LIBERATOR_TACTICAL, RELOAD_LIBERATOR_ELBOW, RELOAD_LIBERATOR_EARLY_EXIT, RELOAD_LIBERATOR_EMPTY, RELOAD_LIBERATOR_EMPTY_ARMS_OFF, RELOAD_ERUPTOR_BRACE, RELOAD_ERUPTOR_TACTICAL, RELOAD_ERUPTOR_ALREADY_REACHING, RELOAD_OTHER_DESCRIPTOR
+  RELOAD_LIBERATOR_AIM_ENTRY_ARMS_OFF, RELOAD_LIBERATOR_TACTICAL, RELOAD_LIBERATOR_ELBOW, RELOAD_LIBERATOR_EARLY_EXIT, RELOAD_LIBERATOR_EMPTY, RELOAD_LIBERATOR_EMPTY_ARMS_OFF, RELOAD_ERUPTOR_BRACE, RELOAD_ERUPTOR_TACTICAL, RELOAD_ERUPTOR_ALREADY_REACHING, RELOAD_OTHER_DESCRIPTOR
 } ReloadFixture;
 
 static const uintptr_t reload_feed = 0x9002b0000ULL, reload_reserve = 0x9002c0000ULL;
@@ -7140,7 +7140,8 @@ static void test_magazine_lift_chamber_at_entry(bool extended, bool start_aimed,
 
 static void test_hip_reload_regrip(ReloadFixture fixture) {
   const bool empty_liberator = fixture == RELOAD_LIBERATOR_EMPTY || fixture == RELOAD_LIBERATOR_EMPTY_ARMS_OFF;
-  const bool arms_off = fixture == RELOAD_BR14_TACTICAL_ARMS_OFF || fixture == RELOAD_LIBERATOR_EMPTY_ARMS_OFF;
+  const bool aim_entry = fixture == RELOAD_LIBERATOR_AIM_ENTRY_ARMS_OFF;
+  const bool arms_off = aim_entry || fixture == RELOAD_BR14_TACTICAL_ARMS_OFF || fixture == RELOAD_LIBERATOR_EMPTY_ARMS_OFF;
   const bool chambered_eruptor = fixture == RELOAD_ERUPTOR_TACTICAL || fixture == RELOAD_ERUPTOR_ALREADY_REACHING;
   const bool eruptor = fixture == RELOAD_ERUPTOR_BRACE || chambered_eruptor;
   const bool forward_brace = eruptor || fixture == RELOAD_OTHER_DESCRIPTOR;
@@ -7169,7 +7170,7 @@ static void test_hip_reload_regrip(ReloadFixture fixture) {
   const bool empty = empty_elbow || fixture == RELOAD_BR14_EMPTY || fixture == RELOAD_PENETRATOR_EMPTY ||
                      empty_liberator || fixture == RELOAD_ERUPTOR_BRACE || fixture == RELOAD_OTHER_DESCRIPTOR;
   const bool liberator_elbow = fixture == RELOAD_LIBERATOR_ELBOW;
-  const bool liberator_tactical = liberator_elbow || fixture == RELOAD_LIBERATOR_TACTICAL || fixture == RELOAD_LIBERATOR_EARLY_EXIT;
+  const bool liberator_tactical = aim_entry || liberator_elbow || fixture == RELOAD_LIBERATOR_TACTICAL || fixture == RELOAD_LIBERATOR_EARLY_EXIT;
   const bool tactical = fixture == RELOAD_BR14_TACTICAL || liberator_tactical;
   if (fixture != RELOAD_STANDARD) {
     TfpSnapshot snapshot;
@@ -7194,6 +7195,29 @@ static void test_hip_reload_regrip(ReloadFixture fixture) {
     CHECK(first.reloading && !first.has_reach && hand_trace_gap(first.left_wrist, carry.left_wrist) < .001f);
     const TfpArmHands second = hand_draw_pair(2832, NULL, false);
     CHECK(hand_trace_gap(first.left_wrist, second.left_wrist) > .001f);
+    if (aim_entry) {
+      /* Shoulder aim begins while the support hand is on the magazine.
+       * This fitting has a settled carry pose and no previous aimed hold. */
+      TfpGraftLocal away = game_locals[13];
+      away.position[1] += .48f;
+      put(locals_of(RIG) + 64 * 13, &away, sizeof away);
+      put(AVATAR + FP_AVATAR_FLAGS + 10, (uint8_t[]){4}, 1);
+      put(AVATAR + FP_AVATAR_FLAGS + 15, (uint8_t[]){34}, 1);
+      for (uint64_t now = 2848; now < 3168; now += 16)
+        CHECK(!hand_draw_pair(now, NULL, false).has_reach);
+      put(locals_of(RIG) + 64 * 13, &game_locals[13], sizeof away);
+      bool guided = false;
+      for (uint64_t now = 3168; now < 3408; now += 16) {
+        const TfpArmHands frame = hand_draw_pair(now, NULL, false);
+        guided |= frame.has_reach && frame.reload_path;
+      }
+      CHECK(guided);
+      reload_flag(false);
+      TfpArmHands settled;
+      for (uint64_t now = 3408; now <= 3808; now += 16)
+        settled = hand_draw_pair(now, NULL, false);
+      CHECK(settled.has_reach && hand_trace_gap(settled.left_wrist, settled.grip_target) < .002f);
+    }
     reload_flag(false);
     tfp_arm_drive_set_fitted_reload_return(false);
     tfp_arm_drive_set_hand_trace(false);
@@ -8070,6 +8094,7 @@ int main(int argc, char **argv) {
   test_planted_fitted_contact(true);
   test_hip_reload_regrip(RELOAD_STANDARD);
   test_hip_reload_regrip(RELOAD_BR14_TACTICAL_ARMS_OFF);
+  test_hip_reload_regrip(RELOAD_LIBERATOR_AIM_ENTRY_ARMS_OFF);
   test_hip_reload_regrip(RELOAD_BR14_TACTICAL);
   test_hip_reload_regrip(RELOAD_BR14_EMPTY);
   test_hip_reload_regrip(RELOAD_BR14_EMPTY_ELBOW);

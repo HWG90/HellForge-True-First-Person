@@ -2832,10 +2832,9 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
     d.grip.aim_reload.started = 0;
     d.grip.aim_reload.planted = d.grip.aim_reload.forward_hip = false;
     if (!aimed_reload) d.grip.aim_reload.departed = false;
-    /* Aim may first be pressed while the magazine is out. The fitted
-     * carry pose gives the returning planted arm a grip-relative landing
-     * until it has sampled its first settled aimed hold. */
-    else if ((d.grip.aim_reload.has_hold || (carry_pose && aimed_reload_carry(u, NULL))) &&
+    /* Aim may start while the magazine is out. Either arm mode can use
+     * its settled hold on this fitting until it learns an aimed hold. */
+    else if ((d.grip.aim_reload.has_hold || aimed_reload_carry(u, NULL)) &&
              isfinite(d.vis.entry_m) && d.vis.entry_m >= .28f)
       d.grip.aim_reload.departed = true;
   }
