@@ -10163,3 +10163,7 @@ RC37 session `8c77f4c1c5464bfab0f0aa54d393eb0f` repeated the six shots. On both 
 ### MG-43 shoulder ejection
 
 RC37 session `9da299cb6e5e4301a5a0c3dc68d85f78` tested a three-attachment MG-43 with Steady arms on and off. Both particles matched their respective current nodes (casing 18, belt link 29) during all four strafing shots. Including the stationary controls, the largest first-draw errors were 0.247 mm for casings and 0.246 mm for links. In the Steady arms off right strafe, the simulation held the corrected positions around 1.5 ms after the event. The link and casing appeared in the sampled draw buffers around 20.0 and 20.3 ms after the event, both during game frame 846. The 65.8 ms gap between captured video frames across this shot limits visual timing conclusions.
+
+### MG-206 shoulder ejection
+
+RC37 session `0db059ecf2e64f5e97d0e3649303a5d8` tested a fitted heavy machine gun in Riggs’ Room. With Steady arms on and off, the first submitted casing matched node 18 and the first submitted belt link matched node 16 to the observer’s 0.001 mm reporting precision. This held for the stationary shot and both strafe directions in each mode. During the four strafing shots the previous ports were 32.1–35.3 mm away. The harness restored RC4 and verified the saved settings after capture.
