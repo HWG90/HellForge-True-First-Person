@@ -713,36 +713,40 @@ int main() {
   // A scoped reload should widen from the last rendered lens, even while
   // the native controller still reports full aim. An aim begun during a
   // reload can take over again, and disabling the lock preserves native zoom.
-  for (bool lock : {true, false}) {
-    const float hip = 120 * RAD, scope = 25.7f * RAD;
-    fresh();
-    tfp_fov_set_lock(lock ? hip : 0, true, 5000);
-    for (int i = 0; i < 120; ++i) frame2(dt, 1.3);
-    aim(true);
-    float first = 0, previous = 0;
-    for (int i = 0; i < 120; ++i) previous = frame2(dt, 1.3, &first, scope);
-    CHECK(std::fabs(previous - scope) < 1e-3f);
-    World::put<uint8_t>(W.a[A_O_FLAGS0] + 15, 2);
-    const float onset = frame2(dt, 1.3, &first, scope);
-    CHECK(first == onset && std::fabs(onset - previous) < 1e-4f);
-    bool smooth = true;
-    previous = onset;
-    for (int i = 0; i < 39; ++i) {
-      const float next = frame2(dt, 1.3, &first, scope);
-      const float projected_step = std::tan(next/2) / std::tan(previous/2);
-      smooth = smooth && next == first && next >= previous && projected_step < 1.14f;
-      previous = next;
+  for (double fps : {30.0, 144.0}) {
+    for (bool lock : {true, false}) {
+      const float hip = 120 * RAD, scope = 25.7f * RAD;
+      const double frame_ms = 1000 / fps;
+      fresh();
+      tfp_fov_set_lock(lock ? hip : 0, true, 5000);
+      for (int i = 0; i < fps; ++i) frame2(frame_ms, 1.3);
+      aim(true);
+      float first = 0, previous = 0;
+      for (int i = 0; i < fps; ++i) previous = frame2(frame_ms, 1.3, &first, scope);
+      CHECK(std::fabs(previous - scope) < 1e-3f);
+      World::put<uint8_t>(W.a[A_O_FLAGS0] + 15, 2);
+      const float onset = frame2(frame_ms, 1.3, &first, scope);
+      CHECK(first == onset && std::fabs(onset - previous) < 1e-4f);
+      bool smooth = true;
+      previous = onset;
+      const float max_contraction = fps == 30 ? .28f : .08f;
+      for (int i = 0; i < std::ceil(350 / frame_ms); ++i) {
+        const float next = frame2(frame_ms, 1.3, &first, scope);
+        const float contraction = 1 - std::tan(previous/2) / std::tan(next/2);
+        smooth = smooth && next == first && next >= previous && contraction < max_contraction;
+        previous = next;
+      }
+      CHECK(smooth);
+      CHECK(lock ? previous == hip : previous == scope);
+      aim(false);
+      frame2(frame_ms, 1.3, nullptr, scope);
+      aim(true);
+      const float resumed_aim = frame2(frame_ms, 1.3, &first, scope);
+      CHECK(resumed_aim == first && (lock ? resumed_aim < hip : resumed_aim == scope));
+      World::put<uint8_t>(W.a[A_O_FLAGS0] + 15, 0);
+      aim(false);
+      tfp_fov_end(gen);
     }
-    CHECK(smooth);
-    CHECK(lock ? previous == hip : previous == scope);
-    aim(false);
-    frame2(dt, 1.3, nullptr, scope);
-    aim(true);
-    const float resumed_aim = frame2(dt, 1.3, &first, scope);
-    CHECK(resumed_aim == first && (lock ? resumed_aim < hip : resumed_aim == scope));
-    World::put<uint8_t>(W.a[A_O_FLAGS0] + 15, 0);
-    aim(false);
-    tfp_fov_end(gen);
   }
   std::printf("fov lock helper: %d checks, %d failed\n", checks, failed);
   return failed != 0;
