@@ -5629,7 +5629,7 @@ static uintptr_t casing_projectile_fixture(uint64_t resource) {
   return 0;
 }
 
-static void test_authored_casing_alignment(AuthoredCasingFixture fixture) {
+static void test_authored_casing_alignment(AuthoredCasingFixture fixture, bool shoulder) {
   fresh();
   const TfpArmDriveHost host = {
     .memory = memory, .executable = is_executable, .set_local = set_local,
@@ -5679,6 +5679,9 @@ static void test_authored_casing_alignment(AuthoredCasingFixture fixture) {
   put(palette + 3 * 64, &queued, sizeof queued);
   n32(rows + 0x90, 0);
   if (belt_effect) n32(rows + 0x94, belt_particle);
+  put(AVATAR + FP_AVATAR_FLAGS + 10, (uint8_t[]){shoulder ? 4 : 0}, 1);
+  put(AVATAR + FP_AVATAR_FLAGS + 15, (uint8_t[]){shoulder ? 32 : 0}, 1);
+  CHECK(tfp_snapshot(&memory, TFP_SNAPSHOT_FULL, &view, NULL, 0) && view.shoulder_aim == shoulder);
   reload_flag(authored_casings[fixture].during_reload);
   tfp_arm_drive_watch_casing(true);
   CHECK(!tfp_arm_drive_casing_candidate(renderer, particle));
@@ -5740,7 +5743,7 @@ static void test_authored_casing_alignment(AuthoredCasingFixture fixture) {
     p64(effects + 40, effect), n32(effects + 24, 1);
   }
 
-  if (fixture == CASING_ERUPTOR) {
+  if (fixture == CASING_ERUPTOR && !shoulder) {
     /* The last scoped tick and the transient shoulder flag at bolt emission
      * refer to the same held receiver. The next scene pose advances it. */
     uintptr_t controls;
@@ -5780,9 +5783,9 @@ static void test_authored_casing_alignment(AuthoredCasingFixture fixture) {
     tfp_arm_drive_note_scene_casing(renderer, particle, pose, &queued);
     CHECK(!tfp_arm_drive_scene_casing_pending(renderer));
 
-    /* A sustained shoulder view cannot start a new watch. */
+    /* The next watch establishes the authored socket in shoulder aim. */
     tfp_arm_drive_watch_casing(true);
-    CHECK(!tfp_arm_drive_casing_candidate(renderer, particle));
+    CHECK(tfp_arm_drive_casing_candidate(renderer, particle));
     put(flags + 10, (uint8_t[]){0}, 1);
     put(flags + 15, (uint8_t[]){0}, 1);
   }
@@ -7830,13 +7833,10 @@ int main(int argc, char **argv) {
   test_hand_trace();
   test_carry_pool_trial();
   test_casing_alignment();
-  test_authored_casing_alignment(CASING_CARBINE);
-  test_authored_casing_alignment(CASING_DEADEYE);
-  test_authored_casing_alignment(CASING_DEADEYE_RELOAD);
-  test_authored_casing_alignment(CASING_ERUPTOR);
-  test_authored_casing_alignment(CASING_MG43);
-  test_authored_casing_alignment(CASING_STALWART);
-  test_authored_casing_alignment(CASING_HMG);
+  for (unsigned i = 0; i < sizeof authored_casings / sizeof *authored_casings; ++i) {
+    test_authored_casing_alignment(i, false);
+    test_authored_casing_alignment(i, true);
+  }
   test_scene_casing_alignment();
   test_planted_carry();
   test_body_skin_mount();
