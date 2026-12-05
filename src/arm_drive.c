@@ -5032,6 +5032,32 @@ static bool carry_pool_arm_pieces(const Units *u, uintptr_t rig_worlds,
   return true;
 }
 
+/* Fit the standard magazine around the worn glove during pickup.
+ * Rotate about the existing contact and taper to the authored seat. */
+static void standard_magazine_grasp(const TfpGraftMatrix *body, const TfpGraftMatrix *seat,
+                                    const float pivot[3], TfpGraftMatrix *shift) {
+  const TfpGraftMatrix shown = tfp_graft_product(body, shift);
+  const float distance = grip_gap(shown.values + 12, seat->values + 12);
+  if (distance <= .015f) return;
+  float weight = fminf(1.f, (distance - .015f) / .160f);
+  weight *= weight * (3.f - 2.f * weight);
+  /* Rotation vector (8.5, -1, 0) degrees in magazine space. */
+  const float half_angle = .0746880613f * weight;
+  const float sine = sinf(half_angle);
+  const float q[4] = {.99315060f * sine, -.11684125f * sine, 0, cosf(half_angle)};
+  TfpGraftMatrix turn;
+  tfp_graft_axes(q, &turn);
+  const float offset[3] = {.001f, .002f, .0035f};
+  float rotated[3];
+  tfp_graft_rotate(q, pivot, rotated);
+  for (unsigned i = 0; i < 3; ++i)
+    turn.values[12+i] = pivot[i] - rotated[i] + weight * offset[i];
+  const TfpGraftMatrix posed = tfp_graft_product(&turn, &shown);
+  const TfpGraftMatrix identity = {.values = {[0]=1,[5]=1,[10]=1,[15]=1}};
+  const TfpGraftMatrix inverse = tfp_graft_relative(&identity, body);
+  *shift = tfp_graft_product(&inverse, &posed);
+}
+
 /* Experimental presentation of standard and extended Liberator magazines in hip view.
  * Only the replacement's queued graph copy is posed. The original magazine
  * supplies the seat before the reload and retains its authored removal. */
@@ -5108,6 +5134,10 @@ static TfpCarryTrialResult magazine_lift_pool(const Units *u, const TfpSnapshot 
     float at = body.values[12+j];
     for (unsigned i=0;i<3;++i) at += contact[i]*body.values[4*i+j];
     shift.values[12+j] = blend*(wrist.values[12+j]-at);
+  }
+  if (resource == LIBERATOR_RESOURCE && body_node == 9 && blend > 0) {
+    const TfpGraftMatrix seat = tfp_graft_product(&magazine_lift.seat, &grip);
+    standard_magazine_grasp(&body, &seat, contact, &shift);
   }
   /* A moving magazine or receiver can have no type-2 message of its
    * own. The first-person rig is another producer for this exact local

@@ -7058,6 +7058,9 @@ static void test_magazine_lift_chamber_at_entry(bool extended) {
   n32(object_of(GUN) + 0x64, GUN);
   n32(object_of(RIG) + 0x64, RIG);
   const unsigned body_joint = extended ? 6 : 9;
+  TfpGraftMatrix wrist = rig_world[13];
+  wrist.values[14] = 1.f; /* the raised magazine is outside the seating blend */
+  put(worlds_of(RIG) + 13 * 64, &wrist, sizeof wrist);
   TfpGraftMatrix raised = ID;
   raised.values[14] += .25f;
   put(worlds_of(LOOSE_GRIP) + 64 * body_joint, &raised, sizeof raised);
@@ -7083,18 +7086,22 @@ static void test_magazine_lift_chamber_at_entry(bool extended) {
     TfpGraftMatrix actual = vault_world(LOOSE_GRIP, body_joint);
     CHECK(!memcmp(&actual, &raised, sizeof raised));
     if (chambered) {
-      /* The visible magazine has the same axes as its authored pose.
-       * Its measured grasp point coincides with the recorded support wrist. */
+      /* The standard body rotates around the measured contact. The
+       * extended body retains its authored orientation and grasp. */
+      const float standard_axes[3][3] = {
+        {.99984797f,-.00129222f,.01738846f}, {-.00129222f,.98901614f,.14780190f}, {-.01738846f,-.14780190f,.98886412f}
+      };
+      const float standard_offset[3] = {.001f, .002f, .0035f};
       float matrix[12];
       const float contact[3] = {-.048748f, -.054618f, -.149569f};
       memcpy(matrix, skin.matrices + body_joint * TFP_SKIN_MATRIX, sizeof matrix);
       for (unsigned axis = 0; axis < 3; ++axis) {
         float grip = matrix[4 * axis + 3];
         for (unsigned j = 0; j < 3; ++j) {
-          CHECK(matrix[4 * axis + j] == raised.values[4 * j + axis]);
+          CHECK(fabsf(matrix[4 * axis + j] - (extended ? raised.values[4 * j + axis] : standard_axes[j][axis])) < .00001f);
           grip += matrix[4 * axis + j] * contact[j];
         }
-        CHECK(fabsf(grip - rig_world[13].values[12 + axis]) < .00001f);
+        CHECK(fabsf(grip - wrist.values[12 + axis] - (extended ? 0.f : standard_offset[axis])) < .00001f);
       }
       /* Once fully seated, no further replacement motion is applied for
        * this reload, even if the game updates the same graph again. */
