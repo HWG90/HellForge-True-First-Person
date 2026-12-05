@@ -964,9 +964,10 @@ static void test_fitted_liberator_thumb(void) {
           continue;
         }
         const TfpGraftMatrix a = tfp_graft_local_matrix(&stock[i]), b = tfp_graft_local_matrix(&fitted[i]);
-        /* At quarter weights the release curve visits 7/27, 20/27, then its full hold. */
+        /* The pad gains at most one degree of clearance between open and held. */
         const double expected[] = {0, 7.0 / 27, 20.0 / 27, 1, 1};
-        const double angle = 24 * TFP_OG_PI / 180 * expected[step];
+        const double clearance_degrees[] = {0, .5625, 1, .5625, 0};
+        const double angle = (24 * expected[step] + clearance_degrees[step]) * TFP_OG_PI / 180;
         for (unsigned axis = 0; axis < 3; ++axis) {
           const float *old = &a.values[4 * axis], *now = &b.values[4 * axis];
           /* Resolve the original and swung bases into the swing plane
