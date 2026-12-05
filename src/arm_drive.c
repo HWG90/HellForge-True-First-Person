@@ -4087,9 +4087,9 @@ static bool plant_arm_to_wrist(unsigned side, const TfpGraftMatrix *wrist, const
  * Vertical Grip on the way back from the magazine. The key positions are
  * distances to the settled wrist. Offsets are in the fitting's frame (mm),
  * rotations in the wrist's and each finger's own frame (degrees). */
-static bool grip_return_shape(double distance_mm, double out[11]) {
-  static const double distance[] = {0, 20, 42, 64, 88, 116, 155, 205};
-  static const double pose[][11] = {
+static bool grip_return_shape(double distance_mm, bool empty, double out[11]) {
+  static const double partial_keys[] = {0, 20, 42, 64, 88, 116, 155, 205};
+  static const double partial_pose[][11] = {
     {0},
     { .1, .7, 1.4, 2.2,-3.6, -.4, -3.0, -.5,  0, -1.2, -1.2},
     {8.3,2.7, 2.8, 9.5,-7.5,-5.9, -8.5,-4.3,  0, -3.3, -2.5},
@@ -4099,7 +4099,26 @@ static bool grip_return_shape(double distance_mm, double out[11]) {
     {21.9,6.1,15.3,15.0,-19.0,-22.3,-19.4,-7.7,-.5,-2.8,-9.3},
     {0}
   };
-  const size_t last = sizeof distance / sizeof distance[0] - 1;
+  /* The empty magazine animation approaches the same fitting from a different
+   * angle before the trigger hand operates the bolt. Distances are in mm. */
+  static const double empty_keys[] = {0, 11, 22, 35, 52, 74, 94, 120, 150, 180, 202, 245};
+  static const double empty_pose[][11] = {
+    {0},
+    {1.08, 0.02, -0.76, -0.08, -0.27, -0.02, -2.16, 0.01, 0.00, 0.00, 0.00},
+    {5.67, 0.52, -1.68, 2.15, -2.83, -1.13, -5.61, -1.70, 0.00, 0.00, -1.22},
+    {13.70, 1.77, -1.85, 6.83, -4.19, -3.98, -9.94, -4.72, 0.00, 0.00, -2.26},
+    {20.22, 4.67, -0.51, 13.21, -8.91, -7.38, -14.21, -8.84, 0.71, 0.00, -4.65},
+    {24.77, 7.42, 2.03, 18.00, -13.12, -8.18, -16.39, -11.96, 1.42, 0.00, -5.43},
+    {24.59, 8.03, 2.38, 18.20, -14.65, -7.58, -15.85, -13.57, 1.38, 0.00, -5.26},
+    {23.77, 7.76, 2.30, 17.59, -14.26, -7.33, -15.32, -13.11, 1.27, 0.00, -5.08},
+    {22.94, 7.49, 2.22, 16.98, -13.76, -7.08, -14.79, -12.66, 1.23, 0.00, -4.91},
+    {22.36, 7.30, 2.16, 16.56, -13.42, -6.90, -14.42, -12.34, 1.20, 0.00, -4.78},
+    {21.95, 7.17, 2.12, 16.25, -13.17, -6.77, -14.15, -12.11, 1.17, 0.00, -4.69},
+    {0}
+  };
+  const double *distance = empty ? empty_keys : partial_keys;
+  const double (*pose)[11] = empty ? empty_pose : partial_pose;
+  const size_t last = (empty ? sizeof empty_keys : sizeof partial_keys) / sizeof(double) - 1;
   if (!(distance_mm > 0 && distance_mm < distance[last])) return false;
   size_t i = 0;
   while (distance_mm > distance[i+1]) ++i;
@@ -4119,12 +4138,19 @@ static void apply_grip_return_pose(TfpGraftLocal *target, const TfpGraftMatrix *
   TfpGraftMatrix local = tfp_graft_relative(&wrist, mount);
   if (!tfp_graft_rigid(&local)) return;
   const double distance = grip_gap(local.values+12, tfp_vertical_grip_wrist.values+12);
+  const bool empty = d.grip.reload_start_ammo == RELOAD_AMMO_EMPTY;
+  /* During chambering the native finger animation keeps changing after the
+   * wrist seats. Blend into the fitted grasp as the support hand arrives. */
+  if (empty && distance < .012) {
+    const double t = fmin(1, (.012 - distance) / .010);
+    tfp_grip_fingers_close(&d.grip.fingers, target, t*t*(3-2*t), TFP_GF_THUMB_WRAPPED);
+  }
   if (distance <= .002) {
-    d.grip.aim_reload.grip_return_at = 0;
+    if (!empty) d.grip.aim_reload.grip_return_at = 0;
     return;
   }
   double offsets[11];
-  if (!grip_return_shape(distance*1000, offsets)) return;
+  if (!grip_return_shape(distance*1000, empty, offsets)) return;
   const TfpOgFrame basis = tfp_og_frame(&local);
   TfpOgFrame turned = basis;
   for (unsigned axis = 0; axis < 3; ++axis)

@@ -227,8 +227,32 @@ static bool clears_fitted_handle(void) {
     const double radians = atan2(f == TFP_GF_THUMB ? digit->basis[1] : -digit->basis[2], digit->basis[0]);
     if (fabs(radians*180/TFP_OG_PI-curl[f])>.01) return false;
   }
+  /* Seat the wrist on the rotated mount and start with extended digits.
+   * The bolt cycle should keep the grasp without moving either arm bone. */
+  const TfpGraftMatrix home = tfp_graft_product(&tfp_vertical_grip_wrist, &mount);
+  for (unsigned i = 0; i < 3; ++i) arm[0].values[12+i] += home.values[12+i] - after.values[12+i];
+  tfp_graft_set_local(&pose[joints[0]], &arm[0]);
+  TfpGraftLocal saved_arm[3];
+  for (unsigned i = 0; i < 3; ++i) saved_arm[i] = pose[joints[i]];
+  d.grip.reload_start_ammo = RELOAD_AMMO_EMPTY;
+  d.grip.fingers.ok = d.grip.fingers.fitted_grasp = true;
+  d.grip.aim_reload.grip_return_at = 123;
+  apply_grip_return_pose(pose, &mount);
+  if (d.grip.aim_reload.grip_return_at != 123) return false;
+  for (unsigned i = 0; i < 3; ++i)
+    if (memcmp(&pose[joints[i]], &saved_arm[i], sizeof saved_arm[i])) return false;
+  for (unsigned f = 0; f < TFP_GF_FINGERS; ++f)
+    for (unsigned k = 0; k < 3; ++k)
+      for (unsigned i = 0; i < 9; ++i)
+        if (fabs(pose[d.grip.fingers.joint[f][k]].basis[i] - tfp_vertical_grip_digit[3*f+k][i]) > .0001)
+          return false;
+  d.grip.reload_start_ammo = RELOAD_AMMO_CHAMBERED;
+  apply_grip_return_pose(pose, &mount);
+  if (d.grip.aim_reload.grip_return_at) return false;
   double sample[11];
-  return !grip_return_shape(0, sample) && !grip_return_shape(205, sample) && !grip_return_shape(NAN, sample);
+  if (!grip_return_shape(52, true, sample) || fabs(sample[2] + .51) > .001 ||
+      grip_return_shape(245, true, sample)) return false;
+  return !grip_return_shape(0, false, sample) && !grip_return_shape(205, false, sample) && !grip_return_shape(NAN, true, sample);
 }
 
 int main(void) {
