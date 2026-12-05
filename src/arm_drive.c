@@ -5122,8 +5122,10 @@ static TfpCarryTrialResult magazine_lift_pool(const Units *u, const TfpSnapshot 
   }
   const TfpCarryQueueWork work = {.messages=carry_pool.messages, .edits=carry_pool.edits, .missing=carry_pool.missing,
                                   .message_capacity=CARRY_MESSAGES, .graph_capacity=3};
-  const TfpCarryQueueResult result = tfp_carry_update_pool_result((const TfpCarryNativeScene *)scene,
+  TfpCarryQueueResult result = tfp_carry_update_pool_result((const TfpCarryNativeScene *)scene,
       carry_pool.copies, carry_pool.moves, 3, work, writer);
+  if (result == TFP_QUEUE_NO_GRAPH)
+    result = tfp_carry_submit_missing_magazine((const TfpCarryNativeScene *)scene, &carry_pool.copies[0], writer);
   ++lift_queue_counts[result];
   if (result != TFP_QUEUE_OK)
     return TFP_CARRY_TRIAL_REFUSED;

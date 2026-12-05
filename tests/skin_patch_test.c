@@ -500,6 +500,21 @@ static void test_carry_native_pool(void) {
   CHECK(!memcmp(before, corrected.matrices, sizeof before) && allocator.count == 1 &&
         worker[0].tail == (TfpCarryQueueLink *)(void *)allocator.packets[0] && !worker[1].first.next);
   CHECK(tfp_skin_message(allocator.packets[0], &corrected) && corrected.id == rig_lift[0].id && corrected.count == 2);
+
+  test_carry_init_queue(&worker[0], &allocator, 4);
+  test_carry_link(&worker[0], message(other_msg, 99, subset, 2, 40));
+  CHECK(tfp_carry_submit_missing_magazine(&scene, lift, test_carry_write_indices) == TFP_QUEUE_NO_GRAPH);
+  worker[0].kind = 3;
+  allocator.count = 0;
+  allocator.recycle_at = 1;
+  CHECK(tfp_carry_submit_missing_magazine(&scene, lift, test_carry_write_indices) == TFP_QUEUE_CHANGED);
+  CHECK(worker[0].tail == (TfpCarryQueueLink *)(void *)other_msg && !worker[0].tail->next);
+  allocator.recycle_at = 0;
+  allocator.count = 0;
+  CHECK(tfp_carry_submit_missing_magazine(&scene, lift, test_carry_write_indices) == TFP_QUEUE_OK);
+  CHECK(allocator.count == 1 && first(other_msg, 0) == 40 && first(other_msg, 1) == 52);
+  CHECK(tfp_skin_message(allocator.packets[0], &corrected) && corrected.id == lift[0].id && corrected.count == 2);
+  assert_matrix_close(unpack_palette_node(corrected.matrices), optic[0]);
 }
 
 int main(void) {

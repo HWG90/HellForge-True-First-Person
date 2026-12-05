@@ -219,6 +219,31 @@ static inline TfpCarryQueueResult tfp_carry_update_pool_result(const TfpCarryNat
   return TFP_QUEUE_OK;
 }
 
+/* Called only after a complete scan found no message for the local
+ * magazine, receiver or rig. A worker already carrying a native skin
+ * packet can also deliver the magazine's palette in this generation. */
+static inline TfpCarryQueueResult tfp_carry_submit_missing_magazine(const TfpCarryNativeScene *scene,
+    const TfpCarryCopyGraph *magazine, TfpCarryIndexedWriter writer) {
+  const TfpCarryNativePool *pool = scene->pool;
+  if (!pool || pool->queues > TFP_CARRY_POOL_QUEUES || pool->queues > pool->capacity ||
+      !magazine->worlds || !magazine->nodes || magazine->nodes > TFP_SKIN_MAX_NODES) return TFP_QUEUE_INVALID;
+  for (uint16_t q = 0; q < pool->queues; ++q) {
+    TfpCarryQueueState state = tfp_carry_bind_queue(scene, pool, q);
+    TfpSkinMessage native;
+    if (!state.queue || state.kind != 3 || !tfp_skin_message((uint8_t *)state.tail, &native)) continue;
+    TfpCarryMissingNodes pending = {.count = magazine->nodes};
+    for (uint32_t i = 0; i < pending.count; ++i) pending.indices[i] = (int32_t)i;
+    TfpCarryNativeQueue packet = {.allocator = state.allocator, .kind = state.kind};
+    packet.tail = packet.reader = &packet.first;
+    if (!tfp_carry_stage_message(&packet, magazine, &pending, writer)) return TFP_QUEUE_APPEND;
+    if (!tfp_carry_queue_unchanged(&state)) return TFP_QUEUE_CHANGED;
+    state.tail->next = packet.first.next;
+    state.queue->tail = packet.tail;
+    return TFP_QUEUE_OK;
+  }
+  return TFP_QUEUE_NO_GRAPH;
+}
+
 static inline bool tfp_carry_update_pool(const TfpCarryNativeScene *scene, const TfpCarryCopyGraph *graphs,
                                          const uint8_t *const *moves, unsigned graph_count, TfpCarryQueueWork work,
                                          TfpCarryIndexedWriter writer) {
