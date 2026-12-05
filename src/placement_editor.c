@@ -464,7 +464,8 @@ TfpEdResult tfp_editor_update(TfpEditor *e) {   /* :227-394 */
     if (!strcmp(action(e), "aim")) {
       /* Let the game see the aim release before the overlay consumes input. */
       plain(e, TFP_ED_S_SHOULDER_AIM, NULL, &r);
-      if (r.a.kind != TFP_ED_FALSE) return ok();
+      if (r.a.kind == TFP_ED_TRUE) return ok();
+      if (r.a.kind != TFP_ED_FALSE) return close_editor(e, "Shoulder aim state unavailable; placement editing cancelled", false);
     }
     if (enabled(e)) invoke(e, TFP_ED_C_GET_PLACEMENT, NULL, &r); else plain(e, TFP_ED_S_GET, NULL, &r);
     if (!valid(r.a.kind == TFP_ED_TABLE, &r.place)) return closef(e, "Saved placement unavailable: ", tostr_or(&r.b, "Invalid XYZ", scratch));

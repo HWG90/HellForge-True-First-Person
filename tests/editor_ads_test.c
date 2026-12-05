@@ -32,7 +32,7 @@ static TfpEditor *ed;
 static TfpEdPlace live;                                   /* the controller's placement (the hip's) */
 static TfpEdPlace stored[3]; static bool has_stored[3];   /* the store, by action: idle, aim, ads */
 static char saved_action[16]; static unsigned saves;
-static bool game_shoulder_aim;
+static TfpEdKind game_shoulder_aim;
 static struct { double x, y, wheel; bool click, enter, right; } input;
 static double clock_now = 10;
 static double revision;
@@ -53,7 +53,7 @@ static bool ed_call(void *user, TfpEdCall which, const TfpEdArgs *a, TfpEdReply 
     case TFP_ED_C_SET_PLACEMENT: live = tfp_editor_motion_controller_value(ed, &a->place); r->a.kind = TFP_ED_TRUE; return true; /* as src/wire_editor.c */
     case TFP_ED_C_GET_PLACEMENT: case TFP_ED_S_GET: r->a.kind = TFP_ED_TABLE; r->place = live; return true;
     case TFP_ED_S_TARGET: r->a.kind = r->b.kind = TFP_ED_TEXT; snprintf(r->a.s, sizeof r->a.s, "HYENA"); snprintf(r->b.s, sizeof r->b.s, "me"); return true;
-    case TFP_ED_S_SHOULDER_AIM: r->a.kind = game_shoulder_aim ? TFP_ED_TRUE : TFP_ED_FALSE; return true;
+    case TFP_ED_S_SHOULDER_AIM: r->a.kind = game_shoulder_aim; return true;
     case TFP_ED_S_GET_ACTION: case TFP_ED_S_BASELINE: {
       const int slot = action_slot(a->text);
       if (has_stored[slot]) { r->a.kind = TFP_ED_TABLE; r->place = stored[slot]; }
@@ -247,12 +247,18 @@ int main(void) {
   const TfpEdPlace saved_ads = stored[2];
   const TfpOpsSnapshot shoulder = {.shoulder_aim = true};
   const char *selected;
-  game_shoulder_aim = true;
+  game_shoulder_aim = TFP_ED_NIL;
+  CHECK(tfp_editor_motion_open(ed, "weapon", TFP_OPS_TRUE, &shoulder, &selected).r1.kind == TFP_ED_TRUE);
+  CHECK(frame() == 0 && frame() == 0);
+  CHECK(tfp_editor_is_clean(ed) && !tfp_editor_holds_draft(ed) && saves == 1);
+  CHECK(strstr(tfp_editor_status(ed), "aim state unavailable") != NULL);
+
+  game_shoulder_aim = TFP_ED_TRUE;
   CHECK(tfp_editor_motion_open(ed, "weapon", TFP_OPS_TRUE, &shoulder, &selected).r1.kind == TFP_ED_TRUE);
   CHECK(selected && !strcmp(selected, "aim"));
   for (int i = 0; i < 4; i++) CHECK(frame() == 0);
   CHECK(!strcmp(tfp_editor_phase(ed), "handoff") && saves == 1);
-  game_shoulder_aim = false;
+  game_shoulder_aim = TFP_ED_FALSE;
   for (int i = 0; i < 3; i++) CHECK(frame() == 0);
   CHECK(!strcmp(tfp_editor_phase(ed), "active") && !strcmp(tfp_editor_preview_action(ed), "aim"));
   CHECK(drag(900, 700, 1000, 700) == 0);
