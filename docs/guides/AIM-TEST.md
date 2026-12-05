@@ -221,6 +221,25 @@ placements as the original cycle.
 [Preview screenshot](/home/goose/.cache/tfp-normal-aim-release-edit.zp7snzqk/editor-normal-aim-preview.png) ·
 [Editor and action receipt](/home/goose/.cache/tfp-normal-aim-release-edit.zp7snzqk/verified-editor-aim.json)
 
+### Weapon round trip before aim release
+
+RC54 session `abff3c4d92fd4e0fa3df711ae82b0b82` kept the queued edit
+after a Page Up request in shoulder aim, a switch to the sidearm, and
+a switch back to the same fitted Liberator. Native samples showed
+shoulder aim held with the sidearm equipped. The old request opened
+on Aim release.
+
+The candidate in session `7b1195c623d44fc99f0b8ed5bfd78ebb`
+cancelled when the sidearm became the first-person target. The
+cancellation landed within one observer sample of that handoff in
+each Steady Arms setting. Returning to the Liberator and releasing
+Aim left the editor closed. A fresh Page Up request opened after
+Aim release in both takes, and Escape dismissed it without saving.
+
+[RC54 input receipts](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/editor-roundtrip-rc54-control.h0sxpp6T/liberator/steady-on-roundtrip/events.json) ·
+[Native aim and editor timing](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/editor-observed-swap-live.jqmr18U5/editor-roundtrip-comparison.json) ·
+[Matched weapon-swap footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/editor-observed-swap-live.jqmr18U5/shoulder-editor-roundtrip-comparison.mp4)
+
 ### Return to Normal aim while Aim stays held
 
 In Riggs’ Room, the regular rig at 90° Bodycam used an AR-23 Liberator
