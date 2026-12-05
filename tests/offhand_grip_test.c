@@ -981,6 +981,30 @@ static void test_fitted_liberator_thumb(void) {
     }
   }
 }
+static void test_standard_vertical_grasp(void) {
+  TfpGraft map;
+  uint32_t names[TFP_GRAFT_RIG_NODES];
+  TfpGraftLocal bind[TFP_GRAFT_JOINTS], pose[TFP_GRAFT_JOINTS];
+  TfpGripFingers fingers;
+  bind_locals(&map, names, bind);
+  CHECK(tfp_grip_fingers_find(&map, names, &fingers));
+  fingers.fitted_grasp = true;
+  for (unsigned step = 0; step <= 4; ++step) {
+    memcpy(pose, bind, sizeof pose);
+    tfp_grip_fingers_close(&fingers, pose, step * .25, TFP_GF_THUMB_WRAPPED);
+    if (!step) CHECK(!memcmp(pose, bind, sizeof pose));
+    for (unsigned digit = 0; digit < TFP_GF_FINGERS; ++digit)
+      for (unsigned joint = 0; joint < 3; ++joint) {
+        const unsigned i = fingers.joint[digit][joint];
+        CHECK(!memcmp(pose[i].position, bind[i].position, sizeof bind[i].position));
+        CHECK(!memcmp(pose[i].preserved, bind[i].preserved, sizeof bind[i].preserved));
+        const TfpGraftMatrix m = tfp_graft_local_matrix(&pose[i]);
+        CHECK(tfp_graft_rigid(&m));
+        if (step == 4) CHECK(!memcmp(pose[i].basis, tfp_vertical_grip_digit[3 * digit + joint], sizeof pose[i].basis));
+      }
+  }
+}
+
 static void test_fingers_on_bind(void) {
   TfpGraft g;
   uint32_t fn[TFP_GRAFT_RIG_NODES];
@@ -1719,6 +1743,7 @@ int main(void) {
   test_fingers();
   test_fingers_on_bind();
   test_fitted_liberator_thumb();
+  test_standard_vertical_grasp();
   test_thumb_straight_on_bind();
   test_anchor_and_poles();
   test_natural_hold();
