@@ -5107,22 +5107,23 @@ static TfpCarryTrialResult magazine_lift_pool(const Units *u, const TfpSnapshot 
     for (unsigned i=0;i<3;++i) at += contact[i]*body.values[4*i+j];
     shift.values[12+j] = blend*(wrist.values[12+j]-at);
   }
-  /* The magazine may have no native producer message while the receiver
-   * still has one. Use that local receiver's queue for missing magazine
-   * nodes. Its zero mask preserves every receiver matrix. */
-  static const uint8_t receiver_mask[TFP_SKIN_MAX_NODES] = {0};
+  /* A moving magazine or receiver can have no type-2 message of its
+   * own. The first-person rig is another producer for this exact local
+   * assembly. Zero masks keep the receiver and rig palettes untouched. */
+  static const uint8_t anchor_mask[TFP_SKIN_MAX_NODES] = {0};
   carry_pool.count = carry_pool.nodes = 0;
   if (!carry_pool_graph(mag->object, NULL, NULL, NULL) || carry_pool.nodes != 18 ||
-      !carry_pool_graph(u->weapon, receiver_mask, NULL, NULL) ||
-      !tfp_carry_prepare_graph_copies(carry_pool.graphs, carry_pool.ids, carry_pool.moves, 2, &shift,
+      !carry_pool_graph(u->weapon, anchor_mask, NULL, NULL) ||
+      !carry_pool_graph(u->rig, anchor_mask, NULL, NULL) ||
+      !tfp_carry_prepare_graph_copies(carry_pool.graphs, carry_pool.ids, carry_pool.moves, 3, &shift,
                                      carry_pool.posed, CARRY_NODES, carry_pool.copies)) {
     ++lift_queue_counts[TFP_LIFT_COPY];
     return TFP_CARRY_TRIAL_REFUSED;
   }
   const TfpCarryQueueWork work = {.messages=carry_pool.messages, .edits=carry_pool.edits, .missing=carry_pool.missing,
-                                  .message_capacity=CARRY_MESSAGES, .graph_capacity=2};
+                                  .message_capacity=CARRY_MESSAGES, .graph_capacity=3};
   const TfpCarryQueueResult result = tfp_carry_update_pool_result((const TfpCarryNativeScene *)scene,
-      carry_pool.copies, carry_pool.moves, 2, work, writer);
+      carry_pool.copies, carry_pool.moves, 3, work, writer);
   ++lift_queue_counts[result];
   if (result != TFP_QUEUE_OK)
     return TFP_CARRY_TRIAL_REFUSED;
