@@ -1514,15 +1514,16 @@ static __declspec(noinline) void casing_update(void *renderer, float delta) {
       float position[3];
       uintptr_t at;
       const char *reason;
-      bool pump;
-      TfpCasingResult result = tfp_arm_drive_take_scene_casing(owner, &at, position, &pump, &reason);
+      TfpEjectionKind kind;
+      TfpCasingResult result = tfp_arm_drive_take_scene_casing(owner, &at, position, &kind, &reason);
       if (result == TFP_CASING_CORRECTED && !tfp_win_write((void *)at, position, sizeof position)) {
         result = TFP_CASING_REFUSED;
         reason = "could not write the event position";
       }
       if (result == TFP_CASING_REFUSED)
         say("Casing trial refused an emit: %s", fresh ? reason : "expired before the scene update");
-      InterlockedIncrement(&(pump ? pump_casing_results : casing_results)[result]);
+      if (kind != TFP_BELT_LINK)
+        InterlockedIncrement(&(kind == TFP_PUMP_SHELL ? pump_casing_results : casing_results)[result]);
     }
   }
   ((void (*)(void *, float))casing_update_original)(renderer, delta);

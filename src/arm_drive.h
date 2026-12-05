@@ -640,8 +640,9 @@ TfpCasingResult tfp_arm_drive_align_casing(uintptr_t renderer, uint32_t particle
 void tfp_arm_drive_note_scene_casing(uintptr_t renderer, uint32_t particle, uintptr_t pose, const TfpGraftMatrix *queued);
 /* A zero renderer selects any pending event for timeout or state checks. */
 bool tfp_arm_drive_scene_casing_pending(uintptr_t renderer);
+typedef enum { TFP_SHELL, TFP_PUMP_SHELL, TFP_BELT_LINK } TfpEjectionKind;
 TfpCasingResult tfp_arm_drive_take_scene_casing(uintptr_t renderer, uintptr_t *position_at, float position[3],
-                                              bool *pump, const char **reason);
+                                              TfpEjectionKind *kind, const char **reason);
 void tfp_arm_drive_set_planted(bool on, unsigned stance, bool learn);
 void tfp_arm_drive_set_sprinting(bool on);
 void tfp_arm_drive_set_plant_melee(bool on);
