@@ -10366,3 +10366,14 @@ In Riggs’ Room run `af824d73a2234045a585b48b312fe28e`, the fitted standard Lib
 The surfaces touched on all 91 sampled candidate draws through seating. Final socket error was at most 0.026 mm. The fit applies to the standard magazine and standard Vertical Grip in hip view.
 
 Clean-launch run `4e9124871f064a9ea09b3aa3874549fe` loaded RC44 DLL `27eff0b6edf47d0bfefc46585a9e1f90aa1cfb32716d30c493d72dc099532f34`. Three already-strafing partial reloads finished with 31 rounds and the last-shot reload finished with 30. Each consumed one spare. Both the full install and the TFP-only upgrade imported the same DLL.
+
+RC44 session `f949ddbd94be43648ffd0e47940aeae3` tested changing shoulder aim during a fitted standard Liberator partial reload. The player was strafing before pressing reload in all four takes. The table uses the median surface separation among repeat samples of each draw, then takes the maximum over draws where the incoming magazine projects into the viewport before seating.
+
+| Shoulder aim input | Steady arms | Aim change after reload onset (s) | Draws with magazine in view | Peak glove gap (mm) |
+|---|---|---:|---:|---:|
+| Raise | Off | 0.906 | 27 | 96.16 |
+| Release | Off | 0.907 | 31 | 96.10 |
+| Raise | On | 0.925 | 22 | 103.56 |
+| Release | On | 0.907 | 31 | 97.74 |
+
+At peak separation, the replacement magazine had entered the bottom of the view and the whole support glove was still below the viewport in each take. Each reload finished at 31 rounds and consumed one spare. The RC44 render path discarded the original magazine reference and its grip-relative seat on an aim frame. The new fixture exercises both directions of shoulder-aim change, sustained hip and shoulder aim, empty and partial reloads, the two supported magazine bodies, and a native scope taking over mid-reload.
