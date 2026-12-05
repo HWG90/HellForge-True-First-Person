@@ -54,7 +54,9 @@ static bool ed_call(void *user, TfpEdCall which, const TfpEdArgs *a, TfpEdReply 
     case TFP_ED_C_RESULT: r->a.kind = TFP_ED_TABLE; snprintf(r->a.s, sizeof r->a.s, "running"); return true;
     case TFP_ED_C_SET_PLACEMENT: placement_writes++; live = tfp_editor_motion_controller_value(ed, &a->place); r->a.kind = TFP_ED_TRUE; return true; /* as src/wire_editor.c */
     case TFP_ED_C_GET_PLACEMENT: case TFP_ED_S_GET: r->a.kind = TFP_ED_TABLE; r->place = live; return true;
-    case TFP_ED_S_TARGET: r->a.kind = r->b.kind = TFP_ED_TEXT; snprintf(r->a.s, sizeof r->a.s, "%s", held_weapon); snprintf(r->b.s, sizeof r->b.s, "me"); return true;
+    case TFP_ED_S_TARGET:
+      if (!held_weapon) return true;
+      r->a.kind = r->b.kind = TFP_ED_TEXT; snprintf(r->a.s, sizeof r->a.s, "%s", held_weapon); snprintf(r->b.s, sizeof r->b.s, "me"); return true;
     case TFP_ED_S_SHOULDER_AIM: r->a.kind = game_shoulder_aim; return true;
     case TFP_ED_S_GET_ACTION: case TFP_ED_S_BASELINE: {
       const int slot = action_slot(a->text);
@@ -264,6 +266,19 @@ int main(void) {
   for (int i = 0; i < 3; i++) CHECK(frame() == 0);
   CHECK(tfp_editor_is_clean(ed) && placement_writes == before_swap && saves == 1);
   held_weapon = "HYENA";
+
+  /* A round trip during held aim also invalidates the queued request. */
+  game_shoulder_aim = TFP_ED_TRUE;
+  CHECK(tfp_editor_motion_open(ed, "weapon", TFP_OPS_TRUE, &shoulder, &selected).r1.kind == TFP_ED_TRUE);
+  CHECK(frame() == 0 && !strcmp(tfp_editor_phase(ed), "handoff"));
+  held_weapon = NULL;
+  CHECK(frame() == 0 && !strcmp(tfp_editor_phase(ed), "handoff"));
+  held_weapon = "SIDEARM";
+  CHECK(frame() == 0 && tfp_editor_is_clean(ed));
+  held_weapon = "HYENA";
+  game_shoulder_aim = TFP_ED_FALSE;
+  for (int i = 0; i < 3; i++) CHECK(frame() == 0);
+  CHECK(tfp_editor_is_clean(ed) && placement_writes == before_swap && saves == 1);
 
   game_shoulder_aim = TFP_ED_TRUE;
   CHECK(tfp_editor_motion_open(ed, "weapon", TFP_OPS_TRUE, &shoulder, &selected).r1.kind == TFP_ED_TRUE);
