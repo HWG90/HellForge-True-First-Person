@@ -10649,3 +10649,27 @@ HDR10 and the Gamescope relative cursor capture remained enabled.
 [RC4 reproduction](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc4-liberator-diagonal-control.iwTkBBLG/diagonal-visible-magazine-seat.json) ·
 [RC54 at the same cadence](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc54-liberator-diagonal-light.BUkTPqeB/diagonal-visible-magazine-seat.json) ·
 [Matched diagonal reload footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc54-liberator-diagonal-light.BUkTPqeB/diagonal-reload-comparison.mp4)
+
+### Verify the fitted Adjudicator during the same diagonal reload
+
+The running RC54 session `abff3c4d92fd4e0fa3df711ae82b0b82` used a duplicate
+of the fitted BR-14, with the flashlight Vertical Grip, 30-round
+magazine, Tube Red Dot and 8 mm Flash Hider. The game measured
+33.30–33.51 ms per draw. Each Steady Arms setting ran a partial
+reload moving forward-right and an empty reload moving forward-left
+in hip view. Camera motion confirmed both axes before and through
+reload. The four takes chambered and spent one magazine each.
+
+The reconstructed glove touched the magazine when it first came
+into view and through seating on all 11 sampled insertion draws
+per partial take and 13 per empty take. The support palm reached
+sustained foregrip contact 85.17–85.32 ms after the partial reload
+and 151.23–153.20 ms after the empty reload. From that contact
+through the measured return, the palm stayed within 4.50 mm of
+its settled pose. The original rifle returned with its original
+ammunition. Both arm settings stayed enabled after the test and
+the session continued on the verified RC54 DLL.
+
+[Diagonal grip measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc54-adjudicator-diagonal-light.g70ux7cV/diagonal-reload-score.json) ·
+[Same-draw magazine contact](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc54-adjudicator-diagonal-light.g70ux7cV/diagonal-visible-magazine-seat.json) ·
+[Forward-left empty reload footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc54-adjudicator-diagonal-light.g70ux7cV/adjudicator-diagonal-empty-reload.mp4)
