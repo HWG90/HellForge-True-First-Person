@@ -386,7 +386,7 @@ static bool diligence_keeps_a_clear_return_path(void) {
       fabs(diligence_return_lift(.060, 185) - .0205) < .00001 && diligence_return_lift(.060, 210) == 0;
 }
 
-static bool empty_handoff_stays_seated(const float *learned_wrist) {
+static bool empty_handoff_stays_seated(const float *learned_wrist, bool fitted_grasp) {
   const TfpGraftMatrix mount = {.values = {0,1,0,0, -1,0,0,0, 0,0,1,0, .08f,-.04f,.03f,1}};
   const TfpGraftMatrix identity = {.values = {[0]=1,[5]=1,[10]=1,[15]=1}};
   const TfpGraftMatrix open_finger = {.values = {0,1,0,0, -1,0,0,0, 0,0,1,0, 0,0,0,1}};
@@ -397,6 +397,7 @@ static bool empty_handoff_stays_seated(const float *learned_wrist) {
   const TfpGraftMatrix before = reach_wrist(arm);
   const float *reference = learned_wrist ? learned_wrist : tfp_vertical_grip_wrist.values + 12;
   d.vis.adjudicator_vertical_grip = learned_wrist != NULL;
+  d.grip.fingers.fitted_grasp = fitted_grasp;
   for (unsigned i = 0; i < 3; ++i)
     arm[0].values[12+i] += reference[i] - before.values[12+i];
   if (learned_wrist) memcpy(d.grip.aim_reload.hold, arm, sizeof arm);
@@ -430,6 +431,12 @@ static bool empty_handoff_stays_seated(const float *learned_wrist) {
   }
   if (!d.grip.aim_reload.empty_hold.seated) return false;
 
+  if (learned_wrist && fitted_grasp) {
+    pose[joints[0]].position[0] += .001f;
+    const float stable_position = pose[joints[0]].position[0];
+    keep_empty_grip_hold(pose, &mount);
+    if (pose[joints[0]].position[0] != stable_position) return false;
+  }
   d.grip.aim_reload.has_hold = false;
   const uint64_t reload_end = d.now + 16;
   for (; d.now <= reload_end + 64; d.now += 16) {
@@ -442,7 +449,7 @@ static bool empty_handoff_stays_seated(const float *learned_wrist) {
     if (fabsf(pose[joints[0]].position[0] - seated[joints[0]].position[0]) > .0001f ||
         pose[4].basis[0] < .999f || pose[35].position[0] != .12f) return false;
   }
-  for (; d.now <= reload_end + 256; d.now += 16) {
+  for (; d.now <= reload_end + 288; d.now += 16) {
     empty_grip_tick(true, false, RELOAD_AMMO_UNKNOWN);
     memcpy(pose, seated, sizeof pose);
     keep_empty_grip_hold(pose, &mount);
@@ -450,6 +457,7 @@ static bool empty_handoff_stays_seated(const float *learned_wrist) {
   if (d.grip.aim_reload.empty_hold.seated) return false;
   empty_grip_tick(false, false, RELOAD_AMMO_UNKNOWN);
   d.vis.adjudicator_vertical_grip = false;
+  d.grip.fingers.fitted_grasp = false;
   return !grip_return_active();
 }
 
@@ -548,8 +556,8 @@ int main(void) {
   if (!diligence_empty_approach_tracks_the_fitting()) { fputs("The empty Diligence approach missed the fitting or disturbed unrelated joints.\n", stderr); return 1; }
   const float flashlight_grip[] = {.020031f, .036575f, .010223f};
   const float standard_grip[] = {.005725f, .019244f, .009873f};
-  if (!empty_handoff_stays_seated(NULL) || !empty_handoff_stays_seated(flashlight_grip) ||
-      !empty_handoff_stays_seated(standard_grip)) {
+  if (!empty_handoff_stays_seated(NULL, true) || !empty_handoff_stays_seated(flashlight_grip, false) ||
+      !empty_handoff_stays_seated(standard_grip, true)) {
     fputs("The fitted grip dropped its empty-reload hold or retained an unrelated pose.\n", stderr);
     return 1;
   }

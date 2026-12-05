@@ -4338,6 +4338,7 @@ static void keep_empty_grip_hold(TfpGraftLocal *target, const TfpGraftMatrix *mo
   const TfpGraftMatrix wrist = reach_wrist(arm), local = tfp_graft_relative(&wrist, mount);
   if (!tfp_graft_rigid(&local)) return;
   const bool learned_grasp = d.vis.adjudicator_vertical_grip;
+  const bool preserve_seated_draw = learned_grasp && d.grip.fingers.fitted_grasp;
   const float *reference = tfp_vertical_grip_wrist.values + 12;
   if (learned_grasp) {
     if (!hold->seated) {
@@ -4350,11 +4351,13 @@ static void keep_empty_grip_hold(TfpGraftLocal *target, const TfpGraftMatrix *mo
     }
     reference = hold->wrist;
   }
-  const bool touching = grip_gap(local.values + 12, reference) <= (learned_grasp ? .004f : .002f);
+  const float gap = grip_gap(local.values + 12, reference);
+  const bool touching = gap <= (learned_grasp ? .004f : .002f);
   if (!hold->seated) {
     if (!empty_grip_contact_dwelled(hold, hold->chambered && touching, 16)) return;
     memcpy(hold->arm, arm, sizeof hold->arm);
     hold->arm[0] = tfp_graft_relative(&arm[0], mount);
+    if (preserve_seated_draw) memcpy(hold->wrist, local.values + 12, sizeof hold->wrist);
     for (unsigned digit = 0; digit < TFP_GF_FINGERS; ++digit)
       for (unsigned bone = 0; bone < 3; ++bone)
         hold->fingers[digit][bone] = tfp_graft_local_matrix(&target[d.grip.fingers.joint[digit][bone]]);
@@ -4365,9 +4368,21 @@ static void keep_empty_grip_hold(TfpGraftLocal *target, const TfpGraftMatrix *mo
 
   /* The closed bolt leaves the support hand back on the grip. Bridge the
    * end of the reload until ordinary carry is seated in the same frame. */
-  if (!hold->reloading && !hold->blend_at &&
-      (empty_grip_contact_dwelled(hold, touching, 35) || d.now - hold->reload_at >= 260))
+  if (preserve_seated_draw && !hold->blend_at) {
+    /* The standard Adjudicator can finish this reload already on the grip.
+     * Let that pose through and bridge only a departure during the handoff. */
+    const bool still_on_grip = gap <= .002f;
+    if (!hold->reloading && d.now - hold->reload_at >= 260) {
+      if (still_on_grip) {
+        *hold = (EmptyGripHold){0};
+        return;
+      }
+      hold->blend_at = d.now;
+    } else if (still_on_grip) return;
+  } else if (!hold->reloading && !hold->blend_at &&
+             (empty_grip_contact_dwelled(hold, touching, 35) || d.now - hold->reload_at >= 260)) {
     hold->blend_at = d.now;
+  }
   const uint64_t elapsed = hold->blend_at ? d.now - hold->blend_at : 0;
   if (elapsed >= 120) {
     *hold = (EmptyGripHold){0};
