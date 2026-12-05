@@ -2353,11 +2353,16 @@ static void vis_begin(const Units *u, bool drive_on) {
     }
   }
   if (fitted != 1) { v->no_grip++; return; }
-  uint64_t receiver_asset, grip_asset;
+  /* Fitted attachment instances can have a zero resource field. Identify
+   * the Vertical Grip by its named root and mesh in the 13-node model. */
+  uint64_t weapon_asset;
+  uintptr_t names;
+  uint32_t count, model_name, mesh_name;
   d.grip.fingers.wrapped_liberator_grip =
-      grip_node == 8 && rd(u->weapon + L_UNIT_RESOURCE, &receiver_asset, sizeof receiver_asset) &&
-      receiver_asset == UINT64_C(0x968211c0033dce64) && rd(grip + L_UNIT_RESOURCE, &grip_asset, sizeof grip_asset) &&
-      grip_asset == UINT64_C(0xf9df21c8e52cac95);
+      grip_node == 8 && u->weapon_descriptor && rd(u->weapon_descriptor, &weapon_asset, sizeof weapon_asset) &&
+      weapon_asset == LIBERATOR_RESOURCE && u32(grip + L_UNIT_NODES, &count) && count == 13 &&
+      ptr(grip + L_UNIT_NAMES, &names) && u32(names + 4 * 2, &model_name) && model_name == UINT32_C(0xc4a53c5e) &&
+      u32(names + 4 * 12, &mesh_name) && mesh_name == UINT32_C(0x3b086ad5);
   d.vis.on = true, d.vis.rig = u->rig, d.vis.rig_ref = u->rig_ref, d.vis.rig_worlds = rig_worlds, d.vis.camera = u->camera, d.vis.camera_ref = u->camera_ref;
   d.vis.body = u->body, d.vis.body_ref = u->body_ref;
   d.vis.grip = grip, d.vis.grip_ref = grip_ref, d.vis.grip_node = grip_node, d.vis.gun = u->weapon, d.vis.gun_ref = u->weapon_ref;
