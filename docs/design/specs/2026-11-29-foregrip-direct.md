@@ -10167,3 +10167,9 @@ RC37 session `9da299cb6e5e4301a5a0c3dc68d85f78` tested a three-attachment MG-43 
 ### MG-206 shoulder ejection
 
 RC37 session `0db059ecf2e64f5e97d0e3649303a5d8` tested a fitted heavy machine gun in Riggs’ Room. With Steady arms on and off, the first submitted casing matched node 18 and the first submitted belt link matched node 16 to the observer’s 0.001 mm reporting precision. This held for the stationary shot and both strafe directions in each mode. During the four strafing shots the previous ports were 32.1–35.3 mm away. The harness restored RC4 and verified the saved settings after capture.
+
+### Fitted Liberator reload through rapid turns on RC37
+
+Session `27d04fcb7a6340a0ba0112a77741edf5` repeated the RC25 tactical-reload route in Riggs’ Room. Four mounted attachments stayed on the Liberator. Each reload included a 56–58° yaw sweep, standing or strafing, with Steady arms on or off. The palm measurement uses the submitted support hand relative to the fitted foregrip and its own pre-reload position.
+
+All four takes returned to the grip three draws after the final reload draw, matching RC25. Across takes the gap narrowed from 38–41 mm on the final reload draw to 16–18 mm, then 4–5 mm, then below 0.1 mm. All draws in the scored windows were observed. After seating, per-draw median displacement stayed below 0.18 mm. One individual sample reached 21.95 mm on the Steady arms off strafe, 38 draws after seating. It was the last of 34 samples on that draw. The nearest captured frames bracketed it by −21.4 and +15.5 ms and showed the hand still on the grip. The recording cannot resolve the intervening instant.
