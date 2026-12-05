@@ -1626,6 +1626,13 @@ static void carry_pool_tick(uint64_t now) {
   tfp_render_slot_carry_counts(&applied, &refused);
   if (applied != last_applied || refused != last_refused) {
     say("Carry pool trial: %u applied, %u refused", applied, refused);
+    if (magazine_lift_trial) {
+      const uint32_t *counts = tfp_arm_drive_lift_queue_counts();
+      say("Magazine queue: ok=%u invalid=%u scan=%u bind=%u missing=%u plan=%u required=%u changed=%u append=%u wrist=%u copy=%u",
+          counts[TFP_QUEUE_OK], counts[TFP_QUEUE_INVALID], counts[TFP_QUEUE_SCAN], counts[TFP_QUEUE_BIND],
+          counts[TFP_QUEUE_NO_GRAPH], counts[TFP_QUEUE_PLAN], counts[TFP_QUEUE_REQUIRED], counts[TFP_QUEUE_CHANGED],
+          counts[TFP_QUEUE_APPEND], counts[TFP_LIFT_WRIST], counts[TFP_LIFT_COPY]);
+    }
     last_applied = applied, last_refused = refused;
   }
 }

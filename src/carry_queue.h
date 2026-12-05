@@ -156,19 +156,24 @@ static inline bool tfp_carry_find_queue_messages(const TfpCarryNativeQueue *queu
   return false;
 }
 
+typedef enum {
+  TFP_QUEUE_OK, TFP_QUEUE_INVALID, TFP_QUEUE_SCAN, TFP_QUEUE_BIND, TFP_QUEUE_NO_GRAPH,
+  TFP_QUEUE_PLAN, TFP_QUEUE_REQUIRED, TFP_QUEUE_CHANGED, TFP_QUEUE_APPEND
+} TfpCarryQueueResult;
+
 /* Entry point for an exclusively held, unpublished native producer pool.
  * The caller supplies the build-qualified writer (its original trampoline
  * if there is an active skin hook) and the already bound current assembly. */
-static inline bool tfp_carry_update_pool(const TfpCarryNativeScene *scene, const TfpCarryCopyGraph *graphs,
+static inline TfpCarryQueueResult tfp_carry_update_pool_result(const TfpCarryNativeScene *scene, const TfpCarryCopyGraph *graphs,
                                          const uint8_t *const *moves, unsigned graph_count, TfpCarryQueueWork work,
                                          TfpCarryIndexedWriter write_indices) {
   if (!scene || !scene->pool || !graphs || !moves || !graph_count || graph_count > work.graph_capacity ||
       work.required_graphs > graph_count || !work.messages || !work.edits ||
-      !work.missing || !work.message_capacity) return false;
+      !work.missing || !work.message_capacity) return TFP_QUEUE_INVALID;
   const TfpCarryNativePool *pool = scene->pool;
   const uint16_t num_queues = pool->queues;
   const uint32_t generation = pool->generation;
-  if (num_queues > TFP_CARRY_POOL_QUEUES || num_queues > pool->capacity) return false;
+  if (num_queues > TFP_CARRY_POOL_QUEUES || num_queues > pool->capacity) return TFP_QUEUE_INVALID;
   unsigned used = 0;
   struct { TfpCarryQueueState state; TfpCarryNativeQueue detached; } batches[TFP_CARRY_POOL_QUEUES + 2];
   unsigned batch_count = 0;
@@ -177,19 +182,20 @@ static inline bool tfp_carry_update_pool(const TfpCarryNativeScene *scene, const
     const TfpCarryNativeQueue *queue = tfp_carry_pool_queue(pool, index);
     const unsigned prior = used;
     if (!queue || !tfp_carry_find_queue_messages(queue, graphs, graph_count, work.messages,
-                                                   work.message_capacity, &used)) return false;
+                                                   work.message_capacity, &used)) return TFP_QUEUE_SCAN;
     if (used == prior) continue;
     TfpCarryQueueState state = tfp_carry_bind_queue(scene, pool, index);
-    if (!state.scene || state.generation != generation || state.count != num_queues) return false;
+    if (!state.scene || state.generation != generation || state.count != num_queues) return TFP_QUEUE_BIND;
     batches[batch_count].state = state;
     TfpCarryNativeQueue *detached = &batches[batch_count++].detached;
     *detached = (TfpCarryNativeQueue){.allocator = state.allocator, .kind = state.kind};
     detached->tail = detached->reader = &detached->first;
   }
-  if (!batch_count || !tfp_carry_plan_pool(work.messages, used, graphs, moves, graph_count, work.edits, work.missing))
-    return false;
+  if (!batch_count) return TFP_QUEUE_NO_GRAPH;
+  if (!tfp_carry_plan_pool(work.messages, used, graphs, moves, graph_count, work.edits, work.missing))
+    return TFP_QUEUE_PLAN;
   for (unsigned g = 0; g < work.required_graphs; ++g)
-    if (!work.missing[g].queue) return false;
+    if (!work.missing[g].queue) return TFP_QUEUE_REQUIRED;
   for (unsigned g = 0; g < graph_count; ++g) {
     const TfpCarryMissingNodes *pending = &work.missing[g];
     if (!pending->count) continue;
@@ -197,11 +203,11 @@ static inline bool tfp_carry_update_pool(const TfpCarryNativeScene *scene, const
     if (pending->queue) {
       while (batch < batch_count && (uintptr_t)batches[batch].state.queue != pending->queue) ++batch;
     }
-    if (batch == batch_count || !tfp_carry_queue_unchanged(&batches[batch].state) ||
-        !tfp_carry_stage_message(&batches[batch].detached, &graphs[g], pending, write_indices)) return false;
+    if (batch == batch_count || !tfp_carry_queue_unchanged(&batches[batch].state)) return TFP_QUEUE_CHANGED;
+    if (!tfp_carry_stage_message(&batches[batch].detached, &graphs[g], pending, write_indices)) return TFP_QUEUE_APPEND;
   }
   for (unsigned b = 0; b < batch_count; ++b)
-    if (!tfp_carry_queue_unchanged(&batches[b].state)) return false;
+    if (!tfp_carry_queue_unchanged(&batches[b].state)) return TFP_QUEUE_CHANGED;
   tfp_carry_apply_queue(work.edits, used);
   for (unsigned b = 0; b < batch_count; ++b) {
     const TfpCarryQueueState *state = &batches[b].state;
@@ -210,7 +216,13 @@ static inline bool tfp_carry_update_pool(const TfpCarryNativeScene *scene, const
     state->tail->next = detached->first.next;
     state->queue->tail = detached->tail;
   }
-  return true;
+  return TFP_QUEUE_OK;
+}
+
+static inline bool tfp_carry_update_pool(const TfpCarryNativeScene *scene, const TfpCarryCopyGraph *graphs,
+                                         const uint8_t *const *moves, unsigned graph_count, TfpCarryQueueWork work,
+                                         TfpCarryIndexedWriter writer) {
+  return tfp_carry_update_pool_result(scene, graphs, moves, graph_count, work, writer) == TFP_QUEUE_OK;
 }
 
 #endif

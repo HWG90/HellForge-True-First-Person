@@ -4930,6 +4930,11 @@ typedef struct {
 } MagazineLift;
 static bool magazine_lift_trial;
 static MagazineLift magazine_lift;
+static uint32_t lift_queue_counts[TFP_LIFT_COUNT];
+
+const uint32_t *tfp_arm_drive_lift_queue_counts(void) {
+  return lift_queue_counts;
+}
 
 void tfp_arm_drive_set_magazine_lift(bool enabled) {
   magazine_lift_trial = enabled;
@@ -5079,7 +5084,10 @@ static TfpCarryTrialResult magazine_lift_pool(const Units *u, const TfpSnapshot 
   blend *= blend*(3-2*blend);
   TfpGraftMatrix wrist, shift = {.values = {[0]=1,[5]=1,[10]=1,[15]=1}};
   uintptr_t scene;
-  if (!world_of(u->rig, RIG_HAND, &wrist) || !ptr(u->world + TFP_SKIN_WORLD_SCENE, &scene)) return TFP_CARRY_TRIAL_REFUSED;
+  if (!world_of(u->rig, RIG_HAND, &wrist) || !ptr(u->world + TFP_SKIN_WORLD_SCENE, &scene)) {
+    ++lift_queue_counts[TFP_LIFT_WRIST];
+    return TFP_CARRY_TRIAL_REFUSED;
+  }
   const float contact[3] = {-.048748f,-.054618f,-.149569f};
   for (unsigned j=0;j<3;++j) {
     float at = body.values[12+j];
@@ -5094,11 +5102,16 @@ static TfpCarryTrialResult magazine_lift_pool(const Units *u, const TfpSnapshot 
   if (!carry_pool_graph(mag->object, NULL, NULL, NULL) || carry_pool.nodes != 18 ||
       !carry_pool_graph(u->weapon, receiver_mask, NULL, NULL) ||
       !tfp_carry_prepare_graph_copies(carry_pool.graphs, carry_pool.ids, carry_pool.moves, 2, &shift,
-                                     carry_pool.posed, CARRY_NODES, carry_pool.copies))
+                                     carry_pool.posed, CARRY_NODES, carry_pool.copies)) {
+    ++lift_queue_counts[TFP_LIFT_COPY];
     return TFP_CARRY_TRIAL_REFUSED;
+  }
   const TfpCarryQueueWork work = {.messages=carry_pool.messages, .edits=carry_pool.edits, .missing=carry_pool.missing,
                                   .message_capacity=CARRY_MESSAGES, .graph_capacity=2};
-  if (!tfp_carry_update_pool((const TfpCarryNativeScene *)scene, carry_pool.copies, carry_pool.moves, 2, work, writer))
+  const TfpCarryQueueResult result = tfp_carry_update_pool_result((const TfpCarryNativeScene *)scene,
+      carry_pool.copies, carry_pool.moves, 2, work, writer);
+  ++lift_queue_counts[result];
+  if (result != TFP_QUEUE_OK)
     return TFP_CARRY_TRIAL_REFUSED;
   magazine_lift.finished = distance < .012f;
   return TFP_CARRY_TRIAL_APPLIED;

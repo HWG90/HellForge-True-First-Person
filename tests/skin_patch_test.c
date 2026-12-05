@@ -432,7 +432,7 @@ static void test_carry_native_pool(void) {
   CHECK(allocator.count == 0 && !tail->next && first(receiver_msg, 0) == 20);
   memset(receiver_msg + 0x20 + 0x14, 0, sizeof metadata_in_matrices);
   worker[1].reader = worker[1].tail;
-  CHECK(!tfp_carry_update_pool(&scene, graphs, moves, 3, work, test_carry_write_indices));
+  CHECK(tfp_carry_update_pool_result(&scene, graphs, moves, 3, work, test_carry_write_indices) == TFP_QUEUE_SCAN);
   CHECK(allocator.count == 0 && !tail->next && first(rig_msg, 1) == 42);
   worker[1].reader = &worker[1].first;
   allocator.fail_at = 2;
@@ -478,7 +478,7 @@ static void test_carry_native_pool(void) {
   const uint8_t unchanged[] = {0, 0, 0};
   const uint8_t *lift_moves[] = {NULL, unchanged};
   allocator.count = 0;
-  CHECK(!tfp_carry_update_pool(&scene, lift, lift_moves, 2, work, test_carry_write_indices));
+  CHECK(tfp_carry_update_pool_result(&scene, lift, lift_moves, 2, work, test_carry_write_indices) == TFP_QUEUE_NO_GRAPH);
   test_carry_link(&worker[1], message(receiver_msg, 12, subset, 2, 20));
   CHECK(tfp_skin_message(receiver_msg, &corrected));
   uint8_t before[2 * TFP_SKIN_MATRIX];
