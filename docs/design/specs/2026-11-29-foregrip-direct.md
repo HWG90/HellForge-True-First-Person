@@ -10103,3 +10103,9 @@ Candidate run `6be76a7a5c3f4ecd8ae60e4399a0e27b` repeated the four holds with th
 RC31 session `b52827fa26eb478aa139cb1c39115111` reproduced the one-frame forearm flash with Steady arms off on the 80 ms tap. The corresponding footage with Steady arms on held the sleeve in place. The support-hand-only path still rejected its last fitted hip pose on entering shoulder aim.
 
 Session `e866d5751e8047658182db7867d65529` repeated the 80, 130, 200 and 800 ms inputs in each mode with the same four mounted parts. The sleeve stayed visible across all eight entries. The largest sampled displacement of the palm contact point relative to its pre-entry position on the foregrip was 0.233 mm with Steady arms on and 0.173 mm with it off. Each scored window included consecutive draws. The range lighting differed between sessions. Comparisons used adjacent frames within each recording.
+
+### Releasing shoulder aim during the Adjudicator’s regrip
+
+RC32 run `6e9b33718f3e4c0d953d3ece1fa56cad` compared two strafing tactical reloads on the fitted Adjudicator in both Steady arms modes. Pressing Aim about 67 ms into the reload and releasing it during the hand’s return restarted the reach about 25 mm from the grip. The palm regained sustained contact 433–435 ms after the last reload draw. Releasing Aim earlier, while the hand was away on the reload, gave a 200–201 ms return.
+
+In run `2ff11a2fccae4062ae2df2eac745175f`, the returning hand finished the reach before rotating between holds that meet at the same contact point. The late-release takes regained contact in 199 ms with each arm setting. The early-release controls took 200–202 ms. All four reloads reached 31 rounds, used one spare magazine, and moved the palm about 570 mm from the grip during the reload. Contact means four consecutive draws within 0.5 mm of the observed pre-reload contact point.
