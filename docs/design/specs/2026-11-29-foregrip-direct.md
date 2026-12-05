@@ -10353,3 +10353,14 @@ Trial `86a926b` used the same native worker allocation path as the game's scene 
 Fitted Penetrator run `b2f2f27ff17c4bb2933925953337cb47` used the standard Vertical Grip and extended magazine. With Steady arms off, the loaded magazine and glove first appeared together at 1.124 s. Their surfaces touched on all 27 sampled draws through seating at 1.354 s. With Steady arms on, the corresponding times were 1.266 and 1.503 s, with contact on all 28 draws. The glove last touched the seated magazine 252 and 253 ms after seating, respectively.
 
 Clean-launch session `b4005ebb701447fd9d5292b3948d000b` loaded RC43 DLL `5dbd1e7d94646e12e3203c1888927569b5ba4278b5818eb038687c90e52865b3` with the magazine, carry, hand and draw diagnostic files absent. The fitted standard Liberator completed three moving partial reloads, with Steady arms on, off and on again, each ending at 31 rounds and consuming one spare. Firing the last round immediately before reloading ended at 30. The warmed Steady arms off recording showed the support glove carrying the magazine into view. The largest captured frame interval during that pickup was 17.3 ms. Fresh and upgrade imports in the launcher installed the same DLL hash.
+
+In Riggs’ Room run `af824d73a2234045a585b48b312fe28e`, the fitted standard Liberator used build `38a6e4c`. The partial reload began after strafing had started. The table reports the deepest glove penetration into the incoming magazine from first appearance through seating. Rotations are peak magazine orientation changes over 1/60 second, interpolated between recorded draws.
+
+| Take | RC43 depth (mm) | Candidate depth (mm) | RC43 rotation (°) | Candidate rotation (°) |
+|---|---:|---:|---:|---:|
+| steady-on-first | 10.85 | 6.88 | 10.41 | 8.49 |
+| steady-off-straight | 11.06 | 6.56 | 8.96 | 8.66 |
+| steady-off-turn | 11.90 | 6.50 | 8.64 | 8.61 |
+| steady-on-straight | 11.86 | 6.89 | 8.66 | 8.66 |
+
+The surfaces touched on all 91 sampled candidate draws through seating. Final socket error was at most 0.026 mm. The fit applies to the standard magazine and standard Vertical Grip in hip view.
