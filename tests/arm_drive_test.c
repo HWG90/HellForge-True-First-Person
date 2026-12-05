@@ -7005,7 +7005,7 @@ static void test_planted_fitted_contact(bool enabled) {
 
 typedef enum {
   RELOAD_STANDARD, RELOAD_BR14_TACTICAL_ARMS_OFF, RELOAD_BR14_TACTICAL, RELOAD_BR14_EMPTY, RELOAD_PENETRATOR_EMPTY,
-  RELOAD_LIBERATOR_TACTICAL, RELOAD_LIBERATOR_EARLY_EXIT, RELOAD_LIBERATOR_EMPTY, RELOAD_LIBERATOR_EMPTY_ARMS_OFF, RELOAD_ERUPTOR_BRACE, RELOAD_ERUPTOR_TACTICAL, RELOAD_ERUPTOR_ALREADY_REACHING, RELOAD_OTHER_DESCRIPTOR
+  RELOAD_LIBERATOR_TACTICAL, RELOAD_LIBERATOR_ELBOW, RELOAD_LIBERATOR_EARLY_EXIT, RELOAD_LIBERATOR_EMPTY, RELOAD_LIBERATOR_EMPTY_ARMS_OFF, RELOAD_ERUPTOR_BRACE, RELOAD_ERUPTOR_TACTICAL, RELOAD_ERUPTOR_ALREADY_REACHING, RELOAD_OTHER_DESCRIPTOR
 } ReloadFixture;
 
 static void test_hip_reload_regrip(ReloadFixture fixture) {
@@ -7039,7 +7039,8 @@ static void test_hip_reload_regrip(ReloadFixture fixture) {
   const uintptr_t feed = 0x9002b0000ULL, reserve = 0x9002c0000ULL;
   const bool empty = fixture == RELOAD_BR14_EMPTY || fixture == RELOAD_PENETRATOR_EMPTY ||
                      empty_liberator || fixture == RELOAD_ERUPTOR_BRACE || fixture == RELOAD_OTHER_DESCRIPTOR;
-  const bool liberator_tactical = fixture == RELOAD_LIBERATOR_TACTICAL || fixture == RELOAD_LIBERATOR_EARLY_EXIT;
+  const bool liberator_elbow = fixture == RELOAD_LIBERATOR_ELBOW;
+  const bool liberator_tactical = liberator_elbow || fixture == RELOAD_LIBERATOR_TACTICAL || fixture == RELOAD_LIBERATOR_EARLY_EXIT;
   const bool tactical = fixture == RELOAD_BR14_TACTICAL || liberator_tactical;
   if (fixture != RELOAD_STANDARD) {
     TfpSnapshot snapshot;
@@ -7076,11 +7077,39 @@ static void test_hip_reload_regrip(ReloadFixture fixture) {
     tfp_arm_drive_set_hand_trace(false);
     return;
   }
+  /* Two elbow bends reach the same trigger with the same wrist orientation. */
+  TfpGraftLocal trigger_upper = REST, trigger_fore = REST, trigger_wrist = REST;
+  if (liberator_elbow) {
+    trigger_fore.position[0] = trigger_wrist.position[0] = .28f;
+    const TfpGraftLocal bent = tfp_graft_bend_z(trigger_fore, 90);
+    const TfpGraftLocal rest_hand = tfp_graft_bend_z(trigger_wrist, -90);
+    put(locals_of(RIG) + 64 * 30, &trigger_upper, 64);
+    put(locals_of(RIG) + 64 * 32, &bent, 64);
+    put(locals_of(RIG) + 64 * 34, &rest_hand, 64);
+  }
   for (uint64_t now = 1000; now < 2800; now += 16) planted_draw(now);
   const TfpArmHands carry = planted_draw(2800);
   CHECK(carry.has_reach);
 
   reload_flag(true);
+  if (liberator_elbow) {
+    trigger_upper = tfp_graft_bend_z(trigger_upper, 90);
+    trigger_fore = tfp_graft_bend_z(trigger_fore, -90);
+    put(locals_of(RIG) + 64 * 30, &trigger_upper, 64);
+    put(locals_of(RIG) + 64 * 32, &trigger_fore, 64);
+    put(locals_of(RIG) + 64 * 34, &trigger_wrist, 64);
+    TfpArmHands entry, drawn;
+    for (uint64_t now = 2816; now <= 3120; now += 16) {
+      drawn = planted_draw_pair(now, &entry);
+      CHECK(drawn.reloading && drawn.right_plant == 1);
+      CHECK(hand_trace_gap(carry.right_wrist, drawn.right_wrist) < .002f);
+    }
+    CHECK(hand_trace_gap(carry.right_elbow, entry.right_elbow) > .35f);
+    CHECK(hand_trace_gap(drawn.right_elbow, entry.right_elbow) < .01f);
+    reload_flag(false);
+    tfp_arm_drive_set_hand_trace(false);
+    return;
+  }
   if (forward_brace) {
     const bool supported = eruptor;
     tfp_arm_drive_set_planted(true, TFP_ARM_REST_NONE, false);
@@ -7919,6 +7948,7 @@ int main(int argc, char **argv) {
   test_hip_reload_regrip(RELOAD_BR14_EMPTY);
   test_hip_reload_regrip(RELOAD_PENETRATOR_EMPTY);
   test_hip_reload_regrip(RELOAD_LIBERATOR_TACTICAL);
+  test_hip_reload_regrip(RELOAD_LIBERATOR_ELBOW);
   test_hip_reload_regrip(RELOAD_LIBERATOR_EARLY_EXIT);
   test_hip_reload_regrip(RELOAD_LIBERATOR_EMPTY);
   test_hip_reload_regrip(RELOAD_LIBERATOR_EMPTY_ARMS_OFF);
