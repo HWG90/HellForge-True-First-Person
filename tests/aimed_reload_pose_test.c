@@ -599,6 +599,12 @@ static bool penetrator_clearance_stays_with_the_magazine(void) {
 }
 
 int main(void) {
+  if (trigger_grasp_weight(.016f, 0, 0) != 0 || trigger_grasp_weight(.016f, 24, 45) != 1 ||
+      trigger_grasp_weight(.028f, 40, 0) != 0 || trigger_grasp_weight(.016f, 40, 85) != 0 ||
+      fabsf(trigger_grasp_weight(.024f, 40, 0) - .5f) > .0001f) {
+    fputs("Trigger-side contact must enter and release smoothly within the reload window.\n", stderr);
+    return 1;
+  }
   if (penetrator_seating_weight(.126f, 0) != 0 || penetrator_seating_weight(0, .056f) != 0 ||
       penetrator_seating_weight(.001f, .010f) != 1 ||
       fabsf(penetrator_seating_weight(.0775f, .0385f) - .25f) > .00001f) {
