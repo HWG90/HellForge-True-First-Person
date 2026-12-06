@@ -587,6 +587,52 @@ static void test_fitted_raise_anchor_after_contact(unsigned fps) {
   CHECK(limited && gap(previous.u.p, s.anchor) < .0005);
 }
 
+static void test_fitted_raise_into_reach(unsigned fps) {
+  const double dt = 1.0 / fps, length = UPPER + LOWER;
+  const Arm base = model();
+  const World native = world(&base);
+  double basis[3][3], grip[3];
+  tfp_og_identity(basis);
+  around(length * 1.28, 0, 0, grip);
+  TfpGraftMatrix target = target_at(grip, basis);
+  TfpOffhand s;
+  tfp_offhand_reset(&s);
+  s.track_target = s.pinned = s.has_anchor = s.limit_raise_anchor = true;
+  memcpy(s.anchor, SHOULDER, sizeof s.anchor);
+  s.anchor[1] += .16;
+  Arm arm;
+  Arm previous_arm = base;
+  World previous = native;
+  unsigned settled_at = 0;
+  for (unsigned i = 0; i < fps; ++i) {
+    TfpOffhandResult result = run(&s, &arm, &target, true, dt, 1);
+    const World current = world(&arm);
+    CHECK(gap(current.u.p, previous.u.p) <= TFP_OG_SHOULDER_MPS * dt + 1e-5);
+    if (!settled_at) {
+      const double limit = TFP_OG_TURN_DPS * dt + .01;
+      CHECK(degrees(&arm.upper, &previous_arm.upper) <= limit && degrees(&arm.fore, &previous_arm.fore) <= limit &&
+            degrees(&arm.hand, &previous_arm.hand) <= limit);
+      if (result.reason == TFP_OG_HELD) settled_at = i + 1;
+    }
+    previous_arm = arm;
+    previous = current;
+  }
+  CHECK(settled_at > 0 && gap(previous.h.p, grip) < .0005);
+  printf("offhand grip: a fitted raise acquired from outside reach in %.0f ms at %u FPS\n", 1000.0*settled_at/fps, fps);
+
+  tfp_offhand_reset(&s);
+  s.track_target = s.pinned = s.has_anchor = s.limit_raise_anchor = true;
+  const double native_reach = gap(native.h.p, SHOULDER);
+  for (unsigned i = 0; i < 3; ++i) {
+    const double direction = (native.h.p[i] - SHOULDER[i]) / native_reach;
+    s.anchor[i] = SHOULDER[i] + .16 * direction;
+    grip[i] = SHOULDER[i] + length * 1.45 * direction;
+  }
+  target = target_at(grip, basis);
+  CHECK(run(&s, &arm, &target, true, dt, fps).reason == TFP_OG_OUT_OF_REACH);
+  CHECK(!memcmp(&arm, &base, sizeof arm));
+}
+
 static void test_shoulder_speed(void) {
   TfpOffhand s;
   tfp_offhand_reset(&s);
@@ -1769,6 +1815,9 @@ int main(void) {
   test_fitted_raise_anchor_after_contact(30);
   test_fitted_raise_anchor_after_contact(60);
   test_fitted_raise_anchor_after_contact(120);
+  test_fitted_raise_into_reach(30);
+  test_fitted_raise_into_reach(60);
+  test_fitted_raise_into_reach(120);
   test_shoulder_speed();
   test_reload_wrist_turn_in_grip_space();
   test_shoulder_reload_landing();

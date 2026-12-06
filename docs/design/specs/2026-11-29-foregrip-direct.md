@@ -11915,3 +11915,38 @@ during these hip handoffs.
 [Sidearm swap through the follow-up shot](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/diligence-interrupted-retest.Bf2WmE/diligence-sidearm-resumed-reload.mp4) ·
 [Insertion and grip timing](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/diligence-interrupted-retest.Bf2WmE/diligence-reload-comparison.json) ·
 [Movement and camera measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/diligence-interrupted-retest.Bf2WmE/stride-cadence-results.json)
+
+### Recover the fitted Eruptor support grip after a sidearm swap
+
+Session `7c0e89d6878c40cca469b33a64cd8792` tested the fitted R-36
+Eruptor at 120 FPS. The trigger hand changed the magazine and the
+support palm stayed within 0.19 mm of its settled grip through both
+uninterrupted diagonal reloads. Each interrupted take switched to
+the sidearm with the old magazine out and a round chambered. After
+returning to the rifle, the support palm stayed about 245 mm from
+the grip for the 353–392 ms before reload resumed. It remained more
+than 5 mm away on all 167–168 sampled resumed-reload draws.
+
+During the raise, the reach solver limited the shoulder to one
+draw’s travel. It then refused the grip from that intermediate
+position, leaving the shoulder where it started. The solver now
+begins the bounded reach when the intended anchor is close enough
+to reach the grip. It keeps the acquisition speed limits until the
+hand settles. The regression fixture reaches the grip in 317–333 ms
+at 30, 60 and 120 FPS, preserves shoulder and joint speed limits,
+and still refuses a target beyond the intended anchor’s reach.
+[Eruptor control measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-interrupted-diagonal.sHLTLi/eruptor-palm-and-trigger.json)
+
+The patched DLL repeated both directions and Steady Arms settings at
+120 FPS in session `a24c626183ff4c969ced117547bf9db9`. After each swap
+the support palm returned to within 0.12 mm of its fitted position
+before reload resumed. The largest adjacent-draw palm steps during
+the raise were 9.87 mm with Steady Arms off and 10.03 mm with it on.
+The palm stayed within 0.15 mm on all 168 sampled resumed-reload
+draws in both takes. The uninterrupted controls stayed within
+0.20 mm. All four loads reached six rounds and fired the follow-up.
+The rifle return during the swaps peaked at 34.95–37.04 mm, with
+the FOV at 90°. The candidate quit cleanly.
+[Before-and-after footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-raise-retest.kdKeIh/eruptor-support-grip-comparison.mp4) ·
+[Patched support and trigger measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-raise-retest.kdKeIh/eruptor-palm-and-trigger.json) ·
+[Patched return camera steps](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-raise-retest.kdKeIh/stride-cadence-results.json)

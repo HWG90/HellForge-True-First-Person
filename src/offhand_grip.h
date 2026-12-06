@@ -192,6 +192,7 @@ typedef struct TfpOffhand {
   bool release_with_animation; /* yield to the native magazine reach while removing the fitted grip correction */
   bool track_target;      /* follow a confirmed first-person grip directly once the hand is fully planted */
   bool limit_raise_anchor; /* solve from the shoulder position attainable on this fitted draw */
+  bool advancing_raise; /* still acquiring a grip that started beyond the shoulder's current reach */
   bool native_carry_return; /* fitted hip reload ended and the native wrist has reached carry */
   bool has_carry_wrist;
   double carry_wrist[3][3]; /* presented wrist rotation in the fitted grip frame */
@@ -682,7 +683,9 @@ static inline TfpOffhandResult tfp_offhand_step(TfpOffhand *s, TfpGraftMatrix *u
   s->has_body = true, out.body_degrees = (float)(body * 180 / TFP_OG_PI);
   unsigned reason = TFP_OG_EASING;
   bool usable = target != NULL;
-  const bool track = wanted && s->track_target && s->pinned && s->reaching && s->eased >= 1 &&
+  bool approaching_raise_anchor = false;
+  if (!wanted || !target || !s->limit_raise_anchor) s->advancing_raise = false;
+  const bool track = wanted && s->track_target && s->pinned && s->reaching && !s->advancing_raise && s->eased >= 1 &&
                      (limit > 0 || (!s->return_frozen && !s->limit_raise_anchor));
   TfpOgFrame T = {0};
   if (usable) {
@@ -699,10 +702,21 @@ static inline TfpOffhandResult tfp_offhand_step(TfpOffhand *s, TfpGraftMatrix *u
     }
     out.reach_share = (float)(span / length);
     if (!(s->reaching && s->pinned) && tfp_og_len(th) > (s->reaching ? TFP_OG_SHIFT_KEEP_M : TFP_OG_SHIFT_M)) usable = false, reason = TFP_OG_TOO_FAR;
-    else if (span > reach) usable = false, reason = TFP_OG_OUT_OF_REACH;
+    else if (span > reach) {
+      /* The shoulder cannot arrive in one draw. If its intended anchor
+       * can reach the grip, begin the bounded solve from where it can
+       * get this draw. Refusing it would leave the shoulder at rest. */
+      if (out.raise_anchor_limited) {
+        double from_anchor[3];
+        tfp_og_sub(T.p, s->anchor, from_anchor);
+        approaching_raise_anchor = tfp_og_len(from_anchor) <= reach;
+      }
+      if (approaching_raise_anchor) s->advancing_raise = true;
+      if (!approaching_raise_anchor) usable = false, reason = TFP_OG_OUT_OF_REACH;
+    }
   } else if (wanted) reason = TFP_OG_NO_TARGET;
   const bool going = wanted && usable;
-  const bool follow = track && going;
+  const bool follow = track && going && !approaching_raise_anchor;
   if (usable) tfp_og_full(s, L, S0, S, E, a, b, &T, TFP_OG_TWIST_DPS * seconds * (TFP_OG_PI / 180), TFP_OG_STRETCH);
   /* the full reach as corrections of the drive's rotations; how far the furthest joint is from the drive's */
   double full_c[3][3][3], most_c = 0;
@@ -831,13 +845,14 @@ static inline TfpOffhandResult tfp_offhand_step(TfpOffhand *s, TfpGraftMatrix *u
   }
   if (s->return_owned) memcpy(s->written_position, position, sizeof position);
   if (follow) out.limit_degrees = 180;
+  if (!going || (!approaching_raise_anchor && s->weight >= 1 && !cut)) s->advancing_raise = false;
   if (s->shift[0] != 0 || s->shift[1] != 0 || s->shift[2] != 0) any = true;
   out.step_degrees = (float)(most * 180 / TFP_OG_PI), out.weight = (float)w, out.cut = cut;
   s->active = any || s->return_frozen;
   s->return_owned = s->return_frozen || (s->return_owned && !follow && any);
   if (!s->active) {
     if (!(s->weight > 0)) s->has_side = s->has_full = false;
-    s->reaching = going;
+    s->reaching = going && !approaching_raise_anchor;
     out.reason = going ? TFP_OG_EASING : reason == TFP_OG_EASING ? TFP_OG_IDLE : reason;
     return out;
   }
@@ -859,8 +874,8 @@ static inline TfpOffhandResult tfp_offhand_step(TfpOffhand *s, TfpGraftMatrix *u
   double d[3];
   tfp_og_sub(nh.p, H, d), out.shift_m = (float)tfp_og_len(d);
   if (target) tfp_og_sub(nh.p, T.p, d), out.to_target_m = (float)tfp_og_len(d);
-  s->reaching = going;
-  out.reason = going ? (s->weight >= 1 && !cut ? TFP_OG_HELD : TFP_OG_EASING) : reason;
+  s->reaching = going && !approaching_raise_anchor;
+  out.reason = going ? (s->reaching && s->weight >= 1 && !cut ? TFP_OG_HELD : TFP_OG_EASING) : reason;
   return out;
 }
 #endif
