@@ -7158,6 +7158,17 @@ static void test_magazine_lift_chamber_at_entry(bool extended, bool start_aimed,
     CHECK(tfp_arm_drive_carry_pool(WORLD, 288, carry_unexpected_append, NULL) ==
           (late_release ? TFP_CARRY_TRIAL_IDLE : TFP_CARRY_TRIAL_APPLIED));
     CHECK((memcmp(native, skin.matrices, sizeof native) != 0) == !late_release);
+    if (!late_release && extended) {
+      const float normal_x = wrist.values[12] + .048748f;
+      const float remaining[] = {.012f, .006f, 0.f};
+      for (unsigned step = 0; step < 3; ++step) {
+        if (step)
+          CHECK(tfp_arm_drive_carry_pool(WORLD, 288 + step * 60, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_APPLIED);
+        float translation_x;
+        memcpy(&translation_x, skin.matrices + body_joint * TFP_SKIN_MATRIX + 3 * sizeof(float), sizeof translation_x);
+        CHECK(fabsf(translation_x - (normal_x - remaining[step])) < .00005f);
+      }
+    }
   }
   tfp_arm_drive_set_magazine_lift(false, NULL);
 }
