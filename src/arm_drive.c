@@ -193,6 +193,7 @@ typedef struct LiberatorMagazinePace {
   ReloadPaceTiming history;
   uint64_t reach_at, approach_at, previous;
   double cursor;
+  unsigned reach_interval_ms;
   bool reach_began_aiming;
 } LiberatorMagazinePace;
 typedef struct LiberatorRegrip {
@@ -5099,6 +5100,7 @@ static void guide_liberator_magazine_reach(TfpGraftLocal *target, const TfpGraft
   if (!tfp_graft_rigid(&sample.wrist)) return;
   const bool chambered = d.grip.reload_start_ammo == RELOAD_AMMO_CHAMBERED;
   const uint64_t age = d.now - pace->reach_at;
+  if (age && !pace->reach_interval_ms) pace->reach_interval_ms = (unsigned)age;
   if (age <= 32) {
     float gap, turn;
     apart(&sample.wrist, &tfp_vertical_grip_wrist, &gap, &turn);
@@ -5133,6 +5135,44 @@ static void guide_liberator_magazine_reach(TfpGraftLocal *target, const TfpGraft
   }
   const unsigned fingers = penetrator ? TFP_GF_FINGERS : offset[6 + TFP_GF_PINKY] != 0 ? TFP_GF_THUMB : 0;
   offset_grip_pose(target, mount, sample.wrist, fingers, offset);
+}
+
+static double penetrator_free_reach_weight(uint64_t age, unsigned interval) {
+  if (interval < 24 || interval > 52 || age <= 43 || age >= 155) return 0;
+  return diligence_regrip_ease(((double)age - 43) / 27) *
+      (1 - diligence_regrip_ease(((double)age - 118) / 37));
+}
+
+static double penetrator_free_reach_clearance(float x) {
+  const double depart = diligence_regrip_ease((-x - .015) / .012);
+  const double approach = 1 - diligence_regrip_ease((-x - .270) / .060);
+  return depart * approach;
+}
+
+/* During the free reach, let part of the grip correction fade sooner
+ * when draws are far apart. Keep the opening and magazine contact on
+ * their original poses, and leave the sideways clearance intact. */
+static void lead_penetrator_magazine_reach(TfpGraftLocal *target, const TfpGraftMatrix *mount,
+                                           const TfpGraftMatrix *grip) {
+  const LiberatorMagazinePace *pace = &d.grip.reload_arm_pace.timing.liberator;
+  if (!d.vis.has_entry_wrist || !pace->reach_at || d.now < pace->reach_at) return;
+  const double timing = penetrator_free_reach_weight(d.now - pace->reach_at, pace->reach_interval_ms);
+  if (timing <= 0) return;
+  ReloadArmSample sample;
+  read_reload_arm_sample(&sample, target, mount);
+  if (!tfp_graft_rigid(&sample.wrist)) return;
+  const double weight = timing * penetrator_free_reach_clearance(sample.wrist.values[12]);
+  TfpGraftMatrix receiver;
+  if (weight <= 0 || !world_of(d.vis.gun, 0, &receiver) || !tfp_graft_rigid(&receiver)) return;
+  const TfpGraftMatrix receiver_to_grip = tfp_graft_relative(&receiver, grip);
+  for (unsigned axis = 0; axis <= 2; axis += 2) {
+    const double share = axis == 0 ? .66 : .64;
+    const float *w = d.vis.entry_wrist;
+    const float *m = receiver_to_grip.values;
+    const double native = m[12+axis] + w[0]*m[axis] + w[1]*m[4+axis] + w[2]*m[8+axis];
+    sample.wrist.values[12+axis] += (float)(share * weight * (native - sample.wrist.values[12+axis]));
+  }
+  plant_arm_to_wrist(0, &sample.wrist, mount, target, -1, true, 0, NULL);
 }
 
 /* Leave clearance for the two fingers that pass the front edge of the
@@ -5496,7 +5536,10 @@ static void clear_vertical_grip_on_reload(TfpGraftLocal *target, const TfpGraftM
     clear_diligence_bolt_pass(target, &mount);
     pace_diligence_bolt_pass(target, &mount);
   }
-  if (reaching_magazine) guide_liberator_magazine_reach(target, &mount);
+  if (reaching_magazine) {
+    guide_liberator_magazine_reach(target, &mount);
+    if (d.vis.penetrator_vertical) lead_penetrator_magazine_reach(target, &mount, &grip);
+  }
   if (d.grip.fingers.fitted_grasp && d.grip.fingers.wrapped_liberator_grip)
     pace_liberator_magazine_release(target, &mount);
   if (!d.vis.penetrator_vertical && !d.grip.fingers.wrapped_liberator_grip) keep_empty_grip_hold(target, &mount);

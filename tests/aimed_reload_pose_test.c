@@ -886,6 +886,18 @@ static bool penetrator_release_starts_from_the_seated_carry(void) {
       grip_gap(shown[TFP_OG_HAND].position, seated[TFP_OG_HAND].position) > .001f;
 }
 
+static bool penetrator_free_reach_stays_between_contacts(void) {
+  const double fade = penetrator_free_reach_weight(135, 33);
+  return penetrator_free_reach_weight(100, 8) == 0 &&
+      penetrator_free_reach_weight(100, 65) == 0 &&
+      penetrator_free_reach_weight(33, 33) == 0 &&
+      penetrator_free_reach_weight(155, 33) == 0 &&
+      penetrator_free_reach_clearance(0) == 0 &&
+      penetrator_free_reach_clearance(-.34f) == 0 &&
+      penetrator_free_reach_clearance(-.16f) == 1 &&
+      penetrator_free_reach_weight(100, 33) == 1 && fade > 0 && fade < 1;
+}
+
 static bool liberator_magazine_release_rejoins_before_the_next_reach(bool empty, bool smaller_step) {
   static const TfpGraftMatrix mount = {.values = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1}};
   static const float path[][3] = {
@@ -1374,6 +1386,10 @@ int main(void) {
   }
   if (!penetrator_release_starts_from_the_seated_carry()) {
     fputs("The Penetrator moved its planted hand on the reload flag before the native wrist departed.\n", stderr);
+    return 1;
+  }
+  if (!penetrator_free_reach_stays_between_contacts()) {
+    fputs("The Penetrator changed a held grip, magazine pickup, or ordinary draw interval.\n", stderr);
     return 1;
   }
   if (!liberator_keeps_the_grasp_until_the_wrist_lifts(true) ||
