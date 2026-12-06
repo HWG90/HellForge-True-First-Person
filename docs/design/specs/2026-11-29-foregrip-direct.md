@@ -11231,6 +11231,15 @@ restored successfully.
 [30 FPS rig attachment comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-crouch-rig-attach-30/laser-crouch-rig-attach-comparison.mp4) ·
 [Draw step measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-crouch-rig-attach-30/rig-attach-results.json)
 
+The same comparison repeated at the 120 FPS cap in session
+`9f0efcb4c5914bac8218064c45f00e90`. Median draw intervals were
+8.35–8.47 ms. Over the first 215 ms after attachment, the peak
+fell from 10.68 to 9.29 mm with Steady Arms on and from 9.35 to
+9.04 mm with it off. Shoulder fire moved the eye by at most
+0.55 mm per draw across the four takes. FOV held at 90° and each
+temporary camera position was restored.
+[120 FPS draw measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-crouch-rig-attach-120/rig-attach-results.json)
+
 
 ### Preserve the seated grip through the empty Liberator handoff
 
