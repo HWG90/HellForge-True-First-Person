@@ -10903,3 +10903,58 @@ of the chambered diagonal hold and release at 120 FPS.
 [Measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/digit-final-live/comparison.json) ·
 [Rendered glove clearance](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/digit-final-live/palette-clearance.json) ·
 [Game-speed comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/digit-final-live/liberator-hold-and-reload.mp4)
+
+### Raise and release shoulder aim during a moving reload
+
+Riggs’ Room sessions `abb560a33076442ca596975b9599366a` and
+`e1e0ac9ea0c7442299f95661936277ac` compared published RC78 with the finger-release
+trial at 120 FPS. Both Steady Arms settings ran a chambered reload
+starting at the hip and entering shoulder aim, a chambered reload
+starting in shoulder aim and releasing it, and an empty reload from
+the hip. The pose trace verified that the character was moving for
+at least 300 mm over the sampled pre-reload interval. The game’s aim
+mode changed about 340 ms into the raise and about 410 ms into the
+release. All takes consumed one spare magazine and finished with
+31 rounds for a chambered reload or 30 for an empty one.
+
+When raising aim, the opening overlap fell from 13.73 to 0.36 mm
+with Steady Arms on, and from 12.46 to 6.99 mm with it off. The
+empty reloads had one shallow intersection between triangles with
+Steady Arms on and zero with it off. Both empty reloads returned
+the support wrist about 100 ms before the reload flag cleared.
+The reloads that started already aimed held about 12–14 mm of
+opening overlap. The code skipped the chambered clearance path
+when aim was held as the hand began to release.
+[Input and pose measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/aim-and-empty-release-r2/comparison.json) ·
+[Empty reload video](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/aim-and-empty-release-r2/liberator-off-empty-release-comparison.mp4)
+
+The next revision allows the chambered clearance path when the reload
+starts in shoulder aim. It adds a little wrist travel around the
+handle when the native wrist rises before moving back toward the
+magazine. The thumb joints keep their existing pose. The compiled
+C analysis found no foregrip triangle crossings during the opening
+of the six freshly captured routes or the eleven prior hip-reload
+routes when replayed with the revision. The focused test also catches
+the earlier aimed-start exclusion.
+
+The revised DLL (SHA-256 `80bba4d71091cc9844866b13f6f4f5fd77bd8518dd7fbe379dd9e99ef273888e`)
+ran in Riggs’ Room session `164471570feb4585ae8f1b8539ae6b41`.
+All four chambered cases at 120 FPS cleared the foregrip during
+the opening reach, with 32 samples across both aim changes and
+both Steady Arms settings. The reported wrist steps across the aim
+changes were comparable to RC78. A separate contact remained during
+the return after Aim was released with Steady Arms on. The index
+finger crossed the handle by up to 3.99 mm about 67 ms before the
+reload ended. The middle finger also crossed in later draws. The
+palm and thumb had clearance during that contact. The support wrist
+settled on the fitted grip about 76 ms after the reload ended.
+The corresponding RC78 take had a 0.28 mm overlap on the return.
+The existing fingertip clearance solver reduced some of the overlap
+in replay, but all nine crossing draws retained at least one
+intersecting triangle. Opening the index and middle finger joints
+by four degrees cleared the worn glove in those captured draws.
+A return correction still needs a smooth blend and an in-game
+comparison with matched aim timing.
+[Paired pose measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/aimed-start-clearance-live/comparison.json) ·
+[Opening video](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/aimed-start-clearance-live/liberator-on-exit-aim-release-comparison.mp4) ·
+[Return video](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/aimed-start-clearance-live/liberator-on-exit-aim-return-comparison.mp4)
