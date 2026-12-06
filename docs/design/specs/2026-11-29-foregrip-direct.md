@@ -11213,6 +11213,24 @@ at 90° in all four takes.
 [Glide and rig timing](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-crouch-slower-glide-30/held-glide-results.json) ·
 [Same-travel replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-crouch-slower-glide-30/same-travel-glide-replay.json)
 
+The later step came from the rig moving between the camera setter
+and the draw. Across the four recorded returns, the rig's advance
+accounted for the difference between the eye requested by the setter
+and the eye drawn on screen within 0.09 mm. For a crouched hip swap
+the primary draw now preserves the setter's eye and any body
+translation for the first 100 ms of the rig attachment, then fades
+the correction out by 215 ms. Each draw restores the engine pose.
+
+Session `9190ed69a1f64edda298e90ac7d59e09` compared the change in
+the same DLL at 30 FPS. On the Laser Cannon to fitted Adjudicator
+return, the largest step after attachment fell from 51.21 to
+32.19 mm with Steady Arms on and from 50.42 to 32.20 mm with it
+off. The whole returns peaked at 33.56 and 32.20 mm with the
+correction. The FOV held at 90° and every temporary draw write
+restored successfully.
+[30 FPS rig attachment comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-crouch-rig-attach-30/laser-crouch-rig-attach-comparison.mp4) ·
+[Draw step measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-crouch-rig-attach-30/rig-attach-results.json)
+
 
 ### Preserve the seated grip through the empty Liberator handoff
 

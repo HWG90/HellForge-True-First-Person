@@ -1120,7 +1120,7 @@ static bool plant_stationary, plant_skin_requested, vault_translation_trial;
 static void shake_try_poll(uint64_t now) {
   static uint64_t next;
   static char told[96] = "";
-  static bool scope_exit_baseline, low_hip_exit_baseline, low_glide_baseline;
+  static bool scope_exit_baseline, low_hip_exit_baseline, low_glide_baseline, crouch_entry_baseline;
   if (now < next) return;
   next = now + 1000;
   char path[MAX_PATH + 32] = "", text[96] = "";
@@ -1155,6 +1155,11 @@ static void shake_try_poll(uint64_t now) {
   if (original_glide != low_glide_baseline) {
     low_glide_baseline = original_glide;
     tfp_camera_set_low_holster_glide(!original_glide);
+  }
+  const bool original_entry = strstr(text, "crouch_entry=baseline") != NULL;
+  if (original_entry != crouch_entry_baseline) {
+    crouch_entry_baseline = original_entry;
+    tfp_camera_set_crouch_entry_rebase(!original_entry);
   }
   tfp_arm_drive_set_plant_skin(plant_skin_requested);
   tfp_arm_drive_set_redress_skin(strstr(text, "redress_skin=off") == NULL);
@@ -2491,6 +2496,7 @@ static void start(void) {
   tfp_camera_set_scope_exit(true);
   tfp_camera_set_low_hip_exit(true);
   tfp_camera_set_low_holster_glide(true);
+  tfp_camera_set_crouch_entry_rebase(true);
 #endif
   {
     /* Test switch: a file "head_parts.txt" beside the DLL holding one hex digit 1-f (bit 0 head, 1 torso, 2 shoulders,

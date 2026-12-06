@@ -470,6 +470,7 @@ void tfp_camera_set_trace_swap_clear(bool on);
 void tfp_camera_set_swap_clear_lead(bool on);
 void tfp_camera_set_swap_clear_project(bool on);
 void tfp_camera_set_low_holster_glide(bool on);
+void tfp_camera_set_crouch_entry_rebase(bool on);
 void tfp_camera_set_uphill(bool on);
 void tfp_camera_trace_edge(void);
 /* The arm drive's figures of the last primary draw, for the newest frame presented. The draw comes after the frame's

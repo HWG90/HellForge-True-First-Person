@@ -319,6 +319,17 @@ static struct {
   float eye[3], step[3], offset[3], speed;
 } draw_move;
 static atomic_bool draw_move_follow;
+/* A crouched hip swap can update the rig eye again between the setter and
+ * the draw. Keep the setter's world eye until that attachment settles. */
+static struct {
+  uint64_t context;
+  uint32_t body, weapon;
+  double head_at, started, sampled;
+  float eye[3], local[3], root[3];
+} crouch_entry;
+static atomic_bool crouch_entry_on, crouch_entry_sampled;
+#define CROUCH_ENTRY_HOLD_MS 100.0
+#define CROUCH_ENTRY_END_MS 215.0
 /* Round 55, THE ENTRY: what the last head-camera frame's eye shown was moved after the continuity (the veil, its
  * let-out, the floor, the clamp's carry), in that frame's root axes, and the frame's tick: the continuity is handed it
  * at an entry into the native view (smooth_present), so it lets the rest out. */
@@ -1581,6 +1592,11 @@ static bool native_swap_heading(Policy *p, const float *native, const float *par
   return true;
 }
 
+static bool crouch_entry_hip(const Policy *p) {
+  return p->lock_now && !p->lock_down && !p->lock_off_foot && !p->full_ads && !p->shoulder
+      && !p->fire && !p->ads_gap_active && !atomic_load_explicit(&dive_on, memory_order_relaxed);
+}
+
 /* A frame whose position argument is parent-local (the native view, or its last argument repeated). `given` is the
  * 16-byte argument about to be forwarded; true: `adjusted` holds the argument to forward instead. `sample`, when
  * valid, already holds this frame's proven body root and rig eye; otherwise they are read here (an action mask the
@@ -1611,12 +1627,34 @@ static bool smooth_native(Policy *p, const NativeSample *sample, const float *gi
     if (test_lead && (swap_clear_lead.offset > 0 || clear.eligible))
       clear.heading_known = native_swap_heading(p, native, parent_basis, tick, clear.heading, &clear.pitch);
   }
-  if (!smooth_present(p, kind, source, root + 12, root_basis, wanted, NULL, tick, shown, &clear, false)) return false;
-  float moved[3] = {0};
-  for (unsigned axis = 0; axis < 3; ++axis) for (unsigned component = 0; component < 3; ++component)
-    moved[axis] += (shown[component]-position[component])*parent_basis[axis*3+component];
-  if (!finite3(moved)) return false;
-  memcpy(local, moved, 12); memcpy(adjusted, local, 16); return true;
+  const bool from_head = smooth.known && smooth.source == SMOOTH_HEAD;
+  const bool adjusted_eye = smooth_present(p, kind, source, root + 12, root_basis, wanted, NULL, tick, shown, &clear, false);
+  if (adjusted_eye) {
+    float moved[3] = {0};
+    for (unsigned axis = 0; axis < 3; ++axis) for (unsigned component = 0; component < 3; ++component)
+      moved[axis] += (shown[component]-position[component])*parent_basis[axis*3+component];
+    if (!finite3(moved)) return false;
+    memcpy(local, moved, sizeof moved);
+  }
+  if (source == SMOOTH_NATIVE && p->safe && p->control_mask == 0 && crouch_entry_hip(p)
+      && atomic_load_explicit(&crouch_entry_on, memory_order_relaxed)
+      && crouch_entry.context == p->c.context && crouch_entry.body == p->c.body) {
+    if (from_head && crouch_entry.head_at > 0 && tick >= crouch_entry.head_at && tick-crouch_entry.head_at <= 50.0) {
+      crouch_entry.started = tick;
+      crouch_entry.weapon = p->current_weapon;
+    }
+    if (crouch_entry.started > 0 && tick >= crouch_entry.started && tick-crouch_entry.started < CROUCH_ENTRY_END_MS
+        && crouch_entry.weapon == p->current_weapon) {
+      crouch_entry.sampled = tick;
+      memcpy(crouch_entry.eye, shown, sizeof crouch_entry.eye);
+      memcpy(crouch_entry.local, local, sizeof crouch_entry.local);
+      memcpy(crouch_entry.root, root + 12, sizeof crouch_entry.root);
+      atomic_store_explicit(&crouch_entry_sampled, true, memory_order_relaxed);
+    }
+  } else crouch_entry.started = 0;
+  crouch_entry.head_at = 0;
+  if (adjusted_eye) memcpy(adjusted, local, sizeof local);
+  return adjusted_eye;
 }
 
 /* A native frame the binder called orphaned (orphan_on): the head camera's eye in place of the rig's. `given` is the
@@ -1674,6 +1712,8 @@ static void veil_forget(void) {
   veil_shown_on = false; /* round 55 */
   memset(&draw_move, 0, sizeof draw_move);
   atomic_store_explicit(&draw_move_follow, false, memory_order_relaxed);
+  memset(&crouch_entry, 0, sizeof crouch_entry);
+  atomic_store_explicit(&crouch_entry_sampled, false, memory_order_relaxed);
   clear_state = (TfpClear){0}; clear_project_run = false; /* round 44 */
   atomic_store_explicit(&swap_exit_body, 0, memory_order_relaxed);
 }
@@ -2035,6 +2075,9 @@ void tfp_camera_setter_from(uint64_t caller, void *camera, uint32_t unit, const 
     if (!(known_kind && kind == 4 && policy.lock_now)) veil_out_on = veil_carry_on = false; /* round 26: the let-out is the head camera's only (round 32: the carry too) */
     if (!lock_asked && smooth.known) smooth_forget();
     const bool supported = known_kind && (kind == 4 || kind == 6 || policy.lock_now);
+    if (atomic_load_explicit(&crouch_entry_sampled, memory_order_relaxed))
+      atomic_store_explicit(&crouch_entry_sampled, false, memory_order_relaxed);
+    if (!known_kind || kind != 6) crouch_entry.head_at = crouch_entry.started = 0;
     if (supported && policy.presentation_enabled) atomic_fetch_add_explicit(&view_frames, 1, memory_order_relaxed);
     if (supported && kind == 6) {
       /* Read-only sampling can precede the terminal lease proof because
@@ -2485,6 +2528,11 @@ void tfp_camera_setter_from(uint64_t caller, void *camera, uint32_t unit, const 
                 swap_exit_sample(&policy, tick, from_native, eye_held, hip_exit, before, adjusted, root_basis);
               } else veil_shown_on = false;
               memcpy(veil_eye_last, adjusted, 12); veil_eye_tick = tick; veil_eye_known = true;
+              if (kind == 4 && crouched_head && policy.control_mask == 2 && crouch_entry_hip(&policy)) {
+                crouch_entry.head_at = tick;
+                crouch_entry.context = policy.c.context;
+                crouch_entry.body = policy.c.body;
+              }
               /* Round 19, the log only: the move on this frame's Trace row (smooth_present wrote it above, with the eye
                * before the veil), so that eye + veil is what is shown. Round 26: the let-out too, and in a frame the veil
                * was open for, where the head node was from the eye before it. */
@@ -2882,6 +2930,7 @@ void tfp_camera_set_trace_swap_clear(bool on) { atomic_store_explicit(&trace_swa
 void tfp_camera_set_swap_clear_lead(bool on) { atomic_store_explicit(&swap_clear_lead_on, on, memory_order_relaxed); }
 void tfp_camera_set_swap_clear_project(bool on) { atomic_store_explicit(&swap_clear_project_on, on, memory_order_relaxed); }
 void tfp_camera_set_low_holster_glide(bool on) { atomic_store_explicit(&low_holster_glide_on, on, memory_order_relaxed); }
+void tfp_camera_set_crouch_entry_rebase(bool on) { atomic_store_explicit(&crouch_entry_on, on, memory_order_relaxed); }
 void tfp_camera_set_uphill(bool on) { atomic_store_explicit(&uphill_on, on, memory_order_relaxed); }
 void tfp_camera_trace_edge(void) {
   if (!atomic_load(&trace_on) || !host.lock_exclusive || !host.now) return;
@@ -3054,6 +3103,44 @@ static bool draw_entry_follow_pose(Policy *p, double tick, TfpCameraDrawEntry *e
   return true;
 }
 
+static bool draw_entry_rebase(Policy *p, double tick, TfpCameraDrawEntry *entry) {
+  const double age = tick-crouch_entry.started, since_setter = tick-crouch_entry.sampled;
+  ParentProof parent;
+  TfpQ ignored;
+  uint64_t root_poses, current_poses;
+  uint8_t physics;
+  float pose[16], rig_eye[3], basis[9], root[3], current[3];
+  if (!(age >= 0 && age < CROUCH_ENTRY_END_MS && since_setter >= 0 && since_setter <= 34.0)
+      || entry->context != crouch_entry.context || p->c.body != crouch_entry.body || p->current_weapon != crouch_entry.weapon
+      || !p->safe || p->control_mask != 0 || !crouch_entry_hip(p) || tick < lock_down_until
+      || owner_status(p, false) != OK || !dispatch_owned(p) || !on_foot(p)
+      || !value(p->c.avatar_owner + B_AVATAR_PHYSICS + (uint64_t)p->c.avatar_index * B_AVATAR_PHYSICS_STRIDE, physics)
+      || (physics & 0x10)
+      || !direct_camera_parent(p, &ignored, rig_eye, &parent, basis)
+      || !pointer(p->body_object + L_UNIT_WORLDS, &root_poses) || !value(root_poses + L_MATRIX_POSITION, root)
+      || !(distance(root, crouch_entry.root) <= .02f) || !read_draw_entry_pose(p, entry, pose)) return false;
+
+  /* Prove this draw evaluated the setter's local argument on its updated
+   * parent before applying any world-space correction. */
+  float projected[3], wanted[3];
+  for (unsigned i = 0; i < 3; ++i) {
+    projected[i] = rig_eye[i] + crouch_entry.local[0]*basis[i]
+        + crouch_entry.local[1]*basis[3+i] + crouch_entry.local[2]*basis[6+i];
+    wanted[i] = crouch_entry.eye[i] + (root[i]-crouch_entry.root[i]);
+  }
+  const float correction = distance(wanted, pose + 12);
+  if (!(distance(projected, pose + 12) <= .003f && correction >= .001f && correction <= .075f)
+      || !parent_current(p, &parent) || !draw_entry_current(entry)
+      || !pointer(p->body_object + L_UNIT_WORLDS, &current_poses) || current_poses != root_poses
+      || !value(entry->poses + L_MATRIX_POSITION, current) || memcmp(pose + 12, current, sizeof current)) return false;
+
+  const float t = (float)fmax(0.0, (age-CROUCH_ENTRY_HOLD_MS)/(CROUCH_ENTRY_END_MS-CROUCH_ENTRY_HOLD_MS));
+  const float weight = 1 - t*t*(3-2*t);
+  memcpy(entry->raw, current, sizeof current);
+  for (unsigned i = 0; i < 3; ++i) entry->held[i] = current[i] + (wanted[i]-current[i])*weight;
+  return true;
+}
+
 /* The previous head eye is still the continuity filter's source, but the
  * render camera already contains the attached rig eye. Carry the former
  * with the body to this draw. The next setter runs the normal handoff. */
@@ -3096,7 +3183,9 @@ bool tfp_camera_draw_entry_begin(uint64_t world, uint64_t camera, TfpCameraDrawE
    * policy lock and camera reads during settled native play. */
   const uint32_t last_kind = atomic_load_explicit(&lock_last_kind, memory_order_relaxed);
   const bool follow = atomic_load_explicit(&draw_move_follow, memory_order_relaxed);
-  if (last_kind != 4 && !follow) return false;
+  const bool rebase = atomic_load_explicit(&crouch_entry_sampled, memory_order_relaxed)
+      && atomic_load_explicit(&crouch_entry_on, memory_order_relaxed);
+  if (last_kind != 4 && !follow && !rebase) return false;
   policy_acquire();
   *entry = (TfpCameraDrawEntry){.context_slot=policy.c.game + B_GAME_CONTEXT, .context=policy.c.context, .world=world, .camera=camera};
   uint64_t current;
@@ -3114,6 +3203,8 @@ bool tfp_camera_draw_entry_begin(uint64_t world, uint64_t camera, TfpCameraDrawE
       } else if (follow) {
         paced = qualified = draw_entry_follow_pose(&policy, tick, entry);
       }
+      if (!qualified && rebase && atomic_load_explicit(&crouch_entry_sampled, memory_order_relaxed))
+        qualified = draw_entry_rebase(&policy, tick, entry);
     }
   }
   const bool held = qualified && host.write(host.user, (void *)(uintptr_t)(entry->poses + L_MATRIX_POSITION), entry->held, sizeof entry->held);
@@ -3130,7 +3221,10 @@ bool tfp_camera_draw_entry_end(const TfpCameraDrawEntry *entry) {
   const bool restored = draw_entry_current(entry) && value(position, current)
       && memcmp(current, entry->held, sizeof current) == 0
       && host.write(host.user, (void *)(uintptr_t)position, entry->raw, sizeof entry->raw);
-  if (!restored) atomic_store_explicit(&draw_move_follow, false, memory_order_relaxed);
+  if (!restored) {
+    atomic_store_explicit(&draw_move_follow, false, memory_order_relaxed);
+    atomic_store_explicit(&crouch_entry_sampled, false, memory_order_relaxed);
+  }
   return restored;
 }
 
@@ -3256,6 +3350,7 @@ void tfp_camera_reset_for_tests(void) {
   atomic_store(&trace_swap_clear, false); atomic_store(&swap_clear_lead_on, false); tfp_clear_lead_reset(&swap_clear_lead);
   atomic_store(&swap_clear_project_on, false); clear_project_run = false;
   tfp_camera_set_low_holster_glide(false);
+  tfp_camera_set_crouch_entry_rebase(false);
   atomic_store(&orphan_on, 0); atomic_store(&orphan_behind, 0); atomic_store(&orphan_frames, 0); atomic_store(&orphan_refused, 0);
   atomic_store(&veil_armed, 0); atomic_store(&veil_open, 0); atomic_store(&veil_ticks, 0); atomic_store(&veil_last_kind, 0); atomic_store(&veil_largest, 0);
   atomic_store(&veil_leaves, 0); atomic_store(&veil_frames, 0); atomic_store(&veil_moved, 0); atomic_store(&veil_behind, 0);

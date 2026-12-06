@@ -356,6 +356,47 @@ int main() {
     W.apply(g.s, 0);
   }
 
+  // The attached rig advances 50 mm between the setter and the draw at 30 FPS.
+  // A crouched draw should preserve the setter's eye and the body's own motion.
+  for (const float height : {1.08f, 1.5f}) {
+    fresh(true, true);
+    tfp_camera_set_crouch_entry_rebase(true);
+    Game g; g.pose(3, -2, .5f, .2f, height); g.look(.2f, 0); g.hip(); g.begin();
+    const uint64_t world = W.a[A_SETTINGS], camera = W.a[A_CAMERA];
+    auto *rendered = reinterpret_cast<float *>(W.a[A_CAM_WORLDS] + 0x30);
+    World::put<uint64_t>(W.a[A_CONTEXT] + 0x180, world);
+    for (int i = 0; i < 5; ++i) { g.hip(2); g.frame(33.3); }
+    g.native(); g.frame(33.3);
+    g.native(); g.frame(33.3);
+    clock_ms += 4.5;
+    World::put<float>(W.a[A_FPS_WORLD] + 50 * 64 + 0x34, g.s.rig[13] + .05f);
+    World::put<float>(W.a[A_BODY_WORLD] + 0x34, g.s.root[13] + .008f);
+    const float raw[] = {g.shown[0], g.shown[1] + .05f, g.shown[2]};
+    std::memcpy(rendered, raw, sizeof raw);
+    TfpCameraDrawEntry entry{};
+    const bool crouched = height < 1.2f;
+    CHECK(!tfp_camera_draw_entry_begin(world + 8, camera, &entry));
+    if (crouched) {
+      rendered[2] += .01f; // a newer or unrelated evaluation cannot be rebased
+      CHECK(!tfp_camera_draw_entry_begin(world, camera, &entry));
+      std::memcpy(rendered, raw, sizeof raw);
+    }
+    const bool held = tfp_camera_draw_entry_begin(world, camera, &entry);
+    CHECK(held == crouched);
+    if (held) {
+      CHECK(std::fabs(rendered[1] - (g.shown[1] + .008f)) < .001f);
+      CHECK(tfp_camera_draw_entry_end(&entry));
+    }
+    CHECK(std::memcmp(rendered, raw, sizeof raw) == 0);
+    clock_ms += 35;
+    CHECK(!tfp_camera_draw_entry_begin(world, camera, &entry));
+    g.native(0, true); g.frame(10);
+    CHECK(!tfp_camera_draw_entry_begin(world, camera, &entry));
+    g.end();
+    g.s.camera_split = true;
+    W.apply(g.s, 0);
+  }
+
   // ---- 1. The rig re-seated in one frame during a swap (mask 2): 0.218 m back, as in the game. ----
   for (int smooth = 1; smooth >= 0; --smooth) {
     fresh(true, smooth != 0);
