@@ -5514,8 +5514,22 @@ static bool carry_pool_arm_pieces(const Units *u, uintptr_t rig_worlds,
   return true;
 }
 
-/* Fit the standard magazine around the worn glove during pickup.
- * Rotate about the existing contact and taper to the authored seat. */
+static void turn_magazine_about_contact(const TfpGraftMatrix *body, const TfpGraftMatrix *shown,
+                                        const float pivot[3], const float offset[3], const float q[4],
+                                        float weight, TfpGraftMatrix *shift) {
+  TfpGraftMatrix turn;
+  tfp_graft_axes(q, &turn);
+  float rotated[3];
+  tfp_graft_rotate(q, pivot, rotated);
+  for (unsigned i = 0; i < 3; ++i)
+    turn.values[12+i] = pivot[i] - rotated[i] + weight * offset[i];
+  const TfpGraftMatrix posed = tfp_graft_product(&turn, shown);
+  const TfpGraftMatrix identity = {.values = {[0]=1,[5]=1,[10]=1,[15]=1}};
+  const TfpGraftMatrix inverse = tfp_graft_relative(&identity, body);
+  *shift = tfp_graft_product(&inverse, &posed);
+}
+
+/* Rotate about the existing contact during pickup and taper to the authored seat. */
 static void standard_magazine_grasp(const TfpGraftMatrix *body, const TfpGraftMatrix *seat,
                                     const float pivot[3], TfpGraftMatrix *shift) {
   const TfpGraftMatrix shown = tfp_graft_product(body, shift);
@@ -5527,17 +5541,29 @@ static void standard_magazine_grasp(const TfpGraftMatrix *body, const TfpGraftMa
   const float half_angle = .0746880613f * weight;
   const float sine = sinf(half_angle);
   const float q[4] = {.99315060f * sine, -.11684125f * sine, 0, cosf(half_angle)};
-  TfpGraftMatrix turn;
-  tfp_graft_axes(q, &turn);
   const float offset[3] = {.001f, .002f, .0035f};
-  float rotated[3];
-  tfp_graft_rotate(q, pivot, rotated);
-  for (unsigned i = 0; i < 3; ++i)
-    turn.values[12+i] = pivot[i] - rotated[i] + weight * offset[i];
-  const TfpGraftMatrix posed = tfp_graft_product(&turn, &shown);
-  const TfpGraftMatrix identity = {.values = {[0]=1,[5]=1,[10]=1,[15]=1}};
-  const TfpGraftMatrix inverse = tfp_graft_relative(&identity, body);
-  *shift = tfp_graft_product(&inverse, &posed);
+  turn_magazine_about_contact(body, &shown, pivot, offset, q, weight, shift);
+}
+
+/* The Penetrator's extended magazine has a different profile under the palm.
+ * Fit the hip pickup in magazine space and remove the correction before entry. */
+static void penetrator_magazine_grasp(const TfpGraftMatrix *body, const TfpGraftMatrix *seat,
+                                      const float pivot[3], uint64_t pickup_elapsed_ms, TfpGraftMatrix *shift) {
+  /* Preserve the initial pickup before easing the new angle into the carry. */
+  if (pickup_elapsed_ms <= 90) return;
+  const float pickup = fminf(1.f, (float)(pickup_elapsed_ms - 90) / 100.f);
+  const TfpGraftMatrix shown = tfp_graft_product(body, shift);
+  const float distance = grip_gap(shown.values + 12, seat->values + 12);
+  if (distance <= .025f) return;
+  float weight = fminf(1.f, (distance - .025f) / .130f);
+  weight *= weight * (3.f - 2.f * weight);
+  weight *= pickup * pickup * (3.f - 2.f * pickup);
+  /* Rotation vector (9.3, -9, 3.5) degrees in magazine space. */
+  const float half_angle = .116995657f * weight;
+  const float sine = sinf(half_angle);
+  const float q[4] = {.693682247f * sine, -.671305400f * sine, .261063211f * sine, cosf(half_angle)};
+  const float offset[3] = {.0096f, .0015f, .0063f};
+  turn_magazine_about_contact(body, &shown, pivot, offset, q, weight, shift);
 }
 
 /* Presentation of the standard and extended Liberator magazines during reload.
@@ -5637,6 +5663,10 @@ static TfpCarryTrialResult magazine_lift_pool(const Units *u, const TfpSnapshot 
   if (resource == LIBERATOR_RESOURCE && body_node == 9 && blend > 0) {
     const TfpGraftMatrix seat = tfp_graft_product(&magazine_lift.seat, &grip);
     standard_magazine_grasp(&body, &seat, contact, &shift);
+  } else if (resource == PENETRATOR_RESOURCE && body_node == 6 && !magazine_lift.started_scoped && blend > 0 &&
+             now >= magazine_lift.pickup_at) {
+    const TfpGraftMatrix seat = tfp_graft_product(&magazine_lift.seat, &grip);
+    penetrator_magazine_grasp(&body, &seat, contact, now - magazine_lift.pickup_at, &shift);
   }
   /* A moving magazine or receiver can have no type-2 message of its
    * own. The first-person rig is another producer for this exact local

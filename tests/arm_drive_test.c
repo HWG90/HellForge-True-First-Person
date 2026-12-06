@@ -7090,32 +7090,56 @@ static void test_magazine_lift_chamber_at_entry(bool extended, bool start_aimed,
     TfpGraftMatrix actual = vault_world(LOOSE_GRIP, body_joint);
     CHECK(!memcmp(&actual, &raised, sizeof raised));
     if (chambered) {
-      /* The standard body rotates around the measured contact. The
-       * extended body retains its authored orientation and grasp. */
+      /* Each hip pickup rotates about the contact with its own body fit. */
       const float standard_axes[3][3] = {
         {.99984797f,-.00129222f,.01738846f}, {-.00129222f,.98901614f,.14780190f}, {-.01738846f,-.14780190f,.98886412f}
       };
+      const float extended_axes[3][3] = {
+        {.98586190f,.04784043f,.16058522f}, {-.07322079f,.98502953f,.15606261f}, {-.15071508f,-.16561436f,.97460600f}
+      };
       const float standard_offset[3] = {.001f, .002f, .0035f};
+      const float extended_offset[3] = {.0096f, .0015f, .0063f};
+      const float (*axes)[3] = extended ? extended_axes : standard_axes;
+      const float *offset = extended ? extended_offset : standard_offset;
       float matrix[12];
       const float contact[3] = {-.048748f, -.054618f, -.149569f};
+      uint64_t now = 132;
+      if (extended) {
+        /* The extended pickup keeps the baseline grasp before its carry fit. */
+        memcpy(matrix, skin.matrices + body_joint * TFP_SKIN_MATRIX, sizeof matrix);
+        for (unsigned axis = 0; axis < 3; ++axis) {
+          for (unsigned j = 0; j < 3; ++j)
+            CHECK(fabsf(matrix[4 * axis + j] - raised.values[4 * j + axis]) < .00001f);
+          CHECK(fabsf(matrix[4 * axis + 3] + contact[axis] - wrist.values[12 + axis]) < .00001f);
+        }
+        CHECK(tfp_arm_drive_carry_pool(WORLD, now + 140, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_APPLIED);
+        memcpy(matrix, skin.matrices + body_joint * TFP_SKIN_MATRIX, sizeof matrix);
+        for (unsigned axis = 0; axis < 3; ++axis) {
+          float grip = matrix[4 * axis + 3];
+          for (unsigned j = 0; j < 3; ++j) grip += matrix[4 * axis + j] * contact[j];
+          CHECK(fabsf(grip - wrist.values[12 + axis] - offset[axis] * .5f) < .00001f);
+        }
+        now += 190;
+        CHECK(tfp_arm_drive_carry_pool(WORLD, now, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_APPLIED);
+      }
       memcpy(matrix, skin.matrices + body_joint * TFP_SKIN_MATRIX, sizeof matrix);
       for (unsigned axis = 0; axis < 3; ++axis) {
         float grip = matrix[4 * axis + 3];
         for (unsigned j = 0; j < 3; ++j) {
-          CHECK(fabsf(matrix[4 * axis + j] - (extended ? raised.values[4 * j + axis] : standard_axes[j][axis])) < .00001f);
+          CHECK(fabsf(matrix[4 * axis + j] - axes[j][axis]) < .00001f);
           grip += matrix[4 * axis + j] * contact[j];
         }
-        CHECK(fabsf(grip - wrist.values[12 + axis] - (extended ? 0.f : standard_offset[axis])) < .00001f);
+        CHECK(fabsf(grip - wrist.values[12 + axis] - offset[axis]) < .00001f);
       }
       /* Once fully seated, no further replacement motion is applied for
        * this reload, even if the game updates the same graph again. */
       put(worlds_of(LOOSE_GRIP) + 64 * body_joint, &ID, sizeof ID);
-      CHECK(tfp_arm_drive_carry_pool(WORLD, 148, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_APPLIED);
+      CHECK(tfp_arm_drive_carry_pool(WORLD, now + 16, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_APPLIED);
       uint8_t packed[TFP_SKIN_MATRIX];
       tfp_skin_pack_world(packed, (const uint8_t *)&ID);
       CHECK(!memcmp(packed, skin.matrices + body_joint * TFP_SKIN_MATRIX, sizeof packed));
       put(worlds_of(LOOSE_GRIP) + 64 * body_joint, &raised, sizeof raised);
-      CHECK(tfp_arm_drive_carry_pool(WORLD, 164, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_IDLE);
+      CHECK(tfp_arm_drive_carry_pool(WORLD, now + 32, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_IDLE);
     }
   }
   /* A native scope can take over after the reload has already started.
