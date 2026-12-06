@@ -23,6 +23,8 @@ Enable True First Person and one copy of NEST for the settings panel and placeme
 
 ## Changes in this preview
 
+- The LAS-98 Laser Cannon stays in first person when its native view lacks a separate sight node.
+- With **Align left hand to grip** enabled, the support wrist and fingers hold a fixed pose on a fitted foregrip once seated. The hand can still release for a reload or another action. This works with either **Steady arms while moving** setting.
 - Casings leave the current ejection port while you strafe in shoulder aim. On the Stalwart, MG-43 and MG-206, the casing and belt link each leave their own port. The Deadeye still ejects when its lever cycles.
 - With **Align left hand to grip** enabled, the support hand stays on the fitted grip as you raise the rifle into shoulder aim. The forearm stays visible even on a quick tap. This works with either **Steady arms while moving** setting.
 - Releasing shoulder aim as the support hand returns from a reload lets it finish the reach. If you aim again while the wrist is turning back to hip, it reverses from its current pose. Tested on the fitted Liberator while strafing.
