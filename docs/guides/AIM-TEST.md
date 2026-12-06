@@ -902,3 +902,27 @@ At the 30 FPS cap, the glove cleared its final approach on the empty
 forward-right reload with Steady Arms off and the empty forward-left
 reload with it on. The initial overlap peaked at 1.8 mm on the first
 take, and post-bolt overlap stayed below 0.3 mm on both takes.
+
+### The post-bolt swing and an aim input during the swing
+
+In the 30 FPS forward-right empty reload with Steady Arms on, the
+largest wrist step as the support hand crossed back toward the
+foregrip was about 137 mm in RC70. The paced swing has more time to
+play out before the last reach. The bolt still travels through the
+game’s reload and the support hand rejoins its native pause before
+the last reach when the player keeps the rifle at the hip.
+
+Raising shoulder aim about 200 ms before the reload flag cleared
+originally caused the paced hand to snap back to the live pose.
+The hand now takes a continuous route from the drawn wrist into
+the fitted return. At 30 FPS that cut the largest step around the
+aim input from 149 to 60 mm between the two candidates. The glove
+overlapped the vertical grip by about 0.9 mm during that swing,
+and the last reach cleared the grip. At the 120 FPS cap, the
+largest wrist step around the aim input was about 15 mm, and
+the sampled glove cleared the grip through the swing and return.
+
+An outgoing Steady Arms take briefly brushed the side of the
+foregrip before the magazine reach. Keeping lateral clearance
+on that part of the release cleared the same pass on both 120 FPS
+diagonal retakes.

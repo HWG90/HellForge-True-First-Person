@@ -35,6 +35,7 @@ Enable True First Person and one copy of NEST for the settings panel and placeme
 - The fitted Diligence’s support hand approaches its vertical grip from underneath after a moving reload with either **Steady arms while moving** setting. The reach continues if you raise shoulder aim after it starts.
 - On an empty reload with the wrapped thumb, the support hand turns clear of the fitted Diligence’s vertical grip as it lets go for the magazine.
 - With a wrapped thumb, the fitted Diligence turns its support palm around the vertical grip after the bolt closes on an empty reload. This part of the reload uses the correction with either **Steady arms while moving** setting.
+- The fitted Diligence spreads the support hand’s post-bolt swing across more frames during an empty reload. Raising shoulder aim during the swing carries the hand around the vertical grip before it makes the final reach.
 - The fitted Diligence’s support hand keeps its grip-clearance correction through the final approach after a chambered hip reload with Steady Arms off.
 - The support arm eases back to the grip from the last displayed pose when a reload ends at the hip. It can settle on the grip while the trigger hand finishes the bolt action on the fitted Liberator.
 - At wide locked fields of view, the regular rig eases the left knee outward in a crouch while preserving the foot pose and the body view when looking down.

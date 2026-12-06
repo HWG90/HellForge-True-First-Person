@@ -579,6 +579,85 @@ static bool diligence_departure_requires_the_initial_empty_reload(void) {
   return correct;
 }
 
+static bool diligence_bolt_pass_slows_and_rejoins(bool aim_mid_pass) {
+  static const TfpGraftMatrix mount = {.values = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1}};
+  /* Consecutive 30 FPS samples of the wrist after the empty bolt closes. */
+  static const float path[][3] = {
+    {.070f,.026f,-.204f}, {.063f,.064f,-.180f}, {.015f,.137f,-.074f},
+    {-.010f,.087f,-.029f}, {-.035f,.018f,-.017f}, {-.046f,.003f,-.016f},
+    {-.045f,.003f,-.016f}, {-.082f,.006f,-.063f}, {-.107f,-.006f,-.097f}
+  };
+  const unsigned joints[] = {TFP_OG_UPPER, TFP_OG_FORE, TFP_OG_HAND};
+  TfpGraftMatrix prior = {0};
+  const TfpGraftMatrix base = reach_wrist(aimed);
+  memset(&d.grip, 0, sizeof d.grip);
+  d.grip.fingers.fitted_grasp = true;
+  for (unsigned digit = 0; digit < TFP_GF_FINGERS; ++digit)
+    for (unsigned bone = 0; bone < 3; ++bone)
+      d.grip.fingers.joint[digit][bone] = 6 + 3*digit + bone;
+
+  for (unsigned frame = 0; frame < sizeof path/sizeof *path; ++frame) {
+    TfpGraftLocal target[TFP_GRAFT_JOINTS] = {0};
+    for (unsigned i = 0; i < TFP_GRAFT_JOINTS; ++i)
+      tfp_graft_set_local(&target[i], &mount);
+    for (unsigned i = 0; i < 3; ++i) {
+      tfp_graft_set_local(&target[joints[i]], &aimed[i]);
+      target[TFP_OG_UPPER].position[i] += path[frame][i] - base.values[12 + i];
+    }
+    d.now = 1000 + 33*frame;
+    if (frame == 0) {
+      pace_diligence_bolt_pass(target, &mount);
+      if (d.grip.diligence_bolt_pace.timing.start) return false;
+      d.grip.aim_reload.empty_hold.chambered = true;
+      d.grip.aim_reload.reload_aimed = true;
+      pace_diligence_bolt_pass(target, &mount);
+      if (d.grip.diligence_bolt_pace.timing.start) return false;
+    }
+    d.grip.aim_reload.reload_aimed = aim_mid_pass && frame >= 4;
+    pace_diligence_bolt_pass(target, &mount);
+    const TfpGraftMatrix arm[] = {tfp_graft_local_matrix(&target[joints[0]]),
+        tfp_graft_local_matrix(&target[joints[1]]), tfp_graft_local_matrix(&target[joints[2]])};
+    const TfpGraftMatrix shown = reach_wrist(arm);
+    if (frame && grip_gap(shown.values + 12, prior.values + 12) > .085f) return false;
+    if ((frame == 0 || frame >= 7) && grip_gap(shown.values + 12, path[frame]) > .001f) return false;
+    if (frame == 2 && grip_gap(shown.values + 12, path[frame]) < .060f) return false;
+    prior = shown;
+  }
+  return d.grip.diligence_bolt_pace.timing.finished && d.grip.diligence_bolt_pace.timing.merge;
+}
+
+static bool diligence_aim_waypoint_joins_the_bolt_return(void) {
+  static const TfpGraftMatrix mount = {.values = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1}};
+  const unsigned joints[] = {TFP_OG_UPPER, TFP_OG_FORE, TFP_OG_HAND};
+  d.map.parent[TFP_OG_UPPER] = TFP_GRAFT_RIG_ROOT;
+  d.map.parent[TFP_OG_FORE] = 10;
+  d.map.parent[TFP_OG_HAND] = RIG_ELBOW;
+  const TfpGraftMatrix base = reach_wrist(aimed);
+  TfpGraftMatrix start = base;
+  /* The wrist as aim rises during the paced pass. */
+  start.values[12] = .0324f;
+  start.values[13] = .1107f;
+  start.values[14] = -.1129f;
+  const uint64_t ages[] = {0, 33, 66, 99, 132, 165, 198, DILIGENCE_AIM_WAYPOINT_MS};
+  TfpGraftMatrix last = start;
+  for (unsigned sample = 0; sample < sizeof ages/sizeof *ages; ++sample) {
+    TfpGraftLocal pose[TFP_GRAFT_JOINTS] = {0};
+    for (unsigned i = 0; i < 3; ++i) {
+      tfp_graft_set_local(&pose[joints[i]], &aimed[i]);
+      pose[TFP_OG_UPPER].position[i] += start.values[12 + i] - base.values[12 + i];
+    }
+    approach_diligence_aim_waypoint(pose, &mount, &start, diligence_aim_digits, ages[sample]);
+    const TfpGraftMatrix drawn[] = {tfp_graft_local_matrix(&pose[joints[0]]),
+        tfp_graft_local_matrix(&pose[joints[1]]), tfp_graft_local_matrix(&pose[joints[2]])};
+    const TfpGraftMatrix shown = reach_wrist(drawn);
+    if (grip_gap(last.values + 12, shown.values + 12) > (sample ? .065f : .001f)) return false;
+    last = shown;
+  }
+  float distance, turn;
+  apart(&last, &diligence_aim_waypoint, &distance, &turn);
+  return distance < .001f && turn < .4f;
+}
+
 static bool diligence_unloaded_chamber_clears_only_the_thumb(void) {
   const TfpGraftMatrix mount = {.values = {0,1,0,0, -1,0,0,0, 0,0,1,0, .08f,-.04f,.03f,1}};
   const TfpGraftMatrix thumb = {.values = {0,1,0,0, -1,0,0,0, 0,0,1,0, .021f,.003f,0,1}};
@@ -720,6 +799,14 @@ int main(void) {
   if (!stays_seated("Custom grip", custom_aim, custom_lower, custom_point)) return 1;
   if (!diligence_departure_requires_the_initial_empty_reload()) {
     fputs("The Diligence grip departure changed a different phase of the reload.\n", stderr);
+    return 1;
+  }
+  if (!diligence_bolt_pass_slows_and_rejoins(false) || !diligence_bolt_pass_slows_and_rejoins(true)) {
+    fputs("The Diligence bolt return replay moved too far in one draw or failed to rejoin the live pose.\n", stderr);
+    return 1;
+  }
+  if (!diligence_aim_waypoint_joins_the_bolt_return()) {
+    fputs("The Diligence lost continuity on the way to the bolt-return pose.\n", stderr);
     return 1;
   }
   return 0;
