@@ -377,8 +377,12 @@ int main() {
 
   // A standing strafe at 30 FPS can advance the rig a full 123 mm
   // after the setter. Only carry a stride that matches the head draws.
-  const struct { float sideways; uint32_t mask; bool changed_weapon; } standing_draws[] = {
-    {0, 2, false}, {.04f, 0, false}, {0, 2, true}, {0, 0x20, false},
+  enum ParentDraw { Unchanged, Reseated, Unmatched };
+  const struct { float sideways; uint32_t mask; bool changed_weapon; ParentDraw parent; bool uneven; } standing_draws[] = {
+    {0, 2, false, Unchanged, false}, {.04f, 0, false, Unchanged, false},
+    {0, 2, true, Unchanged, false}, {0, 0x20, false, Unchanged, false},
+    {0, 2, false, Reseated, false}, {0, 2, false, Unmatched, false},
+    {0, 2, false, Reseated, true},
   };
   for (const auto &scenario : standing_draws) {
     fresh(true, true);
@@ -389,7 +393,11 @@ int main() {
     World::put<uint64_t>(W.a[A_CONTEXT] + 0x180, world);
     TfpCameraDrawEntry entry{};
     for (int i = 0; i < 6; ++i) {
-      g.pose(3+i*stride, -2, .5f, 0, 1.5f); g.hip(2); g.frame(33.3);
+      g.pose(3+i*stride, -2, .5f, 0, 1.5f); g.hip(2);
+      double interval = 33.3;
+      if (scenario.uneven && i == 4) interval = 45.0;
+      if (scenario.uneven && i == 5) interval = 21.6;
+      g.frame(interval);
       std::memcpy(rendered, g.shown, 12);
       CHECK(!tfp_camera_draw_entry_begin(world, camera, &entry));
     }
@@ -420,19 +428,44 @@ int main() {
     // The swap bit can return after the new rig has already rendered.
     // An unrelated action or different weapon cannot keep this offset.
     if (held) {
+      // The scene can advance the body and re-seat the rig eye before
+      // rendering the setter's local offset on that new parent.
+      auto re_evaluate = [&](float dx, float dy) {
+        World::put<float>(W.a[A_BODY_WORLD] + 0x30, g.s.root[12] + stride);
+        World::put<float>(W.a[A_FPS_WORLD] + 50*64 + 0x30, g.s.rig[12] + stride + dx);
+        World::put<float>(W.a[A_FPS_WORLD] + 50*64 + 0x34, g.s.rig[13] + dy);
+      };
       g.pose(3+8*stride, -2, .5f, 0, 1.5f); g.native(scenario.mask);
       if (scenario.changed_weapon) ++g.s.request[2];
       g.frame(29.3);
       clock_ms += 4;
-      const float next[] = {g.shown[0]+stride, g.shown[1], g.shown[2]};
+      const bool reseated = scenario.parent != Unchanged;
+      const float dx = reseated ? .050f : 0, dy = reseated ? .040f : 0;
+      if (reseated) re_evaluate(dx, dy);
+      const float next[] = {g.shown[0]+stride+dx, g.shown[1]+dy, g.shown[2]+(scenario.parent == Unmatched ? .008f : 0)};
       std::memcpy(rendered, next, sizeof next);
       const bool continued = tfp_camera_draw_entry_begin(world, camera, &entry);
-      CHECK(continued == (scenario.mask == 2 && !scenario.changed_weapon));
+      CHECK(continued == (scenario.mask == 2 && !scenario.changed_weapon && scenario.parent != Unmatched));
       if (continued) {
-        CHECK(std::fabs(next[0]-rendered[0]-stride*.5f) < .001f);
+        CHECK(std::fabs(next[0]-rendered[0]-stride*.5f-dx) < .001f);
+        CHECK(std::fabs(next[1]-rendered[1]-dy) < .001f);
         CHECK(tfp_camera_draw_entry_end(&entry));
       }
       CHECK(std::memcmp(rendered, next, sizeof next) == 0);
+      if (continued && reseated) {
+        // As the re-seat shrinks into the ordinary bound, keep easing
+        // the same correction rather than dropping it on this draw.
+        g.pose(3+9*stride, -2, .5f, 0, 1.5f); g.native(2); g.frame(29.3);
+        clock_ms += 4;
+        re_evaluate(.020f, .015f);
+        const float easing[] = {g.shown[0]+stride+.020f, g.shown[1]+.015f, g.shown[2]};
+        std::memcpy(rendered, easing, sizeof easing);
+        CHECK(tfp_camera_draw_entry_begin(world, camera, &entry));
+        CHECK(std::fabs(easing[0]-rendered[0]-stride*.15625f-.020f*.74074f) < .001f);
+        CHECK(std::fabs(easing[1]-rendered[1]-.015f*.74074f) < .001f);
+        CHECK(tfp_camera_draw_entry_end(&entry));
+        CHECK(std::memcmp(rendered, easing, sizeof easing) == 0);
+      }
     }
     g.end();
     g.s.camera_split = true;

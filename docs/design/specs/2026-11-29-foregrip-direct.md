@@ -11696,6 +11696,33 @@ through its interval on the sidearm.
 [30 FPS magazine contact](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/penetrator-resumed-seat-30.MPJJ4J/magazine-contact-results.json) ·
 [30 FPS camera measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/penetrator-resumed-seat-30.MPJJ4J/stride-cadence-results.json)
 
+During the standing return, the draw now checks that the updated rig
+evaluated the native setter's local camera position. It keeps the
+measured body step in the rendered eye and eases in the remaining
+rig shift as the temporary correction ends. The first live candidate
+lowered the rightward peak to 151 mm. The leftward attempt exposed
+a 341 mm peak when 43.963 ms and 21.098 ms head draws arrived back to
+back and the correction failed to begin. The slow-stride check now
+averages both intervals when the last one falls outside the slow-draw
+range and the body repeats its measured step. The offline regression
+reproduces the uneven draw timing.
+[Uneven head-draw measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/penetrator-follow-rebase-30.JQHuZt/rifle-return-intervals.json)
+
+Session `e41db6b8135c4083899e4aa67ba45b9c` repeated the standing return
+at 30 FPS. The peaks were 152.36 and 153.51 mm in two leftward takes
+with Steady Arms on and 165.58 mm moving right with it off. The
+preceding head steps were 121–129 mm. All three retests had regular
+head-draw intervals of 33–34 ms. The first leftward take stayed in the
+head camera while the sidearm was briefly selected, and the other two
+entered its first-person view before switching back. The replacement
+magazine touched the glove on all six matched draws per take, from its
+first projection through approaching within 12 mm of its seat. Each
+resumed reload filled to 46 rounds and fired the follow-up. The
+candidate quit cleanly and the harness restored RC78.
+[30 FPS before-and-after footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/penetrator-return-cadence-30.o3vHxH/penetrator-return-at-30-fps.mp4) ·
+[Patched camera measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/penetrator-return-cadence-30.o3vHxH/stride-cadence-results.json) ·
+[Patched magazine contact](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/penetrator-return-cadence-30.o3vHxH/magazine-contact-results.json)
+
 The 120 FPS right strafe also exposed a shorter version of the
 swap-flag camera step. The sidearm was already in native view and
 the FOV stayed at 90°. The draw holds stopped as mask `2` returned.
