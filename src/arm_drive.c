@@ -2904,6 +2904,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
     d.grip.reload_home = d.grip.reload_node_home = 0;
     d.grip.hip_reload_at = 0;
     d.grip.ik.shoulder_return_s = 0;
+    d.grip.ik.pace_shoulder = false;
     d.grip.ik.has_carry_wrist = false;
     d.grip.reload_start_ammo = RELOAD_AMMO_UNKNOWN;
     d.grip.reload_return_gap = 0;
@@ -3248,6 +3249,10 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
    * same_grip requires a settled hold on the preceding draw, so it drops
    * throughout the return that the wrist presentation needs to pace. */
   const bool pace_wrist = have_mount && hip_return && at_native_carry && !aimed_path;
+  /* Once the palm seats during the aimed bolt cycle, it can track the
+   * grip while the shoulder is still catching up to the camera anchor. */
+  d.grip.ik.pace_shoulder = !aimed_path && have && eruptor_bolt_only && aimed_reload &&
+      !d.hold && !d.sprinting && !d.fire && (acquiring || (retained && d.grip.ik.pace_shoulder));
   if (aimed_path) d.grip.ik.has_carry_wrist = false;
   if (!aimed_path) {
     if (!reloading) {
@@ -3261,8 +3266,8 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
         carry_gap <= .01f && !have && d.grip.reload_retention == TFP_RELOAD_GRIP_RELEASED &&
         d.grip.ik.reaching && d.grip.ik.eased >= 1;
     d.grip.ik.native_carry_return = native_carry || (at_native_carry && d.grip.ik.shoulder_return_s > 0);
-    d.grip.ik.limit_raise_anchor = acquiring || (guided && d.grip.raising_fitted_weapon &&
-        !d.grip.action && !returning && !recovering && !d.grip.hip_reload_at);
+    d.grip.ik.limit_raise_anchor = acquiring || d.grip.ik.pace_shoulder ||
+        (guided && d.grip.raising_fitted_weapon && !d.grip.action && !returning && !recovering && !d.grip.hip_reload_at);
     d.grip.ik.share_reach_progress = acquiring && eruptor_bolt_only;
     r = tfp_offhand_step(&d.grip.ik, &arm[0], &arm[1], &arm[2], have ? &aim : NULL, have, seated_release ? 0 : seconds);
     if (pace_wrist && have && (r.reason == TFP_OG_EASING || r.reason == TFP_OG_HELD)) {

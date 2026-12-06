@@ -7121,6 +7121,19 @@ static void test_eruptor_reload_during_raise(bool steady, unsigned magazine_roun
   CHECK(hand_trace_gap(raising.left_wrist, reload.left_wrist) < .04f);
   for (unsigned i = 0; i < 40; ++i) reload = hand_draw_pair(now += 16, NULL, steady);
   CHECK(reload.has_reach && hand_trace_gap(reload.left_wrist, reload.grip_target) < .002f);
+  if (shoulder_aim) {
+    /* The palm is already fixed to the grip when the camera asks the
+     * shoulder to move. Keep the grip pinned while the shoulder follows. */
+    const double shifted_anchor[] = {anchor[0] + .06, anchor[1], anchor[2]};
+    tfp_arm_drive_set_reach_shoulder(shifted_anchor);
+    TfpArmHands changed = hand_draw_pair(now += 16, NULL, steady);
+    CHECK(changed.has_reach && changed.raise_anchor_limited);
+    for (unsigned i = 0; i < 14; ++i) {
+      CHECK(hand_trace_gap(changed.left_wrist, changed.grip_target) < .002f);
+      changed = hand_draw_pair(now += 16, NULL, steady);
+    }
+    CHECK(changed.has_reach && !changed.raise_anchor_limited);
+  }
   if (!chambered && !magazine_rounds) {
     set_reload_ammo(&snapshot, 4, false);
     reload = hand_draw_pair(now += 16, NULL, steady);

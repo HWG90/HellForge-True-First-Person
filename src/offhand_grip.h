@@ -195,6 +195,7 @@ typedef struct TfpOffhand {
   bool release_with_animation; /* yield to the native magazine reach while removing the fitted grip correction */
   bool track_target;      /* follow a confirmed first-person grip directly once the hand is fully planted */
   bool limit_raise_anchor; /* solve from the shoulder position attainable on this fitted draw */
+  bool pace_shoulder;     /* use the last drawn shoulder when the native pose moves under a fitted reach */
   bool advancing_raise; /* still acquiring a grip that started beyond the shoulder's current reach */
   bool share_reach_progress; /* pace the three rotations together during a fitted reach */
   bool native_carry_return; /* fitted hip reload ended and the native wrist has reached carry */
@@ -661,6 +662,7 @@ static inline TfpOffhandResult tfp_offhand_step(TfpOffhand *s, TfpGraftMatrix *u
     /* The shoulder translation is speed-limited below. Bending the arm
      * from a position it cannot reach yet makes the palm double back. */
     double from[3], step[3];
+    if (s->pace_shoulder && s->active) tfp_og_sub(s->written_position[0], S, s->shift);
     for (unsigned i = 0; i < 3; ++i) from[i] = S[i] + s->shift[i];
     tfp_og_sub(S0, from, step);
     const double gap = tfp_og_len(step), available = TFP_OG_SHOULDER_MPS * seconds;
@@ -862,6 +864,7 @@ static inline TfpOffhandResult tfp_offhand_step(TfpOffhand *s, TfpGraftMatrix *u
     }
   }
   if (s->return_owned) memcpy(s->written_position, position, sizeof position);
+  else memcpy(s->written_position[0], position[0], sizeof position[0]);
   if (follow) out.limit_degrees = 180;
   if (!going || (!approaching_raise_anchor && s->weight >= 1 && !cut)) s->advancing_raise = false;
   if (s->shift[0] != 0 || s->shift[1] != 0 || s->shift[2] != 0) any = true;

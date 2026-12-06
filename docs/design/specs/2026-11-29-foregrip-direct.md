@@ -12148,3 +12148,34 @@ support palm stayed on the grip after contact.
 [Candidate session](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-shoulder-camera.jKRs46/live.log) ·
 [Camera step comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-shoulder-camera.jKRs46/shoulder-camera-steps.png) ·
 [Measured camera and grip results](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-shoulder-camera.jKRs46/shoulder-camera-comparison.json)
+
+### Pace the support shoulder while the Eruptor seats on the grip
+
+The native shoulder moves under the fitted arm as the aimed
+bolt cycle begins. The solver now measures its next shoulder
+step from the last pose it wrote. After the palm settles on the
+grip, the solver continues the bounded shoulder motion while
+tracking the mounted handle. The native hand can still leave
+the grip when the animation needs it.
+
+The arm-drive regression moves the requested anchor while the
+palm is seated. The solver regression moves the native shoulder
+under the same pinned grip at 30, 60, and 120 FPS. Both checks
+require the shoulder to advance within the translation allowance
+and the wrist to stay on the target.
+
+The fitted Eruptor retest in Riggs’ Room used both diagonal
+directions and both Steady Arms settings. At 120 FPS the peak
+shoulder step during the handoff fell from 87–102 mm to 6–7 mm.
+The palm settled 97–101 ms after reload resumed and stayed within
+0.20 mm after five settled draws. Both runs kept the same
+magazine, chambered, and fired the follow-up shot.
+
+At 60 FPS the handoff stayed within 11 mm per draw. In the
+Steady Arms on take, aim released 182 ms into the reload and
+the round chambered at 349 ms. The support palm stayed within
+0.12 mm after its fifth settled draw.
+[Before and after in-game footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-bolt-shoulder-pace.t2XvcJ/eruptor-support-grip-comparison.mp4) ·
+[Rendered shoulder and palm comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-bolt-shoulder-pace.t2XvcJ/eruptor-shoulder-and-palm.png) ·
+[120 FPS measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-bolt-shoulder-pace.t2XvcJ/shoulder-pace-comparison.json) ·
+[60 FPS measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-bolt-shoulder-60fps.4bcMAp/verified-60fps.json)

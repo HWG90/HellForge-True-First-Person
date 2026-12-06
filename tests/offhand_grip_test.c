@@ -561,7 +561,7 @@ static void test_logged_ease(void) {
  * in six frames; then the hand is on the grip. The grip jumping back, the shoulder goes back as fast and no faster. */
 /* The grip can seat before the camera reaches its carry position. Keep the
  * wrist seated while the shoulder completes the rest of that motion. */
-static void test_fitted_raise_anchor_after_contact(unsigned fps) {
+static void test_fitted_raise_anchor_after_contact(unsigned fps, bool moving_native_shoulder) {
   const double dt = 1.0 / fps;
   double basis[3][3], grip[3];
   tfp_og_identity(basis);
@@ -570,6 +570,7 @@ static void test_fitted_raise_anchor_after_contact(unsigned fps) {
   TfpOffhand s;
   tfp_offhand_reset(&s);
   s.track_target = s.pinned = s.has_anchor = s.limit_raise_anchor = true;
+  s.pace_shoulder = moving_native_shoulder;
   memcpy(s.anchor, SHOULDER, sizeof s.anchor);
   Arm arm;
   CHECK(run(&s, &arm, &target, true, dt, fps).reason == TFP_OG_HELD);
@@ -577,7 +578,9 @@ static void test_fitted_raise_anchor_after_contact(unsigned fps) {
   s.anchor[0] += .12;
   bool limited = false;
   for (unsigned i = 0; i < fps; ++i) {
-    TfpOffhandResult result = run(&s, &arm, &target, true, dt, 1);
+    arm = model();
+    if (moving_native_shoulder) arm.upper.values[13] += (float)(1.4 * fmin((i + 1) * dt, .08));
+    TfpOffhandResult result = tfp_offhand_step(&s, &arm.upper, &arm.fore, &arm.hand, &target, true, dt);
     World current = world(&arm);
     limited |= result.raise_anchor_limited;
     CHECK(gap(current.u.p, previous.u.p) <= TFP_OG_SHOULDER_MPS * dt + 1e-5);
@@ -1849,9 +1852,10 @@ int main(void) {
   test_held_body_moves();
   test_planted_hand_follows_turn();
   test_straightening_return_guide();
-  test_fitted_raise_anchor_after_contact(30);
-  test_fitted_raise_anchor_after_contact(60);
-  test_fitted_raise_anchor_after_contact(120);
+  for (unsigned fps = 30; fps <= 120; fps *= 2) {
+    test_fitted_raise_anchor_after_contact(fps, false);
+    test_fitted_raise_anchor_after_contact(fps, true);
+  }
   test_fitted_raise_into_reach(30);
   test_fitted_raise_into_reach(60);
   test_fitted_raise_into_reach(120);
