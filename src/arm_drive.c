@@ -4992,7 +4992,7 @@ static bool liberator_magazine_reach_offset(const float *wrist, bool chambered, 
     thumb_clearance = peel * (1 - across) * (1 - diligence_regrip_ease((from_grip - 16) / 14)) *
         diligence_regrip_ease((wrist_lift_mm - 4.4) / 5);
     const double uncurl = diligence_regrip_ease((from_grip - .8) / 30.8) *
-        (1 - diligence_regrip_ease((from_grip - 53.4) / 11.9)) * (1 + .35 * low_wrist);
+        (1 - diligence_regrip_ease((from_grip - 53.4) / 11.9)) * (1 + .60 * low_wrist);
     static const double outside[TFP_GF_THUMB] = {18.4, 18.4, 17, 21.5};
     static const double inside[TFP_GF_THUMB] = {13, 14, 14, 12};
     for (unsigned digit = 0; digit < TFP_GF_THUMB; ++digit)
