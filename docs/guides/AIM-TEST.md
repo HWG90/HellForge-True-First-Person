@@ -939,3 +939,21 @@ the magazine reach previously kept the aimed path active for
 the rest of the reload. In a matched 30 FPS take, the largest
 wrist step on departure fell from 136 to 82 mm and the hand
 cleared the vertical grip on the last reach after the bolt closed.
+
+### Empty Diligence reload with shoulder aim held
+
+The forward-left and forward-right takes began with shoulder aim held
+and kept both movement keys and Aim down through the reload. The two
+Steady Arms settings were tested with a fitted vertical grip and the
+wrapped thumb in Riggs’ Room.
+
+At 120 FPS, the support glove cleared the foregrip on the magazine
+reach and on the full return after the bolt closed. The largest measured
+post-bolt wrist step was 12.4 mm. Raising Aim during the post-bolt swing
+also used the clear return from the wrist already on screen.
+
+At 30 FPS, the largest post-bolt wrist step across the two held-Aim
+takes fell from 137.5 mm on RC72 to 44.1 mm. The first visible draw of
+the replacement magazine still showed it in the glove. With Steady
+Arms off, the initial release still showed up to 1.7 mm of overlap
+with the foregrip.

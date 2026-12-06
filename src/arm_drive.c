@@ -187,6 +187,7 @@ typedef struct DiligenceDeparturePace {
   DiligencePaceTiming history;
   uint64_t reload_at, previous;
   double cursor;
+  bool began_aiming;
 } DiligenceDeparturePace;
 typedef struct DiligenceReloadPace {
   struct {
@@ -2743,7 +2744,7 @@ static bool plant_skin_prepare(const Units *u, uintptr_t rig_worlds, const TfpGr
                                const TfpGraftLocal *native_locals);
 static void clear_vertical_grip_on_reload(TfpGraftLocal *target, const TfpGraftMatrix *rig_root);
 typedef struct {
-  bool active, returning, leaving_bolt, bolt_finished, settled, begin_paced_aim;
+  bool active, returning, leaving_bolt, bolt_finished, settled;
 } DiligenceRegripDraw;
 static void regrip_diligence(TfpGraftLocal *target, const TfpGraftMatrix *rig_root, DiligenceRegripDraw draw, bool aiming);
 static void fit_penetrator_seating_wrist(const Units *u, bool reloading, const TfpGraftMatrix *rig_root, TfpGraftLocal *target);
@@ -3232,10 +3233,9 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
     .leaving_bolt = reloading && d.grip.aim_reload.empty_hold.chambered && !d.grip.aim_reload.empty_hold.seated,
     .bolt_finished = bolt_finished,
     .settled = have && r.reason == TFP_OG_HELD && d.grip.finger_weight >= 1,
-    .begin_paced_aim = aimed_reload && d.grip.diligence_reload_pace.timing.bolt.start && !d.grip.diligence_reload_pace.timing.bolt.finished
   };
-  regrip.active = regrip_allowed && (regripping || bolt_finished || regrip.begin_paced_aim ||
-      ((!aiming && !was_aimed) && (regrip.returning || regrip.leaving_bolt)));
+  regrip.active = regrip_allowed && (regripping || bolt_finished || regrip.leaving_bolt ||
+      (!aiming && !was_aimed && regrip.returning));
   if (carry_pose) {
     memcpy(carry_pose, target, d.joints * sizeof *target);
     if (deferred_regrip) *deferred_regrip = regrip;
@@ -4738,7 +4738,7 @@ static bool diligence_grip_offset(const DiligenceGripPoseKey *path, size_t count
 
 static bool diligence_departure_active(void) {
   return d.vis.diligence_vertical && d.grip.fingers.fitted_grasp && !d.grip.thumb_straight &&
-      d.grip.aim_reload.empty_hold.reloading && !d.grip.aim_reload.reload_aimed && !d.hold && !d.fire &&
+      d.grip.aim_reload.empty_hold.reloading && !d.hold && !d.fire &&
       d.grip.reload_start_ammo == RELOAD_AMMO_EMPTY && !d.grip.aim_reload.grip_return_at;
 }
 
@@ -4932,7 +4932,10 @@ static void pace_diligence_departure(TfpGraftLocal *target, const TfpGraftMatrix
     history->finished = true;
     return;
   }
-  if (!pace->reload_at) pace->reload_at = d.now;
+  if (!pace->reload_at) {
+    pace->reload_at = d.now;
+    pace->began_aiming = d.grip.aim_reload.reload_aimed;
+  }
   const uint64_t age = d.now - pace->reload_at;
   enum { LIVE_BY_MS = 269, DEPARTURE_START_LIMIT_MS = 104 };
   if (age >= LIVE_BY_MS) {
@@ -4975,6 +4978,36 @@ static void pace_diligence_departure(TfpGraftLocal *target, const TfpGraftMatrix
   }
 }
 
+/* Shoulder aim changes the initial peel while the wrapped thumb is still
+ * beside the foregrip. Clear the displayed pose before the hand reaches
+ * either magazine. The path works from the paced wrist in both arm modes. */
+static void clear_aimed_diligence_departure(TfpGraftLocal *target, const TfpGraftMatrix *mount) {
+  const DiligenceDeparturePace *pace = &d.grip.diligence_reload_pace.timing.departure;
+  if (!pace->began_aiming || !pace->reload_at) return;
+  const double weight = 1 - diligence_regrip_ease(((double)(d.now - pace->reload_at) - 145) / 70);
+  if (weight <= 0) return;
+  static const DiligenceGripPoseKey path[] = {
+    {19.35, {0}},
+    {23, {-1.95, -4.16, 5.98, -7.56, -15.66, -2.50, 0, 0, -2, 0, 3}},
+    {32, {-0.96, -7, 4.98, -10.09, -19.5, -4.62, 0, 0, -1, 0, 14.52}},
+    {47, {-0.51, -3.03, 2.51, -5.86, -11.16, -.61, 0, 0, -.5, 0, 10.17}},
+    {62, {0, -1.5, 1.5, -3.5, -7, -.5, 0, 0, 0, 0, 8}},
+    {80, {0, -.5, 1.5, -2.5, -5.5, 0, 0, 0, 0, 0, 7}},
+    {99, {-.5, 0, 2.5, -2, -6, 0, 0, 0, 0, 0, 7}},
+    {115, {-1, 0, 1, -1, -5, 0, 0, 0, 0, 0, 4}},
+    {136, {0}},
+  };
+  DiligenceReloadSample shown;
+  read_diligence_reload_sample(&shown, target, mount);
+  if (!tfp_graft_rigid(&shown.wrist)) return;
+  const float *at = shown.wrist.values + 12, *rest = tfp_vertical_grip_wrist.values + 12;
+  const double across = 1000 * (at[1] + .5 * fmax(0, at[0] - rest[0]));
+  const double away = 1000 * rest[1] - .05 + .55 * fmax(0, 1000 * grip_gap(at, rest) - 1);
+  double correction[11];
+  if (diligence_grip_offset(path, sizeof path/sizeof *path, fmax(across, away), weight, correction))
+    offset_grip_pose(target, mount, shown.wrist, TFP_GF_FINGERS, correction);
+}
+
 /* Ease the quick swing through the foregrip after the bolt has closed.
  * Replay the corrected arm and fingers together in grip space, then
  * catch the live pose while the hand pauses before its last reach. */
@@ -4992,8 +5025,7 @@ static void pace_diligence_bolt_pass(TfpGraftLocal *target, const TfpGraftMatrix
   const float x = live.wrist.values[12], y = live.wrist.values[13], z = live.wrist.values[14];
   if (!history->start) {
     /* Here the hand is off the closed bolt and clear of the receiver. */
-    if (d.grip.aim_reload.reload_aimed ||
-        !(x > .057f && x < .081f && y > .012f && y < .061f && z > -.217f && z < -.188f)) return;
+    if (!(x > .057f && x < .081f && y > .012f && y < .061f && z > -.217f && z < -.188f)) return;
     history->start = d.now;
   }
   const uint64_t age = d.now - history->start;
@@ -5024,7 +5056,8 @@ static void clear_vertical_grip_on_reload(TfpGraftLocal *target, const TfpGraftM
       (!d.grip.fingers.fitted_grasp && !d.vis.adjudicator_vertical_grip) || !d.vis.on ||
       !tfp_graft_rigid(rig_root) || !world_of(d.vis.grip, d.vis.grip_node, &grip) || !tfp_graft_rigid(&grip)) return;
   const TfpGraftMatrix mount = tfp_graft_relative(&grip, rig_root);
-  if (departure) clear_diligence_departure(target, &mount);
+  if (departure && !d.grip.aim_reload.reload_aimed && !d.grip.diligence_reload_pace.timing.departure.began_aiming)
+    clear_diligence_departure(target, &mount);
   if (d.grip.fingers.fitted_grasp) {
     if (d.grip.aim_reload.grip_return_at) {
       apply_grip_return_pose(target, &mount);
@@ -5034,7 +5067,10 @@ static void clear_vertical_grip_on_reload(TfpGraftLocal *target, const TfpGraftM
     }
   }
   if (d.vis.diligence_vertical) {
-    if (departure || diligence_departure_pacing()) pace_diligence_departure(target, &mount, departure);
+    if (departure || diligence_departure_pacing()) {
+      pace_diligence_departure(target, &mount, departure);
+      clear_aimed_diligence_departure(target, &mount);
+    }
     clear_diligence_thumb_on_bolt_reach(target, &mount);
     guide_diligence_empty_approach(target, &mount);
     clear_diligence_bolt_pass(target, &mount);
@@ -5182,7 +5218,7 @@ static void approach_diligence_aim_waypoint(TfpGraftLocal *target, const TfpGraf
 
 static void regrip_diligence(TfpGraftLocal *target, const TfpGraftMatrix *rig_root, DiligenceRegripDraw draw, bool aiming) {
   uint64_t *at = &d.grip.aim_reload.diligence_regrip.at;
-  if (!draw.active || (!*at && !draw.returning && !draw.leaving_bolt && !draw.bolt_finished && !draw.begin_paced_aim)) return;
+  if (!draw.active || (!*at && !draw.returning && !draw.leaving_bolt && !draw.bolt_finished)) return;
   TfpGraftMatrix grip;
   if (!tfp_graft_rigid(rig_root) || !world_of(d.vis.grip, d.vis.grip_node, &grip) || !tfp_graft_rigid(&grip)) return;
   const TfpGraftMatrix mount = tfp_graft_relative(&grip, rig_root);
@@ -5205,15 +5241,16 @@ static void regrip_diligence(TfpGraftLocal *target, const TfpGraftMatrix *rig_ro
     const float back = local.values[12] - seat[0], below = local.values[13] - seat[1], side = local.values[14] - seat[2];
     /* A hand leaving the bolt reaches the underside from farther back.
      * Start each approach once the native wrist clears the action. */
-    if (draw.begin_paced_aim && !d.grip.diligence_reload_pace.timing.bolt.finished) {
-      /* Aim rose during the paced swing. Begin from the wrist displayed on
-       * this draw and reach the usual bolt-clear pose in grip space. */
-      d.grip.diligence_reload_pace.timing.bolt.finished = true;
+    DiligencePaceTiming *bolt = &d.grip.diligence_reload_pace.timing.bolt;
+    if (draw.leaving_bolt && d.grip.aim_reload.reload_aimed && bolt->start && !bolt->finished) {
+      /* With Aim held, start the clear return from the displayed wrist as
+       * soon as the hand leaves the bolt. This also handles a mid-swing aim. */
+      bolt->finished = true;
       d.grip.aim_reload.diligence_regrip.bolt_pose_at = 0;
       d.grip.aim_reload.diligence_regrip.from_bolt = true;
       d.grip.aim_reload.diligence_regrip.from_paced_aim = true;
       *at = d.now;
-    } else if (draw.leaving_bolt && !aiming) {
+    } else if (draw.leaving_bolt && !d.grip.aim_reload.reload_aimed) {
       if (back < -.155f || back > -.108f || below < -.040f || below > -.010f || side < -.145f || side > -.100f) return;
       d.grip.aim_reload.diligence_regrip.bolt_pose_at = d.now;
     } else if (!draw.returning || back < -.140f || back > -.067f || below < .045f || side < -.056f || side > .004f) {
