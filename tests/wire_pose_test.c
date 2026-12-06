@@ -574,9 +574,11 @@ static unsigned forwarded_calls, getter_calls, cas_calls, input_only_calls;
 static float forwarded[4], root_forwarded[4];
 static unsigned root_calls;
 static float getter_answer[4] = {.125f, -.25f, .5f, 0};
+static bool unreadable_sight;
 static bool w_read(void *u, uint64_t at, void *out, size_t length) {
   struct iovec local = {out, length}, remote = {(void *)(uintptr_t)at, length};
   (void)u;
+  if (unreadable_sight && at == world.request + 0x18 && length == 4) return false;
   return process_vm_readv(getpid(), &local, 1, &remote, 1, 0) == (ssize_t)length;
 }
 static uint64_t w_tick(void *u) { (void)u; return now_ms; }
@@ -1792,6 +1794,29 @@ static int real(void) {
   if (ads_zoom_frames(H, &c)) return 1;
   if (ads_default_frames(H, &c)) return 1;
   if (hip_return(H, &c)) return 1;
+  /* A valid native record can carry no sight node, including on entry. */
+  pose_world_third_person();
+  CHECK(H->prepare(H->user, &c, &native, &why) == TFP_OPS_TRUE && H->begin(H->user, &c, native, &handle, &why) == TFP_OPS_TRUE);
+  pose_world_first_person();
+  pose_world_request_field(0x18, 0);
+  CHECK(game_frame(handle, &stats, 300) == TFP_OPS_TRUE && stats.armed == 1 && applied_is(.15, 0, -.12));
+  CHECK(H->transition(H->user, handle, &phase, &why) == TFP_OPS_TRUE);
+  CHECK(H->set_placement(H->user, handle, .1, .02, -.1, &why) == TFP_OPS_TRUE);
+  CHECK(H->set_zoom_policy(H->user, handle, true, &why) == TFP_OPS_TRUE);
+  CHECK(game_frame(handle, &stats, 16) == TFP_OPS_TRUE && stats.armed == 1 && applied_is(.1, .02, -.1));
+  tfp_pose_set_ads_seat(.35f, .1f);
+  pose_world_aim(1);
+  for (int i = 0; i < 20; i++) game_frame(handle, &stats, 16);
+  TfpPoseAdsProbe no_sight;
+  CHECK(stats.armed == 1 && aimed_is(0) && tfp_pose_ads_probe(&no_sight) && no_sight.closer == 0);
+  pose_world_aim(0);
+  unreadable_sight = true;
+  game_frame(handle, &stats, 16);
+  unreadable_sight = false;
+  CHECK(stats.armed == 0 && stats.error == TFP_POSE_SIGHT_NODE_UNAVAILABLE);
+  pose_world_request_field(0x18, 1);
+  H->finish(H->user, handle, &has_stats, &stats, &why);
+  pose_world_third_person();
   CHECK(lock_faults == 0 && lock_depth[0] == 0 && lock_depth[1] == 0);
   return 0;
 }

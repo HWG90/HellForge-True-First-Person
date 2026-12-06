@@ -365,6 +365,14 @@ static bool read(uint64_t at, void *out, size_t length) {
 #define value(at, out) read((at), &(out), sizeof(out))
 /* cpp:159 */
 static bool pointer(uint64_t at, uint64_t *out) { return value(at, *out) && *out >= 65536 && *out < HIGH; }
+static bool request_sight(uint64_t request, uint32_t *sight) {
+  if (!value(request + L_REQUEST_SIGHT, *sight)) return false;
+#ifdef TFP_FEEL
+  return true; /* Some native weapons have no separate sight node. */
+#else
+  return *sight != 0;
+#endif
+}
 /* cpp:160 */
 static void error(uint32_t code) { atomic_store_explicit(&last_error, code, memory_order_release); }
 /* cpp:161 */
@@ -1519,7 +1527,7 @@ static void position_locked(uint32_t unit, uint32_t node, const float *pose, uin
   if (!ownership(&policy, false)) failure = OWNER_MISMATCH;
   else if (!graph(&policy, false)) failure = GRAPH_MISMATCH;
   else if (!dispatch_owned(&policy.c)) failure = API_MISMATCH;
-  else if (!value(policy.c.request + L_REQUEST_SIGHT, sight) || sight == 0) failure = SIGHT_NODE_UNAVAILABLE;
+  else if (!request_sight(policy.c.request, &sight)) failure = SIGHT_NODE_UNAVAILABLE;
   _Alignas(16) float native[4] = {0};
   if (failure == OK && (!read((uint64_t)(uintptr_t)pose, native, 16) || !finite_pose(native))) failure = POSE_INVALID;
   if (failure != OK || (policy.deadline != 0 && now >= policy.deadline)) {
@@ -1580,7 +1588,7 @@ static void position_locked(uint32_t unit, uint32_t node, const float *pose, uin
   /* This presentation-only term is independent of saved placement/shoulder
    * weight. Full native ADS bypasses it immediately inside depth_delta. */
   const uint64_t depth_reads = policy.depth.refreshes + policy.depth.checks;
-  float depth = depth_delta(&policy, &observation, native_stack, now);
+  float depth = sight ? depth_delta(&policy, &observation, native_stack, now) : 0;
   if (depth_reads != policy.depth.refreshes + policy.depth.checks) {
     uint32_t changed = OK;
     if (!ownership(&policy, false)) changed = OWNER_MISMATCH;
@@ -1599,7 +1607,7 @@ static void position_locked(uint32_t unit, uint32_t node, const float *pose, uin
   bool steadied = false;
   ads_frame_depth = ads_frame_rest = NAN; /* the game's depth of this frame, where steady_frame works it out (round 20) */
   const uint32_t steady_now = atomic_load_explicit(&steady_mode, memory_order_relaxed);
-  if (steady_now && native_stack) {
+  if (sight && steady_now && native_stack) {
     float held_delta = 0;
     if (steady_frame(&policy, &observation, native_stack, now, steady_now, native[1], &held_delta)) { depth = held_delta; steadied = true; }
     /* Round 20c (review 27, I1): the pull follows the depth the gun is drawn at, the game's plus what the held depth
@@ -1614,14 +1622,16 @@ static void position_locked(uint32_t unit, uint32_t node, const float *pose, uin
    * After the depth terms: the game's own depth of this frame (steady_frame) holds the pull, so that the sight never
    * comes nearer than the wanted distance while the game reseats a new zoom level at its own pace (the review's B2). */
   {
-    const float out_of_hip = 1 - policy.weight, share = policy.full_ads ? out_of_hip : fminf(policy.ads_share, out_of_hip);
+    const float out_of_hip = 1 - policy.weight;
+    const float share = !sight ? 0 : policy.full_ads ? out_of_hip : fminf(policy.ads_share, out_of_hip);
     const float share_before = policy.ads_share; /* round 42: a share that comes to 1 in one frame is the snap frame */
     policy.ads_share = share > 0 ? (share < 1 ? share : 1) : 0;
-    const float sight = bits_float(atomic_load_explicit(&ads_sight, memory_order_relaxed)), wanted = bits_float(atomic_load_explicit(&ads_wanted, memory_order_relaxed));
+    const float distance = sight ? bits_float(atomic_load_explicit(&ads_sight, memory_order_relaxed)) : 0;
+    const float wanted = sight ? bits_float(atomic_load_explicit(&ads_wanted, memory_order_relaxed)) : 0;
     if (policy.ads_share == 0) tfp_ads_seat_reset(&ads_seat); /* at the hip: each aim pairs the sight and the depth anew */
-    const float least = tfp_ads_sight_least(&ads_seat, sight, ads_frame_depth, ads_frame_rest, (double)now);
+    const float least = tfp_ads_sight_least(&ads_seat, distance, ads_frame_depth, ads_frame_rest, (double)now);
     /* never down faster than the game's depth comes in (round 20c; review 27, B1) */
-    const float pull = tfp_ads_pull_frame(&ads_pull, &ads_fall, sight, tfp_ads_pull_for(sight, wanted), tfp_ads_pull_most(least, wanted),
+    const float pull = tfp_ads_pull_frame(&ads_pull, &ads_fall, distance, tfp_ads_pull_for(distance, wanted), tfp_ads_pull_most(least, wanted),
                                           ads_frame_depth, wanted, policy.ads_share > 0, (double)now);
     if (policy.ads_share > 0 && pull > 0) shifted[1] -= pull*policy.ads_share;
     const float forward = policy.full_ads ? policy.ads_placement[1] : 0;
@@ -1634,7 +1644,7 @@ static void position_locked(uint32_t unit, uint32_t node, const float *pose, uin
      * the placement editor on its ADS action (its draft drawn live in full aim). Else nothing: the near clip in full aim
      * is feel.51's, a saved ADS placement toward the eye included. The lead is left as it was while not following: by
      * the time the editor opens it is stale (TFP_ADS_STALE_MS), so the near clip comes in with no lead. */
-    const bool follow = wanted > 0 || atomic_load_explicit(&ads_editing, memory_order_relaxed) != 0;
+    const bool follow = sight && (wanted > 0 || atomic_load_explicit(&ads_editing, memory_order_relaxed) != 0);
     /* Round 42: "Aim-in time" 0 brings the share from below 1 to 1 in one frame: that frame is not led (tfp_ads_lead_snap).
      * And the near helper may be called before this node in the frame full aim begins, when this frame's closer is not
      * published yet: the whole pull would then stand in front of the near clip for a frame (73 mm on the Scythe at 10 cm,
@@ -1648,7 +1658,7 @@ static void position_locked(uint32_t unit, uint32_t node, const float *pose, uin
     const bool snap = instant && policy.full_ads && share_before < 1 && policy.ads_share >= 1;
     float near_by = follow ? tfp_ads_lead_snap(&ads_lead, closer, (double)now, snap) : 0;
     if (follow && instant) {
-      const float toward = fmaxf(pull, tfp_ads_pull_for(sight, wanted));
+      const float toward = fmaxf(pull, tfp_ads_pull_for(distance, wanted));
       const float ahead = tfp_ads_closer(toward, policy.full_ads ? policy.ads_share : 1, policy.ads_placement[1]);
       if (ahead > near_by) near_by = ahead;
     }
@@ -2069,7 +2079,7 @@ static uint32_t set_offsets_policy(float x, float y, float z, bool motion, const
   if (!ownership(&policy, false)) failure = OWNER_MISMATCH;
   else if (!graph(&policy, false)) failure = GRAPH_MISMATCH;
   else if (!dispatch_owned(&policy.c)) failure = API_MISMATCH;
-  else if (!value(policy.c.request + L_REQUEST_SIGHT, sight) || sight == 0) failure = SIGHT_NODE_UNAVAILABLE;
+  else if (!request_sight(policy.c.request, &sight)) failure = SIGHT_NODE_UNAVAILABLE;
   if (failure != OK) {
     if (failure != OWNER_MISMATCH && failure != GRAPH_MISMATCH) restore_rig_if_owned();
     policy.rig_shifted = false; policy.rotation_shifted = false; atomic_store_explicit(&armed, 0, memory_order_release); return reject(failure);
@@ -2137,7 +2147,7 @@ static uint32_t set_zoom_policy_policy(uint32_t active) {
   if (!ownership(&policy, false)) failure = OWNER_MISMATCH;
   else if (!graph(&policy, false)) failure = GRAPH_MISMATCH;
   else if (!dispatch_owned(&policy.c)) failure = API_MISMATCH;
-  else if (!value(policy.c.request + L_REQUEST_SIGHT, sight) || sight == 0) failure = SIGHT_NODE_UNAVAILABLE;
+  else if (!request_sight(policy.c.request, &sight)) failure = SIGHT_NODE_UNAVAILABLE;
   if (failure != OK) {
     if (failure != OWNER_MISMATCH && failure != GRAPH_MISMATCH) restore_rig_if_owned();
     policy.rig_shifted = false; policy.rotation_shifted = false; atomic_store_explicit(&armed, 0, memory_order_release); return reject(failure);
