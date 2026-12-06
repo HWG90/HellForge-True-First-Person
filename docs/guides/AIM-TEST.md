@@ -732,3 +732,25 @@ this fitted Liberator in hip view.
 [RC55 30 FPS grip trace](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/reported-diagonal-rc55.evTYm4gS/return-steps.json) ·
 [Matched 120 FPS measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/reported-diagonal-rc58.Ah79Mq0M/matched-reloads.json) ·
 [RC55 and RC58 footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/reported-diagonal-rc58.Ah79Mq0M/steady-on-empty-diagonal-d-comparison.mp4)
+
+### RC59 diagonal reload verification
+
+The published RC59 DLL repeated the same fitted Liberator route in
+Riggs’ Room at 90° FOV with both arm options enabled. The test held
+Forward–Right or Forward–Left for 800 ms before firing the last round
+and reloading. Camera samples verified motion on both axes through
+reload. The straight-movement and Forward–Right partial reloads
+served as controls. The same four routes ran at 30 and 120 FPS.
+
+At 120 FPS the largest outward step during the support hand’s return
+was 0.22 mm on the Forward–Right empty reload and 0.21 mm on
+Forward–Left. The matched RC55 Forward–Right recording still measured
+32.82 mm. On the RC59 straight partial reload the rig trace briefly
+showed a 31.37 mm departure. The submitted glove showed a 0.07 mm
+step at the same draw, and the next rig sample agreed with the glove.
+The comparison uses the submitted glove in grip space for both builds.
+At 120 FPS the support glove kept contact with the incoming magazine
+across all 87 sampled visible insertion draws through seating.
+
+[Matched rendered-glove measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/reported-diagonal-rc59-120.VEGefc0F/matched-reloads.json) ·
+[RC55 and RC59 footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/reported-diagonal-rc59-120.VEGefc0F/steady-on-empty-diagonal-d-comparison.mp4)
