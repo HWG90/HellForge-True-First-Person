@@ -817,3 +817,20 @@ by at most 0.02 mm between consecutive draws around the aim change.
 The glove and magazine surfaces stayed in contact across all 100 sampled
 insertion draws. On both chambered takes, the glove was below the viewport
 in the first frame that showed the incoming magazine.
+
+### Trigger-hand contact during a diagonal Diligence reload
+
+The fitted Diligence ran forward-left and forward-right chambered
+reloads in Riggs’ Room at 30 FPS with Steady Arms off. The largest
+trigger-wrist departure during reload fell from 22.27 mm on RC65 to
+0.41 mm. The median gap at the middle-finger pad stayed within 1.75 mm,
+down from 28.94 mm. The thumb stayed within 1.65 mm of the rifle and
+the index finger still followed the game’s animation.
+
+During the forward-right empty reload, the support glove reached within
+0.42 mm of the bolt handle and bolt travel measured 141.33 mm. Both
+matched the RC65 control within 0.01 mm in these takes.
+
+At 120 FPS the trigger wrist stayed within 3.07 mm of its carry pose
+on the forward-right chambered takes, including raising shoulder aim
+mid-reload. The trigger thumb stayed within 1.69 mm of the receiver.

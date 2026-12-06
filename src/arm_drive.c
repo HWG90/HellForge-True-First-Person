@@ -4168,12 +4168,12 @@ static bool plant_arm_to_wrist(unsigned side, const TfpGraftMatrix *wrist, const
 
 /* A chambered reload can open the trigger-side grip even though that hand
  * has no task. Retain its sampled carry contact while the stock arm moves
- * the elbow. The index and thumb keep their native finger motion. */
+ * the elbow. The index stays animated. The Diligence's thumb is idle too. */
 static struct {
   uintptr_t world;
   uint32_t rig, weapon, grip;
   uint64_t seen_at, carry_at, begin, last_reload;
-  TfpGraftMatrix wrist, fingers[9];
+  TfpGraftMatrix wrist, fingers[12];
   bool reloading, active;
 } trigger_grasp_hold;
 
@@ -4186,7 +4186,8 @@ static float trigger_grasp_weight(float gap, uint64_t elapsed, uint64_t after) {
 
 static void keep_reload_trigger_grasp(const Units *u, bool eligible, bool reloading, bool aiming,
                                       const TfpGraftMatrix *root, const TfpGraftMatrix *rig, TfpGraftLocal *target) {
-  bool supported = d.vis.adjudicator_vertical_grip && d.grip.fingers.ok && !d.grip.pose_on;
+  bool supported = (d.vis.adjudicator_vertical_grip || d.vis.diligence_vertical) &&
+      d.grip.fingers.ok && !d.grip.pose_on;
   if (!supported && eligible && d.grip.fingers.fitted_grasp) {
     uint64_t weapon;
     supported = u->weapon_descriptor && rd(u->weapon_descriptor, &weapon, sizeof weapon) &&
@@ -4209,10 +4210,13 @@ static void keep_reload_trigger_grasp(const Units *u, bool eligible, bool reload
   const TfpGraftMatrix *socket = &rig[TFP_GRAFT_RIG_SOCKET], *wrist = &rig[RIG_RIGHT_HAND];
   if (!tfp_graft_rigid(root) || !tfp_graft_rigid(socket) || !tfp_graft_rigid(wrist)) return;
   const TfpGraftMatrix local_wrist = tfp_graft_relative(wrist, socket);
-  /* The three fingers below the trigger consist of three linked joints each. */
-  unsigned joint[9];
-  for (unsigned i = 0; i < 9; ++i) {
-    const unsigned node = RIG_RIGHT_HAND + 1 + i;
+  /* Each chain has three joints. The index is between the middle finger
+   * and the thumb in the rig, so the last chain skips it. */
+  static const unsigned chain_start[] = {1, 4, 7, 13};
+  const unsigned finger_joints = d.vis.diligence_vertical ? 12 : 9;
+  unsigned joint[12];
+  for (unsigned i = 0; i < finger_joints; ++i) {
+    const unsigned node = RIG_RIGHT_HAND + chain_start[i / 3] + i % 3;
     joint[i] = joint_of(node);
     const unsigned parent = i % 3 == 0 ? RIG_RIGHT_HAND : node - 1;
     if (joint[i] >= d.joints || d.map.fp[joint[i]] != node || d.map.parent[joint[i]] != parent) return;
@@ -4234,7 +4238,7 @@ static void keep_reload_trigger_grasp(const Units *u, bool eligible, bool reload
       return;
     }
     trigger_grasp_hold.wrist = local_wrist;
-    for (unsigned i = 0; i < 9; ++i)
+    for (unsigned i = 0; i < finger_joints; ++i)
       trigger_grasp_hold.fingers[i] = tfp_graft_local_matrix(&target[joint[i]]);
     trigger_grasp_hold.carry_at = d.now;
     return;
@@ -4253,7 +4257,7 @@ static void keep_reload_trigger_grasp(const Units *u, bool eligible, bool reload
   const TfpGraftMatrix wrist_target = tfp_graft_local_matrix(&eased);
   const TfpGraftMatrix socket_in_rig = tfp_graft_relative(socket, root);
   plant_arm_to_wrist(1, &wrist_target, &socket_in_rig, target, -1, true, 0, NULL);
-  for (unsigned i = 0; i < 9; ++i)
+  for (unsigned i = 0; i < finger_joints; ++i)
     tfp_graft_mix(&target[joint[i]], &trigger_grasp_hold.fingers[i], weight, &target[joint[i]]);
 }
 
