@@ -115,9 +115,12 @@ static inline bool tfp_reload_grip_return(TfpReloadGrip *s, bool reloading, uint
 
 typedef enum {
   TFP_RELOAD_GRIP_IDLE,
+  TFP_RELOAD_GRIP_ACQUIRING,
   TFP_RELOAD_GRIP_RETAINED,
   TFP_RELOAD_GRIP_RELEASED
 } TfpReloadGripRetention;
+
+#define TFP_RELOAD_GRIP_ENTER_M .055f
 
 /* Distance of the native wrist from the segment joining its settled carry
  * position to a fixed forward grip. All three distances use receiver space.
@@ -139,7 +142,7 @@ static inline bool tfp_reload_retain_grip(TfpReloadGripRetention *s, bool reload
     *s = TFP_RELOAD_GRIP_IDLE;
     return false;
   }
-  const float limit = *s == TFP_RELOAD_GRIP_RETAINED ? .075f : .055f;
+  const float limit = *s == TFP_RELOAD_GRIP_RETAINED ? .075f : TFP_RELOAD_GRIP_ENTER_M;
   if (*s != TFP_RELOAD_GRIP_RELEASED && settled && gap >= 0 && gap <= limit) {
     *s = TFP_RELOAD_GRIP_RETAINED;
     return true;

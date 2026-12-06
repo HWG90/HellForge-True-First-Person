@@ -480,7 +480,7 @@ static struct {
   struct {
     bool on;                 /* this draw is measured: the units below are of it */
     bool tree_on;            /* round 73: the gun's units of this draw are measured (the float), with or without a fitted grip */
-    bool diligence_vertical, adjudicator_vertical_grip, penetrator_vertical, punisher_pump;
+    bool diligence_vertical, adjudicator_vertical_grip, penetrator_vertical, eruptor_vertical, punisher_pump;
     uintptr_t world;
     uintptr_t rig, rig_worlds, grip, camera, gun, body;
     uint32_t rig_ref, grip_ref, grip_node, camera_ref, gun_ref, body_ref;
@@ -2403,7 +2403,7 @@ static void vis_begin(const Units *u, bool drive_on) {
   uint32_t why;
   d.vis.on = false, d.vis.has_written = false, d.vis.has_entry_wrist = false, d.vis.diligence_vertical = false;
   d.vis.adjudicator_vertical_grip = false;
-  d.vis.penetrator_vertical = d.vis.punisher_pump = false;
+  d.vis.penetrator_vertical = d.vis.eruptor_vertical = d.vis.punisher_pump = false;
   d.grip.fingers.fitted_grasp = false;
   d.grip.fingers.wrapped_liberator_grip = false;
   d.vis.grip = 0, d.vis.entry_node_m = d.vis.entry_m = d.vis.entry_own_m = INFINITY;
@@ -2454,6 +2454,8 @@ static void vis_begin(const Units *u, bool drive_on) {
       rd(u->weapon + L_UNIT_RESOURCE, &receiver_asset, sizeof receiver_asset) && receiver_asset == LIBERATOR_RESOURCE;
   d.vis.diligence_vertical = standard_vertical && known_weapon && weapon_asset == DILIGENCE_RESOURCE &&
       rd(u->weapon + L_UNIT_RESOURCE, &receiver_asset, sizeof receiver_asset) && receiver_asset == DILIGENCE_RESOURCE;
+  d.vis.eruptor_vertical = standard_vertical && known_weapon && weapon_asset == ERUPTOR_RESOURCE &&
+      rd(u->weapon + L_UNIT_RESOURCE, &receiver_asset, sizeof receiver_asset) && receiver_asset == ERUPTOR_RECEIVER;
   d.vis.adjudicator_vertical_grip = (standard_vertical || flashlight_vertical) && known_weapon &&
       weapon_asset == ADJUDICATOR_RESOURCE &&
       rd(u->weapon + L_UNIT_RESOURCE, &receiver_asset, sizeof receiver_asset) && receiver_asset == ADJUDICATOR_RESOURCE;
@@ -2909,11 +2911,14 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
     d.grip.reload_grip = d.vis.grip_ref;
     d.grip.reload_node = d.vis.grip_node;
   }
+  const bool guided = fitted_reload_return && fitted && (aiming || reload_allowed);
+  const bool eruptor_raise = guided && d.vis.eruptor_vertical && d.grip.raising_fitted_weapon &&
+      (d.grip.ik.advancing_raise || d.grip.ik.reaching) && !aiming && !d.hold && !d.sprinting && !d.fire;
   /* Learn where the game's wrist sits for this verified fitting. A
    * forward grip can be beyond the fixed radius even in native carry. */
-  if (fitted_reload_return && fitted && reload_allowed && !reloading && same_grip &&
+  if (guided && reload_allowed && !reloading && (same_grip || eruptor_raise) &&
       d.vis.has_entry_wrist && isfinite(d.vis.entry_m)) {
-    if (d.vis.entry_m <= TFP_ARM_VIS_LET_GO_M) {
+    if (same_grip && d.vis.entry_m <= TFP_ARM_VIS_LET_GO_M) {
       d.grip.reload_home = d.vis.entry_m;
       memcpy(d.grip.reload_wrist_home, d.vis.entry_wrist, sizeof d.grip.reload_wrist_home);
     }
@@ -2923,9 +2928,6 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
     }
   }
   const float carry_gap = reload_carry_gap();
-  const bool guided = fitted_reload_return && fitted && (aiming || reload_allowed);
-  if (reloading || aiming || d.sprinting || d.fire)
-    d.grip.raising_fitted_weapon = false;
   float return_gap = d.vis.entry_m;
   float approach = tfp_reload_grip_approach(d.grip.reload_home, carry_gap);
   const bool recovering = d.grip.aim_reload.started || d.grip.aim_reload.planted;
@@ -2950,8 +2952,9 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
        (aimed_reload || d.grip.aim_reload.empty_hold.seated));
   const bool watch_empty_grip = empty_grip_supported && d.grip.reload_start_ammo == RELOAD_AMMO_EMPTY;
   ReloadAmmo ammo = RELOAD_AMMO_UNKNOWN;
+  uint32_t magazine_rounds = 0;
   if (guided && reloading && (!aimed_reload || d.grip.reload_start_ammo == RELOAD_AMMO_UNKNOWN || watch_empty_grip)) {
-    ammo = reload_bolt_ammo(u, NULL);
+    ammo = reload_bolt_ammo(u, &magazine_rounds);
     if (d.grip.reload_start_ammo == RELOAD_AMMO_UNKNOWN) d.grip.reload_start_ammo = ammo;
   }
   empty_grip_tick(guided && empty_grip_supported && !d.hold && !d.fire && (reloading || !d.grip.action),
@@ -2982,15 +2985,26 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
    * While the trigger arm works the magazine and bolt, the native support
    * wrist may travel along that path even if aim changes. Keep testing the
    * path and factory node on every draw until the support hand departs. */
-  if (guided && reloading &&
+  const bool has_support_path = guided && reloading &&
       (d.grip.reload_start_ammo == RELOAD_AMMO_EMPTY || d.grip.reload_start_ammo == RELOAD_AMMO_CHAMBERED) &&
-      d.grip.reload_node_home > TFP_ARM_VIS_LET_GO_M && d.vis.has_entry_wrist && d.vis.entry_own_m <= TFP_ARM_VIS_LET_GO_M) {
+      d.grip.reload_node_home > TFP_ARM_VIS_LET_GO_M && d.vis.has_entry_wrist && d.vis.entry_own_m <= TFP_ARM_VIS_LET_GO_M;
+  if (has_support_path) {
     const float travel = grip_gap(d.vis.entry_wrist, d.grip.reload_path_wrist);
     retention_gap = tfp_reload_support_path_gap(d.grip.reload_node_home, travel, d.vis.entry_node_m);
   }
-  const bool retained = tfp_reload_retain_grip(&d.grip.reload_retention, reloading,
-      guided && same_grip && d.grip.ik.reaching && d.grip.ik.eased >= 1,
-      retention_gap);
+  const bool seated = guided && same_grip && d.grip.ik.reaching && d.grip.ik.eased >= 1;
+  /* With only the chamber loaded, the Eruptor can resume before the
+   * support hand finishes its reach. Follow that reach while the native
+   * wrist stays on the carry path. Transfer to the fixed hold on contact. */
+  const bool acquiring = !seated && eruptor_raise && !aimed_reload && has_support_path &&
+      retention_gap <= TFP_RELOAD_GRIP_ENTER_M &&
+      (d.grip.reload_retention == TFP_RELOAD_GRIP_ACQUIRING ||
+       (first_reload_draw && ammo == RELOAD_AMMO_CHAMBERED && magazine_rounds == 0));
+  const bool retained = !acquiring && tfp_reload_retain_grip(&d.grip.reload_retention, reloading, seated, retention_gap);
+  if (acquiring) {
+    d.grip.reload_retention = TFP_RELOAD_GRIP_ACQUIRING;
+    d.grip.hip_reload_at = 0;
+  } else if (reloading || aiming || d.sprinting || d.fire) d.grip.raising_fitted_weapon = false;
   /* A cut from fire or a retained hold can leave the native arm
    * ahead of the displayed pose as the reload ends. */
   const uint64_t reload_pose_at = d.grip.aim_reload.reload_pose_at;
@@ -3018,7 +3032,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   d.grip.aim_reload.reload_pose_at = 0;
   const bool save_reload = guided && reloading && can_land && (!carry_pose || d.plant.arm[0].share == 0) &&
                            (retained ? use_retained_pose : !returning);
-  bool wanted = fitted && (!d.grip.action || retained || returning);
+  bool wanted = fitted && (!d.grip.action || acquiring || retained || returning);
   const bool native_contact = !wanted || native_hand_with_gun();
   /* round 67b: the game has the hand elsewhere (an action it does not flag: an ammo check, a melee, a throw or stim with
    * put-away off, a climb, an emote): its own pose at the hook's entry is far from the grip and from the gun's own IK_left
@@ -3237,8 +3251,8 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
         carry_gap <= .01f && !have && d.grip.reload_retention == TFP_RELOAD_GRIP_RELEASED &&
         d.grip.ik.reaching && d.grip.ik.eased >= 1;
     d.grip.ik.native_carry_return = native_carry || (at_native_carry && d.grip.ik.shoulder_return_s > 0);
-    d.grip.ik.limit_raise_anchor = guided && d.grip.raising_fitted_weapon &&
-        !d.grip.action && !returning && !recovering && !d.grip.hip_reload_at;
+    d.grip.ik.limit_raise_anchor = acquiring || (guided && d.grip.raising_fitted_weapon &&
+        !d.grip.action && !returning && !recovering && !d.grip.hip_reload_at);
     r = tfp_offhand_step(&d.grip.ik, &arm[0], &arm[1], &arm[2], have ? &aim : NULL, have, seated_release ? 0 : seconds);
     if (pace_wrist && have && (r.reason == TFP_OG_EASING || r.reason == TFP_OG_HELD)) {
       if (tfp_og_present_carry_wrist(&d.grip.ik, arm, &mount, seconds, r.to_target_m)) {

@@ -7058,6 +7058,75 @@ static void set_reload_ammo(const TfpSnapshot *snapshot, unsigned rounds, bool c
   n32(reload_feed + 8, chambered ? 135 : 0);
 }
 
+static void test_eruptor_reload_during_raise(bool steady) {
+  float ahead[3];
+  forward_of_socket(-.265f, 0, ahead);
+  visible_world(ahead, true);
+  TfpGraftMatrix grip_root, grip_node, camera, shoulder;
+  CHECK(read_fake(&f, worlds_of(FOREGRIP), &grip_root, sizeof grip_root));
+  CHECK(read_fake(&f, worlds_of(FOREGRIP) + 64, &grip_node, sizeof grip_node));
+  make_unit(FOREGRIP, 13, object_of(GUN), (1u << 16) | 2);
+  p64(object_of(FOREGRIP) + 0x1e0, object_of(OPTIC));
+  n32(names_of(FOREGRIP) + 4 * 2, UINT32_C(0xc4a53c5e));
+  n32(names_of(FOREGRIP) + 4 * 8, GRIP_NAME_T);
+  n32(names_of(FOREGRIP) + 4 * 12, UINT32_C(0x3b086ad5));
+  put(worlds_of(FOREGRIP), &grip_root, sizeof grip_root);
+  put(worlds_of(FOREGRIP) + 8 * 64, &grip_node, sizeof grip_node);
+  tree_records(GUN, worlds_of(RIG), TFP_GRAFT_RIG_SOCKET, 4);
+  tree_records(FOREGRIP, worlds_of(GUN), 1, 13);
+  tree_records(OPTIC, worlds_of(GUN), 1, 2);
+  evaluates_tree = cascades_rig = true;
+  evaluate_all(CAMERA);
+  CHECK(read_fake(&f, worlds_of(CAMERA), &camera, sizeof camera));
+  CHECK(read_fake(&f, worlds_of(RIG) + 64 * 10, &shoulder, sizeof shoulder));
+  const TfpGraftMatrix local = tfp_graft_relative(&shoulder, &camera);
+  const double anchor[] = {local.values[12] + .1, local.values[13], local.values[14]};
+
+  TfpSnapshot snapshot;
+  CHECK(tfp_snapshot(&memory, TFP_SNAPSHOT_FULL, &snapshot, NULL, 0) && snapshot.weapon_unit == GUN);
+  const uint64_t eruptor = UINT64_C(0xb6aff2195568767f);
+  p64(object_of(GUN) + 0x358, UINT64_C(0x80f1a156d9fa1e36));
+  p64(WORLD + FP_ENTITY_ROWS + 24, eruptor);
+  p64(snapshot.weapon_component_descriptor, eruptor);
+  set_reload_ammo(&snapshot, 0, true);
+
+  tfp_arm_drive_set(steady, true, 1);
+  if (!steady) {
+    tfp_arm_drive_set_visible_hand(true);
+    tfp_arm_drive_set_game_ik_alone(true);
+  }
+  tfp_arm_drive_set_grip(true, false);
+  tfp_arm_drive_set_game_ik(true);
+  tfp_arm_drive_set_fitted_reload_return(true);
+  tfp_arm_drive_set_anchor(true, true, anchor, NULL);
+  tfp_arm_drive_set_reach_shoulder(anchor);
+  tfp_arm_drive_set_planted(true, TFP_ARM_REST_STAND, true);
+  tfp_arm_drive_set_hand_trace(true);
+
+  uint64_t now = 1000;
+  TfpArmHands raising = hand_draw_pair(now, NULL, steady);
+  for (unsigned i = 0; i < 4; ++i) raising = hand_draw_pair(now += 16, NULL, steady);
+  CHECK(raising.raise_anchor_limited && raising.has_reach);
+  CHECK(hand_trace_gap(raising.left_wrist, raising.grip_target) > .01f);
+  reload_flag(true);
+  tfp_arm_drive_set_planted(true, TFP_ARM_REST_NONE, false);
+  TfpArmHands reload = hand_draw_pair(now += 16, NULL, steady);
+  CHECK(reload.reloading && reload.has_reach && reload.raise_anchor_limited);
+  CHECK(hand_trace_gap(raising.left_wrist, reload.left_wrist) < .04f);
+  for (unsigned i = 0; i < 40; ++i) reload = hand_draw_pair(now += 16, NULL, steady);
+  CHECK(reload.has_reach && hand_trace_gap(reload.left_wrist, reload.grip_target) < .002f);
+  TfpGraftLocal away = game_locals[13];
+  away.position[1] += .48f;
+  put(locals_of(RIG) + 64 * 13, &away, sizeof away);
+  CHECK(!hand_draw_pair(now += 16, NULL, steady).has_reach);
+  put(locals_of(RIG) + 64 * 13, &game_locals[13], sizeof away);
+  CHECK(!hand_draw_pair(now += 16, NULL, steady).has_reach);
+  reload_flag(false);
+  tfp_arm_drive_set_reach_shoulder(NULL);
+  tfp_arm_drive_set_fitted_reload_return(false);
+  tfp_arm_drive_set_hand_trace(false);
+}
+
 /* The last round can fire between the last idle render and the first
  * reload render. Rechambering during insertion cannot change that reload. */
 static void test_magazine_lift_chamber_at_entry(bool extended, bool start_aimed, bool end_aimed) {
@@ -8231,6 +8300,8 @@ int main(int argc, char **argv) {
   test_hip_reload_regrip(RELOAD_ERUPTOR_TACTICAL);
   test_hip_reload_regrip(RELOAD_ERUPTOR_ALREADY_REACHING);
   test_hip_reload_regrip(RELOAD_OTHER_DESCRIPTOR);
+  test_eruptor_reload_during_raise(false);
+  test_eruptor_reload_during_raise(true);
   test_planted_reload_retained_grip();
   test_planted_fitted_wrist_angle();
   test_planted_fitted_grip();

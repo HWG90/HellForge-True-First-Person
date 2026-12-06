@@ -11950,3 +11950,31 @@ the FOV at 90°. The candidate quit cleanly.
 [Before-and-after footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-raise-retest.kdKeIh/eruptor-support-grip-comparison.mp4) ·
 [Patched support and trigger measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-raise-retest.kdKeIh/eruptor-palm-and-trigger.json) ·
 [Patched return camera steps](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-raise-retest.kdKeIh/stride-cadence-results.json)
+
+### Resume the Eruptor reload during the rifle raise
+
+The faster input in session `9a1dba119e6948b5ba89ea8d37d10d2d`
+resumed reload 51 ms after the Eruptor returned to first person.
+The magazine was out with one round chambered. The support hand
+reversed as reload began and stayed more than 5 mm away from the
+fitted grip throughout both resumed reloads.
+
+The Eruptor with the standard Vertical Grip now finishes an ongoing
+reach when reload resumes with an empty magazine feed and a loaded
+chamber. The native support wrist must stay on its learned carry
+path. The reach keeps its shoulder and joint limits and hands over
+to the fixed grip on contact. Both arm modes have a regression
+fixture that also checks release when the native wrist leaves that
+path.
+
+In session `633f9e40e57c43e39437b2feb2a2f2dc`, the reload began
+50–51 ms after the rifle returned. The support palm continued
+toward the grip and settled 134–135 ms into the reload with Steady
+Arms off and on. The largest adjacent palm step in the first
+125 ms of the reload was 17.80 mm. From the first settled draw,
+the palm stayed within 2.09 mm of its grip for the rest of the
+reload. The trigger wrist stayed within 0.13 mm of its native
+position during both resumed reloads. Both loads reached six
+rounds and fired the follow-up shot.
+[Before-and-after footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-fast-continuity.JETL84/eruptor-support-grip-comparison.mp4) ·
+[Support and trigger measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-fast-continuity.JETL84/eruptor-palm-and-trigger.json)
