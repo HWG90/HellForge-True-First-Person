@@ -953,3 +953,26 @@ both arm options enabled.
 [90° and 30 FPS contact measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/penetrator-delayed-grasp-30fps.2H000IY2/penetrator-visible-magazine-seat.json) ·
 [Same-draw clearance measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/penetrator-delayed-grasp-replay.XmqQ9uxi/paired-hip-clearance.json) ·
 [RC59 and delayed-fit footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/penetrator-delayed-grasp-replay.XmqQ9uxi/penetrator-hip-pickup-comparison.mp4)
+
+### Penetrator support wrist during seating
+
+Projecting the submitted RC60 glove and extended magazine into the
+recorded camera put the largest overlap at or just after seating.
+The fitted wrist starts changing during final insertion and blends
+back toward the authored arm as the hand releases the magazine.
+The adjustment uses the replacement’s evaluated body and stops once
+the wrist leaves the magazine. The renderer still seats the magazine
+at the authored location.
+
+Six Riggs’ Room takes at 120° and 120 FPS covered both diagonals, crouch,
+shoulder aim and both early scope releases. From 35 ms before seating
+through 115 ms after it, the mean projected area where the front glove
+surface was embedded by more than 2 mm decreased 81–85% across the six
+takes. All six kept a zero median sampled gap throughout visible
+insertion. The fitted palm’s final position on the foregrip was within
+0.08 mm of RC60 in all six takes, and the largest change in return timing
+was 8.8 ms. Some overlap remains during the transition.
+
+[Projected overlap measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/penetrator-seating-wrist-trial.hQ7DEUE5/visible-through-release.json) ·
+[Hand return measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/penetrator-seating-wrist-trial.hQ7DEUE5/wrist-return-comparison.json) ·
+[RC60 and seating fit footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/penetrator-seating-wrist-trial.hQ7DEUE5/penetrator-seating-comparison.mp4)

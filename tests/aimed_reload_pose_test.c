@@ -579,6 +579,12 @@ static bool diligence_unloaded_chamber_clears_only_the_thumb(void) {
 }
 
 int main(void) {
+  if (penetrator_seating_weight(.126f, 0) != 0 || penetrator_seating_weight(0, .056f) != 0 ||
+      penetrator_seating_weight(.001f, .010f) != 1 ||
+      fabsf(penetrator_seating_weight(.0775f, .0385f) - .25f) > .00001f) {
+    fputs("The Penetrator seating wrist changed the approach or departure fade.\n", stderr);
+    return 1;
+  }
   if (!diligence_unloaded_chamber_clears_only_the_thumb()) { fputs("The Diligence bolt reach lost its thumb clearance or disturbed unrelated joints.\n", stderr); return 1; }
   if (!diligence_empty_approach_tracks_the_fitting()) { fputs("The empty Diligence approach missed the fitting or disturbed unrelated joints.\n", stderr); return 1; }
   const float flashlight_grip[] = {.020031f, .036575f, .010223f};

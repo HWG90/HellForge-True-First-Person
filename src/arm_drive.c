@@ -2708,6 +2708,7 @@ static float reload_carry_gap(void) {
 static bool plant_skin_prepare(const Units *u, uintptr_t rig_worlds, const TfpGraftLocal *target,
                                const TfpGraftLocal *native_locals);
 static void clear_vertical_grip_on_return(TfpGraftLocal *target, const TfpGraftMatrix *rig_root);
+static void fit_penetrator_seating_wrist(const Units *u, bool reloading, const TfpGraftMatrix *rig_root, TfpGraftLocal *target);
 static bool grip_return_active(void);
 enum { DILIGENCE_RETURN_FADE_MS = 160, DILIGENCE_RETURN_END_MS = 210 };
 enum { LIBERATOR_EMPTY_RETURN_FADE_MS = 260, LIBERATOR_EMPTY_RETURN_END_MS = 360 };
@@ -3159,6 +3160,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   /* A full rig update also evaluates the socket again during a turn. Only
    * the support arm needs the fitted pose on an ordinary hip-fire draw. */
   clear_vertical_grip_on_return(target, root);
+  fit_penetrator_seating_wrist(u, reloading, root, target);
   if (support_skin && plant_skin_prepare(u, rig_worlds, target, current)) return;
   bool changed = false;
   for (unsigned i = 0; i < d.joints; ++i) {
@@ -5174,8 +5176,10 @@ static uint32_t drive(const Units *u, bool action, bool aiming, bool reloading, 
     }
     plant_pose(u, action, aiming, reloading, pose, target);
     TfpGraftMatrix return_root;
-    if (grip_return_active() && world_of(u->rig, TFP_GRAFT_RIG_ROOT, &return_root))
+    if (grip_return_active() && world_of(u->rig, TFP_GRAFT_RIG_ROOT, &return_root)) {
       clear_vertical_grip_on_return(target, &return_root);
+      fit_penetrator_seating_wrist(u, reloading, &return_root, target);
+    }
     if (d.plant_melee_on) d.plant.melee.written = plant_melee(u, action, reloading, target);
   } else {
     if (!align(u, body, base)) return TFP_ARM_POSE;
@@ -5414,6 +5418,7 @@ static bool magazine_lift_enabled;
 static TfpCarryAddWorker magazine_add_worker;
 static MagazineLift magazine_lift;
 static uint32_t lift_queue_counts[TFP_LIFT_COUNT];
+static const float magazine_wrist_contact[3] = {-.048748f,-.054618f,-.149569f};
 
 const uint32_t *tfp_arm_drive_lift_queue_counts(void) {
   return lift_queue_counts;
@@ -5566,6 +5571,84 @@ static void penetrator_magazine_grasp(const TfpGraftMatrix *body, const TfpGraft
   turn_magazine_about_contact(body, &shown, pivot, offset, q, weight, shift);
 }
 
+/* Reconstruct the presented magazine from the evaluated body and wrist. */
+static TfpGraftMatrix magazine_lift_pose(const TfpGraftMatrix *body, const TfpGraftMatrix *grip,
+                                         const TfpGraftMatrix *wrist, float distance, uint64_t resource,
+                                         uint32_t body_node, uint64_t now) {
+  TfpGraftMatrix shift = {.values = {[0]=1,[5]=1,[10]=1,[15]=1}};
+  float blend = fminf(1, fmaxf(0, (distance-.015f)/.095f));
+  blend *= blend*(3-2*blend);
+  if (blend == 0) return shift;
+  float contact[3];
+  memcpy(contact, magazine_wrist_contact, sizeof contact);
+  if (body_node == 6 && magazine_lift.started_scoped && now >= magazine_lift.pickup_at) {
+    /* Bring the near face to the fingers after scope release, then ease back to the grasp. */
+    const float t = fminf(1.f, (float)(now - magazine_lift.pickup_at) / 120.f);
+    contact[0] += .012f * (1.f - t) * (1.f - t) * (1.f + 2.f * t);
+  }
+  for (unsigned j=0;j<3;++j) {
+    float at = body->values[12+j];
+    for (unsigned i=0;i<3;++i) at += contact[i]*body->values[4*i+j];
+    shift.values[12+j] = blend*(wrist->values[12+j]-at);
+  }
+  const TfpGraftMatrix seat = tfp_graft_product(&magazine_lift.seat, grip);
+  if (resource == LIBERATOR_RESOURCE && body_node == 9)
+    standard_magazine_grasp(body, &seat, contact, &shift);
+  else if (resource == PENETRATOR_RESOURCE && body_node == 6 && !magazine_lift.started_scoped && now >= magazine_lift.pickup_at)
+    penetrator_magazine_grasp(body, &seat, contact, now - magazine_lift.pickup_at, &shift);
+  return shift;
+}
+
+static float penetrator_seating_weight(float magazine_distance, float wrist_distance) {
+  if (!(magazine_distance < .125f && wrist_distance < .055f)) return 0;
+  const float enter = fminf(1, (.125f - magazine_distance) / .095f);
+  const float leave = fminf(1, (.055f - wrist_distance) / .033f);
+  return enter*enter*(3-2*enter) * leave*leave*(3-2*leave);
+}
+
+/* Clear the palm during the final insertion and release the correction as the
+ * support wrist leaves for the grip. The receiver and seat keep their pose. */
+static void fit_penetrator_seating_wrist(const Units *u, bool reloading, const TfpGraftMatrix *rig_root, TfpGraftLocal *target) {
+  if (!reloading || !d.vis.on || !d.grip.fingers.fitted_grasp || !magazine_lift_enabled ||
+      !magazine_lift.reloading || !magazine_lift.chambered || magazine_lift.scoped ||
+      magazine_lift.world != u->world || magazine_lift.rig != u->rig_ref || magazine_lift.receiver != u->weapon_ref ||
+      !magazine_lift.replacement || magazine_lift.body_node != 6 || d.now < magazine_lift.pickup_at ||
+      d.now - magazine_lift.pickup_at > 1000 || !tfp_graft_rigid(rig_root)) return;
+  uint64_t resource;
+  const uintptr_t magazine = fp_unit_object(mem(), magazine_lift.replacement);
+  uintptr_t parent, world;
+  TfpGraftMatrix body, grip;
+  if (!u->weapon_descriptor || !rd(u->weapon_descriptor, &resource, sizeof resource) ||
+      resource != PENETRATOR_RESOURCE || !magazine || d.vis.grip_node != 8 ||
+      !ptr(magazine + L_UNIT_PARENT, &parent) || parent != u->weapon ||
+      !ptr(magazine + L_UNIT_WORLD, &world) || world != u->world ||
+      !world_of(magazine, 6, &body) || !world_of(d.vis.grip, d.vis.grip_node, &grip)) return;
+  const TfpGraftMatrix local_body = tfp_graft_relative(&body, &grip);
+  const float approach = grip_gap(local_body.values + 12, magazine_lift.seat.values + 12);
+  if (approach >= .125f) return;
+  const TfpGraftMatrix arm[] = {tfp_graft_local_matrix(&target[TFP_OG_UPPER]),
+      tfp_graft_local_matrix(&target[TFP_OG_FORE]), tfp_graft_local_matrix(&target[TFP_OG_HAND])};
+  const TfpGraftMatrix wrist = reach_wrist(arm);
+  const TfpGraftMatrix wrist_world = tfp_graft_product(&wrist, rig_root);
+  const TfpGraftMatrix shift = magazine_lift_pose(&body, &grip, &wrist_world, approach, resource, 6, d.now);
+  const TfpGraftMatrix shown = tfp_graft_product(&body, &shift);
+  const TfpGraftMatrix magazine_in_rig = tfp_graft_relative(&shown, rig_root);
+  const TfpGraftMatrix local_wrist = tfp_graft_relative(&wrist, &magazine_in_rig);
+  if (!tfp_graft_rigid(&local_wrist)) return;
+  const float weight = penetrator_seating_weight(approach, grip_gap(local_wrist.values + 12, magazine_wrist_contact));
+  if (weight == 0) return;
+  /* Rotation vector (1.5, 3.5, -7.5) degrees about the wrist in magazine space. */
+  const float half_angle = .0734024564f * weight, sine = sinf(half_angle);
+  const float q[4] = {.178331489f*sine, .416106809f*sine, -.891657448f*sine, cosf(half_angle)};
+  TfpGraftMatrix turn;
+  tfp_graft_axes(q, &turn);
+  TfpGraftMatrix fitted = tfp_graft_product(&local_wrist, &turn);
+  fitted.values[12] = local_wrist.values[12] - .014f*weight;
+  fitted.values[13] = local_wrist.values[13];
+  fitted.values[14] = local_wrist.values[14] - .0035f*weight;
+  plant_arm_to_wrist(0, &fitted, &magazine_in_rig, target, -1, true, 0, NULL);
+}
+
 /* Presentation of the standard and extended Liberator magazines during reload.
  * Only the replacement's queued graph copy is posed. The original magazine
  * supplies the seat before the reload and retains its authored removal. The
@@ -5639,35 +5722,13 @@ static TfpCarryTrialResult magazine_lift_pool(const Units *u, const TfpSnapshot 
   if (!magazine_lift.replacement) magazine_lift.pickup_at = now;
   magazine_lift.replacement = mag->ref;
   const float distance = grip_gap(local.values + 12, magazine_lift.seat.values + 12);
-  float blend = fminf(1, fmaxf(0, (distance-.015f)/.095f));
-  blend *= blend*(3-2*blend);
-  TfpGraftMatrix wrist, shift = {.values = {[0]=1,[5]=1,[10]=1,[15]=1}};
+  TfpGraftMatrix wrist;
   uintptr_t scene;
   if (!world_of(u->rig, RIG_HAND, &wrist) || !ptr(u->world + TFP_SKIN_WORLD_SCENE, &scene)) {
     ++lift_queue_counts[TFP_LIFT_WRIST];
     return TFP_CARRY_TRIAL_REFUSED;
   }
-  float contact_x = -.048748f;
-  if (body_node == 6 && magazine_lift.started_scoped && now >= magazine_lift.pickup_at) {
-    /* The fingers are still nearing the extended magazine at this pickup.
-     * Bring its near face to them and ease back to the authored grasp. */
-    const float t = fminf(1.f, (float)(now - magazine_lift.pickup_at) / 120.f);
-    contact_x += .012f * (1.f - t) * (1.f - t) * (1.f + 2.f * t);
-  }
-  const float contact[3] = {contact_x,-.054618f,-.149569f};
-  for (unsigned j=0;j<3;++j) {
-    float at = body.values[12+j];
-    for (unsigned i=0;i<3;++i) at += contact[i]*body.values[4*i+j];
-    shift.values[12+j] = blend*(wrist.values[12+j]-at);
-  }
-  if (resource == LIBERATOR_RESOURCE && body_node == 9 && blend > 0) {
-    const TfpGraftMatrix seat = tfp_graft_product(&magazine_lift.seat, &grip);
-    standard_magazine_grasp(&body, &seat, contact, &shift);
-  } else if (resource == PENETRATOR_RESOURCE && body_node == 6 && !magazine_lift.started_scoped && blend > 0 &&
-             now >= magazine_lift.pickup_at) {
-    const TfpGraftMatrix seat = tfp_graft_product(&magazine_lift.seat, &grip);
-    penetrator_magazine_grasp(&body, &seat, contact, now - magazine_lift.pickup_at, &shift);
-  }
+  const TfpGraftMatrix shift = magazine_lift_pose(&body, &grip, &wrist, distance, resource, body_node, now);
   /* A moving magazine or receiver can have no type-2 message of its
    * own. The first-person rig is another producer for this exact local
    * assembly. Zero masks keep the receiver and rig palettes untouched. */
