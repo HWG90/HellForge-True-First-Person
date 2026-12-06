@@ -984,3 +984,30 @@ The final palm was within 0.09 mm of its respective RC60 control.
 [30 FPS projected overlap](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/penetrator-seating-wrist-30fps.3gWn0lz7/verification.log) ·
 [30 FPS hand return measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/penetrator-seating-wrist-30fps.3gWn0lz7/wrist-return-comparison.json) ·
 [RC60 and seating fit footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/penetrator-seating-wrist-trial.hQ7DEUE5/penetrator-seating-comparison.mp4)
+
+### Clear the thumb as the Penetrator magazine seats
+
+On the fitted Liberator Penetrator, the support thumb opens slightly during
+the seated part of a chambered reload. The palm follows a small offset as it
+leaves the magazine, weighted by distance from the magazine and by the wrist's
+progress toward the foregrip.
+
+At 90° and 30 FPS, five diagonal takes compared this change against RC61.
+The glove area projected more than 2 mm inside the magazine fell 61–73%
+during the first 112 ms after seating. All 30 visible insertion draws kept
+contact. With Steady Arms off, the seated overlap fell 73% and the hand
+reached the foregrip within 1 ms of the matched control. Across all five
+takes, the matched palm positions after returning differed by at most 0.3 mm.
+Some clipping remains as the magazine approaches the seat.
+
+The palette observer sampled one brief wrist mismatch during the Steady
+Arms-off run. The next read, 0.7 ms later within the same draw, agreed with
+the rig. The recorded frames showed the hand still on the grip. Timing
+comparisons use matching rig and glove reads for the same draw.
+
+At 120° and 120 FPS, six diagonal takes also covered crouch, shoulder aim
+and release from the scope. All 227 visible insertion draws kept contact.
+The palm reached the foregrip within 17 ms of the matched RC61 take and
+settled within 0.07 mm. The largest increase in the wrist's release turn
+was under 0.9° per draw. The published comparison clip shows the 30 FPS
+Forward–Right take with Steady Arms off.
