@@ -847,3 +847,49 @@ open for the reporter's actual setup.
 
 [Camera and reload timeline](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc56-reload-helmet.l7dvytmz/combined-visibility-receipt.json) ·
 [Half-speed reload and swap footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc56-reload-helmet.l7dvytmz/reload-visibility-comparison.mp4)
+
+## Wide reload and weapon return on RC58
+
+The fitted Liberator Penetrator ran at 120° hip FOV and a 30 FPS
+cap in Riggs’ Room. The two completed reloads stayed in camera
+kind 6. One panned while strafing and one began in the magnifying
+scope before returning to hip view. The interrupted reload and
+return passed through camera kind 4. On the first preparation of
+each weapon handoff, the game had re-shown 34 tracked armor
+meshes, including five head meshes. The existing preparation
+guard hid all 34. All six watched primary draws kept the tracked
+head meshes hidden and passed the watch checks. Review of the recorded
+frames showed a clear view around the handoffs and reloads.
+The original reporter’s build and armor remain unknown.
+
+[Camera states and primary-draw checks](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc58-wide-reload-visibility.ybIPl9tr/visibility-receipt.json)
+
+### Replacement magazine on early scope release
+
+The RC58 scope-release take had 53.59 mm of glove-to-magazine
+separation when the replacement first projected into view. The next
+draw reached within 1.94 mm, then the gap widened again to 48.17 mm
+before seating. The ordinary moving reload kept contact on all eight
+sampled visible insertion draws.
+
+Trial `69fbdd3` retains the grip-relative seat when a reload starts
+in scope. It can use the seat after an early scope release. If the
+replacement appears while still scoped, or scope takes over an
+existing reload, the remaining pickup stays under native control.
+The fixture checks these paths on the standard and extended
+magazine bodies and retains the empty-reload guard.
+
+With the same inputs, fitted rifle and 43 rounds before reload,
+the trial reduced the peak visible separation to 9.43 mm. The
+replacement entered view about 165 ms earlier and the glove reached
+it 100 ms after that first draw. The following eleven visible draws
+had contact, through seating. The ordinary moving control again
+kept contact, and both takes chambered a round and spent one spare.
+The trial still needs a pickup fit that closes the initial gap without
+bringing the magazine ahead of the hand. An offline translation
+sweep identified a feasible direction based on surface separation
+in the recorded poses. Penetration and live verification remain open.
+
+[Matched measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/scope-release-magazine-handoff.QpxvPcnE/matched-pickup.json) ·
+[Half-speed comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/scope-release-magazine-handoff.QpxvPcnE/scope-release-pickup-comparison.mp4) ·
+[Offline translation sweep](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/scope-release-magazine-handoff.QpxvPcnE/offline-pickup-offsets.json)
