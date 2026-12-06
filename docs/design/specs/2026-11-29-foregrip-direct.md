@@ -12254,3 +12254,34 @@ ran for 160 firing frames at 90°. The session exited cleanly.
 [Per-frame camera steps and body movement](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-standing-return-30.CD0Xw1/return-draw-comparison.json) ·
 [Sustained firing comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-standing-return-30.CD0Xw1/laser-sustained-comparison.mp4) ·
 [Session receipt](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-standing-return-30.CD0Xw1/live.log)
+
+### Recheck the fitted Liberator’s moving casing origins at 60 FPS
+
+The `72f12e8` build ran eight ten-round bursts in Riggs’ Room.
+The fitted AR-23 kept its four mounted attachments throughout.
+Both strafe reversals ran from the hip and with shoulder aim held,
+with Steady Arms on and off. The observer confirmed forward motion
+and a reversal in every take, a 90° field of view, and the selected
+aim state at every shot.
+
+All 40 hip-fire casings matched the current port to the reporting
+precision. The 40 shoulder-aim casings were within 0.93 mm. The
+previous port was 19.1–62.4 mm away in hip fire and 24.9–30.8 mm
+away in shoulder aim. The first particle draw followed the
+owned ejection event by 1.12–2.44 ms. The first measured travel
+beyond one millimetre followed the draw by 14.9–18.3 ms.
+
+Every casing center began outside the viewport. During the tracked
+trajectory, 38 hip-fire casings first projected inside after
+16.2–52.3 ms and 15 shoulder-aim casings first projected inside
+after 31.8–51.2 ms. This measures where the center crosses the
+camera frame. The slow-motion footage also shows casings crossing
+the right side of the view.
+
+The hip-fire session was `201949d72d75486d9f50e39f9af6069b`. The follow-up session
+`e6fde662af4d48fb915c7a2e9255ce86` kept Aim held across the firing input.
+Both sessions restored the original primary and its ammunition
+before quitting the test build. The Python suite passed 471 tests.
+[Verified port, timing, motion, and aim measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-current-casing-shoulder-60.jq7sGX/verified-60fps-casing-matrix.json) ·
+[Hip-fire footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-current-casing-60.Pa4Ora/casing-hip-reversal.mp4) ·
+[Shoulder-aim footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-current-casing-shoulder-60.jq7sGX/casing-shoulder-reversal.mp4)
