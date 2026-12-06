@@ -11978,3 +11978,36 @@ position during both resumed reloads. Both loads reached six
 rounds and fired the follow-up shot.
 [Before-and-after footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-fast-continuity.JETL84/eruptor-support-grip-comparison.mp4) ·
 [Support and trigger measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-fast-continuity.JETL84/eruptor-palm-and-trigger.json)
+
+### Resume the Eruptor reload with an empty chamber
+
+Session `ad43e30cda124c8a882a3b96e0609250` repeated the early
+reload in both diagonal directions after firing the last round.
+The original magazine detached at 628 ms, and the rifle returned
+with an empty chamber and magazine feed. The support palm stayed
+more than 5 mm from the grip on all 338–342 sampled draws of the
+resumed reload. With Steady Arms on, it was still 245 mm from
+its fitted position before the follow-up shot.
+
+The support reach now accepts an empty chamber when the same
+fitted Eruptor starts resuming with an empty magazine feed. It
+uses the same native wrist path and hands off to the settled grip
+on contact. The regression fixture keeps the hold as the magazine
+feed fills and the chamber loads, and releases it when the native
+wrist leaves the carry path.
+
+In session `15714a5858b447a1826e2bc175e1de93`, reload began
+48–51 ms after the rifle returned. The palm settled 134–136 ms
+into the reload and stayed within 1.03 mm of its fitted position
+through insertion, chambering and the rest of the reload. The
+magazine filled at 1.01 s and the chamber loaded at 1.78 s.
+The trigger wrist stayed within 0.17 mm of the native reload
+position. Both arm modes loaded five rounds and fired a shot.
+
+The rightward swap away to the sidearm contained one 61 mm eye
+step. The camera setter recorded two adjacent steps of about
+30 mm across that interval. The return to the rifle peaked
+below 36 mm in both takes, with the FOV at 90°.
+[Empty-chamber comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-empty-resume-fix.FJl9BI/eruptor-support-grip-comparison.mp4) ·
+[Grip and ammunition measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-empty-resume-fix.FJl9BI/eruptor-palm-and-trigger.json) ·
+[Swap camera measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-empty-resume-fix.FJl9BI/stride-cadence-results.json)

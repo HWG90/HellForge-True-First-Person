@@ -7058,7 +7058,7 @@ static void set_reload_ammo(const TfpSnapshot *snapshot, unsigned rounds, bool c
   n32(reload_feed + 8, chambered ? 135 : 0);
 }
 
-static void test_eruptor_reload_during_raise(bool steady) {
+static void test_eruptor_reload_during_raise(bool steady, bool chambered) {
   float ahead[3];
   forward_of_socket(-.265f, 0, ahead);
   visible_world(ahead, true);
@@ -7088,7 +7088,7 @@ static void test_eruptor_reload_during_raise(bool steady) {
   p64(object_of(GUN) + 0x358, UINT64_C(0x80f1a156d9fa1e36));
   p64(WORLD + FP_ENTITY_ROWS + 24, eruptor);
   p64(snapshot.weapon_component_descriptor, eruptor);
-  set_reload_ammo(&snapshot, 0, true);
+  set_reload_ammo(&snapshot, 0, chambered);
 
   tfp_arm_drive_set(steady, true, 1);
   if (!steady) {
@@ -7115,6 +7115,14 @@ static void test_eruptor_reload_during_raise(bool steady) {
   CHECK(hand_trace_gap(raising.left_wrist, reload.left_wrist) < .04f);
   for (unsigned i = 0; i < 40; ++i) reload = hand_draw_pair(now += 16, NULL, steady);
   CHECK(reload.has_reach && hand_trace_gap(reload.left_wrist, reload.grip_target) < .002f);
+  if (!chambered) {
+    set_reload_ammo(&snapshot, 4, false);
+    reload = hand_draw_pair(now += 16, NULL, steady);
+    CHECK(reload.has_reach && hand_trace_gap(reload.left_wrist, reload.grip_target) < .002f);
+    set_reload_ammo(&snapshot, 4, true);
+    reload = hand_draw_pair(now += 16, NULL, steady);
+    CHECK(reload.has_reach && hand_trace_gap(reload.left_wrist, reload.grip_target) < .002f);
+  }
   TfpGraftLocal away = game_locals[13];
   away.position[1] += .48f;
   put(locals_of(RIG) + 64 * 13, &away, sizeof away);
@@ -8300,8 +8308,10 @@ int main(int argc, char **argv) {
   test_hip_reload_regrip(RELOAD_ERUPTOR_TACTICAL);
   test_hip_reload_regrip(RELOAD_ERUPTOR_ALREADY_REACHING);
   test_hip_reload_regrip(RELOAD_OTHER_DESCRIPTOR);
-  test_eruptor_reload_during_raise(false);
-  test_eruptor_reload_during_raise(true);
+  test_eruptor_reload_during_raise(false, false);
+  test_eruptor_reload_during_raise(false, true);
+  test_eruptor_reload_during_raise(true, false);
+  test_eruptor_reload_during_raise(true, true);
   test_planted_reload_retained_grip();
   test_planted_fitted_wrist_angle();
   test_planted_fitted_grip();

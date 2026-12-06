@@ -2993,13 +2993,14 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
     retention_gap = tfp_reload_support_path_gap(d.grip.reload_node_home, travel, d.vis.entry_node_m);
   }
   const bool seated = guided && same_grip && d.grip.ik.reaching && d.grip.ik.eased >= 1;
-  /* With only the chamber loaded, the Eruptor can resume before the
+  /* The Eruptor can resume with the magazine out, even before the
    * support hand finishes its reach. Follow that reach while the native
    * wrist stays on the carry path. Transfer to the fixed hold on contact. */
+  const bool empty_magazine = magazine_rounds == 0 && (ammo == RELOAD_AMMO_EMPTY || ammo == RELOAD_AMMO_CHAMBERED);
   const bool acquiring = !seated && eruptor_raise && !aimed_reload && has_support_path &&
       retention_gap <= TFP_RELOAD_GRIP_ENTER_M &&
       (d.grip.reload_retention == TFP_RELOAD_GRIP_ACQUIRING ||
-       (first_reload_draw && ammo == RELOAD_AMMO_CHAMBERED && magazine_rounds == 0));
+       (first_reload_draw && empty_magazine));
   const bool retained = !acquiring && tfp_reload_retain_grip(&d.grip.reload_retention, reloading, seated, retention_gap);
   if (acquiring) {
     d.grip.reload_retention = TFP_RELOAD_GRIP_ACQUIRING;
