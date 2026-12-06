@@ -12179,3 +12179,42 @@ the round chambered at 349 ms. The support palm stayed within
 [Rendered shoulder and palm comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-bolt-shoulder-pace.t2XvcJ/eruptor-shoulder-and-palm.png) ·
 [120 FPS measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-bolt-shoulder-pace.t2XvcJ/shoulder-pace-comparison.json) ·
 [60 FPS measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-bolt-shoulder-60fps.4bcMAp/verified-60fps.json)
+
+### Retest moving reloads on the current fitted Liberator
+
+The `15eb28f` candidate ran the fitted AR-23 at 120 FPS in
+Riggs’ Room. Both diagonal directions ran with both Steady
+Arms settings across two continuous and two interrupted
+tactical reloads. The resumed cases switched to the sidearm
+after the old magazine left and then completed the rifle’s
+reload with one round still chambered.
+
+The glove met the old magazine as it moved and the replacement
+as it first appeared, then stayed in contact through insertion
+for 16–17 matched draws per take. The support wrist returned
+within 92–95 ms after reload. At the first successful follow-up
+shot, both wrists were within 0.09 mm of their positions before
+reload. One continuous take measured a 0.068 mm glove crossing
+at the foregrip 15 ms into release. Both arm settings reproduced
+the game's fast wrist movement during pickup within 0.11 mm on
+the fastest draws.
+
+The first Steady Arms on interruption completed the reload,
+but the subsequent input produced neither a recorded firing
+flag nor a change in ammunition. The matched rerun recorded
+one shot on the first 52 ms press. All four completed takes
+spent one spare and fired the follow-up. The sessions restored
+the original equipment and RC78.
+
+The Python suite passed 471 tests. The native suite stopped
+at eight retail camera-reference discrepancies. Rebuilding
+the identical comparator against RC78 produced the same
+eight differences with identical values and frame numbers.
+The remaining shell checks passed when run separately.
+[Four in-game takes](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-current-diagonal.Yjorfw/liberator-diagonal-reloads.mp4) ·
+[Rendered contact and recovery measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-current-diagonal.Yjorfw/liberator-diagonal-verification.json) ·
+[Follow-up input receipt](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-diagonal-follow-up.U3Tljm/candidate-120-liberator-on-resumed-right-shots.json) ·
+[Candidate camera comparator](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-current-diagonal.Yjorfw/native-suite.log) ·
+[RC78 camera comparator](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-current-diagonal.Yjorfw/rc78-camera-reference.log) ·
+[Remaining shell checks](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-current-diagonal.Yjorfw/remaining-native-tests.log) ·
+[Final vector group](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-current-diagonal.Yjorfw/native-vectors-final.log)
