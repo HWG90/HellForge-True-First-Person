@@ -11175,6 +11175,27 @@ holding shoulder aim and firing from either low stance, the largest
 step was 0.98 mm and the field of view held at 90°.
 [Low-stance view measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-hip-clearance-120/laser-low-stance-results.json)
 
+Riggs’ Room session `32b617fdb1cd4d38b332a93a736dd837` repeated the
+crouched returns at the 30 FPS harness cap. With Steady Arms on,
+clearance pushes of 31.99 and 31.47 mm produced peak handoff steps
+of 31.90 mm with easing off and 15.68 mm with easing on. The first
+eased draw stepped 0.10 mm. With Steady Arms off, the control's
+push was 9.89 mm, below the easing trigger. The eased take spread
+a 20.70 mm push over several draws and peaked at 10.85 mm.
+The field of view held at 90° throughout all four returns.
+
+Later in the returns, the held eye moved 156–174 mm toward the
+incoming weapon. The full drawn path peaked at 47.88–52.72 mm per
+draw. The live held-eye trajectory matched the ordinary glide
+replayed at the measured draw intervals within 0.11 mm. A separate
+replay using 9 m/s² reduced the predicted held-eye peak from
+49.14–52.59 mm to 39.37–43.30 mm and reached the recorded target
+50–60 ms before the last held sample. That replay covered the
+held offset. The slower rate still needs an in-game trial.
+[30 FPS return footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-crouch-matched-30-retry/laser-crouch-before-after.mp4) ·
+[Draw and setter measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-crouch-matched-30-retry/crouch-30fps-cadence.json) ·
+[Slower glide replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-crouch-matched-30-retry/held-swap-slower-replay.json)
+
 
 ### Preserve the seated grip through the empty Liberator handoff
 
