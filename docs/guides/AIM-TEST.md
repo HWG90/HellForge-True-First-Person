@@ -795,3 +795,25 @@ both forward diagonals. The forward-right runs also covered Steady
 Arms on, raising shoulder aim during a reload and reloading from
 empty. Entering shoulder aim midway through the reload produced a
 0.04 mm pinky-pad step relative to the receiver.
+
+### Trigger-hand contact during a diagonal Adjudicator reload
+
+The fitted Adjudicator ran forward-left and forward-right chambered
+reloads in Riggs’ Room at 30 FPS with Steady Arms off. Both movement
+axes stayed active through reload. The largest trigger-wrist departure
+from its carry pose fell from 14.24 mm on RC64 to 0.14 mm. The nearest
+point on the rendered pinky pad stayed within 5.85 mm of the receiver,
+compared with a peak gap of 15.17 mm on RC64. The thumb and index
+finger still followed the stock animation.
+
+The support glove held the replacement magazine through all 28 sampled
+visible insertion draws, including the forward-left empty reload with
+Steady Arms on. The trigger hand performed its bolt reach on that reload.
+
+At 120 FPS the forward-right chambered reload kept the trigger wrist
+within 1.57 mm of its carry pose. Raising shoulder aim during the same
+reload kept it within 1.72 mm. The nearest pinky-pad distance changed
+by at most 0.02 mm between consecutive draws around the aim change.
+The glove and magazine surfaces stayed in contact across all 100 sampled
+insertion draws. On both chambered takes, the glove was below the viewport
+in the first frame that showed the incoming magazine.

@@ -2709,8 +2709,8 @@ static bool plant_skin_prepare(const Units *u, uintptr_t rig_worlds, const TfpGr
                                const TfpGraftLocal *native_locals);
 static void clear_vertical_grip_on_return(TfpGraftLocal *target, const TfpGraftMatrix *rig_root);
 static void fit_penetrator_seating_wrist(const Units *u, bool reloading, const TfpGraftMatrix *rig_root, TfpGraftLocal *target);
-static void keep_liberator_trigger_grasp(const Units *u, bool eligible, bool reloading, bool aiming,
-                                        const TfpGraftMatrix *root, const TfpGraftMatrix *rig, TfpGraftLocal *target);
+static void keep_reload_trigger_grasp(const Units *u, bool eligible, bool reloading, bool aiming,
+                                      const TfpGraftMatrix *root, const TfpGraftMatrix *rig, TfpGraftLocal *target);
 static bool grip_return_active(void);
 enum { DILIGENCE_RETURN_FADE_MS = 160, DILIGENCE_RETURN_END_MS = 210 };
 enum { LIBERATOR_EMPTY_RETURN_FADE_MS = 260, LIBERATOR_EMPTY_RETURN_END_MS = 360 };
@@ -3163,7 +3163,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
    * the support arm needs the fitted pose on an ordinary hip-fire draw. */
   clear_vertical_grip_on_return(target, root);
   fit_penetrator_seating_wrist(u, reloading, root, target);
-  keep_liberator_trigger_grasp(u, guided && !d.hold && !d.fire && !d.sprinting, reloading, aiming, root, rig_now, target);
+  keep_reload_trigger_grasp(u, guided && !d.hold && !d.fire && !d.sprinting, reloading, aiming, root, rig_now, target);
   if (support_skin && plant_skin_prepare(u, rig_worlds, target, current)) return;
   bool changed = false;
   for (unsigned i = 0; i < d.joints; ++i) {
@@ -4184,12 +4184,15 @@ static float trigger_grasp_weight(float gap, uint64_t elapsed, uint64_t after) {
   return acquire*acquire*(3-2*acquire) * retreat*retreat*(3-2*retreat) * exit*exit*(3-2*exit);
 }
 
-static void keep_liberator_trigger_grasp(const Units *u, bool eligible, bool reloading, bool aiming,
-                                        const TfpGraftMatrix *root, const TfpGraftMatrix *rig, TfpGraftLocal *target) {
-  uint64_t weapon;
-  if (!eligible || !d.grip.fingers.fitted_grasp || !u->weapon_descriptor ||
-      !rd(u->weapon_descriptor, &weapon, sizeof weapon) ||
-      (weapon != LIBERATOR_RESOURCE && weapon != PENETRATOR_RESOURCE)) {
+static void keep_reload_trigger_grasp(const Units *u, bool eligible, bool reloading, bool aiming,
+                                      const TfpGraftMatrix *root, const TfpGraftMatrix *rig, TfpGraftLocal *target) {
+  bool supported = d.vis.adjudicator_vertical_grip && d.grip.fingers.ok && !d.grip.pose_on;
+  if (!supported && eligible && d.grip.fingers.fitted_grasp) {
+    uint64_t weapon;
+    supported = u->weapon_descriptor && rd(u->weapon_descriptor, &weapon, sizeof weapon) &&
+        (weapon == LIBERATOR_RESOURCE || weapon == PENETRATOR_RESOURCE);
+  }
+  if (!eligible || !supported) {
     memset(&trigger_grasp_hold, 0, sizeof trigger_grasp_hold);
     return;
   }
