@@ -4967,7 +4967,7 @@ static bool liberator_magazine_reaching(void) {
  * crosses toward the other side of the handle, it already supplies much of
  * that travel. Guide it around the handle without adding a second lurch in
  * the same direction. Rejoin the live pose before magazine contact. */
-static bool liberator_magazine_reach_offset(const float *wrist, double offset[11]) {
+static bool liberator_magazine_reach_offset(const float *wrist, bool chambered, double offset[11]) {
   const double toward_magazine = -1000 * wrist[0];
   if (toward_magazine >= 314) return false;
   const float *held = tfp_vertical_grip_wrist.values + 12;
@@ -4978,12 +4978,27 @@ static bool liberator_magazine_reach_offset(const float *wrist, double offset[11
       (1 - diligence_regrip_ease((toward_magazine - 139.2) / 174.8));
   if (peel + sweep <= 0) return false;
   const double across = diligence_regrip_ease((1000 * (wrist[1] - held[1]) - 1.3) / 12.6);
-  offset[0] = (-5.2 + 2.1 * across) * peel - 44.9 * sweep;
-  offset[1] = (26.8 - 33.4 * across) * peel + 11.6 * sweep;
-  offset[2] = (38.3 - 20 * across) * peel - 26.2 * sweep;
-  offset[3] = (-2.5 + 4.3 * across) * peel;
-  offset[4] = (-7 - 2.5 * across) * peel;
-  offset[5] = (1.3 - 3.5 * across) * peel;
+  double lift = peel;
+  if (chambered) {
+    /* In this release the fingers cross the handle before the palm does.
+     * Uncurl them during that passage so the wrist can leave at the
+     * native pace. Ease back into the native grasp before the magazine. */
+    const double near_handle = 1 - diligence_regrip_ease((from_grip - 29.4) / 11.9);
+    const double low_wrist = 1 - diligence_regrip_ease((1000 * (wrist[2] - held[2]) + 3) / 12);
+    lift *= 1 - near_handle * (.89 - .56 * across - .08 * low_wrist);
+    const double uncurl = diligence_regrip_ease((from_grip - .8) / 30.8) *
+        (1 - diligence_regrip_ease((from_grip - 53.4) / 11.9)) * (1 + .35 * low_wrist);
+    static const double outside[TFP_GF_THUMB] = {18.4, 18.4, 17, 21.5};
+    static const double inside[TFP_GF_THUMB] = {13, 14, 14, 12};
+    for (unsigned digit = 0; digit < TFP_GF_THUMB; ++digit)
+      offset[6 + digit] = -uncurl * (outside[digit] + across * (inside[digit] - outside[digit]));
+  }
+  offset[0] = (-5.2 + 2.1 * across) * lift - 44.9 * sweep;
+  offset[1] = (26.8 - 33.4 * across) * lift + 11.6 * sweep;
+  offset[2] = (38.3 - 20 * across) * lift - 26.2 * sweep;
+  offset[3] = (-2.5 + 4.3 * across) * lift;
+  offset[4] = (-7 - 2.5 * across) * lift;
+  offset[5] = (1.3 - 3.5 * across) * lift;
   return true;
 }
 
@@ -4994,14 +5009,16 @@ static void guide_liberator_magazine_reach(TfpGraftLocal *target, const TfpGraft
   read_reload_arm_sample(&sample, target, mount);
   if (!tfp_graft_rigid(&sample.wrist)) return;
   double offset[11] = {0};
-  if (!liberator_magazine_reach_offset(sample.wrist.values + 12, offset)) return;
+  const bool chambered = d.grip.reload_start_ammo == RELOAD_AMMO_CHAMBERED;
+  if (!liberator_magazine_reach_offset(sample.wrist.values + 12, chambered, offset)) return;
   const uint64_t age = d.now - *at;
   if (age > LIBERATOR_GRIP_RELEASE_FADE_MS) {
     const double weight = 1 - diligence_regrip_ease((double)(age - LIBERATOR_GRIP_RELEASE_FADE_MS) /
         (LIBERATOR_GRIP_RELEASE_END_MS - LIBERATOR_GRIP_RELEASE_FADE_MS));
-    for (unsigned i = 0; i < 6; ++i) offset[i] *= weight;
+    for (unsigned i = 0; i < sizeof offset / sizeof offset[0]; ++i) offset[i] *= weight;
   }
-  offset_grip_pose(target, mount, sample.wrist, 0, offset);
+  const unsigned fingers = offset[6 + TFP_GF_PINKY] != 0 ? TFP_GF_THUMB : 0;
+  offset_grip_pose(target, mount, sample.wrist, fingers, offset);
 }
 
 /* Guide the wrist under the grip from the displayed approach. A late Aim

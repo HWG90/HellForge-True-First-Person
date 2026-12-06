@@ -752,14 +752,22 @@ static bool liberator_departure_waits_for_release(void) {
   const float passing[] = {-.091f, .068f, -.025f};
   const float near_magazine[] = {-.315f, .035f, -.100f};
   double offset[11] = {0};
-  if (liberator_magazine_reach_offset(seated, offset) ||
-      !liberator_magazine_reach_offset(loose, offset) || offset[2] < 35 || fabs(offset[3]) > 4 ||
-      !liberator_magazine_reach_offset(passing, offset) || offset[0] > -40 ||
-      liberator_magazine_reach_offset(near_magazine, offset)) return false;
-  if (!liberator_magazine_reach_offset(across_handle, offset) || offset[1] >= 0 || offset[2] <= 14) return false;
+  if (liberator_magazine_reach_offset(seated, true, offset) ||
+      !liberator_magazine_reach_offset(loose, false, offset) || offset[2] < 35 || fabs(offset[3]) > 4 ||
+      !liberator_magazine_reach_offset(passing, false, offset) || offset[0] > -40 ||
+      liberator_magazine_reach_offset(near_magazine, true, offset)) return false;
+  if (!liberator_magazine_reach_offset(across_handle, false, offset) || offset[1] >= 0 || offset[2] <= 14) return false;
   float released[3];
   for (unsigned axis = 0; axis < 3; ++axis) released[axis] = across_handle[axis] + (float)(offset[axis] * .001);
   if (grip_gap(released, seated) > .052f) return false;
+  /* The native first wrist step is 15 mm on this chambered, moving reload.
+   * Keep the palm close to that path while the fingers uncurl. */
+  const float first_release[] = {-.0037f, .0110f, .0187f};
+  if (!liberator_magazine_reach_offset(first_release, true, offset)) return false;
+  for (unsigned axis = 0; axis < 3; ++axis) released[axis] = first_release[axis] + (float)(offset[axis] * .001);
+  if (grip_gap(released, seated) > .025f || offset[6 + TFP_GF_INDEX] > -5 || offset[6 + TFP_GF_THUMB] != 0)
+    return false;
+  if (!liberator_magazine_reach_offset(passing, true, offset) || offset[6 + TFP_GF_INDEX] != 0) return false;
 
   d.grip.reload_arm_pace.timing.liberator.reach_at = d.now;
   d.grip.aim_reload.reload_aimed = true;
