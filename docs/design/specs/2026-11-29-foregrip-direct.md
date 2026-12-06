@@ -11076,3 +11076,45 @@ wrist distance from the grip differed from the written pose by
 [Opening comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/empty-seated-release-live/liberator-off-empty-release-comparison.mp4) ·
 [Pose measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/empty-seated-release-live/comparison.json) ·
 [Later sample audit](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/empty-seated-release-live/late-empty-capture-audit.json)
+
+### Check the fitted Adjudicator after a moving reload
+
+The regular-rig candidate with DLL SHA-256
+`fcada274f5d55c4531544f415bba6182b188c112de852d9d58dfd60d22dbcaa4`
+also ran on the fitted Adjudicator at 120 FPS. Sessions
+`32cc3ac815aa4a10bd7680e9af0032ef` and
+`81bb4a67a36144c4a76b1d43daa56192` covered Steady Arms off and on.
+Each verified a chambered reload after diagonal movement began.
+The following arm capture included turns, short Aim taps and a
+longer shoulder-aim release while moving. The support wrist stayed
+within 0.126 mm of the fitted target across 2,916 written draws in
+the two modes. The camera remained in native first person in all
+2,720 view samples.
+
+An earlier attempt to start the Steady Arms on reload did not
+register in the game. The completed repeat starts from a fresh
+session with a longer reload key press. Both verified reloads
+chambered a round, loaded 31 rounds in total and spent one spare.
+[In-game comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-matrix-retry/adjudicator-aim-comparison.mp4) ·
+[Arm and camera measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-matrix-retry/regular-rig-results.json)
+
+### Check the Laser Cannon through firing and swaps
+
+The same candidate ran the LAS-98 at 120 FPS in session
+`e75c1cadb96842e8a2bb0da29d21b4c7`. Both Steady Arms settings
+included diagonal movement, mouse turns, shoulder aim, firing,
+and swaps back to the fitted Adjudicator. The beam is visible in
+the recording. All 1,526 camera samples taken while the Laser
+Cannon was equipped outside a swap were native first person.
+The arm trace recorded 148 firing-input draws in each take,
+and the camera helper reported no pose-transition refusals.
+
+The observer also saw the native transition camera during the
+weapon swaps. Those spans lasted about 0.44–0.54 seconds. The
+recorded FOV did not jump during them. When equipping the Laser
+Cannon with Steady Arms off, geometry briefly crossed the lens
+before the normal weapon pose returned. The footage confirms
+the obstruction. Which mesh caused it remains open.
+[Firing and swap comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-laser/laser-camera-comparison.mp4) ·
+[Camera measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-laser/regular-rig-results.json) ·
+[Equip frames](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-laser/laser-off-entry-grid.png)
