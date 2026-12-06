@@ -5038,7 +5038,7 @@ static void guide_liberator_magazine_reach(TfpGraftLocal *target, const TfpGraft
   if (!tfp_graft_rigid(&sample.wrist)) return;
   const bool chambered = d.grip.reload_start_ammo == RELOAD_AMMO_CHAMBERED;
   const uint64_t age = d.now - *at;
-  if (chambered && age <= 32) {
+  if (age <= 32) {
     float gap, turn;
     apart(&sample.wrist, &tfp_vertical_grip_wrist, &gap, &turn);
     /* Reload can start one draw before the wrist leaves. Use the seated

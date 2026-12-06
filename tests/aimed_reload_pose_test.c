@@ -837,7 +837,7 @@ static bool liberator_magazine_release_rejoins_before_the_next_reach(bool empty,
   return empty ? history->start && history->finished : !history->start;
 }
 
-static bool liberator_keeps_the_grasp_until_the_wrist_lifts(void) {
+static bool liberator_keeps_the_grasp_until_the_wrist_lifts(bool chambered) {
   static const TfpGraftMatrix mount = {.values = {[0]=1, [5]=1, [10]=1, [15]=1}};
   const unsigned arm[] = {TFP_OG_UPPER, TFP_OG_FORE, TFP_OG_HAND};
   TfpGraftLocal pose[TFP_GRAFT_JOINTS] = {0};
@@ -845,7 +845,7 @@ static bool liberator_keeps_the_grasp_until_the_wrist_lifts(void) {
   d.map.parent[TFP_OG_UPPER] = TFP_GRAFT_RIG_ROOT;
   d.map.parent[TFP_OG_FORE] = 10;
   d.map.parent[TFP_OG_HAND] = RIG_ELBOW;
-  d.grip.reload_start_ammo = RELOAD_AMMO_CHAMBERED;
+  d.grip.reload_start_ammo = chambered ? RELOAD_AMMO_CHAMBERED : RELOAD_AMMO_EMPTY;
   for (unsigned joint = 0; joint < 3; ++joint) tfp_graft_set_local(&pose[arm[joint]], &aimed[joint]);
   for (unsigned digit = 0; digit < TFP_GF_FINGERS; ++digit)
     for (unsigned bone = 0; bone < 3; ++bone) {
@@ -1236,7 +1236,8 @@ int main(void) {
     fputs("The Liberator departure exceeded its wrist travel budget or ran in the wrong reload phase.\n", stderr);
     return 1;
   }
-  if (!liberator_keeps_the_grasp_until_the_wrist_lifts()) {
+  if (!liberator_keeps_the_grasp_until_the_wrist_lifts(true) ||
+      !liberator_keeps_the_grasp_until_the_wrist_lifts(false)) {
     fputs("The Liberator changed its grasp before the wrist left its hold.\n", stderr);
     return 1;
   }

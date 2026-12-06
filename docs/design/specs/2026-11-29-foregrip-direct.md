@@ -11044,6 +11044,35 @@ draws. The wrist settled 84–101 ms after the reload flag cleared.
 The empty hip control at 30 FPS showed a different opening sample.
 The wrist was still seated within 0.08 mm of the fit, and the thumb
 crossed the grip by up to 4.30 mm. The return cleared the grip and
-seated about 401 ms before reload ended.
+was already seated 401 ms before reload ended.
 [Pose measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/shallow-release-live/comparison.json) ·
 [30 FPS comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/shallow-release-live/liberator-on-exit-aim-release-comparison.mp4)
+
+### Keep the fitted grasp at the start of an empty reload
+
+The opening now also uses the fitted grasp for a guided empty reload
+while the wrist remains seated. The same regression fixture checks
+empty and chambered reloads, including the first frame with wrist
+travel. The empty case fails against the previous source.
+
+DLL SHA-256 `fcada274f5d55c4531544f415bba6182b188c112de852d9d58dfd60d22dbcaa4`
+ran the two forward diagonals at 30 FPS in
+`817b2400507f4a65a82da2c6f808cca8` and at 120 FPS in
+`1171aaf58c094880bb5993b4a3402a5c`. Both Steady Arms settings
+completed one empty reload at each rate. All four opening reaches
+cleared the grip in the sampled draws. The sustained fitted wrist
+contact began 337–580 ms before the reload flag cleared. In the
+30 FPS controls, the seated wrist drift after reload stayed within
+0.11 mm. The observer refreshed the original magazine reference
+before each take and captured both replacements at each frame rate.
+
+Two 120 FPS later samples needed a phase check. At 343 ms before the
+reload end with Steady Arms off, the first glove sample intersected
+the grip. Later captures of the same draw cleared it and matched
+the written wrist to 0.003 mm. At 244 ms after the reload with Steady
+Arms on, the sole glove sample had a 0.22 mm palm overlap and its
+wrist distance from the grip differed from the written pose by
+1.34 mm. The final worn-glove pose on that draw remains unverified.
+[Opening comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/empty-seated-release-live/liberator-off-empty-release-comparison.mp4) ·
+[Pose measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/empty-seated-release-live/comparison.json) ·
+[Later sample audit](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/empty-seated-release-live/late-empty-capture-audit.json)
