@@ -4979,13 +4979,18 @@ static bool liberator_magazine_reach_offset(const float *wrist, bool chambered, 
   if (peel + sweep <= 0) return false;
   const double across = diligence_regrip_ease((1000 * (wrist[1] - held[1]) - 1.3) / 12.6);
   double lift = peel;
+  double thumb_clearance = 0;
   if (chambered) {
     /* In this release the fingers cross the handle before the palm does.
      * Uncurl them during that passage so the wrist can leave at the
      * native pace. Ease back into the native grasp before the magazine. */
     const double near_handle = 1 - diligence_regrip_ease((from_grip - 29.4) / 11.9);
-    const double low_wrist = 1 - diligence_regrip_ease((1000 * (wrist[2] - held[2]) + 3) / 12);
+    const double wrist_lift_mm = 1000 * (wrist[2] - held[2]);
+    const double low_wrist = 1 - diligence_regrip_ease((wrist_lift_mm + 3) / 12);
     lift *= 1 - near_handle * (.89 - .56 * across - .08 * low_wrist);
+    /* Leave room for the wrapped thumb as the wrist first leaves the handle. */
+    thumb_clearance = peel * (1 - across) * (1 - diligence_regrip_ease((from_grip - 16) / 14)) *
+        diligence_regrip_ease((wrist_lift_mm - 4.4) / 5);
     const double uncurl = diligence_regrip_ease((from_grip - .8) / 30.8) *
         (1 - diligence_regrip_ease((from_grip - 53.4) / 11.9)) * (1 + .35 * low_wrist);
     static const double outside[TFP_GF_THUMB] = {18.4, 18.4, 17, 21.5};
@@ -4993,9 +4998,9 @@ static bool liberator_magazine_reach_offset(const float *wrist, bool chambered, 
     for (unsigned digit = 0; digit < TFP_GF_THUMB; ++digit)
       offset[6 + digit] = -uncurl * (outside[digit] + across * (inside[digit] - outside[digit]));
   }
-  offset[0] = (-5.2 + 2.1 * across) * lift - 44.9 * sweep;
-  offset[1] = (26.8 - 33.4 * across) * lift + 11.6 * sweep;
-  offset[2] = (38.3 - 20 * across) * lift - 26.2 * sweep;
+  offset[0] = (-5.2 + 2.1 * across) * lift - 44.9 * sweep - 1.3 * thumb_clearance;
+  offset[1] = (26.8 - 33.4 * across) * lift + 11.6 * sweep + .6 * thumb_clearance;
+  offset[2] = (38.3 - 20 * across) * lift - 26.2 * sweep - .9 * thumb_clearance;
   offset[3] = (-2.5 + 4.3 * across) * lift;
   offset[4] = (-7 - 2.5 * across) * lift;
   offset[5] = (1.3 - 3.5 * across) * lift;
