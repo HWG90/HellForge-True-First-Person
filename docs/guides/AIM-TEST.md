@@ -866,3 +866,19 @@ earlier candidate. The glove cleared the grip throughout the sampled return.
 At the 30 FPS cap, the same build also cleared the grip after both
 empty forward diagonals and a chambered forward-left reload. The
 support wrist came within 5 mm of the settled grip in 238–273 ms.
+
+### Support hand after the empty Diligence bolt cycle
+
+On RC68 the support glove could overlap the fitted vertical grip by
+about 14 mm after the bolt closed. The glove crosses that area before
+the reload flag drops and before the final regrip begins.
+
+At the 120 FPS cap in Riggs’ Room, the fitted Diligence with a wrapped
+thumb showed at most 1.40 mm of overlap on that pass. The test covered
+a forward-left reload with **Steady arms while moving** off and a
+forward-right reload with it on. Bolt travel was about 142 mm. The
+largest wrist step around the late shoulder-aim input was 6 mm.
+
+At the 30 FPS cap, the forward-right reload with Steady Arms off and
+the forward-left reload with Steady Arms on each showed less than
+0.30 mm of overlap after the bolt closed.
