@@ -4000,6 +4000,37 @@ static void note_drawn(void) { drawn_m = vis_grip_m(); }
 static void repose_hand(void) { put(worlds_of(RIG) + 13 * 64, &game_hand, 64); } /* the game's own hand put back inside the draw */
 /* the game poses the rig anew between two draws (game_locals: what it holds now), evaluated with the glove on it */
 static void game_pose(void) { put(locals_of(RIG), game_locals, sizeof game_locals), evaluate_all(RIG), evaluate_all(GLOVE); }
+static TfpGraftLocal drawn_thumb;
+static void note_drawn_thumb(void) {
+  CHECK(read_fake(&f, locals_of(RIG) + 64 * 26, &drawn_thumb, sizeof drawn_thumb));
+}
+static void test_fixed_fitted_fingers(bool steady_arms) {
+  float ahead[3];
+  forward_of_socket(.12f, -.04f, ahead);
+  visible_world(ahead, true);
+  tfp_arm_drive_set(steady_arms, true, 1);
+  tfp_arm_drive_set_planted(steady_arms, TFP_ARM_REST_NONE, false);
+  tfp_arm_drive_set_grip(true, false);
+  tfp_arm_drive_set_game_ik(true);
+  tfp_arm_drive_set_game_ik_alone(true);
+  tfp_arm_drive_set_visible_hand(true);
+  for (uint64_t t = 1000; t < 2000; t += 16) vis_draw(t, NULL);
+  vis_draw(2000, note_drawn_thumb);
+  CHECK(vis_take().reach_held > 0);
+  const TfpGraftLocal held = drawn_thumb;
+  const TfpGraftLocal bent = tfp_graft_bend_z(game_locals[26], 30);
+  put(locals_of(RIG) + 64 * 26, &bent, sizeof bent);
+  evaluate_all(RIG);
+  vis_draw(2016, note_drawn_thumb);
+  CHECK(!memcmp(held.basis, drawn_thumb.basis, sizeof held.basis));
+  TfpGraftLocal restored;
+  CHECK(read_fake(&f, locals_of(RIG) + 64 * 26, &restored, sizeof restored));
+  CHECK(!memcmp(&restored, &bent, sizeof bent));
+  reload_flag(true);
+  for (uint64_t t = 2032; t < 2800; t += 16) vis_draw(t, NULL);
+  vis_draw(2800, note_drawn_thumb);
+  CHECK(!memcmp(bent.basis, drawn_thumb.basis, sizeof bent.basis));
+}
 /* round 68: the frames line's rows (X, Y, Z, origin: 12 floats) */
 static float vis_dot(const float *a, const float *b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 static double vis_rows_degrees(const float *a, const float *b) {
@@ -6943,8 +6974,8 @@ static void test_planted_fitted_contact(bool enabled) {
   CHECK(held.left_plant == 1 && held.has_reach);
 
   /* Move the native elbow while the grip's attachment node stays fixed.
-   * There is still a valid reach, but its proposed wrist turns around
-   * the handle far enough to trip the old departure test. */
+   * The fixed hold keeps its wrist target on the grip. The legacy path
+   * turns the wrist around the handle and eventually releases. */
   float target_travel = 0, wrist_travel = 0, minimum_share = 1;
   for (unsigned i = 1; i <= 30; ++i) {
     TfpGraftLocal shoulder = game_locals[10];
@@ -6957,7 +6988,7 @@ static void test_planted_fitted_contact(bool enabled) {
     wrist_travel = fmaxf(wrist_travel, hand_trace_gap(held.left_wrist, frame.left_wrist));
     minimum_share = fminf(minimum_share, frame.left_plant);
   }
-  CHECK(target_travel > .030f);
+  CHECK(enabled ? target_travel < .001f : target_travel > .030f);
   CHECK(enabled ? minimum_share == 1 && wrist_travel < .001f : minimum_share == 0 && wrist_travel > .030f);
   if (enabled) {
     TfpGraftLocal away = game_locals[13];
@@ -8151,6 +8182,8 @@ int main(int argc, char **argv) {
   test_planted_melee(false, false);
   test_planted_fitted_contact(false);
   test_planted_fitted_contact(true);
+  test_fixed_fitted_fingers(false);
+  test_fixed_fitted_fingers(true);
   test_hip_reload_regrip(RELOAD_STANDARD);
   test_hip_reload_regrip(RELOAD_BR14_TACTICAL_ARMS_OFF);
   test_hip_reload_regrip(RELOAD_LIBERATOR_AIM_ENTRY_ARMS_OFF);

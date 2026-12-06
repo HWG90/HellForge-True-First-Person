@@ -603,8 +603,8 @@ static inline bool tfp_og_bound_captured_step(const TfpOffhand *s, double next[3
 /* One frame. upper, fore, hand: the drive's locals of rig nodes 10, 12, 13 (of node 7, 10 and 12), changed in place
  * when a correction is in force (the three rotations, and the upper arm's position by the shoulder's move). target:
  * the grip in node 7's frame, NULL for none. wanted: the hand is to be on the target (the caller's conditions:
- * switched on, the body's hand on that grip, not one-handed; aiming as well since round 36b). seconds: since the previous frame (0: the
- * same frame again, or unknown: nothing may change). */
+ * switched on, the body's hand on that grip, not one-handed; aiming as well since round 36b). seconds: since the previous frame
+ * (0: no blend progress; an already planted hand can still follow the current mount). */
 static inline TfpOffhandResult tfp_offhand_step(TfpOffhand *s, TfpGraftMatrix *upper, TfpGraftMatrix *fore, TfpGraftMatrix *hand,
                                                 const TfpGraftMatrix *target, bool wanted, double seconds) {
   TfpOffhandResult out = {.reason = TFP_OG_IDLE};
@@ -682,7 +682,8 @@ static inline TfpOffhandResult tfp_offhand_step(TfpOffhand *s, TfpGraftMatrix *u
   s->has_body = true, out.body_degrees = (float)(body * 180 / TFP_OG_PI);
   unsigned reason = TFP_OG_EASING;
   bool usable = target != NULL;
-  const bool track = wanted && s->track_target && s->pinned && s->reaching && s->eased >= 1 && limit > 0;
+  const bool track = wanted && s->track_target && s->pinned && s->reaching && s->eased >= 1 &&
+                     (limit > 0 || (!s->return_frozen && !s->limit_raise_anchor));
   TfpOgFrame T = {0};
   if (usable) {
     T = tfp_og_frame(target);
@@ -740,7 +741,7 @@ static inline TfpOffhandResult tfp_offhand_step(TfpOffhand *s, TfpGraftMatrix *u
   double most = 0, next[3][3][3];
   bool any = false, cut = false;
   for (unsigned j = 0; j < 3; ++j) {
-    if (!(limit > 0)) { /* no time: the corrections stay */
+    if (!(limit > 0) && !follow) { /* no time: the corrections stay */
       if (s->return_owned && s->active) {
         memcpy(next[j], s->o[j], sizeof next[j]);
         tfp_og_rmul_t(next[j], L[j].r, s->c[j]);
@@ -764,7 +765,7 @@ static inline TfpOffhandResult tfp_offhand_step(TfpOffhand *s, TfpGraftMatrix *u
    * A correction relative to last frame's source would jump if that source changed. */
   if (s->return_owned)
     tfp_og_sub(s->written_position[0], S, s->shift);
-  if (limit > 0) {
+  if (limit > 0 || follow) {
     double d[3];
     tfp_og_sub(want_shift, s->shift, d);
     const double gap = tfp_og_len(d);

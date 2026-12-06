@@ -401,6 +401,8 @@ static struct {
     uint32_t elsewhere_weapon;
     TfpGripFingers fingers; /* the left hand's finger joints in the map (bound with it; src/grip_fingers.h) */
     double finger_weight;   /* the share of the grip's curl in the fingers: the reach's on an attachment's node, else easing out */
+    bool fixed_hold, has_held_fingers;
+    TfpGraftLocal held_fingers[TFP_GF_FINGERS][3];
     bool measure;       /* the body's hand on a grip node and the node held known this frame: grip_drawn() measures the hand */
     bool measure_held;  /* ...and the hand is held on it */
     uintptr_t own_object; /* the gun's own grip node nearest the one held (0: the gun has none), for the log */
@@ -981,6 +983,7 @@ static bool bind(const Units *u) {
   uint32_t body_count, fp_count;
   uintptr_t bnames, blinks, fnames, flinks, fworlds, locals;
   d.bound = false;
+  d.grip.has_held_fingers = false;
   if (!u32(u->rig + L_UNIT_NODES, &fp_count) || fp_count != TFP_GRAFT_RIG_NODES || !ptr(u->rig + L_UNIT_NAMES, &fnames) ||
       !ptr(u->rig + L_UNIT_LINKS, &flinks) || !ptr(u->rig + L_UNIT_WORLDS, &fworlds) || !ptr(u->rig + L_UNIT_LOCALS, &locals) ||
       !rd(fnames, fn, sizeof fn) || !rd(flinks, fl, sizeof fl) || !rd(fworlds, fp, sizeof fp))
@@ -2831,6 +2834,17 @@ static void remember_straight_thumb(const TfpGraftLocal *target, const TfpGraftM
                                     const TfpGraftMatrix *grip);
 static bool support_skin_published;
 
+/* Keep the seated digit pose in wrist space. The scale and flags still
+ * come from the current native records. */
+static void hold_fitted_fingers(TfpGraftLocal *pose, bool capture) {
+  for (unsigned finger = 0; finger < TFP_GF_FINGERS; ++finger)
+    for (unsigned bone = 0; bone < 3; ++bone) {
+      TfpGraftLocal *current = &pose[d.grip.fingers.joint[finger][bone]];
+      TfpGraftLocal *held = &d.grip.held_fingers[finger][bone];
+      memcpy(capture ? held : current, capture ? current : held, offsetof(TfpGraftLocal, preserved));
+    }
+}
+
 static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose, bool update_mounts, bool fit_in_socket,
                         bool reloading, bool reload_allowed, bool aiming, DiligenceRegripDraw *deferred_regrip) {
   static TfpGraftLocal current[TFP_GRAFT_RIG_NODES], base[TFP_GRAFT_JOINTS], target[TFP_GRAFT_JOINTS];
@@ -2841,6 +2855,8 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   const bool same_grip = d.vis.grip && d.vis.grip == d.grip.settled_grip && d.vis.grip_ref == d.grip.settled_grip_ref &&
                          d.vis.grip_node == d.grip.settled_grip_node && u->weapon_ref == d.grip.settled_weapon_ref;
   d.grip.settled_grip = 0;
+  d.grip.fixed_hold = false;
+  if (!same_grip) d.grip.has_held_fingers = false;
   d.grip.receiver_shoulder_lagging = false;
   if (!d.visible_hand && !carry_pose) return;
   if (!d.bound || d.bound_bend || d.owned || m->fp[TFP_OG_UPPER] != 10 || m->parent[TFP_OG_UPPER] != TFP_GRAFT_RIG_ROOT || m->fp[TFP_OG_FORE] != 12 ||
@@ -3053,11 +3069,15 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   if ((fit_in_socket || support_skin) && tfp_plant_skin_parent(&base[TFP_GRAFT_JOINTS - 1], &rig_now[TFP_GRAFT_RIG_SOCKET], &draw_parent))
     root = &draw_parent;
   bool have = wanted && world_of(d.vis.grip, d.vis.grip_node, &grip) && tfp_graft_rigid(root);
-  /* Keep the fitted wrist's settled angle while the hand is on the grip
-   * during reload. The elbow can still bend to reach it. */
+  const bool carry_hold = (reload_allowed || aiming) && !reloading && !d.grip.action && !recovering &&
+                          !d.grip.hip_reload_at && !d.grip.aim_reload.grip_return_at;
+  const bool braced_hold = retained && same_grip && d.grip.has_held_fingers;
+  const bool holding = fitted_plant && have && (carry_hold || braced_hold) && !regripping && !bolt_finished;
+  /* The chosen wrist is fixed to the fitting throughout ordinary carry
+   * and aim. The elbow can still bend to reach it. */
   const bool planted_hip = d.grip.anchor_on && carry_pose && d.on && d.plant.on && wanted && native_contact &&
                            !aiming && !reloading && !recovering && !d.grip.action && !d.fire;
-  const bool keep_hold = (planted_hip || (!d.on && !carry_pose) || d.grip.aim_reload.planted || retained) &&
+  const bool keep_hold = (holding || planted_hip || (!d.on && !carry_pose) || d.grip.aim_reload.planted || retained) &&
                          same_grip && d.grip.natural_hold && d.grip.has_hold &&
                          d.grip.ik.reaching && d.grip.ik.eased >= 1;
   d.grip.has_hold = d.grip.has_along = false, d.grip.ik.has_anchor = d.grip.ik.has_pole = false;
@@ -3246,7 +3266,16 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
     d.grip.thumb = d.grip.thumb_straight && d.grip.vertical ? TFP_GF_THUMB_STRAIGHT : TFP_GF_THUMB_WRAPPED; /* kept while it eases out */
   } else d.grip.finger_weight = fmax(0, d.grip.finger_weight - seconds / TFP_OG_EASE_S);
   grip_pose_fingers();
-  tfp_grip_fingers_close(&d.grip.fingers, target, d.grip.finger_weight, d.grip.thumb);
+  d.grip.fixed_hold = holding && r.reason == TFP_OG_HELD && r.to_target_m <= .002f;
+  if (!d.grip.fixed_hold || !d.grip.fingers.ok) d.grip.has_held_fingers = false;
+  if (d.grip.has_held_fingers) hold_fitted_fingers(target, false);
+  else {
+    tfp_grip_fingers_close(&d.grip.fingers, target, d.grip.finger_weight, d.grip.thumb);
+    if (d.grip.fixed_hold && d.grip.fingers.ok) {
+      hold_fitted_fingers(target, true);
+      d.grip.has_held_fingers = true;
+    }
+  }
   if (guided && have && !reloading && !d.grip.action && !d.fire && !d.grip.aim_reload.grip_return_at &&
       r.reason == TFP_OG_HELD && d.grip.finger_weight >= 1 && d.grip.thumb == TFP_GF_THUMB_STRAIGHT &&
       d.grip.fingers.fitted_grasp) {
@@ -5834,7 +5863,8 @@ static void plant_pose(const Units *u, bool action, bool aiming, bool reloading,
    * same handle. Pin the blended arm to the solved wrist on those draws. */
   const bool blended_aim = aiming && fitted && support_share > 0 && support_share < 1;
   const bool braced_aim = blended_aim && reloading && d.grip.reload_retention == TFP_RELOAD_GRIP_RETAINED;
-  if (aim_handoff || braced_aim || stance_share > 0 || (support_share > 0 && (fitted_moving || returning))) {
+  const bool fixed_fit = fitted && d.grip.fixed_hold;
+  if (aim_handoff || braced_aim || stance_share > 0 || (support_share > 0 && ((fixed_fit && !reloading) || fitted_moving || returning))) {
     const float interval = timed_return ? (float)draw_elapsed : elapsed;
     const float follow_ms = returning_fixed ? fminf(interval, 40.f) : aim_handoff ? fminf(elapsed, 20.f) : -1.f;
     const double return_speed = returning_fixed ? (timed_return ? .000335 : .00030) : 0;
@@ -5856,6 +5886,7 @@ static void plant_pose(const Units *u, bool action, bool aiming, bool reloading,
     for (unsigned j = 0; j < 3; ++j)
       target[TFP_OG_UPPER].position[j] += (float)(held_palm[j] - shown_palm[j]);
   }
+  if (fixed_fit && d.grip.has_held_fingers) hold_fitted_fingers(target, false);
   d.plant.support_draw_at_ms = draw_at;
   d.plant.support_following = (returning && d.plant.arm[0].share < 1) || (aim_handoff && (support_share > 0 || lagging));
   d.plant.support_free_at = 0;
@@ -6258,7 +6289,10 @@ void tfp_arm_drive_set_grip(bool on, bool one_handed) { d.grip.on = on, d.grip.o
 void tfp_arm_drive_set_game_ik(bool on) { d.gik.on = on; }
 void tfp_arm_drive_set_game_ik_alone(bool on) { d.gik.alone = on; }
 void tfp_arm_drive_set_grip_thumb(bool straight) {
-  if (d.grip.thumb_straight != straight) d.grip.aim_reload.has_straight_thumb = false;
+  if (d.grip.thumb_straight != straight) {
+    d.grip.aim_reload.has_straight_thumb = false;
+    d.grip.has_held_fingers = false;
+  }
   d.grip.thumb_straight = straight;
 }
 /* Round 68: what the fingers close to, for the hand's pose on the grip: the pose's curls and thumb turn, and the handle's axis
@@ -6285,6 +6319,7 @@ static void grip_pose_fingers(void) {
   }
 }
 void tfp_arm_drive_set_reach_style(unsigned pole, bool natural_hold, bool thumb_forward) {
+  if (d.grip.natural_hold != natural_hold || d.grip.thumb_forward != thumb_forward) d.grip.has_held_fingers = false;
   d.grip.pole = pole, d.grip.natural_hold = natural_hold, d.grip.thumb_forward = thumb_forward;
 }
 void tfp_arm_drive_set_reach_keep(bool keep) { d.reach_keep = keep; }
@@ -7045,6 +7080,7 @@ void tfp_arm_drive_set_reach_shoulder(const double *eye) {
 void tfp_arm_drive_set_grip_pose(const TfpGripPose *pose) {
   if (pose) d.grip.pose = *pose;
   d.grip.pose_on = pose != NULL, d.grip.has_k = false, d.grip.has_hold = false;
+  d.grip.has_held_fingers = false;
 }
 void tfp_arm_drive_grip_take(TfpArmDriveGrip *out) {
   *out = d.grip.seen;

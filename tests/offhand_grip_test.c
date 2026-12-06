@@ -104,6 +104,16 @@ static void test_planted_hand_follows_turn(void) {
   CHECK(planted.reason == TFP_OG_HELD && !planted.cut && gap(pose.h.p, p) < 3e-5);
   CHECK(fabs(gap(pose.f.p, pose.u.p) - UPPER) < 3e-5 && fabs(gap(pose.h.p, pose.f.p) - LOWER) < 3e-5);
 
+  /* A second draw at the same game time can already have a new mount. */
+  around(.46, -.43, .14, p);
+  double turned[3][3];
+  random_rotation(turned);
+  target = target_at(p, turned);
+  planted = run(&s, &arm, &target, true, 0, 1);
+  pose = world(&arm);
+  CHECK(planted.reason == TFP_OG_HELD && gap(pose.h.p, p) < 3e-5);
+  CHECK(tfp_og_angle(pose.h.r, turned) * 180 / TFP_OG_PI < .02);
+
   const TfpOffhandResult release = run(&s, &arm, NULL, false, 1 / 60.0, 1);
   CHECK(release.weight > 0 && release.weight < 1 && release.limit_degrees < 30);
   CHECK(run(&s, &arm, NULL, false, 1 / 60.0, 60).reason == TFP_OG_IDLE);
