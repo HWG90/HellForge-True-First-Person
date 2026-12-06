@@ -5056,6 +5056,16 @@ static void guide_liberator_magazine_reach(TfpGraftLocal *target, const TfpGraft
         (LIBERATOR_GRIP_RELEASE_END_MS - LIBERATOR_GRIP_RELEASE_FADE_MS));
     for (unsigned i = 0; i < sizeof offset / sizeof offset[0]; ++i) offset[i] *= weight;
   }
+  if (!d.on && !chambered) {
+    /* Start the magazine reach earlier once the displayed wrist has
+     * cleared the fitting. Fade out before the game takes the magazine. */
+    const double travel = -1000 * sample.wrist.values[12] - offset[0];
+    const double lead = diligence_regrip_ease((travel - 12) / 22) *
+        (1 - diligence_regrip_ease((travel - 66) / 77));
+    offset[0] -= 32 * lead;
+    offset[1] += 3 * lead;
+    offset[2] -= 18 * lead;
+  }
   const unsigned fingers = offset[6 + TFP_GF_PINKY] != 0 ? TFP_GF_THUMB : 0;
   offset_grip_pose(target, mount, sample.wrist, fingers, offset);
 }

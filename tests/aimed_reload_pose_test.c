@@ -875,6 +875,30 @@ static bool liberator_keeps_the_grasp_until_the_wrist_lifts(bool chambered) {
     if (frame < 2 ? rotation > .05f || distance > .0002f : rotation < 1 || distance < .010f)
       return false;
   }
+  if (!chambered) {
+    const float travel[] = {-.040f, -.200f};
+    for (unsigned sample = 0; sample < sizeof travel / sizeof travel[0]; ++sample) {
+      TfpGraftMatrix wrist = tfp_vertical_grip_wrist;
+      wrist.values[12] = travel[sample];
+      wrist.values[14] += .045f;
+      TfpGraftLocal native[TFP_GRAFT_JOINTS];
+      memcpy(native, pose, sizeof native);
+      plant_arm_to_wrist(0, &wrist, &mount, native, -1, true, 0, NULL);
+      TfpGraftLocal steady[TFP_GRAFT_JOINTS];
+      memcpy(steady, native, sizeof steady);
+      d.now = 1066 + 34 * sample;
+      d.on = true;
+      guide_liberator_magazine_reach(steady, &mount);
+      d.on = false;
+      guide_liberator_magazine_reach(native, &mount);
+      ReloadArmSample guided, control;
+      read_reload_arm_sample(&guided, native, &mount);
+      read_reload_arm_sample(&control, steady, &mount);
+      const float advance = control.wrist.values[12] - guided.wrist.values[12];
+      if (sample == 0 ? advance < .020f || advance > .0321f : fabsf(advance) > .0002f)
+        return false;
+    }
+  }
   return true;
 }
 
@@ -1253,7 +1277,7 @@ int main(void) {
   }
   if (!liberator_keeps_the_grasp_until_the_wrist_lifts(true) ||
       !liberator_keeps_the_grasp_until_the_wrist_lifts(false)) {
-    fputs("The Liberator changed its grasp before the wrist left its hold.\n", stderr);
+    fputs("The Liberator changed a seated grasp or missed its early reload reach.\n", stderr);
     return 1;
   }
   if (!liberator_regrip_ignores_a_retreat(false, false, false) ||

@@ -11172,3 +11172,40 @@ locate the shell center, and the recording shows the arm action.
 [Moving pump and reload comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-punisher-measured/punisher-moving-pump-and-reload.mp4) ·
 [Port and pose measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-punisher-measured/punisher-aim-casing-score.json) ·
 [Shell projections](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-punisher-measured/pump-viewport.json)
+
+### Smooth the fitted Liberator’s empty reload at 30 FPS
+
+Two published RC78 controls and four integrated candidate takes held
+both diagonal movement inputs until the reload ended in Riggs’ Room.
+RC78 had four matched draws where the glove crossed the vertical grip
+on departure. The candidate had zero crossings across 212 matched
+opening, return and settled draws. After the regrip, its wrist stayed
+within 0.24 mm of the fitted pose. The candidate’s Steady Arms off
+takes still showed 176–183 mm of wrist travel in one draw
+about 100 ms after the reload began.
+
+The next revision advances part of that reach after the wrist clears
+the grip. The offset follows the displayed wrist in the grip’s frame
+and fades before magazine contact. It applies to the wrapped hold on
+the fitted AR-23 when the reload starts empty and Steady Arms is off.
+The existing pose drives the wrist rotation and finger movement. The focused test checks that the early wrist leads while
+the later reach has returned to its usual position.
+[30 FPS baseline and initial candidate measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-liberator-30fps/full-diagonal-rc78-30-candidate-30.json) ·
+[Recorded-pose replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-liberator-30fps/release-lead-replay.json)
+
+Riggs’ Room session `ea6d87fe256e47d3bc9a10c0ba28ffa2` loaded the revised
+DLL with SHA-256 `af25648c96cb3777f118d15b460c593ee08ad039ae635b03c6a3ff6f13279056`.
+With Steady Arms off at 30 FPS, the largest wrist step in the first
+270 ms fell from 176.39 to 140.74 mm on the forward-right route and
+from 182.94 to 146.67 mm on the forward-left route. The Steady Arms on
+control measured 128.11 mm, compared with 128.12 mm before the change.
+The arm and magazine palettes confirmed contact at the start of old
+magazine movement and on the first draw where the replacement projected
+inside the camera frame. The three reloads finished with 30 rounds and
+one spare magazine spent each. Across 160 matched opening, return and
+settled draws the glove cleared the grip. The seated wrist stayed
+within 0.15 mm of the fitted pose. The adjusted build has a live test at
+30 FPS. The 120 FPS check uses a replay of the prior build’s drawn poses.
+[Game-speed comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-liberator-release-lead/liberator-empty-diagonal-comparison.mp4) ·
+[Wrist and grip measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-liberator-release-lead/full-diagonal-candidate-30.json) ·
+[Magazine contact measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-liberator-release-lead/magazine-contact-results.json)
