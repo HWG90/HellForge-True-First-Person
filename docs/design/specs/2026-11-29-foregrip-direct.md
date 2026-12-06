@@ -11261,6 +11261,22 @@ belongs to subsequent motion.
 [Burst and movement measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-casing-current-120-final/diagonal-casing-motion.json) ·
 [Slow-motion strafe reversals](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-casing-current-120-final/diagonal-casing-reversal.mp4)
 
+Riggs’ Room session `7bc3157faf5a47ed9514e7aac1b53854` extended the
+120 FPS burst check to the fitted SG-225 Breaker. The regular rig
+held a 90° field of view through four bursts, with both strafe
+reversals and Steady Arms settings covered. Forward motion continued
+through every shot. All 24 first submissions matched the receiver’s
+current port to the reporting precision. The previous port was
+8.74–31.52 mm away, and the first draw followed emission by
+1.22–2.27 ms.
+
+Every shell center started below the frame in this placement. The
+centers entered the frame 6.94–16.63 ms after the first submission.
+The game-speed recording shows shells crossing the right edge of
+the view during all four bursts.
+[Game-speed Breaker bursts](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/breaker-current-port-120-retry/breaker-strafe-reversals.mp4) ·
+[Port, timing and motion measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/breaker-current-port-120-retry/diagonal-casing-motion.json)
+
 ### Smooth the fitted Liberator’s empty reload at 30 FPS
 
 Two published RC78 controls and four integrated candidate takes held
