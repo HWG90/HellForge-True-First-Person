@@ -264,10 +264,12 @@ int main() {
   // A moving swap evaluates one head setter between primary draws,
   // then attaches the rig after another body update. The displayed eye
   // should keep its earlier pace and recover the offset on native draws.
-  const struct { float stride; bool scoped; float attach_step; } moving_draws[] = {
-    {.014f, false, 0}, {.035f, false, 0}, {.070f, false, 0}, {.055f, true, 0},
+  const struct { float stride; bool scoped; float attach_step; bool swap_action; } moving_draws[] = {
+    {.014f, false, 0, false}, {.035f, false, 0, false}, {.070f, false, 0, false}, {.055f, true, 0, false},
     // A faster body update at attach, followed by a short render interval.
-    {.035f, false, .061f},
+    {.035f, false, .061f, false},
+    // The swap bit returns while the sidearm still owns the 120 FPS draw.
+    {.031f, false, 0, true},
   };
   for (const auto &scenario : moving_draws) {
     const float stride = scenario.stride;
@@ -305,11 +307,13 @@ int main() {
     CHECK(std::fabs(offset - attach_step) < .002f);
     CHECK(tfp_camera_draw_entry_end(&entry));
     CHECK(std::memcmp(rendered, g.s.rig + 12, 12) == 0);
-    const int follow_frames = stride > .05f ? 3 : 1;
+    const int follow_frames = stride > .05f || scenario.swap_action ? 3 : 1;
     float previous_offset = offset;
     for (int i = 1; i <= follow_frames; ++i) {
       const bool short_draw = uneven && i == 1;
-      g.pose(attached_x+i*stride, -2, .5f, .2f, height); g.native(); g.frame(short_draw ? 13.0 : frame_ms);
+      g.pose(attached_x+i*stride, -2, .5f, .2f, height);
+      g.native(scenario.swap_action && i >= 2 ? 2 : 0);
+      g.frame(short_draw ? 13.0 : frame_ms);
       const float advance = short_draw ? .058f : stride;
       const float evaluated[3] = {g.shown[0] + advance, g.shown[1], g.shown[2]};
       std::memcpy(rendered, evaluated, 12);

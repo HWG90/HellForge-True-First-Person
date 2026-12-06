@@ -11667,6 +11667,55 @@ regripped after 71–92 ms. The session quit cleanly.
 [Half-speed pickup comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-resumed-seat-120.JdVmgV/quick-reload-magazine-pickup-comparison.mp4) ·
 [Resumed pickup measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-resumed-seat-120.JdVmgV/magazine-contact-results.json)
 
+The exact same DLL ran three interrupted AR-23P Liberator Penetrator
+reloads at 120 FPS in session `e581d290fec14a749e35226fc16b090b`.
+The rifle had its 4× Combat Scope, Vertical Grip and 45-round extended
+magazine. The old magazine touched the glove at the start of removal.
+The replacement first projected at 395–404 ms after the resumed reload
+started. It touched the glove on the first matched draw and on all
+20–22 matched draws through reaching within 12 mm of the seat. Each
+reload spent one spare, filled to 46 rounds and fired its follow-up.
+Regrip began 40–43 ms after reload. The session quit cleanly.
+[120 FPS Penetrator footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/penetrator-resumed-seat-120.ExhZah/penetrator-interrupted-reload-120.mp4) ·
+[Extended magazine contact measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/penetrator-resumed-seat-120.ExhZah/magazine-contact-results.json)
+
+At 30 FPS, session `3d67ce23c3784e6aa45117b7aa7692d7` repeated
+the fitted Penetrator reload while strafing in both directions.
+The replacement touched the glove from its first matched projection
+at 432–434 ms through all six matched draws approaching the seat.
+Both reloads spent one spare and fired. Regrip began at 66–67 ms.
+
+The Penetrator return still peaked at 255–259 mm on one draw in each
+direction. Its displayed eye was 172.42–172.61 mm from the preceding
+setter, above the 160 mm follow bound. The body advanced 122.6 mm
+and the remaining camera shift was about 62 mm along the room’s
+forward axis. The camera had applied the correction for the two
+previous draws. The short rightward take stayed in the head camera
+through its interval on the sidearm.
+[30 FPS Penetrator footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/penetrator-resumed-seat-30.MPJJ4J/penetrator-interrupted-reload-30.mp4) ·
+[30 FPS magazine contact](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/penetrator-resumed-seat-30.MPJJ4J/magazine-contact-results.json) ·
+[30 FPS camera measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/penetrator-resumed-seat-30.MPJJ4J/stride-cadence-results.json)
+
+The 120 FPS right strafe also exposed a shorter version of the
+swap-flag camera step. The sidearm was already in native view and
+the FOV stayed at 90°. The draw holds stopped as mask `2` returned.
+The next draw stepped 55.17 mm against a preceding pace of 30.41 mm
+per draw. The same-weapon follow now accepts the swap flag at both
+draw cadences, with the existing lock, ownership and pose checks.
+[Camera measurements before the faster-draw fix](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/penetrator-resumed-seat-120.ExhZah/stride-cadence-results.json)
+
+The matched 120 FPS takes in session `a07996bed49c47c88a6cc7071800935a`
+lowered the sidearm peaks from 49.90 to 38.14 mm going left with
+Steady Arms on and from 55.17 to 38.68 mm going right with it off.
+Both kept applying the draw correction after the swap flag returned
+and restored every temporary write. The rifle return peaked at
+41–42 mm. The replacement magazine still touched the glove on the
+first matched projection in both takes, and both reloads completed
+and fired. The new camera fixture fails on the previous helper and
+passes with the faster-draw change.
+[Fast swap before and after measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/penetrator-fast-swap-120.Yz1BM4/swap-action-draws.json) ·
+[Patched 120 FPS Penetrator footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/penetrator-fast-swap-120.Yz1BM4/penetrator-interrupted-reload-120.mp4)
+
 ### Fitted Penetrator reloads and return from the scope
 
 Riggs’ Room session `62a8084596434ebf8f2a1f2c1aa14d58` ran the integrated

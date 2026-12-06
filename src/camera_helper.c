@@ -3126,8 +3126,7 @@ static bool follow_matches_setter(const float *eye, double dt) {
 static bool draw_entry_follow_allowed(const Policy *p) {
   /* The swap bit can return while the incoming weapon still owns the
    * native camera. Finish its active stride carry while that weapon holds it. */
-  const bool same_swap = draw_move.long_stride && p->control_mask == 2
-      && p->current_weapon && p->current_weapon == draw_move.weapon;
+  const bool same_swap = p->control_mask == 2 && p->current_weapon && p->current_weapon == draw_move.weapon;
   return p->safe && p->lock_now && (p->control_mask == 0 || same_swap)
       && !p->lock_off_foot && !p->lock_down && !p->full_ads && !p->shoulder && !p->fire && !p->ads_gap_active;
 }
