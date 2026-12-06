@@ -11140,3 +11140,35 @@ all four reloads. Across 860 matched opening, return and settled
 draws, no glove triangle crossed the grip. The settled wrist stayed
 within 0.20 mm of the fitted pose. Each reload loaded 30 rounds
 and spent one spare magazine.
+
+### Keep the hold on the grip through movement
+
+During a settled hold, the wrist and fingers keep their pose in the
+grip’s frame. The weapon can still move with the view, and a moving
+contact like the Punisher’s pump carries the hand with it. Reload and
+other reaches can release the hold and take the hand back.
+
+In the fitted Adjudicator’s 120 FPS diagonal carry, both wrists stayed
+within 0.24 mm of their opening positions relative to the rifle in
+both Steady Arms settings. The support elbow moved 6.42 mm with Steady
+Arms off and 0.14 mm with it on over the moving hip segment. Separate
+chambered reloads in both settings consumed one spare magazine and
+returned the support wrist within 0.09 mm of its fitted target.
+[Holding comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/hold-action-rc78/adjudicator-holding.mp4) ·
+[Reload measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/hold-action-rc78-retry/hold-action-results.json)
+
+The integrated candidate at `6f94314` ran six fitted Punisher takes at
+120 FPS in Riggs’ Room session `547d82bc76ee447c8ae1dc9f69bbf789`.
+Each Steady Arms setting covered a shot while releasing shoulder aim
+and two strafing reloads that began on opposite sides of the pump event.
+The support wrist stayed within 0.13 mm of its moving grip target
+before the reload. All six first shell positions matched the receiver’s
+port within 0.13 mm, 2.49–3.94 ms after the pump event. The shell
+centers started just behind the camera plane in this placement. Three
+centers later entered the camera frame, 66–236 ms after their first
+submission. The other centers stayed outside the frame while their
+trajectories could be tracked. The mount and particle measurements
+locate the shell center, and the recording shows the arm action.
+[Moving pump and reload comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-punisher-measured/punisher-moving-pump-and-reload.mp4) ·
+[Port and pose measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-punisher-measured/punisher-aim-casing-score.json) ·
+[Shell projections](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-punisher-measured/pump-viewport.json)
