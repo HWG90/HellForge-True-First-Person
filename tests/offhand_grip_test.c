@@ -633,6 +633,43 @@ static void test_fitted_raise_into_reach(unsigned fps) {
   CHECK(!memcmp(&arm, &base, sizeof arm));
 }
 
+static void test_shared_fitted_reach_step(void) {
+  const double dt = 1.0 / 120;
+  double basis[3][3], grip[3];
+  tfp_og_identity(basis);
+  around(.45, .15, 0, grip);
+  TfpGraftMatrix target = target_at(grip, basis);
+  TfpOffhand s;
+  tfp_offhand_reset(&s);
+  s.pinned = s.has_anchor = true;
+  memcpy(s.anchor, SHOULDER, sizeof s.anchor);
+  Arm arm;
+  CHECK(run(&s, &arm, &target, true, dt, 120).reason == TFP_OG_HELD);
+
+  /* The bolt action turns the grip while its support elbow is still
+   * catching up. Both joints should advance by the same share. */
+  double previous[3][3][3];
+  memcpy(previous, s.o, sizeof previous);
+  around(.46, .47, .04, grip);
+  rotation((double[]){1, 0, 0}, .4, basis);
+  target = target_at(grip, basis);
+  s.share_reach_progress = true;
+  CHECK(run(&s, &arm, &target, true, dt, 1).reason == TFP_OG_EASING);
+  double needed[3], largest = 0;
+  for (unsigned j = 0; j < 3; ++j) {
+    needed[j] = tfp_og_angle(previous[j], s.full[j]);
+    largest = fmax(largest, needed[j]);
+  }
+  const double limit = TFP_OG_TURN_DPS * dt * TFP_OG_PI / 180;
+  CHECK(largest > 1.25 * limit && fmin(needed[0], needed[1]) < .85 * largest);
+  for (unsigned j = 0; j < 3; ++j)
+    CHECK(fabs(tfp_og_angle(previous[j], s.o[j]) - needed[j] * limit / largest) < 1e-6);
+
+  CHECK(run(&s, &arm, &target, true, dt, 120).reason == TFP_OG_HELD);
+  const World placed = world(&arm);
+  CHECK(gap(placed.h.p, grip) < .0005);
+}
+
 static void test_shoulder_speed(void) {
   TfpOffhand s;
   tfp_offhand_reset(&s);
@@ -1818,6 +1855,7 @@ int main(void) {
   test_fitted_raise_into_reach(30);
   test_fitted_raise_into_reach(60);
   test_fitted_raise_into_reach(120);
+  test_shared_fitted_reach_step();
   test_shoulder_speed();
   test_reload_wrist_turn_in_grip_space();
   test_shoulder_reload_landing();

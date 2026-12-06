@@ -196,6 +196,7 @@ typedef struct TfpOffhand {
   bool track_target;      /* follow a confirmed first-person grip directly once the hand is fully planted */
   bool limit_raise_anchor; /* solve from the shoulder position attainable on this fitted draw */
   bool advancing_raise; /* still acquiring a grip that started beyond the shoulder's current reach */
+  bool share_reach_progress; /* pace the three rotations together during a fitted reach */
   bool native_carry_return; /* fitted hip reload ended and the native wrist has reached carry */
   bool has_carry_wrist;
   double carry_wrist[3][3]; /* presented wrist rotation in the fitted grip frame */
@@ -757,6 +758,20 @@ static inline TfpOffhandResult tfp_offhand_step(TfpOffhand *s, TfpGraftMatrix *u
    * pose did (a correction that only undoes the body's swing is not limited) */
   double most = 0, next[3][3][3];
   bool any = false, cut = false;
+  double joint_limit[3] = {limit, limit, limit};
+  if (s->share_reach_progress && going && s->active && limit > 0 && !follow) {
+    /* Limit the reach by the joint that needs the most rotation. Pacing
+     * each joint separately can make the wrist reverse near the grip. */
+    double angle[3], widest = 0;
+    for (unsigned j = 0; j < 3; ++j) {
+      double to[3][3];
+      tfp_og_rmul(want[j], L[j].r, to);
+      angle[j] = tfp_og_angle(s->o[j], to);
+      widest = fmax(widest, angle[j]);
+    }
+    if (widest > limit)
+      for (unsigned j = 0; j < 3; ++j) joint_limit[j] = angle[j] * (limit / widest);
+  }
   for (unsigned j = 0; j < 3; ++j) {
     if (!(limit > 0) && !follow) { /* no time: the corrections stay */
       if (s->return_owned && s->active) {
@@ -771,7 +786,7 @@ static inline TfpOffhandResult tfp_offhand_step(TfpOffhand *s, TfpGraftMatrix *u
       else if (s->active) memcpy(from, s->o[j], sizeof from);
       else memcpy(from, L[j].r, sizeof from);
       tfp_og_rmul(want[j], L[j].r, to);
-      const double moved = tfp_og_towards(from, to, follow ? TFP_OG_PI : limit, next[j], &held);
+      const double moved = tfp_og_towards(from, to, follow ? TFP_OG_PI : joint_limit[j], next[j], &held);
       if (held) tfp_og_rmul_t(next[j], L[j].r, s->c[j]), cut = true;
       else memcpy(s->c[j], want[j], sizeof want[j]);
       if (moved > most) most = moved;

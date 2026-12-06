@@ -12067,3 +12067,32 @@ from the grip, followed by a 28.71 mm palm step as it approached.
 [Bolt-cycle comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-bolt-resume-fix.ryAKvj/eruptor-support-grip-comparison.mp4) ·
 [Grip and ammunition measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-bolt-resume-fix.ryAKvj/eruptor-palm-and-trigger.json) ·
 [View turn](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-bolt-resume-fix.ryAKvj/bolt-reload-view-turn.json)
+
+### Coordinate the support joints while the Eruptor finishes the reach
+
+Session `e38fe41cdb05487bbf17c60193b3d716` recorded the input pose,
+grip target, and solver state for three resumed bolt cycles.
+Replaying the recorded inputs reproduced all 52 arm poses per
+take exactly. The independent joint limits let different parts
+of the arm advance by different fractions. On the rightward
+reach this briefly sent the palm away from the grip.
+
+During the early bolt-cycle reach, the joint with the largest
+required turn now sets a common progress fraction for the three
+rotations. The regression fixture verifies that each turn stays
+within the normal per-draw angle budget and that the reach still
+finishes at the fitted target. On identical captured inputs, the
+largest palm steps fell from 27.93–29.48 mm to 24.43–25.72 mm,
+and the measured approach no longer reversed.
+
+Session `e3ce18c4bfed42e3ae3f5cf76e5fcc76` repeated the fitted
+Eruptor bolt cycle diagonally in both arm settings and with a
+9.63° view turn. No palm reversal was recorded in the approach.
+The largest step was 25.64 mm, and the palm reached the 3 mm
+contact window in 133–134 ms. From the fifth consecutive draw
+in that window onward, the palm stayed within 0.17 mm of the
+grip. All three runs retained their seated magazine, chambered a
+round, and fired the follow-up shot.
+[Recorded solver replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-coordinated-reach.P5W8Io/eruptor-bolt-approach-replay.png) ·
+[Live measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-coordinated-reach.P5W8Io/coordinated-reach-comparison.json) ·
+[In-game comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-coordinated-reach.P5W8Io/eruptor-support-grip-comparison.mp4)

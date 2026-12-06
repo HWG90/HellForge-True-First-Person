@@ -1659,6 +1659,7 @@ static void grip_frame(const Units *u, const TfpGraftMatrix *body, TfpGraftLocal
     d.grip.ik.track_target = seen->gate == TFP_ARM_GATE_RIG_ON;
     d.grip.ik.native_carry_return = false;
     d.grip.ik.limit_raise_anchor = false;
+    d.grip.ik.share_reach_progress = false;
     r = tfp_offhand_step(&d.grip.ik, &arm[0], &arm[1], &arm[2], wanted ? &target : NULL, wanted, seconds);
     /* the three locals as the reach left them (untouched ones come back bit for bit) */
     tfp_graft_set_local(&mixed[TFP_OG_UPPER], &arm[0]), tfp_graft_set_local(&mixed[TFP_OG_FORE], &arm[1]), tfp_graft_set_local(&mixed[TFP_OG_HAND], &arm[2]);
@@ -3255,6 +3256,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
     d.grip.ik.native_carry_return = native_carry || (at_native_carry && d.grip.ik.shoulder_return_s > 0);
     d.grip.ik.limit_raise_anchor = acquiring || (guided && d.grip.raising_fitted_weapon &&
         !d.grip.action && !returning && !recovering && !d.grip.hip_reload_at);
+    d.grip.ik.share_reach_progress = acquiring && eruptor_bolt_only;
     r = tfp_offhand_step(&d.grip.ik, &arm[0], &arm[1], &arm[2], have ? &aim : NULL, have, seated_release ? 0 : seconds);
     if (pace_wrist && have && (r.reason == TFP_OG_EASING || r.reason == TFP_OG_HELD)) {
       if (tfp_og_present_carry_wrist(&d.grip.ik, arm, &mount, seconds, r.to_target_m)) {
