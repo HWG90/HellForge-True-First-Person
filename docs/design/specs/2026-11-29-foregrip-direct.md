@@ -11524,6 +11524,34 @@ carry offset arrived 132–134 ms after the last reload draw.
 [Game-speed footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/paced-liberator-tactical-diagonal-30/liberator-paced-tactical-comparison.mp4) ·
 [Paired reach and contact measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/paced-liberator-tactical-diagonal-30/before-after-tactical.json)
 
+### Change shoulder aim as the replacement magazine appears
+
+The fitted Liberator repeated six chambered reloads at 30 FPS
+with diagonal movement already held. Session
+`2d781eb195bd456a8ee84a067bb40a6f` covered raising and releasing
+shoulder aim in both Steady Arms settings. The game changed aim
+mode 669–702 ms into those reloads. In session
+`154244d11d9d49cbbcde8fdb77ccc352`, Steady Arms was on and both
+aim changes landed on the first visible replacement-magazine
+draw, at 767 and 769 ms.
+
+The glove touched the replacement on its first visible draw and
+all matched insertion draws through seating at 900–902 ms. One
+insertion draw lacked a matched pose sample. The first five-draw
+regrip began 133–135 ms after the final reload draw, and FOV
+stayed at 90° around all six aim changes. Two early glove samples
+crossed the foregrip before the aim change. The deepest sampled
+vertex was 0.008 mm inside.
+
+The strict pose match skipped the first old-magazine movement in
+both Steady Arms on release takes. The removal samples with a
+wrist match within 2.2 mm showed contact on that draw. The next
+strictly matched sample was already on the magazine's way out.
+[Both arm settings](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-magazine-aim-edge-30/liberator-magazine-aim-comparison.mp4) ·
+[Aim change on pickup](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-magazine-aim-pickup-30/liberator-magazine-aim-pickup-comparison.mp4) ·
+[Aim and regrip measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-magazine-aim-edge-30/magazine-aim-edge-results.json) ·
+[Matched pickup measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-magazine-aim-pickup-30/magazine-aim-edge-results.json)
+
 ### Fitted Penetrator reloads and return from the scope
 
 Riggs’ Room session `62a8084596434ebf8f2a1f2c1aa14d58` ran the integrated
