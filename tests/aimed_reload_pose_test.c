@@ -731,6 +731,41 @@ static bool diligence_bolt_pass_slows_and_rejoins(bool aim_mid_pass) {
   return d.grip.reload_arm_pace.timing.bolt.finished && d.grip.reload_arm_pace.timing.bolt.merge;
 }
 
+static bool liberator_departure_waits_for_release(void) {
+  memset(&d, 0, sizeof d);
+  d.now = 1000;
+  d.vis.on = true;
+  d.grip.fingers.fitted_grasp = d.grip.fingers.wrapped_liberator_grip = true;
+  d.grip.reload_start_ammo = RELOAD_AMMO_CHAMBERED;
+  d.grip.reload_retention = TFP_RELOAD_GRIP_RETAINED;
+  if (liberator_magazine_reaching()) return false;
+  d.grip.reload_retention = TFP_RELOAD_GRIP_RELEASED;
+  d.grip.aim_reload.reload_aimed = true;
+  if (liberator_magazine_reaching()) return false;
+  d.grip.aim_reload.reload_aimed = false;
+  if (!liberator_magazine_reaching()) return false;
+
+  const float *seated = tfp_vertical_grip_wrist.values + 12;
+  const float loose[] = {seated[0] - .007f, seated[1], seated[2]};
+  const float passing[] = {-.091f, .068f, -.025f};
+  const float near_magazine[] = {-.315f, .035f, -.100f};
+  double offset[11] = {0};
+  if (liberator_magazine_reach_offset(seated, offset) ||
+      !liberator_magazine_reach_offset(loose, offset) || offset[2] < 12 || offset[3] > -25 ||
+      !liberator_magazine_reach_offset(passing, offset) || offset[0] > -50 ||
+      liberator_magazine_reach_offset(near_magazine, offset)) return false;
+
+  d.grip.reload_arm_pace.timing.liberator.reach_at = d.now;
+  d.grip.aim_reload.reload_aimed = true;
+  d.now += LIBERATOR_GRIP_RELEASE_FADE_MS;
+  if (!liberator_magazine_reaching()) return false;
+  d.now += LIBERATOR_GRIP_RELEASE_END_MS - LIBERATOR_GRIP_RELEASE_FADE_MS;
+  if (liberator_magazine_reaching()) return false;
+  d.grip.reload_start_ammo = RELOAD_AMMO_UNKNOWN;
+  d.now -= 1;
+  return !liberator_magazine_reaching();
+}
+
 static bool liberator_magazine_release_rejoins_before_the_next_reach(bool empty, bool smaller_step) {
   static const TfpGraftMatrix mount = {.values = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1}};
   static const float path[][3] = {
@@ -1088,6 +1123,10 @@ int main(void) {
       !liberator_magazine_release_rejoins_before_the_next_reach(true, true) ||
       !liberator_magazine_release_rejoins_before_the_next_reach(false, false)) {
     fputs("The Liberator magazine release lost continuity or changed a chambered reload.\n", stderr);
+    return 1;
+  }
+  if (!liberator_departure_waits_for_release()) {
+    fputs("The Liberator departure changed a braced, aimed or late part of the reload.\n", stderr);
     return 1;
   }
   if (!liberator_regrip_ignores_a_retreat(false, false, false) ||

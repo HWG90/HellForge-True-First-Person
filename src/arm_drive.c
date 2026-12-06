@@ -191,7 +191,7 @@ typedef struct DiligenceDeparturePace {
 } DiligenceDeparturePace;
 typedef struct LiberatorMagazinePace {
   ReloadPaceTiming history;
-  uint64_t approach_at, previous;
+  uint64_t reach_at, approach_at, previous;
   double cursor;
 } LiberatorMagazinePace;
 typedef struct LiberatorRegrip {
@@ -2770,6 +2770,7 @@ static void keep_reload_trigger_grasp(const Units *u, bool eligible, bool reload
 static bool grip_return_active(void);
 static bool diligence_departure_active(void);
 static bool diligence_departure_pacing(void);
+static bool liberator_magazine_reaching(void);
 enum { DILIGENCE_RETURN_FADE_MS = 160, DILIGENCE_RETURN_END_MS = 210 };
 enum { DILIGENCE_HIP_CLEARANCE_FADE_MS = 265, DILIGENCE_HIP_CLEARANCE_END_MS = 360 };
 enum { LIBERATOR_EMPTY_RETURN_FADE_MS = 260, LIBERATOR_EMPTY_RETURN_END_MS = 360 };
@@ -3049,7 +3050,8 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   const bool bolt_finished = !reloading && bolt_pose_at && d.now >= bolt_pose_at && d.now - bolt_pose_at <= 65;
   const bool correct = wanted || regripping || bolt_finished || d.grip.ik.active || d.grip.ik.weight > 0 ||
       d.grip.finger_weight > 0;
-  if (!correct && !save_reload && !grip_return_active() && !diligence_departure_active() && !diligence_departure_pacing()) {
+  if (!correct && !save_reload && !grip_return_active() && !diligence_departure_active() &&
+      !diligence_departure_pacing() && !liberator_magazine_reaching()) {
     tfp_reload_capture(&d.grip.reload_capture, returning, false, false, d.now);
     return;
   }
@@ -4950,6 +4952,55 @@ static void draw_reload_arm_sample(TfpGraftLocal *target, const TfpGraftMatrix *
       tfp_graft_set_local(&target[d.grip.fingers.joint[digit][bone]], &shown->fingers[digit][bone]);
 }
 
+enum { LIBERATOR_GRIP_RELEASE_FADE_MS = 180, LIBERATOR_GRIP_RELEASE_END_MS = 215 };
+
+static bool liberator_magazine_reaching(void) {
+  const uint64_t at = d.grip.reload_arm_pace.timing.liberator.reach_at;
+  return d.vis.on && d.grip.fingers.fitted_grasp && d.grip.fingers.wrapped_liberator_grip &&
+      !d.grip.thumb_straight && !d.hold && !d.fire && !d.sprinting &&
+      d.grip.reload_retention == TFP_RELOAD_GRIP_RELEASED &&
+      (d.grip.reload_start_ammo == RELOAD_AMMO_EMPTY || d.grip.reload_start_ammo == RELOAD_AMMO_CHAMBERED) &&
+      (at ? d.now >= at && d.now - at < LIBERATOR_GRIP_RELEASE_END_MS : !d.grip.aim_reload.reload_aimed);
+}
+
+/* Roll the glove clear of the foregrip as it opens. Lead the steep part of
+ * the sweep while the old magazine is still clear of the hand, and rejoin
+ * the live pose before contact. Positions are in the fitting's frame. */
+static bool liberator_magazine_reach_offset(const float *wrist, double offset[11]) {
+  const double toward_magazine = -1000 * wrist[0];
+  if (toward_magazine >= 314) return false;
+  const double from_grip = 1000 * grip_gap(wrist, tfp_vertical_grip_wrist.values + 12);
+  const double peel = diligence_regrip_ease((from_grip - .8) / 4.7) *
+      (1 - diligence_regrip_ease((from_grip - 55.5) / 99.9));
+  const double sweep = diligence_regrip_ease((toward_magazine - 15) / 71.9) *
+      (1 - diligence_regrip_ease((toward_magazine - 162.5) / 151.5));
+  if (peel + sweep <= 0) return false;
+  offset[0] = -3.2 * peel - 52.4 * sweep;
+  offset[1] =  3.4 * peel + 20.8 * sweep;
+  offset[2] = 12.7 * peel - 42.6 * sweep;
+  offset[3] = -30.5 * peel;
+  offset[4] = -10.4 * peel;
+  offset[5] =  27.6 * peel;
+  return true;
+}
+
+static void guide_liberator_magazine_reach(TfpGraftLocal *target, const TfpGraftMatrix *mount) {
+  uint64_t *at = &d.grip.reload_arm_pace.timing.liberator.reach_at;
+  if (!*at) *at = d.now;
+  ReloadArmSample sample;
+  read_reload_arm_sample(&sample, target, mount);
+  if (!tfp_graft_rigid(&sample.wrist)) return;
+  double offset[11] = {0};
+  if (!liberator_magazine_reach_offset(sample.wrist.values + 12, offset)) return;
+  const uint64_t age = d.now - *at;
+  if (age > LIBERATOR_GRIP_RELEASE_FADE_MS) {
+    const double weight = 1 - diligence_regrip_ease((double)(age - LIBERATOR_GRIP_RELEASE_FADE_MS) /
+        (LIBERATOR_GRIP_RELEASE_END_MS - LIBERATOR_GRIP_RELEASE_FADE_MS));
+    for (unsigned i = 0; i < 6; ++i) offset[i] *= weight;
+  }
+  offset_grip_pose(target, mount, sample.wrist, 0, offset);
+}
+
 /* Guide the wrist under the grip from the displayed approach. A late Aim
  * press can pull the stock wrist back through the handle. After an empty
  * reload seats its magazine, the support hand holds the grip while the
@@ -5264,8 +5315,9 @@ static void pace_diligence_bolt_pass(TfpGraftLocal *target, const TfpGraftMatrix
 
 static void clear_vertical_grip_on_reload(TfpGraftLocal *target, const TfpGraftMatrix *rig_root) {
   const bool departure = diligence_departure_active();
+  const bool reaching_magazine = liberator_magazine_reaching();
   TfpGraftMatrix grip;
-  if ((!grip_return_active() && !departure && !diligence_departure_pacing()) ||
+  if ((!grip_return_active() && !departure && !diligence_departure_pacing() && !reaching_magazine) ||
       (!d.grip.fingers.fitted_grasp && !d.vis.adjudicator_vertical_grip) || !d.vis.on ||
       !tfp_graft_rigid(rig_root) || !world_of(d.vis.grip, d.vis.grip_node, &grip) || !tfp_graft_rigid(&grip)) return;
   const TfpGraftMatrix mount = tfp_graft_relative(&grip, rig_root);
@@ -5290,6 +5342,7 @@ static void clear_vertical_grip_on_reload(TfpGraftLocal *target, const TfpGraftM
     clear_diligence_bolt_pass(target, &mount);
     pace_diligence_bolt_pass(target, &mount);
   }
+  if (reaching_magazine) guide_liberator_magazine_reach(target, &mount);
   if (d.grip.fingers.fitted_grasp && d.grip.fingers.wrapped_liberator_grip)
     pace_liberator_magazine_release(target, &mount);
   if (!d.vis.penetrator_vertical && !d.grip.fingers.wrapped_liberator_grip) keep_empty_grip_hold(target, &mount);
@@ -6176,7 +6229,8 @@ static uint32_t drive(const Units *u, bool action, bool aiming, bool reloading, 
     }
     plant_pose(u, action, aiming, reloading, pose, target);
     TfpGraftMatrix return_root;
-    if ((grip_return_active() || regrip.active || diligence_departure_active() || diligence_departure_pacing()) &&
+    if ((grip_return_active() || regrip.active || diligence_departure_active() || diligence_departure_pacing() ||
+         liberator_magazine_reaching()) &&
         world_of(u->rig, TFP_GRAFT_RIG_ROOT, &return_root)) {
       clear_vertical_grip_on_reload(target, &return_root);
       fit_penetrator_seating_wrist(u, reloading, &return_root, target);
