@@ -11884,3 +11884,34 @@ the old magazine during the correction. It touched the replacement on
 the first draw where the magazine appeared in each take.
 [Wrist and contact measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/penetrator-reach-cadence/cadence-comparison.json) ·
 [Game-speed shoulder-aim comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/penetrator-reach-cadence/penetrator-30-fps-aim-reload-comparison.mp4)
+
+### Resume a diagonal reload on the fitted R-63 Diligence
+
+Riggs’ Room session `c9b998f0b5dd4653b0cf8c7842804099` ran `7e89200`
+at 120 FPS with the Vertical Grip, 4× Combat Scope and 25-round
+extended magazine. Each diagonal direction ran uninterrupted and
+with a sidearm swap, keeping the same Steady Arms setting for its
+pair. The interrupted takes returned to the rifle with one round
+chambered and the old magazine out. All four reloads reached 26
+rounds, consumed a spare and fired the follow-up shot.
+
+The replacement magazine touched the glove when it first appeared
+in each take. The largest separation over the 35–37 matched draws
+through approaching within 12 mm of its seat was 0.89–1.15 mm on
+the uninterrupted reloads and 0.59–1.48 mm on the resumed reloads.
+The wrist drifted at most 0.10 mm relative to the fitted grip in
+the 120 ms before reload.
+
+Measured from the end of the reload flag, the support wrist had
+settled back on the grip at 217–218 ms in the uninterrupted takes
+and 354–369 ms in the resumed takes. The flag cleared closer to
+magazine seating on the resumed action. Measured from the draw
+where the magazine reached within 12 mm of its seat, the return to
+the grip was 428 ms uninterrupted and 413–420 ms after a swap. The
+sidearm attachments peaked at 34.63–40.57 mm and the rifle returns
+at 36.70–37.08 mm. The rifle and sidearm stayed at 90° FOV
+during these hip handoffs.
+[Matched insertion footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/diligence-interrupted-retest.Bf2WmE/diligence-reload-comparison.mp4) ·
+[Sidearm swap through the follow-up shot](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/diligence-interrupted-retest.Bf2WmE/diligence-sidearm-resumed-reload.mp4) ·
+[Insertion and grip timing](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/diligence-interrupted-retest.Bf2WmE/diligence-reload-comparison.json) ·
+[Movement and camera measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/diligence-interrupted-retest.Bf2WmE/stride-cadence-results.json)
