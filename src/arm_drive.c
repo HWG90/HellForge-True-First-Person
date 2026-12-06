@@ -2754,6 +2754,13 @@ static float reload_carry_gap(void) {
       ? grip_gap(d.vis.entry_wrist, d.grip.reload_wrist_home) : INFINITY;
 }
 
+static bool reload_follows_unplanted_grip(bool carry_pose) {
+  /* Shoulder aim can leave the grip solver in charge of the hand
+   * after Steady Arms has yielded its carry blend. */
+  return !d.on || (carry_pose && d.vis.penetrator_vertical && d.grip.fingers.fitted_grasp &&
+                   !d.grip.thumb_straight && d.plant.arm[0].share == 0);
+}
+
 /* The left arm (nodes 10, 12, 13) of the game's own pose reached onto the fitted grip's node in
  * node 7's frame (the rig's presentation root, which nothing of this mod writes), the fingers closed round it; written as the
  * drive writes (the game's record kept for restore() after the draw); only joints that differ. With carry_pose, return the
@@ -3170,7 +3177,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   d.grip.ik.track_target = have && same_grip;
   /* Keep the native magazine movement as the base while the remaining
    * fitted correction winds down, including on the unplanted rig. */
-  const bool follow_magazine = guided && !d.on && magazine_reload;
+  const bool follow_magazine = guided && magazine_reload && reload_follows_unplanted_grip(carry_pose != NULL);
   d.grip.ik.release_with_animation = (carry_pose || follow_magazine) && reloading && !wanted &&
       d.grip.reload_retention == TFP_RELOAD_GRIP_RELEASED;
   /* Once a fitted magazine hand releases, carry its remaining correction
@@ -3209,7 +3216,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
       d.grip.aim_reload.started = 0;
       if (!native_contact) have = false;
     }
-    /* On a hip reload the flag can arrive one draw before the
+    /* The reload flag can arrive one draw before the
      * native wrist departs. Start release time at that seated sample. */
     const bool seated_release = follow_magazine && same_grip && reloading && first_reload_draw &&
         carry_gap <= .01f && !have && d.grip.reload_retention == TFP_RELOAD_GRIP_RELEASED &&

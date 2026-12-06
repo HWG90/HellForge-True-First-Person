@@ -797,6 +797,13 @@ static bool penetrator_empty_reload_releases_the_grasp(void) {
   memset(&d, 0, sizeof d);
   d.now = 1000;
   d.vis.on = d.vis.penetrator_vertical = d.grip.fingers.fitted_grasp = true;
+  d.on = true;
+  if (!reload_follows_unplanted_grip(true) || reload_follows_unplanted_grip(false)) return false;
+  d.plant.arm[0].share = .99f;
+  if (reload_follows_unplanted_grip(true)) return false;
+  d.plant.arm[0].share = 0;
+  d.on = false;
+  if (!reload_follows_unplanted_grip(false)) return false;
   d.grip.reload_start_ammo = RELOAD_AMMO_EMPTY;
   d.grip.reload_retention = TFP_RELOAD_GRIP_RETAINED;
   if (liberator_magazine_reaching()) return false;
