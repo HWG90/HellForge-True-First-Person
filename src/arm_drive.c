@@ -5606,6 +5606,35 @@ static float penetrator_seating_weight(float magazine_distance, float wrist_dist
   return enter*enter*(3-2*enter) * leave*leave*(3-2*leave);
 }
 
+static float reload_clearance_ramp(float distance, float travel) {
+  const float t = fminf(1, fmaxf(0, distance / travel));
+  return t*t*(3-2*t);
+}
+
+static float penetrator_release_weight(float magazine_distance, float wrist_distance) {
+  return reload_clearance_ramp(.016f - magazine_distance, .010f) *
+      reload_clearance_ramp(wrist_distance - .008f, .025f) *
+      reload_clearance_ramp(.105f - wrist_distance, .048f);
+}
+
+static void clear_penetrator_seated_thumb(TfpGraftLocal *target, float weight) {
+  if (weight == 0) return;
+  /* Paired X/Y swing at the thumb base, with a small curl at each joint. */
+  static const double axes[3][3] = {{.4472135955, -.894427191, 0}, {0, 0, 1}, {0, 0, 1}};
+  static const double degrees[] = {10.06230590, -3.5, -2.5};
+  for (unsigned i = 0; i < 3; ++i) {
+    TfpGraftLocal *joint = &target[d.grip.fingers.joint[TFP_GF_THUMB][i]];
+    const TfpGraftMatrix local = tfp_graft_local_matrix(joint);
+    TfpOgFrame pose = tfp_og_frame(&local);
+    double axis[3];
+    for (unsigned j = 0; j < 3; ++j)
+      axis[j] = axes[i][0]*pose.r[0][j] + axes[i][1]*pose.r[1][j] + axes[i][2]*pose.r[2][j];
+    tfp_og_turn_rows(pose.r, axis, weight*degrees[i]*TFP_OG_PI/180);
+    for (unsigned row = 0; row < 3; ++row)
+      for (unsigned j = 0; j < 3; ++j) joint->basis[3*row+j] = (float)pose.r[row][j];
+  }
+}
+
 /* Clear the palm during the final insertion and release the correction as the
  * support wrist leaves for the grip. The receiver and seat keep their pose. */
 static void fit_penetrator_seating_wrist(const Units *u, bool reloading, const TfpGraftMatrix *rig_root, TfpGraftLocal *target) {
@@ -5635,18 +5664,35 @@ static void fit_penetrator_seating_wrist(const Units *u, bool reloading, const T
   const TfpGraftMatrix magazine_in_rig = tfp_graft_relative(&shown, rig_root);
   const TfpGraftMatrix local_wrist = tfp_graft_relative(&wrist, &magazine_in_rig);
   if (!tfp_graft_rigid(&local_wrist)) return;
-  const float weight = penetrator_seating_weight(approach, grip_gap(local_wrist.values + 12, magazine_wrist_contact));
-  if (weight == 0) return;
+  const float wrist_distance = grip_gap(local_wrist.values + 12, magazine_wrist_contact);
+  const float weight = penetrator_seating_weight(approach, wrist_distance);
+  const float release = penetrator_release_weight(approach, wrist_distance);
+  if (weight == 0 && release == 0) return;
   /* Rotation vector (1.5, 3.5, -7.5) degrees about the wrist in magazine space. */
   const float half_angle = .0734024564f * weight, sine = sinf(half_angle);
   const float q[4] = {.178331489f*sine, .416106809f*sine, -.891657448f*sine, cosf(half_angle)};
   TfpGraftMatrix turn;
   tfp_graft_axes(q, &turn);
   TfpGraftMatrix fitted = tfp_graft_product(&local_wrist, &turn);
-  fitted.values[12] = local_wrist.values[12] - .014f*weight;
-  fitted.values[13] = local_wrist.values[13];
-  fitted.values[14] = local_wrist.values[14] - .0035f*weight;
+  const float seated_wrist[] = {local_wrist.values[12] - .014f*weight, local_wrist.values[13],
+      local_wrist.values[14] - .0035f*weight};
+  if (release > 0) {
+    /* Tilt the palm off the seated magazine while following the return to the foregrip.
+     * The rotation vector (-1, 0, 4) is expressed in magazine space. */
+    const float half_release = .0359808843f * release, release_sine = sinf(half_release);
+    const float release_q[4] = {-.242535625f*release_sine, 0, .970142500f*release_sine, cosf(half_release)};
+    tfp_graft_axes(release_q, &turn);
+    fitted = tfp_graft_product(&fitted, &turn);
+  }
+  fitted.values[12] = seated_wrist[0] - .0085f*release;
+  fitted.values[13] = seated_wrist[1] - .016f*release;
+  fitted.values[14] = seated_wrist[2] - .015f*release;
   plant_arm_to_wrist(0, &fitted, &magazine_in_rig, target, -1, true, 0, NULL);
+  static const float thumb_contact[] = {-.0625f, -.0538f, -.1518f};
+  const float thumb_retreat = grip_gap(seated_wrist, thumb_contact);
+  const float thumb = reload_clearance_ramp(.042f - approach, .033f) *
+      reload_clearance_ramp(.048f - thumb_retreat, .034f);
+  clear_penetrator_seated_thumb(target, thumb);
 }
 
 /* Presentation of the standard and extended Liberator magazines during reload.

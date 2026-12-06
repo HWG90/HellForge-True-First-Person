@@ -578,11 +578,35 @@ static bool diligence_unloaded_chamber_clears_only_the_thumb(void) {
       diligence_bolt_thumb_angle(outside) == 0;
 }
 
+static bool penetrator_clearance_stays_with_the_magazine(void) {
+  if (penetrator_release_weight(.016f, .04f) != 0 || penetrator_release_weight(0, .006f) != 0 ||
+      penetrator_release_weight(0, .106f) != 0 || penetrator_release_weight(0, .04f) != 1) return false;
+
+  TfpGraftLocal pose[TFP_GRAFT_JOINTS] = {0}, start[TFP_GRAFT_JOINTS];
+  const TfpGraftMatrix local = {.values = {[0]=1, [5]=1, [10]=1, [12]=.02f, [15]=1}};
+  for (unsigned i = 0; i < 3; ++i) d.grip.fingers.joint[TFP_GF_THUMB][i] = i;
+  for (unsigned i = 0; i < TFP_GRAFT_JOINTS; ++i) tfp_graft_set_local(&pose[i], &local);
+  memcpy(start, pose, sizeof pose);
+  clear_penetrator_seated_thumb(pose, 0);
+  if (memcmp(start, pose, sizeof pose)) return false;
+  clear_penetrator_seated_thumb(pose, 1);
+  for (unsigned i = 0; i < 3; ++i) {
+    const TfpGraftMatrix rotated = tfp_graft_local_matrix(&pose[i]);
+    if (!tfp_graft_rigid(&rotated) || !memcmp(start[i].basis, pose[i].basis, sizeof pose[i].basis)) return false;
+    memcpy(pose[i].basis, start[i].basis, sizeof pose[i].basis);
+  }
+  return !memcmp(start, pose, sizeof pose);
+}
+
 int main(void) {
   if (penetrator_seating_weight(.126f, 0) != 0 || penetrator_seating_weight(0, .056f) != 0 ||
       penetrator_seating_weight(.001f, .010f) != 1 ||
       fabsf(penetrator_seating_weight(.0775f, .0385f) - .25f) > .00001f) {
     fputs("The Penetrator seating wrist changed the approach or departure fade.\n", stderr);
+    return 1;
+  }
+  if (!penetrator_clearance_stays_with_the_magazine()) {
+    fputs("Penetrator clearance extended beyond the magazine or changed unrelated joints.\n", stderr);
     return 1;
   }
   if (!diligence_unloaded_chamber_clears_only_the_thumb()) { fputs("The Diligence bolt reach lost its thumb clearance or disturbed unrelated joints.\n", stderr); return 1; }
