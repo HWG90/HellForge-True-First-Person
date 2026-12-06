@@ -2714,13 +2714,16 @@ static float reload_carry_gap(void) {
  * fitted hold for the carry solver and let the drive own the writes and restoration. */
 static bool plant_skin_prepare(const Units *u, uintptr_t rig_worlds, const TfpGraftLocal *target,
                                const TfpGraftLocal *native_locals);
-static void clear_vertical_grip_on_return(TfpGraftLocal *target, const TfpGraftMatrix *rig_root);
-static void regrip_diligence(TfpGraftLocal *target, const TfpGraftMatrix *rig_root, bool returning, bool leaving_bolt,
-                            bool bolt_finished, bool aiming, bool settled);
+static void clear_vertical_grip_on_reload(TfpGraftLocal *target, const TfpGraftMatrix *rig_root);
+typedef struct {
+  bool active, returning, leaving_bolt, bolt_finished, settled;
+} DiligenceRegripDraw;
+static void regrip_diligence(TfpGraftLocal *target, const TfpGraftMatrix *rig_root, DiligenceRegripDraw draw, bool aiming);
 static void fit_penetrator_seating_wrist(const Units *u, bool reloading, const TfpGraftMatrix *rig_root, TfpGraftLocal *target);
 static void keep_reload_trigger_grasp(const Units *u, bool eligible, bool reloading, bool aiming,
                                       const TfpGraftMatrix *root, const TfpGraftMatrix *rig, TfpGraftLocal *target);
 static bool grip_return_active(void);
+static bool diligence_departure_active(void);
 enum { DILIGENCE_RETURN_FADE_MS = 160, DILIGENCE_RETURN_END_MS = 210 };
 enum { DILIGENCE_HIP_CLEARANCE_FADE_MS = 265, DILIGENCE_HIP_CLEARANCE_END_MS = 360 };
 enum { LIBERATOR_EMPTY_RETURN_FADE_MS = 260, LIBERATOR_EMPTY_RETURN_END_MS = 360 };
@@ -2762,7 +2765,7 @@ static void remember_straight_thumb(const TfpGraftLocal *target, const TfpGraftM
 static bool support_skin_published;
 
 static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose, bool update_mounts, bool fit_in_socket,
-                        bool reloading, bool reload_allowed, bool aiming) {
+                        bool reloading, bool reload_allowed, bool aiming, DiligenceRegripDraw *deferred_regrip) {
   static TfpGraftLocal current[TFP_GRAFT_RIG_NODES], base[TFP_GRAFT_JOINTS], target[TFP_GRAFT_JOINTS];
   static TfpGraftMatrix rig_now[TFP_GRAFT_RIG_NODES];
   const TfpGraft *m = &d.map;
@@ -2944,7 +2947,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   if (carry_pose && d.plant.arm[0].has && guided && reloading && magazine_reload &&
       !aimed_reload && !wanted && !returning && d.grip.ik.active)
     tfp_offhand_reset(&d.grip.ik);
-  const bool regrip_allowed = guided && !d.on && !carry_pose && !d.hold && !d.fire && !d.sprinting &&
+  const bool regrip_allowed = guided && (!d.on || deferred_regrip) && !d.hold && !d.fire && !d.sprinting &&
       d.vis.diligence_vertical && d.grip.fingers.fitted_grasp && !d.grip.thumb_straight &&
       (reloading || !d.grip.action);
   if (!regrip_allowed || (reloading && first_reload_draw)) {
@@ -2957,7 +2960,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   const bool bolt_finished = !reloading && bolt_pose_at && d.now >= bolt_pose_at && d.now - bolt_pose_at <= 65;
   const bool correct = wanted || regripping || bolt_finished || d.grip.ik.active || d.grip.ik.weight > 0 ||
       d.grip.finger_weight > 0;
-  if (!correct && !save_reload && !grip_return_active()) {
+  if (!correct && !save_reload && !grip_return_active() && !diligence_departure_active()) {
     tfp_reload_capture(&d.grip.reload_capture, returning, false, false, d.now);
     return;
   }
@@ -3179,23 +3182,24 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   }
   d.grip.seen.vertical = have && d.grip.vertical, d.grip.seen.thumb_straight += d.grip.finger_weight > 0 && d.grip.thumb == TFP_GF_THUMB_STRAIGHT;
   v->reach_frames += r.weight > 0, v->reach_held += r.reason == TFP_OG_HELD;
+  DiligenceRegripDraw regrip = {
+    .returning = (reloading && d.grip.reload_start_ammo == RELOAD_AMMO_CHAMBERED && d.grip.reload.away >= 100) ||
+        (!reloading && was_returning && d.grip.aim_reload.chambered_return),
+    .leaving_bolt = reloading && d.grip.aim_reload.empty_hold.chambered && !d.grip.aim_reload.empty_hold.seated,
+    .bolt_finished = bolt_finished,
+    .settled = have && r.reason == TFP_OG_HELD && d.grip.finger_weight >= 1
+  };
+  regrip.active = regrip_allowed && (regripping || bolt_finished ||
+      ((!aiming && !was_aimed) && (regrip.returning || regrip.leaving_bolt)));
   if (carry_pose) {
     memcpy(carry_pose, target, d.joints * sizeof *target);
+    if (deferred_regrip) *deferred_regrip = regrip;
     return;
   }
   /* A full rig update also evaluates the socket again during a turn. Only
    * the support arm needs the fitted pose on an ordinary hip-fire draw. */
-  clear_vertical_grip_on_return(target, root);
-  const bool chambered_return = reloading && d.grip.reload_start_ammo == RELOAD_AMMO_CHAMBERED &&
-      d.grip.reload.away >= 100;
-  const bool leaving_bolt = reloading && d.grip.aim_reload.empty_hold.chambered && !d.grip.aim_reload.empty_hold.seated;
-  /* If aim starts after the hand leaves the action, the same approach
-   * can finish in grip space while the whole rifle rotates. */
-  if (regrip_allowed && (regripping || bolt_finished || (!aiming && !was_aimed))) {
-    regrip_diligence(target, root, chambered_return ||
-        (!reloading && was_returning && d.grip.aim_reload.chambered_return), leaving_bolt, bolt_finished, aiming,
-        have && r.reason == TFP_OG_HELD && d.grip.finger_weight >= 1);
-  }
+  clear_vertical_grip_on_reload(target, root);
+  regrip_diligence(target, root, regrip, aiming);
   fit_penetrator_seating_wrist(u, reloading, root, target);
   keep_reload_trigger_grasp(u, guided && !d.hold && !d.fire && !d.sprinting, reloading, aiming, root, rig_now, target);
   if (support_skin && plant_skin_prepare(u, rig_worlds, target, current)) return;
@@ -4671,14 +4675,74 @@ static double diligence_regrip_ease(double t) {
   return t * t * (3 - 2 * t);
 }
 
+typedef struct {
+  double at;
+  double offset[11]; /* grip-space translation in mm, wrist and digit rotations in degrees */
+} DiligenceGripPoseKey;
+
+static bool diligence_grip_offset(const DiligenceGripPoseKey *path, size_t count, double at,
+                                  double weight, double offset[11]) {
+  if (!(at > path[0].at && at < path[count - 1].at)) return false;
+  size_t i = 0;
+  while (at > path[i + 1].at) ++i;
+  const double t = diligence_regrip_ease((at - path[i].at)/(path[i + 1].at - path[i].at));
+  for (unsigned j = 0; j < 11; ++j)
+    offset[j] = weight*((1 - t)*path[i].offset[j] + t*path[i + 1].offset[j]);
+  return true;
+}
+
+static bool diligence_departure_active(void) {
+  return d.vis.diligence_vertical && d.grip.fingers.fitted_grasp && !d.grip.thumb_straight &&
+      d.grip.aim_reload.empty_hold.reloading && !d.grip.aim_reload.reload_aimed && !d.hold && !d.fire &&
+      d.grip.reload_start_ammo == RELOAD_AMMO_EMPTY && !d.grip.aim_reload.grip_return_at;
+}
+
+/* The fitted fingers open as the hand leaves for an empty magazine.
+ * The steady carry blend starts from a different wrist path. Sample
+ * each departure by where the wrist is relative to the grip. */
+static void clear_diligence_departure(TfpGraftLocal *target, const TfpGraftMatrix *mount) {
+  static const DiligenceGripPoseKey native[] = {
+    {10, {0}},
+    {17, {1.5, -.65, 4.15, -5.5, -7.25, 2, -.15, .25, .1, .25, 19}},
+    {25, {1.02, -.22, 4.54, -8.93, -9.51, 6.82, -.26, .03, -.15, .08, 11.63}},
+    {33, {.95, .25, 2.82, -5.06, -6.35, 4.25, -.37, .29, -.09, .49, 7.54}},
+    {41, {.75, .25, 1.8, -3, -4.75, 2.5, -.5, .4, -.25, .5, 5.5}},
+    {50, {.25, 0, 1.4, -2.5, -3.85, 1.35, -.5, .5, 0, .5, 4.65}},
+    {61, {-.7, .25, 1.25, -2.75, -3.4, .6, 0, .25, .25, 0, 5.25}},
+    {70, {0}},
+  };
+  static const DiligenceGripPoseKey steady[] = {
+    {19.55, {0}},
+    {20.68, {-.06, -.03, 2.26, -2.84, -11.42, -2.85, .37, -.38, -.14, -.13, 20.06}},
+    {22, {-.60, -.08, 2.74, -5.60, -10.27, -1.84, .62, -.39, -.10, -.18, 18.02}},
+    {27, {-.25, .38, 3.43, -5.38, -9.34, .33, .43, -.08, .10, -.07, 16.59}},
+    {35, {.31, .84, 3.41, -3.02, -7.49, 1.23, .23, -.36, -.11, -.09, 13.90}},
+    {44, {.70, .51, 4.21, -1.56, -7.77, 2.14, -.13, -.80, -.63, .15, 9.78}},
+    {54, {.52, .67, 6.50, -.80, -8.87, 3.06, .15, -1.53, -1.14, -.23, 5.17}},
+    {65, {-3.21, .54, 5.44, -.92, -6.96, 1.47, .11, -.46, -.34, -.24, 2.46}},
+    {78, {0}},
+  };
+  const TfpGraftMatrix arm[] = {tfp_graft_local_matrix(&target[TFP_OG_UPPER]),
+      tfp_graft_local_matrix(&target[TFP_OG_FORE]), tfp_graft_local_matrix(&target[TFP_OG_HAND])};
+  const TfpGraftMatrix wrist = reach_wrist(arm), local = tfp_graft_relative(&wrist, mount);
+  if (!tfp_graft_rigid(&local)) return;
+  const double x = 1000*local.values[12], y = 1000*local.values[13], z = 1000*local.values[14];
+  double edge = fmin(fmin((x + 100)/20, (82 - x)/17), (111 - y)/20);
+  if (d.on) edge = fmin(edge, fmin((z + 2)/8, (28 - z)/10));
+  if (!(edge > 0)) return;
+  const DiligenceGripPoseKey *path = d.on ? steady : native;
+  const size_t count = d.on ? sizeof steady/sizeof *steady : sizeof native/sizeof *native;
+  const double at = d.on ? y + .5*fmax(0, x - 1000*tfp_vertical_grip_wrist.values[12]) : z;
+  double offset[11];
+  if (diligence_grip_offset(path, count, at, diligence_regrip_ease(edge), offset))
+    offset_grip_pose(target, mount, local, TFP_GF_FINGERS, offset);
+}
+
 /* The released hand passes the vertical grip again after the bolt closes.
  * The wrist X coordinate follows that pass. Y and Z confine the correction
  * to the measured path between the bolt and the grip. */
 static bool diligence_bolt_clearance(const float *wrist, double offset[11]) {
-  static const struct {
-    double x;
-    double offset[11]; /* grip-space translation in mm, wrist and digit rotations in degrees */
-  } path[] = {
+  static const DiligenceGripPoseKey path[] = {
     {-109, {0}},
     { -94, {-.75, 6, 1.5, .75, -12, 6, 0, -1.5, -2.25, -9, .75}},
     { -80, {-1.64, 11.35, 4.03, .01, -22.68, 4.13, -.48, -4.13, -5.04, -14.69, 1.40}},
@@ -4693,16 +4757,8 @@ static bool diligence_bolt_clearance(const float *wrist, double offset[11]) {
     {  37, {0}}
   };
   const double x = 1000*wrist[0], y = 1000*wrist[1], z = 1000*wrist[2];
-  const size_t last = sizeof path/sizeof *path - 1;
-  if (!(x > path[0].x && x < path[last].x && y > -36 && y < 160 && z > -125 && z < -12)) return false;
   const double edge = fmin(fmin((y + 36)/11, (160 - y)/15), fmin((z + 125)/15, (-12 - z)/13));
-  const double weight = diligence_regrip_ease(edge);
-  size_t i = 0;
-  while (x > path[i+1].x) ++i;
-  const double t = diligence_regrip_ease((x - path[i].x)/(path[i+1].x - path[i].x));
-  for (unsigned j = 0; j < 11; ++j)
-    offset[j] = weight*((1 - t)*path[i].offset[j] + t*path[i+1].offset[j]);
-  return true;
+  return edge > 0 && diligence_grip_offset(path, sizeof path/sizeof *path, x, diligence_regrip_ease(edge), offset);
 }
 
 static void clear_diligence_bolt_pass(TfpGraftLocal *target, const TfpGraftMatrix *mount) {
@@ -4716,11 +4772,13 @@ static void clear_diligence_bolt_pass(TfpGraftLocal *target, const TfpGraftMatri
   offset_grip_pose(target, mount, local, TFP_GF_FINGERS, offset);
 }
 
-static void clear_vertical_grip_on_return(TfpGraftLocal *target, const TfpGraftMatrix *rig_root) {
+static void clear_vertical_grip_on_reload(TfpGraftLocal *target, const TfpGraftMatrix *rig_root) {
+  const bool departure = diligence_departure_active();
   TfpGraftMatrix grip;
-  if (!grip_return_active() || (!d.grip.fingers.fitted_grasp && !d.vis.adjudicator_vertical_grip) || !d.vis.on ||
+  if ((!grip_return_active() && !departure) || (!d.grip.fingers.fitted_grasp && !d.vis.adjudicator_vertical_grip) || !d.vis.on ||
       !tfp_graft_rigid(rig_root) || !world_of(d.vis.grip, d.vis.grip_node, &grip) || !tfp_graft_rigid(&grip)) return;
   const TfpGraftMatrix mount = tfp_graft_relative(&grip, rig_root);
+  if (departure) clear_diligence_departure(target, &mount);
   if (d.grip.fingers.fitted_grasp) {
     if (d.grip.aim_reload.grip_return_at) {
       apply_grip_return_pose(target, &mount);
@@ -4737,10 +4795,9 @@ static void clear_vertical_grip_on_return(TfpGraftLocal *target, const TfpGraftM
   keep_empty_grip_hold(target, &mount);
 }
 
-static void regrip_diligence(TfpGraftLocal *target, const TfpGraftMatrix *rig_root, bool returning, bool leaving_bolt,
-                            bool bolt_finished, bool aiming, bool settled) {
+static void regrip_diligence(TfpGraftLocal *target, const TfpGraftMatrix *rig_root, DiligenceRegripDraw draw, bool aiming) {
   uint64_t *at = &d.grip.aim_reload.diligence_regrip.at;
-  if (!*at && !returning && !leaving_bolt && !bolt_finished) return;
+  if (!draw.active || (!*at && !draw.returning && !draw.leaving_bolt && !draw.bolt_finished)) return;
   TfpGraftMatrix grip;
   if (!tfp_graft_rigid(rig_root) || !world_of(d.vis.grip, d.vis.grip_node, &grip) || !tfp_graft_rigid(&grip)) return;
   const TfpGraftMatrix mount = tfp_graft_relative(&grip, rig_root);
@@ -4752,7 +4809,7 @@ static void regrip_diligence(TfpGraftLocal *target, const TfpGraftMatrix *rig_ro
 
   TfpGraftMatrix *const start = &d.grip.aim_reload.diligence_regrip.wrist;
   TfpGraftMatrix (*const fingers)[3] = d.grip.aim_reload.diligence_regrip.fingers;
-  if (!*at && bolt_finished) {
+  if (!*at && draw.bolt_finished) {
     /* Use the last drawn hand after it clears the bolt. The native wrist
      * can move inside the grip on the first draw after the reload flag. */
     d.grip.aim_reload.diligence_regrip.bolt_pose_at = 0;
@@ -4762,7 +4819,7 @@ static void regrip_diligence(TfpGraftLocal *target, const TfpGraftMatrix *rig_ro
     const float back = local.values[12] - seat[0], below = local.values[13] - seat[1], side = local.values[14] - seat[2];
     /* A hand leaving the bolt reaches the underside from farther back.
      * Start each approach once the native wrist clears the action. */
-    if (leaving_bolt) {
+    if (draw.leaving_bolt) {
       if (back < -.155f || back > -.108f || below < -.040f || below > -.010f || side < -.145f || side > -.100f) return;
       d.grip.aim_reload.diligence_regrip.bolt_pose_at = d.now;
     } else if (back < -.140f || back > -.067f || below < .045f || side < -.056f || side > .004f) {
@@ -4786,7 +4843,7 @@ static void regrip_diligence(TfpGraftLocal *target, const TfpGraftMatrix *rig_ro
   const double reach_ms = from_bolt ? 255 + 35*close_bolt : 292;
   const uint64_t handoff_end_ms = aiming ? 560 : 460;
   const uint64_t age = d.now - *at;
-  if (age >= handoff_end_ms || (age >= reach_ms && settled && grip_gap(local.values + 12, seat) < .002f)) {
+  if (age >= handoff_end_ms || (age >= reach_ms && draw.settled && grip_gap(local.values + 12, seat) < .002f)) {
     *at = 0;
     return;
   }
@@ -5449,16 +5506,20 @@ static uint32_t drive(const Units *u, bool action, bool aiming, bool reloading, 
     skin_carry = want_skin && (!d.gik.owned || settled_ik) && !d.gun_updated;
     static TfpGraftLocal fitted[TFP_GRAFT_JOINTS];
     const TfpGraftLocal *pose = base;
+    DiligenceRegripDraw regrip = {0};
     if (d.vis.on || d.grip.ik.active || d.grip.finger_weight > 0) {
       memcpy(fitted, base, sizeof fitted);
-      reach_alone(u, &a, fitted, !skin_carry, allow_fitted && plant_skin.fit_in_socket, reloading, !action, aiming);
+      reach_alone(u, &a, fitted, !skin_carry, allow_fitted && plant_skin.fit_in_socket, reloading, !action, aiming, &regrip);
       pose = fitted;
     }
     plant_pose(u, action, aiming, reloading, pose, target);
     TfpGraftMatrix return_root;
-    if (grip_return_active() && world_of(u->rig, TFP_GRAFT_RIG_ROOT, &return_root)) {
-      clear_vertical_grip_on_return(target, &return_root);
+    if ((grip_return_active() || regrip.active || diligence_departure_active()) &&
+        world_of(u->rig, TFP_GRAFT_RIG_ROOT, &return_root)) {
+      clear_vertical_grip_on_reload(target, &return_root);
       fit_penetrator_seating_wrist(u, reloading, &return_root, target);
+      /* Use the hand that will be drawn after the steady carry blend. */
+      regrip_diligence(target, &return_root, regrip, aiming);
     }
     if (d.plant_melee_on) d.plant.melee.written = plant_melee(u, action, reloading, target);
   } else {
@@ -6561,7 +6622,7 @@ static bool gik_alone_frame(uint64_t world) {
    * after the reach's update of the rig the gun hangs on */
   if (d.gun_updated && keep_gun_together(&u, &a) < 0) return false;
   const uint64_t joints = d.stats.joints;
-  reach_alone(&u, &a, NULL, true, false, s.reloading, ready && !aiming, ready && aiming);
+  reach_alone(&u, &a, NULL, true, false, s.reloading, ready && !aiming, ready && aiming, NULL);
   if (d.stats.joints != joints && keep_gun_together(&u, &a) < 0) return false;
   TfpGraftMatrix turn;
   const bool turned = vault_turn(&u, mask, &turn);

@@ -882,3 +882,23 @@ largest wrist step around the late shoulder-aim input was 6 mm.
 At the 30 FPS cap, the forward-right reload with Steady Arms off and
 the forward-left reload with Steady Arms on each showed less than
 0.30 mm of overlap after the bolt closed.
+
+### Grip release and final regrip with Steady Arms
+
+The fitted Diligence now uses the same final regrip through the steady
+carry blend. At the 120 FPS cap the support glove cleared the vertical
+grip after both empty diagonals with **Steady arms while moving** on.
+It also cleared the grip after a chambered reload while raising shoulder
+aim. The largest wrist step around that aim input was about 6 mm.
+
+The initial empty-reload release follows a grip-relative path for each
+arm mode. Across the three empty takes at the 120 FPS cap, the glove
+overlapped the grip by at most 1.4 mm on departure and after the bolt
+closed. On the forward-right take with Steady Arms off, the largest
+departure turn fell from 16.1° in the first candidate to 7.5° in the
+revised build.
+
+At the 30 FPS cap, the glove cleared its final approach on the empty
+forward-right reload with Steady Arms off and the empty forward-left
+reload with it on. The initial overlap peaked at 1.8 mm on the first
+take, and post-bolt overlap stayed below 0.3 mm on both takes.

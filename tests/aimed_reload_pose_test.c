@@ -557,6 +557,28 @@ static bool diligence_empty_approach_tracks_the_fitting(void) {
       !memcmp(&pose[thumb_joint+1], &start[thumb_joint+1], sizeof pose[thumb_joint+1]);
 }
 
+static bool diligence_departure_requires_the_initial_empty_reload(void) {
+  memset(&d, 0, sizeof d);
+  d.vis.diligence_vertical = true;
+  d.grip.fingers.fitted_grasp = true;
+  d.grip.reload_start_ammo = RELOAD_AMMO_EMPTY;
+  if (diligence_departure_active()) return false;
+  empty_grip_tick(true, true, RELOAD_AMMO_EMPTY);
+  if (!diligence_departure_active()) return false;
+  d.on = true;
+  if (!diligence_departure_active()) return false;
+  d.grip.aim_reload.reload_aimed = true;
+  if (diligence_departure_active()) return false;
+  d.grip.aim_reload.reload_aimed = false;
+  d.grip.aim_reload.grip_return_at = 1;
+  if (diligence_departure_active()) return false;
+  d.grip.aim_reload.grip_return_at = 0;
+  d.grip.reload_start_ammo = RELOAD_AMMO_CHAMBERED;
+  const bool correct = !diligence_departure_active();
+  memset(&d, 0, sizeof d);
+  return correct;
+}
+
 static bool diligence_unloaded_chamber_clears_only_the_thumb(void) {
   const TfpGraftMatrix mount = {.values = {0,1,0,0, -1,0,0,0, 0,0,1,0, .08f,-.04f,.03f,1}};
   const TfpGraftMatrix thumb = {.values = {0,1,0,0, -1,0,0,0, 0,0,1,0, .021f,.003f,0,1}};
@@ -695,5 +717,10 @@ int main(void) {
   memcpy(custom_lower, lowered, sizeof custom_lower);
   seat_custom(custom_aim, custom_point);
   seat_custom(custom_lower, custom_point);
-  return !stays_seated("Custom grip", custom_aim, custom_lower, custom_point);
+  if (!stays_seated("Custom grip", custom_aim, custom_lower, custom_point)) return 1;
+  if (!diligence_departure_requires_the_initial_empty_reload()) {
+    fputs("The Diligence grip departure changed a different phase of the reload.\n", stderr);
+    return 1;
+  }
+  return 0;
 }
