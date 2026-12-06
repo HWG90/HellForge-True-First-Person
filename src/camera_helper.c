@@ -324,10 +324,10 @@ static atomic_bool draw_move_follow;
 static struct {
   uint64_t context;
   uint32_t body, weapon;
-  double head_at, started, sampled;
-  float eye[3], local[3], root[3];
+  double head_at, started, sampled, drawn;
+  float eye[3], local[3], root[3], drawn_eye[3], drawn_root[3];
 } crouch_entry;
-static atomic_bool crouch_entry_on, crouch_entry_sampled;
+static atomic_bool crouch_entry_on, crouch_entry_sampled, crouch_entry_damping_on;
 #define CROUCH_ENTRY_HOLD_MS 100.0
 #define CROUCH_ENTRY_END_MS 215.0
 /* Round 55, THE ENTRY: what the last head-camera frame's eye shown was moved after the continuity (the veil, its
@@ -1642,6 +1642,7 @@ static bool smooth_native(Policy *p, const NativeSample *sample, const float *gi
     if (from_head && crouch_entry.head_at > 0 && tick >= crouch_entry.head_at && tick-crouch_entry.head_at <= 50.0) {
       crouch_entry.started = tick;
       crouch_entry.weapon = p->current_weapon;
+      crouch_entry.drawn = 0;
     }
     if (crouch_entry.started > 0 && tick >= crouch_entry.started && tick-crouch_entry.started < CROUCH_ENTRY_END_MS
         && crouch_entry.weapon == p->current_weapon) {
@@ -2931,6 +2932,7 @@ void tfp_camera_set_swap_clear_lead(bool on) { atomic_store_explicit(&swap_clear
 void tfp_camera_set_swap_clear_project(bool on) { atomic_store_explicit(&swap_clear_project_on, on, memory_order_relaxed); }
 void tfp_camera_set_low_holster_glide(bool on) { atomic_store_explicit(&low_holster_glide_on, on, memory_order_relaxed); }
 void tfp_camera_set_crouch_entry_rebase(bool on) { atomic_store_explicit(&crouch_entry_on, on, memory_order_relaxed); }
+void tfp_camera_set_crouch_entry_damping(bool on) { atomic_store_explicit(&crouch_entry_damping_on, on, memory_order_relaxed); }
 void tfp_camera_set_uphill(bool on) { atomic_store_explicit(&uphill_on, on, memory_order_relaxed); }
 void tfp_camera_trace_edge(void) {
   if (!atomic_load(&trace_on) || !host.lock_exclusive || !host.now) return;
@@ -3103,6 +3105,26 @@ static bool draw_entry_follow_pose(Policy *p, double tick, TfpCameraDrawEntry *e
   return true;
 }
 
+/* At low draw rates the continuity curve can accelerate for a whole
+ * draw before it sees a re-seat of the incoming eye. Share that step
+ * with the next draws. Preserve body translation. */
+static void damp_crouch_entry(double tick, double age, const float *root, float *eye) {
+  const double dt = tick-crouch_entry.drawn;
+  if (crouch_entry.drawn > 0 && dt >= 26.0 && dt <= 50.0) {
+    float previous[3];
+    for (unsigned i = 0; i < 3; ++i) previous[i] = crouch_entry.drawn_eye[i] + (root[i]-crouch_entry.drawn_root[i]);
+    const float gap = distance(eye, previous);
+    if (gap > 0 && gap <= .075f) {
+      const float t = (float)fmax(0.0, (age-75.0)/(CROUCH_ENTRY_END_MS-75.0));
+      const float carry = fminf(.025f/gap, (1 - t*t*(3-2*t))*expf(-(float)dt/64.0f));
+      for (unsigned i = 0; i < 3; ++i) eye[i] += (previous[i]-eye[i])*carry;
+    }
+  }
+  crouch_entry.drawn = tick;
+  memcpy(crouch_entry.drawn_eye, eye, sizeof crouch_entry.drawn_eye);
+  memcpy(crouch_entry.drawn_root, root, sizeof crouch_entry.drawn_root);
+}
+
 static bool draw_entry_rebase(Policy *p, double tick, TfpCameraDrawEntry *entry) {
   const double age = tick-crouch_entry.started, since_setter = tick-crouch_entry.sampled;
   ParentProof parent;
@@ -3118,7 +3140,10 @@ static bool draw_entry_rebase(Policy *p, double tick, TfpCameraDrawEntry *entry)
       || (physics & 0x10)
       || !direct_camera_parent(p, &ignored, rig_eye, &parent, basis)
       || !pointer(p->body_object + L_UNIT_WORLDS, &root_poses) || !value(root_poses + L_MATRIX_POSITION, root)
-      || !(distance(root, crouch_entry.root) <= .02f) || !read_draw_entry_pose(p, entry, pose)) return false;
+      || !(distance(root, crouch_entry.root) <= .02f) || !read_draw_entry_pose(p, entry, pose)) {
+    crouch_entry.drawn = 0;
+    return false;
+  }
 
   /* Prove this draw evaluated the setter's local argument on its updated
    * parent before applying any world-space correction. */
@@ -3129,16 +3154,21 @@ static bool draw_entry_rebase(Policy *p, double tick, TfpCameraDrawEntry *entry)
     wanted[i] = crouch_entry.eye[i] + (root[i]-crouch_entry.root[i]);
   }
   const float correction = distance(wanted, pose + 12);
-  if (!(distance(projected, pose + 12) <= .003f && correction >= .001f && correction <= .075f)
+  if (!(distance(projected, pose + 12) <= .003f && correction <= .075f)
       || !parent_current(p, &parent) || !draw_entry_current(entry)
       || !pointer(p->body_object + L_UNIT_WORLDS, &current_poses) || current_poses != root_poses
-      || !value(entry->poses + L_MATRIX_POSITION, current) || memcmp(pose + 12, current, sizeof current)) return false;
+      || !value(entry->poses + L_MATRIX_POSITION, current) || memcmp(pose + 12, current, sizeof current)) {
+    crouch_entry.drawn = 0;
+    return false;
+  }
 
   const float t = (float)fmax(0.0, (age-CROUCH_ENTRY_HOLD_MS)/(CROUCH_ENTRY_END_MS-CROUCH_ENTRY_HOLD_MS));
   const float weight = 1 - t*t*(3-2*t);
   memcpy(entry->raw, current, sizeof current);
   for (unsigned i = 0; i < 3; ++i) entry->held[i] = current[i] + (wanted[i]-current[i])*weight;
-  return true;
+  if (atomic_load_explicit(&crouch_entry_damping_on, memory_order_relaxed))
+    damp_crouch_entry(tick, age, root, entry->held);
+  return distance(entry->raw, entry->held) >= .001f;
 }
 
 /* The previous head eye is still the continuity filter's source, but the
@@ -3205,10 +3235,12 @@ bool tfp_camera_draw_entry_begin(uint64_t world, uint64_t camera, TfpCameraDrawE
       }
       if (!qualified && rebase && atomic_load_explicit(&crouch_entry_sampled, memory_order_relaxed))
         qualified = draw_entry_rebase(&policy, tick, entry);
+      else if (qualified && rebase) crouch_entry.drawn = 0;
     }
   }
   const bool held = qualified && host.write(host.user, (void *)(uintptr_t)(entry->poses + L_MATRIX_POSITION), entry->held, sizeof entry->held);
   if (held && first) policy.draw_entry_tick = smooth.tick;
+  if (qualified && !held && rebase) crouch_entry.drawn = 0;
   atomic_store_explicit(&draw_move_follow, held && paced, memory_order_relaxed);
   policy_release();
   return held;
@@ -3351,6 +3383,7 @@ void tfp_camera_reset_for_tests(void) {
   atomic_store(&swap_clear_project_on, false); clear_project_run = false;
   tfp_camera_set_low_holster_glide(false);
   tfp_camera_set_crouch_entry_rebase(false);
+  tfp_camera_set_crouch_entry_damping(false);
   atomic_store(&orphan_on, 0); atomic_store(&orphan_behind, 0); atomic_store(&orphan_frames, 0); atomic_store(&orphan_refused, 0);
   atomic_store(&veil_armed, 0); atomic_store(&veil_open, 0); atomic_store(&veil_ticks, 0); atomic_store(&veil_last_kind, 0); atomic_store(&veil_largest, 0);
   atomic_store(&veil_leaves, 0); atomic_store(&veil_frames, 0); atomic_store(&veil_moved, 0); atomic_store(&veil_behind, 0);

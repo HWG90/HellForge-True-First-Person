@@ -11240,6 +11240,26 @@ fell from 10.68 to 9.29 mm with Steady Arms on and from 9.35 to
 temporary camera position was restored.
 [120 FPS draw measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-crouch-rig-attach-120/rig-attach-results.json)
 
+At 30 FPS, the continuity curve still advanced about 32 mm on
+the draw where the incoming rig re-seated. Slowing the whole
+curve in a replay reduced that peak and increased the largest
+change between consecutive camera steps. The draw now damps
+the rebased position at intervals of 26–50 ms, with an additional
+offset capped at 25 mm and faded out by the end of the existing
+215 ms window.
+
+Session `0206a58dad834d7cb5b26b50139914c5` compared damping on and
+off in the same DLL. The peak after attachment fell from 30.94 to
+23.88 mm with Steady Arms on and from 32.54 to 23.55 mm with it
+off. The largest change between consecutive camera steps fell
+from 20.70 to 11.17 mm and from 24.07 to 11.53 mm respectively.
+The earlier held glide still accounts for the largest steps in
+the whole return, at 32.68 and 35.48 mm. FOV held at 90° in all
+four takes. The camera helper test also exercised damping at
+33.3 ms and confirmed the ordinary rebase at 8.3 ms.
+[30 FPS damping comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-crouch-attach-damping-30/laser-crouch-damping-comparison.mp4) ·
+[Camera step measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-crouch-attach-damping-30/damping-results.json)
+
 
 ### Preserve the seated grip through the empty Liberator handoff
 
