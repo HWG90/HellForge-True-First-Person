@@ -12096,3 +12096,30 @@ round, and fired the follow-up shot.
 [Recorded solver replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-coordinated-reach.P5W8Io/eruptor-bolt-approach-replay.png) ·
 [Live measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-coordinated-reach.P5W8Io/coordinated-reach-comparison.json) ·
 [In-game comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-coordinated-reach.P5W8Io/eruptor-support-grip-comparison.mp4)
+
+### Keep reaching during the Eruptor’s shoulder-aim bolt cycle
+
+In Riggs’ Room, switching away after the fitted Eruptor seated a
+magazine left four rounds in the magazine and an empty chamber.
+After switching back, holding shoulder aim and starting reload
+before the support hand was seated left it off the grip for all
+175 resumed draws in each Steady Arms setting.
+
+The raise now continues in aim when the verified Eruptor can
+resume a bolt-only cycle. The solver observes the native support
+wrist before reload and finishes the reach while the wrist stays
+on that path. Regression tests cover both arm settings and the
+release when the native wrist moves away.
+
+At 120 FPS, the palm settled 118–119 ms after the resumed reload
+began and then stayed within 0.16 mm of the seated position.
+Both trials kept the mounted magazine, chambered, and fired the
+follow-up shot with the same spare count. The approach still
+retreated 31–33 mm before seating. Returning to the rifle with
+shoulder aim also produced a 194–215 mm camera step over one
+draw, which was present in both baseline and candidate captures.
+[Baseline session and restore](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-shoulder-resume.dgjlnY/live.log) ·
+[Candidate session and restore](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-shoulder-resume-fix.eF44YE/live.log) ·
+[Grip measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-shoulder-resume-fix.eF44YE/shoulder-reach-comparison.json) ·
+[Camera measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-shoulder-resume-fix.eF44YE/stride-cadence-results.json) ·
+[In-game comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-shoulder-resume-fix.eF44YE/eruptor-support-grip-comparison.mp4)

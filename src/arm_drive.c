@@ -2913,17 +2913,24 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
     d.grip.reload_node = d.vis.grip_node;
   }
   const bool guided = fitted_reload_return && fitted && (aiming || reload_allowed);
-  const bool eruptor_raise = guided && d.vis.eruptor_vertical && d.grip.raising_fitted_weapon &&
-      (d.grip.ik.advancing_raise || d.grip.ik.reaching) && !aiming && !d.hold && !d.sprinting && !d.fire;
+  const bool eruptor_raising = guided && d.vis.eruptor_vertical && d.grip.raising_fitted_weapon &&
+      !d.hold && !d.sprinting && !d.fire;
+  const bool eruptor_reaching = eruptor_raising && (d.grip.ik.advancing_raise || d.grip.ik.reaching);
+  /* The rifle can enter aim while the support hand is still on its way to
+   * the grip. A seated magazine with an empty chamber can resume the bolt
+   * cycle from that raise. Learn its carry path in aim before reload starts. */
+  const bool aimed_bolt_raise = eruptor_raising && aiming && !reloading &&
+      reload_bolt_ammo(u, NULL) == RELOAD_AMMO_MAGAZINE;
   /* Learn where the game's wrist sits for this verified fitting. A
    * forward grip can be beyond the fixed radius even in native carry. */
-  if (guided && reload_allowed && !reloading && (same_grip || eruptor_raise) &&
+  const bool learn_carry = guided && reload_allowed && !reloading && (same_grip || (eruptor_reaching && !aiming));
+  if ((learn_carry || aimed_bolt_raise) &&
       d.vis.has_entry_wrist && isfinite(d.vis.entry_m)) {
-    if (same_grip && d.vis.entry_m <= TFP_ARM_VIS_LET_GO_M) {
+    if (learn_carry && same_grip && d.vis.entry_m <= TFP_ARM_VIS_LET_GO_M) {
       d.grip.reload_home = d.vis.entry_m;
       memcpy(d.grip.reload_wrist_home, d.vis.entry_wrist, sizeof d.grip.reload_wrist_home);
     }
-    if (!aiming && !d.grip.action && d.vis.entry_own_m <= TFP_ARM_VIS_LET_GO_M) {
+    if ((!aiming || aimed_bolt_raise) && !d.grip.action && d.vis.entry_own_m <= TFP_ARM_VIS_LET_GO_M) {
       d.grip.reload_node_home = d.vis.entry_node_m;
       memcpy(d.grip.reload_path_wrist, d.vis.entry_wrist, sizeof d.grip.reload_path_wrist);
     }
@@ -2999,7 +3006,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
    * cycle. Finish the support reach while the native wrist stays on its
    * carry path, then transfer to the fixed hold on contact. */
   const bool empty_magazine = magazine_rounds == 0 && (ammo == RELOAD_AMMO_EMPTY || ammo == RELOAD_AMMO_CHAMBERED);
-  const bool acquiring = !seated && eruptor_raise && !aimed_reload && has_support_path &&
+  const bool acquiring = !seated && eruptor_reaching && (!aimed_reload || eruptor_bolt_only) && has_support_path &&
       retention_gap <= TFP_RELOAD_GRIP_ENTER_M &&
       (d.grip.reload_retention == TFP_RELOAD_GRIP_ACQUIRING ||
        (first_reload_draw && (empty_magazine || eruptor_bolt_only)));
@@ -3007,7 +3014,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   if (acquiring) {
     d.grip.reload_retention = TFP_RELOAD_GRIP_ACQUIRING;
     d.grip.hip_reload_at = 0;
-  } else if (reloading || aiming || d.sprinting || d.fire) d.grip.raising_fitted_weapon = false;
+  } else if (reloading || (aiming && !aimed_bolt_raise) || d.sprinting || d.fire) d.grip.raising_fitted_weapon = false;
   /* A cut from fire or a retained hold can leave the native arm
    * ahead of the displayed pose as the reload ends. */
   const uint64_t reload_pose_at = d.grip.aim_reload.reload_pose_at;
