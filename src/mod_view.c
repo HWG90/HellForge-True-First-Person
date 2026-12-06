@@ -791,7 +791,7 @@ static void orphan_note(void) {
 static bool head_draw_probe_on, head_draw_hide_on;
 static bool swap_sleeves_on;
 static TfpHeadSleeveMask swap_sleeves;
-static unsigned sleeve_draws, sleeve_writes, sleeve_restores;
+static unsigned sleeve_draws, sleeve_writes, sleeve_restores, swap_weapon_writes;
 static const char *sleeve_refusal;
 static bool swap_sleeves_pending(void) { return swap_sleeves.count != 0; }
 static void restore_swap_sleeves(void) {
@@ -890,7 +890,11 @@ static uint32_t head_draw_sample(uint64_t world, bool prepare) {
       bool held_swap;
       sleeve_refusal = tfp_wire_engine_swap_sleeves_begin(&wire, body, world,
                                                          tfp_win_engine_set_camera_mesh, &swap_sleeves, &held_swap);
-      if (swap_sleeves.count) ++sleeve_draws, sleeve_writes += swap_sleeves.count;
+      if (swap_sleeves.count) {
+        ++sleeve_draws;
+        sleeve_writes += swap_sleeves.count;
+        swap_weapon_writes += swap_sleeves.weapon_count;
+      }
       if (prepare) {
         /* The game can show the head armor again before the first local holster draw.
          * The transition snapshot identifies that draw even on outfits without separate sleeves. */
@@ -942,7 +946,8 @@ static void head_note(void) {
     last_refusal = sleeve_refusal;
     if (reported != sleeve_draws) {
       reported = sleeve_draws;
-      say("Swap sleeves: draws=%u hidden=%u restored=%u", sleeve_draws, sleeve_writes, sleeve_restores);
+      say("Swap sleeves: draws=%u hidden=%u restored=%u weapon=%u", sleeve_draws, sleeve_writes, sleeve_restores,
+          swap_weapon_writes);
     }
   }
   for (unsigned i = 0; i < head_draw_count; ++i) {

@@ -1074,6 +1074,20 @@ bool tfp_ops_inventory_row(TfpOps *b, const TfpOpsSnapshot *s, uint32_t slots[6]
   if (!ptr(b, inventory + L_INVENTORY_ROWS, &rows)) return false;
   return rd(b, rows + (uint64_t)index * L_INVENTORY_ROW, slots, 6 * sizeof *slots);
 }
+/* The local support slot can still be drawing before the wield row
+ * changes on an equip. Match the resource and recheck the slot before
+ * offering its render unit for the temporary swap mask. */
+uint32_t tfp_ops_swap_occluder(TfpOps *b, const TfpOpsSnapshot *s) {
+  static const uint8_t laser_cannon[8] = {0x73, 0x28, 0xf7, 0xc0, 0x05, 0x95, 0x4b, 0xd5};
+  uint32_t slots[6], again[6], ref;
+  uint8_t d[24];
+  if (!s || s->camera_kind != 4 || !s->weapon_transition || !s->request_local ||
+      !tfp_ops_inventory_row(b, s, slots) || !valid_id(slots[2]) ||
+      !descriptor(b, s->world, slots[2], d) || memcmp(d, laser_cannon, sizeof laser_cannon) ||
+      !tfp_ops_inventory_row(b, s, again) || again[2] != slots[2]) return 0;
+  memcpy(&ref, d + 12, sizeof ref);
+  return valid_id(ref) && ref != s->body && ref != s->viewmodel ? ref : 0;
+}
 TfpOpsResult tfp_ops_camera_only_weapon(TfpOps *b, const TfpOpsSnapshot *s, TfpOpsText *why) {
   static const uint8_t HAMMER[8] = {83, 133, 189, 162, 189, 201, 62, 95};
   TfpOpsContext c;

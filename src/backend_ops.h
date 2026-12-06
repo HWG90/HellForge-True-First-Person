@@ -327,6 +327,7 @@ void tfp_ops_memo_forget(TfpOps *b);
 void tfp_ops_memo_wrote(TfpOps *b);
 TfpOpsResult tfp_ops_backpack(TfpOps *b, const TfpOpsSnapshot *s, TfpOpsBackpack *out, TfpOpsText *why); /* TRUE, NIL (none), RAISED */
 bool tfp_ops_inventory_row(TfpOps *b, const TfpOpsSnapshot *s, uint32_t slots[6]); /* beyond retail (round 22): the log's */
+uint32_t tfp_ops_swap_occluder(TfpOps *b, const TfpOpsSnapshot *s);
 TfpOpsResult tfp_ops_camera_only_weapon(TfpOps *b, const TfpOpsSnapshot *s, TfpOpsText *why);
 TfpOpsResult tfp_ops_action_state(TfpOps *b, const TfpOpsSnapshot *s, TfpOpsAction *out, TfpOpsText *why); /* TRUE or NIL */
 bool tfp_ops_on_foot(TfpOps *b, const TfpOpsSnapshot *s, const TfpOpsAction *action);

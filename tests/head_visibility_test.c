@@ -876,6 +876,7 @@ static bool swap_sleeve_cases(void) {
   const double slots = appearance_base();
   FakeUnit sleeve = fake_unit(10, body_object, 3);
   FakeUnit shared = fake_unit(11, rig_object, 1);
+  FakeUnit weapon = fake_unit(12, body_object, 2);
   hang(body_object, sleeve.object, 3);
   hang(rig_object, shared.object, 3);
   poke32(slots+6*4, (uint32_t)sleeve.ref);
@@ -888,22 +889,30 @@ static bool swap_sleeve_cases(void) {
   TfpVisText why = {0};
   CCHECK(seat_step_why("Vtick=103720 !update", &why) && !why.present);
   TfpHeadSleeveMask mask = {0};
-  tfp_head_sleeves_begin(head, body, rig, world+1, fake_camera_pass, &mask);
+  vf_poke_byte(weapon.mesh[0]+0xDC, 7);
+  vf_poke_byte(weapon.mesh[1]+0xDC, 2);
+  tfp_head_sleeves_begin(head, body, rig, world+1, (uint32_t)weapon.ref, fake_camera_pass, &mask);
   CCHECK(!mask.count);
   poke64(sleeve.object+0x1D0, 0);
-  tfp_head_sleeves_begin(head, body, rig, world, fake_camera_pass, &mask);
+  tfp_head_sleeves_begin(head, body, rig, world, 0, fake_camera_pass, &mask);
   CCHECK(!mask.count);
   poke64(sleeve.object+0x1D0, (uint64_t)body_object);
-  tfp_head_sleeves_begin(head, body, rig, world, fake_camera_pass, &mask);
-  CCHECK(mask.count == 2 && unit_masks(&shared, 255));
+  tfp_head_sleeves_begin(head, body, rig, world, (uint32_t)weapon.ref, fake_camera_pass, &mask);
+  CCHECK(mask.count == 3 && mask.weapon_count == 1 && unit_masks(&shared, 255));
+  CCHECK(vf_byte(weapon.mesh[0]+0xDC) == 6 && vf_byte(weapon.mesh[1]+0xDC) == 2);
   CCHECK(vf_byte(sleeve.mesh[0]+0xDC) == 2 && vf_byte(sleeve.mesh[1]+0xDC) == 2 &&
          vf_byte(sleeve.mesh[2]+0xDC) == 254);
   /* An intervening write from the game takes precedence over the temporary mask. */
   vf_poke_byte(sleeve.mesh[2]+0xDC, 0);
   poke64(sleeve.object+0x1D0, (uint64_t)rig_object);
-  CCHECK(tfp_head_sleeves_end(head, fake_camera_pass, &mask) == 1 && !mask.count);
+  CCHECK(tfp_head_sleeves_end(head, fake_camera_pass, &mask) == 2 && !mask.count);
+  CCHECK(vf_byte(weapon.mesh[0]+0xDC) == 7 && vf_byte(weapon.mesh[1]+0xDC) == 2);
   CCHECK(vf_byte(sleeve.mesh[0]+0xDC) == 3 && vf_byte(sleeve.mesh[1]+0xDC) == 2 &&
          vf_byte(sleeve.mesh[2]+0xDC) == 0);
+  poke64(weapon.object+0x18, world+1);
+  tfp_head_sleeves_begin(head, body, rig, world, (uint32_t)weapon.ref, fake_camera_pass, &mask);
+  CCHECK(!mask.weapon_count && vf_byte(weapon.mesh[0]+0xDC) == 7);
+  tfp_head_sleeves_end(head, fake_camera_pass, &mask);
   CCHECK(seat_step("Vtick=103780", true) && tfp_head_is_clean(head));
   tfp_head_free(head); head = NULL;
   tfp_model_shadow_free(&model);

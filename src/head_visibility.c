@@ -2053,7 +2053,27 @@ static bool sleeve_unit(const TfpHead *h, const Registry *r, uint32_t ref, uint6
       render_read(h, *object+0x18, &current_world, sizeof current_world) && current_world == world;
 }
 
-const char *tfp_head_sleeves_begin(TfpHead *h, uint32_t body, uint32_t rig, uint64_t world,
+static bool swap_mask_unit(TfpHead *h, uint32_t ref, uint64_t object, TfpHeadCameraPass pass,
+                           TfpHeadSleeveMask *mask) {
+  uint64_t array;
+  uint32_t count;
+  if (!render_read(h, object+0xC8, &count, sizeof count) || count == 0 || count > 128 ||
+      !render_read(h, object+0xD0, &array, sizeof array) || !array ||
+      count > sizeof mask->rows/sizeof mask->rows[0] - mask->count) return false;
+  for (uint32_t index = 0; index < count; ++index) {
+    uint64_t mesh;
+    uint8_t bits, changed;
+    if (!render_read(h, array+16*index, &mesh, sizeof mesh) || !mesh ||
+        !render_read(h, mesh+0xDC, &bits, sizeof bits) || !(bits & 1u)) continue;
+    /* Keep the receipt if the write's readback fails. Cleanup rechecks the live row and mask. */
+    mask->rows[mask->count++] = (TfpHeadSleeveRow){object, array, mesh, ref, index, bits};
+    if (!pass(h->exe+h->build->mask_layout, mesh, false) ||
+        !render_read(h, mesh+0xDC, &changed, sizeof changed) || changed != (uint8_t)(bits & ~1u)) break;
+  }
+  return true;
+}
+
+const char *tfp_head_sleeves_begin(TfpHead *h, uint32_t body, uint32_t rig, uint64_t world, uint32_t swap_weapon,
                                    TfpHeadCameraPass pass, TfpHeadSleeveMask *mask) {
   const Observed *seen = h->observed;
   Registry registry;
@@ -2079,26 +2099,24 @@ const char *tfp_head_sleeves_begin(TfpHead *h, uint32_t body, uint32_t rig, uint
       if (j == i || integer(appearance, 4*j) != ref) continue;
       if (j < i || (j % 10 != 6 && j % 10 != 7)) shared = true;
     }
-    uint64_t object, parent, array;
-    uint32_t count;
+    uint64_t object, parent;
     /* The stock swap moves the same appearance units to the avatar for the
      * head-camera interval, then links them back to the rig on attachment. */
     if (shared || !sleeve_unit(h, &registry, ref, world, &object) ||
         !render_read(h, object+0x1D0, &parent, sizeof parent) ||
-        (parent != rig_object && parent != (uint64_t)seen->body) ||
-        !render_read(h, object+0xC8, &count, sizeof count) || count == 0 || count > 128 ||
-        !render_read(h, object+0xD0, &array, sizeof array) || !array ||
-        count > sizeof mask->rows/sizeof mask->rows[0] - mask->count) continue;
-    ++matched;
-    for (uint32_t index = 0; index < count; ++index) {
-      uint64_t mesh;
-      uint8_t bits, changed;
-      if (!render_read(h, array+16*index, &mesh, sizeof mesh) || !mesh ||
-          !render_read(h, mesh+0xDC, &bits, sizeof bits) || !(bits & 1u)) continue;
-      /* Keep the receipt if the write's readback fails. Cleanup rechecks the live row and mask. */
-      mask->rows[mask->count++] = (TfpHeadSleeveRow){object, array, mesh, ref, index, bits};
-      if (!pass(h->exe+h->build->mask_layout, mesh, false) ||
-          !render_read(h, mesh+0xDC, &changed, sizeof changed) || changed != (uint8_t)(bits & ~1u)) break;
+        (parent != rig_object && parent != (uint64_t)seen->body)) continue;
+    if (swap_mask_unit(h, ref, object, pass, mask)) ++matched;
+  }
+  mask->weapon_count = 0;
+  if (swap_weapon && swap_weapon != body && swap_weapon != rig) {
+    bool separate = true;
+    for (unsigned i = 0; i < 30; ++i)
+      if (integer(appearance, 4*i) == swap_weapon) separate = false;
+    uint64_t object;
+    if (separate && sleeve_unit(h, &registry, swap_weapon, world, &object)) {
+      const unsigned before = mask->count;
+      swap_mask_unit(h, swap_weapon, object, pass, mask);
+      mask->weapon_count = mask->count - before;
     }
   }
   return mask->count ? NULL : matched ? "verified sleeves already hidden" : "no sleeve renderers qualified";

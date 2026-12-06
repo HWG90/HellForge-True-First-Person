@@ -1816,7 +1816,8 @@ const char *tfp_wire_engine_swap_sleeves_begin(const TfpWire *w, uint32_t body, 
   if (s.camera_kind != 4 || !s.weapon_transition || !s.request_local || s.body != body)
     return "snapshot no longer in held swap";
   *held_swap = true;
-  return tfp_head_sleeves_begin(st->head, body, s.viewmodel, world, pass, mask);
+  const uint32_t swap_weapon = tfp_ops_swap_occluder(&st->w->ops, &s);
+  return tfp_head_sleeves_begin(st->head, body, s.viewmodel, world, swap_weapon, pass, mask);
 }
 unsigned tfp_wire_engine_swap_sleeves_end(const TfpWire *w, TfpHeadCameraPass pass, TfpHeadSleeveMask *mask) {
   St *st = ST(w);

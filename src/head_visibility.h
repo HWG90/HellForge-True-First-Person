@@ -185,10 +185,10 @@ typedef struct TfpHeadSleeveRow {
 } TfpHeadSleeveRow;
 typedef struct TfpHeadSleeveMask {
   uint64_t world;
-  unsigned count;
+  unsigned count, weapon_count;
   TfpHeadSleeveRow rows[96];
 } TfpHeadSleeveMask;
-const char *tfp_head_sleeves_begin(TfpHead *h, uint32_t body, uint32_t rig, uint64_t world,
+const char *tfp_head_sleeves_begin(TfpHead *h, uint32_t body, uint32_t rig, uint64_t world, uint32_t swap_weapon,
                                    TfpHeadCameraPass pass, TfpHeadSleeveMask *mask);
 unsigned tfp_head_sleeves_end(TfpHead *h, TfpHeadCameraPass pass, TfpHeadSleeveMask *mask);
 
