@@ -5014,6 +5014,19 @@ static bool liberator_magazine_reach_offset(const float *wrist, bool chambered, 
   offset[3] = (-2.5 + 4.3 * across) * lift;
   offset[4] = (-7 - 2.5 * across) * lift;
   offset[5] = (1.3 - 3.5 * across) * lift;
+  if (chambered) {
+    /* A shallow sideways peel can brush the lip with the wrapped thumb.
+     * Lead a little toward the magazine only while the wrist is crossing. */
+    double shown[3];
+    for (unsigned axis = 0; axis < 3; ++axis)
+      shown[axis] = 1000 * (wrist[axis] - held[axis]) + offset[axis];
+    const double gap = tfp_og_len(shown);
+    const double crossing = diligence_regrip_ease((gap - 5) / 6) *
+        (1 - diligence_regrip_ease((gap - 16) / 10));
+    const double sideways = diligence_regrip_ease((shown[1] - 4) / 4);
+    const double shallow = 1 - diligence_regrip_ease((shown[2] - 2.5) / 5);
+    offset[0] -= 3 * crossing * sideways * shallow;
+  }
   return true;
 }
 

@@ -11024,3 +11024,26 @@ joints.
 [Seated finger measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/seated-release-margin/seated-release-poses.json) ·
 [Opening video](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/seated-release-margin/liberator-off-exit-aim-release-comparison.mp4) ·
 [Return video](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/seated-release-margin/liberator-on-exit-aim-return-comparison.mp4)
+
+### Clear the shallow sideways release
+
+The Liberator's guided wrist moves up to 3 mm toward the magazine
+only during the shallow sideways part of the chambered release.
+The compiled offset cleared the recorded 30 FPS thumb contact with
+1.19 mm of mesh clearance in replay. It shifted the earlier 120 FPS
+release samples by at most 0.09 mm and added no intersections.
+
+DLL SHA-256 `cb319f9ff60f098a392d521cfc21e7b4a49490d3859e6b0ded0fcf1240df0af2`
+ran at 30 FPS in session `b3037a20975b4d28896b6b775e8fdf03` and at
+120 FPS in session `748251b9a3f8433d97f5c4ff5bc9160a`. The seven
+chambered moving reloads included both Steady Arms settings, both
+forward diagonals, and entering or leaving shoulder aim. The
+rendered glove showed no foregrip crossings across 191 scored
+draws. The wrist settled 84–101 ms after the reload flag cleared.
+
+The empty hip control at 30 FPS showed a different opening sample.
+The wrist was still seated within 0.08 mm of the fit, and the thumb
+crossed the grip by up to 4.30 mm. The return cleared the grip and
+seated about 401 ms before reload ended.
+[Pose measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/shallow-release-live/comparison.json) ·
+[30 FPS comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/shallow-release-live/liberator-on-exit-aim-release-comparison.mp4)

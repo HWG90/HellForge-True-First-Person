@@ -776,6 +776,10 @@ static bool liberator_departure_waits_for_release(void) {
   const float rising_release[] = {-.0038f, .0066f, .0321f};
   if (!liberator_magazine_reach_offset(rising_release, true, offset) || offset[2] >= -.003 ||
       offset[6 + TFP_GF_THUMB] != 0) return false;
+  /* At 30 FPS this first lifted pose brushed the handle sideways. */
+  const float shallow_release[] = {-.0019382f, .0302346f, -.0024042f};
+  if (!liberator_magazine_reach_offset(shallow_release, true, offset) || offset[0] > -5.2 ||
+      offset[0] < -5.4 || offset[6 + TFP_GF_THUMB] != 0) return false;
   if (!liberator_magazine_reach_offset(passing, true, offset) || offset[6 + TFP_GF_INDEX] != 0) return false;
 
   d.grip.reload_arm_pace.timing.liberator.reach_at = d.now;
