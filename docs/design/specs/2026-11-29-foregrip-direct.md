@@ -11173,6 +11173,13 @@ locate the shell center, and the recording shows the arm action.
 [Port and pose measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-punisher-measured/punisher-aim-casing-score.json) ·
 [Shell projections](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-punisher-measured/pump-viewport.json)
 
+The casing check now keeps the first-draw port measurement when the
+earlier sampling window has no usable sample. Replaying the same
+Punisher traces recovered current-port measurements for three shells
+with that sampling gap. All six measurements were at most 0.125 mm
+from the verified port on the first draw.
+[Rechecked port measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-punisher-measured/verified-current-port-with-short-sampling.json)
+
 ### Smooth the fitted Liberator’s empty reload at 30 FPS
 
 Two published RC78 controls and four integrated candidate takes held
@@ -11188,8 +11195,9 @@ The next revision advances part of that reach after the wrist clears
 the grip. The offset follows the displayed wrist in the grip’s frame
 and fades before magazine contact. It applies to the wrapped hold on
 the fitted AR-23 when the reload starts empty and Steady Arms is off.
-The existing pose drives the wrist rotation and finger movement. The focused test checks that the early wrist leads while
-the later reach has returned to its usual position.
+The existing pose drives wrist rotation and finger movement. The
+focused test checks that the early wrist advances and the later
+reach returns to its usual position.
 [30 FPS baseline and initial candidate measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-liberator-30fps/full-diagonal-rc78-30-candidate-30.json) ·
 [Recorded-pose replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-liberator-30fps/release-lead-replay.json)
 
@@ -11204,8 +11212,25 @@ magazine movement and on the first draw where the replacement projected
 inside the camera frame. The three reloads finished with 30 rounds and
 one spare magazine spent each. Across 160 matched opening, return and
 settled draws the glove cleared the grip. The seated wrist stayed
-within 0.15 mm of the fitted pose. The adjusted build has a live test at
-30 FPS. The 120 FPS check uses a replay of the prior build’s drawn poses.
+within 0.15 mm of the fitted pose.
 [Game-speed comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-liberator-release-lead/liberator-empty-diagonal-comparison.mp4) ·
 [Wrist and grip measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-liberator-release-lead/full-diagonal-candidate-30.json) ·
 [Magazine contact measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-liberator-release-lead/magazine-contact-results.json)
+
+
+Riggs’ Room session `e0a694eecfeb45e5b5fe41cea6143b3f` loaded the
+same DLL at 120 FPS. Both diagonals ran with Steady Arms on and off.
+With Steady Arms off, the largest wrist step in the first 270 ms fell
+from 62.05 to 52.95 mm moving forward-right and 55.31 to 52.58 mm
+moving forward-left. With it on, the peaks stayed within 0.90 mm of the
+previous candidate. The glove cleared the grip in all 860 matched
+opening, return and settled draws. The settled wrist stayed within
+0.16 mm of its fitted pose.
+
+The glove touched the old magazine on the first measured draw of
+magazine travel and the new magazine on the first draw where the new
+magazine projected inside the camera frame in all four takes. Each
+reload finished with 30 rounds and spent one spare.
+[120 FPS measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-liberator-release-lead-120/full-diagonal-candidate-120.json) ·
+[Magazine measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-liberator-release-lead-120/magazine-contact-results.json) ·
+[Game-speed comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-liberator-release-lead-120/liberator-empty-diagonal-comparison.mp4)
