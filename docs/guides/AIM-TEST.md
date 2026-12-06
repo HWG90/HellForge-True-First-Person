@@ -777,3 +777,21 @@ same grip. The largest measured pinky-pad step within 48 ms of the
 aim change fell from 8.79 mm in the first trial to 0.05 mm in the
 revised trial. Releasing Aim during a reload that started in shoulder
 aim also ran in the regular rig.
+
+### Trigger-hand contact during a diagonal Penetrator reload
+
+The fitted Liberator Penetrator ran the same forward-left and forward-right
+reloads at 30 FPS in Riggs’ Room with Steady Arms off. Both movement axes
+were active before reload and stayed active through it. With a round
+chambered, the largest median gap between the rendered pinky pad and
+receiver fell from 22.22 mm on RC63 to 1.38 mm. The wrist stayed within
+0.11 mm of its carry pose relative to the rifle. The support glove held
+the replacement magazine through all 12 sampled visible insertion draws.
+When reloading from empty, the trigger hand still reached the bolt and
+its peak travel stayed within 0.01 mm of the RC63 control.
+
+At 120 FPS, the largest measured pinky-pad gap was 2.0 mm across
+both forward diagonals. The forward-right runs also covered Steady
+Arms on, raising shoulder aim during a reload and reloading from
+empty. Entering shoulder aim midway through the reload produced a
+0.04 mm pinky-pad step relative to the receiver.

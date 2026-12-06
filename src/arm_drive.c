@@ -4187,8 +4187,9 @@ static float trigger_grasp_weight(float gap, uint64_t elapsed, uint64_t after) {
 static void keep_liberator_trigger_grasp(const Units *u, bool eligible, bool reloading, bool aiming,
                                         const TfpGraftMatrix *root, const TfpGraftMatrix *rig, TfpGraftLocal *target) {
   uint64_t weapon;
-  if (!eligible || !d.grip.fingers.fitted_grasp || !d.grip.fingers.wrapped_liberator_grip ||
-      !u->weapon_descriptor || !rd(u->weapon_descriptor, &weapon, sizeof weapon) || weapon != LIBERATOR_RESOURCE) {
+  if (!eligible || !d.grip.fingers.fitted_grasp || !u->weapon_descriptor ||
+      !rd(u->weapon_descriptor, &weapon, sizeof weapon) ||
+      (weapon != LIBERATOR_RESOURCE && weapon != PENETRATOR_RESOURCE)) {
     memset(&trigger_grasp_hold, 0, sizeof trigger_grasp_hold);
     return;
   }

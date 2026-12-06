@@ -29,7 +29,7 @@ Enable True First Person and one copy of NEST for the settings panel and placeme
 - Casings track the ejection port when you reverse strafe and turn mid-burst on the fitted Liberator.
 - Casings follow the ejection port while strafing through scope release on the fitted Liberator and Eruptor.
 - On an empty reload, the fitted Liberator’s support hand follows the replacement magazine and the fitted Adjudicator’s trigger hand follows the bolt.
-- With **Align left hand to grip** on and **Steady arms while moving** off, the fitted Liberator keeps its trigger hand on the rear grip during a hip reload with a round still chambered. The elbow still follows the reload.
+- With **Align left hand to grip** on and **Steady arms while moving** off, the fitted Liberator and Liberator Penetrator keep their trigger hand on the rear grip during a hip reload with a round still chambered. The elbow still follows the reload.
 - The support arm eases back to the grip from the last displayed pose when a reload ends at the hip. It can settle on the grip while the trigger hand finishes the bolt action on the fitted Liberator.
 - At wide locked fields of view, the regular rig eases the left knee outward in a crouch while preserving the foot pose and the body view when looking down.
 - Swapping from a magnifying scope eases back to your hip field of view. Holding aim through the swap keeps that field of view on a sidearm with an unzoomed sight.
