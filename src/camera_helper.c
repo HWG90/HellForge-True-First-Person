@@ -2464,12 +2464,17 @@ void tfp_camera_setter_from(uint64_t caller, void *camera, uint32_t unit, const 
                 for (unsigned axis = 0; axis < 3; ++axis) { veil_shown_moved[axis] = 0;
                   for (unsigned component = 0; component < 3; ++component) veil_shown_moved[axis] += moved[component]*root_basis[axis*3+component]; }
                 veil_shown_tick = tick;
-                /* Low hip swaps can apply the same horizontal head clearance as a scope exit.
-                 * Ease it only in the draw that can verify the armor is hidden. */
-                const bool low_hip = clear_ran && isfinite(clear_meant) && !policy.native_full_ads
-                    && !policy.full_ads && !policy.shoulder && local_head[2] >= .20f && local_head[2] <= .85f
-                    && before[2]-head[2] >= .25f && before[2]-head[2] <= .60f;
-                swap_exit_sample(&policy, tick, from_native, eye_held, low_hip, before, adjusted, root_basis);
+                /* Ease the horizontal clearance on a hip swap when the draw
+                 * can verify the armor is hidden. A raised standing eye
+                 * already starts ahead of and above the head. */
+                const float eye_up = before[2]-head[2];
+                const bool low_hip = local_head[2] >= .20f && local_head[2] <= .85f
+                    && eye_up >= .25f && eye_up <= .60f;
+                const bool raised_hip = local_head[2] >= 1.20f && local_head[2] <= 1.85f
+                    && eye_up >= .18f && eye_up <= .30f && tfp_clear_ahead(before, head, horizontal) >= .04f;
+                const bool hip_exit = clear_ran && isfinite(clear_meant) && !policy.native_full_ads
+                    && !policy.full_ads && !policy.shoulder && (low_hip || raised_hip);
+                swap_exit_sample(&policy, tick, from_native, eye_held, hip_exit, before, adjusted, root_basis);
               } else veil_shown_on = false;
               memcpy(veil_eye_last, adjusted, 12); veil_eye_tick = tick; veil_eye_known = true;
               /* Round 19, the log only: the move on this frame's Trace row (smooth_present wrote it above, with the eye

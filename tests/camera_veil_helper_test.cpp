@@ -157,15 +157,18 @@ int main() {
   W.build(HERE); // the world, as camera_smooth_main sets it up
   W.native_value = W.a[A_EXE] + HERE.setter; W.hook_value = reinterpret_cast<uint64_t>(&hook_marker);
   struct DrawExit {
-    bool scope, low_hip, enabled, body_hidden;
+    bool scope, low_hip, raised_standing, enabled, body_hidden;
   };
-  for (const auto draw : {DrawExit{true, false, true, true},
-                         DrawExit{true, false, true, false},
-                         DrawExit{false, true, true, true},
-                         DrawExit{false, true, true, false},
-                         DrawExit{false, true, false, true},
-                         DrawExit{false, false, true, true}}) {
-    const bool active = draw.enabled && (draw.scope || draw.low_hip);
+  for (const auto draw : {DrawExit{true, false, false, true, true},
+                         DrawExit{true, false, false, true, false},
+                         DrawExit{false, true, false, true, true},
+                         DrawExit{false, true, false, true, false},
+                         DrawExit{false, true, false, false, true},
+                         DrawExit{false, false, false, true, true},
+                         DrawExit{false, false, true, true, true},
+                         DrawExit{false, false, true, true, false},
+                         DrawExit{false, false, true, false, true}}) {
+    const bool active = draw.enabled && (draw.scope || draw.low_hip || draw.raised_standing);
     const bool corrected = active && draw.body_hidden;
     fresh(true, true);
     tfp_camera_set_veil(true);
@@ -177,8 +180,8 @@ int main() {
     g.look(0, draw.low_hip ? -.36f : 0);
     g.hip();
     g.begin();
-    const float ahead = draw.low_hip ? -.04f : .018f;
-    const float up = draw.low_hip ? .28f : .15f;
+    const float ahead = draw.low_hip ? -.04f : draw.raised_standing ? .061f : .018f;
+    const float up = draw.low_hip ? .28f : draw.raised_standing ? .199f : .15f;
     g.eye[1] = ahead*g.ahead[1]+up*g.ahead[2]-.01f;
     g.eye[2] = ahead*g.above[1]+up*g.above[2]-.03f;
     for (int i = 0; i < 12; ++i) {
@@ -194,7 +197,7 @@ int main() {
     g.frame(8);
     std::memcpy(evaluated, g.shown, 12);
     CHECK(tfp_camera_swap_exit_body() == (active ? body : 0));
-    CHECK(evaluated[1]-native_eye > .07f);
+    CHECK(evaluated[1]-native_eye > (draw.raised_standing ? .035f : .07f));
     TfpCameraDrawEntry entry{};
     CHECK(tfp_camera_draw_swap_exit_begin(world, camera, draw.body_hidden ? body : 0, &entry) == corrected);
     if (corrected) {
@@ -204,7 +207,11 @@ int main() {
       for (int i = 0; i < 6; ++i) { g.hip(2); g.frame(8); }
       std::memcpy(evaluated, g.shown, 12);
       CHECK(tfp_camera_draw_swap_exit_begin(world, camera, body, &entry));
-      CHECK(evaluated[1]-native_eye > .025f && g.shown[1]-evaluated[1] > .025f);
+      const float halfway_min = draw.raised_standing ? .004f : .025f;
+      if (draw.raised_standing)
+        std::printf("  standing hip exit at 48 ms: from native %.4f m, before clearance %.4f m\n",
+                    evaluated[1]-native_eye, g.shown[1]-evaluated[1]);
+      CHECK(evaluated[1]-native_eye > halfway_min && g.shown[1]-evaluated[1] > halfway_min);
       CHECK(tfp_camera_draw_entry_end(&entry));
       g.hip(2);
       g.frame(8);

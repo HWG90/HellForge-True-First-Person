@@ -11123,6 +11123,25 @@ return to the fitted rifle with both Steady Arms settings.
 [Camera measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-laser/regular-rig-results.json) ·
 [Equip frames](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-laser/laser-off-entry-grid.png)
 
+The integrated regular-rig build repeated the Laser Cannon firing and
+swap routes in session `7120d17c7cf54619a73e8ea2f6bf4057`. The field
+of view held during firing. Returning from the Laser Cannon in the
+Steady Arms on take moved the drawn eye 38.45 mm in one draw at the
+handoff to the head camera. The head-clearance push accounted for the
+step while the eye before clearance remained steady.
+
+The standing hip handoff now uses the existing clearance ease when the
+eye starts above and ahead of the head and the draw verifies body
+coverage. The 120 FPS comparison in session
+`10808305462649ed8b0f3eb48eed9270` measured the largest step
+within 50 ms before and 150 ms after the handoff. With Steady Arms on,
+it fell from 43.78 to 6.50 mm. With Steady Arms off, it fell from 36.99
+to 6.81 mm. All four takes held the 90° field of view through the
+handoff. The reviewed return frames show a clear view before the
+fitted Adjudicator comes back up.
+[Return swap measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-raised-swap-120/return-swap-results.json) ·
+[Game-speed comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-raised-swap-120/laser-return-swap-comparison.mp4)
+
 
 ### Preserve the seated grip through the empty Liberator handoff
 
@@ -11234,6 +11253,18 @@ reload finished with 30 rounds and spent one spare.
 [120 FPS measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-liberator-release-lead-120/full-diagonal-candidate-120.json) ·
 [Magazine measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-liberator-release-lead-120/magazine-contact-results.json) ·
 [Game-speed comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-liberator-release-lead-120/liberator-empty-diagonal-comparison.mp4)
+
+The integrated regular-rig build also repeated two fitted Liberator
+diagonal empty reloads at 120 FPS. The glove cleared the foregrip in
+all 429 matched opening, return and settled draws. Both reloads kept
+contact as the old magazine moved and reached the replacement on its
+first visible draw. In the moving shoulder-aim releases after those
+reloads, the support wrist stayed within 0.062 mm of the grip in each
+Steady Arms mode, and the native first-person camera held through both
+releases.
+[Diagonals](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-integration-120/full-diagonal-candidate-120.json) ·
+[Shoulder release](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-integration-120/rig-integration-camera.json) ·
+[Magazine contact](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-integration-120/magazine-contact-results.json)
 
 ### Fitted Penetrator reloads and return from the scope
 
