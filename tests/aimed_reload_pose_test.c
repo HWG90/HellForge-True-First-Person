@@ -775,6 +775,67 @@ static bool liberator_magazine_release_rejoins_before_the_next_reach(bool empty,
   return empty ? history->start && history->finished : !history->start;
 }
 
+static bool liberator_chambered_regrip_ignores_a_retreat(void) {
+  static const TfpGraftMatrix mount = {.values = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1}};
+  const TfpGraftMatrix base = reach_wrist(aimed);
+  TfpGraftLocal pose[TFP_GRAFT_JOINTS] = {0};
+  const unsigned joints[] = {TFP_OG_UPPER, TFP_OG_FORE, TFP_OG_HAND};
+  memset(&d, 0, sizeof d);
+  d.map.parent[TFP_OG_UPPER] = TFP_GRAFT_RIG_ROOT;
+  d.map.parent[TFP_OG_FORE] = 10;
+  d.map.parent[TFP_OG_HAND] = RIG_ELBOW;
+  for (unsigned digit = 0; digit < TFP_GF_FINGERS; ++digit)
+    for (unsigned bone = 0; bone < 3; ++bone) {
+      const unsigned joint = 6 + 3*digit + bone;
+      d.grip.fingers.joint[digit][bone] = joint;
+      tfp_graft_set_local(&pose[joint], &mount);
+    }
+  for (unsigned i = 0; i < 3; ++i) tfp_graft_set_local(&pose[joints[i]], &aimed[i]);
+  const float raw_approach[] = {-.105f, .046f, -.070f};
+  for (unsigned i = 0; i < 3; ++i)
+    pose[TFP_OG_UPPER].position[i] += raw_approach[i] - base.values[12+i];
+  const TfpGraftLocal retreat_shoulder = pose[TFP_OG_UPPER];
+  d.now = 1000;
+  d.grip.reload_start_ammo = RELOAD_AMMO_CHAMBERED;
+  d.grip.aim_reload.grip_return_at = d.now;
+  regrip_liberator(pose, &mount);
+  ReloadPaceTiming *history = &d.grip.reload_arm_pace.timing.liberator.history;
+  ReloadArmSample shown;
+  read_reload_arm_sample(&shown, pose, &mount);
+  if (history->start != d.now || history->count != 1) {
+    fprintf(stderr, "Chambered approach did not bind at %.3f %.3f %.3f.\n",
+            shown.wrist.values[12], shown.wrist.values[13], shown.wrist.values[14]);
+    return false;
+  }
+  TfpGraftMatrix previous = shown.wrist;
+  for (unsigned frame = 1; frame <= 7; ++frame) {
+    pose[TFP_OG_UPPER] = retreat_shoulder;
+    pose[TFP_OG_UPPER].position[0] += .008f * frame;
+    turn_grip_joint(&pose[TFP_OG_FORE], &aimed[1], 2, -6. * frame);
+    tfp_graft_set_local(&pose[TFP_OG_HAND], &aimed[2]);
+    d.now = history->start + 33*frame;
+    regrip_liberator(pose, &mount);
+    read_reload_arm_sample(&shown, pose, &mount);
+    const float step = grip_gap(previous.values + 12, shown.wrist.values + 12);
+    if (step > .04f) {
+      fprintf(stderr, "Chambered return moved %.1f mm on draw %u.\n", 1000*step, frame);
+      return false;
+    }
+    previous = shown.wrist;
+  }
+  float gap, turn;
+  apart(&shown.wrist, &tfp_vertical_grip_wrist, &gap, &turn);
+  if (gap > .002f || turn > .5f || history->finished) {
+    fprintf(stderr, "Chambered return ended %.1f mm and %.1f degrees from the grip (finished %d).\n",
+            1000*gap, turn, history->finished);
+    return false;
+  }
+  d.grip.finger_weight = 1;
+  ++d.now;
+  regrip_liberator(pose, &mount);
+  return history->finished;
+}
+
 enum { WAYPOINT_TEST_GRIP = 0x10000, WAYPOINT_TEST_WORLDS = 0x20000 };
 static bool read_waypoint_test_grip(void *mount, uintptr_t address, void *out, size_t size) {
   const uintptr_t worlds = WAYPOINT_TEST_WORLDS;
@@ -992,6 +1053,10 @@ int main(void) {
       !liberator_magazine_release_rejoins_before_the_next_reach(true, true) ||
       !liberator_magazine_release_rejoins_before_the_next_reach(false, false)) {
     fputs("The Liberator magazine release lost continuity or changed a chambered reload.\n", stderr);
+    return 1;
+  }
+  if (!liberator_chambered_regrip_ignores_a_retreat()) {
+    fputs("The Liberator's chambered return failed to hold the fitted grip through the native retreat.\n", stderr);
     return 1;
   }
   if (!diligence_departure_rejoins_before_magazine_moves()) {

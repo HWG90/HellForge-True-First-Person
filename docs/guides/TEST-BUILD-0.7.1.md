@@ -30,6 +30,7 @@ Enable True First Person and one copy of NEST for the settings panel and placeme
 - Casings follow the ejection port while strafing through scope release on the fitted Liberator and Eruptor.
 - On an empty reload, the fitted Liberator’s support hand follows the replacement magazine and the fitted Adjudicator’s trigger hand follows the bolt.
 - On the fitted Liberator, the support hand’s swing after releasing the old magazine is smoother during an empty diagonal reload at 30 FPS.
+- On a moving reload with a round still chambered, the fitted Liberator’s support hand reaches under the foregrip. Raising shoulder aim near the end keeps the hand on the same return path.
 - With **Align left hand to grip** on and **Steady arms while moving** off, the fitted Liberator and Liberator Penetrator keep their trigger hand on the rear grip during a hip reload with a round still chambered. The elbow still follows the reload.
 - The fitted Adjudicator also keeps its trigger hand on the rear grip during a chambered hip reload. The trigger hand still reaches the bolt on an empty reload.
 - The fitted Diligence keeps its trigger hand and thumb on the rear grip during a chambered hip reload.

@@ -2762,6 +2762,7 @@ static bool diligence_departure_pacing(void);
 enum { DILIGENCE_RETURN_FADE_MS = 160, DILIGENCE_RETURN_END_MS = 210 };
 enum { DILIGENCE_HIP_CLEARANCE_FADE_MS = 265, DILIGENCE_HIP_CLEARANCE_END_MS = 360 };
 enum { LIBERATOR_EMPTY_RETURN_FADE_MS = 260, LIBERATOR_EMPTY_RETURN_END_MS = 360 };
+enum { LIBERATOR_REGRIP_MS = 200, LIBERATOR_REGRIP_HANDOFF_MS = 580 };
 
 static bool diligence_chambered_return(void) {
   return d.vis.diligence_vertical && d.grip.aim_reload.chambered_return;
@@ -2783,6 +2784,11 @@ static bool liberator_empty_grip_return(void) {
   return d.grip.aim_reload.grip_return_at && d.grip.aim_reload.liberator_empty_return;
 }
 
+static bool liberator_chambered_grip_return(void) {
+  return d.grip.aim_reload.chambered_return && d.grip.fingers.wrapped_liberator_grip &&
+      !d.grip.thumb_straight;
+}
+
 static void note_grip_return_draw(void) {
   d.grip.aim_reload.grip_return_at = d.now;
   d.grip.aim_reload.chambered_return = d.grip.reload_start_ammo == RELOAD_AMMO_CHAMBERED;
@@ -2794,6 +2800,8 @@ static void note_grip_return_draw(void) {
 
 static uint64_t grip_return_end_ms(void) {
   if (liberator_empty_grip_return()) return LIBERATOR_EMPTY_RETURN_END_MS;
+  if (liberator_chambered_grip_return() && d.grip.reload_arm_pace.timing.liberator.history.start)
+    return LIBERATOR_REGRIP_HANDOFF_MS;
   if (d.grip.aim_reload.diligence_hip_return) return DILIGENCE_HIP_CLEARANCE_END_MS;
   return diligence_chambered_return() ? DILIGENCE_RETURN_END_MS : 120;
 }
@@ -4899,6 +4907,57 @@ static void draw_reload_arm_sample(TfpGraftLocal *target, const TfpGraftMatrix *
       tfp_graft_set_local(&target[d.grip.fingers.joint[digit][bone]], &shown->fingers[digit][bone]);
 }
 
+/* The chambered reload swings past the front of the grip. Guide the wrist
+ * under it from the displayed approach, so a late Aim press cannot take
+ * the hand back through the grip. All points are in the fitting's frame. */
+static void regrip_liberator(TfpGraftLocal *target, const TfpGraftMatrix *mount) {
+  ReloadPaceTiming *history = &d.grip.reload_arm_pace.timing.liberator.history;
+  if (d.hold || d.fire || d.sprinting) history->finished = true;
+  if (!history->start || history->finished) {
+    apply_grip_return_pose(target, mount);
+    if (history->finished || d.grip.reload_start_ammo != RELOAD_AMMO_CHAMBERED) return;
+    ReloadArmSample start;
+    read_reload_arm_sample(&start, target, mount);
+    const float *wrist = start.wrist.values + 12;
+    if (!tfp_graft_rigid(&start.wrist) || wrist[0] < -.096f || wrist[0] > -.071f ||
+        wrist[1] < .043f || wrist[1] > .067f || wrist[2] < -.068f || wrist[2] > -.042f) return;
+    record_reload_arm_sample(history, &start, target);
+    history->start = d.now;
+    return;
+  }
+
+  const uint64_t age = d.now - history->start;
+  const TfpGraftMatrix *seat = &tfp_vertical_grip_wrist;
+  if (age >= LIBERATOR_REGRIP_MS) {
+    ReloadArmSample live;
+    read_reload_arm_sample(&live, target, mount);
+    float gap, turn;
+    apart(&live.wrist, seat, &gap, &turn);
+    /* Keep the completed grasp until the ordinary fitted reach catches
+     * up. The shoulder and elbow still come from the current arm. */
+    if (gap < .003f && turn < 3 && d.grip.finger_weight >= .99f) {
+      history->finished = true;
+      return;
+    }
+  }
+
+  const ReloadArmSample *start = reload_arm_sample(history, 0);
+  const double t = fmin(1, (double)age / LIBERATOR_REGRIP_MS), u = 1 - t;
+  TfpGraftMatrix wrist;
+  if (!mix(&start->wrist, seat, (float)diligence_regrip_ease(t / .92), &wrist)) return;
+  const double from_offset[] = {.022, .060, .019}, to_offset[] = {-.004, .041, -.001};
+  for (unsigned i = 0; i < 3; ++i) {
+    const double from = start->wrist.values[12+i], to = seat->values[12+i];
+    wrist.values[12+i] = (float)(u*u*u*from + 3*t*u*u*(from+from_offset[i]) +
+                                3*t*t*u*(to+to_offset[i]) + t*t*t*to);
+  }
+  plant_arm_to_wrist(0, &wrist, mount, target, -1, true, 0, NULL);
+  for (unsigned digit = 0; digit < TFP_GF_FINGERS; ++digit)
+    for (unsigned bone = 0; bone < 3; ++bone)
+      tfp_graft_set_local(&target[d.grip.fingers.joint[digit][bone]], &start->fingers[digit][bone]);
+  tfp_fitted_grip_fingers(&d.grip.fingers, target, diligence_regrip_ease(t), TFP_GF_FINGERS);
+}
+
 /* Limit travel along the rendered path in grip space. Angular and linear
  * motion use the stricter of their budgets on each recorded segment. */
 static double advance_reload_arm_sample(const ReloadPaceTiming *history, const ReloadArmSample *live,
@@ -5133,7 +5192,8 @@ static void clear_vertical_grip_on_reload(TfpGraftLocal *target, const TfpGraftM
     clear_diligence_departure(target, &mount);
   if (d.grip.fingers.fitted_grasp) {
     if (d.grip.aim_reload.grip_return_at) {
-      apply_grip_return_pose(target, &mount);
+      if (liberator_chambered_grip_return()) regrip_liberator(target, &mount);
+      else apply_grip_return_pose(target, &mount);
       if (d.grip.thumb_straight && d.grip.aim_reload.has_straight_thumb)
         return_straight_thumb(target, &mount);
       lift_diligence_return(target, &mount);
