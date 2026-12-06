@@ -973,6 +973,14 @@ insertion. The fitted palm’s final position on the foregrip was within
 0.08 mm of RC60 in all six takes, and the largest change in return timing
 was 8.8 ms. Some overlap remains during the transition.
 
+At 90° and 30 FPS the same DLL ran five moving reloads, including a
+matched Forward–Right control with Steady Arms disabled. All five
+stayed in contact across all 30 visible insertion draws. The projected
+overlap decreased 73–79%, including 73% with Steady Arms disabled.
+The final palm was within 0.09 mm of its respective RC60 control.
+
 [Projected overlap measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/penetrator-seating-wrist-trial.hQ7DEUE5/visible-through-release.json) ·
 [Hand return measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/penetrator-seating-wrist-trial.hQ7DEUE5/wrist-return-comparison.json) ·
+[30 FPS projected overlap](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/penetrator-seating-wrist-30fps.3gWn0lz7/verification.log) ·
+[30 FPS hand return measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/penetrator-seating-wrist-30fps.3gWn0lz7/wrist-return-comparison.json) ·
 [RC60 and seating fit footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/penetrator-seating-wrist-trial.hQ7DEUE5/penetrator-seating-comparison.mp4)
