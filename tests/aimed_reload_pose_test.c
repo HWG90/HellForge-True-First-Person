@@ -775,7 +775,7 @@ static bool liberator_magazine_release_rejoins_before_the_next_reach(bool empty,
   return empty ? history->start && history->finished : !history->start;
 }
 
-static bool liberator_regrip_ignores_a_retreat(bool penetrator, bool bolt_cycle) {
+static bool liberator_regrip_ignores_a_retreat(bool penetrator, bool bolt_cycle, bool from_magazine) {
   static const TfpGraftMatrix mount = {.values = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1}};
   const TfpGraftMatrix base = reach_wrist(aimed);
   TfpGraftLocal pose[TFP_GRAFT_JOINTS] = {0};
@@ -794,9 +794,9 @@ static bool liberator_regrip_ignores_a_retreat(bool penetrator, bool bolt_cycle)
     }
   for (unsigned i = 0; i < 3; ++i) tfp_graft_set_local(&pose[joints[i]], &aimed[i]);
   const float raw_approach[] = {
-    bolt_cycle ? -.158f : (penetrator ? -.118f : -.105f),
-    bolt_cycle ? .027f : (penetrator ? .065f : .046f),
-    bolt_cycle ? -.005f : -.070f,
+    from_magazine ? -.262f : bolt_cycle ? (penetrator ? -.158f : -.161f) : (penetrator ? -.118f : -.105f),
+    from_magazine ? .159f : bolt_cycle ? (penetrator ? .027f : .046f) : (penetrator ? .065f : .046f),
+    from_magazine ? -.181f : bolt_cycle ? -.005f : -.070f,
   };
   for (unsigned i = 0; i < 3; ++i)
     pose[TFP_OG_UPPER].position[i] += raw_approach[i] - base.values[12+i];
@@ -809,7 +809,11 @@ static bool liberator_regrip_ignores_a_retreat(bool penetrator, bool bolt_cycle)
   if (bolt_cycle && liberator_guided_grip_return()) return false;
   d.grip.aim_reload.empty_hold.magazine_unchambered = bolt_cycle;
   if (!liberator_guided_grip_return()) return false;
-  ReloadPaceTiming *history = &d.grip.reload_arm_pace.timing.liberator.history;
+  ReloadPaceTiming *history = &d.grip.reload_arm_pace.timing.liberator_regrip.history;
+  if (bolt_cycle && !penetrator) {
+    d.grip.reload_arm_pace.timing.liberator.history =
+        (ReloadPaceTiming){.start=600, .finished=true, .count=7, .next=7};
+  }
   TfpGraftLocal before[TFP_GRAFT_JOINTS];
   memcpy(before, pose, sizeof before);
   d.fire = true;
@@ -826,17 +830,23 @@ static bool liberator_regrip_ignores_a_retreat(bool penetrator, bool bolt_cycle)
     return false;
   }
   TfpGraftMatrix previous = shown.wrist;
-  const unsigned frames = penetrator ? 8 : 7;
+  const unsigned frames = from_magazine ? 10 : penetrator || bolt_cycle ? 8 : 7;
   for (unsigned frame = 1; frame <= frames; ++frame) {
     pose[TFP_OG_UPPER] = retreat_shoulder;
     pose[TFP_OG_UPPER].position[0] += (bolt_cycle ? .015f : .008f) * frame;
+    if (from_magazine) {
+      /* The next native draw jumped 192 mm toward the fitted grip. */
+      pose[TFP_OG_UPPER].position[0] += .129f;
+      pose[TFP_OG_UPPER].position[1] -= .062f;
+      pose[TFP_OG_UPPER].position[2] += .120f;
+    }
     turn_grip_joint(&pose[TFP_OG_FORE], &aimed[1], 2, -6. * frame);
     tfp_graft_set_local(&pose[TFP_OG_HAND], &aimed[2]);
     d.now = history->start + 33*frame;
     regrip_liberator(pose, &mount);
     read_reload_arm_sample(&shown, pose, &mount);
     const float step = grip_gap(previous.values + 12, shown.wrist.values + 12);
-    if (step > .04f) {
+    if (step > (from_magazine ? .065f : .04f)) {
       fprintf(stderr, "Chambered return moved %.1f mm on draw %u.\n", 1000*step, frame);
       return false;
     }
@@ -1080,8 +1090,11 @@ int main(void) {
     fputs("The Liberator magazine release lost continuity or changed a chambered reload.\n", stderr);
     return 1;
   }
-  if (!liberator_regrip_ignores_a_retreat(false, false) || !liberator_regrip_ignores_a_retreat(true, false) ||
-      !liberator_regrip_ignores_a_retreat(true, true)) {
+  if (!liberator_regrip_ignores_a_retreat(false, false, false) ||
+      !liberator_regrip_ignores_a_retreat(true, false, false) ||
+      !liberator_regrip_ignores_a_retreat(true, true, false) ||
+      !liberator_regrip_ignores_a_retreat(false, true, false) ||
+      !liberator_regrip_ignores_a_retreat(false, false, true)) {
     fputs("The Liberator return failed to hold the fitted grip through the native retreat.\n", stderr);
     return 1;
   }

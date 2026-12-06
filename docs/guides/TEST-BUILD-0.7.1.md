@@ -31,6 +31,7 @@ Enable True First Person and one copy of NEST for the settings panel and placeme
 - On an empty reload, the fitted Liberator’s support hand follows the replacement magazine and the fitted Adjudicator’s trigger hand follows the bolt.
 - On the fitted Liberator, the support hand’s swing after releasing the old magazine is smoother during an empty diagonal reload at 30 FPS.
 - On a moving reload with a round still chambered, the fitted Liberator’s support hand reaches under the foregrip. Raising shoulder aim near the end keeps the hand on the same return path.
+- After seating the magazine on a moving reload, the fitted Liberator starts the return to its vertical grip earlier. On an empty reload the support hand then holds the grip through the bolt cycle.
 - The fitted Liberator Penetrator also takes that return path during a moving chambered reload. On an empty reload it seats the support hand after the magazine goes in and holds the grip while the trigger hand works the bolt.
 - With **Align left hand to grip** on and **Steady arms while moving** off, the fitted Liberator and Liberator Penetrator keep their trigger hand on the rear grip during a hip reload with a round still chambered. The elbow still follows the reload.
 - The fitted Adjudicator also keeps its trigger hand on the rear grip during a chambered hip reload. The trigger hand still reaches the bolt on an empty reload.
