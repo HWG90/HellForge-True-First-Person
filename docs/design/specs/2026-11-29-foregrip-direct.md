@@ -11630,6 +11630,43 @@ earlier builds.
 [Quick-swap comparison at game speed](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/standing-sidearm-action-carry.EJ0zr4/quick-swap-camera-comparison.mp4) ·
 [Quick-swap measurements with the fix](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/standing-sidearm-action-carry.EJ0zr4/interruption-results.json)
 
+At the 120 FPS cap, session `c4e24c08224b42eeaac13483f8d91187`
+ran the production build from `1159be0`. All three quick swaps
+entered native view on both weapons and completed the resumed reload
+and follow-up shot. The preceding strafe moved the eye 30–38 mm per
+draw. The six handoffs peaked at 37–46 mm, at most 14.18 mm above
+the preceding pace after accounting for draw interval. The support
+wrist regripped 92–93 ms after the resumed reload ended. The session
+quit cleanly and restored RC78 and the original preferences.
+
+The rendered glove touched the old magazine as it began to move.
+During the resumed reload, the replacement first projected into
+the frame at 293–295 ms, 40.86–42.28 mm from the glove. The gap
+reached 96.62–97.32 mm around 320 ms and closed at 352–354 ms.
+During the preceding swap, the carry state cleared its seated
+magazine sample. Returning with only a chambered round left no
+magazine on the rifle to sample again before the next reload.
+[120 FPS camera measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/standing-sidearm-120.ope2bD/stride-cadence-results.json) ·
+[120 FPS magazine contact measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/standing-sidearm-120.ope2bD/magazine-contact-results.json)
+
+The carry now retains the seated reference across the camera handoff.
+It reuses that reference after an idle draw verifies the same world,
+rig, receiver and grip, with no magazine attached and a round in the
+chamber. A full carry reset clears the stored seat. The offline
+fixture covers both standard and extended magazines, including the
+empty chamber and reset cases.
+
+Session `db8874f906bc4e3c849fdabd7b91d04f` repeated the three fitted
+Liberator interruptions at 120 FPS. The replacement first projected
+at 345 ms in all three takes and was already touching the glove.
+Contact held on all 17 matched draws per take until the magazine was
+within 12 mm of its seated position at 478–480 ms. The old magazine
+still met the glove on its first measured removal draw. All three
+reloads spent one spare and fired the follow-up. The support wrist
+regripped after 71–92 ms. The session quit cleanly.
+[Half-speed pickup comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-resumed-seat-120.JdVmgV/quick-reload-magazine-pickup-comparison.mp4) ·
+[Resumed pickup measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-resumed-seat-120.JdVmgV/magazine-contact-results.json)
+
 ### Fitted Penetrator reloads and return from the scope
 
 Riggs’ Room session `62a8084596434ebf8f2a1f2c1aa14d58` ran the integrated

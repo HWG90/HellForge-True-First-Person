@@ -7225,6 +7225,37 @@ static void test_magazine_lift_chamber_at_entry(bool extended, bool start_aimed,
       }
     }
   }
+  if (!start_aimed && !end_aimed) {
+    /* Returning to the rifle can leave just the chambered round. A
+     * transient camera handoff keeps its verified seat for the next reload. */
+    for (unsigned scenario = 0; scenario < 3; ++scenario) {
+      const bool chambered = scenario != 1;
+      const bool reset = scenario == 2;
+      tfp_arm_drive_set_magazine_lift(true, NULL);
+      reload_flag(false);
+      p64(object_of(FOREGRIP) + 0x1e0, object_of(OPTIC));
+      set_reload_ammo(&snapshot, 7, true);
+      CHECK(tfp_arm_drive_carry_pool(WORLD, 500, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_IDLE);
+      reload_flag(true);
+      CHECK(tfp_arm_drive_carry_pool(WORLD, 516, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_IDLE);
+      p64(object_of(FOREGRIP) + 0x1e0, 0);
+      n32(snapshot.controller, 2);
+      CHECK(tfp_arm_drive_carry_pool(WORLD, 532, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_IDLE);
+      n32(snapshot.controller, 0);
+      if (reset) tfp_arm_drive_reset_carry();
+      reload_flag(false);
+      set_reload_ammo(&snapshot, 0, chambered);
+      CHECK(tfp_arm_drive_carry_pool(WORLD, 548, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_IDLE);
+      reload_flag(true);
+      CHECK(tfp_arm_drive_carry_pool(WORLD, 564, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_IDLE);
+      memcpy(skin.matrices, native, sizeof native);
+      p64(object_of(FOREGRIP) + 0x1e0, object_of(LOOSE_GRIP));
+      set_reload_ammo(&snapshot, 30, true);
+      CHECK(tfp_arm_drive_carry_pool(WORLD, 580, carry_unexpected_append, NULL) ==
+            (chambered && !reset ? TFP_CARRY_TRIAL_APPLIED : TFP_CARRY_TRIAL_IDLE));
+      CHECK((memcmp(native, skin.matrices, sizeof native) != 0) == (chambered && !reset));
+    }
+  }
   tfp_arm_drive_set_magazine_lift(false, NULL);
 }
 

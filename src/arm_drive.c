@@ -2738,7 +2738,7 @@ static bool aimed_reload_reach(const Units *u, const TfpGraftMatrix *mount, bool
   return true;
 }
 
-static ReloadAmmo reload_bolt_ammo(const Units *u) {
+static ReloadAmmo reload_bolt_ammo(const Units *u, uint32_t *rounds) {
   uintptr_t manager, descriptors, descriptor, magazine, reserve;
   uint64_t receiver, resource;
   uint32_t index, feed[3], stock[2];
@@ -2761,6 +2761,7 @@ static ReloadAmmo reload_bolt_ammo(const Units *u) {
       feed[0] != stock[1] || feed[0] > 128 || !ptr(descriptors + 8u * index, &descriptor) ||
       descriptor != u->weapon_descriptor)
     return RELOAD_AMMO_UNKNOWN;
+  if (rounds) *rounds = feed[0];
   if (feed[2]) return RELOAD_AMMO_CHAMBERED;
   return feed[0] ? RELOAD_AMMO_MAGAZINE : RELOAD_AMMO_EMPTY;
 }
@@ -2950,7 +2951,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   const bool watch_empty_grip = empty_grip_supported && d.grip.reload_start_ammo == RELOAD_AMMO_EMPTY;
   ReloadAmmo ammo = RELOAD_AMMO_UNKNOWN;
   if (guided && reloading && (!aimed_reload || d.grip.reload_start_ammo == RELOAD_AMMO_UNKNOWN || watch_empty_grip)) {
-    ammo = reload_bolt_ammo(u);
+    ammo = reload_bolt_ammo(u, NULL);
     if (d.grip.reload_start_ammo == RELOAD_AMMO_UNKNOWN) d.grip.reload_start_ammo = ammo;
   }
   empty_grip_tick(guided && empty_grip_supported && !d.hold && !d.fire && (reloading || !d.grip.action),
@@ -6732,14 +6733,19 @@ static struct {
 
 typedef struct {
   uintptr_t world;
+  uint32_t rig, receiver, grip, original, body_node;
+  TfpGraftMatrix pose;
+} MagazineSeat;
+typedef struct {
+  uintptr_t world;
   uint64_t pickup_at;
-  uint32_t rig, receiver, original, replacement, body_node;
-  TfpGraftMatrix seat;
-  bool reloading, chambered, scoped, started_scoped, finished;
+  uint32_t rig, receiver, replacement;
+  bool have_seat, reloading, chambered, scoped, started_scoped, finished;
 } MagazineLift;
 static bool magazine_lift_enabled;
 static TfpCarryAddWorker magazine_add_worker;
 static MagazineLift magazine_lift;
+static MagazineSeat magazine_seat;
 static uint32_t lift_queue_counts[TFP_LIFT_COUNT];
 static const float magazine_wrist_contact[3] = {-.048748f,-.054618f,-.149569f};
 
@@ -6751,10 +6757,15 @@ void tfp_arm_drive_set_magazine_lift(bool enabled, TfpCarryAddWorker add_worker)
   magazine_lift_enabled = enabled;
   magazine_add_worker = add_worker;
   magazine_lift = (MagazineLift){0};
+  magazine_seat = (MagazineSeat){0};
 }
-void tfp_arm_drive_reset_carry(void) {
+static void reset_carry_pose(void) {
   carry_anchor = (TfpCarryAnchor){0};
   magazine_lift = (MagazineLift){0};
+}
+void tfp_arm_drive_reset_carry(void) {
+  reset_carry_pose();
+  magazine_seat = (MagazineSeat){0};
 }
 
 static bool carry_pool_graph(uintptr_t owner, const uint8_t *moves,
@@ -6914,7 +6925,7 @@ static TfpGraftMatrix magazine_lift_pose(const TfpGraftMatrix *body, const TfpGr
     for (unsigned i=0;i<3;++i) at += contact[i]*body->values[4*i+j];
     shift.values[12+j] = blend*(wrist->values[12+j]-at);
   }
-  const TfpGraftMatrix seat = tfp_graft_product(&magazine_lift.seat, grip);
+  const TfpGraftMatrix seat = tfp_graft_product(&magazine_seat.pose, grip);
   if (resource == LIBERATOR_RESOURCE && body_node == 9)
     standard_magazine_grasp(body, &seat, contact, &shift);
   else if (resource == PENETRATOR_RESOURCE && body_node == 6 && !magazine_lift.started_scoped && now >= magazine_lift.pickup_at)
@@ -6964,7 +6975,7 @@ static void fit_penetrator_seating_wrist(const Units *u, bool reloading, const T
   if (!reloading || !d.vis.on || !d.grip.fingers.fitted_grasp || !magazine_lift_enabled ||
       !magazine_lift.reloading || !magazine_lift.chambered || magazine_lift.scoped ||
       magazine_lift.world != u->world || magazine_lift.rig != u->rig_ref || magazine_lift.receiver != u->weapon_ref ||
-      !magazine_lift.replacement || magazine_lift.body_node != 6 || d.now < magazine_lift.pickup_at ||
+      !magazine_lift.replacement || magazine_seat.body_node != 6 || d.vis.grip_ref != magazine_seat.grip || d.now < magazine_lift.pickup_at ||
       d.now - magazine_lift.pickup_at > 1000 || !tfp_graft_rigid(rig_root)) return;
   uint64_t resource;
   const uintptr_t magazine = fp_unit_object(mem(), magazine_lift.replacement);
@@ -6976,7 +6987,7 @@ static void fit_penetrator_seating_wrist(const Units *u, bool reloading, const T
       !ptr(magazine + L_UNIT_WORLD, &world) || world != u->world ||
       !world_of(magazine, 6, &body) || !world_of(d.vis.grip, d.vis.grip_node, &grip)) return;
   const TfpGraftMatrix local_body = tfp_graft_relative(&body, &grip);
-  const float approach = grip_gap(local_body.values + 12, magazine_lift.seat.values + 12);
+  const float approach = grip_gap(local_body.values + 12, magazine_seat.pose.values + 12);
   if (approach >= .125f) return;
   const TfpGraftMatrix arm[] = {tfp_graft_local_matrix(&target[TFP_OG_UPPER]),
       tfp_graft_local_matrix(&target[TFP_OG_FORE]), tfp_graft_local_matrix(&target[TFP_OG_HAND])};
@@ -7033,11 +7044,11 @@ static TfpCarryTrialResult magazine_lift_pool(const Units *u, const TfpSnapshot 
   if (magazine_lift.world != u->world || magazine_lift.rig != u->rig_ref || magazine_lift.receiver != u->weapon_ref)
     magazine_lift = (MagazineLift){.world=u->world, .rig=u->rig_ref, .receiver=u->weapon_ref};
   if (!s->reloading) {
-    magazine_lift.original = 0;
+    magazine_lift.have_seat = false;
     magazine_lift.replacement = 0;
     magazine_lift.finished = false;
   } else if (!magazine_lift.reloading) {
-    magazine_lift.chambered = reload_bolt_ammo(u) == RELOAD_AMMO_CHAMBERED;
+    magazine_lift.chambered = reload_bolt_ammo(u, NULL) == RELOAD_AMMO_CHAMBERED;
     magazine_lift.started_scoped = scoped;
   } else if (scoped && !magazine_lift.scoped) {
     /* Entering native scope gives it the rest of this reload. */
@@ -7045,7 +7056,7 @@ static TfpCarryTrialResult magazine_lift_pool(const Units *u, const TfpSnapshot 
   }
   magazine_lift.reloading = s->reloading;
   magazine_lift.scoped = scoped;
-  if (s->reloading && (!magazine_lift.original || !magazine_lift.chambered || magazine_lift.finished)) return TFP_CARRY_TRIAL_IDLE;
+  if (s->reloading && (!magazine_lift.have_seat || !magazine_lift.chambered || magazine_lift.finished)) return TFP_CARRY_TRIAL_IDLE;
   Tree tree;
   if (!gun_tree(u, &tree)) return TFP_CARRY_TRIAL_IDLE;
   const Part *mag = NULL, *vertical = NULL;
@@ -7073,15 +7084,27 @@ static TfpCarryTrialResult magazine_lift_pool(const Units *u, const TfpSnapshot 
     mag = part;
   }
   TfpGraftMatrix body, grip;
-  if (!mag || !vertical || !world_of(mag->object, body_node, &body) || !world_of(vertical->object, 8, &grip)) return TFP_CARRY_TRIAL_IDLE;
-  const TfpGraftMatrix local = tfp_graft_relative(&body, &grip);
-  if (!s->reloading) {
-    magazine_lift.body_node = body_node;
-    magazine_lift.original = mag->ref;
-    magazine_lift.seat = local;
+  if (!vertical || !world_of(vertical->object, 8, &grip)) return TFP_CARRY_TRIAL_IDLE;
+  if (!mag) {
+    /* A reload can resume with a round in the chamber and no old
+     * magazine on the receiver. Reuse this rifle and grip's seated pose. */
+    uint32_t rounds;
+    if (!s->reloading && magazine_seat.world == u->world && magazine_seat.rig == u->rig_ref
+        && magazine_seat.receiver == u->weapon_ref && magazine_seat.grip == vertical->ref
+        && reload_bolt_ammo(u, &rounds) == RELOAD_AMMO_CHAMBERED && rounds == 0)
+      magazine_lift.have_seat = true;
     return TFP_CARRY_TRIAL_IDLE;
   }
-  if (body_node != magazine_lift.body_node || mag->ref == magazine_lift.original) return TFP_CARRY_TRIAL_IDLE;
+  if (!world_of(mag->object, body_node, &body)) return TFP_CARRY_TRIAL_IDLE;
+  const TfpGraftMatrix local = tfp_graft_relative(&body, &grip);
+  if (!s->reloading) {
+    magazine_seat = (MagazineSeat){.world=u->world, .rig=u->rig_ref, .receiver=u->weapon_ref,
+        .grip=vertical->ref, .original=mag->ref, .body_node=body_node, .pose=local};
+    magazine_lift.have_seat = true;
+    return TFP_CARRY_TRIAL_IDLE;
+  }
+  if (vertical->ref != magazine_seat.grip || body_node != magazine_seat.body_node || mag->ref == magazine_seat.original)
+    return TFP_CARRY_TRIAL_IDLE;
   /* Retain the seat for an early scope release. Once the replacement
    * appears in scope, keep the native pickup through seating. */
   if (scoped || (magazine_lift.replacement && mag->ref != magazine_lift.replacement)) {
@@ -7090,7 +7113,7 @@ static TfpCarryTrialResult magazine_lift_pool(const Units *u, const TfpSnapshot 
   }
   if (!magazine_lift.replacement) magazine_lift.pickup_at = now;
   magazine_lift.replacement = mag->ref;
-  const float distance = grip_gap(local.values + 12, magazine_lift.seat.values + 12);
+  const float distance = grip_gap(local.values + 12, magazine_seat.pose.values + 12);
   TfpGraftMatrix wrist;
   uintptr_t scene;
   if (!world_of(u->rig, RIG_HAND, &wrist) || !ptr(u->world + TFP_SKIN_WORLD_SCENE, &scene)) {
@@ -7214,6 +7237,7 @@ TfpCarryTrialResult tfp_arm_drive_carry_pool(uintptr_t world, uint64_t now, TfpC
   /* The secondary world also reaches render preparation. Only the primary
    * world's local player can advance or clear the anchor. */
   if (world != main_world) return TFP_CARRY_TRIAL_IDLE;
+  if (magazine_seat.world != world) magazine_seat = (MagazineSeat){0};
 
   TfpSnapshot s;
   Units u;
@@ -7228,7 +7252,7 @@ TfpCarryTrialResult tfp_arm_drive_carry_pool(uintptr_t world, uint64_t now, TfpC
                      prove(world, &s, false, &u) == TFP_ARM_NONE;
   if (bound && s.safe && magazine_lift_enabled) refresh_redrawn_support_arm(&u, &s, now, writer);
   if (!bound || s.weapon_transition) {
-    tfp_arm_drive_reset_carry();
+    reset_carry_pose();
     return TFP_CARRY_TRIAL_IDLE;
   }
   if (magazine_lift_enabled) return magazine_lift_pool(&u, &s, now, writer);
