@@ -848,3 +848,21 @@ settled within 5 mm of carry after 306–339 ms.
 At 120 FPS the forward-right hip reload’s largest outward palm step
 over the same late interval fell from 7.67 mm to 3.51 mm. The support
 wrist settled within 5 mm of carry at 263 ms, compared with 264 ms on RC66.
+
+### Support-hand clearance through a diagonal Diligence reload
+
+The fitted Diligence used the vertical grip and wrapped thumb with
+**Steady arms while moving** off. At the 120 FPS cap in Riggs’ Room,
+neither empty forward diagonal put the glove through the grip after the
+reload flag cleared. The guided reach started 3–5 ms after the last
+sample with the reload flag active. The empty reload still had about
+142 mm of bolt travel.
+
+Raising shoulder aim 61 ms after a chambered reload kept the reach
+active as the rifle rotated. From 25 ms before to 210 ms after that
+input, the peak support-wrist step fell from 69 mm to 6 mm against the
+earlier candidate. The glove cleared the grip throughout the sampled return.
+
+At the 30 FPS cap, the same build also cleared the grip after both
+empty forward diagonals and a chambered forward-left reload. The
+support wrist came within 5 mm of the settled grip in 238–273 ms.
