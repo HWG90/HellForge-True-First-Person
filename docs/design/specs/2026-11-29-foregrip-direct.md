@@ -11235,6 +11235,17 @@ the pump event within 4.4 ms. Both Steady Arms settings were tested.
 [Game-speed comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/punisher-regrip-60/punisher-regrip-comparison.mp4) ·
 [Regrip and shell comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/punisher-regrip-60/punisher-regrip-comparison.json)
 
+Session `864d60fa3e3742b4b178cd0c618fc441` loaded the same DLL at
+120 FPS and held both movement inputs past the regrip. Both Steady
+Arms settings ran forward-left and forward-right reloads. At first
+sustained contact, forward speed was 2.37–2.55 m/s and lateral speed
+was 2.48–2.67 m/s. The hand moved toward the grip on each return draw
+until it seated within 1 mm after 251–278 ms. The settled wrist was
+within 0.07 mm. All six shell positions began within 0.13 mm of the
+current port, with the first draw within 3.65 ms of the pump event.
+[Continuous movement regrips](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/punisher-regrip-moving-120/punisher-regrip-moving-120.mp4) ·
+[Contact and shell measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/punisher-regrip-moving-120/moving-regrip-results.json)
+
 The `ff6c0a2` build ran four fitted Liberator bursts at 120 FPS in
 session `f8008d0b900e4488b6ce533c99724712`. Each burst moved forward while
 reversing strafe and turning. Both directions ran with Steady Arms on
