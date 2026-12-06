@@ -699,6 +699,36 @@ separate HellForge installs. The upgrade preserved both companion
 mods and their 47 installed files.
 
 [120 FPS before and after footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-empty-return-retained.0x9GN1Eo/steady-on-empty-diagonal-d-comparison.mp4) ·
-[RC57 palm measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-empty-return-retained.0x9GN1Eo/before-return-steps.json) ·
+[RC57 palm measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-empty-return.plb1s4NN/before-return-steps.json) ·
 [120 FPS palm measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-empty-return-retained.0x9GN1Eo/return-steps.json) ·
 [30 FPS palm measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/liberator-empty-return-30fps.42ymdBaW/return-steps.json)
+
+### Diagonal reload report on the installed RC55
+
+The fitted AR-23 Liberator reproduced a support-hand snap at 120 FPS
+in Riggs’ Room. Hold Forward and Right for 800 ms with one round
+left, fire it, reload, and keep both movement keys held. After the
+game cleared the reload flag, the palm approached its settled grip
+pose and then moved 32.82 mm farther away in one draw at 122.43 ms.
+The replacement magazine stayed in contact with the glove from its
+first visible draw through seating. The snap occurred during the
+return to the foregrip.
+
+With a round still chambered, the straight and Forward–Right controls
+had outward steps of at most 0.12 mm over the same part of the return.
+At 30 FPS the Forward–Right reload from empty also had an outward
+step below 0.12 mm. The diagonal takes verified both movement axes
+before and through reload.
+
+The published RC58 DLL ran the same three takes at 120 FPS with the
+same fittings and arm settings. Its largest outward step after the
+first 50 ms of the empty reload return was 0.28 mm. The straight and
+diagonal partial reloads settled within 90 ms of the final reload
+draw. Both builds maintained glove contact across all 61 sampled
+visible replacement-magazine draws per build. The measurements cover
+this fitted Liberator in hip view.
+
+[RC55 120 FPS palm trace](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/reported-diagonal-rc55-120.eLdt6uMI/return-steps.json) ·
+[RC55 30 FPS grip trace](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/reported-diagonal-rc55.evTYm4gS/return-steps.json) ·
+[Matched 120 FPS measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/reported-diagonal-rc58.Ah79Mq0M/matched-reloads.json) ·
+[RC55 and RC58 footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/reported-diagonal-rc58.Ah79Mq0M/steady-on-empty-diagonal-d-comparison.mp4)
