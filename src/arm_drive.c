@@ -5405,9 +5405,10 @@ static struct {
 
 typedef struct {
   uintptr_t world;
+  uint64_t pickup_at;
   uint32_t rig, receiver, original, replacement, body_node;
   TfpGraftMatrix seat;
-  bool reloading, chambered, finished;
+  bool reloading, chambered, scoped, started_scoped, finished;
 } MagazineLift;
 static bool magazine_lift_enabled;
 static TfpCarryAddWorker magazine_add_worker;
@@ -5543,13 +5544,14 @@ static void standard_magazine_grasp(const TfpGraftMatrix *body, const TfpGraftMa
  * Only the replacement's queued graph copy is posed. The original magazine
  * supplies the seat before the reload and retains its authored removal. The
  * seat is grip-relative and remains valid when the player changes aim. */
-static TfpCarryTrialResult magazine_lift_pool(const Units *u, const TfpSnapshot *s, TfpCarryIndexedWriter writer) {
+static TfpCarryTrialResult magazine_lift_pool(const Units *u, const TfpSnapshot *s, uint64_t now, TfpCarryIndexedWriter writer) {
   uint64_t resource;
-  if ((s->aiming && s->controller_active) || !u->weapon_descriptor ||
-      !rd(u->weapon_descriptor, &resource, sizeof resource) || (resource != LIBERATOR_RESOURCE && resource != PENETRATOR_RESOURCE)) {
+  if (!u->weapon_descriptor || !rd(u->weapon_descriptor, &resource, sizeof resource) ||
+      (resource != LIBERATOR_RESOURCE && resource != PENETRATOR_RESOURCE)) {
     magazine_lift = (MagazineLift){0};
     return TFP_CARRY_TRIAL_IDLE;
   }
+  const bool scoped = s->aiming && s->controller_active;
   if (magazine_lift.world != u->world || magazine_lift.rig != u->rig_ref || magazine_lift.receiver != u->weapon_ref)
     magazine_lift = (MagazineLift){.world=u->world, .rig=u->rig_ref, .receiver=u->weapon_ref};
   if (!s->reloading) {
@@ -5558,8 +5560,13 @@ static TfpCarryTrialResult magazine_lift_pool(const Units *u, const TfpSnapshot 
     magazine_lift.finished = false;
   } else if (!magazine_lift.reloading) {
     magazine_lift.chambered = reload_bolt_ammo(u) == RELOAD_AMMO_CHAMBERED;
+    magazine_lift.started_scoped = scoped;
+  } else if (scoped && !magazine_lift.scoped) {
+    /* Entering native scope gives it the rest of this reload. */
+    magazine_lift.finished = true;
   }
   magazine_lift.reloading = s->reloading;
+  magazine_lift.scoped = scoped;
   if (s->reloading && (!magazine_lift.original || !magazine_lift.chambered || magazine_lift.finished)) return TFP_CARRY_TRIAL_IDLE;
   Tree tree;
   if (!gun_tree(u, &tree)) return TFP_CARRY_TRIAL_IDLE;
@@ -5597,10 +5604,13 @@ static TfpCarryTrialResult magazine_lift_pool(const Units *u, const TfpSnapshot 
     return TFP_CARRY_TRIAL_IDLE;
   }
   if (body_node != magazine_lift.body_node || mag->ref == magazine_lift.original) return TFP_CARRY_TRIAL_IDLE;
-  if (magazine_lift.replacement && mag->ref != magazine_lift.replacement) {
+  /* Retain the seat for an early scope release. Once the replacement
+   * appears in scope, keep the native pickup through seating. */
+  if (scoped || (magazine_lift.replacement && mag->ref != magazine_lift.replacement)) {
     magazine_lift.finished = true;
     return TFP_CARRY_TRIAL_IDLE;
   }
+  if (!magazine_lift.replacement) magazine_lift.pickup_at = now;
   magazine_lift.replacement = mag->ref;
   const float distance = grip_gap(local.values + 12, magazine_lift.seat.values + 12);
   float blend = fminf(1, fmaxf(0, (distance-.015f)/.095f));
@@ -5611,7 +5621,14 @@ static TfpCarryTrialResult magazine_lift_pool(const Units *u, const TfpSnapshot 
     ++lift_queue_counts[TFP_LIFT_WRIST];
     return TFP_CARRY_TRIAL_REFUSED;
   }
-  const float contact[3] = {-.048748f,-.054618f,-.149569f};
+  float contact_x = -.048748f;
+  if (body_node == 6 && magazine_lift.started_scoped && now >= magazine_lift.pickup_at) {
+    /* The fingers are still nearing the extended magazine at this pickup.
+     * Bring its near face to them and ease back to the authored grasp. */
+    const float t = fminf(1.f, (float)(now - magazine_lift.pickup_at) / 120.f);
+    contact_x += .012f * (1.f - t) * (1.f - t) * (1.f + 2.f * t);
+  }
+  const float contact[3] = {contact_x,-.054618f,-.149569f};
   for (unsigned j=0;j<3;++j) {
     float at = body.values[12+j];
     for (unsigned i=0;i<3;++i) at += contact[i]*body.values[4*i+j];
@@ -5754,7 +5771,7 @@ TfpCarryTrialResult tfp_arm_drive_carry_pool(uintptr_t world, uint64_t now, TfpC
     tfp_arm_drive_reset_carry();
     return TFP_CARRY_TRIAL_IDLE;
   }
-  if (magazine_lift_enabled) return magazine_lift_pool(&u, &s, writer);
+  if (magazine_lift_enabled) return magazine_lift_pool(&u, &s, now, writer);
   TfpGraftMatrix view_pose, placement;
   if (!ptr(world + TFP_SKIN_WORLD_SCENE, &scene) || !ptr(u.rig + L_UNIT_LINKS, &links) ||
       !rd(links, rig_links, sizeof rig_links) || !tfp_graft_view_node(rig_links, &view) ||
