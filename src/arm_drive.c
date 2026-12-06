@@ -5138,9 +5138,9 @@ static void guide_liberator_magazine_reach(TfpGraftLocal *target, const TfpGraft
 }
 
 static double penetrator_free_reach_weight(uint64_t age, unsigned interval) {
-  if (interval < 24 || interval > 52 || age <= 43 || age >= 155) return 0;
-  return diligence_regrip_ease(((double)age - 43) / 27) *
-      (1 - diligence_regrip_ease(((double)age - 118) / 37));
+  if (interval < 24 || interval > 52 || age <= 38 || age >= 151) return 0;
+  return diligence_regrip_ease(((double)age - 38) / 24) *
+      (1 - diligence_regrip_ease(((double)age - 135) / 16));
 }
 
 static double penetrator_free_reach_clearance(float x) {
@@ -5165,8 +5165,13 @@ static void lead_penetrator_magazine_reach(TfpGraftLocal *target, const TfpGraft
   TfpGraftMatrix receiver;
   if (weight <= 0 || !world_of(d.vis.gun, 0, &receiver) || !tfp_graft_rigid(&receiver)) return;
   const TfpGraftMatrix receiver_to_grip = tfp_graft_relative(&receiver, grip);
+  /* Allow a little more fore-aft lead when the wrist has already
+   * travelled farther back. Keep the downward correction smaller. */
+  const double back = -sample.wrist.values[12];
+  const double fore_aft = .44 + .14 * diligence_regrip_ease((back - .068) / .014) *
+      (1 - diligence_regrip_ease((back - .097) / .035));
   for (unsigned axis = 0; axis <= 2; axis += 2) {
-    const double share = axis == 0 ? .66 : .64;
+    const double share = axis == 0 ? fore_aft : .28;
     const float *w = d.vis.entry_wrist;
     const float *m = receiver_to_grip.values;
     const double native = m[12+axis] + w[0]*m[axis] + w[1]*m[4+axis] + w[2]*m[8+axis];

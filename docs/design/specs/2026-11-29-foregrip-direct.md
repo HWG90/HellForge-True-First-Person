@@ -11276,3 +11276,21 @@ replacement-magazine insertion and fired one scoped follow-up.
 [Scope release comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-penetrator-paced-scope/penetrator-scope-release-comparison.mp4) ·
 [Scope measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-penetrator-paced-scope/scope-handoff-review.json) ·
 [Magazine measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-penetrator-paced-scope/penetrator-visible-magazine-seat.json)
+
+### Penetrator empty reload cadence at 30 FPS
+
+Riggs’ Room session `e7bc23e6fd0147c1a52726e7858b7d16` tested four
+diagonal empty reloads with the fitted Penetrator. It covered hip and
+shoulder aim with Steady Arms on and off. During the early reach about
+67 ms into the reload, the wrist stepped 77–101 mm, compared with
+105–113 mm on `53d234b`. The largest step anywhere in the measured
+opening was 113.08 mm. The native wrist peaked at about 98 mm.
+
+The fitted support wrist drifted at most 0.14 mm before reload and
+stepped at most 0.10 mm on the first reload draw. That first draw was
+measured at the joint. The submitted glove cleared the foregrip on
+every later sampled opening draw and stayed at least 32.13 mm from
+the old magazine during the correction. It touched the replacement on
+the first draw where the magazine appeared in each take.
+[Wrist and contact measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/penetrator-reach-cadence/cadence-comparison.json) ·
+[Game-speed shoulder-aim comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/penetrator-reach-cadence/penetrator-30-fps-aim-reload-comparison.mp4)

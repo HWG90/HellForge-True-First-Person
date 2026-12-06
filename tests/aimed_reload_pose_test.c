@@ -887,15 +887,15 @@ static bool penetrator_release_starts_from_the_seated_carry(void) {
 }
 
 static bool penetrator_free_reach_stays_between_contacts(void) {
-  const double fade = penetrator_free_reach_weight(135, 33);
+  const double fade = penetrator_free_reach_weight(143, 33);
   return penetrator_free_reach_weight(100, 8) == 0 &&
       penetrator_free_reach_weight(100, 65) == 0 &&
       penetrator_free_reach_weight(33, 33) == 0 &&
-      penetrator_free_reach_weight(155, 33) == 0 &&
+      penetrator_free_reach_weight(151, 33) == 0 &&
       penetrator_free_reach_clearance(0) == 0 &&
       penetrator_free_reach_clearance(-.34f) == 0 &&
       penetrator_free_reach_clearance(-.16f) == 1 &&
-      penetrator_free_reach_weight(100, 33) == 1 && fade > 0 && fade < 1;
+      penetrator_free_reach_weight(135, 33) == 1 && fade > 0 && fade < 1;
 }
 
 static bool liberator_magazine_release_rejoins_before_the_next_reach(bool empty, bool smaller_step) {
