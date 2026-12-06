@@ -958,6 +958,11 @@ the replacement magazine still showed it in the glove. With Steady
 Arms off, the initial release still showed up to 1.7 mm of overlap
 with the foregrip.
 
+The next candidate turned the wrapped thumb clear during the opening
+draw, while the wrist was still seated. With Steady Arms off, both
+30 FPS diagonals and the 120 FPS forward-right check showed no measured
+overlap. The 30 FPS Steady Arms control also cleared the grip.
+
 ### Liberator support hand after the old magazine drops
 
 At 30 FPS, the fitted Liberator could take a large visible step after

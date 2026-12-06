@@ -4439,6 +4439,14 @@ static double grip_return_pose_weight(void) {
   return t*t*(3-2*t);
 }
 
+static void turn_grip_joint(TfpGraftLocal *joint, const TfpGraftMatrix *local, unsigned axis, double degrees) {
+  const TfpOgFrame original = tfp_og_frame(local);
+  TfpOgFrame turned = original;
+  tfp_og_turn_rows(turned.r, original.r[axis], degrees*TFP_OG_PI/180);
+  for (unsigned row = 0; row < 3; ++row)
+    for (unsigned j = 0; j < 3; ++j) joint->basis[3*row+j] = (float)turned.r[row][j];
+}
+
 static void offset_grip_pose(TfpGraftLocal *target, const TfpGraftMatrix *mount,
                              TfpGraftMatrix local, unsigned digits, const double offsets[11]) {
   const TfpOgFrame basis = tfp_og_frame(&local);
@@ -4454,11 +4462,7 @@ static void offset_grip_pose(TfpGraftLocal *target, const TfpGraftMatrix *mount,
     for (unsigned k = 0; k < 3; ++k) {
       TfpGraftLocal *digit = &target[d.grip.fingers.joint[f][k]];
       const TfpGraftMatrix joint = tfp_graft_local_matrix(digit);
-      const TfpOgFrame original = tfp_og_frame(&joint);
-      TfpOgFrame curled = original;
-      tfp_og_turn_rows(curled.r, original.r[f == TFP_GF_THUMB ? 2 : 1], offsets[6+f]*TFP_OG_PI/180);
-      for (unsigned i = 0; i < 3; ++i)
-        for (unsigned j = 0; j < 3; ++j) digit->basis[3*i+j] = (float)curled.r[i][j];
+      turn_grip_joint(digit, &joint, f == TFP_GF_THUMB ? 2 : 1, offsets[6+f]);
     }
   }
 }
@@ -4635,14 +4639,6 @@ static bool grip_return_active(void) {
   return d.grip.aim_reload.grip_return_at || hold->magazine_unchambered || hold->chambered || hold->seated;
 }
 
-static void turn_thumb_y(TfpGraftLocal *thumb, const TfpGraftMatrix *local, double degrees) {
-  TfpOgFrame pose = tfp_og_frame(local);
-  const double axis[] = {pose.r[1][0], pose.r[1][1], pose.r[1][2]};
-  tfp_og_turn_rows(pose.r, axis, degrees*TFP_OG_PI/180);
-  for (unsigned row = 0; row < 3; ++row)
-    for (unsigned j = 0; j < 3; ++j) thumb->basis[3*row+j] = (float)pose.r[row][j];
-}
-
 /* On an empty reload, the thumb brushes the fitting between the newly
  * seated magazine and the bolt. Ease the thumb out of the way while the
  * wrist passes through this part of grip space, measured in mm. */
@@ -4665,7 +4661,7 @@ static void clear_diligence_thumb_on_bolt_reach(TfpGraftLocal *target, const Tfp
   if (angle == 0) return;
   TfpGraftLocal *thumb = &target[d.grip.fingers.joint[TFP_GF_THUMB][0]];
   const TfpGraftMatrix thumb_local = tfp_graft_local_matrix(thumb);
-  if (tfp_graft_rigid(&thumb_local)) turn_thumb_y(thumb, &thumb_local, angle);
+  if (tfp_graft_rigid(&thumb_local)) turn_grip_joint(thumb, &thumb_local, 1, angle);
 }
 
 /* The empty Diligence approaches the fitting from above and behind. Clear
@@ -4718,7 +4714,7 @@ static void guide_diligence_empty_approach(TfpGraftLocal *target, const TfpGraft
   }
   plant_arm_to_wrist(0, &local, mount, target, -1, true, 0, NULL);
 
-  turn_thumb_y(thumb, &thumb_local, offset[6]);
+  turn_grip_joint(thumb, &thumb_local, 1, offset[6]);
 }
 
 static double diligence_regrip_ease(double t) {
@@ -5067,8 +5063,19 @@ static void clear_aimed_diligence_departure(TfpGraftLocal *target, const TfpGraf
   read_reload_arm_sample(&shown, target, mount);
   if (!tfp_graft_rigid(&shown.wrist)) return;
   const float *at = shown.wrist.values + 12, *rest = tfp_vertical_grip_wrist.values + 12;
+  const double wrist_gap_mm = 1000 * grip_gap(at, rest);
+  if (!d.on && wrist_gap_mm < 18 && d.now - pace->reload_at < 48) {
+    /* The unplanted fingers can open one draw before the wrist moves.
+     * Clear the wrapped thumb while it is still against the grip. */
+    const double angle = -4 * diligence_regrip_ease((18 - wrist_gap_mm) / 12);
+    for (unsigned i = 0; i < 3; ++i) {
+      TfpGraftLocal *thumb = &target[d.grip.fingers.joint[TFP_GF_THUMB][i]];
+      const TfpGraftMatrix local = tfp_graft_local_matrix(thumb);
+      if (tfp_graft_rigid(&local)) turn_grip_joint(thumb, &local, 2, angle);
+    }
+  }
   const double across = 1000 * (at[1] + .5 * fmax(0, at[0] - rest[0]));
-  const double away = 1000 * rest[1] - .05 + .55 * fmax(0, 1000 * grip_gap(at, rest) - 1);
+  const double away = 1000 * rest[1] - .05 + .55 * fmax(0, wrist_gap_mm - 1);
   double correction[11];
   if (diligence_grip_offset(path, sizeof path/sizeof *path, fmax(across, away), weight, correction))
     offset_grip_pose(target, mount, shown.wrist, TFP_GF_FINGERS, correction);

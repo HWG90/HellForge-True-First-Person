@@ -667,6 +667,16 @@ static bool diligence_aimed_departure_clears_before_magazine_reach(void) {
       tfp_graft_local_matrix(&posed[joints[1]]), tfp_graft_local_matrix(&posed[joints[2]])};
   const TfpGraftMatrix shown = reach_wrist(arm);
   if (shown.values[14] - departing[2] < .002f || grip_gap(shown.values + 12, departing) > .012f) return false;
+  /* On the first release draw the fingers open with the wrist still seated. */
+  const unsigned thumb = d.grip.fingers.joint[TFP_GF_THUMB][0];
+  for (unsigned axis = 0; axis < 3; ++axis)
+    stock[TFP_OG_UPPER].position[axis] += tfp_vertical_grip_wrist.values[12+axis] - departing[axis];
+  memcpy(posed, stock, sizeof posed);
+  d.now = pace->reload_at;
+  clear_aimed_diligence_departure(posed, &mount);
+  if (memcmp(posed, stock, thumb * sizeof *stock) ||
+      memcmp(posed[thumb].position, stock[thumb].position, sizeof stock[thumb].position) ||
+      fabs(posed[thumb].basis[1] - sin(-4 * TFP_OG_PI / 180)) > .001) return false;
   d.now = 1215;
   memcpy(posed, stock, sizeof posed);
   clear_aimed_diligence_departure(posed, &mount);
