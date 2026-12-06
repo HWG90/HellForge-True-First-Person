@@ -118,6 +118,47 @@ static bool finishes_regrip(bool release, unsigned *arrived) {
   return *arrived > 5 && d.grip.aim_reload.planted;
 }
 
+/* A short pump reach can still own the previous draw when reload clears.
+ * Continue from its displayed chain as the fitted pump moves. */
+static bool pump_return_continues_from_drawn_wrist(void) {
+  const Units units = {0};
+  TfpGraftMatrix mount = {.values = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1}};
+  TfpGraftMatrix arm[3], target, drawn[3];
+  TfpOffhandResult result;
+  memset(&d.grip, 0, sizeof d.grip);
+  d.grip.aim_reload.has_carry = true;
+  memcpy(d.grip.aim_reload.carry, lowered, sizeof lowered);
+  memcpy(drawn, lowered, sizeof drawn);
+  drawn[0].values[12] += .046f;
+  d.grip.ik.return_owned = d.grip.ik.active = true;
+  d.grip.reload_return_gap = .046f;
+  for (unsigned joint = 0; joint < 3; ++joint) {
+    const TfpOgFrame pose = tfp_og_frame(&drawn[joint]);
+    memcpy(d.grip.ik.written_position[joint], pose.p, sizeof pose.p);
+    memcpy(d.grip.ik.o[joint], pose.r, sizeof pose.r);
+  }
+  const float approach = TFP_RELOAD_GRIP_APPROACH_M;
+  d.vis.punisher_pump = false;
+  if (continue_hip_regrip(&units, true, approach)) return false;
+  d.vis.punisher_pump = true;
+  if (continue_hip_regrip(&units, false, approach) || !continue_hip_regrip(&units, true, approach)) return false;
+  d.grip.aim_reload.departed = d.grip.aim_reload.forward_hip = true;
+  const TfpGraftMatrix end = reach_wrist(lowered);
+  float previous = .046f;
+  for (unsigned frame = 0; frame < 24; ++frame) {
+    d.now = 1000 + 16 * frame;
+    mount.values[12] = .002f * frame;
+    memcpy(arm, lowered, sizeof arm);
+    if (!aimed_reload_reach(&units, &mount, false, false, frame >= 4, 0, .016, arm, &target, &result)) return false;
+    const TfpGraftMatrix wrist = reach_wrist(arm);
+    const TfpGraftMatrix relative = tfp_graft_relative(&wrist, &mount);
+    const float gap = grip_gap(relative.values + 12, end.values + 12);
+    if (gap > previous + .0001f || (!frame && gap <= .001f)) return false;
+    previous = gap;
+  }
+  return previous < .0001f && d.grip.aim_reload.planted;
+}
+
 /* A second Aim press while the seated wrist is still rotating toward hip
  * should turn it back from the displayed pose. */
 static bool reverses_seated_turn(bool vertical_grip) {
@@ -1286,6 +1327,10 @@ static bool penetrator_clearance_stays_with_the_magazine(void) {
 }
 
 int main(void) {
+  if (!pump_return_continues_from_drawn_wrist()) {
+    fputs("The pump grip return swung away from the last displayed wrist.\n", stderr);
+    return 1;
+  }
   if (trigger_grasp_weight(.016f, 0, 0) != 0 || trigger_grasp_weight(.016f, 24, 45) != 1 ||
       trigger_grasp_weight(.028f, 40, 0) != 0 || trigger_grasp_weight(.016f, 40, 85) != 0 ||
       fabsf(trigger_grasp_weight(.024f, 40, 0) - .5f) > .0001f) {

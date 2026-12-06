@@ -11222,8 +11222,21 @@ Steady Arms settings.
 [Regrip measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/punisher-diagonal-60/punisher-return-source-review.json) ·
 [Game-speed diagonal reloads](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/punisher-diagonal-60/punisher-diagonal-reload.mp4)
 
-The same DLL ran four fitted Liberator bursts at 120 FPS in session
-`f8008d0b900e4488b6ce533c99724712`. Each burst moved forward while
+The fitted Punisher now continues the reach from the previously drawn
+arm in the pump grip's frame when the reload flag clears. The return
+finishes at the seated grip pose. In session
+`4166ac6146a64f2cab19418fa9ced6c1` at 60 FPS, the first return draw
+had the largest wrist gap in all four moving reloads, 154–188 mm.
+The wrist entered a sustained hold within 1 mm in 250–317 ms, down
+from 617–618 ms, and finished within 0.05 mm. Before the reload, the
+held wrist stayed within 0.12 mm of the grip. All six shell positions
+started within 0.27 mm of the current port. The first draw followed
+the pump event within 4.4 ms. Both Steady Arms settings were tested.
+[Game-speed comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/punisher-regrip-60/punisher-regrip-comparison.mp4) ·
+[Regrip and shell comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/punisher-regrip-60/punisher-regrip-comparison.json)
+
+The `ff6c0a2` build ran four fitted Liberator bursts at 120 FPS in
+session `f8008d0b900e4488b6ce533c99724712`. Each burst moved forward while
 reversing strafe and turning. Both directions ran with Steady Arms on
 and off. All 40 first casing submissions matched the current port to
 the reporting precision. The previous port was 9.38–31.29 mm away.

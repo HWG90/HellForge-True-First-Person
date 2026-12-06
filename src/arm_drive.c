@@ -229,6 +229,7 @@ typedef struct Api { uint64_t set_local, update_unit; } Api;
 #define DILIGENCE_RESOURCE UINT64_C(0x03e67a19b07c6523)
 #define LIBERATOR_RESOURCE UINT64_C(0x968211c0033dce64)
 #define PENETRATOR_RESOURCE UINT64_C(0x43cb1033961a2276)
+#define PUNISHER_RESOURCE UINT64_C(0x41eac4a03987faa0)
 enum { VAULT_ROOT_SLOT = TFP_GRAFT_JOINTS, OWNED_LOCALS = TFP_GRAFT_JOINTS + 1 };
 #define VAULT_ROOT_BIT (UINT64_C(1) << VAULT_ROOT_SLOT)
 typedef struct VisArm { uintptr_t object; uint32_t ref, nodes, node; } VisArm; /* round 67: an arm unit and its bone on the rig's left hand (UINT32_MAX: none) */
@@ -477,7 +478,7 @@ static struct {
   struct {
     bool on;                 /* this draw is measured: the units below are of it */
     bool tree_on;            /* round 73: the gun's units of this draw are measured (the float), with or without a fitted grip */
-    bool diligence_vertical, adjudicator_vertical_grip, penetrator_vertical;
+    bool diligence_vertical, adjudicator_vertical_grip, penetrator_vertical, punisher_pump;
     uintptr_t world;
     uintptr_t rig, rig_worlds, grip, camera, gun, body;
     uint32_t rig_ref, grip_ref, grip_node, camera_ref, gun_ref, body_ref;
@@ -2400,7 +2401,7 @@ static void vis_begin(const Units *u, bool drive_on) {
   uint32_t why;
   d.vis.on = false, d.vis.has_written = false, d.vis.has_entry_wrist = false, d.vis.diligence_vertical = false;
   d.vis.adjudicator_vertical_grip = false;
-  d.vis.penetrator_vertical = false;
+  d.vis.penetrator_vertical = d.vis.punisher_pump = false;
   d.grip.fingers.fitted_grasp = false;
   d.grip.fingers.wrapped_liberator_grip = false;
   d.vis.grip = 0, d.vis.entry_node_m = d.vis.entry_m = d.vis.entry_own_m = INFINITY;
@@ -2442,15 +2443,20 @@ static void vis_begin(const Units *u, bool drive_on) {
   const bool standard_vertical = grip_node == 8 && standard_vertical_grip(grip);
   d.grip.fingers.fitted_grasp = standard_vertical && !d.grip.pose_on && d.grip.fingers.ok;
   const bool flashlight_vertical = grip_node == 8 && flashlight_vertical_grip(grip);
-  const bool known_weapon = (standard_vertical || flashlight_vertical) && u->weapon_descriptor &&
+  uint32_t grip_nodes;
+  const bool pump = grip_node == 6 && u32(grip + L_UNIT_NODES, &grip_nodes) && grip_nodes == 11;
+  const bool known_weapon = (standard_vertical || flashlight_vertical || pump) && u->weapon_descriptor &&
       rd(u->weapon_descriptor, &weapon_asset, sizeof weapon_asset);
   d.grip.fingers.wrapped_liberator_grip = standard_vertical && known_weapon && weapon_asset == LIBERATOR_RESOURCE;
   d.vis.penetrator_vertical = standard_vertical && known_weapon && weapon_asset == PENETRATOR_RESOURCE &&
       rd(u->weapon + L_UNIT_RESOURCE, &receiver_asset, sizeof receiver_asset) && receiver_asset == LIBERATOR_RESOURCE;
   d.vis.diligence_vertical = standard_vertical && known_weapon && weapon_asset == DILIGENCE_RESOURCE &&
       rd(u->weapon + L_UNIT_RESOURCE, &receiver_asset, sizeof receiver_asset) && receiver_asset == DILIGENCE_RESOURCE;
-  d.vis.adjudicator_vertical_grip = known_weapon && weapon_asset == ADJUDICATOR_RESOURCE &&
+  d.vis.adjudicator_vertical_grip = (standard_vertical || flashlight_vertical) && known_weapon &&
+      weapon_asset == ADJUDICATOR_RESOURCE &&
       rd(u->weapon + L_UNIT_RESOURCE, &receiver_asset, sizeof receiver_asset) && receiver_asset == ADJUDICATOR_RESOURCE;
+  d.vis.punisher_pump = pump && known_weapon && weapon_asset == PUNISHER_RESOURCE &&
+      rd(u->weapon + L_UNIT_RESOURCE, &receiver_asset, sizeof receiver_asset) && receiver_asset == PUNISHER_RESOURCE;
   d.vis.on = true, d.vis.rig = u->rig, d.vis.rig_ref = u->rig_ref, d.vis.rig_worlds = rig_worlds, d.vis.camera = u->camera, d.vis.camera_ref = u->camera_ref;
   d.vis.body = u->body, d.vis.body_ref = u->body_ref;
   d.vis.grip = grip, d.vis.grip_ref = grip_ref, d.vis.grip_node = grip_node, d.vis.gun = u->weapon, d.vis.gun_ref = u->weapon_ref;
@@ -2578,6 +2584,13 @@ static bool aimed_reload_carry(const Units *u, TfpGraftMatrix pose[3]) {
     pose[2] = d.plant.locals[TFP_OG_HAND];
   }
   return true;
+}
+
+static bool continue_hip_regrip(const Units *u, bool was_returning, float approach) {
+  /* The pump may already be close to the wrist when the reload flag clears.
+   * Finish the owned reach in grip space so the joints do not swing it away. */
+  return was_returning && d.grip.ik.return_owned && d.grip.ik.active && d.grip.reload_return_gap > .025f &&
+      (approach > TFP_RELOAD_GRIP_APPROACH_M || d.vis.punisher_pump) && aimed_reload_carry(u, NULL);
 }
 
 /* Advance the wrist path only as far as the arm can turn this frame.
@@ -2980,11 +2993,9 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   const uint64_t reload_pose_at = d.grip.aim_reload.reload_pose_at;
   const bool can_land = guided && (reloading || reload_pose_at) &&
                         ((aiming && d.grip.aim_reload.has_hold) || aimed_reload_carry(u, NULL));
-  /* Finish a long hip return from the last displayed arm after the
-   * reload clears. A wrist already close to the grip keeps its blend. */
-  if (guided && !reloading && !aiming && !was_aimed && !d.grip.action && !d.fire && was_returning &&
-      d.grip.ik.return_owned && d.grip.ik.active && d.grip.reload_return_gap > .025f &&
-      approach > TFP_RELOAD_GRIP_APPROACH_M && aimed_reload_carry(u, NULL)) {
+  /* Finish the hip reach from the last displayed arm after reload clears. */
+  if (guided && !reloading && !aiming && !was_aimed && !d.grip.action && !d.fire &&
+      continue_hip_regrip(u, was_returning, approach)) {
     d.grip.aim_reload.departed = true;
     d.grip.aim_reload.forward_hip = true;
   }
@@ -3570,7 +3581,6 @@ static void hand_trace_reach(const Units *u, const TfpGraftMatrix *root, const T
 
 #define EJECTOR UINT32_C(0x789b7d63)
 #define EJECTOR_SOCKET UINT32_C(0xdc0a2993)
-#define PUNISHER UINT64_C(0x41eac4a03987faa0)
 #define DEADEYE UINT64_C(0xe6d932be83729076)
 /* Keep sub-millimetre pose noise from rewriting an already seated emitter. */
 #define CASING_PORT_TOLERANCE_M .00025f
@@ -3605,7 +3615,7 @@ static uint32_t casing_socket(uint64_t resource, uint64_t receiver) {
     return receiver == UINT64_C(0x4e4a613eb9bf5c24) ? EJECTOR : 0;
   if (receiver != resource) return 0;
   switch (resource) {
-  case PUNISHER: return EJECTOR;                           /* SG-8 Punisher */
+  case PUNISHER_RESOURCE: return EJECTOR;                  /* SG-8 Punisher */
   case UINT64_C(0x46183b50961d1328): return EJECTOR;        /* SG-225 Breaker */
   case ADJUDICATOR_RESOURCE: return EJECTOR;               /* BR-14 Adjudicator */
   case LIBERATOR_RESOURCE: return EJECTOR_SOCKET;          /* AR-23 Liberator */
@@ -3670,14 +3680,14 @@ static bool casing_binding(CasingBinding *binding, CasingSample sample) {
    * For an authored socket, establish the held receiver and its effect at
    * the watch before accepting a shoulder scene or scoped handoff. */
   binding->socket = casing_socket(resource, unit_resource);
-  binding->pump = resource == PUNISHER;
+  binding->pump = resource == PUNISHER_RESOURCE;
   binding->shoulder = s.shoulder_aim;
   if (s.shoulder_aim && (sample == CASING_MOVE ||
       (sample == CASING_SCENE && !binding->socket && !d.casing_watch.shoulder && !d.casing_watch.scoped)))
     return false;
   /* The Punisher pump and Deadeye lever can emit the fired shell after
    * loading begins. The emitter and receiver must still prove ownership. */
-  if (s.reloading && resource != PUNISHER && resource != DEADEYE) return false;
+  if (s.reloading && resource != PUNISHER_RESOURCE && resource != DEADEYE) return false;
   binding->descriptor = descriptor;
   binding->resource = resource;
   binding->receiver_resource = unit_resource;
