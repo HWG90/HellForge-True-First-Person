@@ -893,3 +893,32 @@ in the recorded poses. Penetration and live verification remain open.
 [Matched measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/scope-release-magazine-handoff.QpxvPcnE/matched-pickup.json) ·
 [Half-speed comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/scope-release-magazine-handoff.QpxvPcnE/scope-release-pickup-comparison.mp4) ·
 [Offline translation sweep](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/scope-release-magazine-handoff.QpxvPcnE/offline-pickup-offsets.json)
+
+### Extended-magazine pickup validation for RC59
+
+The tested build brings the extended magazine 12 mm toward the
+fingers on early scope release and eases that adjustment out over
+120 ms from pickup. The fitted Penetrator ran both forward diagonals
+at 120° hip FOV in Riggs’ Room. Across 28 visible insertion draws at
+30 FPS and 100 at 120 FPS, the median sampled surface gap was zero
+from the first visible draw through seating. The ordinary moving
+reload control kept contact across all eight visible insertion draws.
+All five reloads chambered a round, spent a spare and ended with
+46 rounds.
+
+The glove and magazine still overlap in the recorded
+geometry. Over the first 130 ms of visible pickup, the greatest
+per-draw median vertex depth in the magazine’s outer shell was
+3.15 mm at 30 FPS and 8.36 mm at 120 FPS. The latter occurred
+126 ms after the first visible draw, once the added adjustment
+had run out. The captures establish pickup contact for the tested
+weapon, fitting and camera settings.
+
+Both RC59 archives imported into isolated HellForge installs with
+the tested DLL. The TFP-only archive replaced RC58 and preserved
+all 47 installed companion files.
+
+[30 FPS insertion measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/scope-pickup-fit-replay.1IsnVrqa/penetrator-visible-magazine-seat.json) ·
+[120 FPS insertion measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/scope-pickup-fit-120fps.qu1W71PF/penetrator-visible-magazine-seat.json) ·
+[RC58 and RC59 pickup footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/scope-pickup-fit-replay.1IsnVrqa/scope-release-pickup-comparison.mp4) ·
+[Final archive checks](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/scope-pickup-fit-replay.1IsnVrqa/final-import-check/verified-imports.json)
