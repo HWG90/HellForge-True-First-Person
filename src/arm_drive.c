@@ -468,7 +468,7 @@ static struct {
   struct {
     bool on;                 /* this draw is measured: the units below are of it */
     bool tree_on;            /* round 73: the gun's units of this draw are measured (the float), with or without a fitted grip */
-    bool diligence_vertical, adjudicator_vertical_grip;
+    bool diligence_vertical, adjudicator_vertical_grip, penetrator_vertical;
     uintptr_t world;
     uintptr_t rig, rig_worlds, grip, camera, gun, body;
     uint32_t rig_ref, grip_ref, grip_node, camera_ref, gun_ref, body_ref;
@@ -2390,6 +2390,7 @@ static void vis_begin(const Units *u, bool drive_on) {
   uint32_t why;
   d.vis.on = false, d.vis.has_written = false, d.vis.has_entry_wrist = false, d.vis.diligence_vertical = false;
   d.vis.adjudicator_vertical_grip = false;
+  d.vis.penetrator_vertical = false;
   d.grip.fingers.fitted_grasp = false;
   d.grip.fingers.wrapped_liberator_grip = false;
   d.vis.grip = 0, d.vis.entry_node_m = d.vis.entry_m = d.vis.entry_own_m = INFINITY;
@@ -2434,6 +2435,8 @@ static void vis_begin(const Units *u, bool drive_on) {
   const bool known_weapon = (standard_vertical || flashlight_vertical) && u->weapon_descriptor &&
       rd(u->weapon_descriptor, &weapon_asset, sizeof weapon_asset);
   d.grip.fingers.wrapped_liberator_grip = standard_vertical && known_weapon && weapon_asset == LIBERATOR_RESOURCE;
+  d.vis.penetrator_vertical = standard_vertical && known_weapon && weapon_asset == PENETRATOR_RESOURCE &&
+      rd(u->weapon + L_UNIT_RESOURCE, &receiver_asset, sizeof receiver_asset) && receiver_asset == LIBERATOR_RESOURCE;
   d.vis.diligence_vertical = standard_vertical && known_weapon && weapon_asset == DILIGENCE_RESOURCE &&
       rd(u->weapon + L_UNIT_RESOURCE, &receiver_asset, sizeof receiver_asset) && receiver_asset == DILIGENCE_RESOURCE;
   d.vis.adjudicator_vertical_grip = known_weapon && weapon_asset == ADJUDICATOR_RESOURCE &&
@@ -2762,7 +2765,7 @@ static bool diligence_departure_pacing(void);
 enum { DILIGENCE_RETURN_FADE_MS = 160, DILIGENCE_RETURN_END_MS = 210 };
 enum { DILIGENCE_HIP_CLEARANCE_FADE_MS = 265, DILIGENCE_HIP_CLEARANCE_END_MS = 360 };
 enum { LIBERATOR_EMPTY_RETURN_FADE_MS = 260, LIBERATOR_EMPTY_RETURN_END_MS = 360 };
-enum { LIBERATOR_REGRIP_MS = 200, LIBERATOR_REGRIP_HANDOFF_MS = 580 };
+enum { LIBERATOR_REGRIP_MS = 200, PENETRATOR_REGRIP_MS = 235, LIBERATOR_REGRIP_HANDOFF_MS = 580 };
 
 static bool diligence_chambered_return(void) {
   return d.vis.diligence_vertical && d.grip.aim_reload.chambered_return;
@@ -2784,9 +2787,12 @@ static bool liberator_empty_grip_return(void) {
   return d.grip.aim_reload.grip_return_at && d.grip.aim_reload.liberator_empty_return;
 }
 
-static bool liberator_chambered_grip_return(void) {
-  return d.grip.aim_reload.chambered_return && d.grip.fingers.wrapped_liberator_grip &&
-      !d.grip.thumb_straight;
+static bool liberator_guided_grip_return(void) {
+  const EmptyGripHold *hold = &d.grip.aim_reload.empty_hold;
+  return !d.grip.thumb_straight &&
+      ((d.grip.fingers.wrapped_liberator_grip && d.grip.aim_reload.chambered_return) ||
+       (d.vis.penetrator_vertical && (d.grip.aim_reload.chambered_return || hold->magazine_unchambered ||
+          hold->chambered || d.grip.reload_arm_pace.timing.liberator.history.start)));
 }
 
 static void note_grip_return_draw(void) {
@@ -2800,7 +2806,7 @@ static void note_grip_return_draw(void) {
 
 static uint64_t grip_return_end_ms(void) {
   if (liberator_empty_grip_return()) return LIBERATOR_EMPTY_RETURN_END_MS;
-  if (liberator_chambered_grip_return() && d.grip.reload_arm_pace.timing.liberator.history.start)
+  if (liberator_guided_grip_return() && d.grip.reload_arm_pace.timing.liberator.history.start)
     return LIBERATOR_REGRIP_HANDOFF_MS;
   if (d.grip.aim_reload.diligence_hip_return) return DILIGENCE_HIP_CLEARANCE_END_MS;
   return diligence_chambered_return() ? DILIGENCE_RETURN_END_MS : 120;
@@ -2889,7 +2895,8 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   }
   if (!guided || aiming || was_aimed || d.fire) d.grip.hip_reload_at = 0;
   else if (reloading) d.grip.hip_reload_at = d.now;
-  const bool empty_grip_supported = (d.vis.diligence_vertical && d.grip.fingers.fitted_grasp) ||
+  const bool empty_grip_supported = ((d.vis.diligence_vertical ||
+       (d.vis.penetrator_vertical && !d.grip.thumb_straight)) && d.grip.fingers.fitted_grasp) ||
       (d.vis.adjudicator_vertical_grip && d.grip.fingers.ok && !d.grip.pose_on &&
        (aimed_reload || d.grip.aim_reload.empty_hold.seated));
   const bool watch_empty_grip = empty_grip_supported && d.grip.reload_start_ammo == RELOAD_AMMO_EMPTY;
@@ -4907,28 +4914,45 @@ static void draw_reload_arm_sample(TfpGraftLocal *target, const TfpGraftMatrix *
       tfp_graft_set_local(&target[d.grip.fingers.joint[digit][bone]], &shown->fingers[digit][bone]);
 }
 
-/* The chambered reload swings past the front of the grip. Guide the wrist
- * under it from the displayed approach, so a late Aim press cannot take
- * the hand back through the grip. All points are in the fitting's frame. */
+/* Guide the wrist under the grip from the displayed approach. A late Aim
+ * press can pull the stock wrist back through the handle. On the empty
+ * Penetrator the support hand can hold the grip while the bolt cycles.
+ * All points are in the fitting's frame. */
 static void regrip_liberator(TfpGraftLocal *target, const TfpGraftMatrix *mount) {
   ReloadPaceTiming *history = &d.grip.reload_arm_pace.timing.liberator.history;
-  if (d.hold || d.fire || d.sprinting) history->finished = true;
+  const bool bolt_cycle = d.vis.penetrator_vertical && !d.grip.aim_reload.chambered_return;
+  if (d.hold || d.fire || d.sprinting) {
+    if (history->start) history->finished = true;
+    apply_grip_return_pose(target, mount);
+    return;
+  }
   if (!history->start || history->finished) {
     apply_grip_return_pose(target, mount);
-    if (history->finished || d.grip.reload_start_ammo != RELOAD_AMMO_CHAMBERED) return;
+    if (history->finished ||
+        d.grip.reload_start_ammo != (bolt_cycle ? RELOAD_AMMO_EMPTY : RELOAD_AMMO_CHAMBERED)) return;
     ReloadArmSample start;
     read_reload_arm_sample(&start, target, mount);
     const float *wrist = start.wrist.values + 12;
-    if (!tfp_graft_rigid(&start.wrist) || wrist[0] < -.096f || wrist[0] > -.071f ||
-        wrist[1] < .043f || wrist[1] > .067f || wrist[2] < -.068f || wrist[2] > -.042f) return;
+    if (!tfp_graft_rigid(&start.wrist)) return;
+    if (bolt_cycle) {
+      if (wrist[0] < -.160f || wrist[0] > -.108f || wrist[1] < .024f || wrist[1] > .051f ||
+          wrist[2] < -.018f || wrist[2] > .015f) return;
+    } else {
+      /* The Penetrator approaches the same handle from farther below. */
+      const float center_x = d.vis.penetrator_vertical ? -.095f : -.0835f;
+      const float center_y = d.vis.penetrator_vertical ? .071f : .055f;
+      if (fabsf(wrist[0] - center_x) > .0125f || fabsf(wrist[1] - center_y) > .012f ||
+          fabsf(wrist[2] + .055f) > .013f) return;
+    }
     record_reload_arm_sample(history, &start, target);
     history->start = d.now;
     return;
   }
 
   const uint64_t age = d.now - history->start;
+  const unsigned duration = d.vis.penetrator_vertical ? PENETRATOR_REGRIP_MS : LIBERATOR_REGRIP_MS;
   const TfpGraftMatrix *seat = &tfp_vertical_grip_wrist;
-  if (age >= LIBERATOR_REGRIP_MS) {
+  if (age >= duration && (!bolt_cycle || !d.grip.aim_reload.empty_hold.reloading)) {
     ReloadArmSample live;
     read_reload_arm_sample(&live, target, mount);
     float gap, turn;
@@ -4942,20 +4966,25 @@ static void regrip_liberator(TfpGraftLocal *target, const TfpGraftMatrix *mount)
   }
 
   const ReloadArmSample *start = reload_arm_sample(history, 0);
-  const double t = fmin(1, (double)age / LIBERATOR_REGRIP_MS), u = 1 - t;
+  const double t = fmin(1, (double)age / duration), u = 1 - t;
   TfpGraftMatrix wrist;
-  if (!mix(&start->wrist, seat, (float)diligence_regrip_ease(t / .92), &wrist)) return;
+  const double turn_fraction = bolt_cycle ? .72 : .92;
+  if (!mix(&start->wrist, seat, (float)diligence_regrip_ease(t / turn_fraction), &wrist)) return;
   const double from_offset[] = {.022, .060, .019}, to_offset[] = {-.004, .041, -.001};
+  const double bolt_from[] = {.042, .042, .011}, bolt_to[] = {-.0095, .0443, .0085};
+  const double *departure = bolt_cycle ? bolt_from : from_offset;
+  const double *arrival = bolt_cycle ? bolt_to : to_offset;
   for (unsigned i = 0; i < 3; ++i) {
     const double from = start->wrist.values[12+i], to = seat->values[12+i];
-    wrist.values[12+i] = (float)(u*u*u*from + 3*t*u*u*(from+from_offset[i]) +
-                                3*t*t*u*(to+to_offset[i]) + t*t*t*to);
+    wrist.values[12+i] = (float)(u*u*u*from + 3*t*u*u*(from+departure[i]) +
+                                3*t*t*u*(to+arrival[i]) + t*t*t*to);
   }
   plant_arm_to_wrist(0, &wrist, mount, target, -1, true, 0, NULL);
   for (unsigned digit = 0; digit < TFP_GF_FINGERS; ++digit)
     for (unsigned bone = 0; bone < 3; ++bone)
       tfp_graft_set_local(&target[d.grip.fingers.joint[digit][bone]], &start->fingers[digit][bone]);
-  tfp_fitted_grip_fingers(&d.grip.fingers, target, diligence_regrip_ease(t), TFP_GF_FINGERS);
+  const double close = bolt_cycle ? (t - .54) / .46 : t;
+  tfp_fitted_grip_fingers(&d.grip.fingers, target, diligence_regrip_ease(close), TFP_GF_FINGERS);
 }
 
 /* Limit travel along the rendered path in grip space. Angular and linear
@@ -5192,7 +5221,7 @@ static void clear_vertical_grip_on_reload(TfpGraftLocal *target, const TfpGraftM
     clear_diligence_departure(target, &mount);
   if (d.grip.fingers.fitted_grasp) {
     if (d.grip.aim_reload.grip_return_at) {
-      if (liberator_chambered_grip_return()) regrip_liberator(target, &mount);
+      if (liberator_guided_grip_return()) regrip_liberator(target, &mount);
       else apply_grip_return_pose(target, &mount);
       if (d.grip.thumb_straight && d.grip.aim_reload.has_straight_thumb)
         return_straight_thumb(target, &mount);
@@ -5211,7 +5240,7 @@ static void clear_vertical_grip_on_reload(TfpGraftLocal *target, const TfpGraftM
   }
   if (d.grip.fingers.fitted_grasp && d.grip.fingers.wrapped_liberator_grip)
     pace_liberator_magazine_release(target, &mount);
-  keep_empty_grip_hold(target, &mount);
+  if (!d.vis.penetrator_vertical) keep_empty_grip_hold(target, &mount);
 }
 
 /* The measured entry to the fitted Diligence's clear return from the bolt.

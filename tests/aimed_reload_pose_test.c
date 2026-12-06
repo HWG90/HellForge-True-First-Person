@@ -775,12 +775,14 @@ static bool liberator_magazine_release_rejoins_before_the_next_reach(bool empty,
   return empty ? history->start && history->finished : !history->start;
 }
 
-static bool liberator_chambered_regrip_ignores_a_retreat(void) {
+static bool liberator_regrip_ignores_a_retreat(bool penetrator, bool bolt_cycle) {
   static const TfpGraftMatrix mount = {.values = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1}};
   const TfpGraftMatrix base = reach_wrist(aimed);
   TfpGraftLocal pose[TFP_GRAFT_JOINTS] = {0};
   const unsigned joints[] = {TFP_OG_UPPER, TFP_OG_FORE, TFP_OG_HAND};
   memset(&d, 0, sizeof d);
+  d.vis.penetrator_vertical = penetrator;
+  d.grip.fingers.wrapped_liberator_grip = !penetrator;
   d.map.parent[TFP_OG_UPPER] = TFP_GRAFT_RIG_ROOT;
   d.map.parent[TFP_OG_FORE] = 10;
   d.map.parent[TFP_OG_HAND] = RIG_ELBOW;
@@ -791,15 +793,31 @@ static bool liberator_chambered_regrip_ignores_a_retreat(void) {
       tfp_graft_set_local(&pose[joint], &mount);
     }
   for (unsigned i = 0; i < 3; ++i) tfp_graft_set_local(&pose[joints[i]], &aimed[i]);
-  const float raw_approach[] = {-.105f, .046f, -.070f};
+  const float raw_approach[] = {
+    bolt_cycle ? -.158f : (penetrator ? -.118f : -.105f),
+    bolt_cycle ? .027f : (penetrator ? .065f : .046f),
+    bolt_cycle ? -.005f : -.070f,
+  };
   for (unsigned i = 0; i < 3; ++i)
     pose[TFP_OG_UPPER].position[i] += raw_approach[i] - base.values[12+i];
   const TfpGraftLocal retreat_shoulder = pose[TFP_OG_UPPER];
   d.now = 1000;
-  d.grip.reload_start_ammo = RELOAD_AMMO_CHAMBERED;
+  d.grip.reload_start_ammo = bolt_cycle ? RELOAD_AMMO_EMPTY : RELOAD_AMMO_CHAMBERED;
   d.grip.aim_reload.grip_return_at = d.now;
-  regrip_liberator(pose, &mount);
+  d.grip.aim_reload.chambered_return = !bolt_cycle;
+  d.grip.aim_reload.empty_hold.reloading = bolt_cycle;
+  if (bolt_cycle && liberator_guided_grip_return()) return false;
+  d.grip.aim_reload.empty_hold.magazine_unchambered = bolt_cycle;
+  if (!liberator_guided_grip_return()) return false;
   ReloadPaceTiming *history = &d.grip.reload_arm_pace.timing.liberator.history;
+  TfpGraftLocal before[TFP_GRAFT_JOINTS];
+  memcpy(before, pose, sizeof before);
+  d.fire = true;
+  regrip_liberator(pose, &mount);
+  if (history->finished || history->start) return false;
+  d.fire = false;
+  memcpy(pose, before, sizeof before);
+  regrip_liberator(pose, &mount);
   ReloadArmSample shown;
   read_reload_arm_sample(&shown, pose, &mount);
   if (history->start != d.now || history->count != 1) {
@@ -808,9 +826,10 @@ static bool liberator_chambered_regrip_ignores_a_retreat(void) {
     return false;
   }
   TfpGraftMatrix previous = shown.wrist;
-  for (unsigned frame = 1; frame <= 7; ++frame) {
+  const unsigned frames = penetrator ? 8 : 7;
+  for (unsigned frame = 1; frame <= frames; ++frame) {
     pose[TFP_OG_UPPER] = retreat_shoulder;
-    pose[TFP_OG_UPPER].position[0] += .008f * frame;
+    pose[TFP_OG_UPPER].position[0] += (bolt_cycle ? .015f : .008f) * frame;
     turn_grip_joint(&pose[TFP_OG_FORE], &aimed[1], 2, -6. * frame);
     tfp_graft_set_local(&pose[TFP_OG_HAND], &aimed[2]);
     d.now = history->start + 33*frame;
@@ -833,6 +852,12 @@ static bool liberator_chambered_regrip_ignores_a_retreat(void) {
   d.grip.finger_weight = 1;
   ++d.now;
   regrip_liberator(pose, &mount);
+  if (bolt_cycle) {
+    if (history->finished) return false;
+    d.grip.aim_reload.empty_hold.reloading = false;
+    ++d.now;
+    regrip_liberator(pose, &mount);
+  }
   return history->finished;
 }
 
@@ -1055,8 +1080,9 @@ int main(void) {
     fputs("The Liberator magazine release lost continuity or changed a chambered reload.\n", stderr);
     return 1;
   }
-  if (!liberator_chambered_regrip_ignores_a_retreat()) {
-    fputs("The Liberator's chambered return failed to hold the fitted grip through the native retreat.\n", stderr);
+  if (!liberator_regrip_ignores_a_retreat(false, false) || !liberator_regrip_ignores_a_retreat(true, false) ||
+      !liberator_regrip_ignores_a_retreat(true, true)) {
+    fputs("The Liberator return failed to hold the fitted grip through the native retreat.\n", stderr);
     return 1;
   }
   if (!diligence_departure_rejoins_before_magazine_moves()) {
