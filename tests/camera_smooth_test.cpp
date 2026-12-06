@@ -373,7 +373,10 @@ int main() {
 
   // A standing strafe at 30 FPS can advance the rig a full 123 mm
   // after the setter. Only carry a stride that matches the head draws.
-  for (float sideways : {0.f, .04f}) {
+  const struct { float sideways; uint32_t mask; bool changed_weapon; } standing_draws[] = {
+    {0, 2, false}, {.04f, 0, false}, {0, 2, true}, {0, 0x20, false},
+  };
+  for (const auto &scenario : standing_draws) {
     fresh(true, true);
     const float stride = .123f;
     Game g; g.pose(3, -2, .5f, 0, 1.5f); g.look(0, 0); g.hip(); g.begin();
@@ -388,11 +391,11 @@ int main() {
     }
     const float before = rendered[0];
     g.pose(3+6*stride, -2, .5f, 0, 1.5f); g.hip(2); g.frame(29.3);
-    g.pose(3+7*stride, -2+sideways, .5f, 0, 1.5f); g.eye[1] -= .10f; g.native(); W.apply(g.s, 0);
+    g.pose(3+7*stride, -2+scenario.sideways, .5f, 0, 1.5f); g.eye[1] -= .10f; g.native(); W.apply(g.s, 0);
     clock_ms += 4;
     std::memcpy(rendered, g.s.rig + 12, 12);
     const bool held = tfp_camera_draw_entry_begin(world, camera, &entry);
-    CHECK(held == (sideways == 0));
+    CHECK(held == (scenario.sideways == 0));
     if (held) {
       CHECK(std::fabs(rendered[0]-before-stride) < .0003f);
       CHECK(tfp_camera_draw_entry_end(&entry));
@@ -409,6 +412,24 @@ int main() {
       CHECK(tfp_camera_draw_entry_end(&entry));
     }
     CHECK(std::memcmp(rendered, raw, sizeof raw) == 0);
+
+    // The swap bit can return after the new rig has already rendered.
+    // An unrelated action or different weapon cannot keep this offset.
+    if (held) {
+      g.pose(3+8*stride, -2, .5f, 0, 1.5f); g.native(scenario.mask);
+      if (scenario.changed_weapon) ++g.s.request[2];
+      g.frame(29.3);
+      clock_ms += 4;
+      const float next[] = {g.shown[0]+stride, g.shown[1], g.shown[2]};
+      std::memcpy(rendered, next, sizeof next);
+      const bool continued = tfp_camera_draw_entry_begin(world, camera, &entry);
+      CHECK(continued == (scenario.mask == 2 && !scenario.changed_weapon));
+      if (continued) {
+        CHECK(std::fabs(next[0]-rendered[0]-stride*.5f) < .001f);
+        CHECK(tfp_camera_draw_entry_end(&entry));
+      }
+      CHECK(std::memcmp(rendered, next, sizeof next) == 0);
+    }
     g.end();
     g.s.camera_split = true;
     W.apply(g.s, 0);

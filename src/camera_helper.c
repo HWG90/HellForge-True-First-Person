@@ -314,7 +314,7 @@ static float veil_eye_last[3]; static double veil_eye_tick; static bool veil_eye
  * Values belong to the policy lock. The flag keeps settled native draws out. */
 static struct {
   uint64_t world, camera, context;
-  uint32_t body;
+  uint32_t body, weapon;
   double head_at, step_ms, follow_at, follow_last, follow_ms;
   float eye[3], step[3], offset[3], speed;
   float root[3], root_step[3];
@@ -3104,6 +3104,7 @@ static bool pace_draw_entry(Policy *p, double tick, TfpCameraDrawEntry *entry, b
   draw_move.speed = last_step / (float)previous_dt;
   draw_move.follow_at = draw_move.follow_last = tick;
   draw_move.long_stride = long_stride;
+  draw_move.weapon = p->current_weapon;
   /* Release over at least four recent draw intervals. */
   draw_move.follow_ms = fmin(slow_draw ? 4*CROUCH_ENTRY_DRAW_MS : 96.0, fmax(42.0, 4*previous_dt));
   return true;
@@ -3122,17 +3123,25 @@ static bool follow_matches_setter(const float *eye, double dt) {
   return along >= .8f * apart * draw_move.speed * (float)draw_move.step_ms;
 }
 
+static bool draw_entry_follow_allowed(const Policy *p) {
+  /* The swap bit can return while the incoming weapon still owns the
+   * native camera. Finish its active stride carry while that weapon holds it. */
+  const bool same_swap = draw_move.long_stride && p->control_mask == 2
+      && p->current_weapon && p->current_weapon == draw_move.weapon;
+  return p->safe && p->lock_now && (p->control_mask == 0 || same_swap)
+      && !p->lock_off_foot && !p->lock_down && !p->full_ads && !p->shoulder && !p->fire && !p->ads_gap_active;
+}
+
 static bool draw_entry_follow_pose(Policy *p, double tick, TfpCameraDrawEntry *entry, bool rebased) {
   const double age = tick-draw_move.follow_at, dt = tick-draw_move.follow_last;
   const double max_dt = draw_move.step_ms > 26.0 ? CROUCH_ENTRY_DRAW_MS : 26.0;
   if (!(age > 0 && age < draw_move.follow_ms && dt > 0 && dt <= max_dt)
-      || !same_draw_motion(p, entry) || !p->safe || !p->lock_now || p->control_mask != 0
-      || p->lock_off_foot || p->lock_down || p->full_ads || p->shoulder || p->fire || p->ads_gap_active
+      || !same_draw_motion(p, entry) || !draw_entry_follow_allowed(p)
       || !(veil_eye_known && tick >= veil_eye_tick && tick-veil_eye_tick <= 26.0)) return false;
   if (!rebased) {
     float pose[16], current[3];
     uint8_t physics;
-    if (owner_status(p, false) != OK || !dispatch_owned(p) || !on_foot(p)
+    if (owner_status(p, false) != OK || !draw_entry_follow_allowed(p) || !dispatch_owned(p) || !on_foot(p)
         || !value(p->c.avatar_owner + B_AVATAR_PHYSICS + (uint64_t)p->c.avatar_index * B_AVATAR_PHYSICS_STRIDE, physics)
         || (physics & 0x10)
         || !read_draw_entry_pose(p, entry, pose) || !follow_matches_setter(pose + 12, dt)

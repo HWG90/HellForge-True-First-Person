@@ -11586,6 +11586,50 @@ quit cleanly and restored RC78 on a fresh launch.
 [Previous build measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-interruption-baseline.6JlBtx/interruption-results.json) ·
 [Paced build measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-interruption-paced.YQASal/interruption-results.json)
 
+Session `51a8c55074d2472984608797e73ada31` repeated the diagonal
+interruption with 430 ms more time on the sidearm. The diagnostic
+build recorded the draw decision with the same camera math. Native
+view entered on both weapons in both directions. The sidearm peaks
+were 155.51 mm going right with Steady Arms off and 151.85 mm going
+left with it on. The corresponding returns to the Liberator peaked
+at 154.93 and 159.23 mm. The position correction ran through the
+expected fade on all four attachments. The fitted support wrist
+returned to its grip 100–101 ms after the resumed reload ended,
+and both shots fired. The restored Adjudicator kept its original ammo.
+[Both weapon attachments at game speed](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/standing-sidearm-follow.F5ODYG/standing-attachments-30-fps.mp4) ·
+[Longer-hold measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/standing-sidearm-follow.F5ODYG/interruption-results.json)
+
+Session `b0d8be147b694810b331978369e093c8` repeated the original
+quicker swap. In both takes where the sidearm reached the native
+camera, control mask `2` returned at 65–67 ms into the draw
+correction. The camera, weapon and lock were still current. Blocking
+the follow on this frame dropped the rest of the offset and produced
+a 213–219 mm step. The follow now accepts this swap flag for the
+same incoming weapon during an active long-stride correction. It
+still verifies the fresh control and aim state, ownership, on-foot
+state and camera pose before writing. The regression also checks a
+different weapon and an unrelated action.
+[Quick-swap measurements before the fix](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/standing-sidearm-quick-follow.GlrLEn/interruption-results.json)
+
+In session `1a6431e525624cf1beb84ceb7ac3c824`, the patched diagnostic
+build kept the correction through mask `2` on all three quick sidearm
+attachments. Peak steps fell from 218.53 to 155.56 mm going right with
+Steady Arms off and from 213.06 to 152.63 mm on the matched leftward
+repeat with Steady Arms on. The additional leftward take peaked at
+151.93 mm. Return steps stayed at 150–155 mm and FOV stayed at 90°.
+Each reload consumed one spare and fired its follow-up shot. Regrip
+began at 100–134 ms after reload, one draw later in the two matched
+takes. The shot wrist remained within 0.08 mm of the fitted offset.
+The earlier take that stayed on the head camera throughout the sidearm
+interval remains a separate attachment-timing case. After all three
+captures finished and the Adjudicator was restored, the diagnostic
+session hit `helldivers2.exe+0x630132` while quitting. Sessions
+`b1a511bee2c142e38f878c873286950b` and `76ecfb0a440c420a8f36a13c851e52b2`
+recorded the same fault address, read address and top stack entries on
+earlier builds.
+[Quick-swap comparison at game speed](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/standing-sidearm-action-carry.EJ0zr4/quick-swap-camera-comparison.mp4) ·
+[Quick-swap measurements with the fix](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/standing-sidearm-action-carry.EJ0zr4/interruption-results.json)
+
 ### Fitted Penetrator reloads and return from the scope
 
 Riggs’ Room session `62a8084596434ebf8f2a1f2c1aa14d58` ran the integrated
