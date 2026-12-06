@@ -7135,6 +7135,30 @@ static void test_magazine_lift_chamber_at_entry(bool extended, bool start_aimed,
   put(AVATAR + FP_AVATAR_FLAGS + 6, (uint8_t[]){0}, 1);
   CHECK(tfp_arm_drive_carry_pool(WORLD, 228, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_IDLE);
   CHECK(!memcmp(native, skin.matrices, sizeof native));
+
+  /* A reload that starts in scope can use the same fitted seat after an
+   * early scope release. A replacement already handled in scope stays native. */
+  for (unsigned late_release = 0; late_release <= 1; ++late_release) {
+    tfp_arm_drive_set_magazine_lift(true, NULL);
+    reload_flag(false);
+    p64(object_of(FOREGRIP) + 0x1e0, object_of(OPTIC));
+    set_reload_ammo(&snapshot, 1, true);
+    put(snapshot.controller + 4, (uint8_t[]){1}, 1);
+    put(AVATAR + FP_AVATAR_FLAGS + 6, (uint8_t[]){1}, 1);
+    memcpy(skin.matrices, native, sizeof native);
+    CHECK(tfp_arm_drive_carry_pool(WORLD, 240, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_IDLE);
+    reload_flag(true);
+    CHECK(tfp_arm_drive_carry_pool(WORLD, 256, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_IDLE);
+    if (late_release) p64(object_of(FOREGRIP) + 0x1e0, object_of(LOOSE_GRIP));
+    CHECK(tfp_arm_drive_carry_pool(WORLD, 272, carry_unexpected_append, NULL) == TFP_CARRY_TRIAL_IDLE);
+    CHECK(!memcmp(native, skin.matrices, sizeof native));
+    put(snapshot.controller + 4, (uint8_t[]){0}, 1);
+    put(AVATAR + FP_AVATAR_FLAGS + 6, (uint8_t[]){0}, 1);
+    p64(object_of(FOREGRIP) + 0x1e0, object_of(LOOSE_GRIP));
+    CHECK(tfp_arm_drive_carry_pool(WORLD, 288, carry_unexpected_append, NULL) ==
+          (late_release ? TFP_CARRY_TRIAL_IDLE : TFP_CARRY_TRIAL_APPLIED));
+    CHECK((memcmp(native, skin.matrices, sizeof native) != 0) == !late_release);
+  }
   tfp_arm_drive_set_magazine_lift(false, NULL);
 }
 

@@ -5407,7 +5407,7 @@ typedef struct {
   uintptr_t world;
   uint32_t rig, receiver, original, replacement, body_node;
   TfpGraftMatrix seat;
-  bool reloading, chambered, finished;
+  bool reloading, chambered, scoped, finished;
 } MagazineLift;
 static bool magazine_lift_enabled;
 static TfpCarryAddWorker magazine_add_worker;
@@ -5545,11 +5545,12 @@ static void standard_magazine_grasp(const TfpGraftMatrix *body, const TfpGraftMa
  * seat is grip-relative and remains valid when the player changes aim. */
 static TfpCarryTrialResult magazine_lift_pool(const Units *u, const TfpSnapshot *s, TfpCarryIndexedWriter writer) {
   uint64_t resource;
-  if ((s->aiming && s->controller_active) || !u->weapon_descriptor ||
-      !rd(u->weapon_descriptor, &resource, sizeof resource) || (resource != LIBERATOR_RESOURCE && resource != PENETRATOR_RESOURCE)) {
+  if (!u->weapon_descriptor || !rd(u->weapon_descriptor, &resource, sizeof resource) ||
+      (resource != LIBERATOR_RESOURCE && resource != PENETRATOR_RESOURCE)) {
     magazine_lift = (MagazineLift){0};
     return TFP_CARRY_TRIAL_IDLE;
   }
+  const bool scoped = s->aiming && s->controller_active;
   if (magazine_lift.world != u->world || magazine_lift.rig != u->rig_ref || magazine_lift.receiver != u->weapon_ref)
     magazine_lift = (MagazineLift){.world=u->world, .rig=u->rig_ref, .receiver=u->weapon_ref};
   if (!s->reloading) {
@@ -5558,8 +5559,12 @@ static TfpCarryTrialResult magazine_lift_pool(const Units *u, const TfpSnapshot 
     magazine_lift.finished = false;
   } else if (!magazine_lift.reloading) {
     magazine_lift.chambered = reload_bolt_ammo(u) == RELOAD_AMMO_CHAMBERED;
+  } else if (scoped && !magazine_lift.scoped) {
+    /* Entering native scope gives it the rest of this reload. */
+    magazine_lift.finished = true;
   }
   magazine_lift.reloading = s->reloading;
+  magazine_lift.scoped = scoped;
   if (s->reloading && (!magazine_lift.original || !magazine_lift.chambered || magazine_lift.finished)) return TFP_CARRY_TRIAL_IDLE;
   Tree tree;
   if (!gun_tree(u, &tree)) return TFP_CARRY_TRIAL_IDLE;
@@ -5597,7 +5602,9 @@ static TfpCarryTrialResult magazine_lift_pool(const Units *u, const TfpSnapshot 
     return TFP_CARRY_TRIAL_IDLE;
   }
   if (body_node != magazine_lift.body_node || mag->ref == magazine_lift.original) return TFP_CARRY_TRIAL_IDLE;
-  if (magazine_lift.replacement && mag->ref != magazine_lift.replacement) {
+  /* Retain the seat for an early scope release. Once the replacement
+   * appears in scope, keep the native pickup through seating. */
+  if (scoped || (magazine_lift.replacement && mag->ref != magazine_lift.replacement)) {
     magazine_lift.finished = true;
     return TFP_CARRY_TRIAL_IDLE;
   }
