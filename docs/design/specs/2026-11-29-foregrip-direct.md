@@ -11260,6 +11260,28 @@ four takes. The camera helper test also exercised damping at
 [30 FPS damping comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-crouch-attach-damping-30/laser-crouch-damping-comparison.mp4) ·
 [Camera step measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-crouch-attach-damping-30/damping-results.json)
 
+During a continuous forward-right crouch walk, the first attached
+draw moved 132.55–133.28 mm while the body advanced about 67.6 mm
+per draw. The game applied two body updates between adjacent draws.
+The handoff now uses the previous displayed pace for crouched hip
+swaps through a 42 ms draw interval, then releases the offset over
+four recent draws. The rebase also carries a body translation when
+it matches the stride sampled by the setter.
+
+The matched 30 FPS route in Riggs’ Room, recorded in sessions
+`0770039d62e84f279b1b3a69326815d7` and
+`13bffe95440f4c3eb9223986f6b927c8`, reduced the first attached
+step to 65.47 mm with Steady Arms on and 66.56 mm with it off.
+The peaks later in the handoff were 87.34 and 88.15 mm. The largest
+changes between consecutive steps after the native setter took
+over fell from 87.65 to 14.75 mm and from 90.29 to 15.27 mm.
+The Adjudicator's support wrist reached five consecutive draws
+within 3 mm of the fitted grip target at about 233 ms in both
+builds. FOV stayed at 90° and every temporary draw write restored.
+[30 FPS diagonal swap comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-crouch-paced-diagonal-30/laser-crouch-paced-diagonal-comparison.mp4) ·
+[Control measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-crouch-diagonal-30/diagonal-results.json) ·
+[Paced draw measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-crouch-paced-diagonal-30/diagonal-results.json)
+
 
 ### Preserve the seated grip through the empty Liberator handoff
 

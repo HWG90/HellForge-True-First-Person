@@ -325,9 +325,10 @@ static struct {
   uint64_t context;
   uint32_t body, weapon;
   double head_at, started, sampled, drawn;
-  float eye[3], local[3], root[3], drawn_eye[3], drawn_root[3];
+  float eye[3], local[3], root[3], root_step[3], drawn_eye[3], drawn_root[3];
 } crouch_entry;
 static atomic_bool crouch_entry_on, crouch_entry_sampled, crouch_entry_damping_on;
+#define CROUCH_ENTRY_DRAW_MS 42.0
 #define CROUCH_ENTRY_HOLD_MS 100.0
 #define CROUCH_ENTRY_END_MS 215.0
 /* Round 55, THE ENTRY: what the last head-camera frame's eye shown was moved after the continuity (the veil, its
@@ -1597,6 +1598,11 @@ static bool crouch_entry_hip(const Policy *p) {
       && !p->fire && !p->ads_gap_active && !atomic_load_explicit(&dive_on, memory_order_relaxed);
 }
 
+static bool crouch_entry_from_head(const Policy *p, double tick) {
+  return crouch_entry.context == p->c.context && crouch_entry.body == p->c.body
+      && crouch_entry.head_at > 0 && tick >= crouch_entry.head_at && tick-crouch_entry.head_at <= 50.0;
+}
+
 /* A frame whose position argument is parent-local (the native view, or its last argument repeated). `given` is the
  * 16-byte argument about to be forwarded; true: `adjusted` holds the argument to forward instead. `sample`, when
  * valid, already holds this frame's proven body root and rig eye; otherwise they are read here (an action mask the
@@ -1628,6 +1634,13 @@ static bool smooth_native(Policy *p, const NativeSample *sample, const float *gi
       clear.heading_known = native_swap_heading(p, native, parent_basis, tick, clear.heading, &clear.pitch);
   }
   const bool from_head = smooth.known && smooth.source == SMOOTH_HEAD;
+  const bool sample_entry = source == SMOOTH_NATIVE && p->safe && p->control_mask == 0 && crouch_entry_hip(p)
+      && atomic_load_explicit(&crouch_entry_on, memory_order_relaxed)
+      && crouch_entry.context == p->c.context && crouch_entry.body == p->c.body;
+  float root_step[3] = {0};
+  const double dt = tick-smooth.tick;
+  if (sample_entry && smooth.known && smooth.placed && dt >= 3.0 && dt <= CROUCH_ENTRY_DRAW_MS)
+    for (unsigned i = 0; i < 3; ++i) root_step[i] = root[12+i]-smooth.root[i];
   const bool adjusted_eye = smooth_present(p, kind, source, root + 12, root_basis, wanted, NULL, tick, shown, &clear, false);
   if (adjusted_eye) {
     float moved[3] = {0};
@@ -1636,10 +1649,8 @@ static bool smooth_native(Policy *p, const NativeSample *sample, const float *gi
     if (!finite3(moved)) return false;
     memcpy(local, moved, sizeof moved);
   }
-  if (source == SMOOTH_NATIVE && p->safe && p->control_mask == 0 && crouch_entry_hip(p)
-      && atomic_load_explicit(&crouch_entry_on, memory_order_relaxed)
-      && crouch_entry.context == p->c.context && crouch_entry.body == p->c.body) {
-    if (from_head && crouch_entry.head_at > 0 && tick >= crouch_entry.head_at && tick-crouch_entry.head_at <= 50.0) {
+  if (sample_entry) {
+    if (from_head && crouch_entry_from_head(p, tick)) {
       crouch_entry.started = tick;
       crouch_entry.weapon = p->current_weapon;
       crouch_entry.drawn = 0;
@@ -1650,6 +1661,7 @@ static bool smooth_native(Policy *p, const NativeSample *sample, const float *gi
       memcpy(crouch_entry.eye, shown, sizeof crouch_entry.eye);
       memcpy(crouch_entry.local, local, sizeof crouch_entry.local);
       memcpy(crouch_entry.root, root + 12, sizeof crouch_entry.root);
+      memcpy(crouch_entry.root_step, root_step, sizeof crouch_entry.root_step);
       atomic_store_explicit(&crouch_entry_sampled, true, memory_order_relaxed);
     }
   } else crouch_entry.started = 0;
@@ -3040,10 +3052,13 @@ static void note_head_draw(Policy *p, double tick, TfpCameraDrawEntry *entry) {
  * head-camera setter. Continue the displayed pace through that draw. */
 static bool pace_draw_entry(Policy *p, double tick, TfpCameraDrawEntry *entry) {
   const double dt = tick-draw_move.head_at, previous_dt = draw_move.step_ms;
+  const bool slow_crouch = previous_dt > 26.0 && crouch_entry_hip(p) && crouch_entry_from_head(p, tick)
+      && atomic_load_explicit(&crouch_entry_on, memory_order_relaxed);
+  const double max_dt = slow_crouch ? CROUCH_ENTRY_DRAW_MS : 26.0;
   /* The outgoing rig can have last drawn in full aim. Use the current
    * aim state and the intervening unscoped head draws for the new rig. */
   if (p->full_ads || p->ads_gap_active || !same_draw_motion(p, entry)
-      || !(dt >= 3.0 && dt <= 26.0 && previous_dt >= 3.0 && previous_dt <= 26.0)) return false;
+      || !(dt >= 3.0 && dt <= max_dt && previous_dt >= 3.0 && previous_dt <= max_dt)) return false;
   float ahead[3], forward = 0;
   for (unsigned i = 0; i < 3; ++i) {
     ahead[i] = entry->held[i] - draw_move.eye[i];
@@ -3067,8 +3082,8 @@ static bool pace_draw_entry(Policy *p, double tick, TfpCameraDrawEntry *entry) {
   }
   draw_move.speed = last_step / (float)previous_dt;
   draw_move.follow_at = draw_move.follow_last = tick;
-  /* Release over at least four recent draw intervals, including at 60 FPS. */
-  draw_move.follow_ms = fmin(96.0, fmax(42.0, 4*previous_dt));
+  /* Release over at least four recent draw intervals. */
+  draw_move.follow_ms = fmin(slow_crouch ? 4*CROUCH_ENTRY_DRAW_MS : 96.0, fmax(42.0, 4*previous_dt));
   return true;
 }
 
@@ -3084,23 +3099,27 @@ static bool follow_matches_setter(const float *eye, double dt) {
   return along >= .8f * apart * draw_move.speed * (float)draw_move.step_ms;
 }
 
-static bool draw_entry_follow_pose(Policy *p, double tick, TfpCameraDrawEntry *entry) {
+static bool draw_entry_follow_pose(Policy *p, double tick, TfpCameraDrawEntry *entry, bool rebased) {
   const double age = tick-draw_move.follow_at, dt = tick-draw_move.follow_last;
-  float pose[16], current[3];
-  uint8_t physics;
-  if (!(age > 0 && age < draw_move.follow_ms && dt > 0 && dt <= 26.0)
+  const double max_dt = draw_move.step_ms > 26.0 ? CROUCH_ENTRY_DRAW_MS : 26.0;
+  if (!(age > 0 && age < draw_move.follow_ms && dt > 0 && dt <= max_dt)
       || !same_draw_motion(p, entry) || !p->safe || !p->lock_now || p->control_mask != 0
       || p->lock_off_foot || p->lock_down || p->full_ads || p->shoulder || p->fire || p->ads_gap_active
-      || !(veil_eye_known && tick >= veil_eye_tick && tick-veil_eye_tick <= 26.0)
-      || owner_status(p, false) != OK || !dispatch_owned(p) || !on_foot(p)
-      || !value(p->c.avatar_owner + B_AVATAR_PHYSICS + (uint64_t)p->c.avatar_index * B_AVATAR_PHYSICS_STRIDE, physics)
-      || (physics & 0x10)
-      || !read_draw_entry_pose(p, entry, pose) || !follow_matches_setter(pose + 12, dt)
-      || !draw_entry_current(entry) || !value(entry->poses + L_MATRIX_POSITION, current)
-      || memcmp(pose + 12, current, sizeof current) != 0) return false;
+      || !(veil_eye_known && tick >= veil_eye_tick && tick-veil_eye_tick <= 26.0)) return false;
+  if (!rebased) {
+    float pose[16], current[3];
+    uint8_t physics;
+    if (owner_status(p, false) != OK || !dispatch_owned(p) || !on_foot(p)
+        || !value(p->c.avatar_owner + B_AVATAR_PHYSICS + (uint64_t)p->c.avatar_index * B_AVATAR_PHYSICS_STRIDE, physics)
+        || (physics & 0x10)
+        || !read_draw_entry_pose(p, entry, pose) || !follow_matches_setter(pose + 12, dt)
+        || !draw_entry_current(entry) || !value(entry->poses + L_MATRIX_POSITION, current)
+        || memcmp(pose + 12, current, sizeof current) != 0) return false;
+    memcpy(entry->raw, current, sizeof current);
+    memcpy(entry->held, current, sizeof current);
+  }
   const float t = (float)(age/draw_move.follow_ms), carry = 1 - t*t*(3-2*t);
-  memcpy(entry->raw, current, sizeof current);
-  for (unsigned i = 0; i < 3; ++i) entry->held[i] = current[i] + draw_move.offset[i]*carry;
+  for (unsigned i = 0; i < 3; ++i) entry->held[i] += draw_move.offset[i]*carry;
   draw_move.follow_last = tick;
   return true;
 }
@@ -3125,6 +3144,17 @@ static void damp_crouch_entry(double tick, double age, const float *root, float 
   memcpy(crouch_entry.drawn_root, root, sizeof crouch_entry.drawn_root);
 }
 
+static bool crouch_entry_root_matches(const float *root) {
+  const float advance = distance(root, crouch_entry.root);
+  if (advance <= .02f) return true;
+  if (!(advance <= .08f)) return false;
+  /* A moving body can take another step before the draw. Only carry
+   * that translation when it agrees with the setter's measured stride. */
+  float step[3];
+  for (unsigned i = 0; i < 3; ++i) step[i] = root[i]-crouch_entry.root[i];
+  return distance(step, crouch_entry.root_step) <= .014f;
+}
+
 static bool draw_entry_rebase(Policy *p, double tick, TfpCameraDrawEntry *entry) {
   const double age = tick-crouch_entry.started, since_setter = tick-crouch_entry.sampled;
   ParentProof parent;
@@ -3140,7 +3170,7 @@ static bool draw_entry_rebase(Policy *p, double tick, TfpCameraDrawEntry *entry)
       || (physics & 0x10)
       || !direct_camera_parent(p, &ignored, rig_eye, &parent, basis)
       || !pointer(p->body_object + L_UNIT_WORLDS, &root_poses) || !value(root_poses + L_MATRIX_POSITION, root)
-      || !(distance(root, crouch_entry.root) <= .02f) || !read_draw_entry_pose(p, entry, pose)) {
+      || !crouch_entry_root_matches(root) || !read_draw_entry_pose(p, entry, pose)) {
     crouch_entry.drawn = 0;
     return false;
   }
@@ -3227,15 +3257,19 @@ bool tfp_camera_draw_entry_begin(uint64_t world, uint64_t camera, TfpCameraDrawE
     if (kind == 4 && last_kind == 4) {
       note_head_draw(&policy, tick, entry);
     } else if (kind == 6) {
+      const bool sample = rebase && atomic_load_explicit(&crouch_entry_sampled, memory_order_relaxed);
+      const bool combine = sample && follow && draw_move.step_ms > 26.0;
       if (last_kind == 4 && !follow) {
         first = qualified = draw_entry_pose(&policy, tick, entry);
         paced = first && pace_draw_entry(&policy, tick, entry);
       } else if (follow) {
-        paced = qualified = draw_entry_follow_pose(&policy, tick, entry);
+        const bool rebased = combine && draw_entry_rebase(&policy, tick, entry);
+        paced = draw_entry_follow_pose(&policy, tick, entry, rebased);
+        qualified = rebased || paced;
       }
-      if (!qualified && rebase && atomic_load_explicit(&crouch_entry_sampled, memory_order_relaxed))
+      if (!qualified && sample && !combine)
         qualified = draw_entry_rebase(&policy, tick, entry);
-      else if (qualified && rebase) crouch_entry.drawn = 0;
+      else if (qualified && sample && !combine) crouch_entry.drawn = 0;
     }
   }
   const bool held = qualified && host.write(host.user, (void *)(uintptr_t)(entry->poses + L_MATRIX_POSITION), entry->held, sizeof entry->held);

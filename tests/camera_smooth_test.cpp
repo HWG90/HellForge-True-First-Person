@@ -328,6 +328,49 @@ int main() {
     W.apply(g.s, 0);
   }
 
+  // At 30 FPS a crouched swap can show two body steps on the first
+  // attachment draw, then move both the body and rig eye after the setter.
+  {
+    fresh(true, true);
+    tfp_camera_set_crouch_entry_rebase(true);
+    Game g; g.pose(3, -2, .5f, 0, 1.08f); g.look(0, 0); g.hip(); g.begin();
+    const uint64_t world = W.a[A_SETTINGS], camera = W.a[A_CAMERA];
+    auto *rendered = reinterpret_cast<float *>(W.a[A_CAM_WORLDS] + 0x30);
+    World::put<uint64_t>(W.a[A_CONTEXT] + 0x180, world);
+    TfpCameraDrawEntry entry{};
+    const float stride = .067f;
+    for (int i = 0; i < 6; ++i) {
+      g.pose(3+i*stride, -2, .5f, 0, 1.08f); g.hip(2); g.frame(33.3);
+      std::memcpy(rendered, g.shown, 12);
+      CHECK(!tfp_camera_draw_entry_begin(world, camera, &entry));
+    }
+    const float before = rendered[0];
+    g.pose(3+6*stride, -2, .5f, 0, 1.08f); g.hip(2); g.frame(29.3);
+    g.pose(3+7*stride, -2, .5f, 0, 1.08f); g.eye[1] -= .10f; g.native(); W.apply(g.s, 0);
+    clock_ms += 4;
+    std::memcpy(rendered, g.s.rig + 12, 12);
+    CHECK(tfp_camera_draw_entry_begin(world, camera, &entry));
+    CHECK(std::fabs(rendered[0]-before-stride) < .0003f);
+    CHECK(tfp_camera_draw_entry_end(&entry));
+    CHECK(std::memcmp(rendered, g.s.rig + 12, 12) == 0);
+
+    g.native(); g.frame(29.3);
+    clock_ms += 4;
+    World::put<float>(W.a[A_BODY_WORLD] + 0x30, g.s.root[12] + stride);
+    World::put<float>(W.a[A_FPS_WORLD] + 50*64 + 0x30, g.s.rig[12] + stride);
+    World::put<float>(W.a[A_FPS_WORLD] + 50*64 + 0x34, g.s.rig[13] + .05f);
+    const float raw[] = {g.shown[0]+stride, g.shown[1]+.05f, g.shown[2]};
+    std::memcpy(rendered, raw, 12);
+    CHECK(tfp_camera_draw_entry_begin(world, camera, &entry));
+    CHECK(std::fabs(raw[0]-rendered[0]-stride*.84375f) < .001f);
+    CHECK(std::fabs(rendered[1]-g.shown[1]) < .0003f);
+    CHECK(tfp_camera_draw_entry_end(&entry));
+    CHECK(std::memcmp(rendered, raw, sizeof raw) == 0);
+    g.end();
+    g.s.camera_split = true;
+    W.apply(g.s, 0);
+  }
+
   // The Laser Cannon's first attached draw missed the hold at about 26 mm.
   for (float offset : {.026f, .009f}) {
     fresh(true, true);
