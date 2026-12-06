@@ -3082,16 +3082,14 @@ static double slow_standing_stride_interval(void) {
   return last;
 }
 
-/* A short frame can follow a late one even as the body repeats the same
- * step. The attachment must already have matched the latest body step. */
-static double short_standing_stride_interval(double dt) {
+/* Two matching strides supply a cadence even when their draw intervals
+ * differ. The attachment must already have matched the latest stride. */
+static double short_standing_stride_interval(void) {
   const double last = draw_move.step_ms, prior = draw_move.previous_step_ms;
   if (!(last >= 3.0 && last <= 26.0 && prior >= 3.0 && prior <= 26.0)) return last;
-  const double mean = (last + prior)*.5;
-  if (fabs(last-prior) <= .35*mean || fabs(dt-mean) > .25*mean) return last;
   const float *step = draw_move.root_step;
   const float stride = sqrtf(step[0]*step[0] + step[1]*step[1] + step[2]*step[2]);
-  return distance(step, draw_move.previous_root_step) <= fminf(.018f, .25f*stride) ? mean : last;
+  return distance(step, draw_move.previous_root_step) <= fminf(.018f, .25f*stride) ? (last + prior)*.5 : last;
 }
 
 /* At low draw cadence a standing step can exceed the ordinary entry
@@ -3112,7 +3110,7 @@ static bool pace_draw_entry(Policy *p, double tick, TfpCameraDrawEntry *entry, b
   const double dt = tick-draw_move.head_at;
   double previous_dt = draw_move.step_ms;
   if (long_stride) previous_dt = slow_standing_stride_interval();
-  else if (standing_stride) previous_dt = short_standing_stride_interval(dt);
+  else if (standing_stride) previous_dt = short_standing_stride_interval();
   const bool slow_crouch = previous_dt > 26.0 && crouch_entry_hip(p) && crouch_entry_from_head(p, tick)
       && atomic_load_explicit(&crouch_entry_on, memory_order_relaxed);
   const bool slow_draw = slow_crouch || long_stride;

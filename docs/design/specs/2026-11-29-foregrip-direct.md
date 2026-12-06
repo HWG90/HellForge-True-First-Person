@@ -12011,3 +12011,32 @@ below 36 mm in both takes, with the FOV at 90°.
 [Empty-chamber comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-empty-resume-fix.FJl9BI/eruptor-support-grip-comparison.mp4) ·
 [Grip and ammunition measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-empty-resume-fix.FJl9BI/eruptor-palm-and-trigger.json) ·
 [Swap camera measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-empty-resume-fix.FJl9BI/stride-cadence-results.json)
+
+### Preserve walking pace on a short sidearm attachment draw
+
+The 61 mm step above landed in a 6.699 ms draw. Its eye
+displacement matched two body steps to within 0.89 mm. The
+preceding head draws took 8.294 ms and 10.309 ms and carried
+matching body strides. Estimating pace from the last interval
+alone made the correction exceed its safety bound on the
+attachment draw.
+
+The short-interval estimator now averages both head-draw intervals
+when the body repeats the same step. The attachment still has to
+match the latest stride. The regression fixture replays the three
+recorded intervals and checks the first draw, offset release, and
+restoration of the temporary camera writes. A different preceding
+body step still falls back to the last interval.
+
+Session `6023c0f6e28b490db95dafaad37fded5` repeated the fitted
+Eruptor empty reload with both diagonal directions and both
+Steady Arms settings at 120 FPS. The matching rightward take
+moved 29.12 mm on the first sidearm draw and peaked at 37.03 mm
+during the handoff. Across all eight handoffs, the maximum was
+37.50 mm and the field of view stayed at 90°. All eight first
+held draws matched the two-interval prediction to within 0.10 mm,
+and every temporary write was restored. Each run kept the
+Eruptor support grip through chambering and fired the follow-up.
+[Camera movement by draw](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/sidearm-short-draw.gi9ldM/sidearm-first-draw.png) ·
+[Sidearm swap footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/sidearm-short-draw.gi9ldM/sidearm-swap-camera-comparison.mp4) ·
+[Attachment timing](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/sidearm-short-draw.gi9ldM/attachment-timing.json)
