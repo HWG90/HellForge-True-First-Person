@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The Windows glue to DBF-MCM (src/mod_menu.c) on Linux: tests/mod_menu_test.c plays goose_mcm.dll through
-# tests/fake_windows/windows.h. Needs HellForge's SDK header (read only).
+# Exercise the Windows settings and placement adapters on Linux with stand-ins for DBF-MCM and NEST.
+# Needs HellForge's SDK header (read only).
 set -euo pipefail
 TFP_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TFP_CC="${CC:-cc}"
@@ -19,3 +19,6 @@ for tfp_unit in wire_rt wire_off wire_recovery wire_log tfp_runtime backend_ops 
 "$TFP_CC" "${TFP_FLAGS[@]}" -D_WIN32 -c "$TFP_ROOT/src/mod_menu.c" -o "$TFP_WORK/mod_menu.o"
 "$TFP_CC" "${TFP_FLAGS[@]}" "${TFP_SOURCES[@]}" "$TFP_WORK/mod_menu.o" "$TFP_ROOT/tests/mod_menu_test.c" -lm -o "$TFP_WORK/mod_menu_test"
 ASAN_OPTIONS=detect_leaks=0 "$TFP_WORK/mod_menu_test"
+"$TFP_CC" "${TFP_FLAGS[@]}" -D_WIN32 -c "$TFP_ROOT/src/mod_editor.c" -o "$TFP_WORK/mod_editor.o"
+"$TFP_CC" "${TFP_FLAGS[@]}" "$TFP_WORK/mod_editor.o" "$TFP_ROOT/src/start_trace.c" "$TFP_ROOT/tests/mod_editor_test.c" -lm -o "$TFP_WORK/mod_editor_test"
+ASAN_OPTIONS=detect_leaks=0 "$TFP_WORK/mod_editor_test"

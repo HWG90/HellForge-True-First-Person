@@ -158,6 +158,32 @@ Keys of the two files that are no option (`tfp_wire_menu_not_offered`; the test 
 4. The panel on the host, as before: sizes, the three tabs, the key rows.
 5. A live replace while MCM holds the menu: the registration taken out on the game thread and made again by the new build under the same id.
 
+### Menu visibility and input in Riggs’ Room
+
+Fresh installs of the 0.7.0 and RC58 bundles both drew the NEST
+launcher with Page Down, weapon placement with Page Up, and the True
+First Person page in DBF-MCM with F10. Both installs included Bingus
+Shared Loader v20. Each panel held movement while open and released
+it when closed. With DBF-MCM disabled, F10 opened the RC58 standalone
+settings panel through NEST. The test still needs the original
+reporter's exact renderer and install to explain the reported blank
+menu.
+
+[0.7.0 menu captures](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/tfp-070-clean-bundle-menu.0ADyQLZH/menu-evidence.json) ·
+[RC58 bundle captures](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc58-clean-bundle-menu.AMI7cHQK/menu-evidence.json) ·
+[RC58 standalone captures](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc58-standalone-menu.XsbvhvEr/menu-evidence.json)
+
+The placement adapter checks that NEST opened its window before it
+accepts input. If NEST later closes the window, the editor cancels the
+unsaved session on its next update. The adapter regression exercises
+refused opens, a host close, reacquisition and lost drawing. In the
+game, the candidate drew all three panels. Closing an active editor
+from NEST logged the cancellation. After closing NEST, the fitted
+Adjudicator moved 1.61 m on the standard movement input.
+
+[Candidate menu captures](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/placement-panel-ownership.w6s4nAJG/menu-evidence.json) ·
+[Host-close receipt](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/placement-panel-ownership.w6s4nAJG/host-close/receipt.json)
+
 ## Live replace
 
 - The registration is taken out of DBF-MCM on the game thread (MCM refuses it from any other). `hellforge_mod_unload` asks, the next tick checks that nothing is held, unregisters and answers; with no tick within two seconds a registered menu refuses the replace.

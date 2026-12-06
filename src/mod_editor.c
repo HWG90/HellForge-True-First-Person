@@ -21,7 +21,7 @@ static bool gave_up;
 static SRWLOCK lock = SRWLOCK_INIT;
 static const int KEYS[] = {13, 16, 27, 37, 38, 39, 40};   /* Enter, Shift, Esc, the arrows (no Page Up / Page Down: round 17) */
 static struct {
-  bool have_frame, open;
+  bool have_frame;
   float width, height, mouse_x, mouse_y;
   bool button[3], key[256];
   double wheel, dt;
@@ -108,28 +108,27 @@ static bool p_menu_close(void *u) { (void)u; return tfp_mod_menu_close(); }
 static bool p_menu_is_open(void *u) { (void)u; return tfp_mod_menu_is_open(); }
 static bool p_busy(void *u) { (void)u; return ov && ov->look_capture && ov->look_capture(); }
 static bool p_acquire(void *u) {
-  (void)u;
-  if (!panel) return false;
+  if (!p_available(u)) return false;
   AcquireSRWLockExclusive(&lock);
-  shared.have_frame = false; shared.wheel = shared.dt = 0; shared.count = 0; shared.open = true;
+  shared.have_frame = false; shared.wheel = shared.dt = 0; shared.count = 0;
   shared.has_weapons = shared.list_press = false; shared.weapon_count = 0;   /* the binder hands the list over at the first drawn frame */
   memset(shared.button, 0, sizeof shared.button); memset(shared.key, 0, sizeof shared.key);
   ReleaseSRWLockExclusive(&lock);
   ov->set_open(panel, 1);   /* the host takes the game's input and shows its cursor while a window is open */
-  return true;
+  return ov->is_open(panel) != 0;
 }
 static bool p_release(void *u) {
   (void)u;
   if (!panel) return true;
   ov->set_open(panel, 0);
   AcquireSRWLockExclusive(&lock);
-  shared.open = false; shared.count = 0;
+  shared.count = 0;
   ReleaseSRWLockExclusive(&lock);
   return true;
 }
 static bool p_focused(void *u) { (void)u; return ov && ov->is_focused ? ov->is_focused() != 0 : GetForegroundWindow() != NULL; }
 static bool p_sample(void *u, TfpEditorSample *out) {
-  (void)u;
+  if (!p_available(u) || !ov->is_open(panel)) return false;
   AcquireSRWLockExclusive(&lock);
   out->click = shared.button[0] && !shared.list_press;   /* round 53: a press on the list is not a move drag */
   out->x = shared.have_frame ? shared.mouse_x : NAN;
@@ -208,7 +207,7 @@ void tfp_mod_editor_tick(const HfApi *hf, HfMod *mod, int editor_key) {
     hf->log(mod, "Placement editor: Goose Overlay Host is not loaded, so the editor cannot open (it needs the host's cursor and panel)");
     return;
   }
-  if (host->version < 3 || !host->theme || !host->mouse_down || !host->draw_layer || !host->mouse_wheel) {
+  if (host->version < 3 || !host->set_open || !host->is_open || !host->theme || !host->mouse_down || !host->draw_layer || !host->mouse_wheel) {
     gave_up = true;
     hf->log(mod, "Refused: placement editor: Goose Overlay Host is API %u; the editor needs API 3 or newer", (unsigned)host->version);
     return;
