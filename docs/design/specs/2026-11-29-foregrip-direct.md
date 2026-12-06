@@ -12218,3 +12218,39 @@ The remaining shell checks passed when run separately.
 [RC78 camera comparator](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-current-diagonal.Yjorfw/rc78-camera-reference.log) ·
 [Remaining shell checks](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-current-diagonal.Yjorfw/remaining-native-tests.log) ·
 [Final vector group](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-current-diagonal.Yjorfw/native-vectors-final.log)
+
+### Keep the camera on its path when returning from the Laser Cannon
+
+The current build held the camera at 90° through two 5.3-second
+Laser Cannon bursts at 120 FPS and again at 30 FPS in Riggs’ Room.
+Both Steady Arms settings included diagonal strafing, turns, and
+releasing and re-entering shoulder aim while firing.
+
+At 30 FPS, switching back to the fitted BR-14 Adjudicator moved
+the second native draw about 50 mm away from the setter’s eye.
+The next draw reversed direction. The body stayed stationary.
+The diagnostic run showed two regular head draws at about 33 ms
+intervals, then the swap-exit hold handled the last head draw.
+The last regular draw was 61–63 ms old at the first native setter.
+[120 FPS beam measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-current-sustained.gDym07/laser-sustained-verification.json) ·
+[30 FPS baseline](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-current-30fps.tJfoME/laser-swap-verification.json) ·
+[Diagnostic capture](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-reseat-projection-trace.9BApB3/laser-on.log)
+
+A standing swap now accepts one missed head draw when the previous
+head setter is fresh and the body has stayed in place. The draw
+verifies that the game applied the setter’s local offset to the
+same incoming rig before correcting the eye. The correction ends
+on the regular attachment curve. The regression covers hip and
+shoulder aim, fast draws, stale history, a moving body, a weapon
+change, and an unrelated draw pose.
+
+At 30 FPS, the patched hip and held-shoulder-aim returns stayed
+within 0.01 mm of the setter on the two affected draws. In a 200 ms
+window, the largest adjacent step fell from 50.87 to 30.87 mm
+from the hip and from 50.03 to 29.59 mm with aim held. Switching
+to the Laser Cannon still peaked at 22.60–23.78 mm and both bursts
+ran for 160 firing frames at 90°. The session exited cleanly.
+[In-game comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-standing-return-30.CD0Xw1/laser-return-comparison.mp4) ·
+[Per-frame camera steps and body movement](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-standing-return-30.CD0Xw1/return-draw-comparison.json) ·
+[Sustained firing comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-standing-return-30.CD0Xw1/laser-sustained-comparison.mp4) ·
+[Session receipt](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-standing-return-30.CD0Xw1/live.log)

@@ -585,6 +585,60 @@ int main() {
     W.apply(g.s, 0);
   }
 
+  // Returning from the Laser Cannon at 30 FPS can move the camera parent
+  // after its second native setter, in hip and shoulder aim alike.
+  enum class DrawChange { Reseat, UnmatchedPose, BodyMoved, WeaponChanged };
+  struct ReseatScenario { double interval; bool shoulder; DrawChange change; int skipped_draws; };
+  for (const auto &[interval, shoulder, change, skipped_draws] : {
+      ReseatScenario{33.3, false, DrawChange::Reseat, 0}, ReseatScenario{33.3, true, DrawChange::Reseat, 0},
+      ReseatScenario{33.3, false, DrawChange::Reseat, 1}, ReseatScenario{33.3, true, DrawChange::Reseat, 1},
+      ReseatScenario{33.3, false, DrawChange::Reseat, 2}, ReseatScenario{8.3, false, DrawChange::Reseat, 0},
+      ReseatScenario{33.3, true, DrawChange::UnmatchedPose, 1}, ReseatScenario{33.3, false, DrawChange::BodyMoved, 1},
+      ReseatScenario{33.3, true, DrawChange::WeaponChanged, 1}}) {
+    fresh(true, true);
+    tfp_camera_set_crouch_entry_rebase(true);
+    tfp_camera_set_crouch_entry_damping(true);
+    Game g; g.pose(3, -2, .5f, 0); g.look(0, 0); g.hip(); g.begin();
+    const uint64_t world = W.a[A_SETTINGS], camera = W.a[A_CAMERA];
+    auto *rendered = reinterpret_cast<float *>(W.a[A_CAM_WORLDS] + 0x30);
+    World::put<uint64_t>(W.a[A_CONTEXT] + 0x180, world);
+    TfpCameraDrawEntry entry{};
+    for (int i = 0; i < 6; ++i) {
+      g.hip(2); g.frame(interval);
+      clock_ms += 4;
+      std::memcpy(rendered, g.shown, 12);
+      CHECK(!tfp_camera_draw_entry_begin(world, camera, &entry));
+      clock_ms -= 4;
+    }
+    // The swap-exit hold can take the last head draw before kind 6.
+    for (int i = 0; i < skipped_draws; ++i) { g.hip(2); g.frame(interval); }
+    g.native();
+    if (shoulder) { g.s.flags[10] |= 4; g.s.flags[15] |= 32; }
+    g.frame(interval);
+    g.native(); g.frame(interval);
+    clock_ms += 4;
+    World::put<float>(W.a[A_FPS_WORLD] + 50 * 64 + 0x34, g.s.rig[13] + .05f);
+    if (change == DrawChange::BodyMoved)
+      World::put<float>(W.a[A_BODY_WORLD] + 0x34, g.s.root[13] + .012f);
+    if (change == DrawChange::WeaponChanged) {
+      ++g.s.request[2];
+      W.apply(g.s, 0);
+      World::put<float>(W.a[A_FPS_WORLD] + 50 * 64 + 0x34, g.s.rig[13] + .05f);
+    }
+    const float raw[] = {g.shown[0], g.shown[1] + .05f, g.shown[2] + (change == DrawChange::UnmatchedPose ? .01f : 0)};
+    std::memcpy(rendered, raw, sizeof raw);
+    const bool held = tfp_camera_draw_entry_begin(world, camera, &entry);
+    CHECK(held == (interval > 26 && change == DrawChange::Reseat && skipped_draws < 2));
+    if (held) {
+      for (int axis = 0; axis < 3; ++axis) CHECK(std::fabs(rendered[axis] - g.shown[axis]) < .001f);
+      CHECK(tfp_camera_draw_entry_end(&entry));
+    }
+    CHECK(std::memcmp(rendered, raw, sizeof raw) == 0);
+    g.end();
+    g.s.camera_split = true;
+    W.apply(g.s, 0);
+  }
+
   // Share the step from the setter's curve across low-cadence draws.
   // The same transition at a fast cadence uses the ordinary rebase.
   for (double interval : {8.3, 33.3}) {
