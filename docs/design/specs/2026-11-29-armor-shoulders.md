@@ -584,3 +584,32 @@ HellForge build 25480438.
 [Mission footage](/home/goose/.cache/tfp-rc4-mission.ARs9hxci/liberator-mission-reload.mp4) ·
 [Regrip frames](/home/goose/.cache/tfp-rc4-mission.ARs9hxci/liberator-regrip-frames.jpg) ·
 [Loadout and draw measurements](/home/goose/.cache/tfp-rc4-mission.ARs9hxci/mission-armor-proof.json)
+
+### RC58 stim and crouch check
+
+Riggs’ Room loaded the DLL extracted from the published RC58
+upgrade archive. The regular rig used the fitted Adjudicator in
+the SR-64 Cinderblock kit, with Steady Arms and grip alignment enabled. A sprint
+preceded both stims. The first take started at the hip at 90° FOV
+and the second started in shoulder aim at 120°. Both asserted native
+stim mask `0x40`. The rifle returned to the first-person rig about
+935 ms after the mask first appeared. The handoff trace showed a
+34 ms interval in camera kind 4 before returning to kind 6 in each
+take. The recorded return showed the rifle and hands drawing together.
+
+Looking down about 25° while crouched at 120° showed a dark shape left
+of the forearm. A fresh RC58 session masked the two left-leg appearance
+units and the shape disappeared. Masking the right leg or hips kept
+the shape visible. All seven original body-mesh visibility records
+were restored and checked. The ordinary crouch clip at the same field
+of view logged 77 adjusted draws and 77 restores.
+
+The reported combat pose remains open. The original screenshot
+requires Discord sign-in and its build, fittings and exact action
+are unknown. The local mesh test identifies the low crouch silhouette.
+
+[90° stim handoff frames](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc58-combat-geometry.TcOjUeCZ/stim-90/handoff-frames.jpg) ·
+[120° stim handoff frames](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc58-combat-geometry.TcOjUeCZ/aim-stim-120/handoff-frames.jpg) ·
+[Crouch mesh comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc58-crouch-mesh-retake.kGyzVtZi/mask-comparison.jpg) ·
+[Visibility receipt](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc58-crouch-mesh-retake.kGyzVtZi/mesh-mask-receipt.json) ·
+[Combat report](https://discord.com/channels/1555635878775361606/1574781605258469456/1578860015870152887)
