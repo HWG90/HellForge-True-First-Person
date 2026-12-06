@@ -3,6 +3,7 @@
 Usage: python casing_port.py CAPTURE_DIR SCORE_JSON > port-at-birth.json
 The capture directory contains session.json and the per-mode native.log and
 scope.json files. The score supplies the first drawn position and timestamp.
+The previous port distance is null when its earlier sampling window is empty.
 """
 import argparse
 import json
@@ -47,12 +48,14 @@ def compare(samples, shot):
     # The palette can advance again before the draw counter increments.
     current = stable_nearest([s for s in samples if s.frame == frame + 1 and
                               s.time > emitted and abs(s.time - drawn) < .002], drawn)
-    prior = stable_nearest([s for s in samples if s.frame == frame and
-                            .005 < emitted - s.time < .030], emitted)
+    # A short draw interval can leave no settled sample this far before
+    # emission. The current port still has its own frame and time checks.
+    earlier = [s for s in samples if s.frame == frame and .005 < emitted - s.time < .030]
+    prior = stable_nearest(earlier, emitted) if earlier else None
     return {
         "sample_minus_draw_ms": round(1000 * (current.time - drawn), 3),
         "current_port_mm": round(1000 * dist(shot["birth"], current.position), 3),
-        "prior_port_mm": round(1000 * dist(shot["birth"], prior.position), 3),
+        "prior_port_mm": round(1000 * dist(shot["birth"], prior.position), 3) if prior is not None else None,
     }
 
 

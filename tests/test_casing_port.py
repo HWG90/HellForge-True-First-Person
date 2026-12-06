@@ -27,6 +27,12 @@ class CasingPort(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Missing"):
             compare([s for s in self.samples() if s.time != 1.003], self.shot)
 
+    def test_short_interval_keeps_verified_current_port(self):
+        prior, *draws = self.samples()
+        metric = compare([prior._replace(time=.9965), *draws], self.shot)
+        self.assertEqual(metric["current_port_mm"], 0.)
+        self.assertIsNone(metric["prior_port_mm"])
+
     def test_ambiguous_birth_sample(self):
         samples = self.samples()
         with self.assertRaisesRegex(ValueError, "Conflicting"):
