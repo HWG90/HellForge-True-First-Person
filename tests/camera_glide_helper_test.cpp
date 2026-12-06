@@ -406,6 +406,19 @@ int main() {
     CHECK(remaining > .009f && remaining < .012f);
     for (int i = 2; i < 12; ++i) CHECK(std::fabs(locked[i]-locked[i-1]) < .025f);
   }
+  // The crouched Laser Cannon return moved the held eye about 0.17 m.
+  // Slow that glide at 30 FPS and finish within the recorded holster.
+  {
+    constexpr float way = .1715f, crouched_head = 1.075f;
+    const float previous_left = swap_back(true, way, retail, 0, false, crouched_head, true);
+    const float paced_left = swap_back(true, way, locked, 0, true, crouched_head, true);
+    const float previous_peak = *std::max_element(retail, retail+12);
+    const float paced_peak = *std::max_element(locked, locked+12);
+    std::printf("  crouched return at 33.3 ms: peak %.4f m, paced %.4f m\n", previous_peak, paced_peak);
+    CHECK(paced_peak < previous_peak*.90f);
+    CHECK(previous_left < 1e-4f && paced_left < 1e-4f);
+    for (int i = 9; i < 12; ++i) CHECK(locked[i] < 1e-4f);
+  }
   // Disabling continuity also disables the longer glide.
   {
     swap_back(true, .44f, retail, 0, false, .53f);

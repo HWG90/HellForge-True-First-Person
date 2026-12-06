@@ -2223,6 +2223,7 @@ void tfp_camera_setter_from(uint64_t caller, void *camera, uint32_t unit, const 
           if (horizontal_length < .0001f) { reset(&policy, false); error(POSE_INVALID); }
           else {
             horizontal[0] /= horizontal_length; horizontal[1] /= horizontal_length;
+            const bool crouched_head = local_head[2] >= .90f && local_head[2] < 1.20f;
             for (unsigned i = 0; i < 3; ++i) {
               const float target = head[i]+lag[i]+horizontal[i]*policy.c.forward+(i == 0 ? horizontal[1]*policy.side : i == 1 ? -horizontal[0]*policy.side : policy.c.up);
               adjusted[i] += (target-adjusted[i])*weight;
@@ -2281,14 +2282,18 @@ void tfp_camera_setter_from(uint64_t caller, void *camera, uint32_t unit, const 
                   if (policy.lock_now && tfp_eye_glide_releasing(&policy.eye_glide)) {
                     if (tfp_eye_glide_release(&policy.eye_glide, policy.eye_delta, incoming, dt)) ++policy.eye_glides;
                   } else if (policy.lock_now) {
-                    /* The verified head is low relative to the body root.
-                     * Let the long glide start gently during this holster. */
+                    /* Pace the glide while an on-foot hip swap holds the eye
+                     * and the head height still establishes a low stance. */
                     const bool low_holster = atomic_load_explicit(&low_holster_glide_on, memory_order_relaxed)
                         && atomic_load_explicit(&smooth_on, memory_order_relaxed)
                         && kind == 4 && policy.control_mask == 2 && !policy.full_ads && !policy.shoulder
-                        && !policy.lock_down && !policy.lock_off_foot && !atomic_load_explicit(&dive_on, memory_order_relaxed)
-                        && local_head[2] >= .20f && local_head[2] <= .85f;
-                    if (tfp_eye_glide_lock_step_for_swap(&policy.eye_glide, policy.eye_delta, incoming, dt, low_holster))
+                        && !policy.lock_down && !policy.lock_off_foot && !atomic_load_explicit(&dive_on, memory_order_relaxed);
+                    TfpEyeSwapPace pace = TFP_EYE_SWAP_STANDARD;
+                    if (low_holster) {
+                      if (local_head[2] >= .20f && local_head[2] <= .85f) pace = TFP_EYE_SWAP_PRONE;
+                      else if (crouched_head) pace = TFP_EYE_SWAP_CROUCHED;
+                    }
+                    if (tfp_eye_glide_lock_step_for_swap(&policy.eye_glide, policy.eye_delta, incoming, dt, pace))
                       ++policy.eye_glides;
                   } else if (tfp_eye_glide_retail(policy.eye_delta, incoming, dt)) ++policy.eye_glides;
                 } else if (policy.lock_now && keep) tfp_eye_glide_rest(&policy.eye_glide, policy.eye_delta, dt);
@@ -2471,7 +2476,7 @@ void tfp_camera_setter_from(uint64_t caller, void *camera, uint32_t unit, const 
                 const float eye_up = before[2]-head[2];
                 const bool low_hip = local_head[2] >= .20f && local_head[2] <= .85f
                     && eye_up >= .25f && eye_up <= .60f;
-                const bool crouched = local_head[2] >= .90f && local_head[2] < 1.20f && eye_up >= .15f;
+                const bool crouched = crouched_head && eye_up >= .15f;
                 const bool standing = local_head[2] >= 1.20f && local_head[2] <= 1.85f && eye_up >= .18f;
                 const bool raised_hip = (crouched || standing) && eye_up <= .30f
                     && tfp_clear_ahead(before, head, horizontal) >= .04f;

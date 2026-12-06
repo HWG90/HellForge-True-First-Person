@@ -735,14 +735,14 @@ static void low_swap_distance_limit(void) {
     float eye[3], end[3];
     memcpy(eye, START, sizeof eye);
     end_of(distances[i], end);
-    CHECK(tfp_eye_glide_lock_step_for_swap(&g, eye, end, .008f, true));
+    CHECK(tfp_eye_glide_lock_step_for_swap(&g, eye, end, .008f, TFP_EYE_SWAP_PRONE));
     CHECK(apart(eye, START) > .0004f && apart(eye, START) < .0005f);
     for (unsigned frame = 1; frame < 67; ++frame)
-      tfp_eye_glide_lock_step_for_swap(&g, eye, end, .008f, false);
+      tfp_eye_glide_lock_step_for_swap(&g, eye, end, .008f, TFP_EYE_SWAP_STANDARD);
     CHECK(fabsf(apart(eye, START)-.43008f) < 1e-5f);
-    CHECK(!tfp_eye_glide_lock_step_for_swap(&g, eye, end, .008f, true));
+    CHECK(!tfp_eye_glide_lock_step_for_swap(&g, eye, end, .008f, TFP_EYE_SWAP_PRONE));
     for (unsigned frame = 0; frame < 50; ++frame)
-      tfp_eye_glide_lock_step_for_swap(&g, eye, START, .008f, true);
+      tfp_eye_glide_lock_step_for_swap(&g, eye, START, .008f, TFP_EYE_SWAP_PRONE);
     CHECK(apart(eye, START) < 1e-5f);
   }
   /* The same weapon can be requested again while the eye is braking after a cancelled swap. */
@@ -752,13 +752,13 @@ static void low_swap_distance_limit(void) {
     memcpy(eye, START, sizeof eye);
     end_of(.44f, end);
     for (unsigned frame = 0; frame < 11; ++frame)
-      tfp_eye_glide_lock_step_for_swap(&g, eye, end, .008f, true);
+      tfp_eye_glide_lock_step_for_swap(&g, eye, end, .008f, TFP_EYE_SWAP_PRONE);
     CHECK(tfp_eye_glide_rest(&g, eye, .008f) && g.rise == 0);
     tfp_eye_glide_at(&g, g.elapsed, place, speed);
-    CHECK(tfp_eye_glide_lock_step_for_swap(&g, eye, end, .008f, true));
+    CHECK(tfp_eye_glide_lock_step_for_swap(&g, eye, end, .008f, TFP_EYE_SWAP_PRONE));
     CHECK(g.rise > 0 && apart(g.speed, speed) < 1e-5f);
     for (unsigned frame = 0; frame < 50; ++frame)
-      tfp_eye_glide_lock_step_for_swap(&g, eye, end, .008f, true);
+      tfp_eye_glide_lock_step_for_swap(&g, eye, end, .008f, TFP_EYE_SWAP_PRONE);
     CHECK(apart(eye, end) < 1e-5f);
   }
 }

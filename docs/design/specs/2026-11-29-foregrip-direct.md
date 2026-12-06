@@ -11191,10 +11191,27 @@ replayed at the measured draw intervals within 0.11 mm. A separate
 replay using 9 m/s² reduced the predicted held-eye peak from
 49.14–52.59 mm to 39.37–43.30 mm and reached the recorded target
 50–60 ms before the last held sample. That replay covered the
-held offset. The slower rate still needs an in-game trial.
+held offset.
 [30 FPS return footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-crouch-matched-30-retry/laser-crouch-before-after.mp4) ·
 [Draw and setter measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-crouch-matched-30-retry/crouch-30fps-cadence.json) ·
 [Slower glide replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-crouch-matched-30-retry/held-swap-slower-replay.json)
+
+The crouched hip swap now starts short held-eye glides at 9 m/s²
+within the existing 250 ms limit. The 30 FPS comparison in session
+`2be3b133e162456c907678bfafef5d95` toggled the rate in the same DLL.
+Measured draw steps during the glide fell from 44.96 to 36.22 mm
+with Steady Arms on and from 38.94 to 31.59 mm with it off. Both
+slower takes settled within 1 mm of the final held offset, 67 and
+101 ms before the incoming rig took over. Replaying both rates at
+each take's actual distance and timing matched the active rate to
+the live held offsets within 0.12 mm.
+
+The full returns still reached 48.54 and 50.00 mm per draw, about
+70 ms after the incoming rig took over. The field of view held
+at 90° in all four takes.
+[30 FPS glide comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-crouch-slower-glide-30/laser-crouch-glide-comparison.mp4) ·
+[Glide and rig timing](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-crouch-slower-glide-30/held-glide-results.json) ·
+[Same-travel replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-crouch-slower-glide-30/same-travel-glide-replay.json)
 
 
 ### Preserve the seated grip through the empty Liberator handoff
