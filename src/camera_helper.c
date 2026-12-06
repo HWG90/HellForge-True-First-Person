@@ -1683,11 +1683,12 @@ static void swap_exit_sample(const Policy *p, double tick, bool from_native, boo
   const bool hip_exit = from_native ? low_hip : swap_exit.low_hip;
   const bool enabled = atomic_load_explicit(hip_exit ? &low_hip_exit_on : &scope_exit_on, memory_order_relaxed);
   const float push = distance(before, cleared);
+  const float min_push = hip_exit ? .015f : .025f;
   const bool covered = enabled && p->lock_now && !p->lock_down && !p->lock_off_foot && p->control_mask == 2 && eye_held
       && !atomic_load_explicit(&dive_on, memory_order_relaxed) && smooth.known && smooth.tick == tick
       && push <= SWAP_EXIT_MAX_M && fabsf(cleared[2]-before[2]) <= .005f;
   const bool fresh = from_native && (p->native_full_ads || low_hip) && tick >= p->native6_at
-      && tick-p->native6_at <= SWAP_EXIT_SAMPLE_MS && push >= .025f;
+      && tick-p->native6_at <= SWAP_EXIT_SAMPLE_MS && push >= min_push;
   const bool continuing = !from_native && (!hip_exit || low_hip) && tfp_camera_swap_exit_body() == p->c.body
       && tick > swap_exit.tick && tick-swap_exit.tick <= SWAP_EXIT_SAMPLE_MS && tick-swap_exit.start < SWAP_EXIT_MS;
   if (!covered || !(fresh || continuing)) {
@@ -2465,13 +2466,15 @@ void tfp_camera_setter_from(uint64_t caller, void *camera, uint32_t unit, const 
                   for (unsigned component = 0; component < 3; ++component) veil_shown_moved[axis] += moved[component]*root_basis[axis*3+component]; }
                 veil_shown_tick = tick;
                 /* Ease the horizontal clearance on a hip swap when the draw
-                 * can verify the armor is hidden. A raised standing eye
-                 * already starts ahead of and above the head. */
+                 * can verify the armor is hidden. The crouched and standing
+                 * eyes already start ahead of and above the head. */
                 const float eye_up = before[2]-head[2];
                 const bool low_hip = local_head[2] >= .20f && local_head[2] <= .85f
                     && eye_up >= .25f && eye_up <= .60f;
-                const bool raised_hip = local_head[2] >= 1.20f && local_head[2] <= 1.85f
-                    && eye_up >= .18f && eye_up <= .30f && tfp_clear_ahead(before, head, horizontal) >= .04f;
+                const bool crouched = local_head[2] >= .90f && local_head[2] < 1.20f && eye_up >= .15f;
+                const bool standing = local_head[2] >= 1.20f && local_head[2] <= 1.85f && eye_up >= .18f;
+                const bool raised_hip = (crouched || standing) && eye_up <= .30f
+                    && tfp_clear_ahead(before, head, horizontal) >= .04f;
                 const bool hip_exit = clear_ran && isfinite(clear_meant) && !policy.native_full_ads
                     && !policy.full_ads && !policy.shoulder && (low_hip || raised_hip);
                 swap_exit_sample(&policy, tick, from_native, eye_held, hip_exit, before, adjusted, root_basis);

@@ -11142,6 +11142,39 @@ fitted Adjudicator comes back up.
 [Return swap measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-raised-swap-120/return-swap-results.json) ·
 [Game-speed comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-raised-swap-120/laser-return-swap-comparison.mp4)
 
+At 120 FPS in Riggs’ Room, returning from the Laser Cannon to the
+fitted Adjudicator while crouched produced first-draw eye steps of
+28.91 mm with Steady Arms on and 38.19 mm with it off. The setter's
+eye held within 0.1 mm before the head-clearance push. The crouched
+head was about 1.08 m above the body root. The held eye was about
+0.18 m above the head and 0.06–0.07 m ahead along the view.
+
+The draw now eases the clearance when a crouched eye starts above
+and ahead of the head. It still requires the draw to verify armor
+coverage. A follow-up with a 21 mm push exposed the old 25 mm
+trigger, so a hip handoff can now ease pushes of at least 15 mm.
+The fixture covers the measured 21 and 39 mm crouched pushes,
+including the armor-coverage and feature-switch checks.
+
+Session `f0be057751ad43fdb6e0810bf2b3bb70` repeated the crouched
+returns at 120 FPS with the body turned about 29° from the view.
+It used the same DLL and toggled clearance easing for each pair.
+The largest steps around the handoff fell from 34.11 to 5.02 mm
+with Steady Arms on and from 37.79 to 3.92 mm with it off. The
+eased draws handled setter pushes of 32.32 and 23.26 mm. The
+full returns peaked at 11.39 and 10.33 mm with easing enabled.
+All four takes held the 90° field of view.
+[Game-speed crouched return comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-crouch-matched-120/laser-crouch-before-after.mp4) ·
+[Crouched handoff measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-crouch-matched-120/crouch-comparison.json)
+
+The integrated build repeated the prone routes during session
+`4e2d8edc2f2c43bfbef5f8b6dde231cb`. The largest eye steps at the
+start of the return were 10.43 and 9.94 mm with Steady Arms on
+and off. The full returns peaked at 13.66 and 14.02 mm. While
+holding shoulder aim and firing from either low stance, the largest
+step was 0.98 mm and the field of view held at 90°.
+[Low-stance view measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-hip-clearance-120/laser-low-stance-results.json)
+
 
 ### Preserve the seated grip through the empty Liberator handoff
 
