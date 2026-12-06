@@ -11277,6 +11277,24 @@ the view during all four bursts.
 [Game-speed Breaker bursts](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/breaker-current-port-120-retry/breaker-strafe-reversals.mp4) ·
 [Port, timing and motion measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/breaker-current-port-120-retry/diagonal-casing-motion.json)
 
+The same fitted Breaker ran four 120 FPS diagonal reloads in session
+`203ae81fd73547d6b6d4c06f1853a100`. Both chamber conditions covered
+hip and shoulder aim, with one take in each Steady Arms setting.
+Both movement inputs stayed held through the reload and return.
+Each reload spent one spare and finished with 17 rounds after
+a partial reload or 16 rounds from empty.
+
+The support wrist entered a sustained hold within 1 mm of its
+receiver-relative carry pose 75–92 ms after the reload flag cleared.
+It stayed within 0.13 mm until the next aim transition. Across the
+observed shoulder entries and exits, the wrist moved at most
+0.15 mm relative to the receiver between draws. The first-person
+camera stayed active. The two empty takes moved the receiver 33.25
+and 33.34 mm in the reload's final handoff draw. The receiver had
+already moved the same amount before the mod wrote the pose.
+[Game-speed reload and aim captures](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/breaker-moving-reload-120/breaker-reload-comparison.mp4) ·
+[Reload and wrist measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/breaker-moving-reload-120/breaker-reload-summary.json)
+
 ### Smooth the fitted Liberator’s empty reload at 30 FPS
 
 Two published RC78 controls and four integrated candidate takes held
