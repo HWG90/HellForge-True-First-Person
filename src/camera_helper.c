@@ -3095,7 +3095,7 @@ static bool draw_entry_long_stride(const Policy *p, double tick, const TfpCamera
 
 /* A draw can render after two body updates without rendering the last
  * head-camera setter. Continue the displayed pace through that draw. */
-static bool pace_draw_entry(Policy *p, double tick, TfpCameraDrawEntry *entry, bool long_stride) {
+static bool pace_draw_entry(Policy *p, double tick, TfpCameraDrawEntry *entry, bool long_stride, bool standing_stride) {
   const double dt = tick-draw_move.head_at, previous_dt = long_stride ? standing_stride_interval() : draw_move.step_ms;
   const bool slow_crouch = previous_dt > 26.0 && crouch_entry_hip(p) && crouch_entry_from_head(p, tick)
       && atomic_load_explicit(&crouch_entry_on, memory_order_relaxed);
@@ -3136,6 +3136,13 @@ static bool pace_draw_entry(Policy *p, double tick, TfpCameraDrawEntry *entry, b
   draw_move.weapon = p->current_weapon;
   /* Release over at least four recent draw intervals. */
   draw_move.follow_ms = fmin(slow_draw ? 4*CROUCH_ENTRY_DRAW_MS : 96.0, fmax(42.0, 4*previous_dt));
+  if (!slow_draw && standing_stride) {
+    /* A large offset over four short draws can add a second lurch. The
+     * cubic fade peaks at 1.5 times its average speed. Keep that peak
+     * near a fifth of the measured pace, with a bounded lifetime. */
+    const double paced_ms = 1.5 * extra / (.22 * draw_move.speed);
+    draw_move.follow_ms = fmin(125.0, fmax(draw_move.follow_ms, paced_ms));
+  }
   return true;
 }
 
@@ -3275,7 +3282,7 @@ static bool draw_entry_rebase(Policy *p, double tick, TfpCameraDrawEntry *entry)
 /* The previous head eye is still the continuity filter's source, but the
  * render camera already contains the attached rig eye. Carry the former
  * with the body to this draw. The next setter runs the normal handoff. */
-static bool draw_entry_pose(Policy *p, double tick, TfpCameraDrawEntry *entry, bool *long_stride) {
+static bool draw_entry_pose(Policy *p, double tick, TfpCameraDrawEntry *entry, bool *long_stride, bool *standing_stride) {
   uint8_t physics;
   uint64_t root_poses;
   float root[16], camera_pose[16], rig_eye[3];
@@ -3296,11 +3303,18 @@ static bool draw_entry_pose(Policy *p, double tick, TfpCameraDrawEntry *entry, b
       || !orthonormal(root, root + 4, root + 8)
       || !read_draw_entry_pose(p, entry, camera_pose)
       || !(distance(camera_pose + 12, rig_eye) <= .012f)) return false;
-  *long_stride = !(distance(root + 12, smooth.root) <= .08f);
+  const float stride = distance(root + 12, smooth.root);
+  *long_stride = !(stride <= .08f);
   if (*long_stride && !draw_entry_long_stride(p, tick, entry, root + 12)) return false;
 
   memcpy(entry->raw, camera_pose + 12, sizeof entry->raw);
-  for (unsigned i = 0; i < 3; ++i) entry->held[i] = veil_eye_last[i] + (root[12+i] - smooth.root[i]);
+  float step[3];
+  for (unsigned i = 0; i < 3; ++i) {
+    step[i] = root[12+i] - smooth.root[i];
+    entry->held[i] = veil_eye_last[i] + step[i];
+  }
+  *standing_stride = stride > .004f && veil_eye_last[2] - smooth.root[2] >= 1.2f
+      && distance(step, draw_move.root_step) <= fminf(.018f, .25f*stride);
   const float correction = distance(entry->raw, entry->held);
   float current[3];
   /* A prone weapon attach can skip the hold and show a one-frame step below 30 mm. */
@@ -3333,9 +3347,9 @@ bool tfp_camera_draw_entry_begin(uint64_t world, uint64_t camera, TfpCameraDrawE
       const bool sample = rebase && atomic_load_explicit(&crouch_entry_sampled, memory_order_relaxed);
       const bool combine = sample && follow && draw_move.step_ms > 26.0;
       if (last_kind == 4 && !follow) {
-        bool long_stride;
-        first = draw_entry_pose(&policy, tick, entry, &long_stride);
-        paced = first && pace_draw_entry(&policy, tick, entry, long_stride);
+        bool long_stride, standing_stride;
+        first = draw_entry_pose(&policy, tick, entry, &long_stride, &standing_stride);
+        paced = first && pace_draw_entry(&policy, tick, entry, long_stride, standing_stride);
         qualified = first && (!long_stride || paced);
       } else if (follow) {
         const bool rebased = combine && draw_entry_rebase(&policy, tick, entry);

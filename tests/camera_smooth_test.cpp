@@ -264,12 +264,15 @@ int main() {
   // A moving swap evaluates one head setter between primary draws,
   // then attaches the rig after another body update. The displayed eye
   // should keep its earlier pace and recover the offset on native draws.
-  const struct { float stride; bool scoped; float attach_step; bool swap_action; } moving_draws[] = {
-    {.014f, false, 0, false}, {.035f, false, 0, false}, {.070f, false, 0, false}, {.055f, true, 0, false},
+  const struct { float stride; bool scoped; float attach_step; bool swap_action; bool restrained_release; } moving_draws[] = {
+    {.014f, false, 0, false, false}, {.035f, false, 0, false, false}, {.070f, false, 0, false, false},
+    {.055f, true, 0, false, false},
     // A faster body update at attach, followed by a short render interval.
-    {.035f, false, .061f, false},
+    {.035f, false, .061f, false, false},
     // The swap bit returns while the sidearm still owns the 120 FPS draw.
-    {.031f, false, 0, true},
+    {.031f, false, 0, true, false},
+    // A 60 FPS return restores an extra 61 mm of stride over several draws.
+    {.061f, false, 0, false, true},
   };
   for (const auto &scenario : moving_draws) {
     const float stride = scenario.stride;
@@ -320,6 +323,8 @@ int main() {
       CHECK(tfp_camera_draw_entry_begin(world, camera, &entry));
       const float current_offset = evaluated[0] - rendered[0];
       CHECK(current_offset > .002f && current_offset < previous_offset);
+      if (scenario.restrained_release)
+        CHECK(previous_offset - current_offset <= .22f*stride + .001f);
       previous_offset = current_offset;
       CHECK(tfp_camera_draw_entry_end(&entry));
       CHECK(std::memcmp(rendered, evaluated, 12) == 0);

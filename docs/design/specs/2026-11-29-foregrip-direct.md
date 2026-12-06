@@ -11743,6 +11743,60 @@ passes with the faster-draw change.
 [Fast swap before and after measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/penetrator-fast-swap-120.Yz1BM4/swap-action-draws.json) ·
 [Patched 120 FPS Penetrator footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/penetrator-fast-swap-120.Yz1BM4/penetrator-interrupted-reload-120.mp4)
 
+### Release the standing swap offset at the walking pace
+
+Session `9e124abb368948a7898dc798f539e891` brought the Penetrator
+back from the sidearm at 60 FPS during three interrupted reloads.
+The body advanced about 61 mm per draw and the return peaked at
+94–96 mm. The draw correction was active on each peak. The camera
+held 90° FOV, both weapons entered native view, and each reload
+spent one spare and fired its follow-up.
+
+The recorded eyes after draw restoration reproduced the active
+camera curve within 0.02 mm across all three rifle returns. The
+curve let out 56–62 mm of offset over about 67–71 ms. Replaying
+the same raw eyes against a 110 ms release put the predicted peak
+at 84–86 mm. The regular standing swap now sizes the release from
+the offset and the preceding walking speed when the attachment
+draw confirms another step in the same stride. It keeps the
+existing four-interval minimum and limits the longer release to
+125 ms. The camera fixture reproduces a 61 mm body step at 60 FPS
+and checks how much of the offset is released per draw.
+[60 FPS camera measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/penetrator-return-rate-matrix.ikQBvI/60/stride-cadence-results.json) ·
+[Replay of the release duration](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/penetrator-return-rate-matrix.ikQBvI/60/pace-release-replay.json)
+
+Session `0ab1345cd03f4a139a1cc59b25a76f6c` lowered the rifle return
+from 95.61 to 82.73 mm going left with Steady Arms on and from
+94.36 to 84.57 mm going right with it off. The body still advanced
+61 mm per draw and each temporary camera position restored. The
+replacement magazine touched the glove through all 11–12 matched
+draws between first projection and reaching within 12 mm of its
+seat. Each draw sequence reloaded to 46 rounds and fired.
+[60 FPS comparison footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/penetrator-pace-release.INSQEy/60/penetrator-return-at-60-fps.mp4) ·
+[Patched camera measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/penetrator-pace-release.INSQEy/60/stride-cadence-results.json) ·
+[Magazine contact measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/penetrator-pace-release.INSQEy/60/magazine-contact-results.json)
+
+The first attachment to the sidearm stepped 91.80 mm in the leftward
+patched take. The preceding head draws took 20.724 and 12.313 ms,
+and the body advanced 61.39 and 61.38 mm on them. The first attachment
+still uses the last head interval to infer the pace. That accounts
+for 91.82 mm on the attachment draw. Using the mean of the two
+intervals on the recorded steps predicts 68.44 mm. The rightward
+sidearm attachment peaked at 71.79 mm, down from 80.06 mm.
+[First attachment timing](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/penetrator-pace-release.INSQEy/60/sidearm-first-draw-timing.json)
+
+At 120 FPS the same candidate ran in session
+`49b27b4e7b964128a7eb2a1ef797522d`. The paired rifle-return peaks fell
+from 45.58 to 41.57 mm going left and from 43.92 to 41.32 mm going
+right. Both runs held 90° FOV and restored every temporary draw write.
+The magazine touched the glove on all 20–22 matched insertion draws.
+The support wrist returned to the foregrip 53 ms after the reload
+going left and 41 ms going right, compared with 41 ms in both
+paired control takes. Both shots fired with the support wrist
+within 0.07 mm of its settled offset.
+[120 FPS control measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/penetrator-return-rate-matrix.ikQBvI/120/stride-cadence-results.json) ·
+[120 FPS patched measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/penetrator-pace-release.INSQEy/120/stride-cadence-results.json)
+
 ### Fitted Penetrator reloads and return from the scope
 
 Riggs’ Room session `62a8084596434ebf8f2a1f2c1aa14d58` ran the integrated
