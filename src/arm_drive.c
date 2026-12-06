@@ -5033,6 +5033,21 @@ static void guide_liberator_magazine_reach(TfpGraftLocal *target, const TfpGraft
   offset_grip_pose(target, mount, sample.wrist, fingers, offset);
 }
 
+/* Leave clearance for the two fingers that pass the front edge of the
+ * grip. The adjustment ends before the wrist seats. */
+static void clear_liberator_magazine_return(TfpGraftLocal *pose, double grip_x) {
+  const double enter = diligence_regrip_ease((grip_x + .145) / .035);
+  const double exit = diligence_regrip_ease((grip_x + .030) / .023);
+  const double degrees = -4 * enter * (1 - exit);
+  if (degrees == 0) return;
+  for (unsigned digit = TFP_GF_MIDDLE; digit <= TFP_GF_INDEX; ++digit)
+    for (unsigned bone = 0; bone < 3; ++bone) {
+      TfpGraftLocal *joint = &pose[d.grip.fingers.joint[digit][bone]];
+      const TfpGraftMatrix local = tfp_graft_local_matrix(joint);
+      turn_grip_joint(joint, &local, 1, degrees);
+    }
+}
+
 /* Guide the wrist under the grip from the displayed approach. A late Aim
  * press can pull the stock wrist back through the handle. After an empty
  * reload seats its magazine, the support hand holds the grip while the
@@ -5120,6 +5135,7 @@ static void regrip_liberator(TfpGraftLocal *target, const TfpGraftMatrix *mount)
       tfp_graft_set_local(&target[d.grip.fingers.joint[digit][bone]], &start->fingers[digit][bone]);
   const double close = from_magazine ? (t - .51) / .49 : bolt_cycle ? (t - .54) / .46 : t;
   tfp_fitted_grip_fingers(&d.grip.fingers, target, diligence_regrip_ease(close), TFP_GF_FINGERS);
+  if (from_magazine) clear_liberator_magazine_return(target, wrist.values[12]);
 }
 
 /* Limit travel along the rendered path in grip space. Angular and linear

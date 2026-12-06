@@ -889,6 +889,7 @@ static bool liberator_regrip_ignores_a_retreat(bool penetrator, bool bolt_cycle,
   }
   TfpGraftMatrix previous = shown.wrist;
   const unsigned frames = from_magazine ? 10 : penetrator || bolt_cycle ? 8 : 7;
+  bool checked_finger_clearance = !from_magazine;
   for (unsigned frame = 1; frame <= frames; ++frame) {
     pose[TFP_OG_UPPER] = retreat_shoulder;
     pose[TFP_OG_UPPER].position[0] += (bolt_cycle ? .015f : .008f) * frame;
@@ -909,6 +910,30 @@ static bool liberator_regrip_ignores_a_retreat(bool penetrator, bool bolt_cycle,
       return false;
     }
     previous = shown.wrist;
+    if (from_magazine && shown.wrist.values[12] > -.105f && shown.wrist.values[12] < -.035f) {
+      TfpGraftLocal unadjusted[TFP_GRAFT_JOINTS] = {0};
+      const ReloadArmSample *sample = reload_arm_sample(history, 0);
+      for (unsigned digit = 0; digit < TFP_GF_FINGERS; ++digit)
+        for (unsigned bone = 0; bone < 3; ++bone)
+          tfp_graft_set_local(&unadjusted[d.grip.fingers.joint[digit][bone]], &sample->fingers[digit][bone]);
+      const double t = (double)(d.now - history->start) / LIBERATOR_POST_MAGAZINE_MS;
+      tfp_fitted_grip_fingers(&d.grip.fingers, unadjusted, diligence_regrip_ease((t - .51) / .49), TFP_GF_FINGERS);
+      for (unsigned digit = 0; digit < TFP_GF_FINGERS; ++digit)
+        for (unsigned bone = 0; bone < 3; ++bone) {
+          const unsigned index = d.grip.fingers.joint[digit][bone];
+          const TfpGraftMatrix original = tfp_graft_local_matrix(&unadjusted[index]);
+          const TfpGraftMatrix finger = tfp_graft_local_matrix(&pose[index]);
+          float position, rotation;
+          apart(&original, &finger, &position, &rotation);
+          const float expected = digit == TFP_GF_MIDDLE || digit == TFP_GF_INDEX ? 4 : 0;
+          if (position > .0001f || fabsf(rotation - expected) > .05f) {
+            fprintf(stderr, "Finger %u/%u at %.1f mm opened %.3f degrees (expected %.1f).\n",
+                    digit, bone, 1000 * shown.wrist.values[12], rotation, expected);
+            return false;
+          }
+        }
+      checked_finger_clearance = true;
+    }
   }
   float gap, turn;
   apart(&shown.wrist, &tfp_vertical_grip_wrist, &gap, &turn);
@@ -917,6 +942,20 @@ static bool liberator_regrip_ignores_a_retreat(bool penetrator, bool bolt_cycle,
             1000*gap, turn, history->finished);
     return false;
   }
+  if (!checked_finger_clearance) {
+    fputs("The return fixture missed the fingertip clearance window.\n", stderr);
+    return false;
+  }
+  for (unsigned digit = 0; digit < TFP_GF_FINGERS; ++digit)
+    for (unsigned bone = 0; bone < 3; ++bone) {
+      const TfpGraftLocal *joint = &pose[d.grip.fingers.joint[digit][bone]];
+      for (unsigned i = 0; i < 9; ++i)
+        if (fabsf(joint->basis[i] - tfp_vertical_grip_digit[3 * digit + bone][i]) > .0002f) {
+          fprintf(stderr, "Finger %u/%u differed from the seated curl (%d %d %d).\n",
+                  digit, bone, penetrator, bolt_cycle, from_magazine);
+          return false;
+        }
+    }
   d.grip.finger_weight = 1;
   ++d.now;
   regrip_liberator(pose, &mount);

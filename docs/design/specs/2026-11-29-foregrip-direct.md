@@ -10958,3 +10958,33 @@ comparison with matched aim timing.
 [Paired pose measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/aimed-start-clearance-live/comparison.json) ·
 [Opening video](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/aimed-start-clearance-live/liberator-on-exit-aim-release-comparison.mp4) ·
 [Return video](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/aimed-start-clearance-live/liberator-on-exit-aim-return-comparison.mp4)
+
+### Keep the seated grasp and clear the return from the magazine
+
+The regular rig uses the seated foregrip pose during ordinary carry
+and aim. During the Liberator's guided return from the magazine, the
+middle and index fingers open by up to four degrees at each joint.
+The adjustment follows wrist position relative to the fitting and
+ends before the hand seats. A regression fixture checks the two
+fingers during the approach and all five fingers at the settled
+grip. The fixture fails against the previous source.
+
+Riggs’ Room run `3f77aacf75184d25ae15d615664fa190` tested the DLL with
+SHA-256 `cd89d4eae465d3216627f0a8d7fa7c3de6766e0e6eb1d36efeaf892e785a72cc`.
+The fitted Liberator ran four chambered reloads at 120 FPS, covering
+both forward diagonals with Steady Arms on and off. Aim was released
+410–416 ms into the reload. The rendered support wrist stayed within
+0.15 mm of its median grip-relative position during the sampled
+diagonal approach and after the grip settled. Post-reload fingertip
+joint drift stayed within 0.17 mm. Each reload chambered a round and
+spent one reserve magazine.
+
+The return showed no crossings in all four takes. The matched
+Steady Arms on take on the previous trial had nine crossing draws.
+In the new takes, the return seated 75–83 ms after the reload flag
+cleared. The two Steady Arms on opening reaches each had one draw
+with a foregrip triangle intersection while the sampled glove
+vertices stayed outside the handle.
+[Pose measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/return-only-live/comparison.json) ·
+[Held poses and recorded glove replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/return-only-live/hold-and-return-replay.json) ·
+[Game-speed return comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/return-only-live/liberator-on-exit-aim-return-comparison.mp4)
