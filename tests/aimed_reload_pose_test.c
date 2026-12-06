@@ -579,6 +579,63 @@ static bool diligence_departure_requires_the_initial_empty_reload(void) {
   return correct;
 }
 
+static bool diligence_departure_rejoins_before_magazine_moves(void) {
+  static const TfpGraftMatrix mount = {.values = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1}};
+  /* Grip-space wrist positions from an empty reload at 30 FPS. */
+  static const float path[][3] = {
+    {.006f,.019f,.010f}, {.027f,.017f,.016f}, {-.004f,.046f,.019f},
+    {-.128f,.090f,-.016f}, {-.209f,.093f,-.078f}, {-.219f,.084f,-.103f},
+    {-.229f,.079f,-.119f}, {-.237f,.079f,-.125f}, {-.239f,.077f,-.127f},
+    {-.239f,.076f,-.126f},
+  };
+  const unsigned joints[] = {TFP_OG_UPPER, TFP_OG_FORE, TFP_OG_HAND};
+  const TfpGraftMatrix base = reach_wrist(aimed);
+  TfpGraftMatrix previous = {0};
+  memset(&d.grip, 0, sizeof d.grip);
+  d.on = false;
+  d.grip.aim_reload.empty_hold.reloading = true;
+  for (unsigned digit = 0; digit < TFP_GF_FINGERS; ++digit)
+    for (unsigned bone = 0; bone < 3; ++bone)
+      d.grip.fingers.joint[digit][bone] = 6 + 3*digit + bone;
+
+  for (unsigned frame = 0; frame < sizeof path/sizeof *path; ++frame) {
+    TfpGraftLocal target[TFP_GRAFT_JOINTS] = {0};
+    for (unsigned i = 0; i < TFP_GRAFT_JOINTS; ++i)
+      tfp_graft_set_local(&target[i], &mount);
+    for (unsigned i = 0; i < 3; ++i) {
+      tfp_graft_set_local(&target[joints[i]], &aimed[i]);
+      target[TFP_OG_UPPER].position[i] += path[frame][i] - base.values[12 + i];
+    }
+    d.now = 1000 + frame * 33;
+    /* Raising aim after the hand starts moving must retain the pace. */
+    pace_diligence_departure(target, &mount, frame < 3);
+    const TfpGraftMatrix arm[] = {tfp_graft_local_matrix(&target[joints[0]]),
+        tfp_graft_local_matrix(&target[joints[1]]), tfp_graft_local_matrix(&target[joints[2]])};
+    const TfpGraftMatrix shown = reach_wrist(arm);
+    if (frame > 0 && grip_gap(shown.values + 12, previous.values + 12) > .076f) return false;
+    if ((frame <= 2 || frame >= 8) && grip_gap(shown.values + 12, path[frame]) > .001f) return false;
+    if (frame == 3 && grip_gap(shown.values + 12, path[frame]) < .055f) return false;
+    previous = shown;
+  }
+  return d.grip.diligence_reload_pace.timing.departure.history.finished;
+}
+
+static bool diligence_empty_reload_releases_early_aim(void) {
+  memset(&d.grip, 0, sizeof d.grip);
+  d.vis.diligence_vertical = true;
+  d.grip.fingers.fitted_grasp = true;
+  d.grip.reload_start_ammo = RELOAD_AMMO_EMPTY;
+  d.grip.aim_reload.reload_aimed = d.grip.aim_reload.departed = true;
+  release_diligence_aim_before_bolt(true, true);
+  if (!d.grip.aim_reload.reload_aimed) return false;
+  release_diligence_aim_before_bolt(true, false);
+  if (d.grip.aim_reload.reload_aimed || d.grip.aim_reload.departed) return false;
+  d.grip.aim_reload.reload_aimed = true;
+  d.grip.aim_reload.empty_hold.chambered = true;
+  release_diligence_aim_before_bolt(true, false);
+  return d.grip.aim_reload.reload_aimed;
+}
+
 static bool diligence_bolt_pass_slows_and_rejoins(bool aim_mid_pass) {
   static const TfpGraftMatrix mount = {.values = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1}};
   /* Consecutive 30 FPS samples of the wrist after the empty bolt closes. */
@@ -607,11 +664,11 @@ static bool diligence_bolt_pass_slows_and_rejoins(bool aim_mid_pass) {
     d.now = 1000 + 33*frame;
     if (frame == 0) {
       pace_diligence_bolt_pass(target, &mount);
-      if (d.grip.diligence_bolt_pace.timing.start) return false;
+      if (d.grip.diligence_reload_pace.timing.bolt.start) return false;
       d.grip.aim_reload.empty_hold.chambered = true;
       d.grip.aim_reload.reload_aimed = true;
       pace_diligence_bolt_pass(target, &mount);
-      if (d.grip.diligence_bolt_pace.timing.start) return false;
+      if (d.grip.diligence_reload_pace.timing.bolt.start) return false;
     }
     d.grip.aim_reload.reload_aimed = aim_mid_pass && frame >= 4;
     pace_diligence_bolt_pass(target, &mount);
@@ -623,7 +680,7 @@ static bool diligence_bolt_pass_slows_and_rejoins(bool aim_mid_pass) {
     if (frame == 2 && grip_gap(shown.values + 12, path[frame]) < .060f) return false;
     prior = shown;
   }
-  return d.grip.diligence_bolt_pace.timing.finished && d.grip.diligence_bolt_pace.timing.merge;
+  return d.grip.diligence_reload_pace.timing.bolt.finished && d.grip.diligence_reload_pace.timing.bolt.merge;
 }
 
 static bool diligence_aim_waypoint_joins_the_bolt_return(void) {
@@ -632,6 +689,9 @@ static bool diligence_aim_waypoint_joins_the_bolt_return(void) {
   d.map.parent[TFP_OG_UPPER] = TFP_GRAFT_RIG_ROOT;
   d.map.parent[TFP_OG_FORE] = 10;
   d.map.parent[TFP_OG_HAND] = RIG_ELBOW;
+  for (unsigned digit = 0; digit < TFP_GF_FINGERS; ++digit)
+    for (unsigned bone = 0; bone < 3; ++bone)
+      d.grip.fingers.joint[digit][bone] = 6 + 3*digit + bone;
   const TfpGraftMatrix base = reach_wrist(aimed);
   TfpGraftMatrix start = base;
   /* The wrist as aim rises during the paced pass. */
@@ -803,6 +863,14 @@ int main(void) {
   }
   if (!diligence_bolt_pass_slows_and_rejoins(false) || !diligence_bolt_pass_slows_and_rejoins(true)) {
     fputs("The Diligence bolt return replay moved too far in one draw or failed to rejoin the live pose.\n", stderr);
+    return 1;
+  }
+  if (!diligence_departure_rejoins_before_magazine_moves()) {
+    fputs("The Diligence foregrip release moved too far in one draw or missed its handoff to the magazine.\n", stderr);
+    return 1;
+  }
+  if (!diligence_empty_reload_releases_early_aim()) {
+    fputs("An early aim release selected the wrong path for the Diligence bolt return.\n", stderr);
     return 1;
   }
   if (!diligence_aim_waypoint_joins_the_bolt_return()) {

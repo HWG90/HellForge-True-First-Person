@@ -926,3 +926,16 @@ An outgoing Steady Arms take briefly brushed the side of the
 foregrip before the magazine reach. Keeping lateral clearance
 on that part of the release cleared the same pass on both 120 FPS
 diagonal retakes.
+
+### Foregrip release before the old magazine moves
+
+The fitted Diligence keeps the initial opening of the fingers,
+then paces the wrist along the recorded sweep in grip space.
+The hand rejoins the game’s animation before the old magazine
+starts moving out of the receiver.
+
+Raising shoulder aim at about 100 ms and releasing it during
+the magazine reach previously kept the aimed path active for
+the rest of the reload. In a matched 30 FPS take, the largest
+wrist step on departure fell from 136 to 82 mm and the hand
+cleared the vertical grip on the last reach after the bolt closed.
