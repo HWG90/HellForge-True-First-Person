@@ -617,7 +617,7 @@ static bool diligence_departure_rejoins_before_magazine_moves(void) {
     if (frame == 3 && grip_gap(shown.values + 12, path[frame]) < .055f) return false;
     previous = shown;
   }
-  return d.grip.diligence_reload_pace.timing.departure.history.finished;
+  return d.grip.reload_arm_pace.timing.departure.history.finished;
 }
 
 static bool diligence_empty_reload_releases_early_aim(void) {
@@ -655,7 +655,7 @@ static bool diligence_aimed_departure_clears_before_magazine_reach(void) {
   d.map.parent[TFP_OG_UPPER] = TFP_GRAFT_RIG_ROOT;
   d.map.parent[TFP_OG_FORE] = 10;
   d.map.parent[TFP_OG_HAND] = RIG_ELBOW;
-  DiligenceDeparturePace *pace = &d.grip.diligence_reload_pace.timing.departure;
+  DiligenceDeparturePace *pace = &d.grip.reload_arm_pace.timing.departure;
   pace->reload_at = 1000;
   d.now = 1024;
   memcpy(posed, stock, sizeof posed);
@@ -701,11 +701,11 @@ static bool diligence_bolt_pass_slows_and_rejoins(bool aim_mid_pass) {
     d.now = 1000 + 33*frame;
     if (frame == 0) {
       pace_diligence_bolt_pass(target, &mount);
-      if (d.grip.diligence_reload_pace.timing.bolt.start) return false;
+      if (d.grip.reload_arm_pace.timing.bolt.start) return false;
       d.grip.aim_reload.empty_hold.chambered = true;
       d.grip.aim_reload.empty_hold.seated = true;
       pace_diligence_bolt_pass(target, &mount);
-      if (d.grip.diligence_reload_pace.timing.bolt.start) return false;
+      if (d.grip.reload_arm_pace.timing.bolt.start) return false;
       d.grip.aim_reload.empty_hold.seated = false;
     }
     d.grip.aim_reload.reload_aimed = aim_mid_pass && frame >= 4;
@@ -718,7 +718,51 @@ static bool diligence_bolt_pass_slows_and_rejoins(bool aim_mid_pass) {
     if (frame == 2 && grip_gap(shown.values + 12, path[frame]) < .060f) return false;
     prior = shown;
   }
-  return d.grip.diligence_reload_pace.timing.bolt.finished && d.grip.diligence_reload_pace.timing.bolt.merge;
+  return d.grip.reload_arm_pace.timing.bolt.finished && d.grip.reload_arm_pace.timing.bolt.merge;
+}
+
+static bool liberator_magazine_release_rejoins_before_the_next_reach(bool empty, bool smaller_step) {
+  static const TfpGraftMatrix mount = {.values = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1}};
+  static const float path[][3] = {
+    {-.348f,.051f,-.233f}, {-.373f,.014f,-.256f}, {-.392f,.191f,-.192f},
+    {-.473f,.220f,-.114f}, {-.512f,.231f,-.077f}, {-.517f,.236f,-.070f},
+    {-.519f,.235f,-.068f}, {-.518f,.206f,-.054f}, {-.515f,.204f,-.052f},
+    {-.512f,.203f,-.050f}, {-.509f,.201f,-.048f}
+  };
+  static const float smaller_release[][3] = {
+    {-.348f,.051f,-.233f}, {-.350f,.137f,-.248f}, {-.403f,.224f,-.202f},
+    {-.479f,.235f,-.118f}, {-.498f,.242f,-.092f}
+  };
+  const unsigned joints[] = {TFP_OG_UPPER, TFP_OG_FORE, TFP_OG_HAND};
+  const TfpGraftMatrix base = reach_wrist(aimed);
+  TfpGraftMatrix previous = {0};
+  memset(&d, 0, sizeof d);
+  d.grip.reload_start_ammo = empty ? RELOAD_AMMO_EMPTY : RELOAD_AMMO_CHAMBERED;
+  for (unsigned digit = 0; digit < TFP_GF_FINGERS; ++digit)
+    for (unsigned bone = 0; bone < 3; ++bone)
+      d.grip.fingers.joint[digit][bone] = 6 + 3*digit + bone;
+  for (unsigned i = 0; i < sizeof path/sizeof *path; ++i) {
+    const float *wrist = smaller_step && i < sizeof smaller_release/sizeof *smaller_release ? smaller_release[i] : path[i];
+    TfpGraftLocal target[TFP_GRAFT_JOINTS] = {0};
+    for (unsigned joint = 0; joint < TFP_GRAFT_JOINTS; ++joint)
+      tfp_graft_set_local(&target[joint], &mount);
+    for (unsigned axis = 0; axis < 3; ++axis) {
+      tfp_graft_set_local(&target[joints[axis]], &aimed[axis]);
+      target[TFP_OG_UPPER].position[axis] += wrist[axis] - base.values[12 + axis];
+    }
+    d.now = 1000 + i*33;
+    pace_liberator_magazine_release(target, &mount);
+    const TfpGraftMatrix arm[] = {tfp_graft_local_matrix(&target[joints[0]]),
+        tfp_graft_local_matrix(&target[joints[1]]), tfp_graft_local_matrix(&target[joints[2]])};
+    const TfpGraftMatrix shown = reach_wrist(arm);
+    const float departure = grip_gap(shown.values + 12, wrist);
+    if ((!empty || i < 2 || i > 8) && departure > .001f) return false;
+    if (empty && i >= 2 && grip_gap(shown.values + 12, previous.values + 12) > .125f) return false;
+    if (empty && i == 2 && departure < (smaller_step ? .008f : .055f)) return false;
+    previous = shown;
+  }
+  const ReloadPaceTiming *history = &d.grip.reload_arm_pace.timing.liberator.history;
+  return empty ? history->start && history->finished : !history->start;
 }
 
 enum { WAYPOINT_TEST_GRIP = 0x10000, WAYPOINT_TEST_WORLDS = 0x20000 };
@@ -770,11 +814,11 @@ static bool diligence_aim_waypoint_joins_the_bolt_return(bool aiming_before_bolt
     d.now = 1000 + ages[sample];
     if (!sample) {
       if (aiming_before_bolt) pace_diligence_bolt_pass(pose, &mount);
-      else d.grip.diligence_reload_pace.timing.bolt.start = d.now - 55;
+      else d.grip.reload_arm_pace.timing.bolt.start = d.now - 55;
     }
     regrip_diligence(pose, &mount, draw, true);
     if (!sample && (!d.grip.aim_reload.diligence_regrip.from_paced_aim ||
-                    !d.grip.diligence_reload_pace.timing.bolt.finished)) return false;
+                    !d.grip.reload_arm_pace.timing.bolt.finished)) return false;
     const TfpGraftMatrix drawn[] = {tfp_graft_local_matrix(&pose[joints[0]]),
         tfp_graft_local_matrix(&pose[joints[1]]), tfp_graft_local_matrix(&pose[joints[2]])};
     const TfpGraftMatrix shown = reach_wrist(drawn);
@@ -932,6 +976,12 @@ int main(void) {
   }
   if (!diligence_bolt_pass_slows_and_rejoins(false) || !diligence_bolt_pass_slows_and_rejoins(true)) {
     fputs("The Diligence bolt return replay moved too far in one draw or failed to rejoin the live pose.\n", stderr);
+    return 1;
+  }
+  if (!liberator_magazine_release_rejoins_before_the_next_reach(true, false) ||
+      !liberator_magazine_release_rejoins_before_the_next_reach(true, true) ||
+      !liberator_magazine_release_rejoins_before_the_next_reach(false, false)) {
+    fputs("The Liberator magazine release lost continuity or changed a chambered reload.\n", stderr);
     return 1;
   }
   if (!diligence_departure_rejoins_before_magazine_moves()) {

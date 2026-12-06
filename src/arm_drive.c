@@ -173,31 +173,37 @@ typedef struct EmptyGripHold {
   bool reloading, magazine_unchambered, chambered, seated;
 } EmptyGripHold;
 
-enum { DILIGENCE_RELOAD_SAMPLES = 24 };
-typedef struct DiligenceReloadSample {
+enum { RELOAD_ARM_SAMPLES = 24 };
+typedef struct ReloadArmSample {
   uint64_t at;
   TfpGraftMatrix arm[3], wrist, fingers[TFP_GF_FINGERS][3];
-} DiligenceReloadSample;
-typedef struct DiligencePaceTiming {
+} ReloadArmSample;
+typedef struct ReloadPaceTiming {
   uint64_t start, merge;
   unsigned next, count;
   bool finished;
-} DiligencePaceTiming;
+} ReloadPaceTiming;
 typedef struct DiligenceDeparturePace {
-  DiligencePaceTiming history;
+  ReloadPaceTiming history;
   uint64_t reload_at, previous;
   double cursor;
   bool began_aiming;
 } DiligenceDeparturePace;
-typedef struct DiligenceReloadPace {
+typedef struct LiberatorMagazinePace {
+  ReloadPaceTiming history;
+  uint64_t approach_at, previous;
+  double cursor;
+} LiberatorMagazinePace;
+typedef struct ReloadArmPace {
   struct {
-    DiligencePaceTiming bolt;
+    ReloadPaceTiming bolt;
     DiligenceDeparturePace departure;
+    LiberatorMagazinePace liberator;
   } timing;
-  /* The hand leaves the foregrip well before the bolt closes. These
-   * two parts of the reload can share the same pose history. */
-  DiligenceReloadSample samples[DILIGENCE_RELOAD_SAMPLES];
-} DiligenceReloadPace;
+  /* These passages occur on different rifles or at different points in
+   * the reload, so they can share one support-arm pose history. */
+  ReloadArmSample samples[RELOAD_ARM_SAMPLES];
+} ReloadArmPace;
 
 static struct {
   bool requested, fitted, fit_in_socket, redress;
@@ -359,7 +365,7 @@ static struct {
       bool diligence_hip_return;
       bool has_straight_thumb, chambered_return, liberator_empty_return;
     } aim_reload;
-    DiligenceReloadPace diligence_reload_pace;
+    ReloadArmPace reload_arm_pace;
     float reload_home, reload_node_home, reload_path_wrist[3];
     float reload_return_gap;
     float reload_wrist_home[3];
@@ -1414,7 +1420,7 @@ static double grip_clock(uintptr_t rig, bool alone) {
       tfp_offhand_reset(&d.grip.ik), grip_unlatch(), grip_track_reset(), d.grip.finger_weight = 0;
       d.grip.reload_capture = (TfpReloadCapture){0};
       memset(&d.grip.aim_reload, 0, sizeof d.grip.aim_reload);
-      memset(&d.grip.diligence_reload_pace.timing, 0, sizeof d.grip.diligence_reload_pace.timing);
+      memset(&d.grip.reload_arm_pace.timing, 0, sizeof d.grip.reload_arm_pace.timing);
       d.grip.reload_retention = TFP_RELOAD_GRIP_IDLE;
       d.grip.reload_home = d.grip.reload_node_home = 0;
     }
@@ -2829,7 +2835,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
     d.grip.reload_retention = TFP_RELOAD_GRIP_IDLE;
     d.grip.reload_capture = (TfpReloadCapture){0};
     memset(&d.grip.aim_reload, 0, sizeof d.grip.aim_reload);
-    memset(&d.grip.diligence_reload_pace.timing, 0, sizeof d.grip.diligence_reload_pace.timing);
+    memset(&d.grip.reload_arm_pace.timing, 0, sizeof d.grip.reload_arm_pace.timing);
     d.grip.reload_home = d.grip.reload_node_home = 0;
     d.grip.hip_reload_at = 0;
     d.grip.ik.shoulder_return_s = 0;
@@ -2999,7 +3005,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   }
   if (aimed_reload) d.grip.aim_reload.diligence_regrip.bolt_pose_at = 0;
   if (reloading && first_reload_draw)
-    memset(&d.grip.diligence_reload_pace.timing, 0, sizeof d.grip.diligence_reload_pace.timing);
+    memset(&d.grip.reload_arm_pace.timing, 0, sizeof d.grip.reload_arm_pace.timing);
   const bool regripping = d.grip.aim_reload.diligence_regrip.at != 0;
   const uint64_t bolt_pose_at = d.grip.aim_reload.diligence_regrip.bolt_pose_at;
   const bool bolt_finished = !reloading && bolt_pose_at && d.now >= bolt_pose_at && d.now - bolt_pose_at <= 65;
@@ -4743,7 +4749,7 @@ static bool diligence_departure_active(void) {
 }
 
 static bool diligence_departure_pacing(void) {
-  const DiligencePaceTiming *history = &d.grip.diligence_reload_pace.timing.departure.history;
+  const ReloadPaceTiming *history = &d.grip.reload_arm_pace.timing.departure.history;
   return d.vis.diligence_vertical && d.grip.fingers.fitted_grasp && !d.grip.thumb_straight &&
       history->start && !history->finished && d.grip.aim_reload.empty_hold.reloading;
 }
@@ -4830,36 +4836,36 @@ static void clear_diligence_bolt_pass(TfpGraftLocal *target, const TfpGraftMatri
   offset_grip_pose(target, mount, local, TFP_GF_FINGERS, offset);
 }
 
-static const unsigned diligence_reload_arm[] = {TFP_OG_UPPER, TFP_OG_FORE, TFP_OG_HAND};
+static const unsigned reload_arm_joints[] = {TFP_OG_UPPER, TFP_OG_FORE, TFP_OG_HAND};
 
-static void read_diligence_reload_sample(DiligenceReloadSample *sample, const TfpGraftLocal *target,
+static void read_reload_arm_sample(ReloadArmSample *sample, const TfpGraftLocal *target,
                                          const TfpGraftMatrix *mount) {
   sample->at = d.now;
   for (unsigned joint = 0; joint < 3; ++joint)
-    sample->arm[joint] = tfp_graft_local_matrix(&target[diligence_reload_arm[joint]]);
+    sample->arm[joint] = tfp_graft_local_matrix(&target[reload_arm_joints[joint]]);
   sample->arm[0] = tfp_graft_relative(&sample->arm[0], mount);
   sample->wrist = reach_wrist(sample->arm);
 }
 
-static const DiligenceReloadSample *diligence_reload_sample(const DiligencePaceTiming *history, unsigned index) {
-  const unsigned first = history->next + DILIGENCE_RELOAD_SAMPLES - history->count;
-  return &d.grip.diligence_reload_pace.samples[(first + index) % DILIGENCE_RELOAD_SAMPLES];
+static const ReloadArmSample *reload_arm_sample(const ReloadPaceTiming *history, unsigned index) {
+  const unsigned first = history->next + RELOAD_ARM_SAMPLES - history->count;
+  return &d.grip.reload_arm_pace.samples[(first + index) % RELOAD_ARM_SAMPLES];
 }
 
-static void record_diligence_reload_sample(DiligencePaceTiming *history, DiligenceReloadSample *live,
+static void record_reload_arm_sample(ReloadPaceTiming *history, ReloadArmSample *live,
                                            const TfpGraftLocal *target) {
   for (unsigned digit = 0; digit < TFP_GF_FINGERS; ++digit)
     for (unsigned bone = 0; bone < 3; ++bone)
       live->fingers[digit][bone] = tfp_graft_local_matrix(&target[d.grip.fingers.joint[digit][bone]]);
-  const DiligenceReloadSample *latest = history->count ? diligence_reload_sample(history, history->count - 1) : NULL;
+  const ReloadArmSample *latest = history->count ? reload_arm_sample(history, history->count - 1) : NULL;
   if (latest && d.now - latest->at < 3) return;
-  d.grip.diligence_reload_pace.samples[history->next] = *live;
-  history->next = (history->next + 1) % DILIGENCE_RELOAD_SAMPLES;
-  if (history->count < DILIGENCE_RELOAD_SAMPLES) ++history->count;
+  d.grip.reload_arm_pace.samples[history->next] = *live;
+  history->next = (history->next + 1) % RELOAD_ARM_SAMPLES;
+  if (history->count < RELOAD_ARM_SAMPLES) ++history->count;
 }
 
-static void blend_diligence_reload_sample(const DiligenceReloadSample *from, const DiligenceReloadSample *to,
-                                          float share, DiligenceReloadSample *result) {
+static void blend_reload_arm_sample(const ReloadArmSample *from, const ReloadArmSample *to,
+                                          float share, ReloadArmSample *result) {
   if (!aimed_reload_pose(from->arm, to->arm, share, result->arm))
     memcpy(result->arm, from->arm, sizeof result->arm);
   result->at = from->at;
@@ -4870,12 +4876,12 @@ static void blend_diligence_reload_sample(const DiligenceReloadSample *from, con
         result->fingers[digit][bone] = from->fingers[digit][bone];
 }
 
-static void sample_diligence_reload_at(const DiligencePaceTiming *history, const DiligenceReloadSample *live,
-                                      double playback, DiligenceReloadSample *shown) {
-  const DiligenceReloadSample *from = diligence_reload_sample(history, 0);
-  const DiligenceReloadSample *to = live;
+static void sample_reload_arm_at(const ReloadPaceTiming *history, const ReloadArmSample *live,
+                                      double playback, ReloadArmSample *shown) {
+  const ReloadArmSample *from = reload_arm_sample(history, 0);
+  const ReloadArmSample *to = live;
   for (unsigned i = 1; i < history->count; ++i) {
-    const DiligenceReloadSample *sample = diligence_reload_sample(history, i);
+    const ReloadArmSample *sample = reload_arm_sample(history, i);
     if (sample->at >= playback) {
       to = sample;
       break;
@@ -4883,15 +4889,15 @@ static void sample_diligence_reload_at(const DiligencePaceTiming *history, const
     from = sample;
   }
   const float share = to->at > from->at ? (float)fmax(0, (playback - from->at) / (to->at - from->at)) : 0;
-  blend_diligence_reload_sample(from, to, share, shown);
+  blend_reload_arm_sample(from, to, share, shown);
 }
 
-static void draw_diligence_reload_sample(TfpGraftLocal *target, const TfpGraftMatrix *mount,
-                                         const DiligenceReloadSample *shown) {
+static void draw_reload_arm_sample(TfpGraftLocal *target, const TfpGraftMatrix *mount,
+                                         const ReloadArmSample *shown) {
   const TfpGraftMatrix shoulder = tfp_graft_product(&shown->arm[0], mount);
-  tfp_graft_set_local(&target[diligence_reload_arm[0]], &shoulder);
+  tfp_graft_set_local(&target[reload_arm_joints[0]], &shoulder);
   for (unsigned joint = 1; joint < 3; ++joint)
-    tfp_graft_set_local(&target[diligence_reload_arm[joint]], &shown->arm[joint]);
+    tfp_graft_set_local(&target[reload_arm_joints[joint]], &shown->arm[joint]);
   for (unsigned digit = 0; digit < TFP_GF_FINGERS; ++digit)
     for (unsigned bone = 0; bone < 3; ++bone)
       tfp_graft_set_local(&target[d.grip.fingers.joint[digit][bone]], &shown->fingers[digit][bone]);
@@ -4899,17 +4905,17 @@ static void draw_diligence_reload_sample(TfpGraftLocal *target, const TfpGraftMa
 
 /* Limit travel along the rendered path in grip space. Angular and linear
  * motion use the stricter of their budgets on each recorded segment. */
-static double diligence_departure_next(const DiligencePaceTiming *history, const DiligenceReloadSample *live,
-                                       double cursor, double interval) {
-  const DiligenceReloadSample *from = diligence_reload_sample(history, 0);
+static double advance_reload_arm_sample(const ReloadPaceTiming *history, const ReloadArmSample *live,
+                                       double cursor, double interval, double metres_per_s, double degrees_per_s) {
+  const ReloadArmSample *from = reload_arm_sample(history, 0);
   cursor = fmax(cursor, from->at);
   for (unsigned i = 1; i <= history->count; ++i) {
-    const DiligenceReloadSample *to = i == history->count ? live : diligence_reload_sample(history, i);
+    const ReloadArmSample *to = i == history->count ? live : reload_arm_sample(history, i);
     if (cursor < to->at) {
       float metres, degrees;
       apart(&from->wrist, &to->wrist, &metres, &degrees);
       const double segment = to->at - from->at;
-      const double cost = fmax(metres * (1000.0 / 2.2), degrees * (1000.0 / 650));
+      const double cost = fmax(metres * (1000.0 / metres_per_s), degrees * (1000.0 / degrees_per_s));
       const double remaining = cost * (to->at - cursor) / segment;
       if (interval < remaining) return cursor + segment * interval / cost;
       interval -= remaining;
@@ -4920,12 +4926,72 @@ static double diligence_departure_next(const DiligencePaceTiming *history, const
   return cursor;
 }
 
+/* The empty Liberator can jump from its old-magazine hold straight into
+ * the next reach. Only catch a fast departure from that hold. In particular,
+ * leave the pickup, the magazine's own motion and the next grasp on time. */
+static void pace_liberator_magazine_release(TfpGraftLocal *target, const TfpGraftMatrix *mount) {
+  LiberatorMagazinePace *pace = &d.grip.reload_arm_pace.timing.liberator;
+  ReloadPaceTiming *history = &pace->history;
+  if (history->finished || d.grip.reload_start_ammo != RELOAD_AMMO_EMPTY) return;
+  if (d.hold || d.fire || d.sprinting) {
+    history->finished = history->start != 0;
+    return;
+  }
+  if (!pace->approach_at) pace->approach_at = d.now;
+  ReloadArmSample live;
+  read_reload_arm_sample(&live, target, mount);
+  if (!tfp_graft_rigid(&live.wrist)) return;
+
+  if (!history->start) {
+    if (d.now - pace->approach_at > 245) {
+      history->finished = true;
+      return;
+    }
+    if (history->count) {
+      const ReloadArmSample *prior = reload_arm_sample(history, history->count - 1);
+      const float *from = prior->wrist.values + 12, *to = live.wrist.values + 12;
+      if (d.now - prior->at <= 55 && from[0] > -.43f && from[0] < -.29f &&
+          from[1] > -.04f && from[1] < .18f && from[2] > -.29f && from[2] < -.18f &&
+          to[1] - from[1] > .063f && grip_gap(to, from) > .10f) {
+        history->start = d.now;
+        pace->previous = prior->at;
+        pace->cursor = (double)prior->at;
+      }
+    }
+    if (!history->start) {
+      record_reload_arm_sample(history, &live, target);
+      return;
+    }
+  }
+
+  const uint64_t age = d.now - history->start;
+  if (age >= 190) {
+    history->finished = true;
+    return;
+  }
+  record_reload_arm_sample(history, &live, target);
+  if (d.now > pace->previous) {
+    const double catch_up = 1 + .45 * diligence_regrip_ease(((double)age - 85) / 60);
+    const double delay = 80 * (1 - diligence_regrip_ease(((double)age - 80) / 110));
+    const double next = advance_reload_arm_sample(history, &live, pace->cursor, (d.now - pace->previous)*catch_up, 3, 980);
+    pace->cursor = fmax((double)d.now - delay, next);
+    pace->previous = d.now;
+  }
+  if (pace->cursor >= d.now) {
+    history->finished = true;
+    return;
+  }
+  ReloadArmSample shown;
+  sample_reload_arm_at(history, &live, pace->cursor, &shown);
+  draw_reload_arm_sample(target, mount, &shown);
+}
+
 /* Preserve the initial peel. Pace the larger sweep only after the wrist
  * is clear of the hold, and return to live animation before the old
  * magazine starts moving. */
 static void pace_diligence_departure(TfpGraftLocal *target, const TfpGraftMatrix *mount, bool leaving) {
-  DiligenceDeparturePace *pace = &d.grip.diligence_reload_pace.timing.departure;
-  DiligencePaceTiming *history = &pace->history;
+  DiligenceDeparturePace *pace = &d.grip.reload_arm_pace.timing.departure;
+  ReloadPaceTiming *history = &pace->history;
   if (history->finished || (!leaving && !history->start)) return;
   if (!d.grip.aim_reload.empty_hold.reloading || d.grip.aim_reload.empty_hold.chambered ||
       d.hold || d.fire || d.sprinting) {
@@ -4942,8 +5008,8 @@ static void pace_diligence_departure(TfpGraftLocal *target, const TfpGraftMatrix
     history->finished = true;
     return;
   }
-  DiligenceReloadSample live;
-  read_diligence_reload_sample(&live, target, mount);
+  ReloadArmSample live;
+  read_reload_arm_sample(&live, target, mount);
   if (!tfp_graft_rigid(&live.wrist)) return;
   if (!history->start) {
     const float x = live.wrist.values[12], y = live.wrist.values[13], z = live.wrist.values[14];
@@ -4952,16 +5018,16 @@ static void pace_diligence_departure(TfpGraftLocal *target, const TfpGraftMatrix
     history->start = pace->previous = d.now;
     pace->cursor = (double)d.now;
   }
-  record_diligence_reload_sample(history, &live, target);
+  record_reload_arm_sample(history, &live, target);
   const double lag_limit = fmin(65, (LIVE_BY_MS - age) * 1.25);
-  const double next = diligence_departure_next(history, &live, pace->cursor, (double)(d.now - pace->previous));
+  const double next = advance_reload_arm_sample(history, &live, pace->cursor, (double)(d.now - pace->previous), 2.2, 650);
   pace->cursor = fmax((double)d.now - lag_limit, next);
   pace->previous = d.now;
   if (pace->cursor >= d.now) return;
 
-  DiligenceReloadSample shown;
-  sample_diligence_reload_at(history, &live, pace->cursor, &shown);
-  draw_diligence_reload_sample(target, mount, &shown);
+  ReloadArmSample shown;
+  sample_reload_arm_at(history, &live, pace->cursor, &shown);
+  draw_reload_arm_sample(target, mount, &shown);
   if (d.on) {
     /* Between widely spaced draws the wrist can cut across the fitting.
      * Keep the paced wrist on the outer side during that crossing. */
@@ -4982,7 +5048,7 @@ static void pace_diligence_departure(TfpGraftLocal *target, const TfpGraftMatrix
  * beside the foregrip. Clear the displayed pose before the hand reaches
  * either magazine. The path works from the paced wrist in both arm modes. */
 static void clear_aimed_diligence_departure(TfpGraftLocal *target, const TfpGraftMatrix *mount) {
-  const DiligenceDeparturePace *pace = &d.grip.diligence_reload_pace.timing.departure;
+  const DiligenceDeparturePace *pace = &d.grip.reload_arm_pace.timing.departure;
   if (!pace->began_aiming || !pace->reload_at) return;
   const double weight = 1 - diligence_regrip_ease(((double)(d.now - pace->reload_at) - 145) / 70);
   if (weight <= 0) return;
@@ -4997,8 +5063,8 @@ static void clear_aimed_diligence_departure(TfpGraftLocal *target, const TfpGraf
     {115, {-1, 0, 1, -1, -5, 0, 0, 0, 0, 0, 4}},
     {136, {0}},
   };
-  DiligenceReloadSample shown;
-  read_diligence_reload_sample(&shown, target, mount);
+  ReloadArmSample shown;
+  read_reload_arm_sample(&shown, target, mount);
   if (!tfp_graft_rigid(&shown.wrist)) return;
   const float *at = shown.wrist.values + 12, *rest = tfp_vertical_grip_wrist.values + 12;
   const double across = 1000 * (at[1] + .5 * fmax(0, at[0] - rest[0]));
@@ -5012,15 +5078,15 @@ static void clear_aimed_diligence_departure(TfpGraftLocal *target, const TfpGraf
  * Replay the corrected arm and fingers together in grip space, then
  * catch the live pose while the hand pauses before its last reach. */
 static void pace_diligence_bolt_pass(TfpGraftLocal *target, const TfpGraftMatrix *mount) {
-  DiligencePaceTiming *history = &d.grip.diligence_reload_pace.timing.bolt;
+  ReloadPaceTiming *history = &d.grip.reload_arm_pace.timing.bolt;
   const EmptyGripHold *hold = &d.grip.aim_reload.empty_hold;
   if (history->finished || !d.grip.fingers.fitted_grasp || d.grip.thumb_straight) return;
   if (!hold->chambered || hold->seated || d.hold || d.fire || d.sprinting) {
     history->finished = history->start != 0;
     return;
   }
-  DiligenceReloadSample live;
-  read_diligence_reload_sample(&live, target, mount);
+  ReloadArmSample live;
+  read_reload_arm_sample(&live, target, mount);
   if (!tfp_graft_rigid(&live.wrist)) return;
   const float x = live.wrist.values[12], y = live.wrist.values[13], z = live.wrist.values[14];
   if (!history->start) {
@@ -5034,19 +5100,19 @@ static void pace_diligence_bolt_pass(TfpGraftLocal *target, const TfpGraftMatrix
     return;
   }
 
-  record_diligence_reload_sample(history, &live, target);
+  record_reload_arm_sample(history, &live, target);
   if (!age) return;
   const double playback = (double)d.now - 59*diligence_regrip_ease(age / 145.0);
-  DiligenceReloadSample shown;
-  sample_diligence_reload_at(history, &live, playback, &shown);
+  ReloadArmSample shown;
+  sample_reload_arm_at(history, &live, playback, &shown);
   if (age >= 147 && !history->merge && x < -.037f && x > -.056f && y < .012f && z > -.025f &&
       grip_gap(shown.wrist.values + 12, live.wrist.values + 12) <= .024f) history->merge = d.now;
   if (history->merge && d.now > history->merge) {
-    DiligenceReloadSample blended;
-    blend_diligence_reload_sample(&shown, &live, (float)diligence_regrip_ease((d.now - history->merge) / 27.0), &blended);
+    ReloadArmSample blended;
+    blend_reload_arm_sample(&shown, &live, (float)diligence_regrip_ease((d.now - history->merge) / 27.0), &blended);
     shown = blended;
   }
-  draw_diligence_reload_sample(target, mount, &shown);
+  draw_reload_arm_sample(target, mount, &shown);
 }
 
 static void clear_vertical_grip_on_reload(TfpGraftLocal *target, const TfpGraftMatrix *rig_root) {
@@ -5056,7 +5122,7 @@ static void clear_vertical_grip_on_reload(TfpGraftLocal *target, const TfpGraftM
       (!d.grip.fingers.fitted_grasp && !d.vis.adjudicator_vertical_grip) || !d.vis.on ||
       !tfp_graft_rigid(rig_root) || !world_of(d.vis.grip, d.vis.grip_node, &grip) || !tfp_graft_rigid(&grip)) return;
   const TfpGraftMatrix mount = tfp_graft_relative(&grip, rig_root);
-  if (departure && !d.grip.aim_reload.reload_aimed && !d.grip.diligence_reload_pace.timing.departure.began_aiming)
+  if (departure && !d.grip.aim_reload.reload_aimed && !d.grip.reload_arm_pace.timing.departure.began_aiming)
     clear_diligence_departure(target, &mount);
   if (d.grip.fingers.fitted_grasp) {
     if (d.grip.aim_reload.grip_return_at) {
@@ -5076,6 +5142,8 @@ static void clear_vertical_grip_on_reload(TfpGraftLocal *target, const TfpGraftM
     clear_diligence_bolt_pass(target, &mount);
     pace_diligence_bolt_pass(target, &mount);
   }
+  if (d.grip.fingers.fitted_grasp && d.grip.fingers.wrapped_liberator_grip)
+    pace_liberator_magazine_release(target, &mount);
   keep_empty_grip_hold(target, &mount);
 }
 
@@ -5241,7 +5309,7 @@ static void regrip_diligence(TfpGraftLocal *target, const TfpGraftMatrix *rig_ro
     const float back = local.values[12] - seat[0], below = local.values[13] - seat[1], side = local.values[14] - seat[2];
     /* A hand leaving the bolt reaches the underside from farther back.
      * Start each approach once the native wrist clears the action. */
-    DiligencePaceTiming *bolt = &d.grip.diligence_reload_pace.timing.bolt;
+    ReloadPaceTiming *bolt = &d.grip.reload_arm_pace.timing.bolt;
     if (draw.leaving_bolt && d.grip.aim_reload.reload_aimed && bolt->start && !bolt->finished) {
       /* With Aim held, start the clear return from the displayed wrist as
        * soon as the hand leaves the bolt. This also handles a mid-swing aim. */
@@ -7141,7 +7209,7 @@ static bool arm_drive_render(uint64_t world, bool game_thread) {
   d.grip.aim_reload.canceled = d.grip.aim_reload.retained_handoff = d.grip.aim_reload.forward_hip = false;
   d.grip.aim_reload.reload_aimed = false;
   d.grip.aim_reload.empty_hold = (EmptyGripHold){0};
-  memset(&d.grip.diligence_reload_pace.timing, 0, sizeof d.grip.diligence_reload_pace.timing);
+  memset(&d.grip.reload_arm_pace.timing, 0, sizeof d.grip.reload_arm_pace.timing);
   d.grip.aim_reload.started = d.grip.aim_reload.reload_pose_at = 0;
   d.plant.at = d.plant.trigger_contact_at = d.melee_started = 0;
   d.plant.support_following = false;

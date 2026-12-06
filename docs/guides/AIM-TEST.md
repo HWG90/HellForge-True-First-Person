@@ -957,3 +957,18 @@ takes fell from 137.5 mm on RC72 to 44.1 mm. The first visible draw of
 the replacement magazine still showed it in the glove. With Steady
 Arms off, the initial release still showed up to 1.7 mm of overlap
 with the foregrip.
+
+### Liberator support hand after the old magazine drops
+
+At 30 FPS, the fitted Liberator could take a large visible step after
+letting go of the old magazine during an empty diagonal reload. The
+trial follows the drawn arm through that swing and rejoins the game’s
+pose before the hand leaves the viewport for the replacement.
+
+Compared with RC73, the largest measured wrist step in that swing
+fell from 259.6 to 94.5 mm in hip view and from 189.1 to 87.6 mm with
+shoulder aim held. The old magazine started moving with the glove in
+contact in both cases. The glove met the replacement on its first
+visible draw, and seating time changed by less than 1.3 ms. The
+forward-right chambered control used the game’s reach through this
+part of the reload.
