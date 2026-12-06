@@ -977,3 +977,40 @@ contact in both cases. The glove met the replacement on its first
 visible draw, and seating time changed by less than 1.3 ms. The
 forward-right chambered control used the game’s reach through this
 part of the reload.
+
+
+### Current regular-rig redraw after releasing Aim on the sidearm
+
+The `72f12e8` build repeated the RC29 input order at 30 FPS in
+Riggs’ Room session `0dfd191ac1c94737bc685115d9e83e36`. Both fitted rifles ran at a temporary
+115° field of view with Steady Arms on and off. The editor cancelled
+on the sidearm handoff in all four takes. A fresh request opened
+after the rifle returned and Escape closed it without saving.
+
+Both Liberator takes and the Steady Arms on Adjudicator take had
+matching evaluated, submitted and worn wrist positions on the
+first completed wide draw. The Steady Arms off Adjudicator sample
+held a 414.9 mm difference between its evaluated and submitted
+support hand across 69 samples of the first completed wide draw.
+The submitted rig and worn glove differed by 413.1 mm. Both
+positions matched on the next draw.
+
+The recording shows the disconnected glove briefly entering
+the lower left of the view on the affected draw, then returning
+to the rifle’s raise. At 720p, the projected upper glove edge
+dropped from y=560 to y=615 on the next draw as the poses agreed.
+[First completed wide draws](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/current-wide-shoulder-redraw.h0d9YH/verified-wide-redraw.json) ·
+[Affected Adjudicator frames](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/current-wide-shoulder-redraw.h0d9YH/adjudicator-steady-off-roundtrip-return-frames.png) ·
+[Liberator comparison with RC55](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/current-wide-shoulder-redraw.h0d9YH/liberator-redraw-comparison.mp4)
+
+The diagnostic retake in session `b95d81fa78d543e8930449e34dc65915`
+ran three more Adjudicator redraws with Steady Arms off and
+one with it on. On each off take, two refresh attempts found
+no matching graph on the preceding draw. The third found the
+graph and refreshed the first completed wide draw. The on take
+also reached that draw. All four had matching rig and glove
+positions across 68–73 samples. These takes show how early
+attempts can use the refresh budget but leave the trigger
+for the intermittent stale draw unconfirmed.
+[Traced refresh results](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-wide-redraw-trace.DEvL3z/first-wide-draw-probes.txt) ·
+[Diagnostic wrist measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-wide-redraw-trace.DEvL3z/verified-wide-redraw.json)
