@@ -12123,3 +12123,28 @@ draw, which was present in both baseline and candidate captures.
 [Grip measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-shoulder-resume-fix.eF44YE/shoulder-reach-comparison.json) ·
 [Camera measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-shoulder-resume-fix.eF44YE/stride-cadence-results.json) ·
 [In-game comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-shoulder-resume-fix.eF44YE/eruptor-support-grip-comparison.mp4)
+
+### Hold the camera on the first shoulder-aim attachment draw
+
+The shoulder flag was already set while the Eruptor camera had
+attached to its rig, several milliseconds before the first native
+camera setter. The render hook refused the positional carry on
+that draw, then the setter restored the eye on the next draw.
+This produced a single outward and return jump in both arm modes.
+
+The existing attachment proof now allows shoulder aim. If the
+attachment needs the stride correction, it can finish while that
+same rifle remains in shoulder aim. The camera regression
+exercises an attach before the first setter at 120 FPS, checks
+the first rendered position and the paced recovery, and checks
+that full aim ends the correction.
+
+In Riggs’ Room, the largest frame step in the return window fell
+from 194–215 mm to 26–31 mm on the fitted Eruptor. Neither result
+exceeded the preceding stride pace. The field of view held at
+90°, and both arm modes still finished the bolt cycle while the
+support palm stayed on the grip after contact.
+[Before session](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-shoulder-resume-fix.eF44YE/live.log) ·
+[Candidate session](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-shoulder-camera.jKRs46/live.log) ·
+[Camera step comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-shoulder-camera.jKRs46/shoulder-camera-steps.png) ·
+[Measured camera and grip results](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-shoulder-camera.jKRs46/shoulder-camera-comparison.json)

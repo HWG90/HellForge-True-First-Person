@@ -323,7 +323,7 @@ static struct {
   float eye[3], step[3], offset[3], speed;
   float root[3], root_step[3], previous_root_step[3];
   DrawEntryPose native;
-  bool long_stride, rebasing;
+  bool long_stride, rebasing, shoulder;
 } draw_move;
 static atomic_bool draw_move_follow;
 /* A crouched hip swap can update the rig eye again between the setter and
@@ -3148,6 +3148,7 @@ static bool pace_draw_entry(Policy *p, double tick, TfpCameraDrawEntry *entry, b
   draw_move.rebasing = false;
   draw_move.native.tick = 0;
   draw_move.weapon = p->current_weapon;
+  draw_move.shoulder = p->shoulder;
   /* Release over at least four recent draw intervals. */
   draw_move.follow_ms = fmin(slow_draw ? 4*CROUCH_ENTRY_DRAW_MS : 96.0, fmax(42.0, 4*previous_dt));
   if (!slow_draw && standing_stride) {
@@ -3175,10 +3176,12 @@ static bool follow_matches_setter(const float *eye, double dt) {
 
 static bool draw_entry_follow_allowed(const Policy *p) {
   /* The swap bit can return while the incoming weapon still owns the
-   * native camera. Finish its active stride carry while that weapon holds it. */
-  const bool same_swap = p->control_mask == 2 && p->current_weapon && p->current_weapon == draw_move.weapon;
+   * native camera. Shoulder aim can already be active at attachment. */
+  const bool same_weapon = p->current_weapon && p->current_weapon == draw_move.weapon;
+  const bool same_swap = p->control_mask == 2 && same_weapon;
+  const bool compatible_aim = !p->full_ads && (!p->shoulder || (draw_move.shoulder && same_weapon));
   return p->safe && p->lock_now && (p->control_mask == 0 || same_swap)
-      && !p->lock_off_foot && !p->lock_down && !p->full_ads && !p->shoulder && !p->fire && !p->ads_gap_active;
+      && !p->lock_off_foot && !p->lock_down && compatible_aim && !p->fire && !p->ads_gap_active;
 }
 
 /* Confirm the renderer applied this setter's local offset to the live
@@ -3307,9 +3310,9 @@ static bool draw_entry_pose(Policy *p, double tick, TfpCameraDrawEntry *entry, b
       || !veil_eye_known || veil_eye_tick != smooth.tick || p->draw_entry_tick == smooth.tick
       || !(age > 0 && age <= 50.0) || p->lock_off_foot || p->lock_down || tick < lock_down_until
       || owner_status(p, false) != OK || !dispatch_owned(p)
-      /* Match the setter's aim-entry edge. Held aim can start as the new
-       * rig attaches while the last head-camera sample was still hip. */
-      || !p->safe || p->control_mask != 0 || (p->full_ads && smooth.quiet) || p->shoulder || p->fire
+      /* Aim can start as the rig attaches, before the setter can carry
+       * the last head-camera eye into the first native draw. */
+      || !p->safe || p->control_mask != 0 || (p->full_ads && smooth.quiet) || p->fire
       || !value(p->c.avatar_owner + B_AVATAR_PHYSICS + (uint64_t)p->c.avatar_index * B_AVATAR_PHYSICS_STRIDE, physics)
       || (physics & 0x10) || !on_foot(p)
       || !direct_camera_parent(p, &ignored, rig_eye, &parent, NULL)

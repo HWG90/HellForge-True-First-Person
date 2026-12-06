@@ -264,7 +264,16 @@ int main() {
   // A moving swap evaluates one head setter between primary draws,
   // then attaches the rig after another body update. The displayed eye
   // should keep its earlier pace and recover the offset on native draws.
-  const struct { float stride; bool scoped; float attach_step; bool swap_action; bool restrained_release; float prior_stride; bool short_attach; } moving_draws[] = {
+  const struct {
+    float stride;
+    bool scoped;
+    float attach_step;
+    bool swap_action;
+    bool restrained_release;
+    float prior_stride;
+    bool short_attach;
+    bool shoulder = false;
+  } moving_draws[] = {
     {.014f, false, 0, false, false, 0, false}, {.035f, false, 0, false, false, 0, false}, {.070f, false, 0, false, false, 0, false},
     {.055f, true, 0, false, false, 0, false},
     // A faster body update at attach, followed by a short render interval.
@@ -278,6 +287,8 @@ int main() {
     {.061f, false, 0, false, false, .061f, false}, {.061f, false, 0, false, false, .009f, false},
     // At 120 FPS the sampled 6.699 ms attachment draw saw two 30.7 mm body steps.
     {.0307f, false, 0, false, true, .0307f, true}, {.0307f, false, 0, false, false, .012f, true},
+    // Shoulder aim starts before the first native setter on the returning rifle.
+    {.0307f, false, 0, false, true, .0307f, true, true},
   };
   for (const auto &scenario : moving_draws) {
     const float stride = scenario.stride;
@@ -316,7 +327,9 @@ int main() {
     const float preceding = rendered[0];
     CHECK(!tfp_camera_draw_entry_begin(world, camera, &entry));
     g.pose(3+2*stride, -2, .5f, .2f, height); g.hip(2); g.frame(attach_ms/2);
-    g.pose(attached_x, -2, .5f, .2f, height); g.eye[1] -= .10f; g.native(); W.apply(g.s, 0);
+    g.pose(attached_x, -2, .5f, .2f, height); g.eye[1] -= .10f; g.native();
+    if (scenario.shoulder) { g.s.flags[10] |= 4; g.s.flags[15] |= 32; }
+    W.apply(g.s, 0);
     clock_ms += attach_ms/2;
     std::memcpy(rendered, g.s.rig + 12, 12);
     CHECK(tfp_camera_draw_entry_begin(world, camera, &entry));
