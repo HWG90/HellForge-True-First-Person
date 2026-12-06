@@ -1048,6 +1048,40 @@ static bool liberator_keeps_the_grasp_until_the_wrist_lifts(bool chambered) {
   return true;
 }
 
+static bool liberator_tactical_pace_preserves_magazine_contact(unsigned interval) {
+  static const TfpGraftMatrix mount = {.values = {[0]=1, [5]=1, [10]=1, [15]=1}};
+  const unsigned arm[] = {TFP_OG_UPPER, TFP_OG_FORE, TFP_OG_HAND};
+  TfpGraftLocal pose[TFP_GRAFT_JOINTS] = {0};
+  memset(&d, 0, sizeof d);
+  d.map.parent[TFP_OG_UPPER] = TFP_GRAFT_RIG_ROOT;
+  d.map.parent[TFP_OG_FORE] = 10;
+  d.map.parent[TFP_OG_HAND] = RIG_ELBOW;
+  d.grip.reload_start_ammo = RELOAD_AMMO_CHAMBERED;
+  d.grip.reload_arm_pace.timing.liberator.reach_at = 1000;
+  for (unsigned j = 0; j < 3; ++j) tfp_graft_set_local(&pose[arm[j]], &aimed[j]);
+  static const float free_reach[][3] = {{-.160f,.030f,.050f}, {-.310f,.065f,-.060f}, {-.351f,.062f,-.178f}};
+  ReloadArmSample previous;
+  for (unsigned draw = 0; draw < 3; ++draw) {
+    TfpGraftLocal target[TFP_GRAFT_JOINTS];
+    memcpy(target, pose, sizeof target);
+    TfpGraftMatrix wanted = tfp_vertical_grip_wrist;
+    memcpy(wanted.values + 12, free_reach[draw], 3*sizeof(float));
+    plant_arm_to_wrist(0, &wanted, &mount, target, -1, true, 0, NULL);
+    ReloadArmSample raw, shown;
+    read_reload_arm_sample(&raw, target, &mount);
+    d.now = draw < 2 ? 1066 + draw*interval : 1132;
+    pace_liberator_tactical_reach(target, &mount);
+    read_reload_arm_sample(&shown, target, &mount);
+    if (draw == 1 && interval >= 26) {
+      const float raw_step = grip_gap(raw.wrist.values + 12, previous.wrist.values + 12);
+      const float trimmed = grip_gap(raw.wrist.values + 12, shown.wrist.values + 12);
+      if (!(raw_step > .155f && trimmed > .020f && trimmed <= .0401f)) return false;
+    } else if (grip_gap(raw.wrist.values + 12, shown.wrist.values + 12) > .0001f) return false;
+    previous = shown;
+  }
+  return true;
+}
+
 static bool liberator_regrip_ignores_a_retreat(bool penetrator, bool bolt_cycle, bool from_magazine) {
   static const TfpGraftMatrix mount = {.values = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1}};
   const TfpGraftMatrix base = reach_wrist(aimed);
@@ -1440,6 +1474,11 @@ int main(void) {
   if (!liberator_keeps_the_grasp_until_the_wrist_lifts(true) ||
       !liberator_keeps_the_grasp_until_the_wrist_lifts(false)) {
     fputs("The Liberator changed a seated grasp or missed its early reload reach.\n", stderr);
+    return 1;
+  }
+  if (!liberator_tactical_pace_preserves_magazine_contact(33) ||
+      !liberator_tactical_pace_preserves_magazine_contact(8)) {
+    fputs("The Liberator tactical reach missed its pace or changed magazine contact.\n", stderr);
     return 1;
   }
   if (!liberator_regrip_ignores_a_retreat(false, false, false) ||

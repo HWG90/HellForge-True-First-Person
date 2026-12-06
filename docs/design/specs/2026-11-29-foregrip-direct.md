@@ -11502,6 +11502,28 @@ releases.
 [Shoulder release](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-integration-120/rig-integration-camera.json) ·
 [Magazine contact](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-integration-120/magazine-contact-results.json)
 
+### Pace the fitted Liberator’s chambered reload reach at 30 FPS
+
+Four tactical reloads in Riggs’ Room held forward and strafe
+through the action. The direction and Steady Arms setting were
+varied independently. In the control, the fitted release produced
+161–178 mm wrist steps before the hand reached the old magazine.
+The later 303 mm step appeared at the native arm entry and the
+written arm on the same draw as the replacement magazine entered
+the view, already in contact with the glove.
+
+The early correction caps the largest free-reach step on 26–45 ms
+draws, after the hand clears the handle and before magazine contact.
+Paired runs in sessions `7a739e3340f54058a37639eaeaca9915` and
+`5ef962ab15e745a9921b4230eaa4817f` reduced the opening peaks to
+140–145 mm. Initial contact, removal, and the first visible
+replacement each stayed within 2 ms of the control. The glove
+cleared the handle over 137 matched opening, return and settled
+draws. The first of five continuous draws within 10 mm of the
+carry offset arrived 132–134 ms after the last reload draw.
+[Game-speed footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/paced-liberator-tactical-diagonal-30/liberator-paced-tactical-comparison.mp4) ·
+[Paired reach and contact measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/paced-liberator-tactical-diagonal-30/before-after-tactical.json)
+
 ### Fitted Penetrator reloads and return from the scope
 
 Riggs’ Room session `62a8084596434ebf8f2a1f2c1aa14d58` ran the integrated

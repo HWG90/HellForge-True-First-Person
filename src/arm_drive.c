@@ -192,7 +192,9 @@ typedef struct DiligenceDeparturePace {
 typedef struct LiberatorMagazinePace {
   ReloadPaceTiming history;
   uint64_t reach_at, approach_at, previous;
+  uint64_t tactical_at;
   double cursor;
+  float tactical_wrist[3];
   unsigned reach_interval_ms;
   bool reach_began_aiming;
 } LiberatorMagazinePace;
@@ -5147,6 +5149,36 @@ static void guide_liberator_magazine_reach(TfpGraftLocal *target, const TfpGraft
   offset_grip_pose(target, mount, sample.wrist, fingers, offset);
 }
 
+/* The fitted release adds travel before the hand takes the old magazine.
+ * Limit the longest low-rate step once the hand is clear of the handle.
+ * End before the old magazine's contact window. */
+static void pace_liberator_tactical_reach(TfpGraftLocal *target, const TfpGraftMatrix *mount) {
+  LiberatorMagazinePace *pace = &d.grip.reload_arm_pace.timing.liberator;
+  if (d.grip.reload_start_ammo != RELOAD_AMMO_CHAMBERED || pace->reach_began_aiming ||
+      d.grip.aim_reload.reload_aimed || d.now < pace->reach_at || d.now-pace->reach_at > 112) return;
+  ReloadArmSample sample;
+  read_reload_arm_sample(&sample, target, mount);
+  if (!tfp_graft_rigid(&sample.wrist)) {
+    pace->tactical_at = 0;
+    return;
+  }
+  const uint64_t dt = d.now-pace->tactical_at;
+  const float *seated = tfp_vertical_grip_wrist.values + 12;
+  float *wrist = sample.wrist.values + 12;
+  if (pace->tactical_at && dt >= 26 && dt <= 45 && wrist[0] > -.320f && grip_gap(wrist, seated) >= .110f) {
+    const float step = grip_gap(wrist, pace->tactical_wrist);
+    const float trim = fminf(.040f, step-.00425f*(float)dt);
+    if (trim > 0) {
+      for (unsigned i = 0; i < 3; ++i) wrist[i] += (pace->tactical_wrist[i]-wrist[i])*(trim/step);
+      if (grip_gap(wrist, seated) >= .110f)
+        plant_arm_to_wrist(0, &sample.wrist, mount, target, -1, true, 0, NULL);
+      read_reload_arm_sample(&sample, target, mount);
+    }
+  }
+  pace->tactical_at = d.now;
+  memcpy(pace->tactical_wrist, wrist, sizeof pace->tactical_wrist);
+}
+
 static double penetrator_free_reach_weight(uint64_t age, unsigned interval) {
   if (interval < 24 || interval > 52 || age <= 38 || age >= 151) return 0;
   return diligence_regrip_ease(((double)age - 38) / 24) *
@@ -5554,6 +5586,7 @@ static void clear_vertical_grip_on_reload(TfpGraftLocal *target, const TfpGraftM
   if (reaching_magazine) {
     guide_liberator_magazine_reach(target, &mount);
     if (d.vis.penetrator_vertical) lead_penetrator_magazine_reach(target, &mount, &grip);
+    else pace_liberator_tactical_reach(target, &mount);
   }
   if (d.grip.fingers.fitted_grasp && d.grip.fingers.wrapped_liberator_grip)
     pace_liberator_magazine_release(target, &mount);
