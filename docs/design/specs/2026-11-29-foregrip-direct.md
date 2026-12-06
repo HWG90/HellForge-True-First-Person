@@ -11199,6 +11199,44 @@ with that sampling gap. All six measurements were at most 0.125 mm
 from the verified port on the first draw.
 [Rechecked port measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-punisher-measured/verified-current-port-with-short-sampling.json)
 
+The integrated `ff6c0a2` build repeated those three Punisher routes
+with forward and lateral movement at 60 FPS. Riggs’ Room session
+`36360868c21e4337b972ef10be0d64d8` captured six emissions. Each
+first submission was within 0.312 mm of the current port and
+12.78–23.39 mm from the previous port. The render submissions followed
+pump emission by 2.78–4.32 ms. Travel of at least 1 mm first appeared
+15.50–17.40 ms after submission. The shell centers started behind
+the camera plane and stayed outside the frame while their trajectories
+could be tracked from this placement.
+
+The support wrist was within 0.115 mm of its moving grip before the
+reload. In the four overlapping reloads, the first draw after
+the reload flag cleared put it 22–26 mm from the fitted target. The
+wrist then moved 167–196 mm away and took about 618 ms to settle back
+on the grip. At the farthest point, the game's uncorrected wrist was
+64–67 mm from the same fitted target. The drawn wrist and the ordinary
+solver's result matched within 0.10 mm there, and the grip target moved
+less than 8 mm relative to the grip node. The detour occurred in both
+Steady Arms settings.
+[Shell timing and port measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/punisher-diagonal-60/punisher-aim-casing-score.json) ·
+[Regrip measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/punisher-diagonal-60/punisher-return-source-review.json) ·
+[Game-speed diagonal reloads](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/punisher-diagonal-60/punisher-diagonal-reload.mp4)
+
+The same DLL ran four fitted Liberator bursts at 120 FPS in session
+`f8008d0b900e4488b6ce533c99724712`. Each burst moved forward while
+reversing strafe and turning. Both directions ran with Steady Arms on
+and off. All 40 first casing submissions matched the current port to
+the reporting precision. The previous port was 9.38–31.29 mm away.
+Submissions followed the emission event by 0.96–2.01 ms.
+
+For one shot, the receiver palette advanced twice while the observer
+reported the same draw number. The first submitted casing and the
+settled port sampled at that draw occupied the same point. The later
+palette arrived 8.88 ms after the first submission and its position
+belongs to subsequent motion.
+[Burst and movement measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-casing-current-120-final/diagonal-casing-motion.json) ·
+[Slow-motion strafe reversals](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-casing-current-120-final/diagonal-casing-reversal.mp4)
+
 ### Smooth the fitted Liberator’s empty reload at 30 FPS
 
 Two published RC78 controls and four integrated candidate takes held
