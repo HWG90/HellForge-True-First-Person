@@ -793,6 +793,38 @@ static bool liberator_departure_waits_for_release(void) {
   return !liberator_magazine_reaching();
 }
 
+static bool penetrator_empty_hip_reload_releases_the_grasp(void) {
+  memset(&d, 0, sizeof d);
+  d.now = 1000;
+  d.vis.on = d.vis.penetrator_vertical = d.grip.fingers.fitted_grasp = true;
+  d.grip.reload_start_ammo = RELOAD_AMMO_EMPTY;
+  d.grip.reload_retention = TFP_RELOAD_GRIP_RETAINED;
+  if (liberator_magazine_reaching()) return false;
+  d.grip.reload_retention = TFP_RELOAD_GRIP_RELEASED;
+  if (!liberator_magazine_reaching()) return false;
+  d.grip.aim_reload.reload_aimed = true;
+  if (liberator_magazine_reaching()) return false;
+  d.grip.aim_reload.reload_aimed = false;
+  d.grip.thumb_straight = true;
+  if (liberator_magazine_reaching()) return false;
+  d.grip.thumb_straight = false;
+  d.grip.reload_start_ammo = RELOAD_AMMO_CHAMBERED;
+  if (liberator_magazine_reaching()) return false;
+
+  const float *held = tfp_vertical_grip_wrist.values + 12;
+  const float opening[] = {-.00805f, -.00061f, .0267f};
+  const float high_opening[] = {.00446f, .05127f, .04339f};
+  const float magazine[] = {-.165f, .015f, .030f};
+  double offset[11] = {0};
+  if (penetrator_magazine_reach_offset(held, offset) ||
+      !penetrator_magazine_reach_offset(opening, offset) ||
+      offset[2] <= 0 || offset[6 + TFP_GF_MIDDLE] >= 0 || offset[6 + TFP_GF_THUMB] >= 0 ||
+      penetrator_magazine_reach_offset(magazine, offset)) return false;
+  if (!penetrator_magazine_reach_offset(high_opening, offset) ||
+      offset[2] >= 8 || offset[6 + TFP_GF_THUMB] > -16) return false;
+  return true;
+}
+
 static bool liberator_magazine_release_rejoins_before_the_next_reach(bool empty, bool smaller_step) {
   static const TfpGraftMatrix mount = {.values = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1}};
   static const float path[][3] = {
@@ -1273,6 +1305,10 @@ int main(void) {
   }
   if (!liberator_departure_waits_for_release()) {
     fputs("The Liberator departure exceeded its wrist travel budget or ran in the wrong reload phase.\n", stderr);
+    return 1;
+  }
+  if (!penetrator_empty_hip_reload_releases_the_grasp()) {
+    fputs("The Penetrator grip release ran outside an empty hip reload or changed the seated grasp.\n", stderr);
     return 1;
   }
   if (!liberator_keeps_the_grasp_until_the_wrist_lifts(true) ||
