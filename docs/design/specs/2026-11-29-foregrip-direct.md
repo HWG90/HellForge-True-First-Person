@@ -11552,6 +11552,40 @@ strictly matched sample was already on the magazine's way out.
 [Aim and regrip measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-magazine-aim-edge-30/magazine-aim-edge-results.json) ·
 [Matched pickup measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-magazine-aim-pickup-30/magazine-aim-edge-results.json)
 
+### Interrupt a standing diagonal reload with a weapon swap
+
+Riggs’ Room sessions `5e321e8e7e294f71af0cda4a4584916b` and
+`c607c99cb53b47468bf0d0867d8d8a1f` compared the preceding build and
+the stride correction at 30 FPS. The player swapped to the sidearm
+with the fitted Liberator’s magazine out, returned with one chambered
+round, resumed reload and fired. Each completed reload filled to 31
+rounds, spent one spare and left 30 rounds after the shot. On the paced
+build the support wrist regripped within 98–102 ms of the last reload
+draw and was within 0.025 mm of its fitted offset at the shot.
+
+The camera evaluated a further 123 mm body step after a setter during
+the moving swap. The draw handoff now accepts the larger step when it
+matches the most recent body stride and the two draw intervals are
+between 26 and 42 ms. It paces the first attached draw from the last
+displayed speed and releases the offset over the next four intervals.
+The fixture also exercises a sideways mismatch at the same cadence.
+
+| Swap | Steady Arms | Previous peak | Paced peak |
+| --- | --- | ---: | ---: |
+| Back to Liberator, right strafe | Off | 207.24 mm | 155.94 mm |
+| Back to Liberator, left strafe | On | 192.81 mm | 150.98 mm |
+| Into sidearm, left strafe | On | 263.73 mm | 212.39 mm |
+
+FOV stayed at 90° in both takes. The candidate’s right strafe stayed on
+the head camera while holding the sidearm, so it only measures the
+Liberator attachment. The sidearm still showed a larger step after the
+brief correction ended in the left strafe. The candidate completed both
+captures before the test’s final weapon reset check failed. The harness
+quit cleanly and restored RC78 on a fresh launch.
+[Game-speed footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-interruption-paced.YQASal/liberator-interruption-30-fps-comparison.mp4) ·
+[Previous build measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-interruption-baseline.6JlBtx/interruption-results.json) ·
+[Paced build measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-interruption-paced.YQASal/interruption-results.json)
+
 ### Fitted Penetrator reloads and return from the scope
 
 Riggs’ Room session `62a8084596434ebf8f2a1f2c1aa14d58` ran the integrated

@@ -371,6 +371,49 @@ int main() {
     W.apply(g.s, 0);
   }
 
+  // A standing strafe at 30 FPS can advance the rig a full 123 mm
+  // after the setter. Only carry a stride that matches the head draws.
+  for (float sideways : {0.f, .04f}) {
+    fresh(true, true);
+    const float stride = .123f;
+    Game g; g.pose(3, -2, .5f, 0, 1.5f); g.look(0, 0); g.hip(); g.begin();
+    const uint64_t world = W.a[A_SETTINGS], camera = W.a[A_CAMERA];
+    auto *rendered = reinterpret_cast<float *>(W.a[A_CAM_WORLDS] + 0x30);
+    World::put<uint64_t>(W.a[A_CONTEXT] + 0x180, world);
+    TfpCameraDrawEntry entry{};
+    for (int i = 0; i < 6; ++i) {
+      g.pose(3+i*stride, -2, .5f, 0, 1.5f); g.hip(2); g.frame(33.3);
+      std::memcpy(rendered, g.shown, 12);
+      CHECK(!tfp_camera_draw_entry_begin(world, camera, &entry));
+    }
+    const float before = rendered[0];
+    g.pose(3+6*stride, -2, .5f, 0, 1.5f); g.hip(2); g.frame(29.3);
+    g.pose(3+7*stride, -2+sideways, .5f, 0, 1.5f); g.eye[1] -= .10f; g.native(); W.apply(g.s, 0);
+    clock_ms += 4;
+    std::memcpy(rendered, g.s.rig + 12, 12);
+    const bool held = tfp_camera_draw_entry_begin(world, camera, &entry);
+    CHECK(held == (sideways == 0));
+    if (held) {
+      CHECK(std::fabs(rendered[0]-before-stride) < .0003f);
+      CHECK(tfp_camera_draw_entry_end(&entry));
+    }
+    CHECK(std::memcmp(rendered, g.s.rig + 12, 12) == 0);
+
+    g.native(); g.frame(29.3);
+    clock_ms += 4;
+    const float raw[] = {g.shown[0]+stride, g.shown[1], g.shown[2]};
+    std::memcpy(rendered, raw, sizeof raw);
+    CHECK(tfp_camera_draw_entry_begin(world, camera, &entry) == held);
+    if (held) {
+      CHECK(std::fabs(raw[0]-rendered[0]-stride*.84375f) < .001f);
+      CHECK(tfp_camera_draw_entry_end(&entry));
+    }
+    CHECK(std::memcmp(rendered, raw, sizeof raw) == 0);
+    g.end();
+    g.s.camera_split = true;
+    W.apply(g.s, 0);
+  }
+
   // The Laser Cannon's first attached draw missed the hold at about 26 mm.
   for (float offset : {.026f, .009f}) {
     fresh(true, true);

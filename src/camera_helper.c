@@ -317,6 +317,8 @@ static struct {
   uint32_t body;
   double head_at, step_ms, follow_at, follow_last, follow_ms;
   float eye[3], step[3], offset[3], speed;
+  float root[3], root_step[3];
+  bool long_stride;
 } draw_move;
 static atomic_bool draw_move_follow;
 /* A crouched hip swap can update the rig eye again between the setter and
@@ -329,6 +331,7 @@ static struct {
 } crouch_entry;
 static atomic_bool crouch_entry_on, crouch_entry_sampled, crouch_entry_damping_on;
 #define CROUCH_ENTRY_DRAW_MS 42.0
+#define DRAW_ENTRY_LONG_STRIDE_M .16f
 #define CROUCH_ENTRY_HOLD_MS 100.0
 #define CROUCH_ENTRY_END_MS 215.0
 /* Round 55, THE ENTRY: what the last head-camera frame's eye shown was moved after the continuity (the veil, its
@@ -3042,19 +3045,36 @@ static void note_head_draw(Policy *p, double tick, TfpCameraDrawEntry *entry) {
     return;
   }
   draw_move.step_ms = same_draw_motion(p, entry) && draw_move.head_at > 0 ? tick-draw_move.head_at : 0;
-  for (unsigned i = 0; i < 3; ++i) draw_move.step[i] = pose[12+i] - draw_move.eye[i];
+  for (unsigned i = 0; i < 3; ++i) {
+    draw_move.step[i] = pose[12+i] - draw_move.eye[i];
+    draw_move.root_step[i] = smooth.root[i] - draw_move.root[i];
+  }
   memcpy(draw_move.eye, pose + 12, sizeof draw_move.eye);
+  memcpy(draw_move.root, smooth.root, sizeof draw_move.root);
   draw_move.world = entry->world; draw_move.camera = entry->camera; draw_move.context = entry->context;
   draw_move.body = p->c.body; draw_move.head_at = tick;
 }
 
+/* At low draw cadence a standing step can exceed the ordinary entry
+ * bound. Require that the body has repeated its measured stride. */
+static bool draw_entry_long_stride(const Policy *p, double tick, const TfpCameraDrawEntry *entry, const float *root) {
+  const double dt = tick-draw_move.head_at;
+  if (p->full_ads || p->ads_gap_active || !same_draw_motion(p, entry)
+      || !(dt > 26.0 && dt <= CROUCH_ENTRY_DRAW_MS && draw_move.step_ms > 26.0 && draw_move.step_ms <= CROUCH_ENTRY_DRAW_MS)
+      || !(distance(root, smooth.root) <= DRAW_ENTRY_LONG_STRIDE_M)) return false;
+  float step[3];
+  for (unsigned i = 0; i < 3; ++i) step[i] = root[i]-smooth.root[i];
+  return distance(step, draw_move.root_step) <= .018f;
+}
+
 /* A draw can render after two body updates without rendering the last
  * head-camera setter. Continue the displayed pace through that draw. */
-static bool pace_draw_entry(Policy *p, double tick, TfpCameraDrawEntry *entry) {
+static bool pace_draw_entry(Policy *p, double tick, TfpCameraDrawEntry *entry, bool long_stride) {
   const double dt = tick-draw_move.head_at, previous_dt = draw_move.step_ms;
   const bool slow_crouch = previous_dt > 26.0 && crouch_entry_hip(p) && crouch_entry_from_head(p, tick)
       && atomic_load_explicit(&crouch_entry_on, memory_order_relaxed);
-  const double max_dt = slow_crouch ? CROUCH_ENTRY_DRAW_MS : 26.0;
+  const bool slow_draw = slow_crouch || long_stride;
+  const double max_dt = slow_draw ? CROUCH_ENTRY_DRAW_MS : 26.0;
   /* The outgoing rig can have last drawn in full aim. Use the current
    * aim state and the intervening unscoped head draws for the new rig. */
   if (p->full_ads || p->ads_gap_active || !same_draw_motion(p, entry)
@@ -3071,7 +3091,8 @@ static bool pace_draw_entry(Policy *p, double tick, TfpCameraDrawEntry *entry) {
   /* A moving draw can advance twice while the last head frames are
    * still accelerating. Keep the positional and direction bounds even
    * when the extra travel exceeds one and a half recent steps. */
-  if (!(last_step > .004f && extra >= .005f && extra <= fminf(.095f, 2.0f*expected_step)
+  const float max_extra = long_stride ? DRAW_ENTRY_LONG_STRIDE_M : .095f;
+  if (!(last_step > .004f && extra >= .005f && extra <= fminf(max_extra, 2.0f*expected_step)
       && forward >= .85f*shown_step*last_step)) return false;
   float paced[3];
   for (unsigned i = 0; i < 3; ++i) paced[i] = entry->held[i] - ahead[i] * (extra/shown_step);
@@ -3082,8 +3103,9 @@ static bool pace_draw_entry(Policy *p, double tick, TfpCameraDrawEntry *entry) {
   }
   draw_move.speed = last_step / (float)previous_dt;
   draw_move.follow_at = draw_move.follow_last = tick;
+  draw_move.long_stride = long_stride;
   /* Release over at least four recent draw intervals. */
-  draw_move.follow_ms = fmin(slow_crouch ? 4*CROUCH_ENTRY_DRAW_MS : 96.0, fmax(42.0, 4*previous_dt));
+  draw_move.follow_ms = fmin(slow_draw ? 4*CROUCH_ENTRY_DRAW_MS : 96.0, fmax(42.0, 4*previous_dt));
   return true;
 }
 
@@ -3093,7 +3115,8 @@ static bool follow_matches_setter(const float *eye, double dt) {
   /* Scene evaluation can advance one body step after the setter. A
    * short render interval cannot make that already elapsed step smaller. */
   const float sample_ms = (float)fmax(dt, draw_move.step_ms);
-  if (!(apart <= fminf(.12f, draw_move.speed * sample_ms * 1.75f))) return false;
+  const float max_advance = draw_move.long_stride ? DRAW_ENTRY_LONG_STRIDE_M : .12f;
+  if (!(apart <= fminf(max_advance, draw_move.speed * sample_ms * 1.75f))) return false;
   float along = 0;
   for (unsigned i = 0; i < 3; ++i) along += (eye[i] - veil_eye_last[i]) * draw_move.step[i];
   return along >= .8f * apart * draw_move.speed * (float)draw_move.step_ms;
@@ -3204,7 +3227,7 @@ static bool draw_entry_rebase(Policy *p, double tick, TfpCameraDrawEntry *entry)
 /* The previous head eye is still the continuity filter's source, but the
  * render camera already contains the attached rig eye. Carry the former
  * with the body to this draw. The next setter runs the normal handoff. */
-static bool draw_entry_pose(Policy *p, double tick, TfpCameraDrawEntry *entry) {
+static bool draw_entry_pose(Policy *p, double tick, TfpCameraDrawEntry *entry, bool *long_stride) {
   uint8_t physics;
   uint64_t root_poses;
   float root[16], camera_pose[16], rig_eye[3];
@@ -3222,9 +3245,11 @@ static bool draw_entry_pose(Policy *p, double tick, TfpCameraDrawEntry *entry) {
       || (physics & 0x10) || !on_foot(p)
       || !direct_camera_parent(p, &ignored, rig_eye, &parent, NULL)
       || !pointer(p->body_object + L_UNIT_WORLDS, &root_poses) || !value(root_poses, root)
-      || !orthonormal(root, root + 4, root + 8) || !(distance(root + 12, smooth.root) <= .08f)
+      || !orthonormal(root, root + 4, root + 8)
       || !read_draw_entry_pose(p, entry, camera_pose)
       || !(distance(camera_pose + 12, rig_eye) <= .012f)) return false;
+  *long_stride = !(distance(root + 12, smooth.root) <= .08f);
+  if (*long_stride && !draw_entry_long_stride(p, tick, entry, root + 12)) return false;
 
   memcpy(entry->raw, camera_pose + 12, sizeof entry->raw);
   for (unsigned i = 0; i < 3; ++i) entry->held[i] = veil_eye_last[i] + (root[12+i] - smooth.root[i]);
@@ -3260,8 +3285,10 @@ bool tfp_camera_draw_entry_begin(uint64_t world, uint64_t camera, TfpCameraDrawE
       const bool sample = rebase && atomic_load_explicit(&crouch_entry_sampled, memory_order_relaxed);
       const bool combine = sample && follow && draw_move.step_ms > 26.0;
       if (last_kind == 4 && !follow) {
-        first = qualified = draw_entry_pose(&policy, tick, entry);
-        paced = first && pace_draw_entry(&policy, tick, entry);
+        bool long_stride;
+        first = draw_entry_pose(&policy, tick, entry, &long_stride);
+        paced = first && pace_draw_entry(&policy, tick, entry, long_stride);
+        qualified = first && (!long_stride || paced);
       } else if (follow) {
         const bool rebased = combine && draw_entry_rebase(&policy, tick, entry);
         paced = draw_entry_follow_pose(&policy, tick, entry, rebased);
