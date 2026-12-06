@@ -2980,27 +2980,28 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   const bool returning = tfp_reload_grip_return(&d.grip.reload, guided && reloading, d.now, return_gap, approach, at_carry);
   const bool first_reload_draw = d.grip.reload_retention == TFP_RELOAD_GRIP_IDLE;
   const bool was_retained = d.grip.reload_retention == TFP_RELOAD_GRIP_RETAINED;
+  const bool eruptor_bolt_only = d.vis.eruptor_vertical && d.grip.reload_start_ammo == RELOAD_AMMO_MAGAZINE;
   float retention_gap = d.vis.entry_node_m;
   /* A forward fitting can lie beyond the native wrist even in settled carry.
    * While the trigger arm works the magazine and bolt, the native support
    * wrist may travel along that path even if aim changes. Keep testing the
    * path and factory node on every draw until the support hand departs. */
   const bool has_support_path = guided && reloading &&
-      (d.grip.reload_start_ammo == RELOAD_AMMO_EMPTY || d.grip.reload_start_ammo == RELOAD_AMMO_CHAMBERED) &&
+      (d.grip.reload_start_ammo == RELOAD_AMMO_EMPTY || d.grip.reload_start_ammo == RELOAD_AMMO_CHAMBERED || eruptor_bolt_only) &&
       d.grip.reload_node_home > TFP_ARM_VIS_LET_GO_M && d.vis.has_entry_wrist && d.vis.entry_own_m <= TFP_ARM_VIS_LET_GO_M;
   if (has_support_path) {
     const float travel = grip_gap(d.vis.entry_wrist, d.grip.reload_path_wrist);
     retention_gap = tfp_reload_support_path_gap(d.grip.reload_node_home, travel, d.vis.entry_node_m);
   }
   const bool seated = guided && same_grip && d.grip.ik.reaching && d.grip.ik.eased >= 1;
-  /* The Eruptor can resume with the magazine out, even before the
-   * support hand finishes its reach. Follow that reach while the native
-   * wrist stays on the carry path. Transfer to the fixed hold on contact. */
+  /* The Eruptor can resume either before insertion or during the bolt
+   * cycle. Finish the support reach while the native wrist stays on its
+   * carry path, then transfer to the fixed hold on contact. */
   const bool empty_magazine = magazine_rounds == 0 && (ammo == RELOAD_AMMO_EMPTY || ammo == RELOAD_AMMO_CHAMBERED);
   const bool acquiring = !seated && eruptor_raise && !aimed_reload && has_support_path &&
       retention_gap <= TFP_RELOAD_GRIP_ENTER_M &&
       (d.grip.reload_retention == TFP_RELOAD_GRIP_ACQUIRING ||
-       (first_reload_draw && empty_magazine));
+       (first_reload_draw && (empty_magazine || eruptor_bolt_only)));
   const bool retained = !acquiring && tfp_reload_retain_grip(&d.grip.reload_retention, reloading, seated, retention_gap);
   if (acquiring) {
     d.grip.reload_retention = TFP_RELOAD_GRIP_ACQUIRING;

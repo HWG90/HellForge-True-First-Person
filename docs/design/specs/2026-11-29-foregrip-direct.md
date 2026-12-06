@@ -12040,3 +12040,30 @@ Eruptor support grip through chambering and fired the follow-up.
 [Camera movement by draw](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/sidearm-short-draw.gi9ldM/sidearm-first-draw.png) ·
 [Sidearm swap footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/sidearm-short-draw.gi9ldM/sidearm-swap-camera-comparison.mp4) ·
 [Attachment timing](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/sidearm-short-draw.gi9ldM/attachment-timing.json)
+
+### Resume the Eruptor bolt cycle with the new magazine seated
+
+Session `819f9bfc83e544bcbfb6da4e516a2bd4` swapped to the sidearm
+after the new magazine seated. Both diagonals returned with four
+rounds in that same magazine and an empty chamber. The bolt
+chambered a round about 370 ms after reload resumed. The support
+palm stayed more than 5 mm from the grip on all 175 sampled
+draws of each resumed reload and peaked at 236–241 mm away.
+
+The fitted Eruptor now keeps an ongoing support reach when a
+seated magazine supplies rounds for the bolt cycle. It uses the
+verified native wrist path to keep the reach and gives the arm
+back to the animation if the wrist leaves that path. The fixture
+covers a loaded magazine and empty chamber in both arm modes.
+
+Session `c250aa37f66b4ecfa190eaa4ad6c8a68` repeated both diagonals
+and added a 9.42° view turn during the bolt cycle with Steady Arms
+on. The support palm settled 135–142 ms into the reload and
+stayed within 1.70 mm of the fitted grip through the bolt cycle.
+The trigger wrist stayed within 0.14 mm of the native pose.
+Each run chambered a round from the seated magazine and fired a
+follow-up shot. One rightward reach briefly moved 2.98 mm farther
+from the grip, followed by a 28.71 mm palm step as it approached.
+[Bolt-cycle comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-bolt-resume-fix.ryAKvj/eruptor-support-grip-comparison.mp4) ·
+[Grip and ammunition measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-bolt-resume-fix.ryAKvj/eruptor-palm-and-trigger.json) ·
+[View turn](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-bolt-resume-fix.ryAKvj/bolt-reload-view-turn.json)
