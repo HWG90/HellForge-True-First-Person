@@ -767,6 +767,9 @@ static bool liberator_departure_waits_for_release(void) {
   for (unsigned axis = 0; axis < 3; ++axis) released[axis] = first_release[axis] + (float)(offset[axis] * .001);
   if (grip_gap(released, seated) > .025f || offset[6 + TFP_GF_INDEX] > -5 || offset[6 + TFP_GF_THUMB] != 0)
     return false;
+  const float low_release[] = {-.00002f, .02023f, .00461f};
+  if (!liberator_magazine_reach_offset(low_release, true, offset) || offset[6 + TFP_GF_INDEX] > -4.2 ||
+      offset[6 + TFP_GF_THUMB] != 0) return false;
   if (!liberator_magazine_reach_offset(passing, true, offset) || offset[6 + TFP_GF_INDEX] != 0) return false;
 
   d.grip.reload_arm_pace.timing.liberator.reach_at = d.now;

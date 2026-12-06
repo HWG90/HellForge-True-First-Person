@@ -10847,3 +10847,59 @@ rates. Keep this candidate local while smoothing the first release draw.
 [Measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/release-curve-live/comparison.json) ·
 [Rendered glove clearance](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/release-curve-live/palette-clearance.json) ·
 [Game-speed comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/release-curve-live/liberator-hold-and-reload.mp4)
+
+### Let the fingers release before lifting the wrist
+
+The 120 FPS glove palette showed which part of the hand crosses the
+vertical foregrip at the start of the Liberator’s chambered reload.
+Reprojecting the worn glove onto the native wrist showed 7–14 mm of
+overlap at the four fingers in the first release draws. The palm and
+thumb had clearance in those reconstructed poses. The next trial
+uncurls the four fingers during departure and reduces the wrist lift.
+It uses the fitted hold until the reload actually releases the hand,
+then restores the native digits before the old magazine.
+
+Riggs’ Room sessions `d0e3c35d7903441d91c00b7f7fc29434` and
+`82ef085c08214fa48d74db8ee5071146` tested the trial at 120 FPS and
+30 FPS respectively. The 120 FPS Steady Arms on first release step
+fell from 52.83 to 17.60 mm in the matched forward-right test. The
+forward-left take measured 10.99 mm. With Steady Arms off, the first
+steps were 48.73 and 54.36 mm. The 30 FPS peak steps were 176.07 mm
+with Steady Arms on and 160.97 mm with it off, compared with the
+earlier RC78 228.00 and 206.15 mm takes. Every reload chambered a round
+and spent a spare magazine. The rendered glove cleared the foregrip
+in 48 of 49 sampled opening draws across both rates. The remaining
+120 FPS draw had 0.80 mm of wrapped-thumb overlap, with the four
+fingers clear.
+[Game-speed comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/digit-release-live/liberator-hold-and-reload.mp4) ·
+[Glove palette measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/digit-release-live/palette-clearance.json)
+
+A small wrist offset in the grip’s frame cleared the thumb without
+changing any thumb joints. The 120 FPS retest in session
+`17c6bd80de4d479babb7209bdbb1f358` measured peak wrist steps of 57.37
+and 55.56 mm with Steady Arms on, and 52.97 and 52.59 mm with it off,
+in the two directions respectively. The published RC78 controls for
+those four inputs measured 59.08, 59.04, 57.01 and 57.28 mm. The
+opposite-direction RC78 controls were taken in session
+`3a07d34be6eb41fc95a479d5934273b6`. The retest cleared the wrapped thumb
+in all four takes. The first forward-left draw with Steady Arms on
+still had 0.57 mm of fingertip overlap. The next change opens the
+fingers slightly more when the native wrist is low on departure.
+[Directional controls and trial](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/digit-thumb-live/comparison.json)
+
+Session `4c5b9e3823084bd883c219d2cf5f5869` ran the updated DLL with
+SHA-256 `a6ebfc3740f8d47bc66e90bf612e48af065c7db6f4793e61a3aff5ae5ac47bf1`.
+The same four moving chambered reloads at 120 FPS had zero foregrip
+crossings in 44 resolved glove-palette samples. The smallest sampled
+clearance was 1.20 mm. The first Steady Arms on wrist steps were 17.24
+and 10.34 mm. The largest steps in the first 270 ms across the four
+takes were 54.97, 54.40, 54.37 and 59.08 mm. The latter was 1.79 mm
+above its opposite-direction RC78 control. All four reloads finished
+at 31 rounds with one spare spent. The sampled settled wrists and
+elbows stayed within 0.20 mm of their starting positions in receiver
+space. The final offset passed the C replay on eleven previously
+captured 30 and 120 FPS takes. This concludes the live verification
+of the chambered diagonal hold and release at 120 FPS.
+[Measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/digit-final-live/comparison.json) ·
+[Rendered glove clearance](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/digit-final-live/palette-clearance.json) ·
+[Game-speed comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/digit-final-live/liberator-hold-and-reload.mp4)
