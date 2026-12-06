@@ -10787,3 +10787,28 @@ The highest added peak turn was 3.67 degrees at 120 FPS. These are
 replay results for the later candidate. RC78 was restored and verified
 in first person in the firing area.
 [Compiled replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/replay-opening-low-turn.json).
+
+### Verify the settled Liberator hold at 120 FPS
+
+Published RC78 in Riggs’ Room session `e174c30fc9204fbbb48fa82c1293cb4a`
+and the low-rotation trial in session `eb85aa652bf14c78bd11c2baedcfdff4`
+ran the same fitted Liberator. The arm trace reported a median 8 ms
+between reload draws in both sessions. In the settled carry samples,
+which include a diagonal strafe before firing and a second hold after
+reload, both wrists and both elbows stayed within 0.174 mm of their
+respective starting positions in the receiver’s frame. This covers
+1,609 written draws with Steady Arms on and off. The held pose can ride
+with the rifle without animating the fingers and limbs during this move.
+
+All four chambered reloads started after diagonal movement and finished
+with 31 rounds and one spare spent. With Steady Arms on, the largest
+wrist step in the first 270 ms fell from 59.08 to 54.74 mm. With Steady
+Arms off it grew from 57.01 to 84.56 mm. The latter step was 9 ms after
+reload first showed on the trace. The equivalent first release step on
+RC78 was 33.60 mm. On the first release frame, the new clearance path
+adds translation at the same time the existing handoff takes the hand
+off the grip. The native wrist at entry matched within 0.2 mm on these
+draws. Keep this candidate in the test worktree until its release step
+is smooth in both regular-rig settings.
+[Measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/hold-and-reload-live/comparison.json) ·
+[Game-speed video](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/hold-and-reload-live/liberator-hold-and-reload.mp4)
