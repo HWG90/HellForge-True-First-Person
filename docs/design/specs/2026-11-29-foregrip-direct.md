@@ -11234,3 +11234,45 @@ reload finished with 30 rounds and spent one spare.
 [120 FPS measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-liberator-release-lead-120/full-diagonal-candidate-120.json) ·
 [Magazine measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-liberator-release-lead-120/magazine-contact-results.json) ·
 [Game-speed comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-liberator-release-lead-120/liberator-empty-diagonal-comparison.mp4)
+
+### Fitted Penetrator reloads and return from the scope
+
+Riggs’ Room session `62a8084596434ebf8f2a1f2c1aa14d58` ran the integrated
+Liberator build at 120 FPS on the regular rig. The AR-23P used the 4×
+Combat Scope, standard Vertical Grip and 45-round extended magazine.
+The two diagonal empty reloads spent one spare magazine each and
+finished with 45 rounds. During the measured seated handoff the
+support wrist moved at most 0.18 mm per draw and its glove cleared the
+grip. The first visible insertion draw and the rest of the measured
+insertion kept magazine contact in all four reloads.
+
+The opening reach crossed the grip on eight sampled draws with Steady
+Arms off and six with it on. An offline replay of the standard
+Liberator’s departure correction cleared the grip in both captures.
+Its largest measured wrist step increased from 52 to 62 mm with Steady
+Arms off and from 48 to 52 mm with it on. The Penetrator’s opening
+remains separate from the verified return.
+[Return measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-penetrator-reload-retry/chambered-foregrip-review.json) ·
+[Departure replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-penetrator-reload-retry/replay-standard-departure.json)
+
+About 53 ms after each scoped test’s reload completed, the native aim
+mode entered the scope and settled at 25.77°. The return to shoulder
+aim dropped magnification 18.93% on its first draw after a chambered
+reload and 21.38% after an empty reload. The support wrist stayed on
+the grip during both scope exits. The field-of-view lock now starts
+from the displayed scope lens and uses the magnification ease already
+used for a scoped reload. The ordinary glide still drives a chosen aim
+field of view and an unmagnified sight.
+
+The paced build loaded DLL SHA-256
+`9fdbc506301f011144367bf316112c9ff9516e9e0f80acd516ba4651f69ac2bb`
+in room session `a2395635a2e9425db037f0898bb5da74`. On the matched
+120 FPS repeats, the first-draw changes fell to 0.49% and 0.00%,
+respectively. Later draw peaks were 14.11% and 13.89%. Both scopes
+settled at 25.77° and the support wrist stayed within 0.56 mm of the
+fitted pose on entry and 0.05 mm on return to shoulder aim. Both
+test reloads kept median glove contact through the visible
+replacement-magazine insertion and fired one scoped follow-up.
+[Scope release comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-penetrator-paced-scope/penetrator-scope-release-comparison.mp4) ·
+[Scope measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-penetrator-paced-scope/scope-handoff-review.json) ·
+[Magazine measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-penetrator-paced-scope/penetrator-visible-magazine-seat.json)

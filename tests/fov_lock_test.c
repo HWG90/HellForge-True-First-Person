@@ -79,6 +79,30 @@ int main(void) {
   for (frames = 0; frames < 60 && tfp_fov_lock_active(&l); ++frames) last = tfp_fov_lock_step_aim(&l, 0, chosen, false, game, t += 16);
   CHECK(frames > 5 && frames < 40 && last == game);
   CHECK(tfp_fov_lock_step_aim(&l, 0, chosen, false, DEG(50), t += 16) == DEG(50));
+
+  /* A fitted Penetrator went from about 25.7 to 31.4 degrees in the
+   * first 120 FPS draw after leaving its scope for the 90-degree view. */
+  for (unsigned fps = 30; fps <= 120; fps *= 4) {
+    const float hip = DEG(90);
+    const double interval = 1000.0 / fps;
+    l = (TfpFovLock){.shown = scope, .at = t, .aimed = true, .zoomed_aim = true};
+    last = tfp_fov_lock_step_aim(&l, hip, TFP_FOV_AIM_ZOOM, false, hip, t += interval);
+    CHECK(last == scope);
+    worst = 0;
+    for (unsigned draw = 0; draw < fps/3; ++draw) {
+      shown = tfp_fov_lock_step_aim(&l, hip, TFP_FOV_AIM_ZOOM, false, hip, t += interval);
+      CHECK(shown >= last && shown <= hip);
+      worst = fmaxf(worst, 1 - tanf(last*.5f)/tanf(shown*.5f));
+      last = shown;
+    }
+    CHECK(shown == hip && worst < (fps == 30 ? .27f : .075f));
+
+    l = (TfpFovLock){.shown = scope, .at = t, .aimed = true, .zoomed_aim = true};
+    tfp_fov_lock_step_aim(&l, hip, TFP_FOV_AIM_ZOOM, false, hip, t += interval);
+    shown = tfp_fov_lock_step_aim(&l, hip, TFP_FOV_AIM_ZOOM, false, hip, t += interval);
+    last = tfp_fov_lock_step_aim(&l, hip, TFP_FOV_AIM_ZOOM, true, scope, t += interval);
+    CHECK(last <= shown && last > scope && !l.scope_exit_from);
+  }
   /* The lock off and the game's zoom or the locked view in aim: nothing is changed, aiming or not (as before). */
   tfp_fov_lock_reset(&l);
   CHECK(tfp_fov_lock_step_aim(&l, 0, TFP_FOV_AIM_ZOOM, true, scope, t += 16) == scope && !tfp_fov_lock_active(&l));

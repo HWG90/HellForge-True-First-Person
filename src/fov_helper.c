@@ -752,15 +752,7 @@ static float reload_lens(bool reloading, bool aiming, float aim_field, float hip
     return 0;
   }
   scoped_reload.left_aim |= !aiming;
-  const double elapsed = tick - scoped_reload.began;
-  if (!elapsed) return scoped_reload.from;
-  const float from = tanf(scoped_reload.from * .5f);
-  const float log_scale = logf(tanf(hip * .5f) / from);
-  /* A deeper scope takes longer to widen so its strongest part of the
-   * ease moves the background at the same rate on a 30 FPS draw. */
-  const double duration = fmax(225.0, 165.0 * fabsf(log_scale));
-  if (elapsed >= duration) return hip;
-  return 2 * atanf(from * expf(log_scale * phase_ease((float)(elapsed / duration))));
+  return tfp_fov_scope_opening(scoped_reload.from, hip, tick-scoped_reload.began);
 }
 /* Round 77 (src/fov_lock.h tfp_fov_optic_magnifies): "Scopes: the game's zoom". Off until the binder hands the option
  * (tfp_fov_set_optic_zoom), so the helper starts as before. The hooked call decides it for the frame from the lens the

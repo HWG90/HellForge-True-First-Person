@@ -1,5 +1,6 @@
-/* Field-of-view lock (beyond retail): the arithmetic of one field of view for every frame of the view. The value
- * glides in and out (80 ms time constant), so switching the lock, or the view, never pops. No engine reads here. */
+/* Field-of-view lock (beyond retail): one field of view for every frame.
+ * Ordinary changes use an 80 ms time constant. A magnified scope opens
+ * with a paced change in screen magnification. No engine reads here. */
 #ifndef TFP_FOV_LOCK_H
 #define TFP_FOV_LOCK_H
 #include <math.h>
@@ -21,10 +22,33 @@
  * setting says otherwise. Never handed to the helper: only a value of the log. */
 #define TFP_FOV_AIM_OPTIC (-2.0f)
 
-typedef struct TfpFovLock { float shown; double at; bool aimed; float glide; } TfpFovLock; /* shown: 0 while nothing is changed; aimed: the last step's `aiming` (round 42); glide: the time constant since aim began, ms (0: TFP_FOV_LOCK_GLIDE_MS; round 42) */
+typedef struct TfpFovLock {
+  float shown;
+  double at;
+  bool aimed, zoomed_aim;
+  float glide;
+  float scope_exit_from, scope_exit_to;
+  double scope_exit_at;
+} TfpFovLock;
 
-static inline void tfp_fov_lock_reset(TfpFovLock *l) { l->shown = 0; l->at = 0; l->aimed = false; l->glide = 0; }
+static inline void tfp_fov_lock_reset(TfpFovLock *l) {
+  l->shown = 0; l->at = 0; l->aimed = l->zoomed_aim = false; l->glide = 0;
+  l->scope_exit_from = l->scope_exit_to = 0; l->scope_exit_at = 0;
+}
 static inline bool tfp_fov_lock_active(const TfpFovLock *l) { return l->shown > 0; }
+
+/* Ease in screen magnification. A narrow scope takes longer so the
+ * strongest part of its opening has the same pace at a given cadence. */
+static inline float tfp_fov_scope_opening(float from, float to, double elapsed) {
+  if (elapsed <= 0) return from;
+  const float start_tangent = tanf(from * .5f);
+  const float travel = logf(tanf(to * .5f) / start_tangent);
+  const double duration = fmax(225.0, 165.0 * fabsf(travel));
+  if (elapsed >= duration) return to;
+  const float t = (float)(elapsed / duration);
+  return 2 * atanf(start_tangent * expf(travel * (t*t*(3-2*t))));
+}
+
 /* One frame. `wanted`: the locked field of view in radians, 0 with the lock off. `aim`: TFP_FOV_AIM_* or a chosen
  * value. `applied`: what the game (or the mod's own zoom policy) would show this frame. `tick`: milliseconds.
  * Returns the field of view to show. */
@@ -36,7 +60,19 @@ static inline float tfp_fov_lock_glide(TfpFovLock *l, float wanted, float aim, b
   if (!on && !fresh) { tfp_fov_lock_reset(l); return applied; }
   const float target = chosen ? aim : wanted > 0 && !(aiming && !(aim == TFP_FOV_AIM_LOCKED)) ? wanted : applied;
   float shown = fresh ? l->shown : applied; /* start from what was on screen */
-  if (entered) shown = target; /* round 42: "Aim-in time" 0, the frame aim begins: the aim's value at once */
+  if (!fresh || aiming || !(wanted > 0) || wanted != l->scope_exit_to)
+    l->scope_exit_from = 0;
+  /* Preserve the usual glide for an unmagnified sight or a chosen aim FOV. */
+  if (fresh && l->zoomed_aim && !aiming && wanted > 0 &&
+      tanf(wanted * .5f) > 1.5f * tanf(shown * .5f)) {
+    l->scope_exit_from = shown;
+    l->scope_exit_to = wanted;
+    l->scope_exit_at = tick;
+  }
+  if (l->scope_exit_from > 0) {
+    shown = tfp_fov_scope_opening(l->scope_exit_from, wanted, tick-l->scope_exit_at);
+    if (shown == wanted) l->scope_exit_from = 0;
+  } else if (entered) shown = target; /* round 42: "Aim-in time" 0, the frame aim begins: the aim's value at once */
   else if (fresh && tick > l->at) shown += (target-shown)*(1-expf(-(float)(tick-l->at)/(l->glide > 0 ? l->glide : TFP_FOV_LOCK_GLIDE_MS)));
   if (!on && fabsf(shown-applied) < TFP_FOV_LOCK_DONE) { tfp_fov_lock_reset(l); return applied; }
   l->shown = shown; l->at = tick;
@@ -44,14 +80,15 @@ static inline float tfp_fov_lock_glide(TfpFovLock *l, float wanted, float aim, b
 }
 /* Round 42 (not in retail): `enter_ms`, the "Aim-in time". 0 takes the aim's value in the frame `aiming` begins, with no
  * glide. Between 0 and 180 the glide's time constant from that frame until aim ends is TFP_FOV_LOCK_GLIDE_MS scaled by
- * enter_ms/180 (a zoom level in aim glides that fast too); aim-out and the lock switched glide as before. 180 or more:
- * the call of round 41 and before, to the bit. */
+ * enter_ms/180 (a zoom level in aim glides that fast too). At 180 ms or more,
+ * entering aim uses the ordinary time constant. */
 static inline float tfp_fov_lock_step_enter(TfpFovLock *l, float wanted, float aim, bool aiming, float applied, double tick, float enter_ms) {
   const bool edge = aiming && !l->aimed;
   if (edge) l->glide = enter_ms > 0 && enter_ms < 180 ? TFP_FOV_LOCK_GLIDE_MS*(enter_ms/180.0f) : 0;
   else if (!aiming) l->glide = 0;
   const float shown = tfp_fov_lock_glide(l, wanted, aim, aiming, applied, tick, edge && !(enter_ms > 0));
   l->aimed = aiming;
+  l->zoomed_aim = aiming && aim == TFP_FOV_AIM_ZOOM;
   return shown;
 }
 /* `instant`: "Aim-in time" 0; false: 180, the call of round 41 and before, to the bit. */
