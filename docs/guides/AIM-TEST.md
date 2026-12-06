@@ -754,3 +754,26 @@ across all 87 sampled visible insertion draws through seating.
 
 [Matched rendered-glove measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/reported-diagonal-rc59-120.VEGefc0F/matched-reloads.json) ·
 [RC55 and RC59 footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/reported-diagonal-rc59-120.VEGefc0F/steady-on-empty-diagonal-d-comparison.mp4)
+
+### Trigger-hand contact during the fitted Liberator’s chambered reload
+
+RC62 and the trigger-grasp trial used the same fitted Liberator in Riggs’
+Room at 90° FOV and 30 FPS. With Steady Arms off, the chambered reloads
+included straight walking, a forward-right diagonal, and a reversal from
+forward-left to forward-right. The median gap from the receiver to the
+same points on the pinky pad rose as high as 12.8 mm on RC62. Between
+the start of reload and 50 ms after its end, the trial kept that gap
+within 1.4 mm and the trigger wrist within 0.1 mm of its carry pose.
+The submitted glove and the receiver came from the same draw.
+
+The empty reloads still reached the bolt with either arm setting. The
+largest wrist departure in those takes was about 338 mm, within 0.1 mm
+of the respective RC62 take. The solve follows the native elbow bend
+and keeps the trigger finger and thumb animated.
+
+At 120 FPS, the diagonal chambered reload kept the measured pinky-pad
+gap under 2 mm. Entering shoulder aim midway through the reload kept the
+same grip. The largest measured pinky-pad step within 48 ms of the
+aim change fell from 8.79 mm in the first trial to 0.05 mm in the
+revised trial. Releasing Aim during a reload that started in shoulder
+aim also ran in the regular rig.
