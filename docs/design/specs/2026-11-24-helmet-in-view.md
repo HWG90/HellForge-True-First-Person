@@ -923,7 +923,7 @@ all 47 installed companion files.
 [RC58 and RC59 pickup footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/scope-pickup-fit-replay.1IsnVrqa/scope-release-pickup-comparison.mp4) ·
 [Final archive checks](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/scope-pickup-fit-replay.1IsnVrqa/final-import-check/verified-imports.json)
 
-### Penetrator pickup after the magazine clears the frame edge
+### Penetrator extended-magazine carry
 
 Mesh replay at 120° also found overlap on vertices bound entirely to
 the palm and wrist. Applying the fitted rotation as soon as the game
@@ -931,7 +931,7 @@ created the replacement brought it into view ahead of the glove.
 The moving crouched take showed a 9.88 mm gap and took 109 ms to reach
 contact. The shoulder-aim take showed a 9.91 mm gap.
 
-The revised fit starts 90 ms after the replacement appears and eases
+The revised fit starts 90 ms after the game attaches the replacement and eases
 in over 100 ms. It tapers out as the magazine reaches its seat. The
 fitted Penetrator completed six takes in Riggs’ Room at 120° and
 120 FPS with both arm options enabled. These covered both forward
@@ -944,9 +944,12 @@ spent one spare magazine each.
 Across the four non-scope takes, same-draw reconstruction of the
 old and new carry poses reduced the share of glove samples embedded
 more than 2 mm from 7.9–8.1% to 7.1–7.3%. Peak depth was still about
-13 mm. The installed RC59 was restored with both arm options enabled.
-The revised fit still needs a live check at the normal 90° and 30 FPS.
+13 mm. The same DLL ran both diagonals, crouch and shoulder aim at
+90° and 30 FPS. Those four takes kept contact through seating across
+all 24 visible insertion draws. The installed RC59 was restored with
+both arm options enabled.
 
 [Recorded contact and seating measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/penetrator-delayed-grasp-replay.XmqQ9uxi/contact-comparison.json) ·
+[90° and 30 FPS contact measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/penetrator-delayed-grasp-30fps.2H000IY2/penetrator-visible-magazine-seat.json) ·
 [Same-draw clearance measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/penetrator-delayed-grasp-replay.XmqQ9uxi/paired-hip-clearance.json) ·
 [RC59 and delayed-fit footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/penetrator-delayed-grasp-replay.XmqQ9uxi/penetrator-hip-pickup-comparison.mp4)
