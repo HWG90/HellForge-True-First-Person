@@ -10988,3 +10988,39 @@ vertices stayed outside the handle.
 [Pose measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/return-only-live/comparison.json) ·
 [Held poses and recorded glove replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/return-only-live/hold-and-return-replay.json) ·
 [Game-speed return comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/return-only-live/liberator-on-exit-aim-return-comparison.mp4)
+
+### Keep the seated curl until the hand lifts
+
+Including the nearly seated draws showed the wrapped thumb crossing
+the grip by up to 0.92 mm before the wrist moved, as well as a shallow
+ring-finger intersection as the hand lifted. A further repeat caught
+the index and middle fingers on the return despite the earlier
+four-degree clearance. The opening now uses the fitted grasp while
+the wrist is still seated. The ring finger uncurls slightly as the
+hand leaves. On the return from the magazine, the two approaching
+fingers open farther and close into the same seated grasp.
+
+In Riggs’ Room run `9a93f217b60048168ea4836673bc362a`, DLL SHA-256
+`6d2f358d3b866900c0eac71a4140989e5d075fa57c01fcb292a9b4de4eebc187`
+completed six chambered reloads with the fitted Liberator at 120 FPS.
+Both arm settings and both forward diagonals were covered. Five takes
+released shoulder aim during the reload, including a repeat in the
+direction that had caught on return. One raised aim during reload.
+The 349 scored draws included the nearly seated opening, the release
+and the return. No glove triangle crossed the foregrip. The wrist
+seated 68–85 ms after reload and then stayed within 0.15 mm of its
+median grip-relative position. The compiled C replay also cleared
+the previous eleven hip-reload opening traces at 30 and 120 FPS.
+
+At 30 FPS, session `9ac943c75f2d4c25882f3f0d29762610` repeated the
+shoulder-aim release with each arm setting. Both returns cleared the
+grip. With Steady Arms on, the first sampled wrist had already moved
+14 mm from its seat, mostly sideways. The wrapped thumb crossed the
+grip by up to 1.40 mm on that draw. The Steady Arms off take cleared
+the grip throughout. Moving the affected captured wrist 3 mm toward
+the magazine cleared the glove in replay without changing the thumb
+joints.
+[Pose comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/seated-release-margin/comparison.json) ·
+[Seated finger measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/seated-release-margin/seated-release-poses.json) ·
+[Opening video](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/seated-release-margin/liberator-off-exit-aim-release-comparison.mp4) ·
+[Return video](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/seated-release-margin/liberator-on-exit-aim-return-comparison.mp4)

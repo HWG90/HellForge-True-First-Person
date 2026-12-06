@@ -833,6 +833,47 @@ static bool liberator_magazine_release_rejoins_before_the_next_reach(bool empty,
   return empty ? history->start && history->finished : !history->start;
 }
 
+static bool liberator_keeps_the_grasp_until_the_wrist_lifts(void) {
+  static const TfpGraftMatrix mount = {.values = {[0]=1, [5]=1, [10]=1, [15]=1}};
+  const unsigned arm[] = {TFP_OG_UPPER, TFP_OG_FORE, TFP_OG_HAND};
+  TfpGraftLocal pose[TFP_GRAFT_JOINTS] = {0};
+  memset(&d, 0, sizeof d);
+  d.map.parent[TFP_OG_UPPER] = TFP_GRAFT_RIG_ROOT;
+  d.map.parent[TFP_OG_FORE] = 10;
+  d.map.parent[TFP_OG_HAND] = RIG_ELBOW;
+  d.grip.reload_start_ammo = RELOAD_AMMO_CHAMBERED;
+  for (unsigned joint = 0; joint < 3; ++joint) tfp_graft_set_local(&pose[arm[joint]], &aimed[joint]);
+  for (unsigned digit = 0; digit < TFP_GF_FINGERS; ++digit)
+    for (unsigned bone = 0; bone < 3; ++bone) {
+      const unsigned joint = 6 + 3 * digit + bone;
+      d.grip.fingers.joint[digit][bone] = joint;
+      tfp_graft_set_local(&pose[joint], &mount);
+    }
+  tfp_fitted_grip_fingers(&d.grip.fingers, pose, 1, TFP_GF_FINGERS);
+  const unsigned thumb = d.grip.fingers.joint[TFP_GF_THUMB][0];
+  const TfpGraftLocal seated_thumb = pose[thumb];
+  for (unsigned frame = 0; frame < 3; ++frame) {
+    TfpGraftMatrix wrist = tfp_vertical_grip_wrist;
+    wrist.values[12] -= frame < 2 ? .0005f * frame : .012f;
+    TfpGraftLocal draw[TFP_GRAFT_JOINTS];
+    memcpy(draw, pose, sizeof draw);
+    plant_arm_to_wrist(0, &wrist, &mount, draw, -1, true, 0, NULL);
+    tfp_graft_set_local(&draw[thumb], &mount);
+    d.now = 1000 + 8 * frame;
+    guide_liberator_magazine_reach(draw, &mount);
+    ReloadArmSample shown;
+    read_reload_arm_sample(&shown, draw, &mount);
+    const float distance = grip_gap(shown.wrist.values + 12, tfp_vertical_grip_wrist.values + 12);
+    const TfpGraftMatrix expected = tfp_graft_local_matrix(&seated_thumb);
+    const TfpGraftMatrix actual = tfp_graft_local_matrix(&draw[thumb]);
+    float position, rotation;
+    apart(&expected, &actual, &position, &rotation);
+    if (frame < 2 ? rotation > .05f || distance > .0002f : rotation < 1 || distance < .010f)
+      return false;
+  }
+  return true;
+}
+
 static bool liberator_regrip_ignores_a_retreat(bool penetrator, bool bolt_cycle, bool from_magazine) {
   static const TfpGraftMatrix mount = {.values = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1}};
   const TfpGraftMatrix base = reach_wrist(aimed);
@@ -925,7 +966,7 @@ static bool liberator_regrip_ignores_a_retreat(bool penetrator, bool bolt_cycle,
           const TfpGraftMatrix finger = tfp_graft_local_matrix(&pose[index]);
           float position, rotation;
           apart(&original, &finger, &position, &rotation);
-          const float expected = digit == TFP_GF_MIDDLE || digit == TFP_GF_INDEX ? 4 : 0;
+          const float expected = digit == TFP_GF_MIDDLE || digit == TFP_GF_INDEX ? 9 : 0;
           if (position > .0001f || fabsf(rotation - expected) > .05f) {
             fprintf(stderr, "Finger %u/%u at %.1f mm opened %.3f degrees (expected %.1f).\n",
                     digit, bone, 1000 * shown.wrist.values[12], rotation, expected);
@@ -1189,6 +1230,10 @@ int main(void) {
   }
   if (!liberator_departure_waits_for_release()) {
     fputs("The Liberator departure exceeded its wrist travel budget or ran in the wrong reload phase.\n", stderr);
+    return 1;
+  }
+  if (!liberator_keeps_the_grasp_until_the_wrist_lifts()) {
+    fputs("The Liberator changed its grasp before the wrist left its hold.\n", stderr);
     return 1;
   }
   if (!liberator_regrip_ignores_a_retreat(false, false, false) ||

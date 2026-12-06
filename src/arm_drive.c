@@ -5004,6 +5004,9 @@ static bool liberator_magazine_reach_offset(const float *wrist, bool chambered, 
     static const double inside[TFP_GF_THUMB] = {13, 14, 14, 12};
     for (unsigned digit = 0; digit < TFP_GF_THUMB; ++digit)
       offset[6 + digit] = -uncurl * (outside[digit] + across * (inside[digit] - outside[digit]));
+    /* The ring finger passes the handle as the wrist starts to lift. */
+    offset[6 + TFP_GF_RING] -= 1.25 * diligence_regrip_ease((from_grip - 4) / 8) *
+        (1 - diligence_regrip_ease((from_grip - 17) / 10));
   }
   offset[0] = (-5.2 + 2.1 * across) * lift - 44.9 * sweep - 1.3 * thumb_clearance - 3.8 * rising_clearance;
   offset[1] = (26.8 - 33.4 * across) * lift + 11.6 * sweep + .6 * thumb_clearance + 5.6 * rising_clearance;
@@ -5020,10 +5023,21 @@ static void guide_liberator_magazine_reach(TfpGraftLocal *target, const TfpGraft
   ReloadArmSample sample;
   read_reload_arm_sample(&sample, target, mount);
   if (!tfp_graft_rigid(&sample.wrist)) return;
-  double offset[11] = {0};
   const bool chambered = d.grip.reload_start_ammo == RELOAD_AMMO_CHAMBERED;
-  if (!liberator_magazine_reach_offset(sample.wrist.values + 12, chambered, offset)) return;
   const uint64_t age = d.now - *at;
+  if (chambered && age <= 32) {
+    float gap, turn;
+    apart(&sample.wrist, &tfp_vertical_grip_wrist, &gap, &turn);
+    /* Reload can start one draw before the wrist leaves. Use the seated
+     * grasp for that draw, even if the native fingers have started to open. */
+    if (gap <= .0025f && turn <= 2) {
+      plant_arm_to_wrist(0, &tfp_vertical_grip_wrist, mount, target, -1, true, 0, NULL);
+      tfp_fitted_grip_fingers(&d.grip.fingers, target, 1, TFP_GF_FINGERS);
+      return;
+    }
+  }
+  double offset[11] = {0};
+  if (!liberator_magazine_reach_offset(sample.wrist.values + 12, chambered, offset)) return;
   if (age > LIBERATOR_GRIP_RELEASE_FADE_MS) {
     const double weight = 1 - diligence_regrip_ease((double)(age - LIBERATOR_GRIP_RELEASE_FADE_MS) /
         (LIBERATOR_GRIP_RELEASE_END_MS - LIBERATOR_GRIP_RELEASE_FADE_MS));
@@ -5038,7 +5052,7 @@ static void guide_liberator_magazine_reach(TfpGraftLocal *target, const TfpGraft
 static void clear_liberator_magazine_return(TfpGraftLocal *pose, double grip_x) {
   const double enter = diligence_regrip_ease((grip_x + .145) / .035);
   const double exit = diligence_regrip_ease((grip_x + .030) / .023);
-  const double degrees = -4 * enter * (1 - exit);
+  const double degrees = -9 * enter * (1 - exit);
   if (degrees == 0) return;
   for (unsigned digit = TFP_GF_MIDDLE; digit <= TFP_GF_INDEX; ++digit)
     for (unsigned bone = 0; bone < 3; ++bone) {
