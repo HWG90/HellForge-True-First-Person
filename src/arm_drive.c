@@ -4956,11 +4956,12 @@ enum { LIBERATOR_GRIP_RELEASE_FADE_MS = 180, LIBERATOR_GRIP_RELEASE_END_MS = 215
 
 static bool liberator_magazine_reaching(void) {
   const uint64_t at = d.grip.reload_arm_pace.timing.liberator.reach_at;
+  const bool chambered = d.grip.reload_start_ammo == RELOAD_AMMO_CHAMBERED;
   return d.vis.on && d.grip.fingers.fitted_grasp && d.grip.fingers.wrapped_liberator_grip &&
       !d.grip.thumb_straight && !d.hold && !d.fire && !d.sprinting &&
       d.grip.reload_retention == TFP_RELOAD_GRIP_RELEASED &&
-      (d.grip.reload_start_ammo == RELOAD_AMMO_EMPTY || d.grip.reload_start_ammo == RELOAD_AMMO_CHAMBERED) &&
-      (at ? d.now >= at && d.now - at < LIBERATOR_GRIP_RELEASE_END_MS : !d.grip.aim_reload.reload_aimed);
+      (d.grip.reload_start_ammo == RELOAD_AMMO_EMPTY || chambered) &&
+      (at ? d.now >= at && d.now - at < LIBERATOR_GRIP_RELEASE_END_MS : chambered || !d.grip.aim_reload.reload_aimed);
 }
 
 /* Lift the glove clear of the foregrip as it opens. When the native wrist
@@ -4980,6 +4981,7 @@ static bool liberator_magazine_reach_offset(const float *wrist, bool chambered, 
   const double across = diligence_regrip_ease((1000 * (wrist[1] - held[1]) - 1.3) / 12.6);
   double lift = peel;
   double thumb_clearance = 0;
+  double rising_clearance = 0;
   if (chambered) {
     /* In this release the fingers cross the handle before the palm does.
      * Uncurl them during that passage so the wrist can leave at the
@@ -4991,6 +4993,11 @@ static bool liberator_magazine_reach_offset(const float *wrist, bool chambered, 
     /* Leave room for the wrapped thumb as the wrist first leaves the handle. */
     thumb_clearance = peel * (1 - across) * (1 - diligence_regrip_ease((from_grip - 16) / 14)) *
         diligence_regrip_ease((wrist_lift_mm - 4.4) / 5);
+    /* Some releases lift the wrist alongside the handle before sweeping back.
+     * Keep the wrapped thumb clear until the hand has passed the grip. */
+    const double lift_ahead_of_reach = wrist_lift_mm - .8 * toward_magazine;
+    rising_clearance = (1 - across) * diligence_regrip_ease((lift_ahead_of_reach - 5) / 3.3) *
+        (1 - diligence_regrip_ease((from_grip - 28.1) / 21.6));
     const double uncurl = diligence_regrip_ease((from_grip - .8) / 30.8) *
         (1 - diligence_regrip_ease((from_grip - 53.4) / 11.9)) * (1 + .60 * low_wrist);
     static const double outside[TFP_GF_THUMB] = {18.4, 18.4, 17, 21.5};
@@ -4998,9 +5005,9 @@ static bool liberator_magazine_reach_offset(const float *wrist, bool chambered, 
     for (unsigned digit = 0; digit < TFP_GF_THUMB; ++digit)
       offset[6 + digit] = -uncurl * (outside[digit] + across * (inside[digit] - outside[digit]));
   }
-  offset[0] = (-5.2 + 2.1 * across) * lift - 44.9 * sweep - 1.3 * thumb_clearance;
-  offset[1] = (26.8 - 33.4 * across) * lift + 11.6 * sweep + .6 * thumb_clearance;
-  offset[2] = (38.3 - 20 * across) * lift - 26.2 * sweep - .9 * thumb_clearance;
+  offset[0] = (-5.2 + 2.1 * across) * lift - 44.9 * sweep - 1.3 * thumb_clearance - 3.8 * rising_clearance;
+  offset[1] = (26.8 - 33.4 * across) * lift + 11.6 * sweep + .6 * thumb_clearance + 5.6 * rising_clearance;
+  offset[2] = (38.3 - 20 * across) * lift - 26.2 * sweep - .9 * thumb_clearance - 8.5 * rising_clearance;
   offset[3] = (-2.5 + 4.3 * across) * lift;
   offset[4] = (-7 - 2.5 * across) * lift;
   offset[5] = (1.3 - 3.5 * across) * lift;

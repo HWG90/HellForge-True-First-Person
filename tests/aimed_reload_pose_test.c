@@ -741,7 +741,10 @@ static bool liberator_departure_waits_for_release(void) {
   if (liberator_magazine_reaching()) return false;
   d.grip.reload_retention = TFP_RELOAD_GRIP_RELEASED;
   d.grip.aim_reload.reload_aimed = true;
+  d.grip.reload_start_ammo = RELOAD_AMMO_EMPTY;
   if (liberator_magazine_reaching()) return false;
+  d.grip.reload_start_ammo = RELOAD_AMMO_CHAMBERED;
+  if (!liberator_magazine_reaching()) return false;
   d.grip.aim_reload.reload_aimed = false;
   if (!liberator_magazine_reaching()) return false;
 
@@ -769,6 +772,9 @@ static bool liberator_departure_waits_for_release(void) {
     return false;
   const float low_release[] = {-.00002f, .02023f, .00461f};
   if (!liberator_magazine_reach_offset(low_release, true, offset) || offset[6 + TFP_GF_INDEX] > -4.2 ||
+      offset[6 + TFP_GF_THUMB] != 0) return false;
+  const float rising_release[] = {-.0038f, .0066f, .0321f};
+  if (!liberator_magazine_reach_offset(rising_release, true, offset) || offset[2] >= -.003 ||
       offset[6 + TFP_GF_THUMB] != 0) return false;
   if (!liberator_magazine_reach_offset(passing, true, offset) || offset[6 + TFP_GF_INDEX] != 0) return false;
 
