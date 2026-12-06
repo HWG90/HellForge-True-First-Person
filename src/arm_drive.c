@@ -324,6 +324,7 @@ static struct {
       uint64_t started, reload_pose_at, grip_return_at;
       float progress, approach_speed;
       bool has_hold, has_carry, departed, planted, aiming, canceled, retained_handoff, forward_hip, reload_aimed;
+      bool diligence_hip_return;
       bool has_straight_thumb, chambered_return, liberator_empty_return;
     } aim_reload;
     float reload_home, reload_node_home, reload_path_wrist[3];
@@ -2713,6 +2714,7 @@ static void keep_reload_trigger_grasp(const Units *u, bool eligible, bool reload
                                       const TfpGraftMatrix *root, const TfpGraftMatrix *rig, TfpGraftLocal *target);
 static bool grip_return_active(void);
 enum { DILIGENCE_RETURN_FADE_MS = 160, DILIGENCE_RETURN_END_MS = 210 };
+enum { DILIGENCE_HIP_CLEARANCE_FADE_MS = 265, DILIGENCE_HIP_CLEARANCE_END_MS = 360 };
 enum { LIBERATOR_EMPTY_RETURN_FADE_MS = 260, LIBERATOR_EMPTY_RETURN_END_MS = 360 };
 
 static bool diligence_chambered_return(void) {
@@ -2726,6 +2728,7 @@ static bool liberator_empty_grip_return(void) {
 static void note_grip_return_draw(void) {
   d.grip.aim_reload.grip_return_at = d.now;
   d.grip.aim_reload.chambered_return = d.grip.reload_start_ammo == RELOAD_AMMO_CHAMBERED;
+  d.grip.aim_reload.diligence_hip_return = !d.grip.aim_reload.reload_aimed && !d.on && diligence_chambered_return();
   /* The live reload state clears as the support hand starts its last reach. */
   d.grip.aim_reload.liberator_empty_return =
       d.grip.fingers.wrapped_liberator_grip && d.grip.reload_start_ammo == RELOAD_AMMO_EMPTY;
@@ -2733,6 +2736,7 @@ static void note_grip_return_draw(void) {
 
 static uint64_t grip_return_end_ms(void) {
   if (liberator_empty_grip_return()) return LIBERATOR_EMPTY_RETURN_END_MS;
+  if (d.grip.aim_reload.diligence_hip_return) return DILIGENCE_HIP_CLEARANCE_END_MS;
   return diligence_chambered_return() ? DILIGENCE_RETURN_END_MS : 120;
 }
 
@@ -4336,15 +4340,17 @@ static void clear_returning_fingertips(TfpGraftLocal *target, const TfpGraftMatr
 
 static double grip_return_pose_weight(void) {
   const uint64_t last_reload_draw = d.grip.aim_reload.grip_return_at;
-  if (!liberator_empty_grip_return() || d.now <= last_reload_draw) return 1;
+  const bool diligence = d.grip.aim_reload.diligence_hip_return;
+  if ((!diligence && !liberator_empty_grip_return()) || d.now <= last_reload_draw) return 1;
   const uint64_t elapsed = d.now - last_reload_draw;
   /* The hip reload flag can clear while the support arm is still on its
    * way back. Keep the fitted approach through that part of the motion,
    * then ease it out if the wrist has not settled yet. */
-  if (elapsed <= LIBERATOR_EMPTY_RETURN_FADE_MS) return 1;
-  if (elapsed >= LIBERATOR_EMPTY_RETURN_END_MS) return 0;
-  const double t = (double)(LIBERATOR_EMPTY_RETURN_END_MS - elapsed) /
-                   (LIBERATOR_EMPTY_RETURN_END_MS - LIBERATOR_EMPTY_RETURN_FADE_MS);
+  const uint64_t fade = diligence ? DILIGENCE_HIP_CLEARANCE_FADE_MS : LIBERATOR_EMPTY_RETURN_FADE_MS;
+  const uint64_t end = diligence ? DILIGENCE_HIP_CLEARANCE_END_MS : LIBERATOR_EMPTY_RETURN_END_MS;
+  if (elapsed <= fade) return 1;
+  if (elapsed >= end) return 0;
+  const double t = (double)(end - elapsed) / (end - fade);
   return t*t*(3-2*t);
 }
 

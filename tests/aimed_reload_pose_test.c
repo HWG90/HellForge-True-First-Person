@@ -298,6 +298,27 @@ static bool empty_liberator_return_keeps_its_correction(void) {
   return grip_return_end_ms() == 120 && grip_return_pose_weight() == 1;
 }
 
+static bool diligence_hip_return_fades_its_clearance(void) {
+  memset(&d, 0, sizeof d);
+  d.vis.diligence_vertical = true;
+  d.grip.reload_start_ammo = RELOAD_AMMO_CHAMBERED;
+  d.now = 1000;
+  note_grip_return_draw();
+  d.now += DILIGENCE_RETURN_END_MS;
+  if (grip_return_end_ms() <= DILIGENCE_RETURN_END_MS || grip_return_pose_weight() != 1) return false;
+  d.now = 1300;
+  const double first = grip_return_pose_weight();
+  d.now += 8;
+  const double next = grip_return_pose_weight();
+  if (!(next > 0 && first < 1 && first > next && first - next < .15)) return false;
+  d.now = 1000 + grip_return_end_ms();
+  if (grip_return_pose_weight() != 0) return false;
+
+  d.grip.aim_reload.reload_aimed = true;
+  note_grip_return_draw();
+  return grip_return_end_ms() == DILIGENCE_RETURN_END_MS;
+}
+
 /* The real ring pad passed just outside the grip in this empty reload.
  * A landmark attached rigidly to the nearest joint opened it too far. */
 static bool empty_reload_keeps_ring_contact(void) {
@@ -632,6 +653,10 @@ int main(void) {
   if (!clears_fitted_handle()) { fputs("Vertical Grip return missed its fitted wrist or finger pose.\n", stderr); return 1; }
   if (!empty_liberator_return_keeps_its_correction()) {
     fputs("The empty Liberator return dropped its correction before the support hand settled.\n", stderr);
+    return 1;
+  }
+  if (!diligence_hip_return_fades_its_clearance()) {
+    fputs("The Diligence hip reload dropped its grip clearance before the return finished.\n", stderr);
     return 1;
   }
   const float approaching = first_return_step(.016f, 16);

@@ -834,3 +834,17 @@ matched the RC65 control within 0.01 mm in these takes.
 At 120 FPS the trigger wrist stayed within 3.07 mm of its carry pose
 on the forward-right chambered takes, including raising shoulder aim
 mid-reload. The trigger thumb stayed within 1.69 mm of the receiver.
+
+### Support-hand handoff after a diagonal Diligence reload
+
+The fitted Diligence ran both forward diagonals with Steady Arms off.
+On RC66, the support-hand clearance correction expired about 210 ms
+after reload while the wrist was still approaching the grip. The next
+draw moved the palm up to 32.43 mm farther away at 30 FPS. Carrying the
+correction through that part of the reach let the palm keep approaching
+on both diagonals between 150 and 270 ms after reload. The sampled wrist
+settled within 5 mm of carry after 306–339 ms.
+
+At 120 FPS the forward-right hip reload’s largest outward palm step
+over the same late interval fell from 7.67 mm to 3.51 mm. The support
+wrist settled within 5 mm of carry at 263 ms, compared with 264 ms on RC66.
