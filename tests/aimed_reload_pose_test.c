@@ -825,6 +825,50 @@ static bool penetrator_empty_hip_reload_releases_the_grasp(void) {
   return true;
 }
 
+static bool penetrator_release_starts_from_the_seated_carry(void) {
+  const Units units = {.weapon = 1, .weapon_ref = 2};
+  const TfpGraftMatrix socket = {.values = {[0] = 1, [5] = 1, [10] = 1, [15] = 1}};
+  const unsigned socket_joint = TFP_GRAFT_JOINTS - 1;
+  TfpGraftLocal native[TFP_GRAFT_JOINTS] = {0}, seated[TFP_GRAFT_JOINTS], shown[TFP_GRAFT_JOINTS];
+  memset(&d, 0, sizeof d);
+  for (unsigned i = 0; i < TFP_GRAFT_JOINTS; ++i) {
+    d.map.fp[i] = i < 40 ? i + 10 : i == 40 ? 58 : TFP_GRAFT_RIG_SOCKET;
+    d.map.parent[i] = TFP_GRAFT_RIG_ROOT;
+    tfp_graft_set_local(&native[i], &socket);
+  }
+  d.map.parent[TFP_OG_FORE] = 10;
+  d.map.parent[TFP_OG_HAND] = RIG_ELBOW;
+  tfp_graft_set_local(&native[TFP_OG_HAND], &tfp_vertical_grip_wrist);
+  memcpy(seated, native, sizeof seated);
+  native[TFP_OG_HAND].position[1] -= .145f;
+  d.vis.on = d.vis.penetrator_vertical = d.vis.has_entry_wrist = true;
+  d.vis.grip = d.plant.fitted_grip = 3;
+  d.vis.grip_ref = d.plant.fitted_ref = 4;
+  d.vis.grip_node = d.plant.fitted_node = 8;
+  d.grip.fingers.fitted_grasp = true;
+  d.grip.reload_home = .145f;
+  d.grip.reload_start_ammo = RELOAD_AMMO_EMPTY;
+  d.grip.reload_retention = TFP_RELOAD_GRIP_RELEASED;
+  /* The grip solver just yielded its settled-grip record to the reload. */
+  d.plant.units = units;
+  d.plant.has_support_grip = d.plant.support_following = d.plant.arm[0].has = true;
+  d.plant.arm[0].share = .99f;
+  d.plant.arm[0].wrist = tfp_vertical_grip_wrist;
+  d.plant.at = 1000;
+  d.now = 1010;
+  store_plant_locals(0, seated, &socket);
+  plant_pose(&units, false, false, true, native, shown);
+  if (d.plant.support_release != PLANT_SUPPORT_RELOAD ||
+      grip_gap(shown[TFP_OG_HAND].position, seated[TFP_OG_HAND].position) > .0001f ||
+      memcmp(&shown[socket_joint], &native[socket_joint], sizeof shown[socket_joint])) return false;
+  d.now += 8;
+  d.vis.entry_wrist[1] -= .015f;
+  native[TFP_OG_HAND].position[1] -= .015f;
+  plant_pose(&units, false, false, true, native, shown);
+  return d.plant.arm[0].share < 1 &&
+      grip_gap(shown[TFP_OG_HAND].position, seated[TFP_OG_HAND].position) > .001f;
+}
+
 static bool liberator_magazine_release_rejoins_before_the_next_reach(bool empty, bool smaller_step) {
   static const TfpGraftMatrix mount = {.values = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1}};
   static const float path[][3] = {
@@ -1309,6 +1353,10 @@ int main(void) {
   }
   if (!penetrator_empty_hip_reload_releases_the_grasp()) {
     fputs("The Penetrator grip release ran outside an empty hip reload or changed the seated grasp.\n", stderr);
+    return 1;
+  }
+  if (!penetrator_release_starts_from_the_seated_carry()) {
+    fputs("The Penetrator moved its planted hand on the reload flag before the native wrist departed.\n", stderr);
     return 1;
   }
   if (!liberator_keeps_the_grasp_until_the_wrist_lifts(true) ||

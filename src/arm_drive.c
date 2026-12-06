@@ -4165,6 +4165,7 @@ static void store_plant_locals(unsigned side, const TfpGraftLocal *pose, const T
 }
 
 static const float PLANT_RETURN_MS = 300.f;
+static const float PLANT_SETTLING_SHARE = .99f;
 static const float PLANT_REACH_RELEASE_MS = 220.f;
 static const float PLANT_TRIGGER_ELBOW_MS = 200.f;
 static const float PLANT_COVER_ELBOW_MS = 240.f;
@@ -5723,6 +5724,21 @@ static void regrip_diligence(TfpGraftLocal *target, const TfpGraftMatrix *rig_ro
     }
 }
 
+static bool planted_reload_starts_seated(bool aiming) {
+  if (aiming || !d.plant.has_support_grip || d.grip.reload_retention != TFP_RELOAD_GRIP_RELEASED) return false;
+  const float share = d.plant.arm[0].share;
+  if (d.grip.reload_start_ammo == RELOAD_AMMO_CHAMBERED) return share == 1;
+  if (d.grip.reload_start_ammo != RELOAD_AMMO_EMPTY || !(reload_carry_gap() <= .01f)) return false;
+  if (share == 1) return true;
+  /* The elbow can still be settling while the wrist is pinned. The
+   * grip solver yields its hold on this draw, so check the fitting
+   * against the planted pose's own binding. */
+  return share == PLANT_SETTLING_SHARE && d.plant.support_following &&
+      d.vis.on && d.vis.penetrator_vertical && d.grip.fingers.fitted_grasp && !d.grip.thumb_straight &&
+      d.vis.grip && d.vis.grip == d.plant.fitted_grip &&
+      d.vis.grip_ref == d.plant.fitted_ref && d.vis.grip_node == d.plant.fitted_node;
+}
+
 /* Capture the game's held pose. The two shoulder roots are kept in the
  * weapon socket's frame and everything below them keeps its own local pose.
  * Because the weapon still uses the game's socket, the hands follow recoil,
@@ -5878,10 +5894,11 @@ static void plant_pose(const Units *u, bool action, bool aiming, bool reloading,
         d.plant.arm[side].still_since = 0;
         /* Capture the fitted hold on the handoff draw. Its release time
          * starts here, so only subsequent draw intervals count. */
-        if (!reloading || (d.plant.has_support_grip && d.plant.arm[side].share == 1 &&
-                           !aiming && d.grip.reload_retention == TFP_RELOAD_GRIP_RELEASED &&
-                           (d.grip.reload_start_ammo == RELOAD_AMMO_CHAMBERED ||
-                            (d.grip.reload_start_ammo == RELOAD_AMMO_EMPTY && reload_carry_gap() <= .01f)))) continue;
+        if (!reloading) continue;
+        if (planted_reload_starts_seated(aiming)) {
+          d.plant.arm[0].share = 1;
+          continue;
+        }
       }
       if (d.plant.support_release == PLANT_SUPPORT_REACH) {
         if (holding) {
@@ -6003,7 +6020,7 @@ static void plant_pose(const Units *u, bool action, bool aiming, bool reloading,
     }
     /* Finish the pose blend once the shoulder and wrist have settled. */
     if (d.plant.arm[0].share == 1 && (d.grip.receiver_shoulder_lagging || d.now - d.plant.support_return_at < 80))
-      d.plant.arm[0].share = .99f;
+      d.plant.arm[0].share = PLANT_SETTLING_SHARE;
   } else if (!aim_handoff) d.plant.support_return_at = 0;
   for (unsigned i = 0; i < socket_joint; ++i) {
     const unsigned parent = d.map.parent[i];
@@ -6051,7 +6068,7 @@ static void plant_pose(const Units *u, bool action, bool aiming, bool reloading,
                                  timed_return ? d.plant.support_draw_wrist : NULL);
     if (returning_fixed)
       for (unsigned axis = 0; axis < 3; ++axis) d.plant.support_draw_wrist[axis] = wrist->values[12 + axis];
-    if (returning_fixed && support_share == 1 && lagging) d.plant.arm[0].share = .99f;
+    if (returning_fixed && support_share == 1 && lagging) d.plant.arm[0].share = PLANT_SETTLING_SHARE;
   } else if (blended_aim && !reloading && d.grip.ik.reaching && d.grip.ik.eased >= 1) {
     /* Keep the palm on the grip while the native wrist angle and elbow
      * bend ease in. Both points are in the upper arm parent's frame. */
