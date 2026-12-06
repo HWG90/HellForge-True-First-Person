@@ -4963,24 +4963,24 @@ static bool liberator_magazine_reaching(void) {
       (at ? d.now >= at && d.now - at < LIBERATOR_GRIP_RELEASE_END_MS : !d.grip.aim_reload.reload_aimed);
 }
 
-/* Roll the glove clear of the foregrip as it opens. Lead the steep part of
- * the sweep while the old magazine is still clear of the hand, and rejoin
- * the live pose before contact. Positions are in the fitting's frame. */
+/* Lift the glove clear of the foregrip as it opens. Lead the steep part
+ * of the sweep while the old magazine is still clear of the hand, then
+ * rejoin the live pose before contact. Positions are in the fitting's frame. */
 static bool liberator_magazine_reach_offset(const float *wrist, double offset[11]) {
   const double toward_magazine = -1000 * wrist[0];
   if (toward_magazine >= 314) return false;
   const double from_grip = 1000 * grip_gap(wrist, tfp_vertical_grip_wrist.values + 12);
-  const double peel = diligence_regrip_ease((from_grip - .8) / 4.7) *
-      (1 - diligence_regrip_ease((from_grip - 55.5) / 99.9));
-  const double sweep = diligence_regrip_ease((toward_magazine - 15) / 71.9) *
-      (1 - diligence_regrip_ease((toward_magazine - 162.5) / 151.5));
+  const double peel = diligence_regrip_ease((from_grip - .8) / 5.4) *
+      (1 - diligence_regrip_ease((from_grip - 35) / 113.6));
+  const double sweep = diligence_regrip_ease((toward_magazine - 27.3) / 52.4) *
+      (1 - diligence_regrip_ease((toward_magazine - 144.8) / 169.2));
   if (peel + sweep <= 0) return false;
-  offset[0] = -3.2 * peel - 52.4 * sweep;
-  offset[1] =  3.4 * peel + 20.8 * sweep;
-  offset[2] = 12.7 * peel - 42.6 * sweep;
-  offset[3] = -30.5 * peel;
-  offset[4] = -10.4 * peel;
-  offset[5] =  27.6 * peel;
+  offset[0] = -3.7 * peel - 43.7 * sweep;
+  offset[1] = 27.8 * peel + 14.9 * sweep;
+  offset[2] = 38.4 * peel - 23.6 * sweep;
+  offset[3] = -3.05 * peel;
+  offset[4] = -6.7 * peel;
+  offset[5] = .88 * peel;
   return true;
 }
 

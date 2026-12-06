@@ -10759,3 +10759,31 @@ were verified enabled.
 
 [Quarter-speed footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-casing-diagonal-retake.ueHs6jXH/diagonal-casing-reversal.mp4) ·
 [Owned casing, port, movement and projection measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/regular-aim-reentry/work/tests/rc55-casing-diagonal-retake.ueHs6jXH/diagonal-casing-motion.json)
+
+### RC78 Adjudicator shoulder aim and Liberator magazine reach
+
+Riggs’ Room session `b1b23ea5dc1948ec867b803c21e5ca5e` repeated shoulder-aim
+entry and release on the fitted Adjudicator with Steady Arms on and off,
+and with the skin palette route disabled. It also repeated fast aim taps
+after a diagonal reload and a Steady Arms toggle. Across 1,831 written
+wrist samples at 30 FPS the largest distance from the fitted wrist
+target was 0.142 mm. The earlier 28 mm offset remains unexplained.
+[Steady Arms comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/adjudicator-aim-grip-contact/work/tests/aim-contact/rc78-summary.json)
+and [reload and aim repeats](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/adjudicator-aim-grip-contact/work/tests/aim-contact/rc78-history-summary.json).
+
+The first Liberator trial in session `d45b9d05ef424c57bbd06030f1cfe0c9`
+reduced the largest wrist step in the first nine reload draws from
+228 to 159 mm with Steady Arms on, and from 206 to 167 mm with it off.
+All four live RC78 and trial takes loaded the same fitted rifle to 31
+rounds and spent one spare. The before and after recordings face
+different directions in the range. [Opening comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/adjudicator-aim-grip-contact/work/tests/aim-contact/liberator-opening-comparison.mp4)
+and [measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/adjudicator-aim-grip-contact/work/tests/aim-contact/opening-comparison.json).
+
+The later candidate uses more lift and less wrist rotation. The compiled
+C replay applied its arm solve to 11 captured takes at 30 and 120 FPS.
+The largest opening wrist step fell in each take, and the reconstructed
+glove had zero foregrip triangle crossings on the corrected draws.
+The highest added peak turn was 3.67 degrees at 120 FPS. These are
+replay results for the later candidate. RC78 was restored and verified
+in first person in the firing area.
+[Compiled replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/replay-opening-low-turn.json).

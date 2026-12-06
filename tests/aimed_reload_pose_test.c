@@ -751,8 +751,8 @@ static bool liberator_departure_waits_for_release(void) {
   const float near_magazine[] = {-.315f, .035f, -.100f};
   double offset[11] = {0};
   if (liberator_magazine_reach_offset(seated, offset) ||
-      !liberator_magazine_reach_offset(loose, offset) || offset[2] < 12 || offset[3] > -25 ||
-      !liberator_magazine_reach_offset(passing, offset) || offset[0] > -50 ||
+      !liberator_magazine_reach_offset(loose, offset) || offset[2] < 35 || fabs(offset[3]) > 4 ||
+      !liberator_magazine_reach_offset(passing, offset) || offset[0] > -40 ||
       liberator_magazine_reach_offset(near_magazine, offset)) return false;
 
   d.grip.reload_arm_pace.timing.liberator.reach_at = d.now;
