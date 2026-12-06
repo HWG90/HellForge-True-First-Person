@@ -11113,8 +11113,30 @@ The observer also saw the native transition camera during the
 weapon swaps. Those spans lasted about 0.44–0.54 seconds. The
 recorded FOV did not jump during them. When equipping the Laser
 Cannon with Steady Arms off, geometry briefly crossed the lens
-before the normal weapon pose returned. The footage confirms
-the obstruction. Which mesh caused it remains open.
+before the normal weapon pose returned. An in-game visibility comparison suppressed the nine meshes of
+the local Laser Cannon and removed the obstruction. Restoring
+the meshes brought it back. The swap now masks their camera
+passes only while first person holds the head camera through
+the weapon transition. A 120 FPS run verified equip, firing and
+return to the fitted rifle with both Steady Arms settings.
 [Firing and swap comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-laser/laser-camera-comparison.mp4) ·
 [Camera measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-laser/regular-rig-results.json) ·
 [Equip frames](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-laser/laser-off-entry-grid.png)
+
+
+### Preserve the seated grip through the empty Liberator handoff
+
+Four 120 FPS reloads kept one forward and one strafe input held
+through reload completion in Riggs’ Room. Both directions were
+tested with Steady Arms on and off. In three takes, the ordinary
+support solve was still up to 2.04 mm short of the grip when the
+guided return stopped. Matching the worn-glove palette to the
+completed draw showed one momentary intersection in each take.
+
+The handoff now waits until the ordinary solve is within 0.25 mm
+and 0.3 degrees of the seated pose. A regression fixture reproduces
+the 2.04 mm drop with the earlier code. The revised build repeated
+all four reloads. Across 860 matched opening, return and settled
+draws, no glove triangle crossed the grip. The settled wrist stayed
+within 0.20 mm of the fitted pose. Each reload loaded 30 rounds
+and spent one spare magazine.

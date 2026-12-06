@@ -5131,9 +5131,13 @@ static void regrip_liberator(TfpGraftLocal *target, const TfpGraftMatrix *mount)
     read_reload_arm_sample(&live, target, mount);
     float gap, turn;
     apart(&live.wrist, seat, &gap, &turn);
-    /* Keep the completed grasp until the ordinary fitted reach catches
-     * up. The shoulder and elbow still come from the current arm. */
-    if (gap < .003f && turn < 3 && d.grip.finger_weight >= .99f) {
+    /* The wrapped Liberator grasp is already seated after chambering.
+     * A few millimetres of remaining reach can move its palm into the
+     * grip for one draw, so wait for the ordinary solve at the seat. */
+    const bool seated_liberator = bolt_cycle && d.grip.fingers.wrapped_liberator_grip;
+    const float handoff_gap = seated_liberator ? .00025f : .003f;
+    const float handoff_turn = seated_liberator ? .3f : 3.f;
+    if (gap < handoff_gap && turn < handoff_turn && d.grip.finger_weight >= .99f) {
       history->finished = true;
       return;
     }

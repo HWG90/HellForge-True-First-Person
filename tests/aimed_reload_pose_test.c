@@ -1007,6 +1007,21 @@ static bool liberator_regrip_ignores_a_retreat(bool penetrator, bool bolt_cycle,
   if (bolt_cycle) {
     if (history->finished) return false;
     d.grip.aim_reload.empty_hold.reloading = false;
+    if (!penetrator) {
+      /* One 120 FPS draw before the normal solve caught up, the
+       * displayed wrist fell back 2 mm into the front of the grip. */
+      pose[TFP_OG_UPPER].position[0] -= .00028f;
+      pose[TFP_OG_UPPER].position[1] -= .00122f;
+      pose[TFP_OG_UPPER].position[2] -= .00161f;
+      ++d.now;
+      regrip_liberator(pose, &mount);
+      read_reload_arm_sample(&shown, pose, &mount);
+      apart(&shown.wrist, &tfp_vertical_grip_wrist, &gap, &turn);
+      if (history->finished || gap > .0002f || turn > .3f) {
+        fprintf(stderr,"Empty Liberator lost its seated wrist during handoff (%.2f mm, %.3f degrees, finished %d).\n", 1000*gap, turn, history->finished);
+        return false;
+      }
+    }
     ++d.now;
     regrip_liberator(pose, &mount);
   }
