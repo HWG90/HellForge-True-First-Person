@@ -2709,8 +2709,8 @@ static bool plant_skin_prepare(const Units *u, uintptr_t rig_worlds, const TfpGr
                                const TfpGraftLocal *native_locals);
 static void clear_vertical_grip_on_return(TfpGraftLocal *target, const TfpGraftMatrix *rig_root);
 static void fit_penetrator_seating_wrist(const Units *u, bool reloading, const TfpGraftMatrix *rig_root, TfpGraftLocal *target);
-static bool keep_liberator_trigger_grasp(const Units *u, bool eligible, bool reloading, const TfpGraftMatrix *root,
-                                        const TfpGraftMatrix *rig, TfpGraftLocal *target);
+static void keep_liberator_trigger_grasp(const Units *u, bool eligible, bool reloading, bool aiming,
+                                        const TfpGraftMatrix *root, const TfpGraftMatrix *rig, TfpGraftLocal *target);
 static bool grip_return_active(void);
 enum { DILIGENCE_RETURN_FADE_MS = 160, DILIGENCE_RETURN_END_MS = 210 };
 enum { LIBERATOR_EMPTY_RETURN_FADE_MS = 260, LIBERATOR_EMPTY_RETURN_END_MS = 360 };
@@ -3163,9 +3163,8 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
    * the support arm needs the fitted pose on an ordinary hip-fire draw. */
   clear_vertical_grip_on_return(target, root);
   fit_penetrator_seating_wrist(u, reloading, root, target);
-  const bool trigger_grasp = keep_liberator_trigger_grasp(u, guided && reload_allowed && !aiming && !d.hold &&
-      !d.fire && !d.sprinting, reloading, root, rig_now, target);
-  if (!trigger_grasp && support_skin && plant_skin_prepare(u, rig_worlds, target, current)) return;
+  keep_liberator_trigger_grasp(u, guided && !d.hold && !d.fire && !d.sprinting, reloading, aiming, root, rig_now, target);
+  if (support_skin && plant_skin_prepare(u, rig_worlds, target, current)) return;
   bool changed = false;
   for (unsigned i = 0; i < d.joints; ++i) {
     const unsigned node = m->fp[i];
@@ -4185,13 +4184,13 @@ static float trigger_grasp_weight(float gap, uint64_t elapsed, uint64_t after) {
   return acquire*acquire*(3-2*acquire) * retreat*retreat*(3-2*retreat) * exit*exit*(3-2*exit);
 }
 
-static bool keep_liberator_trigger_grasp(const Units *u, bool eligible, bool reloading, const TfpGraftMatrix *root,
-                                        const TfpGraftMatrix *rig, TfpGraftLocal *target) {
+static void keep_liberator_trigger_grasp(const Units *u, bool eligible, bool reloading, bool aiming,
+                                        const TfpGraftMatrix *root, const TfpGraftMatrix *rig, TfpGraftLocal *target) {
   uint64_t weapon;
   if (!eligible || !d.grip.fingers.fitted_grasp || !d.grip.fingers.wrapped_liberator_grip ||
       !u->weapon_descriptor || !rd(u->weapon_descriptor, &weapon, sizeof weapon) || weapon != LIBERATOR_RESOURCE) {
     memset(&trigger_grasp_hold, 0, sizeof trigger_grasp_hold);
-    return false;
+    return;
   }
   if (trigger_grasp_hold.world != u->world || trigger_grasp_hold.rig != u->rig_ref ||
       trigger_grasp_hold.weapon != u->weapon_ref || trigger_grasp_hold.grip != d.vis.grip_ref ||
@@ -4204,7 +4203,7 @@ static bool keep_liberator_trigger_grasp(const Units *u, bool eligible, bool rel
   }
   trigger_grasp_hold.seen_at = d.now;
   const TfpGraftMatrix *socket = &rig[TFP_GRAFT_RIG_SOCKET], *wrist = &rig[RIG_RIGHT_HAND];
-  if (!tfp_graft_rigid(root) || !tfp_graft_rigid(socket) || !tfp_graft_rigid(wrist)) return false;
+  if (!tfp_graft_rigid(root) || !tfp_graft_rigid(socket) || !tfp_graft_rigid(wrist)) return;
   const TfpGraftMatrix local_wrist = tfp_graft_relative(wrist, socket);
   /* The three fingers below the trigger consist of three linked joints each. */
   unsigned joint[9];
@@ -4212,10 +4211,12 @@ static bool keep_liberator_trigger_grasp(const Units *u, bool eligible, bool rel
     const unsigned node = RIG_RIGHT_HAND + 1 + i;
     joint[i] = joint_of(node);
     const unsigned parent = i % 3 == 0 ? RIG_RIGHT_HAND : node - 1;
-    if (joint[i] >= d.joints || d.map.fp[joint[i]] != node || d.map.parent[joint[i]] != parent) return false;
+    if (joint[i] >= d.joints || d.map.fp[joint[i]] != node || d.map.parent[joint[i]] != parent) return;
   }
   if (reloading && !trigger_grasp_hold.reloading) {
-    trigger_grasp_hold.active = trigger_grasp_hold.carry_at &&
+    /* Acquire only at the hip. A reload that already owns this contact
+     * still needs it when the player raises the rifle into aim. */
+    trigger_grasp_hold.active = !aiming && trigger_grasp_hold.carry_at &&
         d.now - trigger_grasp_hold.carry_at <= 100 && d.grip.reload_start_ammo == RELOAD_AMMO_CHAMBERED;
     trigger_grasp_hold.begin = d.now;
   }
@@ -4224,30 +4225,32 @@ static bool keep_liberator_trigger_grasp(const Units *u, bool eligible, bool rel
   const uint64_t after = d.now - trigger_grasp_hold.last_reload;
   if (!reloading && (!trigger_grasp_hold.active || after >= 85)) {
     trigger_grasp_hold.active = false;
-    if (d.grip.action) return false;
+    if (aiming || d.grip.action) {
+      trigger_grasp_hold.carry_at = 0;
+      return;
+    }
     trigger_grasp_hold.wrist = local_wrist;
     for (unsigned i = 0; i < 9; ++i)
       trigger_grasp_hold.fingers[i] = tfp_graft_local_matrix(&target[joint[i]]);
     trigger_grasp_hold.carry_at = d.now;
-    return false;
+    return;
   }
-  if (!trigger_grasp_hold.active) return false;
+  if (!trigger_grasp_hold.active) return;
   const float gap = grip_gap(local_wrist.values + 12, trigger_grasp_hold.wrist.values + 12);
   if (gap >= .028f) {
     trigger_grasp_hold.active = false;
-    return false;
+    return;
   }
   const float weight = trigger_grasp_weight(gap, d.now - trigger_grasp_hold.begin, after);
-  if (weight == 0) return false;
+  if (weight == 0) return;
   TfpGraftLocal eased = {0};
   tfp_graft_set_local(&eased, &local_wrist);
-  if (!tfp_graft_mix(&eased, &trigger_grasp_hold.wrist, weight, &eased)) return false;
+  if (!tfp_graft_mix(&eased, &trigger_grasp_hold.wrist, weight, &eased)) return;
   const TfpGraftMatrix wrist_target = tfp_graft_local_matrix(&eased);
   const TfpGraftMatrix socket_in_rig = tfp_graft_relative(socket, root);
   plant_arm_to_wrist(1, &wrist_target, &socket_in_rig, target, -1, true, 0, NULL);
   for (unsigned i = 0; i < 9; ++i)
     tfp_graft_mix(&target[joint[i]], &trigger_grasp_hold.fingers[i], weight, &target[joint[i]]);
-  return true;
 }
 
 /* The support wrist and glove pass around the front edge of the standard
