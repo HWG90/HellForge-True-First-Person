@@ -10812,3 +10812,38 @@ draws. Keep this candidate in the test worktree until its release step
 is smooth in both regular-rig settings.
 [Measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/hold-and-reload-live/comparison.json) ·
 [Game-speed video](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/hold-and-reload-live/liberator-hold-and-reload.mp4)
+
+### Verify a direction-sensitive Liberator release
+
+The full clearance offset added motion in the same direction as the
+native wrist when it crossed the handle. The revised path reduces that
+part of the offset as the wrist crosses the side of the handle. It still
+lifts the glove on the other path and rejoins the native animation
+before magazine contact. The installed trial DLL had SHA-256
+`2dc6b9689527c8dd611c022210c9f20fb2aeb170d605d78c2f55af3c5cc3c822`.
+The compiled C replay had zero glove triangle crossings on the corrected
+draws from 11 prior captures. The check for the first unseated Steady
+Arms off wrist fails against the earlier trial and passes on this build.
+
+Riggs’ Room session `60d916cde2b74e2dae9011b325565d8d` used the same fitted
+Liberator and moving chambered reload as the RC78 120 FPS control. With
+Steady Arms off, the largest wrist step over the first 270 ms was
+54.58 mm, down from 84.56 mm in the earlier clearance trial and
+57.01 mm in RC78. With Steady Arms on it was 56.18 mm, compared with
+59.08 mm in RC78. The first release step still increased from 15.32
+to 52.83 mm with Steady Arms on and from 33.60 to 46.57 mm with it
+off. The match at the magazine and the look of that first step both
+matter for a native-looking release.
+
+At 30 FPS, session `2eedd3f176af401a930ed6c4c314965a` measured peak
+steps of 172.46 and 160.13 mm with Steady Arms on and off. The earlier
+RC78 takes with the same fitting and reload input measured 228.00
+and 206.15 mm. All four trial reloads finished with 31 rounds and one
+spare spent. The written wrists and elbows stayed within 0.19 mm of
+their initial receiver-relative positions in the sampled settled holds.
+A read-only palette trace reconstructed the worn glove and measured
+zero foregrip triangle crossings in 28 opening draws across both
+rates. Keep this candidate local while smoothing the first release draw.
+[Measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/release-curve-live/comparison.json) ·
+[Rendered glove clearance](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/release-curve-live/palette-clearance.json) ·
+[Game-speed comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/release-curve-live/liberator-hold-and-reload.mp4)
