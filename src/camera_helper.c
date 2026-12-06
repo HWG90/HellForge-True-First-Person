@@ -321,7 +321,7 @@ static struct {
   uint32_t body, weapon;
   double head_at, step_ms, previous_step_ms, follow_at, follow_last, follow_ms;
   float eye[3], step[3], offset[3], speed;
-  float root[3], root_step[3];
+  float root[3], root_step[3], previous_root_step[3];
   DrawEntryPose native;
   bool long_stride, rebasing;
 } draw_move;
@@ -3062,6 +3062,7 @@ static void note_head_draw(Policy *p, double tick, TfpCameraDrawEntry *entry) {
   const bool same = same_draw_motion(p, entry) && draw_move.head_at > 0;
   draw_move.previous_step_ms = same ? draw_move.step_ms : 0;
   draw_move.step_ms = same ? tick-draw_move.head_at : 0;
+  memcpy(draw_move.previous_root_step, draw_move.root_step, sizeof draw_move.root_step);
   for (unsigned i = 0; i < 3; ++i) {
     draw_move.step[i] = pose[12+i] - draw_move.eye[i];
     draw_move.root_step[i] = smooth.root[i] - draw_move.root[i];
@@ -3072,7 +3073,7 @@ static void note_head_draw(Policy *p, double tick, TfpCameraDrawEntry *entry) {
   draw_move.body = p->c.body; draw_move.head_at = tick;
 }
 
-static double standing_stride_interval(void) {
+static double slow_standing_stride_interval(void) {
   const double last = draw_move.step_ms, prior = draw_move.previous_step_ms;
   if (last > 26.0 && last <= CROUCH_ENTRY_DRAW_MS) return last;
   /* A late draw and the short draw that catches up can still be taking
@@ -3081,10 +3082,22 @@ static double standing_stride_interval(void) {
   return last;
 }
 
+/* A short frame can follow a late one even as the body repeats the same
+ * step. The attachment must already have matched the latest body step. */
+static double short_standing_stride_interval(double dt) {
+  const double last = draw_move.step_ms, prior = draw_move.previous_step_ms;
+  if (!(last >= 3.0 && last <= 26.0 && prior >= 3.0 && prior <= 26.0)) return last;
+  const double mean = (last + prior)*.5;
+  if (fabs(last-prior) <= .35*mean || fabs(dt-mean) > .25*mean) return last;
+  const float *step = draw_move.root_step;
+  const float stride = sqrtf(step[0]*step[0] + step[1]*step[1] + step[2]*step[2]);
+  return distance(step, draw_move.previous_root_step) <= fminf(.018f, .25f*stride) ? mean : last;
+}
+
 /* At low draw cadence a standing step can exceed the ordinary entry
  * bound. Require that the body has repeated its measured stride. */
 static bool draw_entry_long_stride(const Policy *p, double tick, const TfpCameraDrawEntry *entry, const float *root) {
-  const double dt = tick-draw_move.head_at, pace = standing_stride_interval();
+  const double dt = tick-draw_move.head_at, pace = slow_standing_stride_interval();
   if (p->full_ads || p->ads_gap_active || !same_draw_motion(p, entry)
       || !(dt > 26.0 && dt <= CROUCH_ENTRY_DRAW_MS && pace > 26.0 && pace <= CROUCH_ENTRY_DRAW_MS)
       || !(distance(root, smooth.root) <= DRAW_ENTRY_LONG_STRIDE_M)) return false;
@@ -3096,7 +3109,10 @@ static bool draw_entry_long_stride(const Policy *p, double tick, const TfpCamera
 /* A draw can render after two body updates without rendering the last
  * head-camera setter. Continue the displayed pace through that draw. */
 static bool pace_draw_entry(Policy *p, double tick, TfpCameraDrawEntry *entry, bool long_stride, bool standing_stride) {
-  const double dt = tick-draw_move.head_at, previous_dt = long_stride ? standing_stride_interval() : draw_move.step_ms;
+  const double dt = tick-draw_move.head_at;
+  double previous_dt = draw_move.step_ms;
+  if (long_stride) previous_dt = slow_standing_stride_interval();
+  else if (standing_stride) previous_dt = short_standing_stride_interval(dt);
   const bool slow_crouch = previous_dt > 26.0 && crouch_entry_hip(p) && crouch_entry_from_head(p, tick)
       && atomic_load_explicit(&crouch_entry_on, memory_order_relaxed);
   const bool slow_draw = slow_crouch || long_stride;

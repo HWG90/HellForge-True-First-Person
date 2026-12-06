@@ -11797,6 +11797,34 @@ within 0.07 mm of its settled offset.
 [120 FPS control measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/penetrator-return-rate-matrix.ikQBvI/120/stride-cadence-results.json) ·
 [120 FPS patched measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/penetrator-pace-release.INSQEy/120/stride-cadence-results.json)
 
+### Keep the first swap draw in step when the frame cadence varies
+
+The rapid standing swap now checks whether the last two head draws
+and the attachment carried matching body steps. When the two head
+intervals differ by more than 35% of their mean and the attachment
+interval is within 25% of that mean, it uses both head intervals to
+estimate the pace. The correction keeps the measured translation and
+the existing camera ownership and aim checks.
+
+The camera fixture uses the observed 20.724 ms and 12.313 ms intervals
+before the 17.991 ms attachment. The preceding build fails the first
+draw and release checks with repeated 61 mm body steps. The corrected
+build passes, and the acceleration control keeps its shorter single
+interval because its earlier body step differs.
+
+Session `01a061ef56bd468589862f6762e840d9` ran six interrupted
+Penetrator reloads at 60 FPS, covering both diagonal directions with
+Steady Arms on and off. Both weapons entered native view in every
+take. The sidearm handoffs peaked at 70.99–75.79 mm and the rifle
+returns at 82.29–85.86 mm. All six reloads reached 46 rounds and
+fired their follow-up shots. The replacement magazine touched the
+glove on all 11–12 matched insertion draws in each take. The live
+handoffs stayed below the threshold for using both intervals, so
+the fixture covers the earlier uneven timing.
+[Live draw timing](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/sidearm-uneven-attachment.oPSsau/60/attachment-timing.json) ·
+[Camera steps](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/sidearm-uneven-attachment.oPSsau/60/stride-cadence-results.json) ·
+[Game-speed reload footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/sidearm-uneven-attachment.oPSsau/sidearm-diagonal-reload-60-fps.mp4)
+
 ### Fitted Penetrator reloads and return from the scope
 
 Riggs’ Room session `62a8084596434ebf8f2a1f2c1aa14d58` ran the integrated
