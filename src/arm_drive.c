@@ -193,6 +193,7 @@ typedef struct LiberatorMagazinePace {
   ReloadPaceTiming history;
   uint64_t reach_at, approach_at, previous;
   double cursor;
+  bool reach_began_aiming;
 } LiberatorMagazinePace;
 typedef struct LiberatorRegrip {
   ReloadPaceTiming history;
@@ -4963,7 +4964,7 @@ static bool liberator_magazine_reaching(void) {
   return d.vis.on && d.grip.fingers.fitted_grasp && supported &&
       !d.grip.thumb_straight && !d.hold && !d.fire && !d.sprinting &&
       d.grip.reload_retention == TFP_RELOAD_GRIP_RELEASED &&
-      (at ? d.now >= at && d.now - at < LIBERATOR_GRIP_RELEASE_END_MS : chambered || !d.grip.aim_reload.reload_aimed);
+      (at ? d.now >= at && d.now - at < LIBERATOR_GRIP_RELEASE_END_MS : chambered || d.vis.penetrator_vertical || !d.grip.aim_reload.reload_aimed);
 }
 
 /* Lift the glove clear of the foregrip as it opens. When the native wrist
@@ -5032,10 +5033,10 @@ static bool liberator_magazine_reach_offset(const float *wrist, bool chambered, 
   return true;
 }
 
-/* The fitted Penetrator's empty hip reload sweeps the glove past the
+/* The fitted Penetrator's empty reload sweeps the glove past the
  * handle on its way to the extended magazine. Open the grasp as the
  * wrist leaves and let the native pose take over before pickup. */
-static bool penetrator_magazine_reach_offset(const float *wrist, double offset[11]) {
+static bool penetrator_magazine_reach_offset(const float *wrist, bool aimed, double offset[11]) {
   const float *held = tfp_vertical_grip_wrist.values + 12;
   const double gap = 1000 * grip_gap(wrist, held);
   if (gap <= 1 || gap >= 153) return false;
@@ -5060,17 +5061,37 @@ static bool penetrator_magazine_reach_offset(const float *wrist, double offset[1
   offset[6 + TFP_GF_MIDDLE] = -8.7 * opening;
   offset[6 + TFP_GF_INDEX] = opening * (1 + 2 * (1 - diligence_regrip_ease((gap - 20) / 17)));
   offset[6 + TFP_GF_THUMB] = -18.2 * thumb - 9.2 * thumb_pass;
+  if (aimed) {
+    /* Shoulder aim can send the fingers across the outer face of the
+     * grip before the lift. Open the digits that cross this face. */
+    const double open = diligence_regrip_ease((gap - 2.5) / 10) *
+        (1 - diligence_regrip_ease((gap - 48.5) / 34));
+    const double side = diligence_regrip_ease((1000 * (wrist[1] - held[1]) - 18.5) / 6);
+    const double lifted = diligence_regrip_ease((rise - 17) / 12);
+    const double inside = open * (1 - side);
+    const double outside = open * side * (1 - lifted);
+    /* Give the fingertips room as a shallow reach first leaves the grip. */
+    const double peel = 8 * inside * (1 - diligence_regrip_ease((gap - 11) / 12));
+    offset[6 + TFP_GF_PINKY] += 6 * outside - peel;
+    offset[6 + TFP_GF_RING] -= 5 * outside + peel;
+    offset[6 + TFP_GF_MIDDLE] -= 3 * inside + 10 * outside + peel;
+    offset[6 + TFP_GF_INDEX] -= 8 * inside + 26 * outside + peel;
+    offset[6 + TFP_GF_THUMB] -= open * (6.5 - 2 * side * lifted);
+  }
   return true;
 }
 
 static void guide_liberator_magazine_reach(TfpGraftLocal *target, const TfpGraftMatrix *mount) {
-  uint64_t *at = &d.grip.reload_arm_pace.timing.liberator.reach_at;
-  if (!*at) *at = d.now;
+  LiberatorMagazinePace *pace = &d.grip.reload_arm_pace.timing.liberator;
+  if (!pace->reach_at) {
+    pace->reach_at = d.now;
+    pace->reach_began_aiming = d.grip.aim_reload.reload_aimed;
+  }
   ReloadArmSample sample;
   read_reload_arm_sample(&sample, target, mount);
   if (!tfp_graft_rigid(&sample.wrist)) return;
   const bool chambered = d.grip.reload_start_ammo == RELOAD_AMMO_CHAMBERED;
-  const uint64_t age = d.now - *at;
+  const uint64_t age = d.now - pace->reach_at;
   if (age <= 32) {
     float gap, turn;
     apart(&sample.wrist, &tfp_vertical_grip_wrist, &gap, &turn);
@@ -5085,7 +5106,7 @@ static void guide_liberator_magazine_reach(TfpGraftLocal *target, const TfpGraft
   double offset[11] = {0};
   const bool penetrator = d.vis.penetrator_vertical;
   const float *wrist = sample.wrist.values + 12;
-  const bool adjusted = penetrator ? penetrator_magazine_reach_offset(wrist, offset) :
+  const bool adjusted = penetrator ? penetrator_magazine_reach_offset(wrist, pace->reach_began_aiming, offset) :
                                     liberator_magazine_reach_offset(wrist, chambered, offset);
   if (!adjusted) return;
   if (age > LIBERATOR_GRIP_RELEASE_FADE_MS) {

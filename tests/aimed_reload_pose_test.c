@@ -793,7 +793,7 @@ static bool liberator_departure_waits_for_release(void) {
   return !liberator_magazine_reaching();
 }
 
-static bool penetrator_empty_hip_reload_releases_the_grasp(void) {
+static bool penetrator_empty_reload_releases_the_grasp(void) {
   memset(&d, 0, sizeof d);
   d.now = 1000;
   d.vis.on = d.vis.penetrator_vertical = d.grip.fingers.fitted_grasp = true;
@@ -803,7 +803,7 @@ static bool penetrator_empty_hip_reload_releases_the_grasp(void) {
   d.grip.reload_retention = TFP_RELOAD_GRIP_RELEASED;
   if (!liberator_magazine_reaching()) return false;
   d.grip.aim_reload.reload_aimed = true;
-  if (liberator_magazine_reaching()) return false;
+  if (!liberator_magazine_reaching()) return false;
   d.grip.aim_reload.reload_aimed = false;
   d.grip.thumb_straight = true;
   if (liberator_magazine_reaching()) return false;
@@ -814,15 +814,25 @@ static bool penetrator_empty_hip_reload_releases_the_grasp(void) {
   const float *held = tfp_vertical_grip_wrist.values + 12;
   const float opening[] = {-.00805f, -.00061f, .0267f};
   const float high_opening[] = {.00446f, .05127f, .04339f};
+  const float aimed_crossing[] = {-.01121f, .06755f, .02682f};
+  const float aimed_shallow[] = {-.00026f, .01697f, .01511f};
   const float magazine[] = {-.165f, .015f, .030f};
   double offset[11] = {0};
-  if (penetrator_magazine_reach_offset(held, offset) ||
-      !penetrator_magazine_reach_offset(opening, offset) ||
+  if (penetrator_magazine_reach_offset(held, false, offset) ||
+      !penetrator_magazine_reach_offset(opening, false, offset) ||
       offset[2] <= 0 || offset[6 + TFP_GF_MIDDLE] >= 0 || offset[6 + TFP_GF_THUMB] >= 0 ||
-      penetrator_magazine_reach_offset(magazine, offset)) return false;
-  if (!penetrator_magazine_reach_offset(high_opening, offset) ||
+      penetrator_magazine_reach_offset(magazine, false, offset)) return false;
+  if (!penetrator_magazine_reach_offset(high_opening, false, offset) ||
       offset[2] >= 8 || offset[6 + TFP_GF_THUMB] > -16) return false;
-  return true;
+  double aimed_offset[11] = {0};
+  if (!penetrator_magazine_reach_offset(aimed_crossing, false, offset) ||
+      !penetrator_magazine_reach_offset(aimed_crossing, true, aimed_offset) ||
+      memcmp(offset, aimed_offset, 6 * sizeof *offset) ||
+      aimed_offset[6 + TFP_GF_INDEX] >= offset[6 + TFP_GF_INDEX] - 10 ||
+      aimed_offset[6 + TFP_GF_THUMB] >= offset[6 + TFP_GF_THUMB]) return false;
+  memset(aimed_offset, 0, sizeof aimed_offset);
+  return penetrator_magazine_reach_offset(aimed_shallow, true, aimed_offset) &&
+      aimed_offset[6 + TFP_GF_PINKY] < -4;
 }
 
 static bool penetrator_release_starts_from_the_seated_carry(void) {
@@ -1351,8 +1361,8 @@ int main(void) {
     fputs("The Liberator departure exceeded its wrist travel budget or ran in the wrong reload phase.\n", stderr);
     return 1;
   }
-  if (!penetrator_empty_hip_reload_releases_the_grasp()) {
-    fputs("The Penetrator grip release ran outside an empty hip reload or changed the seated grasp.\n", stderr);
+  if (!penetrator_empty_reload_releases_the_grasp()) {
+    fputs("The Penetrator grip release moved the seated grasp or opened it too late.\n", stderr);
     return 1;
   }
   if (!penetrator_release_starts_from_the_seated_carry()) {
