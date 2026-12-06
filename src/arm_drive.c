@@ -4963,24 +4963,27 @@ static bool liberator_magazine_reaching(void) {
       (at ? d.now >= at && d.now - at < LIBERATOR_GRIP_RELEASE_END_MS : !d.grip.aim_reload.reload_aimed);
 }
 
-/* Lift the glove clear of the foregrip as it opens. Lead the steep part
- * of the sweep while the old magazine is still clear of the hand, then
- * rejoin the live pose before contact. Positions are in the fitting's frame. */
+/* Lift the glove clear of the foregrip as it opens. When the native wrist
+ * crosses toward the other side of the handle, it already supplies much of
+ * that travel. Guide it around the handle without adding a second lurch in
+ * the same direction. Rejoin the live pose before magazine contact. */
 static bool liberator_magazine_reach_offset(const float *wrist, double offset[11]) {
   const double toward_magazine = -1000 * wrist[0];
   if (toward_magazine >= 314) return false;
-  const double from_grip = 1000 * grip_gap(wrist, tfp_vertical_grip_wrist.values + 12);
-  const double peel = diligence_regrip_ease((from_grip - .8) / 5.4) *
-      (1 - diligence_regrip_ease((from_grip - 35) / 113.6));
-  const double sweep = diligence_regrip_ease((toward_magazine - 27.3) / 52.4) *
-      (1 - diligence_regrip_ease((toward_magazine - 144.8) / 169.2));
+  const float *held = tfp_vertical_grip_wrist.values + 12;
+  const double from_grip = 1000 * grip_gap(wrist, held);
+  const double peel = diligence_regrip_ease((from_grip - .8) / 5.3) *
+      (1 - diligence_regrip_ease((from_grip - 24.6) / 112.6));
+  const double sweep = diligence_regrip_ease((toward_magazine - 32.8) / 56.1) *
+      (1 - diligence_regrip_ease((toward_magazine - 139.2) / 174.8));
   if (peel + sweep <= 0) return false;
-  offset[0] = -3.7 * peel - 43.7 * sweep;
-  offset[1] = 27.8 * peel + 14.9 * sweep;
-  offset[2] = 38.4 * peel - 23.6 * sweep;
-  offset[3] = -3.05 * peel;
-  offset[4] = -6.7 * peel;
-  offset[5] = .88 * peel;
+  const double across = diligence_regrip_ease((1000 * (wrist[1] - held[1]) - 1.3) / 12.6);
+  offset[0] = (-5.2 + 2.1 * across) * peel - 44.9 * sweep;
+  offset[1] = (26.8 - 33.4 * across) * peel + 11.6 * sweep;
+  offset[2] = (38.3 - 20 * across) * peel - 26.2 * sweep;
+  offset[3] = (-2.5 + 4.3 * across) * peel;
+  offset[4] = (-7 - 2.5 * across) * peel;
+  offset[5] = (1.3 - 3.5 * across) * peel;
   return true;
 }
 

@@ -747,6 +747,8 @@ static bool liberator_departure_waits_for_release(void) {
 
   const float *seated = tfp_vertical_grip_wrist.values + 12;
   const float loose[] = {seated[0] - .007f, seated[1], seated[2]};
+  /* First unseated draw from the 120 FPS Steady Arms off capture. */
+  const float across_handle[] = {-.0086f, .0415f, .0305f};
   const float passing[] = {-.091f, .068f, -.025f};
   const float near_magazine[] = {-.315f, .035f, -.100f};
   double offset[11] = {0};
@@ -754,6 +756,10 @@ static bool liberator_departure_waits_for_release(void) {
       !liberator_magazine_reach_offset(loose, offset) || offset[2] < 35 || fabs(offset[3]) > 4 ||
       !liberator_magazine_reach_offset(passing, offset) || offset[0] > -40 ||
       liberator_magazine_reach_offset(near_magazine, offset)) return false;
+  if (!liberator_magazine_reach_offset(across_handle, offset) || offset[1] >= 0 || offset[2] <= 14) return false;
+  float released[3];
+  for (unsigned axis = 0; axis < 3; ++axis) released[axis] = across_handle[axis] + (float)(offset[axis] * .001);
+  if (grip_gap(released, seated) > .052f) return false;
 
   d.grip.reload_arm_pace.timing.liberator.reach_at = d.now;
   d.grip.aim_reload.reload_aimed = true;
@@ -1126,7 +1132,7 @@ int main(void) {
     return 1;
   }
   if (!liberator_departure_waits_for_release()) {
-    fputs("The Liberator departure changed a braced, aimed or late part of the reload.\n", stderr);
+    fputs("The Liberator departure exceeded its wrist travel budget or ran in the wrong reload phase.\n", stderr);
     return 1;
   }
   if (!liberator_regrip_ignores_a_retreat(false, false, false) ||
