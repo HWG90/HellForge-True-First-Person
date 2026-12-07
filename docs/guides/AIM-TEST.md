@@ -1286,6 +1286,28 @@ median steps of 28.9 and 40.8 mm while moving.
 [Reload and first-shot measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-interrupted-reload.QXfVdD/interruption-results.json) ·
 [Rendered camera movement](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-interrupted-reload.QXfVdD/rendered-interruption-results.json)
 
+### Eruptor bolt reload on the integrated renderer build
+
+At 120 FPS in Riggs’ Room, the fitted Eruptor began an empty
+reload while moving forward-right with Steady Arms off and
+forward-left with it on. Both takes switched to the sidearm with
+four rounds in the newly seated magazine and the chamber empty.
+They returned to the rifle and resumed in shoulder aim.
+
+The support palm settled on the grip 101 ms after reload resumed
+in each take. After five settled draws it stayed within 0.17 mm
+of the seated pose. Peak support shoulder steps during that
+handoff were 5.4 mm and 6.6 mm. Both takes kept the same magazine,
+chambered after about 370 ms and fired the follow-up shot.
+
+On both rifle returns the renderer matched the submitted eye while
+the packed graph still held a position 179–195 mm away. After
+accounting for draw duration, the rendered eye steps around rifle
+attachment stayed at or below the median pace of the preceding stride.
+[Interrupted reload footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-eruptor-bolt.6MIUWR/eruptor-interrupted-diagonal-reload.mp4) ·
+[Grip and chamber measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-eruptor-bolt.6MIUWR/eruptor-palm-and-trigger.json) ·
+[Rendered camera measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-eruptor-bolt.6MIUWR/rendered-interruption-results.json)
+
 ### Laser Cannon sustained fire and rifle return
 
 At 90° and 30 FPS, the regular build held native first person throughout
