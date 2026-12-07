@@ -1155,3 +1155,17 @@ backward step. Retaining the correction through the mod update also
 left the jump in both modes. Both restore-timing trials were set aside.
 [Render camera handoff](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/camera-through-next-draw.06xSr0/render-camera-handoff.json) ·
 [Game-window motion measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/camera-through-next-draw.06xSr0/image-motion.json)
+
+Sampling the same camera on both sides of world update and render
+preparation identified its renderer-side graph node as the source of the
+jump. The renderer reads the node as three rows of four floats. The
+graph ID and camera ID were matched to the active world.
+
+On all four fitted Adjudicator returns, the host camera had already
+advanced to the incoming rig at entry to the final world update. At
+that point the packed graph still held the previous draw's pose. By the
+first draw the original rig eye had reached the packed graph on three
+of the four takes. The remaining take acquired it after submission.
+The first-draw offset between the packed and corrected eyes was
+241–286 mm where the packet had arrived at submission.
+[Matched host and packed graph samples](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/camera-graph-handoff.jpiM67/handoff-phases.json)
