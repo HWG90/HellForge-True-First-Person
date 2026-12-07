@@ -1654,3 +1654,36 @@ all four parts and its ammunition through both swaps.
 [Slow-motion rifle returns](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-rifle-rotation-trial.Fqqg5N/laser-rifle-rotation-comparison.mp4) ·
 [Packaged baseline](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-laser-cannon-smoke.bUPVry/return-rotation-review.json) ·
 [Patched return measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-rifle-rotation-trial.Fqqg5N/return-rotation-review.json)
+
+### Turning while returning to the fitted Liberator
+
+Eight sidearm-to-Liberator returns ran at 120 FPS in Riggs’
+Room with the Vertical Grip, standard magazine, and mounted
+optic and muzzle attachment. Each Steady Arms setting covered
+a stationary hip turn to the right and a diagonal walk with
+shoulder aim held and the view turning left. Both routes ran
+with a gentle and a faster input sweep. First-person FOV
+stayed at 90° through the measured returns. The largest
+rendered roll step was 0.046°. All 115 sampled rifle draws
+around the returns had a median wrist difference of zero.
+The camera moved during the shoulder-aim returns, and the
+subsequent aim releases had rendered turn steps up to 0.25°.
+
+The gentle hip turns still had a first draw that moved
+0.11–0.12° against the look input. On those draws, the
+raw packed camera was already moving in the commanded
+direction. In one faster moving shoulder return, the
+raw packed camera and rendered eye both moved 0.19°
+against the look input. The other faster moving shoulder
+return advanced 1.17° in one draw in the commanded
+direction. The raw packed camera stepped 0.04° in the
+opposite direction on that draw. A nearby input pulse
+advanced 0.74°.
+Look input kept advancing over the larger handoff
+window in both faster cases. Frame-to-frame yaw
+pacing remains open.
+[Faster turns in slow motion](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-moderate-turn-returns.0SsA2w/liberator-turning-rifle-returns.mp4) ·
+[Gentle turn measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-turning-rifle-return.gVCUOc/turning-return-review.json) ·
+[Faster turn measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-moderate-turn-returns.0SsA2w/turning-return-review.json) ·
+[Gentle return camera comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-turning-rifle-return.gVCUOc/yaw-reversal-audit.json) ·
+[Faster return camera comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-moderate-turn-returns.0SsA2w/yaw-reversal-audit.json)
