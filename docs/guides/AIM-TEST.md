@@ -3107,3 +3107,36 @@ triggered zero right-sleeve return corrections.
 Both sessions quit cleanly. The final session restored RC79, the
 usual 90° settings, and the fitted Adjudicator with 30 rounds and
 eight spare magazines. [Verified live restore](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/wide-adjudicator-isolated-collar.repj0_jo/restored-loadout.json)
+
+
+#### Roadblock rifle return and settled sidearm at 120 FPS
+
+The `262d4a3` DLL ran in Riggs’ Room with SR-18 Roadblock on an
+isolated profile. The Adjudicator used the verified Vertical Grip,
+mounted scope, muzzle and standard magazine. The launcher enabled
+the 120 Hz HDR capture path for the cloned profile. The rendered hip
+field of view measured 120°.
+
+All four interrupted Adjudicator reloads finished with 31 rounds and
+the same four fittings. The right-edge return flash did not appear
+in 129 inspected frames. The quick releases came 100–112 ms after
+native shoulder aim. Rendered eye steps peaked at 20.20–20.91 mm.
+The longest capture gap in a return was 16.84 ms.
+
+With the same outfit and sidearm at the hip, a lower-left cloth block
+stayed in the settled view with Steady Arms off. The view was clear
+with Steady Arms on. Both modes spent more than a second in the
+native sidearm state at 120°. A fixture reproduced the missing hip
+collar adjustment with native arms and grip alignment off. This
+steady hip clipping remains open.
+
+The isolated session restored the starting Cinderblock outfit and
+closed cleanly. The harness restored RC79, the 90° configuration and
+the user’s fitted Adjudicator with 30 rounds and eight spare magazines.
+
+[Quick rifle returns](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/roadblock-wide-120-capture._7r_os40/roadblock-reload-return.mp4) ·
+[Rifle return measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/roadblock-wide-120-capture._7r_os40/wide-review.json) ·
+[Settled sidearm comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/roadblock-wide-120-capture._7r_os40/roadblock-sidearm-hip.jpg) ·
+[Sidearm and field-of-view evidence](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/roadblock-wide-120-capture._7r_os40/sidearm-hip-review.json) ·
+[Reproducing arm-drive fixture](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/roadblock-wide-120-capture._7r_os40/native-wide-hip-fixture.patch) ·
+[Live restore](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/roadblock-wide-120-capture._7r_os40/restored-loadout.json)
