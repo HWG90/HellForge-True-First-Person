@@ -2603,3 +2603,24 @@ recorded zero optic masks on both fittings.
 [Standing holster before and after](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/scoped-clearance-rate.1UFjkd/scope-clearance-30-before-after.mp4) ·
 [Consecutive primary draw measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/scoped-clearance-rate.1UFjkd/clearance-draw-comparison.json) ·
 [First-draw optic measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/scoped-clearance-rate.1UFjkd/optic-mask-30-review.json)
+
+The exact paced DLL repeated the swaps at the 120 FPS
+cap. Across three matched standing holsters per optic,
+peak forward steps fell from 28.5–28.8 mm to 20.1–20.3 mm
+on the 4× and from 24.2–25.4 mm to 20.3–20.8 mm on the 2×.
+The 4× reached within 8 mm of its final observed clearance
+in 126–127 ms. The measured forward steps during the two
+strafe replays peaked at 12.6 mm on the 4× and 7.8 mm on
+the 2×.
+
+All eight first holster draws masked and restored the
+optic. The rounded flash stayed out of the captured
+frames, and the rifle returned to full Aim in every take.
+The direct Aim-release controls kept the lens opening
+toward 120°. They reached it in 320–343 ms, with zero
+optic-mask writes on either direct release or hip swap.
+
+[120 FPS standing holster before and after](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/scoped-clearance-rate-120.bapZoo/scope-clearance-120-before-after.mp4) ·
+[Consecutive draw measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/scoped-clearance-rate-120.bapZoo/clearance-fast-comparison.json) ·
+[First-draw optic records](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/scoped-clearance-rate-120.bapZoo/first-optic-draws.json) ·
+[Rendered lens on direct Aim release](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/scoped-clearance-rate-120.bapZoo/direct-lens-review.json)
