@@ -2944,3 +2944,26 @@ attachments. These observations cover the diagnostic masks.
 [Complete final unmasked return](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/return-visibility-mesh-replay.MPzh8l/liberator/faster/control-last/all-frames-120.jpg) ·
 [Complete return with worn arm pieces masked](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/return-visibility-mesh-replay.MPzh8l/liberator/faster/rig-worn/all-frames-120.jpg) ·
 [Masked rows, restores, and camera steps](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/return-visibility-mesh-replay.MPzh8l/mask-review.json)
+
+The individual right-arm masks identified the inner sleeve
+at appearance layer 1, slot 7. The first unmasked take
+showed the flash. The right edge stayed clear on both
+takes with that piece masked, and the unmasked take
+between them reproduced the flash. The mask restored
+five camera rows of the same rig-linked renderer, unit
+2180, on each of 47 logged draws.
+
+Masking the outer right arm piece at layer 0, slot 7,
+left the flash visible. Its five rows restored on all
+23 logged draws. The final unmasked take also reproduced
+the intrusion. All six takes kept the camera carry, with
+a peak rendered eye step of 17.1–17.9 mm. Each resumed
+reload ended with 31 rounds and all four fittings. The
+inner mask establishes the source and also hides the
+visible sleeve. A pose correction still needs to preserve
+the garment through the return.
+
+[Inner sleeve comparison at one-eighth speed](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/return-visibility-right-sleeve.hsqRLw/control-first-and-right-inner.mp4) ·
+[All six comparison rows](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/return-visibility-right-sleeve.hsqRLw/visibility-groups-120.jpg) ·
+[Draw masks, identities, restores and camera motion](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/return-visibility-right-sleeve.hsqRLw/mask-review.json) ·
+[Capture identity and fitting checks](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/return-visibility-right-sleeve.hsqRLw/capture-verification.json)
