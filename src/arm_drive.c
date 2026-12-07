@@ -2018,7 +2018,10 @@ static void gik_frame(const Units *u, const Api *a, bool settle_for_skin) {
   seen->ik_m = sqrtf((g[0] - o[0]) * (g[0] - o[0]) + (g[1] - o[1]) * (g[1] - o[1]) + (g[2] - o[2]) * (g[2] - o[2]));
   seen->ik_why = why, seen->ik_share = (float)share;
   seen->ik_frames++, seen->ik_full += share >= 1;
-  if (d.sh.any) seen->ik_hand++, seen->ik_hand_own += d.gik.own_moved;
+  /* the frames with an offset; and the frames whose target is the gun's own IK_left moved by one (no grip fitted), also while
+   * it eases back (a reload, the offset gone), so the line never names a fitted grip that is not there */
+  seen->ik_hand += d.sh.any;
+  seen->ik_hand_own += d.gik.own_moved || (d.gik.has_target && d.gik.target_object == u->weapon);
 }
 
 /* ---- round 67: the hand that is drawn (arm_drive.h TfpArmDriveVisible), and the left arm's reach with the drive off ---- */
@@ -7767,7 +7770,7 @@ const char *tfp_arm_drive_grip_ik_line(const TfpArmDriveGrip *g) {
   const char *who = alone ? "Animated arms off" : "Animated arms on";
   if (!g->ik_on) snprintf(line, sizeof line, "%s: the game's IK target is not moved (switched off)", who);
   else if (g->ik_frames && g->ik_hand_own == g->ik_frames)
-    snprintf(line, sizeof line, "%s: the game's IK target (the gun's own IK_left, no grip fitted) moved by the support hand's offset: %u of %u frames "
+    snprintf(line, sizeof line, "%s: the game's IK target (the gun's own IK_left, no grip fitted) moved by the support hand's offset, or easing back: %u of %u frames "
              "(%u all the way), %.3f m from where the game keeps it, now %.2f of the way; %u writes, %u put back", who, (unsigned)g->ik_frames, frames,
              (unsigned)g->ik_full, (double)g->ik_m, (double)g->ik_share, (unsigned)g->ik_writes, (unsigned)g->ik_restores);
   else if (g->ik_frames)

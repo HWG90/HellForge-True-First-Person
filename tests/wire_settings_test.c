@@ -432,8 +432,34 @@ static int hand_disk_part(void) {
   tfp_wire_settings_save_frame(&wire);
   CHECK(disk_text("support_hand.json.refused") && !strcmp(disk_text("support_hand.json.refused"), "not json") &&
         strstr(disk_text("support_hand.json"), TFP_SETTINGS_HAND_FORMAT));
+  /* a later build's support_hand.json (a member or an action this build skips): nothing touched until a change; the first
+   * write keeps the file as it was in support_hand.json.newer, once, as locked_view.json does */
+  static const char later[] = "{\"format\": \"true-first-person-support-hand\", \"version\": 1, \"weapons\": {\"64ce3d03c0118296\": {\"idle\": "
+                              "{\"x\": 0.02, \"y\": 0, \"z\": 0, \"yaw\": 0, \"pitch\": 0, \"roll\": 0}, \"cartwheel\": {\"x\": 0}}}, \"grip\": 3}";
   disk_clear();
-  printf("wire settings: support_hand.json written once per change of the offsets (settings.json untouched), read at the next start, a refused one kept aside\n");
+  disk_put("support_hand.json", later, sizeof later - 1);
+  CHECK(start_on_disk() && logged("skipped: cartwheel, grip") && tfp_wire_settings_hand(&wire, "64ce3d03c0118296", TFP_ACT_IDLE, v, NULL) && v[0] == .02);
+  for (int k = 0; k < 3; k++) tfp_wire_settings_save_frame(&wire);
+  CHECK(!disk_writes[2] && !disk_copies && !disk_text("support_hand.json" TFP_HAND_NEWER));
+  CHECK(tfp_settings_set_hand(tfp_wire_settings(&wire), "64ce3d03c0118296", TFP_ACT_IDLE, &off, NULL));
+  tfp_wire_settings_save_frame(&wire);
+  CHECK(disk_writes[2] == 1 && disk_copies == 1 && disk_text("support_hand.json" TFP_HAND_NEWER) &&
+        !strcmp(disk_text("support_hand.json" TFP_HAND_NEWER), later) && !strstr(disk_text("support_hand.json"), "cartwheel"));
+  CHECK(logged("Kept: the support_hand.json that names what this build does not know is now support_hand.json" TFP_HAND_NEWER "; nothing of it was changed"));
+  CHECK(tfp_settings_set_hand(tfp_wire_settings(&wire), "64ce3d03c0118296", TFP_ACT_AIM, &off, NULL));
+  tfp_wire_settings_save_frame(&wire);
+  CHECK(disk_writes[2] == 2 && disk_copies == 1);                                           /* once */
+  /* the copy failing: the write is refused, the later build's file is not written over */
+  disk_clear();
+  disk_put("support_hand.json", later, sizeof later - 1);
+  CHECK(start_on_disk());
+  disk_fail_copy = 1;
+  CHECK(tfp_settings_set_hand(tfp_wire_settings(&wire), "64ce3d03c0118296", TFP_ACT_IDLE, &off, NULL));
+  tfp_wire_settings_save_frame(&wire);
+  CHECK(!disk_writes[2] && !strcmp(disk_text("support_hand.json"), later));
+  disk_clear();
+  printf("wire settings: support_hand.json written once per change of the offsets (settings.json untouched), read at the next start, a refused one kept aside, "
+         "a later build's kept as support_hand.json.newer before the first write\n");
   return 0;
 }
 /* The top-level member names of a text tfp_settings_write made (one space, then the name), joined by commas. */
@@ -682,6 +708,8 @@ static int list_part(void) {
   for (int i = 0; i < count; i++)
     if (!strcmp(controls[i].id, "fird_person_arms")) {
       CHECK(!strcmp(controls[i].label, "Align left hand to grip") && controls[i].page == 0);
+      /* the support hand's offset (src/support_hand.h) is applied only while this holds the hand: the tip says so */
+      CHECK(controls[i].description && strstr(controls[i].description, "support hand's offset") && strstr(controls[i].description, "only while this is on"));
       CHECK(i + 1 < count && !strcmp(controls[i+1].id, "animated_arms") && controls[i+1].page == 0 &&
             !strcmp(controls[i+1].label, "Steady arms while moving"));
     }

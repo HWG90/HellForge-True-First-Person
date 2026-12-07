@@ -67,6 +67,7 @@ typedef enum TfpEdCall {
   TFP_ED_S_HAND_GET,            /* args.key, args.text = action: the offset in force; a TABLE + place (all six), or a FALSE */
   TFP_ED_S_HAND_PREVIEW,        /* args.flag: show args.place as the hand's offset now (false: stop; what is saved shows again) */
   TFP_ED_S_HAND_SAVE,           /* args.place, key, owner, flag = all weapons, text = action; a, b */
+  TFP_ED_S_HAND_ROLLBACK,       /* the last TFP_ED_S_HAND_SAVE taken back (the weapon's save after it failed: no half saves); a, b */
   TFP_ED_CALLS
 } TfpEdCall;
 
@@ -127,6 +128,9 @@ typedef struct TfpEdLook {
    * what the mouse, wheel and arrows move between the weapon's placement and the left hand's offset on it, for the same
    * weapon and action; Save, Cancel, Reset, Undo, Export and Import cover both. */
   bool support_hand;
+  /* Not in retail: "Align left hand to grip" is off, so the support hand's offset does nothing (the editor says so in the
+   * hand's mode). */
+  bool support_hand_inert;
 } TfpEdLook;
 
 typedef struct TfpEdHost {

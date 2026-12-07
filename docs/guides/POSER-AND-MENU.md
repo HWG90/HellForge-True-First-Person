@@ -22,8 +22,10 @@ Three things retail has that the first HellForge builds lacked. All three are bu
 - **A failed write** is tried once per change, not once a frame. The log says `Refused: settings were not saved: …`, the session keeps its values, and a live replace is refused while a change is unsaved.
 - **Support hand (December 2026):** the support hand's offsets (the placement editor's **Edit: hand**, below) are in
   `support_hand.json` beside `settings.json`, never in `settings.json` (the builds before refuse a member they do not
-  know). It is written like `locked_view.json`: once per change, `.refused` / `.unread` copies kept first. No file: no
-  offsets. Builds before it never open it; `settings.json` stays readable by all of them.
+  know). It is written like `locked_view.json`: once per change, `.refused` / `.unread` copies kept first, and a file
+  from a later build (one naming what this build skips) kept as `support_hand.json.newer` before it is first written
+  over. Numbers are kept to 0.01 mm and 0.001 degrees. No file: no offsets. Builds before it never open it;
+  `settings.json` stays readable by all of them.
 - **Consequence:** once your own file exists, a newer build's shipped `settings.json` no longer applies. Delete your file to take the shipped one again.
 
 ## The settings menu: DBF-MCM first, the mod's own panel without it (round 15)
@@ -342,17 +344,24 @@ to go back to the weapon; the hand's draft is kept.
 - **Axes:** right, forward and up along the gun (forward is along the barrel however the gun is held); yaw, pitch and
   roll about the hand's own place. Moves go a quarter as far as the weapon's (a wheel notch 2.5 mm, arrows 3.75 cm a
   second), turns half as fast; Shift fine, Ctrl coarse. At most 15 cm and 45 degrees each way.
-- **Which offset applies:** the weapon's own for the action; else the weapon's own on Idle (so one offset saved on
-  Idle covers the whole weapon); else the same two saved with Save all; else none.
+- **Which offset applies:** the same order as the weapon's placements: the weapon's own for the action; else the one
+  saved with Save all for the action; else the weapon's own on Idle (so one offset saved on Idle covers the whole
+  weapon); else the one saved with Save all on Idle; else none. (Unlike the weapon's ADS placement, the hand's ADS
+  falls back to Idle too: the hand's offset is along the gun in every action.)
 - **Save weapon / Enter** saves the hand's offset (when you changed it) and then the weapon's placement; **Save all**
-  saves both for every weapon (it asks first and backs up first, as before). **Cancel / Esc / Page Up** drop both drafts.
+  saves both for every weapon (it asks first and backs up first, as before) and, like the weapon's Save all, takes that
+  action's own offset off every weapon, so each one then reads the shared one. To undo a Save all, Import its backup
+  (above). If the weapon's placement cannot be saved, the hand's offset is not kept either: nothing is half saved.
+  **Cancel / Esc / Page Up** drop both drafts; they ask first only when something was edited (switching between
+  weapon and hand alone is not an edit).
 - **Reset** in the hand's mode previews no offset and leaves the weapon alone; **Reset all** takes out every hand
   offset too. Both ask first; Ctrl+Z undoes them, and every hand edit and switch is an undo step.
 - **Export / Import** carry the offsets: each weapon of the file may hold `"support_hand": {action: offset}`. An export
   from before the support hand imports as before and leaves the offsets alone; the builds before it import this build's
   export and skip the offsets.
-- **Not applied:** with "Align left hand to grip" off (the hand is then the game's alone), for a handgun held in one
-  hand, and while the game's own action has the hand (a reload, a throw); it eases out and back in with the hand.
+- **Not applied:** with "Align left hand to grip" off (the hand is then the game's alone; in the hand's mode the editor
+  says so under its panel, and the option's tip in the menu says so), for a handgun held in one hand, and while the
+  game's own action has the hand (a reload, a throw); it eases out and back in with the hand.
 - **Zero is today's behaviour exactly:** with no offset nothing of the hand's path changes, bit for bit.
 
 The log has a `Hand:` line when the offset in force changes (weapon, action, or a save) and a `Placement editor:

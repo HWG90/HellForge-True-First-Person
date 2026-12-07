@@ -96,6 +96,8 @@ bool tfp_wire_settings_hand(TfpWire *w, const char *key, TfpAct action, double o
  *   - a locked_view.json that names options, or members beside "locked_view", that this build skipped (a later build
  *     wrote it; the `Note:` line of tfp_wire_settings_bind_locked): this build's text has none of them, so before
  *     the session's first write of it the file is copied to locked_view.json.newer (.newer-2 .. .newer-9).
+ *   - a support_hand.json that names actions, or members beside "format", "version" and "weapons", that this build
+ *     skipped (a later build wrote it): the same, to support_hand.json.newer (.newer-2 .. .newer-9).
  * In every case a copy that already holds the file's bytes (`same`) is the copy: a start whose write fails after the
  * copy does not take another name at the next start, and the nine names are only used up by nine different files. */
 typedef enum TfpSettingsFile { TFP_SETTINGS_FILE, TFP_LOCKED_FILE, TFP_HAND_FILE, TFP_SETTINGS_FILES } TfpSettingsFile;
@@ -118,6 +120,7 @@ typedef struct TfpSettingsDisk {
 #define TFP_SETTINGS_BEFORE_SPLIT ".before-feel25"
 #define TFP_LOCKED_REPLACED ".replaced"
 #define TFP_LOCKED_NEWER ".newer"
+#define TFP_HAND_NEWER ".newer"
 /* Where the two files are kept; NULL: nothing is ever written. Not kept: the struct is copied. user_file: the text
  * bound as settings.json was the user's own file, the one `write` replaces (false: the one shipped beside the DLL,
  * or none). What is loaded counts as what the files hold, with one exception that is done here, at once: when the

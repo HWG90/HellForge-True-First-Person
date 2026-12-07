@@ -53,7 +53,7 @@ struct TfpEditor {
   double clock, last_change, armed_until;
   int armed;
   struct { bool settings; double token; int action_index; TfpEdPlace draft, original; char what[32];
-           bool hand_mode; TfpEdPlace hand_draft, hand_original; } undo[TFP_ED_UNDO];
+           bool hand_mode, mode_only; TfpEdPlace hand_draft, hand_original; } undo[TFP_ED_UNDO];
   int nundo;
   /* The support hand (src/support_hand.h; hardened and TfpEdLook.support_hand only). hand_ok: the host answered its offset
    * at the opening; hand_mode: the mouse, wheel and arrows move the hand; hand_shown: the host holds a preview of hand_draft
@@ -62,6 +62,7 @@ struct TfpEditor {
   TfpEdPlace hand_draft, hand_original;
 };
 static const double EDIT_GAP_S = .3;
+#define TFP_ED_HAND_INERT_TEXT "Align left hand to grip is off: the hand's offset does nothing"
 
 static const double BASELINE[3] = {.15, 0, -.12};
 static const double LIMIT = .5;
@@ -432,12 +433,16 @@ static bool draw(TfpEditor *e, double w, double h, TfpEdValue *why) {
     const bool armed = hard && name == e->armed;
     e->buttons[name] = bounds;
     RECT(bounds, armed ? TFP_ED_COLOR_DANGER : TFP_ED_COLOR_FIELD, false);
-    TEXT(armed ? "Confirm?" : labels[index - 1], bounds.x + 10 * scale, bounds.y + 7 * scale, 14,
-         armed ? TFP_ED_COLOR_DANGER : name == B_UNDO && !e->nundo ? TFP_ED_COLOR_TEXT_DIM : name == B_HAND && e->hand_mode ? TFP_ED_COLOR_ACCENT
-                                                                                                            : TFP_ED_COLOR_TEXT);
+    const TfpEdColor label_role = armed ? TFP_ED_COLOR_DANGER
+                                : name == B_UNDO && !e->nundo ? TFP_ED_COLOR_TEXT_DIM
+                                : name == B_HAND && e->hand_mode ? TFP_ED_COLOR_ACCENT : TFP_ED_COLOR_TEXT;
+    TEXT(armed ? "Confirm?" : labels[index - 1], bounds.x + 10 * scale, bounds.y + 7 * scale, 14, label_role);
   }
-  TEXT(l.footer ? l.footer : hard ? "Save weapon / all: the selected action only.   Shift+Export: the weapon in hands only"
-                                  : "Save weapon / all applies to the selected action only",
+  /* not in retail: in the hand's mode with "Align left hand to grip" off, the footer says the offset does nothing */
+  const bool inert = hand && l.support_hand_inert;
+  TEXT(inert ? TFP_ED_HAND_INERT_TEXT
+       : l.footer ? l.footer : hard ? "Save weapon / all: the selected action only.   Shift+Export: the weapon in hands only"
+                                    : "Save weapon / all applies to the selected action only",
        e->panel.x, e->panel.y - 20 * scale, 13, TFP_ED_COLOR_ACCENT);
 #undef RECT
 #undef TEXT
@@ -564,6 +569,8 @@ TfpEdResult tfp_editor_finish(TfpEditor *e, bool all_weapons) {   /* :220-225 */
   if (e->phase != ACTIVE) return refuse("Placement editor is not ready to save");
   TfpEdArgs a; TfpEdReply r; memset(&a, 0, sizeof a);
   char scratch[224], line[300];
+  bool hand_saved = false;           /* not in retail: this save wrote the hand's offset (taken back if the weapon's fails) */
+  const TfpEdPlace hand_was = e->hand_original;
   if (e->hardened && e->hand_ok) {   /* not in retail: the hand's offset first, when it was changed; a refusal saves nothing */
     bool edited = false;
     for (int i = 0; i < 6; i++) edited = edited || e->hand_draft.v[i] != e->hand_original.v[i];
@@ -577,6 +584,7 @@ TfpEdResult tfp_editor_finish(TfpEditor *e, bool all_weapons) {   /* :220-225 */
         return out;
       }
       e->hand_original = e->hand_draft;
+      hand_saved = true;
       memset(&a, 0, sizeof a);
     }
   }
@@ -584,6 +592,15 @@ TfpEdResult tfp_editor_finish(TfpEditor *e, bool all_weapons) {   /* :220-225 */
   plain(e, TFP_ED_S_SAVE, &a, &r);
   if (!is_true(&r.a)) {
     snprintf(line, sizeof line, "Save failed: %s", tostr_or(&r.b, "Settings write refused", scratch));
+    if (hand_saved) {   /* not in retail: no half saves, the hand's offset goes back to what was saved before */
+      TfpEdArgs b; TfpEdReply back; memset(&b, 0, sizeof b);
+      plain(e, TFP_ED_S_HAND_ROLLBACK, &b, &back);
+      const size_t used = strlen(line);
+      if (is_true(&back.a)) {
+        e->hand_original = hand_was;
+        snprintf(line + used, sizeof line - used, "; the support hand's offset was not kept either");
+      } else snprintf(line + used, sizeof line - used, "; the support hand's offset was saved and could not be taken back");
+    }
     report(e, line);
     TfpEdResult out; memset(&out, 0, sizeof out); out.r1 = boolean(false); out.r2 = r.b;
     return out;
@@ -613,7 +630,14 @@ static void push_undo(TfpEditor *e, const char *what, bool settings, double toke
   e->undo[e->nundo].draft = copy(&e->draft); e->undo[e->nundo].original = e->original;
   e->undo[e->nundo].hand_mode = e->hand_mode; e->undo[e->nundo].hand_draft = e->hand_draft; e->undo[e->nundo].hand_original = e->hand_original;
   set_text(e->undo[e->nundo].what, sizeof e->undo[e->nundo].what, what);
+  e->undo[e->nundo].mode_only = false;
   e->nundo++;
+}
+/* Is there an edit Esc or Cancel would drop? Every undo step is one, but the switch between the weapon and the hand (not in
+ * retail): it changes what the mouse moves, not a draft. */
+static bool edits_to_drop(const TfpEditor *e) {
+  for (int i = 0; i < e->nundo; i++) if (!e->undo[i].mode_only) return true;
+  return false;
 }
 static void arm(TfpEditor *e, int button, const char *message) {
   e->armed = button; e->armed_until = e->clock + TFP_ED_CONFIRM_S;
@@ -830,7 +854,7 @@ TfpEdResult tfp_editor_update(TfpEditor *e) {   /* :227-394 */
     }
     if (escape_edge) {
       if (!e->hardened) return close_editor(e, "Placement cancelled", false);
-      if (e->armed == B_CANCEL || (e->armed < 0 && !e->nundo)) return close_editor(e, "Placement cancelled", false);
+      if (e->armed == B_CANCEL || (e->armed < 0 && !edits_to_drop(e))) return close_editor(e, "Placement cancelled", false);
       if (e->armed >= 0) { e->armed = -1; report(e, "Confirmation cancelled: nothing was changed"); }
       else arm(e, B_CANCEL, "Unsaved edits: press Esc or Cancel again to discard them, Enter saves them");
       return redraw(e, w, h);
@@ -852,7 +876,7 @@ TfpEdResult tfp_editor_update(TfpEditor *e) {   /* :227-394 */
         tfp_editor_finish(e, true); return answer(e->phase != CLOSING);
       }
       else if (hit == B_CANCEL) {
-        if (e->hardened && !confirmed && e->nundo) { arm(e, B_CANCEL, "Unsaved edits: press Cancel or Esc again to discard them, Enter saves them"); return redraw(e, w, h); }
+        if (e->hardened && !confirmed && edits_to_drop(e)) { arm(e, B_CANCEL, "Unsaved edits: press Cancel or Esc again to discard them, Enter saves them"); return redraw(e, w, h); }
         return close_editor(e, "Placement cancelled", false);
       }
       else if (hit == B_NEXT || hit == B_PREVIOUS) {
@@ -900,27 +924,30 @@ TfpEdResult tfp_editor_update(TfpEditor *e) {   /* :227-394 */
           hand_next = zero_place();
           report(e, "No support-hand offset previewed; save to keep it, Ctrl+Z undoes it");
         } else {
-        bool table = false;
-        TfpEdPlace baseline; memset(&baseline, 0, sizeof baseline);
-        look(e, &l);
-        if (l.baseline == 2) {
-          memset(&a, 0, sizeof a); a.key = e->weapon_key; a.text = action(e);
-          plain(e, TFP_ED_S_BASELINE, &a, &r);
-          table = r.a.kind == TFP_ED_TABLE; baseline = r.place;
-        } else if (l.baseline == 1) { table = true; baseline = l.baseline_place; }
-        if (valid(table, &baseline)) next = copy(&baseline);
-        else if (!strcmp(action(e), "ads")) { memset(&next, 0, sizeof next); next.has[0] = next.has[1] = next.has[2] = true; }
-        else next = baseline_place();
-        report(e, e->hardened ? "Default placement previewed; save to keep it, Ctrl+Z undoes it" : "Default placement previewed; save to keep it");
+          bool table = false;
+          TfpEdPlace baseline; memset(&baseline, 0, sizeof baseline);
+          look(e, &l);
+          if (l.baseline == 2) {
+            memset(&a, 0, sizeof a); a.key = e->weapon_key; a.text = action(e);
+            plain(e, TFP_ED_S_BASELINE, &a, &r);
+            table = r.a.kind == TFP_ED_TABLE; baseline = r.place;
+          } else if (l.baseline == 1) { table = true; baseline = l.baseline_place; }
+          if (valid(table, &baseline)) next = copy(&baseline);
+          else if (!strcmp(action(e), "ads")) { memset(&next, 0, sizeof next); next.has[0] = next.has[1] = next.has[2] = true; }
+          else next = baseline_place();
+          report(e, e->hardened ? "Default placement previewed; save to keep it, Ctrl+Z undoes it" : "Default placement previewed; save to keep it");
         }
       } else if (hit == B_UNDO) {
         stepped = undo_step(e, &next, &hand_next) || stepped;
       } else if (hit == B_HAND) {   /* not in retail: what the mouse moves, the weapon or the support hand */
         push_undo(e, "the target switch", false, 0), stepped = true;
+        e->undo[e->nundo - 1].mode_only = true;   /* a step to undo, not an edit to ask about on Esc */
         e->hand_mode = !e->hand_mode;
         e->drag.has = false; e->has_rotation_drag = false; e->has_middle_drag = false;
-        report(e, e->hand_mode ? "Editing the support hand: drag, wheel and arrows move the left hand on this weapon; Save keeps both"
-                               : "Editing the weapon's placement; the hand's draft is kept and saved with it");
+        look(e, &l);
+        report(e, !e->hand_mode ? "Editing the weapon's placement; the hand's draft is kept and saved with it"
+                  : l.support_hand_inert ? "Editing the support hand; " TFP_ED_HAND_INERT_TEXT " (turn it on in the menu)"
+                                         : "Editing the support hand: drag, wheel and arrows move the left hand on this weapon; Save keeps both");
       } else if (hit == B_EXPORT) {
         memset(&a, 0, sizeof a); a.flag = shift; a.key = e->weapon_key;
         plain(e, TFP_ED_S_EXPORT, &a, &r);

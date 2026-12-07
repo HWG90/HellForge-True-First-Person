@@ -232,7 +232,7 @@ static bool hold_lease;
 static char arms_refusal[200]; /* why the render hook may not go in, as last logged: one line per reason */
 static bool engine_hooked, pose_hook_told[TFP_WIN_POSE_HOOKS];
 static char engine_refusal[240]; /* round 57: why the engine bridge is off when it is not lua51.dll's own status */
-static char settings_text[TFP_SETTINGS_MAX], locked_text[1 << 16], hand_text[1 << 18];
+static char settings_text[TFP_SETTINGS_MAX], locked_text[1 << 16], hand_text[TFP_SETTINGS_HAND_MAX]; /* support_hand.json: the loader's and the writer's limit */
 /* Two places hold settings.json. The one beside this DLL is made at build time (tools/convert_settings.py)
  * and is the first run's; HellForge holds a session's mod files read-only, so what the menu and the poser
  * change is saved to the user's own file, which is read first from then on:

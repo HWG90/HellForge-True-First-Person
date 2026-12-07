@@ -30,9 +30,16 @@ So the offset is applied to that target: the fitted grip's node when a grip is f
   (`src/support_hand_pose.h` `tfp_sh_apply`). The same placement whatever frame the target is given in.
 - **Limits.** 15 cm and 45 degrees on each axis (`TFP_SH_MOVE_M`, `TFP_SH_TURN_DEG`): further than that the hand no
   longer holds the gun.
-- **Which offset.** The weapon's own for the action; else the weapon's own idle (one offset for the whole weapon is
-  saved on idle); else the same two saved for all weapons (`__all`, Save all); else zero (`tfp_sh_resolve`). The action
-  is the motion runtime's (`tfp_wire_motion_action_now`), the same action the weapon placement follows.
+- **Which offset.** The weapon placements' own order (`src/action_select.c` `tfp_action_resolve`): the weapon's own for
+  the action; else the one saved for all weapons for the action (`__all`, Save all); else the weapon's own idle (one
+  offset for the whole weapon is saved on idle); else `__all`'s idle; else zero (`tfp_sh_resolve`). One difference: the
+  weapon's ADS placement has no idle fallback (it is measured from the sight), the hand's has, since the hand's offset is
+  along the gun's own axes in every action. The action is the motion runtime's (`tfp_wire_motion_action_now`), the same
+  action the weapon placement follows.
+- **Save all.** Saving `__all` for an action takes that action out of every weapon's own row, as the weapon's Save all
+  does (`tfp_action_saved`), so it reaches every weapon, one with its own offset included (`tfp_settings_set_hand`). Its
+  backup and the store's snapshot hold the rows as they were: the snapshot's restore (`TFP_ED_S_RESTORE`) and an Import
+  of the backup put the weapons' own offsets back.
 - **When.** While "Align left hand to grip" holds the hand: the IK target runs (both arm modes), the gun is in both hands,
   and the game's own action (a reload it flags, a hold) does not have the hand. In a reload the offset eases out with the
   IK target's own ease and comes back after.
@@ -59,7 +66,13 @@ So the offset is applied to that target: the fitted grip's node when a grip is f
 
   Written the way `locked_view.json` is: once per change, a temporary file renamed over it, a refused or unopened file
   copied aside first (`support_hand.json.refused`, `.unread`). A later build's members and actions are skipped with a
-  `Note:` line; an offset beyond the limits refuses the file (the hand then stays where the game puts it).
+  `Note:` line, and before this build first writes over such a file it is copied to `support_hand.json.newer`
+  (`.newer-2` ... `.newer-9`), once, as `locked_view.json` is; if the copy fails the write is refused. An offset beyond
+  the limits refuses the file (the hand then stays where the game puts it).
+- **Size.** Offsets are kept to 0.01 mm and 0.001 degrees (`tfp_sh_quantize`: on a save, a load and an import), so each
+  number is a handful of digits; the fullest file the store can hold (256 weapons, every action, every number at its
+  longest) is about 263 KB. The loader, the writer and `src/mod_view.c`'s read buffer take one limit,
+  `TFP_SETTINGS_HAND_MAX` (1 MiB; `tests/run-support-hand.sh` checks the buffer and the write limit name it).
 - **`settings.json` is unchanged.** Every build up to 0.7.2 refuses a `settings.json` with a member it does not know and
   then writes its defaults over it, so the offsets cannot go there. `tests/run-support-hand.sh` has the loader of 1c54cd2
   read the `settings.json` this build writes with offsets saved.
@@ -78,14 +91,21 @@ turning half as fast; Ctrl and Shift still make steps coarse and fine. The panel
 and the "Editing:" line ends `(support hand)` in the accent colour.
 
 - **Save weapon / Save all / Enter:** the hand's offset is saved first when it was changed (for this weapon, or for all
-  weapons), then the weapon's placement as before. Save all keeps its confirmation and its backup.
+  weapons), then the weapon's placement as before. Save all keeps its confirmation and its backup. No half saves: when
+  the weapon's save fails after the hand's, the hand's is taken back (`TFP_ED_S_HAND_ROLLBACK`: the table as it was
+  before it), the editor stays open with both drafts and says so.
 - **Cancel / Esc / Page Up:** both drafts are dropped; the preview is taken back, so what is saved shows again. With
-  edits made it asks first, as before.
+  edits made it asks first, as before; switching between the weapon and the hand alone is not an edit (it is still an
+  undo step), so Esc after only that closes at once.
 - **Reset** in the hand's mode previews no offset (the weapon untouched); it asks first, Ctrl+Z undoes it.
 - **Reset all** also takes out every support-hand offset; its backup and its undo cover them.
 - **Undo:** every hand edit, the target switch and an action switch are steps, as for the weapon.
 - **Export / Import:** the offsets travel with the placements; Shift+Export takes the weapon in hands' offsets too.
 - **Action switch:** the hand's draft becomes that action's offset in force.
+
+- **"Align left hand to grip" off:** the offset does nothing then. In the hand's mode the footer under the panel reads
+  "Align left hand to grip is off: the hand's offset does nothing" and the status line says so on the switch
+  (`TfpEdLook.support_hand_inert`); the menu option's tip says the offset applies only while it is on.
 
 Colours are the panel's existing roles (`ov->theme()` tokens in `src/mod_editor.c`, HD2-UI-Style DESIGN.md): the
 button a control, its text the accent while the hand is edited.
@@ -110,12 +130,20 @@ button a control, its text the accent while the hand is edited.
 - `tests/run-wire-settings.sh`: `support_hand.json` written once per change, read at the next start, a refused one kept.
 - `tests/run-arm-drive.sh`: `test_support_hand_offset`, both arm modes: the gun's own `IK_left` moved by the offset with
   no grip fitted, the fitted grip's node plus the offset, turned within 0.01 degrees, back on the game's record bit for
-  bit at zero and in a reload.
+  bit at zero and in a reload. `test_support_hand_reach_alone`: Animated arms off, the visible-hand reach (rig node 13
+  as drawn) on the fitted grip's node moved and turned by the offset (eased as `src/mod_view.c` feeds it), where the IK
+  target is; zero on the node itself. `test_support_hand_reload_no_grip`: no grip fitted, both arm modes, a reload the
+  game flags lets the moved `IK_left` go back onto the game's record bit for bit, nothing written while it lasts, the
+  offset taken again after; the `Grip:` IK line never names a fitted grip while it eases back.
+- The independent check of 2026-12-07: Save all for the hand on a weapon with its own offset, and its undo
+  (`tests/run-support-hand.sh`, `tests/run-wire-feel.sh`); the lookup order; numbers' precision and the fullest file;
+  `support_hand.json.newer` (`tests/run-wire-settings.sh`); the rollback of a half save (`tests/run-editor-safety.sh`,
+  `tests/run-wire-feel.sh`); Esc after a mode switch alone; the "Align left hand to grip" text.
 
 ## Not covered
 
-- With "Align left hand to grip" off nothing of the hand is this mod's, so the offset does nothing.
+- With "Align left hand to grip" off nothing of the hand is this mod's, so the offset does nothing (the editor and the
+  menu say so).
 - A handgun held in one hand: the IK target is not run.
 - The Animated arms on drive's own copy of the left arm (rig nodes 10, 12, 13) aims at the unmoved gun's own node when
   no grip is fitted; round 68 found the drawn hand is the game IK's, so the drawn hand follows the offset.
-- The visible-hand reach with an offset is covered by the arm drive's maths, not by its own offline fixture.

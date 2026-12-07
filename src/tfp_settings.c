@@ -881,6 +881,7 @@ static bool load_hand_actions(Loader *l, const JNode *n, const char *path, const
     if (!load_placement(l, &l->d->nodes[at], path, key, &out->action[action])) return false;
     if (!tfp_sh_valid(&out->action[action]))
       return refuse(l, path, key, "a support-hand offset holds all of x, y, z, yaw, pitch, roll, within 15 cm and 45 degrees");
+    tfp_sh_quantize(&out->action[action]);   /* 0.01 mm and 0.001 degrees, as saved */
     out->has |= 1u << action;
     if (count) (*count)++;
   }
@@ -895,7 +896,7 @@ bool tfp_settings_load_hand(TfpSettings *s, const char *json, size_t n, char *wh
   if (why && why_size) *why = 0;
   memset(&d, 0, sizeof d);
   if (!json || !n) snprintf(l.why, sizeof l.why, "no file");
-  else if (n > TFP_SETTINGS_MAX) snprintf(l.why, sizeof l.why, "the file is larger than %d bytes", TFP_SETTINGS_MAX);
+  else if (n >= TFP_SETTINGS_HAND_MAX) snprintf(l.why, sizeof l.why, "the file is %d bytes or larger", TFP_SETTINGS_HAND_MAX);
   else if (!jparse(&d, json, n)) snprintf(l.why, sizeof l.why, "not JSON: %s", d.why);
   else {
     const JNode *root = &d.nodes[0];
@@ -1110,19 +1111,29 @@ bool tfp_settings_set_hand(TfpSettings *s, const char *key, TfpAct action, const
   if (!fits(key)) { if (why) *why = "A weapon key must be 1 to 31 bytes"; return false; }
   if ((unsigned)action >= TFP_ACT_COUNT) { if (why) *why = "An action this build does not know"; return false; }
   if (value && !tfp_sh_valid(value)) { if (why) *why = "A support-hand offset must be within 15 cm and 45 degrees"; return false; }
+  TfpActionPlacement fine;
+  if (value) { fine = *value; tfp_sh_quantize(&fine); value = &fine; }
+  /* Save all: "__all" for an action takes that action out of every weapon's own row, as the weapon's Save all does
+   * (action_select.c tfp_action_saved), so that every weapon reads it */
+  const bool all = value && !strcmp(key, "__all");
+  bool stripped = false;
   const TfpSettingsValue *now = s->hand && s->hand->kind == TFP_SETTINGS_PROFILES ? s->hand : NULL;
   int found = -1;
   for (size_t i = 0; now && i < now->count; i++) {
     snprintf(ids[n], sizeof ids[n], "%s", now->ids[i]);
     rows[n] = now->profiles[i], rows[n].id = ids[n];
     if (!strcmp(ids[n], key)) found = (int)n;
+    else if (all && rows[n].has & 1u << action) {
+      rows[n].has &= ~(1u << action), memset(&rows[n].action[action], 0, sizeof rows[n].action[action]);
+      stripped = true;
+    }
     n++;
   }
   if (found >= 0) {
     const TfpActionProfile *row = &rows[found];
     const bool had = row->has & 1u << action;
     if (!value && !had) return true;
-    if (value && had && same_offset(&row->action[action], value)) return true;
+    if (value && had && same_offset(&row->action[action], value) && !stripped) return true;
   } else {
     if (!value) return true;
     if (n >= TFP_SETTINGS_ROWS) { if (why) *why = "More weapons than the settings hold"; return false; }

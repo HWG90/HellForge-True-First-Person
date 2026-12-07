@@ -81,4 +81,6 @@ bool tfp_wire_support_hand(TfpWire *w, TfpAct action, double out[6], const char 
 /* The editor's host call as the editor makes it, for tests/wire_feel_test.c: the 0.7.2 export, import, backups and their
  * undo through the real settings store with no game. false: not bound, or the call raised (reply->a: the text). */
 bool tfp_wire_editor_call(TfpWire *w, TfpEdCall which, const TfpEdArgs *args, TfpEdReply *reply);
+/* What the binder tells the editor (its look), for tests/wire_feel_test.c. false: not bound. */
+bool tfp_wire_editor_look(TfpWire *w, TfpEdLook *look);
 #endif

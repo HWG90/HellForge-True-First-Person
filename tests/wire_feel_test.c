@@ -712,11 +712,48 @@ int main(void) {
     CHECK(tfp_settings_put_hand(store, NULL, NULL) && !store->hand);
     memset(&a, 0, sizeof a); a.number = token;
     CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_RESTORE, &a, &r) && r.a.kind == TFP_ED_TRUE && store->hand == kept);
+    /* Save all for the hand (flag): every weapon reads it, its own offset for that action included (the weapon's own row
+     * loses the action, as the weapon's Save all does); the save-all snapshot's undo puts the weapon's own back */
+    memset(&a, 0, sizeof a);
+    for (int i = 0; i < 6; i++) a.place.has[i] = true;
+    a.place.v[2] = .05;
+    a.key.kind = TFP_ED_TEXT; snprintf(a.key.s, sizeof a.key.s, "64ce3d03c0118296"); a.text = "idle";
+    CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_HAND_SAVE, &a, &r) && r.a.kind == TFP_ED_TRUE);
+    tfp_settings_hand(store, "64ce3d03c0118296", TFP_ACT_IDLE, v, &source);
+    CHECK(v[2] == .05 && !strcmp(source, "own"));
+    const TfpEdArgs own_save = a;
+    memset(&a, 0, sizeof a); a.text = "save-all";
+    CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_SNAPSHOT, &a, &r) && r.a.kind == TFP_ED_NUMBER);
+    const double before_all = r.a.n;
+    a = own_save; a.flag = true; a.place.v[2] = -.03;
+    CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_HAND_SAVE, &a, &r) && r.a.kind == TFP_ED_TRUE);
+    tfp_settings_hand(store, "64ce3d03c0118296", TFP_ACT_IDLE, v, &source);
+    CHECK(v[2] == -.03 && !strcmp(source, "all"));
+    memset(&a, 0, sizeof a); a.number = before_all;
+    CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_RESTORE, &a, &r) && r.a.kind == TFP_ED_TRUE);
+    tfp_settings_hand(store, "64ce3d03c0118296", TFP_ACT_IDLE, v, &source);
+    CHECK(v[2] == .05 && !strcmp(source, "own"));
+    /* "Align left hand to grip" off: the editor is told the offset does nothing (it says so in the hand's mode) */
+    TfpEdLook look;
+    CHECK(tfp_wire_editor_look(&wire, &look) && look.support_hand && !look.support_hand_inert);
+    CHECK(tfp_settings_set_menu(store, TFP_MENU_fird_person_arms, true, false, 0));
+    CHECK(tfp_wire_editor_look(&wire, &look) && look.support_hand && look.support_hand_inert);
+    CHECK(tfp_settings_set_menu(store, TFP_MENU_fird_person_arms, true, true, 0));
+    CHECK(tfp_wire_editor_look(&wire, &look) && !look.support_hand_inert);
+    /* no half saves: the hand's save taken back when the weapon's save after it fails (the editor asks for it) */
+    const TfpSettingsValue *before_save = store->hand;
+    a = own_save; a.place.v[2] = .07;
+    CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_HAND_SAVE, &a, &r) && r.a.kind == TFP_ED_TRUE && store->hand != before_save);
+    memset(&a, 0, sizeof a);
+    CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_HAND_ROLLBACK, &a, &r) && r.a.kind == TFP_ED_TRUE && store->hand == before_save);
+    tfp_settings_hand(store, "64ce3d03c0118296", TFP_ACT_IDLE, v, &source);
+    CHECK(v[2] == .05);
+    CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_HAND_ROLLBACK, &a, &r) && r.a.kind == TFP_ED_FALSE && store->hand == before_save); /* once */
     for (int i = 0; i < files.count; i++) free(files.text[i]);
     files.count = 0;
   }
   tfp_wire_set_memo(&wire, false);
   printf("wire feel: %u checks passed (all five module binders joined with no game: enable, 90 frames, F11 refused, the placement editor opened and refused, disable, what a live replace finds held; the motion "
-         "binder's shapes and presentation calls; the markers table; the Feel line; the laps and parts; the memo switch, on by default; the editor's list of saved placements; 0.7.2's export, import, backups and undo; the support hand's get, preview, save and undo)\n", checks);
+         "binder's shapes and presentation calls; the markers table; the Feel line; the laps and parts; the memo switch, on by default; the editor's list of saved placements; 0.7.2's export, import, backups and undo; the support hand's get, preview, save, Save all, its undo and the rollback of a half save)\n", checks);
   return 0;
 }

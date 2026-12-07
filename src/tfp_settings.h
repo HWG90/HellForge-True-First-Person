@@ -19,7 +19,9 @@
 
 enum { TFP_SETTINGS_ID = 32,     /* a key's text with its NUL */
        TFP_SETTINGS_ROWS = 256,  /* most rows of one saved table */
-       TFP_SETTINGS_MAX = 1 << 20 /* most bytes of settings.json */ };
+       TFP_SETTINGS_MAX = 1 << 20, /* most bytes of settings.json */
+       /* most bytes of support_hand.json: the loader's and the writer's limit and src/mod_view.c's read buffer, one number */
+       TFP_SETTINGS_HAND_MAX = 1 << 20 };
 
 typedef enum TfpSettingsKind {
   TFP_SETTINGS_BOOL, TFP_SETTINGS_NUMBER,
@@ -243,15 +245,18 @@ void tfp_settings_near_options(const TfpSettings *s, const char *key, double *hi
  * offset being {x, y, z, yaw, pitch, roll} with all six and within TFP_SH_MOVE_M / TFP_SH_TURN_DEG. A build that does not
  * know the file never opens it, so a settings.json stays readable by every build. */
 #define TFP_SETTINGS_HAND_FORMAT "true-first-person-support-hand"
-/* The text of support_hand.json over *s (a loaded store or the defaults). false: `why` (not JSON, another format or
- * version, an offset beyond the limits) and s->hand is left as it was. An action this build does not know and a member
+/* The text of support_hand.json over *s (a loaded store or the defaults), at most TFP_SETTINGS_HAND_MAX - 1 bytes (the
+ * writer's limit too); offsets are kept to 0.01 mm and 0.001 degrees. false: `why` (not JSON, another format or version, an
+ * offset beyond the limits, too large) and s->hand is left as it was. An action this build does not know and a member
  * beside "format", "version" and "weapons" are skipped (s->hand_skipped). The change counter is left alone. */
 bool tfp_settings_load_hand(TfpSettings *s, const char *json, size_t n, char *why, size_t why_size);
 /* The offsets as support_hand.json text; lengths as tfp_settings_write. */
 size_t tfp_settings_write_hand(const TfpSettings *s, char *out, size_t size);
-/* One weapon's (or "__all"'s) offset for one action. value NULL: that action's offset taken out (the action then follows
- * the weapon's idle, then "__all"). false: `why` (a key that does not fit, an offset beyond the limits, out of memory);
- * nothing changed. A value equal to what is saved changes nothing and counts no write. */
+/* One weapon's (or "__all"'s) offset for one action, kept to 0.01 mm and 0.001 degrees. value NULL: that action's offset
+ * taken out (the action then follows "__all"'s, then the weapon's idle, then "__all"'s idle). "__all" with a value is Save all:
+ * the action is also taken out of every weapon's own row, as the weapon's Save all does (action_select.c tfp_action_saved),
+ * so every weapon reads it; a weapon's row left with nothing goes. false: `why` (a key that does not fit, an offset beyond
+ * the limits, out of memory); nothing changed. A value equal to what is saved changes nothing and counts no write. */
 bool tfp_settings_set_hand(TfpSettings *s, const char *key, TfpAct action, const TfpActionPlacement *value, const char **why);
 /* The whole table put back (an undo of Reset all or an import; NULL: none saved). false: not a table the store made. */
 bool tfp_settings_put_hand(TfpSettings *s, const TfpSettingsValue *table, const char **why);

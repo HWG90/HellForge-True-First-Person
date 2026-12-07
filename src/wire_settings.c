@@ -31,6 +31,7 @@ typedef struct Settings {
   char split_kept[24];       /* this session's copy of the settings.json that held the member: its suffix; "": not made yet */
   char stale_kept[24];       /* the suffix of the copy of the locked_view.json whose values were replaced; "": none made */
   bool locked_newer;         /* locked_view.json as read named what this build skipped (a later build wrote it), and it has no copy yet */
+  bool hand_newer;           /* support_hand.json likewise (src/support_hand.h) */
   bool record_on_disk;       /* locked_view.json as it is on disk holds "taken_from_settings" (see tfp_wire_settings_disk) */
   TfpWire *w;
   TfpSettings store;
@@ -530,6 +531,7 @@ void tfp_wire_settings_bind_hand(TfpWire *w, const char *json, size_t length, co
   st->unread[TFP_HAND_FILE] = false;
   const bool loaded = tfp_settings_load_hand(&st->store, json, length, why, sizeof why);
   st->refused[TFP_HAND_FILE] = !loaded;
+  st->hand_newer = loaded && st->store.hand_skipped[0];
   const TfpSettingsValue *t = st->store.hand;
   size_t offsets = 0;
   for (size_t i = 0; loaded && t && i < t->count; i++)
@@ -675,10 +677,22 @@ static bool write_file(Settings *st, TfpSettingsFile file, size_t *written, char
       tfp_wire_say(st->w, line);
     }
   }
+  if (file == TFP_HAND_FILE && st->hand_newer) {
+    /* a later build's offsets or members this build skipped: its file is not written over without a copy, once */
+    char suffix[24], line[300];
+    TfpSettingsCopy copy = copy_free_name(st, file, TFP_HAND_NEWER, suffix, sizeof suffix, why, why_size);
+    if (copy == TFP_COPY_FAILED) return false;
+    st->hand_newer = false;
+    if (copy == TFP_COPY_DONE) {
+      snprintf(line, sizeof line, "Kept: the support_hand.json that names what this build does not know is now support_hand.json%s; nothing of it was changed", suffix);
+      tfp_wire_say(st->w, line);
+    }
+  }
   size_t length = text_of_store(&st->store, NULL, 0);
-  char *text = length < TFP_SETTINGS_MAX ? malloc(length + 1) : NULL;
+  const size_t most = file == TFP_HAND_FILE ? TFP_SETTINGS_HAND_MAX : TFP_SETTINGS_MAX; /* what the loader takes back */
+  char *text = length < most ? malloc(length + 1) : NULL;
   bool ok = false;
-  if (!text) snprintf(why, why_size, "the text is %zu bytes (most: %d)", length, TFP_SETTINGS_MAX);
+  if (!text) snprintf(why, why_size, "the text is %zu bytes (most: %zu)", length, most);
   else if (text_of_store(&st->store, text, length + 1) != length) snprintf(why, why_size, "the store changed while it was written");
   else ok = st->disk.write(st->disk.user, file, text, length, why, why_size);
   free(text);

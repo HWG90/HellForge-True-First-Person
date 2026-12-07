@@ -6,7 +6,9 @@
  *   - a zero offset gives the target back bit for bit, whatever the gun's frame (today's behaviour);
  *   - an offset moves the target along the gun's own right, forward and up, and turns it about its own place; the answer is
  *     the same placement whether the target is given in the world or in a node's frame;
- *   - the offset in force: the weapon's own for the action, else its idle, else "__all"'s, else zero;
+ *   - the offset in force, in the weapon placements' order: the weapon's own for the action, else "__all"'s for it, else the
+ *     weapon's own idle, else "__all"'s idle, else zero; Save all takes the action out of every weapon's own row;
+ *   - numbers are kept to 0.01 mm and 0.001 degrees, and the fullest file fits the size the mod reads;
  *   - the ease is a straight line at a steady rate that lands on the target exactly;
  *   - support_hand.json round-trips; a later build's members and actions are skipped, an offset beyond the limits refuses;
  *   - an export carries "support_hand"; an import merges it; an export from before the support hand leaves the offsets as
@@ -126,14 +128,33 @@ static void choice_and_ease(void) {
   const char *source;
   tfp_sh_resolve(rows, 2, "5fecab819f96a3e8", TFP_ACT_IDLE, v, &source);
   CHECK(v[0] == .01 && v[2] == .03 && !strcmp(source, "own"));
-  tfp_sh_resolve(rows, 2, "5fecab819f96a3e8", TFP_ACT_SPRINT, v, &source);    /* none for sprint: the weapon's idle */
+  tfp_sh_resolve(rows, 2, "5fecab819f96a3e8", TFP_ACT_SPRINT, v, &source);    /* none for sprint, own or all: the weapon's idle */
   CHECK(v[1] == .02 && !strcmp(source, "own idle"));
+  /* the weapon placements' order (action_select.c tfp_action_resolve): "__all" for the action before the weapon's own idle */
+  tfp_sh_resolve(rows, 2, "5fecab819f96a3e8", TFP_ACT_AIM, v, &source);
+  CHECK(v[0] == -.01 && v[3] == 5 && !strcmp(source, "all"));
   tfp_sh_resolve(rows, 2, "5fecab819f96a3e8", TFP_ACT_ADS, v, &source);       /* an explicit zero wins over idle */
   CHECK(tfp_sh_zero6(v) && !strcmp(source, "own"));
   tfp_sh_resolve(rows, 2, "1111111111111111", TFP_ACT_AIM, v, &source);       /* another weapon: "__all" */
   CHECK(v[0] == -.01 && v[3] == 5 && !strcmp(source, "all"));
   tfp_sh_resolve(rows, 2, "1111111111111111", TFP_ACT_IDLE, v, &source);
   CHECK(tfp_sh_zero6(v) && !strcmp(source, "none"));
+  { /* "__all" idle last: after the weapon's own idle; ADS too (the hand's offset is in the gun's frame in every action) */
+    TfpActionProfile three[3];
+    memcpy(three, rows, sizeof rows);
+    memset(&three[2], 0, sizeof three[2]);
+    three[2].id = "__all", three[2].has = 1u << TFP_ACT_IDLE;
+    three[2].action[TFP_ACT_IDLE] = (TfpActionPlacement){0, 0, -.02, 0, 0, 0, TFP_PLACE_ALL};
+    three[0].has &= ~(1u << TFP_ACT_ADS);
+    tfp_sh_resolve(three, 3, "5fecab819f96a3e8", TFP_ACT_SPRINT, v, &source);
+    CHECK(v[1] == .02 && !strcmp(source, "own idle"));
+    tfp_sh_resolve(three, 3, "5fecab819f96a3e8", TFP_ACT_ADS, v, &source);
+    CHECK(v[1] == .02 && !strcmp(source, "own idle"));
+    tfp_sh_resolve(three, 3, "1111111111111111", TFP_ACT_SPRINT, v, &source);
+    CHECK(v[2] == -.02 && !strcmp(source, "all idle"));
+    tfp_sh_resolve(three, 3, "1111111111111111", TFP_ACT_AIM, v, &source);
+    CHECK(v[0] == -.01 && !strcmp(source, "all"));
+  }
   tfp_sh_resolve(NULL, 0, NULL, TFP_ACT_NONE, v, &source);
   CHECK(tfp_sh_zero6(v) && !strcmp(source, "none"));
   /* a saved offset beyond the limits is not taken */
@@ -159,7 +180,7 @@ static void choice_and_ease(void) {
   CHECK(!memcmp(now, want, sizeof now));                                  /* no clock: no change */
   tfp_sh_ease(now, (const double[6]){0}, 0, true);
   CHECK(tfp_sh_zero6(now));                                               /* the editor's preview: at once */
-  printf("support hand: the offset in force (own, own idle, all, all idle, none) and a straight steady ease that lands exactly\n");
+  printf("support hand: the offset in force (own, all, own idle, all idle, none: the weapon placements' order) and a straight steady ease that lands exactly\n");
 }
 
 static TfpSettings store;
@@ -175,10 +196,10 @@ static void hand_file(void) {
   CHECK(tfp_settings_set_hand(&store, "__all", TFP_ACT_ADS, &b, &problem) && store.hand_writes == 2);
   const TfpActionPlacement far = {.2, 0, 0, 0, 0, 0, TFP_PLACE_ALL};
   CHECK(!tfp_settings_set_hand(&store, "5fecab819f96a3e8", TFP_ACT_AIM, &far, &problem) && problem && store.hand_writes == 2);
-  double v[6];
+  double v[6], w6[6];
   const char *source;
-  tfp_settings_hand(&store, "5fecab819f96a3e8", TFP_ACT_ADS, v, &source);   /* the weapon's own idle before "__all" */
-  CHECK(v[0] == .012 && !strcmp(source, "own idle"));
+  tfp_settings_hand(&store, "5fecab819f96a3e8", TFP_ACT_ADS, v, &source);   /* "__all" for the action before the weapon's own idle */
+  CHECK(v[1] == .02 && !strcmp(source, "all"));
   tfp_settings_hand(&store, "1111111111111111", TFP_ACT_ADS, v, &source);
   CHECK(v[1] == .02 && !strcmp(source, "all"));
   tfp_settings_hand(&store, "5fecab819f96a3e8", TFP_ACT_RELOAD, v, &source);
@@ -194,6 +215,73 @@ static void hand_file(void) {
   /* taking one out */
   CHECK(tfp_settings_set_hand(&store, "__all", TFP_ACT_ADS, NULL, &problem) && store.hand_writes == 3 && store.hand->count == 1);
   CHECK(tfp_settings_set_hand(&store, "__all", TFP_ACT_ADS, &b, &problem));
+  { /* Save all ("__all" for an action) takes that action out of every weapon's own row, as the weapon's Save all does
+     * (action_select.c tfp_action_saved): the weapon reads "__all" from then on; its other actions stay */
+    TfpSettings all;
+    const TfpActionPlacement own = {0, 0, .05, 0, 0, 0, TFP_PLACE_ALL}, aim = {.01, 0, 0, 0, 0, 0, TFP_PLACE_ALL},
+                             every = {0, 0, -.03, 0, 0, 0, TFP_PLACE_ALL};
+    CHECK(tfp_settings_defaults(&all));
+    CHECK(tfp_settings_set_hand(&all, "5fecab819f96a3e8", TFP_ACT_IDLE, &own, &problem));
+    CHECK(tfp_settings_set_hand(&all, "2222222222222222", TFP_ACT_IDLE, &own, &problem));
+    CHECK(tfp_settings_set_hand(&all, "2222222222222222", TFP_ACT_AIM, &aim, &problem));
+    const TfpSettingsValue *before = all.hand;
+    tfp_settings_hand(&all, "5fecab819f96a3e8", TFP_ACT_IDLE, v, &source);
+    CHECK(v[2] == .05 && !strcmp(source, "own"));
+    CHECK(tfp_settings_set_hand(&all, "__all", TFP_ACT_IDLE, &every, &problem));
+    tfp_settings_hand(&all, "5fecab819f96a3e8", TFP_ACT_IDLE, v, &source);
+    CHECK(v[2] == -.03 && !strcmp(source, "all"));
+    tfp_settings_hand(&all, "2222222222222222", TFP_ACT_IDLE, v, &source);
+    CHECK(v[2] == -.03 && !strcmp(source, "all"));
+    tfp_settings_hand(&all, "2222222222222222", TFP_ACT_AIM, v, &source);
+    CHECK(v[0] == .01 && !strcmp(source, "own"));
+    CHECK(all.hand->count == 2);   /* the weapon left with nothing is gone; "__all" and the one with aim stay */
+    /* the table before is unchanged (the store's values never change once made): an undo puts it back */
+    CHECK(tfp_settings_put_hand(&all, before, &problem));
+    tfp_settings_hand(&all, "5fecab819f96a3e8", TFP_ACT_IDLE, v, &source);
+    CHECK(v[2] == .05 && !strcmp(source, "own"));
+    tfp_settings_free(&all);
+  }
+  { /* numbers with sensible precision: 0.01 mm and 0.001 degrees, so the file stays small and reads back the same */
+    TfpSettings fine;
+    const TfpActionPlacement odd = {.0123456789, -.098765432, 1e-9, 12.3456789, -0.00049, 44.99999, TFP_PLACE_ALL};
+    CHECK(tfp_settings_defaults(&fine) && tfp_settings_set_hand(&fine, "5fecab819f96a3e8", TFP_ACT_IDLE, &odd, &problem));
+    char small[2048];
+    const size_t m = tfp_settings_write_hand(&fine, small, sizeof small);
+    CHECK(m < sizeof small && strstr(small, "\"x\": 0.01235") && strstr(small, "\"y\": -0.09877") && strstr(small, "\"z\": 0}") &&
+          strstr(small, "\"yaw\": 12.346") && strstr(small, "\"pitch\": 0,") && strstr(small, "\"roll\": 45") && !strstr(small, "0123456"));
+    tfp_settings_hand(&fine, "5fecab819f96a3e8", TFP_ACT_IDLE, v, &source);
+    CHECK(v[0] == .01235 && v[2] == 0 && v[3] == 12.346);
+    TfpSettings back;
+    CHECK(tfp_settings_defaults(&back) && tfp_settings_load_hand(&back, small, m, why, sizeof why));
+    tfp_settings_hand(&back, "5fecab819f96a3e8", TFP_ACT_IDLE, w6, NULL);
+    CHECK(!memcmp(v, w6, sizeof v));
+    tfp_settings_free(&back);
+    /* a file (or an import) written elsewhere with more digits is kept to the same steps when read */
+    static const char long_numbers[] = "{\"format\": \"true-first-person-support-hand\", \"version\": 1, \"weapons\": {\"aa\": {\"idle\": "
+                                       "{\"x\": 0.0123456789, \"y\": 0, \"z\": 0, \"yaw\": 12.3456789, \"pitch\": 0, \"roll\": 0}}}}";
+    CHECK(tfp_settings_defaults(&back) && tfp_settings_load_hand(&back, long_numbers, sizeof long_numbers - 1, why, sizeof why));
+    tfp_settings_hand(&back, "aa", TFP_ACT_IDLE, w6, NULL);
+    CHECK(w6[0] == .01235 && w6[3] == 12.346);
+    tfp_settings_free(&back);
+    /* the largest table the store holds, every number at its longest, written within the size the mod reads back */
+    for (int r = 0; r < TFP_SETTINGS_ROWS; r++) {
+      char key[17];
+      snprintf(key, sizeof key, "%016x", 0x10000000u + (unsigned)r);
+      for (int a = 0; a < TFP_ACT_COUNT; a++) {
+        const TfpActionPlacement longest = {-.14999, -.14999, -.14999, -44.999, -44.999, -44.999, TFP_PLACE_ALL};
+        CHECK(tfp_settings_set_hand(&fine, r ? key : "5fecab819f96a3e8", (TfpAct)a, &longest, &problem));
+      }
+    }
+    const size_t most = tfp_settings_write_hand(&fine, NULL, 0);
+    printf("support hand: the fullest support_hand.json is %zu bytes (read buffer and loader limit %d)\n", most, TFP_SETTINGS_HAND_MAX);
+    CHECK(most < TFP_SETTINGS_HAND_MAX && TFP_SETTINGS_HAND_MAX <= TFP_SETTINGS_MAX);
+    char *big = malloc(most + 1);
+    CHECK(big && tfp_settings_write_hand(&fine, big, most + 1) == most);
+    CHECK(tfp_settings_defaults(&back) && tfp_settings_load_hand(&back, big, most, why, sizeof why) && back.hand->count == fine.hand->count);
+    tfp_settings_free(&back);
+    free(big);
+    tfp_settings_free(&fine);
+  }
   /* a later build's file: members and actions it adds are skipped */
   static const char later[] = "{\"format\": \"true-first-person-support-hand\", \"version\": 1, \"weapons\": {\"aa\": {\"idle\": "
                               "{\"x\": 0.01, \"y\": 0, \"z\": 0, \"yaw\": 0, \"pitch\": 0, \"roll\": 0}, \"cartwheel\": {\"x\": 0}}}, \"grip\": 3}";

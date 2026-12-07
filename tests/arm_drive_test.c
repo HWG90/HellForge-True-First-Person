@@ -4649,6 +4649,128 @@ static void test_visible_hand_alone(void) {
   printf("arm drive: visible hand: let go for a reload (back in %d frames), a hold, a handgun, another camera, another gun, the option off; a freed rig never written\n",
          off + 1);
 }
+/* The support hand's offset (src/support_hand.h) on the visible-hand reach with Animated arms off (round 81): the rig's left
+ * hand reaches the fitted grip's node moved by the offset along the gun's own axes, where the game's IK target is aimed too;
+ * zero: on the node itself again, as before the offset. A fixture of its own (the independent check of 2026-12-07 asked). */
+static TfpGraftMatrix sh_reach_want;
+static float sh_drawn_off_m, sh_drawn_deg;
+static void note_drawn_offset(void) {
+  TfpGraftMatrix h;
+  CHECK(read_fake(&f, worlds_of(RIG) + 13 * 64, &h, 64));
+  sh_drawn_off_m = grip_m(&h, &sh_reach_want), sh_drawn_deg = grip_degrees(&h, &sh_reach_want);
+  drawn_m = vis_grip_m();
+}
+static void test_support_hand_reach_alone(void) {
+  static const double moved[6] = {.02, .03, -.01, 0, 0, 0}, turned[6] = {.02, .03, -.01, 20, -10, 5};
+  float ahead[3];
+  forward_of_socket(.12f, -.04f, ahead);
+  visible_world(ahead, true);
+  tfp_arm_drive_set(false, true, 1);
+  tfp_arm_drive_set_grip(true, false);
+  tfp_arm_drive_set_game_ik(true);
+  tfp_arm_drive_set_game_ik_alone(true);
+  tfp_arm_drive_set_grip_thumb(true);
+  tfp_arm_drive_set_grip_pose(NULL);
+  tfp_arm_drive_set_reach_style(TFP_REACH_POLE_FIXED, false, false);
+  tfp_arm_drive_set_reach_shoulder(NULL);
+  tfp_arm_drive_set_visible_hand(true);
+  tfp_arm_drive_set_support_hand(NULL);
+  TfpGraftMatrix grip, gun;
+  CHECK(read_fake(&f, worlds_of(FOREGRIP) + 64, &grip, 64) && read_fake(&f, worlds_of(GUN), &gun, 64));
+  uint64_t t = 1000;
+  double shown[6] = {0, 0, 0, 0, 0, 0};
+  /* as src/mod_view.c feeds it: the offset eased towards the one wanted each frame (tfp_sh_ease), then handed on */
+#define SH_FRAME(want) (tfp_sh_ease(shown, (want), .016, false), tfp_arm_drive_set_support_hand(shown), vis_draw(t += 16, note_drawn_offset))
+  sh_reach_want = grip;
+  for (int i = 0; i < 80; i++) vis_draw(t += 16, note_drawn_offset);
+  CHECK(drawn_m < 1e-3f && sh_drawn_off_m < 1e-3f && rig_is_games()); /* zero: on the grip's node, as before */
+  const float zero_deg = sh_drawn_deg;
+  (void)vis_take();
+  /* moved: the drawn hand on the node plus 2 cm right, 3 forward, 1 down along the gun, turned as the node is */
+  CHECK(tfp_sh_apply(&grip, &gun, moved, &sh_reach_want));
+  const float apart = grip_m(&grip, &sh_reach_want);
+  CHECK(fabsf(apart - (float)sqrt(.02 * .02 + .03 * .03 + .01 * .01)) < 1e-5f);
+  float last = drawn_m;
+  for (int i = 0; i < 80; i++) {
+    SH_FRAME(moved);
+    CHECK(fabsf(drawn_m - last) < .03f && rig_is_games()); /* a glide, never a jump; put back after every draw */
+    last = drawn_m;
+  }
+  CHECK(sh_drawn_off_m < 1e-3f && fabsf(drawn_m - apart) < 1e-3f && fabsf(sh_drawn_deg - zero_deg) < .5f);
+  TfpArmDriveGrip g;
+  tfp_arm_drive_grip_take(&g);
+  CHECK(g.ik_hand && !g.ik_hand_own);   /* the game's IK target took the same offset (onto the fitted grip) */
+  { /* and the IK target agrees: the gun's IK_left on the node plus the offset, in the gun root's frame */
+    const TfpGraftMatrix in_root = gik_target(), want_root = sh_expect(&in_root, moved);
+    CHECK(gik_node_from(want_root.values + 12) < 1e-4f);
+  }
+  /* turned: about the hand's own place, the same turn the IK target takes */
+  CHECK(tfp_sh_apply(&grip, &gun, turned, &sh_reach_want));
+  for (int i = 0; i < 80; i++) SH_FRAME(turned);
+  CHECK(sh_drawn_off_m < 1e-3f && fabsf(sh_drawn_deg - zero_deg) < .5f);
+  /* back to zero: on the node again */
+  static const double none[6] = {0, 0, 0, 0, 0, 0};
+  sh_reach_want = grip;
+  for (int i = 0; i < 80; i++) SH_FRAME(none);
+#undef SH_FRAME
+  CHECK(tfp_sh_zero6(shown));
+  CHECK(drawn_m < 1e-3f && sh_drawn_off_m < 1e-3f && rig_is_games());
+  (void)vis_take();
+  tfp_arm_drive_set_visible_hand(false);
+  tfp_arm_drive_set_game_ik_alone(false);
+  CHECK(tfp_arm_drive_release() && !tfp_arm_drive_held());
+  printf("arm drive: support hand, Animated arms off: the visible-hand reach on the fitted grip's node moved %.3f m by the offset (and turned), "
+         "where the IK target is; zero on the node itself\n", (double)apart);
+}
+/* The support hand's offset with no grip fitted, in a reload the game flags: the gun's own IK_left is let go back onto the
+ * game's own record bit for bit (the hand is the game's), and taken to the offset again once the reload ends. */
+static void test_support_hand_reload_no_grip(void) {
+  static const float zero[3] = {0, 0, 0};
+  static const double moved[6] = {.02, .03, -.01, 0, 0, 0};
+  for (int alone = 0; alone < 2; alone++) {
+    TfpGraftMatrix hand, socket;
+    TfpArmDriveGrip g;
+    fresh();
+    grip_resources();
+    grip_world(&rig_world[TFP_GRAFT_RIG_SOCKET], zero, NULL);
+    gik_gun();
+    const TfpGraftLocal game = gik_node();
+    const TfpGraftMatrix own = tfp_graft_local_matrix(&game);
+    tfp_arm_drive_set(!alone, true, 1);
+    tfp_arm_drive_set_grip(true, false);
+    tfp_arm_drive_set_game_ik(true);
+    tfp_arm_drive_set_game_ik_alone(alone);
+    tfp_arm_drive_set_support_hand(moved);
+    uint64_t t = 1000;
+    const TfpGraftMatrix want = sh_expect(&own, moved);
+    const float d = gik_from(&game, want.values + 12);
+    CHECK(gik_until_at(&t, want.values + 12, d, 60) >= 0 && tfp_arm_drive_held());
+    tfp_arm_drive_grip_take(&g);
+    CHECK(g.ik_hand_own == g.ik_frames && g.ik_frames);
+    /* the reload: eased back onto the game's own record, bit for bit, and kept there while it lasts */
+    reload_flag(true);
+    const int back = gik_until_game(&t, &game, d, 60);
+    CHECK(back >= 0 && gik_is(&game) && !tfp_arm_drive_held());
+    tfp_arm_drive_grip_take(&g);   /* the frames easing back: the gun's own IK_left, never a fitted grip (there is none) */
+    CHECK(g.ik_frames && !strstr(tfp_arm_drive_grip_ik_line(&g), "fitted grip") && strstr(tfp_arm_drive_grip_ik_line(&g), "no grip fitted"));
+    forget_calls();
+    for (int i = 0; i < 40; i++) grip_draw(t += 16, &hand, &socket);
+    CHECK(gik_is(&game) && !tfp_arm_drive_held());
+    for (unsigned c = 0; c < call_count; c++) CHECK(calls[c].update || calls[c].unit != GUN);  /* nothing of the gun written */
+    tfp_arm_drive_grip_take(&g);
+    CHECK(!g.ik_frames && g.ik_why == TFP_GIK_ACTION && strstr(tfp_arm_drive_grip_ik_line(&g), "stays on the gun's own IK_left"));
+    /* the reload over: back to the offset, eased */
+    reload_flag(false);
+    CHECK(gik_until_at(&t, want.values + 12, d, 80) >= 0 && tfp_arm_drive_held());
+    tfp_arm_drive_set_support_hand(NULL);
+    CHECK(gik_until_game(&t, &game, d, 60) >= 0 && gik_is(&game));
+    tfp_arm_drive_set(false, true, 1);
+    tfp_arm_drive_set_game_ik_alone(false);
+    CHECK(tfp_arm_drive_release() && gik_is(&game));
+    printf("arm drive: support hand, no grip fitted, Animated arms %s: a reload lets the gun's own IK_left go back onto the game's record "
+           "bit for bit in %d frames, nothing written while it lasts, and the offset taken again after\n", alone ? "off" : "on", back + 1);
+  }
+}
 /* The probe's readings for each cause it is there to tell apart. */
 /* ---- round 73: the gun's units kept together (the user: "the hand, grip, muzzle attachment, and optic float off the weapon
  * when moving") ---- */
@@ -8564,6 +8686,8 @@ int main(int argc, char **argv) {
   test_animated_stock_grip_uses_native_hand();
   test_fitted_support_skin();
   test_visible_hand_alone();
+  test_support_hand_reach_alone();
+  test_support_hand_reload_no_grip();
   test_visible_hand_probe();
   test_gun_kept_together();
   test_piece_drop();

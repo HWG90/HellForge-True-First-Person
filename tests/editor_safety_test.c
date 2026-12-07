@@ -13,7 +13,10 @@
  *   - Export asks for every weapon, with Shift for the weapon in hands only;
  *   - a lost focus pauses (nothing moves, nothing is dropped) instead of cancelling;
  *   - Ctrl makes the wheel and the arrows coarse, Shift fine; Page Up and Page Down are still never asked;
- *   - with hardened false the editor is retail's: Reset previews at once. */
+ *   - with hardened false the editor is retail's: Reset previews at once;
+ *   - the support hand: its own draft, preview, limits, undo, reset and save; the weapon's save failing after the hand's
+ *     takes the hand's back (no half saves); a switch between weapon and hand alone is no edit for Esc or Cancel; with
+ *     "Align left hand to grip" off the hand's mode says the offset does nothing. */
 #ifdef TFP_ED_RETAIL_PAGE_KEYS
 #error "this test checks the shipped editor: build without TFP_ED_RETAIL_PAGE_KEYS"
 #endif
@@ -42,7 +45,8 @@ static int saves, resets_all, exports, previews, applies, restores, snapshots;
 static bool save_all_flag, export_one;
 static double restored_token;
 /* the support hand (src/support_hand.h): what the host saves for idle and ads, and what the editor previews */
-static bool hand_on, hand_preview_on;
+static bool hand_on, hand_preview_on, hand_inert, save_fail;
+static TfpEdPlace hand_before[2];
 static TfpEdPlace hand_saved[2], hand_preview, hand_written;
 static int hand_calls, hand_saves;
 static char hand_action[16];
@@ -67,7 +71,10 @@ static bool ed_call(void *user, TfpEdCall which, const TfpEdArgs *a, TfpEdReply 
     case TFP_ED_S_TARGET: r->a.kind = r->b.kind = TFP_ED_TEXT; snprintf(r->a.s, sizeof r->a.s, "5fecab819f96a3e8"); snprintf(r->b.s, sizeof r->b.s, "me"); return true;
     case TFP_ED_S_GET_ACTION: r->a.kind = TFP_ED_TABLE; r->place = saved[action_of(a->text)]; return true;
     case TFP_ED_S_BASELINE: r->a.kind = TFP_ED_TABLE; r->place = defaults[action_of(a->text)]; return true;
-    case TFP_ED_S_SAVE: saves++; save_all_flag = a->flag; note("save"); r->a.kind = TFP_ED_TRUE; return true;
+    case TFP_ED_S_SAVE:
+      saves++; save_all_flag = a->flag; note("save");
+      if (save_fail) { r->a.kind = TFP_ED_FALSE; r->b.kind = TFP_ED_TEXT; snprintf(r->b.s, sizeof r->b.s, "disk full"); return true; }
+      r->a.kind = TFP_ED_TRUE; return true;
     case TFP_ED_S_RESET_ALL: resets_all++; note("reset_all"); saved[0] = defaults[0]; saved[1] = defaults[1]; r->a.kind = TFP_ED_TRUE; return true;
     case TFP_ED_S_SNAPSHOT:
       snapshots++; note("snapshot");
@@ -89,9 +96,11 @@ static bool ed_call(void *user, TfpEdCall which, const TfpEdArgs *a, TfpEdReply 
     case TFP_ED_S_HAND_SAVE:
       hand_calls++; hand_saves++; note("hand_save"); hand_written = a->place; save_all_flag = a->flag;
       snprintf(hand_action, sizeof hand_action, "%s", a->text ? a->text : "");
+      memcpy(hand_before, hand_saved, sizeof hand_before);
       hand_saved[action_of(a->text)] = a->place;
       r->a.kind = TFP_ED_TRUE;
       return true;
+    case TFP_ED_S_HAND_ROLLBACK: hand_calls++; note("hand_rollback"); memcpy(hand_saved, hand_before, sizeof hand_saved); r->a.kind = TFP_ED_TRUE; return true;
     case TFP_ED_A_IS_OPEN: r->a.kind = TFP_ED_FALSE; return true;
     case TFP_ED_A_INPUT_STATUS: r->a.kind = TFP_ED_TABLE; return true;
     case TFP_ED_A_RESOLUTION: r->a.kind = r->b.kind = TFP_ED_NUMBER; r->a.n = 1920; r->b.n = 1080; return true;
@@ -119,6 +128,7 @@ static void ed_look(void *user, TfpEdLook *l) {
   l->provider = l->provider_input = 1; l->provider_supported = true;
   l->hardened = hardened;
   l->support_hand = hand_on;
+  l->support_hand_inert = hand_inert;
 }
 static void ed_log(void *user, const char *text) { (void)user; snprintf(log_text[nlog++ % 64], sizeof log_text[0], "%s", text); }
 static const char *last_log(void) { return nlog ? log_text[(nlog - 1) % 64] : ""; }
@@ -365,6 +375,43 @@ int main(void) {
   key(27); CHECK(!strcmp(tfp_editor_armed(ed), "cancel")); key(27);
   CHECK(!active() && !hand_preview_on && hand_saves == before_saves);
   tfp_editor_free(ed);
+  /* no half saves: the weapon's save failing after the hand's takes the hand's back; the editor stays open with both drafts */
+  open_editor();
+  const TfpEdPlace hand_kept = hand_saved[0];
+  press("Edit: weapon"); wheel = 120; frame(); frames(40);
+  calls[0] = 0; save_fail = true;
+  press("Save weapon");
+  CHECK(!strcmp(calls, "hand_save;save;hand_rollback;") && active() && same(&hand_saved[0], &hand_kept) && tfp_editor_holds_draft(ed));
+  CHECK(strstr(last_log(), "Save failed") && strstr(last_log(), "support hand") && hand_preview_on);
+  calls[0] = 0; save_fail = false;
+  press("Save weapon");
+  CHECK(!strcmp(calls, "hand_save;save;") && !active() && !same(&hand_saved[0], &hand_kept));
+  tfp_editor_free(ed);
+  hand_saved[0] = hand_kept;
+  /* switching between the weapon and the hand alone is not an edit: Esc and Cancel close at once (an undo step it stays) */
+  open_editor();
+  press("Edit: weapon"); CHECK(tfp_editor_hand_mode(ed) && tfp_editor_undo_depth(ed) == 1 && !tfp_editor_holds_draft(ed));
+  key(27); CHECK(!active() && !tfp_editor_armed(ed));
+  tfp_editor_free(ed);
+  open_editor();
+  press("Edit: weapon"); press("Edit: hand"); CHECK(!tfp_editor_hand_mode(ed) && tfp_editor_undo_depth(ed) == 2);
+  press("Cancel [Esc]"); CHECK(!active());
+  tfp_editor_free(ed);
+  open_editor();   /* a switch and an edit: asked, as before */
+  press("Edit: weapon"); wheel = 120; frame(); frames(40);
+  key(27); CHECK(active() && !strcmp(tfp_editor_armed(ed), "cancel")); key(27); CHECK(!active());
+  tfp_editor_free(ed);
+  /* "Align left hand to grip" off: the hand's mode says the offset does nothing until it is on */
+  open_editor();
+  press("Edit: weapon"); CHECK(!text_with("Align left hand to grip"));
+  key(27); tfp_editor_free(ed);
+  hand_inert = true;
+  open_editor();
+  CHECK(!text_with("Align left hand to grip"));   /* the weapon's mode: nothing about the hand */
+  press("Edit: weapon");
+  CHECK(text_with("Align left hand to grip is off") && strstr(last_log(), "Align left hand to grip is off"));
+  key(27); tfp_editor_free(ed);
+  hand_inert = false;
   /* retail's editor never asks, whatever the host offers */
   hardened = false; hand_calls = 0;
   open_editor(); CHECK(!text_with("Edit:") && hand_calls == 0); key(27); tfp_editor_free(ed);

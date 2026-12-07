@@ -378,7 +378,8 @@ typedef struct TfpArmDriveGrip {
   uint32_t ik_why;                /* TFP_GIK_* of the last frame (src/game_ik.h; 0: moved or easing) */
   float ik_share;                 /* how far the gun's IK_left is on its way to the grip, last frame (0 to 1) */
   float ik_m;                     /* the grip's node from where the game keeps the gun's IK_left, last frame it was read */
-  uint32_t ik_hand, ik_hand_own;  /* of ik_frames: with a support-hand offset (tfp_arm_drive_set_support_hand), and of those on the gun's own IK_left */
+  uint32_t ik_hand, ik_hand_own;  /* of ik_frames: with a support-hand offset (tfp_arm_drive_set_support_hand); aimed at the gun's own IK_left moved by
+                                   * one (no grip fitted), easing back included */
   uint32_t ik_frames, ik_full;    /* frames the node was moved; of those, all the way onto the grip */
   uint32_t ik_writes, ik_restores;/* writes of the node; times the game's own record went back */
   uint32_t ik_alone;              /* round 63: frames the game's IK target ran with the drive off (Animated arms off) */

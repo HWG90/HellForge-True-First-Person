@@ -52,21 +52,23 @@ static inline TfpActionPlacement tfp_sh_placement(const double v[6]) {
   return p;
 }
 
-/* The offset in force for a weapon and action from the saved table (`profiles`, `count` rows, NULL: none): the weapon's
- * own for this action, else the weapon's own idle (the weapon's offset for every action it has none of its own for),
- * else the same two of "__all" (Save all), else zero. *source (may be NULL): "own", "own idle", "all", "all idle" or
- * "none". action TFP_ACT_NONE: as idle. */
+/* The offset in force for a weapon and action from the saved table (`profiles`, `count` rows, NULL: none), in the order the
+ * weapon's own placement is found (action_select.c tfp_action_resolve, action_placement.lua:82-88): the weapon's own for this
+ * action, else "__all"'s for it (Save all), else the weapon's own idle, else "__all"'s idle, else zero. One difference: the
+ * weapon's ADS placement has no idle fallback (an ADS placement is measured from the sight, not from the weapon's hold), the
+ * hand's has, since the hand's offset is along the gun's own axes in every action. *source (may be NULL): "own", "all",
+ * "own idle", "all idle" or "none". action TFP_ACT_NONE: as idle. */
 static inline void tfp_sh_resolve(const TfpActionProfile *profiles, size_t count, const char *key, TfpAct action, double out[6],
                                   const char **source) {
-  static const char *const names[4] = {"own", "own idle", "all", "all idle"};
+  static const char *const names[4] = {"own", "all", "own idle", "all idle"};
   for (int i = 0; i < 6; i++) out[i] = 0;
   if (source) *source = "none";
   if ((unsigned)action >= TFP_ACT_COUNT) action = TFP_ACT_IDLE;
   const char *keys[2] = {key, "__all"};
   for (int step = 0; step < 4; step++) {
-    const char *want = keys[step / 2];
-    const TfpAct a = step % 2 ? TFP_ACT_IDLE : action;
-    if (!want || !*want || (step % 2 && action == TFP_ACT_IDLE)) continue;
+    const char *want = keys[step % 2];
+    const TfpAct a = step / 2 ? TFP_ACT_IDLE : action;
+    if (!want || !*want || (step / 2 && action == TFP_ACT_IDLE)) continue;
     for (size_t r = 0; r < count; r++) {
       if (!profiles[r].id || strcmp(profiles[r].id, want) || !(profiles[r].has & 1u << a) || !tfp_sh_valid(&profiles[r].action[a])) continue;
       tfp_sh_of(&profiles[r].action[a], out);
@@ -74,6 +76,17 @@ static inline void tfp_sh_resolve(const TfpActionProfile *profiles, size_t count
       return;
     }
   }
+}
+
+/* An offset kept to 0.01 mm and 0.001 degrees (what is saved, read and imported): finer than the hand can show, and the
+ * shortest text of each number then has at most a handful of digits, so support_hand.json stays small. -0 is 0. */
+static inline double tfp_sh_quantum(double v, double per) {
+  const double q = round(v * per) / per;
+  return q == 0 ? 0 : q;
+}
+static inline void tfp_sh_quantize(TfpActionPlacement *p) {
+  p->x = tfp_sh_quantum(p->x, 1e5), p->y = tfp_sh_quantum(p->y, 1e5), p->z = tfp_sh_quantum(p->z, 1e5);
+  p->yaw = tfp_sh_quantum(p->yaw, 1e3), p->pitch = tfp_sh_quantum(p->pitch, 1e3), p->roll = tfp_sh_quantum(p->roll, 1e3);
 }
 
 /* `now` towards `want` over `seconds` of a frame: the whole gap closes in TFP_SH_EASE_S at a steady rate (each axis in
