@@ -1262,9 +1262,18 @@ size_t tfp_settings_write_export(const TfpSettings *s, const char *only_key, boo
   }
   put(&w, count ? "\n ]" : "]");
   const TfpSettingsValue *global = s->field[TFP_SET_placement];
-  if (with_global && global && global->kind == TFP_SETTINGS_PLACEMENT && global->placement.present) {
+  const bool has_global = global && global->kind == TFP_SETTINGS_PLACEMENT && global->placement.present;
+  if (with_global && has_global) {
     put(&w, ",\n \"global\": ");
     put_placement(&w, &global->placement);
+  }
+  if (with_global && !only_key) {   /* a backup: the whole tables, and how many rows each holds (Restore backup checks it) */
+    size_t tables[3] = {0, 0, 0};
+    for (size_t i = 0; i < count; i++) tables[0] += rows[i].profile != NULL, tables[1] += rows[i].older != NULL, tables[2] += rows[i].hand != NULL;
+    char record[160];
+    snprintf(record, sizeof record, ",\n \"complete\": {\"actions\": %zu, \"older\": %zu, \"support_hand\": %zu, \"global\": %s}", tables[0],
+             tables[1], tables[2], has_global ? "true" : "false");
+    put(&w, record);
   }
   put(&w, "\n}\n");
   if (out && size) out[w.used < size ? w.used : size - 1] = 0;
@@ -1332,6 +1341,20 @@ bool tfp_settings_read_export(const char *json, size_t n, TfpSettingsImport *out
       ok = import_placement(&l, global, "global", NULL, &out->global);
       out->has_global = true;
       out->placements++;
+    }
+    const JNode *complete = ok ? jmember(&d, root, "complete") : NULL;
+    if (complete) {   /* a backup's record of its whole tables: it must say what the file holds */
+      static const char *const names[3] = {"actions", "older", "support_hand"};
+      size_t held[3] = {0, 0, 0};
+      for (size_t i = 0; i < out->count; i++) held[0] += out->profiles[i].has != 0, held[1] += out->has_older[i], held[2] += out->hand[i].has != 0;
+      const JNode *flag = complete->type == J_OBJECT ? jmember(&d, complete, "global") : NULL;
+      ok = flag && (flag->type == J_TRUE || flag->type == J_FALSE) && (flag->type == J_TRUE) == out->has_global;
+      for (int k = 0; ok && k < 3; k++) {
+        const JNode *number = jmember(&d, complete, names[k]);
+        ok = number && number->type == J_NUMBER && number->number == (double)held[k];
+      }
+      if (!ok) refuse(&l, "complete", NULL, "the backup's record of its tables does not match what it holds");
+      out->complete = ok;
     }
   }
   jfree(&d);
@@ -1413,4 +1436,35 @@ bool tfp_settings_apply_import(TfpSettings *s, const TfpSettingsImport *in, int 
   if (made_h && tfp_settings_put_hand(s, made_h, why)) n++;
   if (changed) *changed = n;
   return n == (made_p != NULL) + (made_l != NULL) + (made_g != NULL) + (made_h != NULL);
+}
+bool tfp_settings_restore_backup(TfpSettings *s, const TfpSettingsImport *in, int *changed, const char **why) {
+  static TfpActionProfile profiles[TFP_SETTINGS_ROWS], hands[TFP_SETTINGS_ROWS];
+  static TfpActionLegacy legacy[TFP_SETTINGS_ROWS];
+  size_t np = 0, nl = 0, nh = 0;
+  if (changed) *changed = 0;
+  if (why) *why = NULL;
+  if (!in->complete) {
+    if (why) *why = "Not a complete backup (an export, or a backup of an earlier build): Import merges it instead";
+    return false;
+  }
+  for (size_t i = 0; i < in->count; i++) {
+    if (in->profiles[i].has) profiles[np] = in->profiles[i], profiles[np++].id = in->ids[i];
+    if (in->has_older[i]) legacy[nl].id = in->ids[i], legacy[nl++].placement = in->older[i];
+    if (in->hand[i].has) hands[nh] = in->hand[i], hands[nh++].id = in->ids[i];
+  }
+  /* Every new value is made before any is set, so a failure changes nothing. */
+  const TfpSettingsValue *made_p = tfp_settings_new_profiles(s, profiles, np), *made_l = tfp_settings_new_placements(s, legacy, nl);
+  const TfpSettingsValue *made_g = in->has_global ? tfp_settings_new_placement(s, &in->global) : default_value(s, TFP_SET_placement);
+  const TfpSettingsValue *made_h = nh ? tfp_settings_new_profiles(s, hands, nh) : NULL;
+  if (!made_p || !made_l || !made_g || (nh && !made_h)) {
+    if (why) *why = "Out of memory for the placements";
+    return false;
+  }
+  int n = 0;
+  if (tfp_settings_set(s, TFP_SET_action_placements, made_p, why)) n++;
+  if (tfp_settings_set(s, TFP_SET_weapon_placements, made_l, why)) n++;
+  if (tfp_settings_set(s, TFP_SET_placement, made_g, why)) n++;
+  if (tfp_settings_put_hand(s, made_h, why)) n++;
+  if (changed) *changed = n;
+  return n == 4;
 }

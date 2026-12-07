@@ -32,14 +32,28 @@ So the offset is applied to that target: the fitted grip's node when a grip is f
   longer holds the gun.
 - **Which offset.** The weapon placements' own order (`src/action_select.c` `tfp_action_resolve`): the weapon's own for
   the action; else the one saved for all weapons for the action (`__all`, Save all); else the weapon's own idle (one
-  offset for the whole weapon is saved on idle); else `__all`'s idle; else zero (`tfp_sh_resolve`). One difference: the
-  weapon's ADS placement has no idle fallback (it is measured from the sight), the hand's has, since the hand's offset is
-  along the gun's own axes in every action. The action is the motion runtime's (`tfp_wire_motion_action_now`), the same
+  offset for the whole weapon is saved on idle); else `__all`'s idle; else zero (`tfp_sh_resolve`). One deliberate
+  difference (decided 2026-12-07, kept after the independent check): the weapon's ADS placement has no idle fallback (it
+  is measured from the sight), the hand's has, since the hand's offset is along the gun's own axes in every action, ADS
+  included; an offset saved on ADS gives ADS its own. The action is the motion runtime's (`tfp_wire_motion_action_now`), the same
   action the weapon placement follows.
 - **Save all.** Saving `__all` for an action takes that action out of every weapon's own row, as the weapon's Save all
   does (`tfp_action_saved`), so it reaches every weapon, one with its own offset included (`tfp_settings_set_hand`). Its
-  backup and the store's snapshot hold the rows as they were: the snapshot's restore (`TFP_ED_S_RESTORE`) and an Import
-  of the backup put the weapons' own offsets back.
+  backup and the store's snapshot hold the rows as they were: the snapshot's restore (`TFP_ED_S_RESTORE`, Ctrl+Z while
+  the editor is open) and **Restore** of the backup (below) put back exactly the tables of before.
+- **Restore backup (after the second independent check, 2026-12-07).** The check refused the merge because the guide
+  said to undo a Save all by Importing its backup, and Import merges: the backup had no `"__all"` hand row, so the shared
+  offset stayed on every weapon without its own (the live run's `made-support_hand.json` kept `"__all"` idle z
+  -0.03003). The weapon placements' own Save all had the same limit. Now the backups written before Save all, Reset all,
+  an import and a restore (`tfp_settings_write_export` with_global) hold the whole tables, `"__all"` rows included, and
+  a `"complete"` record: `{"actions": n, "older": n, "support_hand": n, "global": true|false}`, zeros included, which
+  the reader checks against what the file holds (a mismatch refuses the file). The editor's **Restore** button
+  (`TFP_ED_S_BACKUP_PREVIEW` / `TFP_ED_S_BACKUP_APPLY`, `tfp_settings_restore_backup`) reads the newest backup, previews
+  it (`<file>: N weapons, N placements, N hand offsets`), and on the confirming second press backs up what is there
+  (`before-restore-...`) and replaces `action_placements`, `weapon_placements`, `config.placement` and the hand's table
+  with the backup's; Ctrl+Z undoes it. A backup without the record (an export, an earlier build's backup) is refused
+  there and can still be Imported. Import stays a merge; its preview now counts hand offsets too. A build before this
+  one skips the record and imports such a backup as a merge (`tests/run-support-hand.sh`).
 - **When.** While "Align left hand to grip" holds the hand: the IK target runs (both arm modes), the gun is in both hands,
   and the game's own action (a reload it flags, a hold) does not have the hand. In a reload the offset eases out with the
   IK target's own ease and comes back after.
@@ -101,6 +115,8 @@ and the "Editing:" line ends `(support hand)` in the accent colour.
 - **Reset all** also takes out every support-hand offset; its backup and its undo cover them.
 - **Undo:** every hand edit, the target switch and an action switch are steps, as for the weapon.
 - **Export / Import:** the offsets travel with the placements; Shift+Export takes the weapon in hands' offsets too.
+- **Restore:** the newest backup replaces every placement and hand offset (above); the second row of buttons is Undo,
+  Export, Import, Restore and Edit: weapon, narrowed when it holds more buttons than the first row.
 - **Action switch:** the hand's draft becomes that action's offset in force.
 
 - **"Align left hand to grip" off:** the offset does nothing then. In the hand's mode the footer under the panel reads
@@ -139,6 +155,15 @@ button a control, its text the accent while the hand is edited.
   (`tests/run-support-hand.sh`, `tests/run-wire-feel.sh`); the lookup order; numbers' precision and the fullest file;
   `support_hand.json.newer` (`tests/run-wire-settings.sh`); the rollback of a half save (`tests/run-editor-safety.sh`,
   `tests/run-wire-feel.sh`); Esc after a mode switch alone; the "Align left hand to grip" text.
+- The second independent check of 2026-12-07: `backup_restore` in `tests/support_hand_test.c` (a backup records the
+  complete tables; Restore of the Save all backup and of the Reset all backup gives back the store's export byte for
+  byte, while Import of it keeps the shared offset; an empty backup empties the tables; an export or a record-less
+  backup is refused by Restore; a record that does not match refuses the file; the build before imports such a
+  backup); `tests/run-wire-feel.sh` (the binder's Restore preview and apply after a hand Save all: a weapon without its
+  own offset goes back to none, a backup taken after is byte for byte the one before; previews are not shared between
+  Import and Restore; the import preview counts hand offsets); `tests/run-editor-safety.sh` (the Restore button: preview
+  first, then backup and replace, Ctrl+Z, refusals; the hand's draft follows; five buttons fit the second row; the
+  footer itself, not only the status line, reads "Align left hand to grip is off: the hand's offset does nothing").
 
 ## In the game (2026-12-07, cf22cc2, DLL 7e4e830d...)
 
@@ -150,7 +175,9 @@ Riggs' Room, the fitted BR-14 Adjudicator, Animated arms off, standing (evidence
 - An offset saved (up 3.9 cm, forward 1 cm: 0.066 m), then Reset and saved: the file holds idle all zeros and the line
   is the zero line again (0.101 m, no suffix).
 - The weapon's own idle up 5.0 cm (0.052 m), then Save all for the hand at down 3.0 cm: the weapon's own idle row is
-  gone, `Hand: ... (all): up -3.0 cm`, 0.131 m. Undo by Importing the Save all backup: `(own): up +5.0 cm`, 0.052 m.
+  gone, `Hand: ... (all): up -3.0 cm`, 0.131 m. Undo by Importing the Save all backup: `(own): up +5.0 cm`, 0.052 m,
+  but the import merged: `"__all"` idle z -0.03003 stayed in `support_hand.json`, so a weapon without its own idle
+  offset kept the shared one (the refusal above; fixed by Restore, not run in the game).
 - Esc straight after only switching to Edit: hand closed at once.
 
 ## Not covered

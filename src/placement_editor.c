@@ -21,7 +21,7 @@
 
 typedef enum Phase { IDLE, QUEUED, HANDOFF, ACTIVE, CLOSING } Phase;
 static const char *const PHASE[] = {"idle", "queued", "handoff", "active", "closing"};
-enum { B_PREVIOUS, B_NEXT, B_SAVE, B_SAVE_ALL, B_CANCEL, B_RESET, B_RESET_ALL, B_UNDO, B_EXPORT, B_IMPORT, B_HAND, B_COUNT };   /* the last four: 0.7.2 */
+enum { B_PREVIOUS, B_NEXT, B_SAVE, B_SAVE_ALL, B_CANCEL, B_RESET, B_RESET_ALL, B_UNDO, B_EXPORT, B_IMPORT, B_HAND, B_RESTORE, B_COUNT };   /* from B_UNDO: not in retail */
 typedef struct Rect { bool has; double x, y, w, h; } Rect;
 
 struct TfpEditor {
@@ -333,6 +333,7 @@ static const char *armed_name(int button) {
     case B_SAVE_ALL: return "save-all";
     case B_CANCEL: return "cancel";
     case B_IMPORT: return "import";
+    case B_RESTORE: return "restore";
     default: return NULL;
   }
 }
@@ -424,11 +425,16 @@ static bool draw(TfpEditor *e, double w, double h, TfpEdValue *why) {
     names[items] = B_UNDO; labels[items++] = undo_label;
     names[items] = B_EXPORT; labels[items++] = "Export";
     names[items] = B_IMPORT; labels[items++] = "Import";
+    names[items] = B_RESTORE; labels[items++] = "Restore";   /* Restore backup: the newest backup replaces the tables */
     if (e->hand_ok) { names[items] = B_HAND; labels[items++] = e->hand_mode ? "Edit: hand" : "Edit: weapon"; }
   }
+  /* the second row as wide as the first, or narrower when it holds more buttons than the first */
+  const int second_row = items - first_row;
+  const double bw2 = second_row > 0 ? fmin(bw, (e->panel.w - 32 * scale - (second_row - 1) * gap) / second_row) : bw;
   for (int index = 1; index <= items; index++) {
     const int column = index <= first_row ? index : index - first_row;
-    Rect bounds = {true, x + (column - 1) * (bw + gap), index <= first_row ? by : e->panel.y + 12 * scale, bw, 28 * scale};
+    const double width = index <= first_row ? bw : bw2;
+    Rect bounds = {true, x + (column - 1) * (width + gap), index <= first_row ? by : e->panel.y + 12 * scale, width, 28 * scale};
     const int name = names[index - 1];
     const bool armed = hard && name == e->armed;
     e->buttons[name] = bounds;
@@ -978,6 +984,34 @@ TfpEdResult tfp_editor_update(TfpEditor *e) {   /* :227-394 */
         }
         push_undo(e, "the import", true, token), stepped = true;
         snprintf(line, sizeof line, "%.300s. Ctrl+Z undoes it", r.b.kind == TFP_ED_TEXT ? r.b.s : "Imported");
+        memset(&a, 0, sizeof a); a.key = e->weapon_key; a.text = action(e);
+        plain(e, TFP_ED_S_GET_ACTION, &a, &r);
+        if (valid(r.a.kind == TFP_ED_TABLE, &r.place)) { e->original = copy(&r.place); e->has_original = true; next = copy(&r.place); }
+        if (e->hand_ok) { TfpEdPlace hand; if (hand_fetch(e, &hand)) hand_next = e->hand_original = hand; }
+        report(e, line);
+      } else if (hit == B_RESTORE) {   /* not in retail: undo a Save all, Reset all or import from its backup file */
+        char line[400];
+        if (!confirmed) {
+          plain(e, TFP_ED_S_BACKUP_PREVIEW, NULL, &r);
+          if (!is_true(&r.a)) {
+            snprintf(line, sizeof line, "Restore backup: %.300s", r.b.kind == TFP_ED_TEXT ? r.b.s : "no backup to restore");
+            report(e, line);
+            return redraw(e, w, h);
+          }
+          snprintf(line, sizeof line, "Restore %.200s? Press again to replace everything saved", r.b.kind == TFP_ED_TEXT ? r.b.s : "the newest backup");
+          arm(e, B_RESTORE, line);
+          return redraw(e, w, h);
+        }
+        double token = 0;
+        if (!snapshot(e, "restore", &token, "nothing was restored")) return redraw(e, w, h);
+        plain(e, TFP_ED_S_BACKUP_APPLY, NULL, &r);
+        if (!is_true(&r.a)) {
+          snprintf(line, sizeof line, "Restore failed: %.300s", r.b.kind == TFP_ED_TEXT ? r.b.s : "the placements were not changed");
+          report(e, line);
+          return redraw(e, w, h);
+        }
+        push_undo(e, "the restore", true, token), stepped = true;
+        snprintf(line, sizeof line, "%.300s. Ctrl+Z undoes it", r.b.kind == TFP_ED_TEXT ? r.b.s : "Restored");
         memset(&a, 0, sizeof a); a.key = e->weapon_key; a.text = action(e);
         plain(e, TFP_ED_S_GET_ACTION, &a, &r);
         if (valid(r.a.kind == TFP_ED_TABLE, &r.place)) { e->original = copy(&r.place); e->has_original = true; next = copy(&r.place); }

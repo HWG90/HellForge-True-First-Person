@@ -363,11 +363,108 @@ static void export_import(const char *work) {
          "beyond the limits refused whole; settings.json unchanged\n");
 }
 
+/* Undoing a Save all or a Reset all from its backup file (the refused merge of 2026-12-07: the live run's
+ * work/tests/support-hand-live2.fz4DlN/made-support_hand.json kept the shared idle z -0.03 after an Import of the Save
+ * all backup). The backups taken before Save all, Reset all and an import record the complete tables ("complete": how many
+ * rows each holds, explicit zeros included), and Restore backup replaces the tables with them: afterwards the store
+ * exports byte for byte what it did before the change. The ordinary Import stays a merge. */
+static void backup_restore(const char *work) {
+  static TfpSettings s;
+  static TfpSettingsImport in;
+  static char backup[1 << 16], after[1 << 16];
+  char why[200];
+  const char *problem = NULL;
+  int changed = 0;
+  CHECK(tfp_settings_defaults(&s));
+  /* two weapons with their own placements (one with ADS too), one own hand offset, another weapon with none */
+  const TfpActionPlacement idle_a = {.15, .02, -.12, 0, 0, 0, TFP_PLACE_ALL}, ads_a = {0, .01, 0, 1, 0, 0, TFP_PLACE_ALL},
+                           idle_b = {.12, 0, -.1, 0, 2, 0, TFP_PLACE_ALL}, own_hand = {.01, 0, .02, 0, 0, 3, TFP_PLACE_ALL};
+  TfpActionProfile rows[2];
+  memset(rows, 0, sizeof rows);
+  rows[0].id = "5fecab819f96a3e8", rows[0].has = 1u << TFP_ACT_IDLE | 1u << TFP_ACT_ADS, rows[0].action[TFP_ACT_IDLE] = idle_a;
+  rows[0].action[TFP_ACT_ADS] = ads_a;
+  rows[1].id = "64ce3d03c0118296", rows[1].has = 1u << TFP_ACT_IDLE, rows[1].action[TFP_ACT_IDLE] = idle_b;
+  CHECK(tfp_settings_set(&s, TFP_SET_action_placements, tfp_settings_new_profiles(&s, rows, 2), &problem));
+  CHECK(tfp_settings_set_hand(&s, "5fecab819f96a3e8", TFP_ACT_IDLE, &own_hand, &problem));
+  /* the backup: global, the complete record, no "__all" anywhere yet */
+  const size_t nb = tfp_settings_write_export(&s, NULL, true, NULL, NULL, backup, sizeof backup, NULL);
+  CHECK(nb < sizeof backup && strstr(backup, "\"global\"") && strstr(backup, "\"complete\": {\"actions\": 2, \"older\": 0, \"support_hand\": 1, \"global\": true}"));
+  CHECK(!strstr(backup, "__all"));
+  {   /* an ordinary export records nothing of the kind */
+    static char plain[1 << 16];
+    tfp_settings_write_export(&s, NULL, false, NULL, NULL, plain, sizeof plain, NULL);
+    CHECK(!strstr(plain, "\"complete\""));
+  }
+  /* Save all on idle for both: "__all" rows, the action taken out of every weapon's own row (B's row goes) */
+  const TfpActionPlacement shared_hand = {0, 0, -.03, 0, 0, 0, TFP_PLACE_ALL}, shared_idle = {.1, 0, -.1, 0, 0, 0, TFP_PLACE_ALL};
+  CHECK(tfp_settings_set_hand(&s, "__all", TFP_ACT_IDLE, &shared_hand, &problem));
+  TfpActionProfile saved_all[2];
+  memset(saved_all, 0, sizeof saved_all);
+  saved_all[0] = rows[0], saved_all[0].has = 1u << TFP_ACT_ADS;
+  saved_all[1].id = "__all", saved_all[1].has = 1u << TFP_ACT_IDLE, saved_all[1].action[TFP_ACT_IDLE] = shared_idle;
+  CHECK(tfp_settings_set(&s, TFP_SET_action_placements, tfp_settings_new_profiles(&s, saved_all, 2), &problem));
+  double v[6];
+  const char *source = NULL;
+  CHECK(tfp_settings_read_export(backup, nb, &in, why, sizeof why) && in.complete && in.hands == 1);
+  /* Import merges (unchanged): the backup's own rows come back, but "__all" stays, so a weapon without its own offset keeps
+   * the shared one; that is why Import does not undo a Save all */
+  CHECK(tfp_settings_apply_import(&s, &in, &changed, &problem));
+  tfp_settings_hand(&s, "64ce3d03c0118296", TFP_ACT_IDLE, v, &source);
+  CHECK(v[2] == -.03 && !strcmp(source, "all"));
+  /* Restore backup replaces: every table exactly as before the Save all */
+  CHECK(tfp_settings_restore_backup(&s, &in, &changed, &problem) && changed == 4);
+  size_t na = tfp_settings_write_export(&s, NULL, true, NULL, NULL, after, sizeof after, NULL);
+  CHECK(na == nb && !memcmp(after, backup, nb));
+  tfp_settings_hand(&s, "64ce3d03c0118296", TFP_ACT_IDLE, v, &source);
+  CHECK(v[2] == 0 && !strcmp(source, "none"));
+  /* Reset all (empty tables, the default global, no hand offsets) and its backup restored: exactly as before again */
+  CHECK(tfp_settings_set(&s, TFP_SET_action_placements, tfp_settings_new_empty(&s, TFP_SETTINGS_PROFILES), &problem));
+  CHECK(tfp_settings_set(&s, TFP_SET_weapon_placements, tfp_settings_new_empty(&s, TFP_SETTINGS_PLACEMENTS), &problem));
+  CHECK(tfp_settings_put_hand(&s, NULL, &problem));
+  CHECK(tfp_settings_restore_backup(&s, &in, &changed, &problem));
+  na = tfp_settings_write_export(&s, NULL, true, NULL, NULL, after, sizeof after, NULL);
+  CHECK(na == nb && !memcmp(after, backup, nb));
+  /* the other way round: a backup of empty tables (explicit zeros) restored over saved ones empties them */
+  static char empty_backup[4096];
+  static TfpSettings bare;
+  CHECK(tfp_settings_defaults(&bare));
+  const size_t ne = tfp_settings_write_export(&bare, NULL, true, NULL, NULL, empty_backup, sizeof empty_backup, NULL);
+  CHECK(strstr(empty_backup, "\"complete\": {\"actions\": 0, \"older\": 0, \"support_hand\": 0, \"global\": true}"));
+  CHECK(tfp_settings_read_export(empty_backup, ne, &in, why, sizeof why) && in.complete && in.count == 0);
+  CHECK(tfp_settings_restore_backup(&s, &in, &changed, &problem) && !s.hand);
+  CHECK(s.field[TFP_SET_action_placements] && s.field[TFP_SET_action_placements]->count == 0);
+  tfp_settings_free(&bare);
+  /* an ordinary export, or a backup of a build before this one, is no complete record: Restore refuses it (Import merges it) */
+  static char plain[1 << 16];
+  CHECK(tfp_settings_read_export(backup, nb, &in, why, sizeof why));
+  const size_t np = tfp_settings_write_export(&s, NULL, false, NULL, NULL, plain, sizeof plain, NULL);
+  CHECK(tfp_settings_read_export(plain, np, &in, why, sizeof why) && !in.complete);
+  const TfpSettingsValue *untouched = s.field[TFP_SET_action_placements];
+  CHECK(!tfp_settings_restore_backup(&s, &in, &changed, &problem) && problem && strstr(problem, "Import") && s.field[TFP_SET_action_placements] == untouched);
+  /* a record that does not match the file (a weapon taken out by hand) refuses the file */
+  static char cut[1 << 16];
+  memcpy(cut, backup, nb + 1);
+  char *count = strstr(cut, "\"actions\": 2");
+  CHECK(count);
+  count[11] = '3';
+  CHECK(!tfp_settings_read_export(cut, nb, &in, why, sizeof why) && strstr(why, "complete"));
+  /* for tests/run-support-hand.sh: the build before reads (and merges) a backup with the record */
+  char path[600];
+  snprintf(path, sizeof path, "%s/backup-complete.json", work);
+  FILE *file = fopen(path, "wb");
+  CHECK(file && fwrite(backup, 1, nb, file) == nb);
+  fclose(file);
+  tfp_settings_free(&s);
+  printf("support hand: backups record the complete tables; Restore backup replaces them (Save all and Reset all undone byte for byte); "
+         "Import still merges; an export or an older backup is refused by Restore; a record that does not match refuses the file\n");
+}
+
 int main(int argc, char **argv) {
   maths();
   choice_and_ease();
   hand_file();
   export_import(argc > 1 ? argv[1] : ".");
+  backup_restore(argc > 1 ? argv[1] : ".");
   tfp_settings_free(&store);
   printf("support hand: %u checks passed\n", checks);
   return 0;

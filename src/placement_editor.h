@@ -68,6 +68,10 @@ typedef enum TfpEdCall {
   TFP_ED_S_HAND_PREVIEW,        /* args.flag: show args.place as the hand's offset now (false: stop; what is saved shows again) */
   TFP_ED_S_HAND_SAVE,           /* args.place, key, owner, flag = all weapons, text = action; a, b */
   TFP_ED_S_HAND_ROLLBACK,       /* the last TFP_ED_S_HAND_SAVE taken back (the weapon's save after it failed: no half saves); a, b */
+  /* Restore backup (asked only when TfpEdLook.hardened): the tables replaced by the newest backup's (tfp_settings_restore_backup),
+   * where Import merges an export into them. */
+  TFP_ED_S_BACKUP_PREVIEW,      /* read the newest backup file; a TRUE, b = what it holds; a FALSE, b = why (none, not a complete backup) */
+  TFP_ED_S_BACKUP_APPLY,        /* replace the tables with what the preview read; a TRUE, b = what was done; a FALSE, b = why */
   TFP_ED_CALLS
 } TfpEdCall;
 
@@ -171,7 +175,7 @@ bool tfp_editor_original_place(const TfpEditor *e, TfpEdPlace *out);
 /* Not in retail: whether a draft differs from what the editor opened with (the live-replace check). */
 bool tfp_editor_holds_draft(const TfpEditor *e);
 /* Not in retail (0.7.2): the hardened editor's state, for tests and the log. undo_depth: steps Undo can take back.
- * armed: the action waiting for its confirmation ("reset", "reset-all", "save-all", "cancel", "import"), NULL: none. */
+ * armed: the action waiting for its confirmation ("reset", "reset-all", "save-all", "cancel", "import", "restore"), NULL: none. */
 enum { TFP_ED_UNDO = 32 };
 #define TFP_ED_CONFIRM_S 3.0
 int tfp_editor_undo_depth(const TfpEditor *e);

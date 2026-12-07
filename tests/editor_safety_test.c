@@ -46,6 +46,8 @@ static bool save_all_flag, export_one;
 static double restored_token;
 /* the support hand (src/support_hand.h): what the host saves for idle and ads, and what the editor previews */
 static bool hand_on, hand_preview_on, hand_inert, save_fail;
+static bool backup_ok = true;
+static int backup_previews, backup_applies;
 static TfpEdPlace hand_before[2];
 static TfpEdPlace hand_saved[2], hand_preview, hand_written;
 static int hand_calls, hand_saves;
@@ -91,6 +93,18 @@ static bool ed_call(void *user, TfpEdCall which, const TfpEdArgs *a, TfpEdReply 
       r->a.kind = TFP_ED_TRUE; r->b.kind = TFP_ED_TEXT; snprintf(r->b.s, sizeof r->b.s, "export.json: 2 weapons, 3 placements");
       return true;
     case TFP_ED_S_IMPORT_APPLY: applies++; note("apply"); saved[0] = place(.2, .02, -.2); r->a.kind = TFP_ED_TRUE; return true;
+    case TFP_ED_S_BACKUP_PREVIEW:
+      backup_previews++; note("backup_preview");
+      r->b.kind = TFP_ED_TEXT;
+      if (!backup_ok) { r->a.kind = TFP_ED_FALSE; snprintf(r->b.s, sizeof r->b.s, "no .json file in placements\\backups"); return true; }
+      r->a.kind = TFP_ED_TRUE; snprintf(r->b.s, sizeof r->b.s, "before-save-all-20261207-120000.json: 3 weapons, 5 placements, 2 hand offsets");
+      return true;
+    case TFP_ED_S_BACKUP_APPLY:
+      backup_applies++; note("backup_apply");
+      saved[0] = place(.18, .03, -.1); hand_saved[0] = place(0, 0, -.01);
+      r->a.kind = TFP_ED_TRUE; r->b.kind = TFP_ED_TEXT;
+      snprintf(r->b.s, sizeof r->b.s, "Restored every saved placement and hand offset from before-save-all-20261207-120000.json");
+      return true;
     case TFP_ED_S_HAND_GET: hand_calls++; r->a.kind = TFP_ED_TABLE; r->place = hand_saved[action_of(a->text)]; return true;
     case TFP_ED_S_HAND_PREVIEW: hand_calls++; hand_preview_on = a->flag; if (a->flag) hand_preview = a->place; r->a.kind = TFP_ED_TRUE; return true;
     case TFP_ED_S_HAND_SAVE:
@@ -270,6 +284,30 @@ int main(void) {
   ctrl_z();
   CHECK(restores == 2 && same(&live, &start));
 
+  /* Restore backup: a preview of the newest backup first (weapons and hand offsets counted), nothing applied; the second
+   * press backs up what is there now and then replaces everything with the backup; Ctrl+Z undoes the restore. */
+  calls[0] = 0;
+  CHECK(text_of("Restore") && text_of("Restore")->color == TFP_ED_COLOR_TEXT);
+  press("Restore");
+  CHECK(backup_previews == 1 && backup_applies == 0 && !strcmp(tfp_editor_armed(ed), "restore") && same(&live, &start));
+  CHECK(strstr(last_log(), "3 weapons") && strstr(last_log(), "2 hand offsets") && strstr(last_log(), "again") && strstr(last_log(), "replace"));
+  CHECK(text_of("Confirm?") && button_of(text_of("Confirm?"))->color == TFP_ED_COLOR_DANGER);
+  press("Confirm?");
+  CHECK(!strcmp(calls, "backup_preview;snapshot;backup_apply;") && backup_applies == 1 && fabs(live.v[0] - .18) < 1e-12);
+  CHECK(strstr(log_text[(nlog - 2) % 64], "backups/restore.json") && strstr(last_log(), "Restored") && strstr(last_log(), "Ctrl+Z"));
+  CHECK(tfp_editor_undo_depth(ed) == 1);
+  ctrl_z();
+  CHECK(restores == 3 && restored_token == 40 + snapshots && same(&live, &start) && tfp_editor_undo_depth(ed) == 0);
+  /* no backup to restore: said, not armed; a refused backup of what is there now refuses the restore */
+  backup_ok = false;
+  press("Restore");
+  CHECK(!tfp_editor_armed(ed) && backup_applies == 1 && strstr(last_log(), "Restore backup: no .json file"));
+  backup_ok = true; snapshot_ok = false;
+  press("Restore"); press("Confirm?");
+  CHECK(backup_applies == 1 && same(&live, &start) && strstr(last_log(), "disk full") && strstr(last_log(), "nothing was restored"));
+  snapshot_ok = true;
+  saved[0] = start;
+
   /* Focus lost: paused, not cancelled; nothing moves; back in focus the keys work again once released. */
   focused = false; held[39] = true; frames(30);
   CHECK(active() && same(&live, &start) && strstr(last_log(), "paused"));
@@ -327,6 +365,23 @@ int main(void) {
   CHECK(text_of("Edit: weapon") && hand_preview_on && same(&hand_preview, &hand_saved[0]) && !tfp_editor_hand_mode(ed));
   CHECK(ndrawn <= TFP_ED_COMMANDS);
   for (int i = 0; i < ndrawn; i++) CHECK(drawn[i].x + drawn[i].w <= 1920 && drawn[i].color <= TFP_ED_COLOR_DANGER);
+  /* five buttons on the second row (Undo, Export, Import, Restore, Edit): each inside the panel, none over the next */
+  {
+    const char *row[5] = {"Undo (0)", "Export", "Import", "Restore", "Edit: weapon"};
+    for (int i = 0; i < 5; i++) {
+      const TfpEdCommand *b = button_of(text_of(row[i]));
+      CHECK(b && b->x >= drawn[0].x && b->x + b->w <= drawn[0].x + drawn[0].w);
+      if (i) CHECK(b->x >= button_of(text_of(row[i - 1]))->x + button_of(text_of(row[i - 1]))->w);
+    }
+  }
+  /* Restore backup brings the hand's saved offset back with the weapon's */
+  press("Restore"); press("Confirm?");
+  CHECK(same(&hand_preview, &hand_saved[0]) && fabs(hand_saved[0].v[2] + .01) < 1e-12 && fabs(live.v[0] - .18) < 1e-12);
+  ctrl_z();
+  hand_saved[0] = place(.01, 0, 0); saved[0] = place(.15, .05, -.12);
+  key(27); tfp_editor_free(ed);
+  open_editor();
+  CHECK(same(&live, &weapon0) && same(&hand_preview, &hand_saved[0]));
   press("Edit: weapon");
   CHECK(tfp_editor_hand_mode(ed) && text_of("Edit: hand") && text_of("Edit: hand")->color == TFP_ED_COLOR_ACCENT && text_with("(support hand)"));
   CHECK(text_with("Hand: Right +1.0 cm") && tfp_editor_undo_depth(ed) == 1);
@@ -408,14 +463,21 @@ int main(void) {
   hand_inert = true;
   open_editor();
   CHECK(!text_with("Align left hand to grip"));   /* the weapon's mode: nothing about the hand */
+  const TfpEdCommand weapon_footer = drawn[ndrawn - 1];   /* the footer: the last item drawn, under the panel */
+  CHECK(weapon_footer.is_text && strstr(weapon_footer.text, "Save weapon / all"));
   press("Edit: weapon");
   CHECK(text_with("Align left hand to grip is off") && strstr(last_log(), "Align left hand to grip is off"));
+  /* the footer itself says so (not only the status line): the whole sentence, where the footer is drawn, in its role */
+  {
+    const TfpEdCommand *footer = text_of("Align left hand to grip is off: the hand's offset does nothing");
+    CHECK(footer && footer == &drawn[ndrawn - 1] && footer->x == weapon_footer.x && footer->y == weapon_footer.y && footer->color == weapon_footer.color);
+  }
   key(27); tfp_editor_free(ed);
   hand_inert = false;
   /* retail's editor never asks, whatever the host offers */
   hardened = false; hand_calls = 0;
   open_editor(); CHECK(!text_with("Edit:") && hand_calls == 0); key(27); tfp_editor_free(ed);
 
-  printf("editor safety: %u checks passed (confirmations, undo, export and import, focus pause, coarse and fine steps, the support hand)\n", checks);
+  printf("editor safety: %u checks passed (confirmations, undo, export and import, Restore backup, focus pause, coarse and fine steps, the support hand and its footer)\n", checks);
   return 0;
 }

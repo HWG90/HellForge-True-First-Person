@@ -26,7 +26,8 @@ typedef struct Ed {
   struct { double token; const TfpSettingsValue *field[3], *hand; } snaps[TFP_ED_UNDO];
   int nsnaps;
   double tokens;
-  TfpSettingsImport *pending;  /* what the last import preview read; NULL: none */
+  TfpSettingsImport *pending;  /* what the last import (or Restore backup) preview read; NULL: none */
+  bool pending_backup;         /* the preview was Restore backup's: only its apply takes it, and Import's only an import's */
   char pending_name[160];
   char reply[400];
   /* the support hand (src/support_hand.h): the editor's preview of the hand's offset, drawn instead of what is saved */
@@ -254,38 +255,58 @@ static void export_file(Ed *st, bool one, const TfpEdValue *key, TfpEdReply *rep
   say(st, "Placement editor: %s", st->reply);
   reply_text(reply, true, st->reply);
 }
-static void import_preview(Ed *st, TfpEdReply *reply) {
+/* Import's and Restore backup's preview: the newest file of the folder read, not applied. backup: Restore backup's (the
+ * file must be a complete backup; its name without the folder). */
+static void preview(Ed *st, bool backup, TfpEdReply *reply) {
   static char text[TFP_SETTINGS_MAX];
   char why[200] = "";
+  const char *folder = backup ? TFP_EDITOR_BACKUPS : TFP_EDITOR_EXPORTS;
   if (!st->p.file_newest) { reply_text(reply, false, "this build cannot read files"); return; }
   if (!st->pending && !(st->pending = malloc(sizeof *st->pending))) { reply_text(reply, false, "out of memory"); return; }
-  const size_t n = st->p.file_newest(st->p.user, TFP_EDITOR_EXPORTS, st->pending_name, sizeof st->pending_name, text, sizeof text, why, sizeof why);
-  if (!n) { free(st->pending); st->pending = NULL; reply_text(reply, false, why[0] ? why : "no .json file in the placements folder"); return; }
+  const size_t n = st->p.file_newest(st->p.user, folder, st->pending_name, sizeof st->pending_name, text, sizeof text, why, sizeof why);
+  if (!n) { free(st->pending); st->pending = NULL; reply_text(reply, false, why[0] ? why : backup ? "no backup yet" : "no .json file in the placements folder"); return; }
+  const char *slash = strrchr(st->pending_name, '\\');
+  const char *shown = backup && slash ? slash + 1 : st->pending_name;
   if (!tfp_settings_read_export(text, n, st->pending, why, sizeof why)) {
     free(st->pending); st->pending = NULL;
-    snprintf(st->reply, sizeof st->reply, "%.150s is not a placement export: %.200s", st->pending_name, why);
+    snprintf(st->reply, sizeof st->reply, "%.150s is not a placement %s: %.200s", shown, backup ? "backup" : "export", why);
     reply_text(reply, false, st->reply);
     return;
   }
-  size_t used = (size_t)snprintf(st->reply, sizeof st->reply, "%.120s: %zu weapon%s, %zu placement%s", st->pending_name, st->pending->count,
-                                 st->pending->count == 1 ? "" : "s", st->pending->placements, st->pending->placements == 1 ? "" : "s");
-  for (size_t i = 0; i < st->pending->count && i < 2 && used < sizeof st->reply; i++)
-    used += (size_t)snprintf(st->reply + used, sizeof st->reply - used, "%s%.40s", i ? ", " : " (", st->pending->names[i][0] ? st->pending->names[i] : st->pending->ids[i]);
-  if (st->pending->count > 2 && used < sizeof st->reply) used += (size_t)snprintf(st->reply + used, sizeof st->reply - used, ", +%zu", st->pending->count - 2);
-  if (st->pending->count && used < sizeof st->reply) snprintf(st->reply + used, sizeof st->reply - used, ")");
-  say(st, "Placement editor: import preview: %s", st->reply);
+  if (backup && !st->pending->complete) {
+    free(st->pending); st->pending = NULL;
+    snprintf(st->reply, sizeof st->reply, "%.150s was written before backups recorded whole tables: Import merges it", shown);
+    reply_text(reply, false, st->reply);
+    return;
+  }
+  st->pending_backup = backup;
+  const TfpSettingsImport *in = st->pending;
+  size_t used = (size_t)snprintf(st->reply, sizeof st->reply, "%.120s: %zu weapon%s, %zu placement%s, %zu hand offset%s", shown, in->count,
+                                 in->count == 1 ? "" : "s", in->placements, in->placements == 1 ? "" : "s", in->hands, in->hands == 1 ? "" : "s");
+  for (size_t i = 0; !backup && i < in->count && i < 2 && used < sizeof st->reply; i++)
+    used += (size_t)snprintf(st->reply + used, sizeof st->reply - used, "%s%.40s", i ? ", " : " (", in->names[i][0] ? in->names[i] : in->ids[i]);
+  if (!backup && in->count > 2 && used < sizeof st->reply) used += (size_t)snprintf(st->reply + used, sizeof st->reply - used, ", +%zu", in->count - 2);
+  if (!backup && in->count && used < sizeof st->reply) snprintf(st->reply + used, sizeof st->reply - used, ")");
+  say(st, "Placement editor: %s preview: %s", backup ? "Restore backup" : "import", st->reply);
   reply_text(reply, true, st->reply);
 }
-static void import_apply(Ed *st, TfpEdReply *reply) {
-  st->hand_undoable = false;
+static void apply_pending(Ed *st, bool backup, TfpEdReply *reply) {
   TfpSettings *store = tfp_wire_settings(st->w);
   int changed = 0;
   const char *why = NULL;
-  if (!st->pending) { reply_text(reply, false, "nothing was previewed"); return; }
+  if (!st->pending || st->pending_backup != backup) { reply_text(reply, false, "nothing was previewed"); return; }
   if (!store) { reply_text(reply, false, "the settings are not loaded"); return; }
-  if (!tfp_settings_apply_import(store, st->pending, &changed, &why)) { reply_text(reply, false, why ? why : "the settings refused the placements"); return; }
+  st->hand_undoable = false;
+  if (!(backup ? tfp_settings_restore_backup(store, st->pending, &changed, &why) : tfp_settings_apply_import(store, st->pending, &changed, &why))) {
+    reply_text(reply, false, why ? why : "the settings refused the placements");
+    return;
+  }
   revised(st);
-  snprintf(st->reply, sizeof st->reply, "Imported %zu weapon%s from %.150s", st->pending->count, st->pending->count == 1 ? "" : "s", st->pending_name);
+  if (backup) {
+    const char *slash = strrchr(st->pending_name, '\\');
+    snprintf(st->reply, sizeof st->reply, "Restored every saved placement and hand offset from %.150s", slash ? slash + 1 : st->pending_name);
+  } else
+    snprintf(st->reply, sizeof st->reply, "Imported %zu weapon%s from %.150s", st->pending->count, st->pending->count == 1 ? "" : "s", st->pending_name);
   say(st, "Placement editor: %s", st->reply);
   free(st->pending); st->pending = NULL;
   reply_text(reply, true, st->reply);
@@ -483,8 +504,10 @@ static bool host_call(void *user, TfpEdCall which, const TfpEdArgs *a, TfpEdRepl
     case TFP_ED_S_SNAPSHOT: snapshot(st, a->text, reply); return true;
     case TFP_ED_S_RESTORE: restore(st, a->number, reply); return true;
     case TFP_ED_S_EXPORT: export_file(st, a->flag, &a->key, reply); return true;
-    case TFP_ED_S_IMPORT_PREVIEW: import_preview(st, reply); return true;
-    case TFP_ED_S_IMPORT_APPLY: import_apply(st, reply); return true;
+    case TFP_ED_S_IMPORT_PREVIEW: preview(st, false, reply); return true;
+    case TFP_ED_S_IMPORT_APPLY: apply_pending(st, false, reply); return true;
+    case TFP_ED_S_BACKUP_PREVIEW: preview(st, true, reply); return true;
+    case TFP_ED_S_BACKUP_APPLY: apply_pending(st, true, reply); return true;
     default: return true;   /* LUT_STATUS and V_REFRESH_FONT are never asked: look() offers neither */
   }
 }

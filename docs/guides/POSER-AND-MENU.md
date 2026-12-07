@@ -244,7 +244,7 @@ A `Test:` line says when it is on. The `Aim:` line is the same either way.
 | Arrow keys (held) | Right / left and up / down: 15 cm a second |
 | Shift | Fine steps (a tenth) |
 | Ctrl (0.7.2) | Coarse steps (four times) |
-| Ctrl+Z, Undo (0.7.2) | One step back: a drag, a held arrow, turns of the wheel, an action switch, a reset, Reset all or an import (up to 32) |
+| Ctrl+Z, Undo (0.7.2) | One step back: a drag, a held arrow, turns of the wheel, an action switch, a reset, Reset all, an import or a restore (up to 32) |
 | Save weapon / Enter | Saves this action for this weapon and closes |
 | Save all | Saves this action for all weapons and closes. Asks first (0.7.2), and backs up the saved placements before saving |
 | Cancel / Esc | Closes and puts the placement back. With edits made, asks first (0.7.2): press again |
@@ -253,7 +253,8 @@ A `Test:` line says when it is on. The `Aim:` line is the same either way.
 | Reset all | Clears every saved placement the editor manages (retail's rule). Asks first (0.7.2), backs up first, Ctrl+Z undoes it |
 | Export (0.7.2) | Writes every weapon's saved placements to a new file; Shift+Export only the weapon in your hands |
 | Edit: weapon / Edit: hand (support hand) | Switches what the mouse, wheel and arrows move: the weapon's placement, or the left hand's offset on the weapon (below) |
-| Import (0.7.2) | Reads the newest export file and says what it holds; press again to apply it (backed up first; Ctrl+Z undoes it) |
+| Import (0.7.2) | Reads the newest export file and says what it holds; press again to merge it in (backed up first; Ctrl+Z undoes it) |
+| Restore (support hand) | Reads the newest backup and says what it holds; press again to put everything back exactly as it was then (backed up first; Ctrl+Z undoes it) |
 | Click on a category header of the list | Folds or unfolds that category (round 53, below) |
 | Wheel over the list | Scrolls the list instead of moving the depth |
 
@@ -264,18 +265,29 @@ Limits are retail's: 50 cm on each axis, 90 degrees on each angle. A weapon swap
 A tester lost his poses to a Reset he did not mean to press, and asked for a confirmation on everything destructive, an
 undo and an export of his weapon positions. With the user's "harder to break and smoother to edit":
 
-- **Confirmations.** Reset, Reset all, Save all, Import, and Cancel or Esc when there are edits, do nothing on the first
+- **Confirmations.** Reset, Reset all, Save all, Import, Restore, and Cancel or Esc when there are edits, do nothing on the first
   press: the button then reads **Confirm?** with a `danger` outline and the status line says what the second press
   will do. Press it again within 3 seconds to go on. The wait running out, Esc, or any other button cancels the
   question and nothing changes. Save weapon and Enter save at once: they only write the action and weapon you are on.
 - **Undo.** The editor keeps the last 32 steps of the session (until it closes): a drag, a held arrow or a run of wheel
-  notches is one step (it ends when the input has been still for 0.3 s); an action switch, a Reset, Reset all and an
-  import are a step each. Ctrl+Z or the **Undo (n)** button takes the newest one back. Reset all and an import are
-  undone by putting back the saved placements as they were (the store's values never change once made, so the editor's
-  binder keeps them, `src/wire_editor.c`).
-- **Backups.** Before Reset all, Save all or an import the saved placements are written to a new file in
-  `placements\backups\` (`before-reset-all-<date>-<time>.json` and so on) in the user folder. If that file cannot be
-  written the action is refused. To bring one back, move it up into `placements\` and Import it.
+  notches is one step (it ends when the input has been still for 0.3 s); an action switch, a Reset, Reset all, an
+  import and a restore are a step each. Ctrl+Z or the **Undo (n)** button takes the newest one back. Reset all, an
+  import and a restore are undone by putting back the saved placements as they were (the store's values never change
+  once made, so the editor's binder keeps them, `src/wire_editor.c`).
+- **Backups.** Before Reset all, Save all, an import or a restore the saved placements and the support hand's offsets
+  are written to a new file in `placements\backups\` (`before-reset-all-<date>-<time>.json`, `before-save-all-...`,
+  `before-import-...`, `before-restore-...`) in the user folder. If that file cannot be written the action is refused.
+  A backup holds the whole tables, the shared (`"__all"`) rows included, and a `"complete"` record of how many rows each
+  table holds (zeros too), so it can put back exactly what was there.
+- **Undoing a change once the editor has closed: Restore, not Import.** Ctrl+Z only reaches the steps of the open
+  editor. Later, press **Restore**: it reads the newest file in `placements\backups\`, says what it holds
+  (`before-save-all-<date>-<time>.json: 22 weapons, 46 placements, 3 hand offsets`) and on the second press replaces
+  every saved placement and every hand offset with the backup's: what Save all or Reset all took out comes back, and what
+  Save all put in (the shared placement and the shared hand offset) goes. It backs up first (`before-restore-...`), so
+  Ctrl+Z, or a second Restore of that newest backup, takes it back. For an older backup, move the newer ones out of
+  `placements\backups\` first. A backup written by a build before this one has no `"complete"` record and is refused
+  (it can still be Imported, as a merge). **Import merges**, so it cannot undo a Save all: the shared row the Save all
+  wrote is not in the backup, and an import leaves alone what the file does not name.
 - **Export.** Writes `placements\export-<date>-<time>.json` (Shift+Export: `export-<weapon name>-<date>-<time>.json`,
   only the weapon in your hands) in the user folder, beside `settings.json`:
   `%LOCALAPPDATA%\Goose\HellForge\TrueFirstPerson\`. A file is never written over. The format is readable, with each
@@ -299,11 +311,13 @@ undo and an export of his weapon positions. With the user's "harder to break and
   ```
 
   The name and category are for people: an import goes by the key. `"older"` holds a placement saved by a build before
-  action placements; a backup also holds `"global"`.
+  action placements; a backup also holds `"global"` and the `"complete"` record (builds before it skip both members when
+  importing it).
 - **Import.** Reads the newest `.json` directly in `placements\` (a file someone sent you: put it there) and says what it
-  holds (`<file>: 3 weapons, 5 placements (AR-23 Liberator, SG-225 Breaker, +1)`). Nothing changes until the second
-  press. Then each weapon's actions in the file replace that weapon's same actions; its other actions and every weapon
-  the file does not name stay as they are. A file that is not an export, names an action this build does not know, or
+  holds (`<file>: 3 weapons, 5 placements, 2 hand offsets (AR-23 Liberator, SG-225 Breaker, +1)`). Nothing changes
+  until the second press. Then each weapon's actions in the file replace that weapon's same actions; its other actions
+  and every weapon the file does not name stay as they are (a merge: use it to bring in someone's placements, and
+  Restore to undo a change of your own). A file that is not an export, names an action this build does not know, or
   holds a placement the editor could not save (beyond 50 cm or 90 degrees) is refused whole.
 - **settings.json is unchanged:** placements are saved in it as before, and every build since 0.6.0-feel.1 reads it.
 - **Smoother editing:** Ctrl for coarse steps beside Shift for fine; the help lines name Ctrl+Z, Enter and Esc; the
@@ -314,7 +328,7 @@ undo and an export of his weapon positions. With the user's "harder to break and
 the file, the import's merge and its refusals; `tests/run-wire-feel.sh` checks the binder's files, backups and undo
 through the real settings store. Retail's comparison (`tests/run-vectors-placement-editor.sh`) is unchanged: the binder
 switches these on (`TfpEdLook.hardened`), and with it off the editor is retail's, call for call. The panel is 34 px
-taller for the second row of buttons (Undo, Export, Import), and the list of saved placements under it starts 34 px
+taller for the second row of buttons (Undo, Export, Import, and since the support hand Restore and Edit: weapon), and the list of saved placements under it starts 34 px
 lower.
 
 **Seen in the game (2026-12-07, build e791833, devnew/light 1280x720, Riggs' Room, the fitted BR-14 Adjudicator in
@@ -346,12 +360,16 @@ to go back to the weapon; the hand's draft is kept.
   second), turns half as fast; Shift fine, Ctrl coarse. At most 15 cm and 45 degrees each way.
 - **Which offset applies:** the same order as the weapon's placements: the weapon's own for the action; else the one
   saved with Save all for the action; else the weapon's own on Idle (so one offset saved on Idle covers the whole
-  weapon); else the one saved with Save all on Idle; else none. (Unlike the weapon's ADS placement, the hand's ADS
-  falls back to Idle too: the hand's offset is along the gun in every action.)
+  weapon); else the one saved with Save all on Idle; else none. **A deliberate difference from the weapon's
+  placements:** the weapon's ADS placement never falls back to Idle (ADS has its own sight picture), but the hand's ADS
+  does, like every other action: the hand's offset is along the gun's own axes, so the same offset fits the gun in
+  every action, ADS included. Save one on ADS to give ADS its own.
 - **Save weapon / Enter** saves the hand's offset (when you changed it) and then the weapon's placement; **Save all**
   saves both for every weapon (it asks first and backs up first, as before) and, like the weapon's Save all, takes that
-  action's own offset off every weapon, so each one then reads the shared one. To undo a Save all, Import its backup
-  (above). If the weapon's placement cannot be saved, the hand's offset is not kept either: nothing is half saved.
+  action's own offset off every weapon, so each one then reads the shared one. To undo a Save all, press Ctrl+Z while
+  the editor is open, or later **Restore** (above), which puts back the backup taken before it exactly; not Import,
+  which merges and so keeps the shared offset. If the weapon's placement cannot be saved, the hand's offset is not
+  kept either: nothing is half saved.
   **Cancel / Esc / Page Up** drop both drafts; they ask first only when something was edited (switching between
   weapon and hand alone is not an edit).
 - **Reset** in the hand's mode previews no offset and leaves the weapon alone; **Reset all** takes out every hand

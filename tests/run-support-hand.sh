@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The support hand's offset (src/support_hand.h): maths, choice, ease, support_hand.json, export and import (tests/support_hand_test.c),
-# then the build before it (1c54cd2, 0.7.2) reading what this build writes: settings.json with offsets saved, and an export
-# carrying "support_hand".
+# then the build before it (1c54cd2, 0.7.2) reading what this build writes: settings.json with offsets saved, an export
+# carrying "support_hand", and a backup carrying the "complete" record of Restore backup.
 set -euo pipefail
 TFP_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TFP_CC="${CC:-cc}"
@@ -25,7 +25,10 @@ if git -C "$TFP_ROOT" cat-file -e "$TFP_OLD:src/tfp_settings.c" 2>/dev/null; the
   "$TFP_WORK/old_loader_check" "$TFP_WORK/settings-with-hand.json"
   "$TFP_WORK/old_export_check" "$TFP_WORK/export-with-hand.json" | tee "$TFP_WORK/old-import.txt"
   grep -q "read 3 weapons" "$TFP_WORK/old-import.txt"
-  echo "support hand: the build before ($TFP_OLD) reads the settings.json this build writes with offsets saved, and imports its export"
+  # a backup with the "complete" record (Restore backup's): the build before skips the record and imports it as a merge
+  "$TFP_WORK/old_export_check" "$TFP_WORK/backup-complete.json" | tee "$TFP_WORK/old-backup.txt"
+  grep -q "read 2 weapons" "$TFP_WORK/old-backup.txt"
+  echo "support hand: the build before ($TFP_OLD) reads the settings.json this build writes with offsets saved, and imports its export and its backup"
 else
   echo "support hand: commit $TFP_OLD is not in this clone; the build before was not run on the files"
 fi

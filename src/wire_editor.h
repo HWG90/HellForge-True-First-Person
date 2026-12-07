@@ -43,7 +43,7 @@ typedef struct TfpEditorPlatform {
    * NULL: the platform shows no list. */
   void (*weapons)(void *user, const TfpEwWeapon *list, int count);
   /* 0.7.2 (editor hardening): files in the mod's user folder, the one settings.json is saved in, for Export, Import and
-   * the backups taken before Reset all, Save all and an import. NULL: the editor has no export, import or backup (and so
+   * the backups taken before Reset all, Save all, an import and a restore. NULL: the editor has no export, import or backup (and so
    * refuses Reset all, Save all and Import). Folders are relative to the user folder, a backslash between names.
    * file_create: a new file <folder>\<prefix>-<local date and time>.json (another suffix when that name is taken: a file is
    * never written over), the folder made when needed; *made: its name relative to the user folder. false: `why`.

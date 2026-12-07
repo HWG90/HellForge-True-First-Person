@@ -653,7 +653,7 @@ int main(void) {
     CHECK(tfp_settings_set(store, TFP_SET_action_placements, tfp_settings_new_profiles(store, changed, 1), &why));
     CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_IMPORT_APPLY, NULL, &r) && r.a.kind == TFP_ED_FALSE);       /* nothing previewed */
     CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_IMPORT_PREVIEW, NULL, &r) && r.a.kind == TFP_ED_TRUE && strstr(r.b.s, "export-sg-225-breaker-") &&
-          strstr(r.b.s, "1 weapon, 2 placements (SG-225 Breaker)"));
+          strstr(r.b.s, "1 weapon, 2 placements, 0 hand offsets (SG-225 Breaker)"));
     CHECK(store->field[TFP_SET_action_placements]->profiles[0].action[TFP_ACT_IDLE].x == .05);           /* a preview changes nothing */
     CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_IMPORT_APPLY, NULL, &r) && r.a.kind == TFP_ED_TRUE && strstr(r.b.s, "Imported 1 weapon from"));
     CHECK(store->field[TFP_SET_action_placements]->count == 1 && store->field[TFP_SET_action_placements]->profiles[0].action[TFP_ACT_IDLE].x == .1);
@@ -733,6 +733,43 @@ int main(void) {
     CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_RESTORE, &a, &r) && r.a.kind == TFP_ED_TRUE);
     tfp_settings_hand(store, "64ce3d03c0118296", TFP_ACT_IDLE, v, &source);
     CHECK(v[2] == .05 && !strcmp(source, "own"));
+    /* The refused merge (2026-12-07): with the editor closed in between (no undo token), Import of the Save all backup
+     * kept the shared offset. Restore backup replaces the tables from the newest backup: exactly the state before. */
+    {
+      memset(&a, 0, sizeof a); a.text = "save-all";
+      CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_SNAPSHOT, &a, &r) && r.a.kind == TFP_ED_NUMBER);
+      const int backup = files.count - 1;
+      CHECK(strstr(files.text[backup], "\"complete\": {"));
+      a = own_save; a.flag = true; a.place.v[2] = -.03;
+      CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_HAND_SAVE, &a, &r) && r.a.kind == TFP_ED_TRUE);
+      tfp_settings_hand(store, "28131d96503b1846", TFP_ACT_IDLE, v, &source);
+      CHECK(v[2] == -.03 && !strcmp(source, "all"));
+      CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_BACKUP_APPLY, NULL, &r) && r.a.kind == TFP_ED_FALSE);     /* nothing previewed */
+      CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_BACKUP_PREVIEW, NULL, &r) && r.a.kind == TFP_ED_TRUE);
+      CHECK(strstr(r.b.s, "before-save-all-") && !strstr(r.b.s, "placements\\") && strstr(r.b.s, " weapons, ") && strstr(r.b.s, ", 1 hand offset"));
+      CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_IMPORT_APPLY, NULL, &r) && r.a.kind == TFP_ED_FALSE);     /* a backup's preview is not an import's */
+      CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_BACKUP_PREVIEW, NULL, &r) && r.a.kind == TFP_ED_TRUE);
+      CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_BACKUP_APPLY, NULL, &r) && r.a.kind == TFP_ED_TRUE && strstr(r.b.s, "Restored"));
+      tfp_settings_hand(store, "28131d96503b1846", TFP_ACT_IDLE, v, &source);
+      CHECK(v[2] == 0 && !strcmp(source, "none"));
+      tfp_settings_hand(store, "64ce3d03c0118296", TFP_ACT_IDLE, v, &source);
+      CHECK(v[2] == .05 && !strcmp(source, "own"));
+      /* every table as it was: a backup taken now holds what the one before Save all held, byte for byte */
+      memset(&a, 0, sizeof a); a.text = "check";
+      CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_SNAPSHOT, &a, &r) && r.a.kind == TFP_ED_NUMBER);
+      CHECK(files.length[files.count - 1] == files.length[backup] && !memcmp(files.text[files.count - 1], files.text[backup], files.length[backup]));
+      /* an import's preview is not a backup's either; and the import preview counts the hand offsets */
+      memset(&a, 0, sizeof a);
+      CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_EXPORT, &a, &r) && r.a.kind == TFP_ED_TRUE);
+      CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_IMPORT_PREVIEW, NULL, &r) && r.a.kind == TFP_ED_TRUE && strstr(r.b.s, ", 1 hand offset ("));
+      CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_BACKUP_APPLY, NULL, &r) && r.a.kind == TFP_ED_FALSE);
+      /* a backup without the record (an earlier build's) is refused: Import merges it */
+      static const char older[] = "{\"format\": \"true-first-person-placements\", \"version\": 1, \"weapons\": []}";
+      files.text[files.count] = malloc(sizeof older); memcpy(files.text[files.count], older, sizeof older);
+      files.length[files.count] = sizeof older - 1;
+      snprintf(files.name[files.count++], sizeof files.name[0], "placements\\backups\\before-import-old.json");
+      CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_BACKUP_PREVIEW, NULL, &r) && r.a.kind == TFP_ED_FALSE && strstr(r.b.s, "Import merges"));
+    }
     /* "Align left hand to grip" off: the editor is told the offset does nothing (it says so in the hand's mode) */
     TfpEdLook look;
     CHECK(tfp_wire_editor_look(&wire, &look) && look.support_hand && !look.support_hand_inert);
@@ -754,6 +791,6 @@ int main(void) {
   }
   tfp_wire_set_memo(&wire, false);
   printf("wire feel: %u checks passed (all five module binders joined with no game: enable, 90 frames, F11 refused, the placement editor opened and refused, disable, what a live replace finds held; the motion "
-         "binder's shapes and presentation calls; the markers table; the Feel line; the laps and parts; the memo switch, on by default; the editor's list of saved placements; 0.7.2's export, import, backups and undo; the support hand's get, preview, save, Save all, its undo and the rollback of a half save)\n", checks);
+         "binder's shapes and presentation calls; the markers table; the Feel line; the laps and parts; the memo switch, on by default; the editor's list of saved placements; 0.7.2's export, import, backups and undo; the support hand's get, preview, save, Save all, its undo, Restore backup and the rollback of a half save)\n", checks);
   return 0;
 }
