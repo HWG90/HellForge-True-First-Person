@@ -3050,8 +3050,9 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
       (d.grip.reload_retention == TFP_RELOAD_GRIP_ACQUIRING ||
        (first_reload_draw && (empty_magazine || eruptor_bolt_only)));
   const bool retained = !acquiring && tfp_reload_retain_grip(&d.grip.reload_retention, reloading, seated, retention_gap);
-  const bool aimed_liberator_raise = aiming && d.grip.fingers.wrapped_liberator_grip && d.grip.fingers.fitted_grasp;
-  if (aimed_liberator_raise && same_rifle_redraw_pending(u, d.now)) d.grip.raising_fitted_weapon = true;
+  const bool liberator_fitted_grasp = d.grip.fingers.wrapped_liberator_grip && d.grip.fingers.fitted_grasp;
+  const bool aimed_liberator_raise = aiming && liberator_fitted_grasp;
+  if (liberator_fitted_grasp && same_rifle_redraw_pending(u, d.now)) d.grip.raising_fitted_weapon = true;
   if (acquiring) {
     d.grip.reload_retention = TFP_RELOAD_GRIP_ACQUIRING;
     d.grip.hip_reload_at = 0;
