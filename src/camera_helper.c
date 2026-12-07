@@ -2387,7 +2387,13 @@ void tfp_camera_setter_from(uint64_t caller, void *camera, uint32_t unit, const 
                 const bool keep = tick-policy.eye_hold_started <= 2500.0 && (policy.control_mask == 2
                     || (policy.control_mask == 0 && tick >= policy.eye_swap_tick && tick-policy.eye_swap_tick <= idle));
                 /* A different weapon is coming up and its eye is known: glide there during the swap. */
-                const float *incoming = keep && (policy.weapon_key != policy.native_weapon_key || policy.eye_returning) ? return_eye(&policy, policy.weapon_key) : NULL;
+                /* Unlocked this is retail's glide (cpp eye memory): any entry of the incoming weapon is a destination,
+                 * one made for the body node alone (no eye yet, zero delta) too. Only the lock waits for a learned eye
+                 * (return_eye, 1689154); tests/diff_camera_helper.cpp compares the unlocked path with retail. */
+                const bool swapping = keep && (policy.weapon_key != policy.native_weapon_key || policy.eye_returning);
+                const EyeMemory *incoming_entry = swapping && !policy.lock_now ? eye_memory_find(policy.weapon_key) : NULL;
+                const float *incoming = !swapping ? NULL : policy.lock_now ? return_eye(&policy, policy.weapon_key)
+                    : incoming_entry ? incoming_entry->delta : NULL;
                 /* (Beyond retail, in a frame the lock holds: a way of up to 0.2625 m is glided from rest to rest, so its
                  * first frame is no jump for the continuity to take up; a longer one is retail's there too. And an eye
                  * that is under way when there is no eye to go to any more comes to rest, it does not stop in the

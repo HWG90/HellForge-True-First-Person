@@ -1151,6 +1151,24 @@ int main() {
     else CHECK(distance3(g.body, held) < .001f);
     g.end();
   }
+  // Unlocked, the swap is retail's: retail glides to the incoming weapon's memory entry even when that entry was
+  // made for the body node alone (its eye is zero), so the eye goes back to the head eye. Only the lock's own glide
+  // waits for a learned eye (above); tests/diff_camera_helper.cpp ("aim-release anchor: not learned") compares this.
+  {
+    fresh(false, false);
+    Game g; g.pose(0, 0, 0, 0); g.look(0, 0); g.hip(); g.begin();
+    const uint32_t pistol = 0x400006, rifle = 0x400007;
+    g.s.weapon[0].parent = 1;
+    CHECK(tfp_camera_set_weapon_key(g.gen, pistol));
+    standing(g, 12, 16, false);
+    CHECK(tfp_camera_set_weapon_key(g.gen, rifle));
+    g.eye[1] = -.12f; standing(g, 30, 16, true);
+    float held[3]; std::memcpy(held, g.body, sizeof held);
+    CHECK(tfp_camera_set_weapon_key(g.gen, pistol));
+    standing(g, 55, 16, false, 2);
+    CHECK(distance3(g.body, held) > .25f && g.from_head_eye() < .001f);
+    g.end();
+  }
   // ---- 12. A stim (seen in the game 2026-11-23, 0.6.0-feel.25). Mask 0x40: the game keeps its first-person request
   // for about 0.85 s after the mod asked for the exit, the gun goes to the body, and the rig's eye goes to the head in
   // two frames (0.28 m, then 0.19 m: to 0.21 m behind the head camera's eye, inside the helmet). The binder says so
