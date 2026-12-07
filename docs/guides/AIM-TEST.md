@@ -1331,6 +1331,28 @@ were restored before the candidate exited.
 [Shoulder-aim footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-casing-matrix-120.h3pPjO/casing-shoulder-reversal.mp4) ·
 [Position, timing and aim measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-casing-matrix-120.h3pPjO/casing-matrix-summary.json)
 
+### Moving Punisher pump ejection and regrip
+
+The fitted Punisher ran six 120 FPS shots in Riggs’ Room on the
+integrated build. All shots began in shoulder aim during diagonal
+movement. In each Steady Arms setting, ejection occurred once while
+still aiming, once after releasing aim with a reload underway, and
+once after releasing aim just before the reload began.
+
+The pump ejected 427–428 ms after firing, rounded to the nearest
+millisecond. The first shell draws arrived 3.0–4.3 ms after ejection
+and were within 0.19 mm of the current port. All six centers started
+just behind the camera in this placement. Two centers crossed into
+view during tracking, 92 and 177 ms after their first draw.
+
+Both diagonal movement inputs stayed held through each of the four
+reloads. The support wrist closed its gap without stepping outward
+and entered a sustained hold within 1 mm after 251–286 ms. The
+final wrist gaps were within 0.05 mm. The player was still moving
+at 2.37–2.55 m/s forward and 2.47–2.67 m/s sideways at contact.
+[Moving reload footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-punisher-120.6qbtzB/punisher-regrip-moving-120.mp4) ·
+[Pump timing and grip measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-punisher-120.6qbtzB/moving-regrip-results.json)
+
 ### Laser Cannon sustained fire and rifle return
 
 At 90° and 30 FPS, the regular build held native first person throughout
