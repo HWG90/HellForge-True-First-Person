@@ -1832,16 +1832,22 @@ of all 92 sampled reload draws and 61 return draws. No
 watched head or body mesh was visible on the 33 sampled
 primary draws. The support palm returned within 2 mm of its
 settled grip position about 54–59 ms after reload ended.
+[First-pass wrist and camera measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-wide-scope-reloads.jGSvg8/wide-scope-review.json) ·
+[Projection through reload](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-wide-scope-reloads.jGSvg8/reload-projection-draws.json)
 
-With Steady Arms off, the glove already touched the replacement
-magazine on its first measured visible draw and remained in
-contact through the 14 measured draws to its sustained seat.
-The probe had kept the original magazine reference for the
-second take, so that take covers the wrists, camera and reload
-state. The replay now reacquires the mounted magazine for
-each take. RC79 was restored in first person with the original
-Adjudicator, its four fittings, 30 rounds and eight spares.
-[Both Steady Arms settings during the reload](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-wide-scope-reloads.jGSvg8/wide-penetrator-moving-reloads.mp4) ·
-[Wrist and camera measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-wide-scope-reloads.jGSvg8/wide-scope-review.json) ·
-[Projection through reload](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-wide-scope-reloads.jGSvg8/reload-projection-draws.json) ·
-[Visible magazine contact](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-wide-scope-reloads.jGSvg8/penetrator-visible-magazine-seat.json)
+The first pass measured magazine contact with Steady Arms
+off. The second take still used the original magazine
+reference. A repeat on the same DLL reacquired the mounted
+magazine before each take and traced both replacements.
+
+In the repeat, the support glove touched the replacement
+magazine on its first measured visible draw and maintained
+contact through the 14 sampled insertion draws in each
+setting. The magazine seated about 1.09 s after reload
+began. All four worn pieces matched their rig wrists across
+92 reload draws and 60 rifle-return draws. Each reload
+chambered a round and preserved the four fittings.
+
+[Side-by-side reload footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/pen-wide-magazine-replay.3HCNmv/wide-penetrator-moving-reloads.mp4) ·
+[Visible magazine contact in both modes](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/pen-wide-magazine-replay.3HCNmv/penetrator-visible-magazine-seat.json) ·
+[Repeat wrist and camera measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/pen-wide-magazine-replay.3HCNmv/wide-scope-review.json)
