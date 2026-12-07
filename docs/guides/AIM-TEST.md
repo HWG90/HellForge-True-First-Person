@@ -1655,6 +1655,30 @@ all four parts and its ammunition through both swaps.
 [Packaged baseline](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-laser-cannon-smoke.bUPVry/return-rotation-review.json) ·
 [Patched return measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-rifle-rotation-trial.Fqqg5N/return-rotation-review.json)
 
+
+#### Combined build after sustained Laser Cannon fire
+
+The combined build from `00b7e33` ran six 5.33 s bursts at
+120 FPS in Riggs’ Room. Each burst used diagonal movement
+and two releases of shoulder aim. The first-person
+projection stayed at 90°. The paired control takes still
+showed the roughly 0.45° beam pitch step about 508 ms after
+firing began.
+
+On the six returns to the four-attachment Adjudicator, the
+largest rendered orientation step in the return window
+was 0.44°. The hip and aim-held returns matched both rig
+wrists on all 250 sampled sleeve and glove draws. The
+renderer applied and restored all 42 camera corrections
+across the two sessions. The small scripted turn inputs
+did not produce sustained yaw across rifle attachment,
+so these takes verify the return after firing and the
+aim-held switch. The final rollback reached the firing area
+on RC79 with the original fittings, 30 rounds and eight spares.
+[Camera and wrists on the first four returns](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/combined-laser-rifle-matrix.q1JoCx/combined-matrix-review.json) ·
+[Follow-up timing measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/combined-laser-paced-turn.lMVWhG/combined-matrix-review.json) ·
+[Slow-motion rifle returns](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/combined-laser-rifle-matrix.q1JoCx/combined-laser-rifle-returns.mp4)
+
 ### Turning while returning to the fitted Liberator
 
 Eight sidearm-to-Liberator returns ran at 120 FPS in Riggs’
