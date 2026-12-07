@@ -2101,6 +2101,46 @@ in the completed draws of the sampled swap and reload windows.
 [Moving reload measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/rc79-integrated-regular-rig.oM7Any/stance-reload-review.json) ·
 [Moving reload footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/rc79-integrated-regular-rig.oM7Any/adjudicator-stance-reload-comparison.mp4)
 
+#### Packaged regular-rig wear at normal draw cadence
+
+The TFP-only ZIP from `6bb35e5` ran twelve fitted Liberator returns
+at roughly 119 FPS. Each Steady Arms setting covered four hip
+turn timings, a moving return with shoulder aim held, and a return
+early enough to interrupt the sidearm draw. Both sleeves and gloves
+had zero median offset at the trace precision on all 194 sampled
+completed draws. Three draws contained one late cuff reading above
+10 mm. The next draw's first paired sample was aligned within
+0.65 ms of each reading. The head and body visibility probe found
+zero visible watched meshes on 36 sampled draws during the swaps.
+
+The fitted Adjudicator ran four diagonal reloads at the same cadence,
+with a stance change during each reload. All four retained native first
+person, spent one spare and finished with a new magazine and 31 rounds
+including the chambered round. Both sleeves and gloves showed zero
+median offset on 677 sampled completed reload draws. The support
+palm settled within 2 mm of its fitted grip 102–107 ms after Reload
+ended.
+
+The first recording stream delivered 60 FPS while the game drew at
+119 FPS. The completed-draw palette measurements cover the sampled
+draws independently of the video.
+[Worn sleeve and glove measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-arm-presentation-120.kYkgQb/arm-presentation-review.json) ·
+[Diagonal reload measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-arm-presentation-120.kYkgQb/stance-reload-review.json) ·
+[Sidearm returns and moving reloads](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-arm-presentation-120.kYkgQb/regular-arm-presentation-review.mp4)
+
+The windowed replay used Gamescope's `--nested-refresh 120` only
+for the candidate launch. Its six rifle-return windows delivered
+112–120 FPS on average and its two reload windows delivered
+114–115 FPS. Some capture gaps reached 17 ms. The draw trace
+covered 438 completed draws with zero median sleeve and glove
+offset. Both moving reloads retained native first person and the
+support palm settled within 2 mm of the fitted grip in about
+108 ms. The individually inspected quick and held-Aim returns
+showed the rifle rise without the previously reproduced sleeve
+flash.
+[Higher-rate footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-arm-video-120.nRFVq5/regular-arm-presentation-review.mp4) ·
+[Capture cadence and completed draw measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-arm-video-120.nRFVq5/arm-presentation-review.json)
+
 ### Wide Bodycam scope returns and moving reloads
 
 The combined build from `00b7e33` ran the four-attachment
