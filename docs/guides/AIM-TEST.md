@@ -1101,6 +1101,23 @@ aim taps. Both sessions preserved the fittings and ammunition.
 [Quarter-speed Adjudicator comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/early-support-arm-flash-normal.w8jnTu/adjudicator-arm-flash-comparison.mp4) ·
 [Matched draws on RC78 and the candidate](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/early-support-arm-flash-normal.w8jnTu/arm-flash-comparison.json)
 
+The integrated build replayed eight fitted Adjudicator and Liberator
+returns at 90° and 120 FPS, with Steady Arms on and off. Median draw
+intervals were 8.38–8.47 ms. The first completed draw stayed within
+1.8 mm of wrist agreement on seven returns. The moving Liberator return
+with Steady Arms on matched on 12 of its first 13 samples.
+
+Across 57 completed draws around the returns, five draws had a single
+worn-wrist difference above 10 mm, from 24.2 to 53.8 mm. Each reading was
+the last sample of its draw, within 0.73 ms of the next draw's first
+sample. The first return frames checked in the Adjudicator hip swap and
+the moving Liberator take showed the rifle rising continuously. All
+32 stationary and strafing aim taps registered, with no repeated
+worn-wrist mismatch above 10 mm in their sampled draws.
+[Adjudicator slow motion](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-arm-flash-120.jKJM4e/adjudicator-arm-flash-slow-motion.mp4) ·
+[Moving Liberator slow motion](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-arm-flash-120.jKJM4e/liberator/steady-on/moving-liberator-return.mp4) ·
+[Measurements around the draw boundary](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-arm-flash-120.jKJM4e/pose-boundary-audit.json)
+
 ### Camera carry through a late draw on the rifle return
 
 The Adjudicator camera trace sampled the active eye just before
