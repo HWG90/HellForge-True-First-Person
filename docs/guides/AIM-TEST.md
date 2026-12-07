@@ -1014,3 +1014,39 @@ attempts can use the refresh budget but leave the trigger
 for the intermittent stale draw unconfirmed.
 [Traced refresh results](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-wide-redraw-trace.DEvL3z/first-wide-draw-probes.txt) ·
 [Diagnostic wrist measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-wide-redraw-trace.DEvL3z/verified-wide-redraw.json)
+
+
+### One-draw delivery of the support-wrist refresh
+
+A trial kept the redraw refresh eligible for 100 ms when a complete
+scan found no packet for the incoming rig. Its queue fixture
+presented four empty scans followed by the first matching worn
+piece packet. Counting those empty scans exhausted the previous
+budget. The trial staged the masked rig nodes when the packet
+arrived. All 881 skin and carry checks and 471 Python tests passed.
+
+The 30 FPS trial still showed a stale first wide draw in two of
+seven round trips, both with Steady Arms off. The Liberator
+evaluated-to-rendered gap was 523.3 mm. The Adjudicator gap was
+399.9 mm. The trial source and DLL were kept with the capture.
+[Retry trial measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/current-redraw-queue-retry.2MtqtX/verified-wide-redraw.json)
+
+The lightweight producer trace in session `b38daad7933f4aad8b38a3d7b78f4ea5`
+reproduced the stale draw on three Adjudicator returns and one
+Liberator return, all with Steady Arms off. The producer
+successfully refreshed the support wrist at the first wide draw’s
+counter. In all four affected takes, that wrist matched the
+completed render on the following draw to the trace’s precision.
+The submitted wrist on the first draw was 282–407 mm from the
+queued wrist. The other four returns showed the same one-draw
+delivery on their measurable packets and had aligned wrists
+on the first wide draw.
+
+The empty-scan retry leaves this presentation gap open. The
+trace localizes it to which pose reaches the first completed
+rifle draw despite a successful producer update. The development
+worktree and build output were returned to the previous source
+and binary.
+[Producer-to-render timing](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/wide-redraw-ring-trace.bHUst8/producer-to-render-delivery.json) ·
+[Affected draws](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/wide-redraw-ring-trace.bHUst8/affected-delivery.json) ·
+[Producer decisions](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/wide-redraw-ring-trace.bHUst8/redraw-producer-comparison.json)
