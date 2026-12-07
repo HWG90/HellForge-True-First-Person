@@ -2179,6 +2179,32 @@ setting. The standard return remains the default.
 [Matched standard and captured-arm timings](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-captured-regrip.V3CF1Z/captured-regrip-comparison.json) ·
 [Grip-relative palm trajectories](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-captured-regrip.V3CF1Z/captured-regrip-trajectories.png)
 
+
+A follow-up starts the grip-relative return once the native reload
+has confirmed the support hand's departure and approach. This cue
+applies to the chambered Adjudicator with its vertical grip when
+Aim is active. The other branch still uses the original departure
+threshold.
+
+All four diagonal late-Aim takes, including the two with an early
+shot, reached stable contact in 137–142 ms with Steady Arms on
+and off. The previous build took 279–291 ms in the matched takes.
+The palm closed the distance on every sampled draw from reload
+exit through stable contact. The previous build moved 20–26 mm
+away mid-reach. During the new returns, the grip-relative path was
+active for 25 sampled draws in each take. The shoulder shift limit
+did not activate in those draws.
+
+Firing without Aim used the ordinary return. The palm was still
+85–94 mm from the grip when the round fired and stable contact
+took 245–268 ms, compared with 240–242 ms in the two baseline
+takes. Both paths spent one spare and retained the fitted weapon
+through each reload.
+[Matched timings and grip distances](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-aim-regrip-candidate.tAt8oJ/guided-regrip-comparison.json) ·
+[Moving grip trajectories](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-aim-regrip-candidate.tAt8oJ/guided-regrip-trajectories.png) ·
+[Late-Aim comparison footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-aim-regrip-candidate.tAt8oJ/adjudicator-late-aim-before-after.mp4) ·
+[Grip solver trace](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-aim-regrip-candidate.tAt8oJ/regrip-limiters.json)
+
 ### Wide Bodycam scope returns and moving reloads
 
 The combined build from `00b7e33` ran the four-attachment

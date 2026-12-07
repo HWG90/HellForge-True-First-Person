@@ -2598,6 +2598,15 @@ static bool continue_hip_regrip(const Units *u, bool was_returning, float approa
       (approach > TFP_RELOAD_GRIP_APPROACH_M || d.vis.punisher_pump) && aimed_reload_carry(u, NULL);
 }
 
+static bool aimed_reload_departure(const Units *u, bool aiming, bool returning) {
+  const bool away = !returning && isfinite(d.vis.entry_m) && d.vis.entry_m >= .28f;
+  /* Aim can come in after the magazine hand has started back. The
+   * return cue has already seen it leave, so finish in grip space. */
+  const bool late_aim = aiming && returning && d.vis.adjudicator_vertical_grip &&
+                        d.grip.reload_start_ammo == RELOAD_AMMO_CHAMBERED;
+  return (away || late_aim) && (d.grip.aim_reload.has_hold || aimed_reload_carry(u, NULL));
+}
+
 /* Advance the wrist path only as far as the arm can turn this frame.
  * Keep the last drawn chain on the ordinary solver's books so that a
  * canceled reach can yield from the pose that was actually displayed. */
@@ -3054,14 +3063,16 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
     d.grip.aim_reload.has_hold = d.grip.aim_reload.departed = d.grip.aim_reload.planted = false;
     d.grip.aim_reload.started = 0;
     d.grip.aim_reload.canceled = d.grip.aim_reload.retained_handoff = d.grip.aim_reload.forward_hip = false;
-  } else if (reloading && (!returning || !wanted)) {
-    d.grip.aim_reload.started = 0;
-    d.grip.aim_reload.planted = d.grip.aim_reload.forward_hip = false;
-    if (!aimed_reload) d.grip.aim_reload.departed = false;
+  } else if (reloading) {
+    if (!returning || !wanted) {
+      d.grip.aim_reload.started = 0;
+      d.grip.aim_reload.planted = d.grip.aim_reload.forward_hip = false;
+      if (!aimed_reload) d.grip.aim_reload.departed = false;
+    }
     /* Aim may start while the magazine is out. Either arm mode can use
      * its settled hold on this fitting until it learns an aimed hold. */
-    else if ((d.grip.aim_reload.has_hold || aimed_reload_carry(u, NULL)) &&
-             isfinite(d.vis.entry_m) && d.vis.entry_m >= .28f)
+    if (aimed_reload && !d.grip.aim_reload.started && !d.grip.aim_reload.planted &&
+        aimed_reload_departure(u, aiming, returning))
       d.grip.aim_reload.departed = true;
   }
   /* The plant fades its saved hold into the magazine animation. Once a

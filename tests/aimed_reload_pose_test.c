@@ -159,6 +159,49 @@ static bool pump_return_continues_from_drawn_wrist(void) {
   return previous < .0001f && d.grip.aim_reload.planted;
 }
 
+/* Aim can become active once the native reload has already started
+ * bringing the wrist back. The fitted reach then follows the grip. */
+static bool adjudicator_continues_late_aim_return(void) {
+  const Units units = {0};
+  TfpGraftMatrix mount = {.values = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1}};
+  TfpGraftMatrix arm[3], target;
+  TfpOffhandResult result;
+  memset(&d.grip, 0, sizeof d.grip);
+  d.vis.adjudicator_vertical_grip = true;
+  d.vis.entry_m = .102f;
+  d.grip.reload_start_ammo = RELOAD_AMMO_CHAMBERED;
+  if (aimed_reload_departure(&units, true, true)) return false;
+  memcpy(d.grip.aim_reload.carry, lowered, sizeof lowered);
+  d.grip.aim_reload.has_carry = true;
+  if (aimed_reload_departure(&units, false, true) || aimed_reload_departure(&units, true, false))
+    return false;
+  d.grip.reload_start_ammo = RELOAD_AMMO_EMPTY;
+  if (aimed_reload_departure(&units, true, true)) return false;
+  d.grip.reload_start_ammo = RELOAD_AMMO_CHAMBERED;
+  d.vis.adjudicator_vertical_grip = false;
+  if (aimed_reload_departure(&units, true, true)) return false;
+  d.vis.adjudicator_vertical_grip = true;
+  d.grip.aim_reload.departed = aimed_reload_departure(&units, true, true);
+  d.vis.adjudicator_vertical_grip = false;
+  if (!d.grip.aim_reload.departed) return false;
+
+  memcpy(arm, lowered, sizeof arm);
+  arm[0].values[13] += .102f;
+  const TfpGraftMatrix end = reach_wrist(lowered);
+  float previous = .102f;
+  for (unsigned frame = 0; frame < 50; ++frame) {
+    d.now = 1000 + 8 * frame;
+    mount.values[12] = .003f * frame;
+    if (!aimed_reload_reach(&units, &mount, true, false, false, 0, .008, arm, &target, &result)) return false;
+    const TfpGraftMatrix wrist = reach_wrist(arm);
+    const TfpGraftMatrix relative = tfp_graft_relative(&wrist, &mount);
+    const float gap = grip_gap(relative.values + 12, end.values + 12);
+    if (gap > previous + .0001f || (!frame && gap < .10f)) return false;
+    previous = gap;
+  }
+  return previous < .0001f && d.grip.aim_reload.planted;
+}
+
 /* A second Aim press while the seated wrist is still rotating toward hip
  * should turn it back from the displayed pose. */
 static bool reverses_seated_turn(bool vertical_grip) {
@@ -1431,6 +1474,10 @@ int main(void) {
   }
   if (!pump_return_continues_from_drawn_wrist()) {
     fputs("The pump grip return swung away from the last displayed wrist.\n", stderr);
+    return 1;
+  }
+  if (!adjudicator_continues_late_aim_return()) {
+    fputs("Late Aim lost the Adjudicator's fitted reload return.\n", stderr);
     return 1;
   }
   if (trigger_grasp_weight(.016f, 0, 0) != 0 || trigger_grasp_weight(.016f, 24, 45) != 1 ||
