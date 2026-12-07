@@ -1381,6 +1381,33 @@ at 2.37–2.55 m/s forward and 2.47–2.67 m/s sideways at contact.
 [Moving reload footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-punisher-120.6qbtzB/punisher-regrip-moving-120.mp4) ·
 [Pump timing and grip measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-punisher-120.6qbtzB/moving-regrip-results.json)
 
+
+#### Casing retest from the packaged candidate
+
+The DLL extracted from the local TFP-only ZIP ran two fresh
+120 FPS sessions in Riggs’ Room. The fitted Liberator fired
+eight bursts while turning and reversing diagonal movement.
+The hip and shoulder-aim takes each covered both Steady Arms
+settings. All 80 first casing draws were within 0.29 mm of
+the current port. The prior port was 9.63–31.43 mm from those
+draws. The renderer drew each casing 0.99–2.29 ms after
+its ejection event.
+
+All 80 casing centers began outside the 90° view. Of the
+55 tracked centers that entered the frame, the first
+in-frame sample came 15.79–51.69 ms after the first draw.
+
+The fitted Punisher fired six moving shots in shoulder aim,
+then released aim before the pump ejected. Two ejections
+occurred during a reload. The pump ejected after
+427.03–428.47 ms. The renderer drew each shell 3.06–3.63 ms
+later, within 0.08 mm of the current port. Both Steady Arms
+settings gave the same sequence.
+[Package and casing measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-regular-rig-casing.B47dMF/packaged-casing-review.json) ·
+[Liberator hip-fire reversals](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-regular-rig-casing.B47dMF/casing-hip-reversal.mp4) ·
+[Liberator shoulder-aim reversals](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-regular-rig-casing.B47dMF/casing-shoulder-reversal.mp4) ·
+[Punisher moving reload footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-punisher-pump.I6jlyq/punisher-moving-pump.mp4)
+
 ### Fitted Liberator vault and aim continuity
 
 The integrated build crossed the Riggs’ Room obstacle at 120 FPS
