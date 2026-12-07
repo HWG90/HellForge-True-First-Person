@@ -2426,3 +2426,28 @@ chambered a round and preserved the four fittings.
 [Side-by-side reload footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/pen-wide-magazine-replay.3HCNmv/wide-penetrator-moving-reloads.mp4) ·
 [Visible magazine contact in both modes](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/pen-wide-magazine-replay.3HCNmv/penetrator-visible-magazine-seat.json) ·
 [Repeat wrist and camera measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/pen-wide-magazine-replay.3HCNmv/wide-scope-review.json)
+
+The packaged `9097f60` build repeated this sequence on the
+same fitted rifle at the 30 FPS cap. With Aim still held
+after the sidearm swap, the first completed rifle draw
+already reported full Aim in both Steady Arms settings.
+The rendered lens eased to 27.2° before input released Aim
+about 0.37 s later. Full uninterrupted scope reached 25.7°.
+All stationary and strafing releases reached 120°. Both
+moving reloads returned to 120° through nine intermediate
+projections in 368–370 ms.
+
+The support glove contacted the replacement magazine on
+its first visible sampled draw and stayed in contact across
+14 sampled insertion draws per setting. Grip contact
+settled 55–57 ms after reload cleared. The median offsets
+of both sleeves and both gloves were zero on 92 sampled
+reload draws and 60 rifle-return draws. None of the watched
+head or body meshes was visible on the 34 sampled primary
+draws. Both reloads ended at 46 rounds with one spare spent
+and all four attachments retained.
+
+[Packaged scope transitions](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-wide-scope-regrip.T90zgm/scope-edge-review.json) ·
+[Wrist and visibility measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-wide-scope-regrip.T90zgm/wide-scope-review.json) ·
+[Magazine contact measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-wide-scope-regrip.T90zgm/penetrator-visible-magazine-seat.json) ·
+[Moving reload footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-wide-scope-regrip.T90zgm/wide-penetrator-moving-reloads.mp4)
