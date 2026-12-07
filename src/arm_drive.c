@@ -2615,7 +2615,13 @@ static bool aimed_reload_departure(const Units *u, bool aiming, bool returning) 
 static bool aimed_reload_reach(const Units *u, const TfpGraftMatrix *mount, bool aiming, bool from_drawn, bool native_carry, uint64_t previous_reload_at, double seconds,
                                 TfpGraftMatrix arm[3], TfpGraftMatrix *aim, TfpOffhandResult *result) {
   TfpOffhand *ik = &d.grip.ik;
-  if (d.grip.aim_reload.departed && from_drawn) {
+  const bool native_approach = d.grip.aim_reload.departed && aiming && !from_drawn && !ik->return_owned &&
+      previous_reload_at && d.now > previous_reload_at && d.now - previous_reload_at <= 40;
+  /* The native draw can advance sharply as the rifle rises late in a
+   * chambered reload. Keep the last displayed chain as the reach starts. */
+  const bool use_previous_draw = native_approach && d.vis.adjudicator_vertical_grip &&
+      d.grip.reload_start_ammo == RELOAD_AMMO_CHAMBERED;
+  if (d.grip.aim_reload.departed && (from_drawn || use_previous_draw)) {
     memcpy(d.grip.aim_reload.drawn, d.grip.aim_reload.reload_pose, sizeof d.grip.aim_reload.drawn);
   } else if (d.grip.aim_reload.departed) {
     TfpGraftMatrix start[3];
@@ -2666,12 +2672,15 @@ static bool aimed_reload_reach(const Units *u, const TfpGraftMatrix *mount, bool
     if ((aiming && d.grip.aim_reload.has_hold) || !aimed_reload_carry(u, d.grip.aim_reload.landing))
       memcpy(d.grip.aim_reload.landing, d.grip.aim_reload.hold, sizeof d.grip.aim_reload.landing);
     d.grip.aim_reload.approach_speed = 0;
-    if (d.grip.aim_reload.departed && aiming && !from_drawn && !ik->return_owned &&
-        previous_reload_at && d.now > previous_reload_at && d.now - previous_reload_at <= 40) {
+    if (native_approach) {
       /* Retain the component of the animated wrist's velocity toward the
        * fitted hold. The previous and current wrists are in grip space. */
       const TfpGraftMatrix prior = reach_wrist(d.grip.aim_reload.reload_pose);
-      const TfpGraftMatrix begin = reach_wrist(d.grip.aim_reload.from);
+      TfpGraftMatrix begin = reach_wrist(d.grip.aim_reload.from);
+      if (use_previous_draw) {
+        const TfpGraftMatrix native_wrist = reach_wrist(arm);
+        begin = tfp_graft_relative(&native_wrist, mount);
+      }
       const TfpGraftMatrix end = reach_wrist(d.grip.aim_reload.landing);
       double along = 0;
       const double distance = grip_gap(begin.values + 12, end.values + 12);
@@ -2687,7 +2696,7 @@ static bool aimed_reload_reach(const Units *u, const TfpGraftMatrix *mount, bool
     d.grip.aim_reload.progress = 0;
     d.grip.aim_reload.started = d.now;
     d.grip.aim_reload.departed = d.grip.aim_reload.planted = false;
-    if (!previous_draw) seconds = 0;
+    if (!previous_draw && !use_previous_draw) seconds = 0;
   }
   const bool canceled = d.grip.aim_reload.canceled;
   const unsigned expiry = canceled ? 850 : 500;

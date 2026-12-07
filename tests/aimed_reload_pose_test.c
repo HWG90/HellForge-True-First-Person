@@ -187,23 +187,28 @@ static bool adjudicator_continues_late_aim_return(void) {
   if (aimed_reload_departure(&units, true, true)) return false;
   d.vis.adjudicator_vertical_grip = true;
   d.grip.aim_reload.departed = aimed_reload_departure(&units, true, true);
-  d.vis.adjudicator_vertical_grip = false;
   if (!d.grip.aim_reload.departed) return false;
 
+  /* The current native draw can be 32 mm ahead of the last submitted
+   * pose. The first guided draw should continue the visible reach. */
+  memcpy(d.grip.aim_reload.reload_pose, lowered, sizeof lowered);
+  d.grip.aim_reload.reload_pose[0].values[13] += .134f;
   memcpy(arm, lowered, sizeof arm);
   arm[0].values[13] += .102f;
   const TfpGraftMatrix end = reach_wrist(lowered);
-  float previous = .102f;
+  float previous = .134f;
   for (unsigned frame = 0; frame < 50; ++frame) {
     d.now = 1000 + 8 * frame;
     mount.values[12] = .003f * frame;
-    if (!aimed_reload_reach(&units, &mount, true, false, false, 0, .008, arm, &target, &result)) return false;
+    if (!aimed_reload_reach(&units, &mount, true, false, false, frame ? 0 : 992, .008, arm, &target, &result))
+      return false;
     const TfpGraftMatrix wrist = reach_wrist(arm);
     const TfpGraftMatrix relative = tfp_graft_relative(&wrist, &mount);
     const float gap = grip_gap(relative.values + 12, end.values + 12);
-    if (gap > previous + .0001f || (!frame && gap < .10f)) return false;
+    if (gap > previous + .0001f || (!frame && (gap < .120f || gap >= .133f))) return false;
     previous = gap;
   }
+  d.vis.adjudicator_vertical_grip = false;
   return previous < .0001f && d.grip.aim_reload.planted;
 }
 

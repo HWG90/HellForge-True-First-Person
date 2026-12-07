@@ -2227,6 +2227,27 @@ first person.
 [Hip-shot comparison footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-hip-shot-regrip.YnNZYB/adjudicator-hip-shot-before-after.mp4) ·
 [Grip solver trace](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-hip-shot-regrip.YnNZYB/regrip-limiters.json)
 
+
+A further pass started the late-Aim reach from the preceding
+displayed chain in grip space. The sampled native approach
+provides the initial speed. The fitted Adjudicator's first
+guided draw moved the palm 11–13 mm in four diagonal Aim
+replays with Steady Arms on and off. The preceding build
+moved 22–32 mm on that draw. In the closest replay, Aim
+became active 292 ms before reload exit and the shot shared
+the sampled exit update. The step fell from 31.6 to 11.4 mm
+and stable contact came 133 ms after the flag cleared.
+
+All six reloads spent one spare and stayed in native first
+person. The hip-shot controls settled in 126–134 ms. On
+1,342 paired completed draws through the six reloads, all
+four sleeve and glove offsets had zero median difference
+from their rig wrists at trace precision. The raw reads
+included 18 samples above 10 mm.
+[First guided draw measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-aim-handoff.zLv6xc/guide-entry-comparison.json) ·
+[Before and after footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-aim-handoff.zLv6xc/adjudicator-aim-handoff-before-after.mp4) ·
+[Paired sleeve and glove measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-aim-handoff.zLv6xc/aim-handoff-cuff-review.json)
+
 ### Wide Bodycam scope returns and moving reloads
 
 The combined build from `00b7e33` ran the four-attachment
