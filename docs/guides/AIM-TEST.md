@@ -2877,3 +2877,47 @@ with saved settings intact.
 [Package receipt](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-hip-redraw-cue-120.jMlCKn/package-receipt.json) ·
 [Clean import](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-hip-redraw-cue-120.jMlCKn/import-clean.json) ·
 [Upgrade import](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-hip-redraw-cue-120.jMlCKn/import-upgrade.json)
+
+#### Cloth at the right edge after a moving reload interruption
+
+With the fitted Liberator, walk forward-left and reload.
+Select the sidearm while the magazine is out. Keep moving
+and hold shoulder Aim as the rifle returns. In Riggs’ Room
+at 90°, this sequence exposed a dark textured mesh at the
+right edge with both Steady Arms settings.
+
+At the 30 FPS cap, the largest intrusion appeared 75 ms
+after the first confirmed native shoulder-Aim state with
+Steady Arms on and 108 ms after it with Steady Arms off.
+The earlier `e7e7a59` build showed the same intrusion
+with Steady Arms on. The 120 FPS footage of `b4aad8b`
+shows the mesh on eight consecutive captured frames in
+each setting. All 37 paired completed cuff draws in the
+two 120 FPS return windows had zero median separation
+between the worn pieces and their rig wrists. The two
+30 FPS windows showed the same wrist agreement across
+ten paired draws. The obstructing mesh is unidentified.
+
+[30 FPS cloth intrusion at quarter speed](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/arm-frame-review.KISXvP/reload-return-cloth-quarter-speed.mp4) ·
+[120 FPS edge frames](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/arm-frame-review.KISXvP/reload-return-cloth-120-detail.jpg) ·
+[30 FPS cuff measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-hip-redraw-cue.62ZmVl/arm-presentation-review.json) ·
+[120 FPS cuff measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-hip-redraw-cue-120.jMlCKn/arm-presentation-review.json)
+
+The exact same DLL replayed the sequence twice in each
+Steady Arms setting at 30 FPS with the render-time camera
+carry disabled. The right edge stayed clear in all four
+recorded return windows. Each interrupted reload retained
+one chambered round and resumed to 31 rounds with all four
+attachments. The largest rendered camera step increased
+from 75–76 mm to 154–160 mm. Disabling carry exposed a
+camera snap. A production fix needs to preserve the smoother camera
+move while clearing the right edge.
+
+The alternate session had darker lighting. The comparison
+crops brighten those frames for inspection. The full
+recordings and camera measurements retain their original
+values.
+
+[30 FPS camera-carry comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/arm-flash-entry-control.hvxNvU/carry-ab-30.jpg) ·
+[Carry on camera steps](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/arm-frame-review.KISXvP/camera-motion-30.json) ·
+[Carry off camera steps](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/arm-flash-entry-control.hvxNvU/camera-motion-30.json)
