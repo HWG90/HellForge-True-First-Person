@@ -32,7 +32,7 @@ only while the game and launcher are closed, and keep a copy.
 
 | File | Purpose |
 |---|---|
-| `drive.py` | `focus()` through a KWin script, `Input.run(script)`, `shot(path)` through Spectacle, `lua(code)` through the harness |
+| `drive.py` | `focus()` through a KWin script, `Input.run(script)`, `shot(path)` (gamescope's own screenshot, else a guarded Spectacle active-window capture; see [Captures](#captures-only-of-the-game-2026-12-07)), `lua(code)` through the harness |
 | `win_input.c` | started inside the game's Wine prefix; plays a timed event list with `SendInput` |
 | `rig_motion.lua` | per-frame recorder inside the game: largest joint change per 0.1 s for the first-person rig and the body |
 | `probe_rig.py` | runs named phases (input + recording + capture) and prints one strip per rig |
@@ -84,7 +84,8 @@ changes end a consecutive series.
   how the mod reads its toggle key (U; `drive.TOGGLE`, F11 until round 36, which is now HellForge's Armor LUT editor) and the aim button. `SendInput` from a process in the same prefix reaches both.
 - `/dev/uinput` is not usable after a kernel package update until the next reboot (the running kernel's
   modules are gone), so the helper does not depend on it.
-- The harness's own `shot` needs X11 and fails here; use `drive.py shot`.
+- The harness's own `shot` needs X11 and fails here; use `drive.py shot`. It also has no active-window guard (see
+  [Captures](#captures-only-of-the-game-2026-12-07)).
 - Commands that touch the prefix (`bwrap`, Wine) must run outside the tool sandbox.
 - The first run hung on the way back to the ship (`harness.py stop` from the mission: state `prepare-ship`,
   game thread at 100 %, agent silent) and had to be ended with `stop --kill`. Two things were live that
@@ -103,6 +104,41 @@ changes end a consecutive series.
 - A trailing `wait` in an input script is honoured now; before 2026-11-20 midday, captures after
   `run()` were taken too early.
 - The game often reports a crash on quit that is not the mod's: see [QUIT-CRASH.md](QUIT-CRASH.md).
+
+## Captures only of the game (2026-12-07)
+
+In the menu-cursor round, with Gamescope game profiles, `drive.py shot` (and Spectacle "active window" captures and
+`flicker.py` bursts) saved the user's Claude desktop window 13 times instead of the game. The only check was the
+engine's `stingray.Window.has_focus()`, which answered true while KDE's active window was another app. Engine focus is
+not proof of what the compositor will capture.
+
+`drive.shot(path)` now publishes a capture only when it is provably the game's frame, and raises
+`drive.CaptureRefused` (a `DriveError`, so every caller's existing `except drive.DriveError` skips it) otherwise:
+
+1. It finds the game process (`GAME_EXE` in the HellForge prefix) and refuses without one.
+2. **Gamescope first.** When the game runs inside gamescope (`GAMESCOPE_WAYLAND_DISPLAY` in its environment or an
+   ancestor's; an absolute Steam Runtime socket path is reached through that process's `/proc/PID/root`), it asks
+   that gamescope for its own frame: `gamescopectl screenshot /tmp/tfp-gamescope-*.png`. That
+   output holds only the game, whatever KDE has active. gamescope (3.17) saves screenshots only under `/tmp` (a path
+   elsewhere returns 0 and writes nothing) and writes after `gamescopectl` returns, so the file is awaited until its
+   size settles (5 s at most) and then moved.
+3. **Otherwise (or when gamescope gave nothing) Spectacle `-a`, guarded.** KWin's active window is read through a
+   KWin script whose `print()` lands in the user journal (`_active_window`: internalId, resourceClass, caption, pid;
+   nothing is focused or captured). It must be the game immediately before and after the capture: class
+   `helldivers2.exe`/`steam_app_553850` with the game's own pid, or class `gamescope` whose pid is an ancestor of the
+   game process. The caption is reported, never trusted. Both reads must be the same window (internalId), and the
+   engine must still report focus afterwards. Anything else: the capture is deleted unread (its scratch folder goes)
+   and the previous file at `path` is left as it was.
+4. There is no full-screen fallback: Spectacle is only ever run with `-a`.
+5. A uniform (blank) capture is still refused.
+
+Not used: KWin's `org.kde.KWin.ScreenShot2.CaptureWindow(uuid)` would capture the game window by id, but KWin only
+serves it to programs whose desktop file lists the interface (Spectacle), not to a script. The remaining gap of the
+Spectacle route is a focus change away and back to the same game window between the two reads; gamescope's own
+screenshot has no such gap.
+
+`drive.py shot OUT.png` prints `{"shot": null, "refused": "..."}` and exits 1 on a refusal. `flicker.py burst` skips a
+refused capture and goes on. Tests: `tests/test_harness_capture_guard.py` (fakes only; never a game).
 
 ## Full aim (round 26, 2026-11-24)
 

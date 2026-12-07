@@ -66,6 +66,14 @@ class TestFocus(unittest.TestCase):
 
 
 class TestScreenshot(unittest.TestCase):
+    def setUp(self):
+        # The capture guard's view of the desktop: the game (pid 4242, not in gamescope) is KWin's active window.
+        game = {"id": "{game}", "cls": drive.WINDOW_CLASS, "caption": "HELLDIVERS 2", "pid": 4242}
+        for name, value in (("_game_process", (4242, {})), ("_gamescope_display", None), ("_active_window", game)):
+            patcher = patch.object(drive, name, return_value=value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
     def render(self, command, *, blank=False):
         image = Image.new("RGB", (32, 32), "black")
         if not blank:
@@ -93,7 +101,7 @@ class TestScreenshot(unittest.TestCase):
             with patch.object(drive, "has_focus", side_effect=[True, False]), patch.object(
                 drive.subprocess, "run", side_effect=lambda command, **_: self.render(command)
             ):
-                with self.assertRaisesRegex(drive.DriveError, "lost focus"):
+                with self.assertRaisesRegex(drive.DriveError, "lost focus.*deleted unread"):
                     drive.shot(path)
             self.assertFalse(path.exists())
 

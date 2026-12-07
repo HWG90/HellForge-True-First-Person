@@ -5,7 +5,8 @@ The game runs as a native Wayland window, so it only reads input while it really
 only the compositor can capture it. This module therefore:
   - brings the game window to the front through a KWin script (focus),
   - plays key, button and pointer messages into the game window from inside its Wine prefix (Input),
-  - captures the active window with Spectacle (shot),
+  - captures the game's frame (shot): gamescope's own screenshot when the game runs in gamescope, else Spectacle's
+    active window, kept only when KWin's active window is the game by class and pid before and after,
   - runs Lua inside the game through the harness (lua).
 
 While a run is going the keyboard and mouse belong to the game. Every action first checks that the game
@@ -93,31 +94,211 @@ def focus(tries=5):
     return tries > 0 and _focus_wine() and has_focus()
 
 
-def shot(path):
-    """Publish a usable compositor screenshot of the focused game."""
-    from PIL import Image
+class CaptureRefused(DriveError):
+    """No capture was published because it could not be proved to be the game frame."""
 
+
+GAMESCOPE_CLASSES = {"gamescope"}
+GAME_CLASSES = {WINDOW_CLASS, STEAM_CLASS}
+GAMESCOPE_SHOT_DIR = Path("/tmp")   # gamescope saves screenshots only under /tmp (checked with gamescope 3.17)
+GAMESCOPE_SHOT_WAIT_S = 5.0
+
+
+def _game_process():
+    """(pid, environment) of the running HellForge game, or None. The game is GAME_EXE in PREFIX."""
+    for proc in Path("/proc").glob("[0-9]*"):
+        try:
+            if proc.stat().st_uid != os.getuid():
+                continue
+            env = dict(os.fsdecode(item).split("=", 1) for item in (proc / "environ").read_bytes().split(b"\0") if b"=" in item)
+            if Path(env.get("WINEPREFIX", "/")).resolve() != PREFIX.resolve():
+                continue
+            if os.fsdecode((proc / "cmdline").read_bytes().split(b"\0", 1)[0]).casefold() == GAME_EXE.casefold():
+                return int(proc.name), env
+        except (OSError, ValueError):
+            continue
+    return None
+
+
+def _parent(pid):
+    try:
+        stat = Path(f"/proc/{pid}/stat").read_text()
+        return int(stat.rsplit(")", 1)[1].split()[1])
+    except (OSError, ValueError, IndexError):
+        return 0
+
+
+def _ancestors(pid):
+    """pid, its parent, ... up to (not including) pid 1."""
+    seen = []
+    while pid > 1 and pid not in seen and len(seen) < 64:
+        seen.append(pid)
+        pid = _parent(pid)
+    return seen
+
+
+def _environ(pid):
+    try:
+        raw = Path(f"/proc/{pid}/environ").read_bytes()
+    except OSError:
+        return {}
+    return dict(os.fsdecode(item).split("=", 1) for item in raw.split(b"\0") if b"=" in item)
+
+
+def _gamescope_display(game_pid, game_env):
+    """The GAMESCOPE_WAYLAND_DISPLAY the game runs inside (its own environment or an ancestor's), or None. An absolute
+    socket path is a Steam Runtime container path: it is reached through that process's /proc/PID/root (as the Bingus
+    harness's gamescope_environment does)."""
+    for pid, env in [(game_pid, game_env)] + [(pid, _environ(pid)) for pid in _ancestors(_parent(game_pid))]:
+        display = env.get("GAMESCOPE_WAYLAND_DISPLAY")
+        if display:
+            return f"/proc/{pid}/root/{display.lstrip('/')}" if os.path.isabs(display) else display
+    return None
+
+
+def _active_window():
+    """KWin's active window as {id, cls, name, caption, pid}, or None. Read through a KWin script whose print()
+    goes to the user journal; nothing is focused, moved or captured."""
+    tag = f"tfp-active-{os.getpid()}-{time.monotonic_ns()}"
+    script = ("const w = workspace.activeWindow; "
+              f"print('{tag} ' + JSON.stringify(w ? {{id: String(w.internalId), cls: String(w.resourceClass), "
+              "name: String(w.resourceName), caption: String(w.caption), pid: w.pid} : null));")
+    since = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(time.time() - 2))
+    with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as handle:
+        handle.write(script)
+    try:
+        ident = subprocess.run(["qdbus6", "org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting.loadScript",
+                                handle.name, tag], capture_output=True, text=True, timeout=10).stdout.strip()
+        if not ident.lstrip("-").isdigit() or int(ident) < 0:
+            return None
+        subprocess.run(["qdbus6", "org.kde.KWin", f"/Scripting/Script{ident}", "org.kde.kwin.Script.run"],
+                       capture_output=True, timeout=10)
+        subprocess.run(["qdbus6", "org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting.unloadScript", tag],
+                       capture_output=True, timeout=10)
+        for _ in range(20):
+            out = subprocess.run(["journalctl", "--user", "--since", since, "-o", "cat", "--no-pager", "-g", tag],
+                                 capture_output=True, text=True, timeout=10).stdout
+            lines = [line for line in out.splitlines() if tag + " " in line]
+            if lines:
+                return json.loads(lines[-1].split(tag + " ", 1)[1]) or None
+            time.sleep(0.05)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+    finally:
+        os.unlink(handle.name)
+    return None
+
+
+def game_window_reason(window, game_pid):
+    """None when `window` (from _active_window) is provably the game or the gamescope it runs in; else why not.
+    Proof is the class (the game's two names, or gamescope) and the pid: the game's own pid, or for gamescope an
+    ancestor of the game process. The caption is reported, never trusted alone."""
+    if not window:
+        return "KWin reported no active window"
+    what = f"{window.get('cls')!r} ({window.get('caption')!r}, pid {window.get('pid')})"
+    if not game_pid:
+        return f"no running game process to compare the active window {what} with"
+    cls = str(window.get("cls", "")).lower()
+    try:
+        pid = int(window.get("pid") or 0)
+    except (TypeError, ValueError):
+        pid = 0
+    if cls in GAME_CLASSES:
+        if pid == game_pid:
+            return None
+        return f"the active window {what} has a game class but is not the game process {game_pid}"
+    if cls in GAMESCOPE_CLASSES:
+        if pid and pid in _ancestors(_parent(game_pid)):
+            return None
+        return f"the active window {what} is a gamescope the game process {game_pid} does not run in"
+    return f"the active window is {what}, not the game"
+
+
+def _uniform(image_path):
+    from PIL import Image
+    try:
+        with Image.open(image_path) as image:
+            return all(low == high for low, high in image.convert("RGB").getextrema())
+    except OSError as error:
+        raise CaptureRefused(f"the capture is an unreadable image: {error}") from error
+
+
+def _gamescope_shot(display, game_env, image_path):
+    """Ask the gamescope the game runs in for its own frame (only the game is in it). True when image_path holds it."""
+    GAMESCOPE_SHOT_DIR.mkdir(exist_ok=True)
+    raw = GAMESCOPE_SHOT_DIR / f"tfp-gamescope-{os.getpid()}-{time.monotonic_ns()}.png"
+    env = dict(os.environ, GAMESCOPE_WAYLAND_DISPLAY=display)
+    if game_env.get("XDG_RUNTIME_DIR"):
+        env["XDG_RUNTIME_DIR"] = game_env["XDG_RUNTIME_DIR"]
+    try:
+        result = subprocess.run(["gamescopectl", "screenshot", str(raw)], env=env, capture_output=True, text=True,
+                                timeout=10)
+        if result.returncode:
+            return False
+        # gamescope writes the file after gamescopectl returns: wait until it is there and its size settles
+        size, waited = -1, 0.0
+        while waited < GAMESCOPE_SHOT_WAIT_S:
+            if raw.is_file() and raw.stat().st_size > 0 and raw.stat().st_size == size:
+                break
+            size = raw.stat().st_size if raw.is_file() else -1
+            time.sleep(0.1); waited += 0.1
+        else:
+            return False
+        import shutil
+        shutil.move(str(raw), str(image_path))
+        return True
+    except (OSError, subprocess.SubprocessError):
+        return False
+    finally:
+        try:
+            raw.unlink()
+        except OSError:
+            pass
+
+
+def _spectacle(image_path):
+    """Spectacle's active-window capture into image_path. Never a full-screen mode: -a only."""
+    result = subprocess.run(["spectacle", "-b", "-n", "-a", "-e", "-S", "-o", str(image_path)],
+                            capture_output=True, text=True, timeout=30)
+    if result.returncode or not image_path.is_file():
+        raise CaptureRefused(f"Spectacle did not capture the game window: {result.stderr.strip()}")
+
+
+def shot(path):
+    """Publish a capture that is provably the game's frame, or raise CaptureRefused and publish nothing.
+
+    1. The game runs inside gamescope (a Gamescope game profile): gamescope's own screenshot of its output, which holds
+       only the game. 2. Otherwise (or if gamescope gives nothing): Spectacle's active-window capture, taken only when
+       KWin's active window is the game (or its gamescope) by class and pid immediately before AND after, the same
+       window both times, and the engine reports focus; any other result is deleted unread. There is no full-screen
+       fallback. A capture is written to a scratch folder beside `path` and moved there only once it passed."""
     if not has_focus():
-        raise DriveError("the game does not have focus; no screenshot was taken")
+        raise CaptureRefused("the game does not have focus; no screenshot was taken")
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
+    game = _game_process()
+    if not game:
+        raise CaptureRefused("no running game process was found; no screenshot was taken")
+    game_pid, game_env = game
     with tempfile.TemporaryDirectory(prefix=".tfp-shot-", dir=path.parent.resolve()) as scratch:
         image_path = Path(scratch) / path.name
-        result = subprocess.run(
-            ["spectacle", "-b", "-n", "-a", "-e", "-S", "-o", str(image_path)],
-            capture_output=True, text=True, timeout=30,
-        )
-        if result.returncode or not image_path.is_file():
-            raise DriveError(f"Spectacle did not capture the game window: {result.stderr.strip()}")
-        if not has_focus():
-            raise DriveError("the game lost focus during the screenshot")
-        try:
-            with Image.open(image_path) as image:
-                uniform = all(low == high for low, high in image.convert("RGB").getextrema())
-        except OSError as error:
-            raise DriveError(f"Spectacle returned an unreadable image: {error}") from error
-        if uniform:
-            raise DriveError("KDE captured a blank game window despite engine focus")
+        display = _gamescope_display(game_pid, game_env)
+        if not (display and _gamescope_shot(display, game_env, image_path)):
+            before = _active_window()
+            reason = game_window_reason(before, game_pid)
+            if reason:
+                raise CaptureRefused(f"{reason}; no screenshot was taken")
+            _spectacle(image_path)
+            after = _active_window()
+            reason = game_window_reason(after, game_pid)
+            if not reason and after.get("id") != before.get("id"):
+                reason = f"the active window changed during the capture ({before.get('id')} -> {after.get('id')})"
+            if reason:
+                raise CaptureRefused(f"{reason}; the capture was deleted unread")   # scratch goes with it
+            if not has_focus():
+                raise CaptureRefused("the game lost focus during the screenshot; the capture was deleted unread")
+        if _uniform(image_path):
+            raise CaptureRefused("KDE captured a blank game window despite engine focus")
         image_path.replace(path)
     return path
 
@@ -379,7 +560,11 @@ def main(argv):
     if len(argv) >= 2 and argv[1] == "focus":
         print(json.dumps({"focus": focus()}))
     elif len(argv) == 3 and argv[1] == "shot":
-        print(json.dumps({"shot": str(shot(argv[2]))}))
+        try:
+            print(json.dumps({"shot": str(shot(argv[2]))}))
+        except CaptureRefused as error:
+            print(json.dumps({"shot": None, "refused": str(error)}))
+            return 1
     elif len(argv) == 3 and argv[1] == "run":
         with Input() as device:
             device.run(argv[2])

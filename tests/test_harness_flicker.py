@@ -53,6 +53,22 @@ class Burst(unittest.TestCase):
             stamps = (Path(tmp) / "stamps.txt").read_text()
         return kept, left, stamps, sleeps, out.getvalue()
 
+    def test_a_refused_capture_is_skipped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            calls = []
+
+            def shot(path):
+                calls.append(path)
+                if len(calls) == 2:
+                    raise RuntimeError("the active window is 'com.anthropic.Claude', not the game")
+                Path(path).write_bytes(b"x"); return Path(path)
+            with redirect_stdout(io.StringIO()) as out:
+                kept = flicker.burst(tmp, 3, has_focus=lambda: True, shot=shot, size_of=lambda p: flicker.GAME_SIZE,
+                                     sleep=lambda s: None, wait_s=3)
+            left = sorted(p.name for p in Path(tmp).glob("f*.png"))
+        self.assertEqual((kept, left), (2, ["f0000.png", "f0002.png"]))
+        self.assertIn("capture 1 refused", out.getvalue())
+
     def test_another_window_is_deleted_unread(self):
         kept, left, stamps, _, out = self.run_burst(iter([True] * 3), [flicker.GAME_SIZE, (2560, 1394), flicker.GAME_SIZE], 3)
         self.assertEqual((kept, left), (2, ["f0000.png", "f0002.png"]))

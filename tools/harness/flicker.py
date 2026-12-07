@@ -8,8 +8,9 @@ docs/design/specs/2026-11-29-foregrip-direct.md "Round 72").
                                      where the game's sleeve rises to the trigger guard with the gun moved into view)
 
 burst never takes the focus: before every capture it asks the engine whether the game window has it and waits (up to 20 s)
-while it has not, then stops; a capture of another size than the game window is deleted unread (the active window was
-another one). count normalises the box (contrast and light taken out), puts each capture with the nearer of two templates
+while it has not, then stops. drive.shot keeps a capture only when it is provably the game's frame (gamescope's own
+screenshot, or KWin's active window is the game by class and pid before and after; 2026-12-07) and refuses otherwise; a
+refused capture is skipped, and a kept one of another size than the game window is still deleted unread. count normalises the box (contrast and light taken out), puts each capture with the nearer of two templates
 by correlation and refines the templates as their classes' means (k-means, 2 classes), per window of 100 captures so a slow
 change of the scene is followed. It writes DIR/class.txt (name, 1 for the game's arm, margin) and prints the count.
 """
@@ -96,7 +97,10 @@ def burst(out, n, has_focus=None, shot=None, size_of=None, sleep=time.sleep, wai
         if not focused():
             print(f"the game has not had the focus for {wait_s:.0f} s: stopped at {k}"); break
         stamp = datetime.datetime.now().strftime("%H:%M:%S.%f")[:-3]
-        path = shot(out / f"f{k:04d}.png")
+        try:
+            path = shot(out / f"f{k:04d}.png")
+        except RuntimeError as error:   # drive.CaptureRefused: not provably the game frame, nothing was written
+            print(f"capture {k} refused: {error}"); continue
         if tuple(size_of(path)) != GAME_SIZE:
             os.remove(path); print(f"capture {k} was not the game window: deleted unread"); continue
         kept += 1; stamps.append(f"{k} {stamp}\n")
