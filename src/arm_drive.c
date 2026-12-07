@@ -768,8 +768,8 @@ static bool drop_bound_pieces(const Api *a, uintptr_t world, uintptr_t rig, uint
   return restored;
 }
 
-static bool drop_pieces(const Api *a, uintptr_t world, uintptr_t rig, uintptr_t rig_worlds) {
-  return drop_bound_pieces(a, world, rig, rig_worlds, d.arms, d.arm_layer, d.arm_slot, d.arm_count, d.drop.m);
+static bool drop_pieces(const Api *a, uintptr_t world, uintptr_t rig, uintptr_t rig_worlds, float hip_metres) {
+  return drop_bound_pieces(a, world, rig, rig_worlds, d.arms, d.arm_layer, d.arm_slot, d.arm_count, hip_metres);
 }
 
 /* ---- round 73: the gun's units kept together (the float, docs/design/specs/2026-11-29-foregrip-direct.md "Round 73") ---- */
@@ -6629,7 +6629,7 @@ static uint32_t drive(const Units *u, bool action, bool aiming, bool reloading, 
   TfpGraftMatrix turn;
   bool turned = false;
   if (prepare_skin) {
-    if (!drop_pieces(&a, u->world, u->rig, rig_worlds)) return TFP_ARM_FAULT;
+    if (!drop_pieces(&a, u->world, u->rig, rig_worlds, d.drop.m)) return TFP_ARM_FAULT;
     if (plant_skin_prepare(u, rig_worlds, target, NULL)) {
       turned = vault_turn(u, mask, &turn);
       if (!turned) {
@@ -6670,7 +6670,7 @@ static uint32_t drive(const Units *u, bool action, bool aiming, bool reloading, 
   if (!d.bend && !changed && d.gun_updated && keep_gun_together(u, &a) < 0) return TFP_ARM_FAULT; /* round 73: gik_frame's update of the gun when no joint changed */
   if (!turned) turned = vault_turn(u, mask, &turn);
   if ((vault || turned) && !vault_apply(u, &a, vault ? vault_offset : NULL, turned ? &turn : NULL)) return TFP_ARM_FAULT;
-  if (!d.bend && !prepare_skin && !drop_pieces(&a, u->world, u->rig, rig_worlds)) return TFP_ARM_FAULT; /* round 80b */
+  if (!d.bend && !prepare_skin && !drop_pieces(&a, u->world, u->rig, rig_worlds, d.drop.m)) return TFP_ARM_FAULT; /* round 80b */
   if (plant_skin.redress && plant_skin.sink == rig_worlds && d.early_point &&
       !d.bend && !d.hold && !u->gun_away && !vault && !turned)
     plant_skin_prepare(u, rig_worlds, NULL, NULL);
@@ -7795,7 +7795,7 @@ static bool gik_alone_frame(uint64_t world) {
   uintptr_t rig_worlds;
   if (d.drop.return_m > 0 || d.drop.count) {
     if (d.bound && ptr(u.rig + L_UNIT_WORLDS, &rig_worlds)) {
-      if (!drop_pieces(&a, u.world, u.rig, rig_worlds)) return false;
+      if (!drop_pieces(&a, u.world, u.rig, rig_worlds, 0)) return false;
     } else if (!drop_release(&a)) return false;
   }
   const bool settled_fit = ready && !aiming && !s.reloading && !mask && !vault &&

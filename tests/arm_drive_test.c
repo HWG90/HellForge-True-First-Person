@@ -8146,6 +8146,41 @@ static void test_piece_drop(void) {
   #undef PIECE_LOCAL
 }
 
+static void test_return_collar_with_steady_arms_off(void) {
+  enum { RIGHT_INNER = 905, LEFT_INNER = 906 };
+  fresh();
+  n32(names_of(RIG) + 59 * 4, TFP_PIECE_DROP_NAME_A);
+  n32(names_of(RIG) + 60 * 4, TFP_PIECE_DROP_NAME_B);
+  for (uint32_t sleeve = RIGHT_INNER; sleeve <= LEFT_INNER; ++sleeve) {
+    make_unit(sleeve, 3, object_of(RIG), (11u << 16) | 2);
+    n32(links_of(sleeve) + 4, (59u << 16) | 2);
+    n32(links_of(sleeve) + 8, (60u << 16) | 2);
+  }
+  uint32_t pieces[30] = {[6] = SLEEVE, [16] = LEFT_INNER, [17] = RIGHT_INNER};
+  put(AVATAR + 0x546a70 + 0xdc, pieces, sizeof pieces);
+  tfp_arm_drive_set(false, true, 1);
+  tfp_arm_drive_set_grip(true, false);
+  tfp_arm_drive_set_game_ik_alone(true);
+
+  /* The hip offset may be present when the return starts or Aim is released. */
+  tfp_arm_drive_set_piece_drop(.07f, 0, 0);
+  CHECK(tfp_arm_drive_return_drop_scene(WORLD, .14f) == 2);
+  const TfpGraftLocal lowered = piece_local(RIGHT_INNER, 1);
+  CHECK(memcmp(&lowered, &REST, 48) != 0);
+  CHECK(!local_cmp(LEFT_INNER, 1, &REST, 64));
+  CHECK(!tfp_arm_drive_render(WORLD, true));
+  CHECK(!local_cmp(LEFT_INNER, 1, &REST, 64));
+  CHECK(!local_cmp(RIGHT_INNER, 1, &lowered, 48));
+  CHECK(tfp_arm_drive_collar_held() == 2);
+
+  tfp_arm_drive_set_return_drop(0);
+  CHECK(!tfp_arm_drive_render(WORLD, true));
+  CHECK(!tfp_arm_drive_collar_held());
+  CHECK(!local_cmp(RIGHT_INNER, 1, &REST, 64));
+  CHECK(!local_cmp(RIGHT_INNER, 2, &REST, 64));
+  CHECK(!local_cmp(LEFT_INNER, 2, &REST, 64));
+}
+
 /* Round 83 (in the game, round 80b's check): the body re-dressed while the drive stays bound (an armour change: the armour
  * lever, the ship's armoury with the view on). The avatar's arm rows name new pieces on the same rig: they are the ones
  * dropped from the next draw, the old piece's records go back (it is no longer one of the arms), nothing is refused. Before:
@@ -8402,6 +8437,7 @@ int main(int argc, char **argv) {
   test_visible_hand_probe();
   test_gun_kept_together();
   test_piece_drop();
+  test_return_collar_with_steady_arms_off();
   test_piece_drop_redress();
   test_private_arms();
   if (argc == 3) test_rest_recorded(argv[2]);
