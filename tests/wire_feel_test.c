@@ -131,8 +131,34 @@ static bool ed_resolution(void *u, double *w, double *h) { (void)u; *w = 1920; *
 static void ed_draw(void *u, const TfpEdCommand *c, int n) { (void)u; (void)c; ed.draws++; ed.last_count = n; }
 static bool ed_window(void *u, bool *focus, bool *cursor) { (void)u; *focus = true; *cursor = false; return true; }
 static void ed_weapons(void *u, const TfpEwWeapon *list, int count) { (void)u; (void)list; (void)count; }   /* round 53: only with a drawn frame, which needs a game */
+/* 0.7.2: the user folder's placement files, in memory */
+static struct { char name[16][200]; char *text[16]; size_t length[16]; int count; bool refuse; } files;
+static bool ed_file_create(void *u, const char *folder, const char *prefix, const char *text, size_t length, char *made, size_t made_size, char *why,
+                           size_t why_size) {
+  (void)u;
+  if (files.refuse || files.count == 16) { snprintf(why, why_size, "the folder takes no file"); return false; }
+  snprintf(files.name[files.count], sizeof files.name[0], "%s\\%s-20261207-120000-%d.json", folder, prefix, files.count);
+  files.text[files.count] = malloc(length + 1);
+  memcpy(files.text[files.count], text, length); files.text[files.count][length] = 0;
+  files.length[files.count] = length;
+  snprintf(made, made_size, "%s", files.name[files.count]);
+  files.count++;
+  return true;
+}
+static size_t ed_file_newest(void *u, const char *folder, char *name, size_t name_size, char *text, size_t size, char *why, size_t why_size) {
+  (void)u;
+  const size_t prefix = strlen(folder);
+  for (int i = files.count - 1; i >= 0; i--)   /* the newest directly in the folder: not one of a subfolder */
+    if (!strncmp(files.name[i], folder, prefix) && files.name[i][prefix] == '\\' && !strchr(files.name[i] + prefix + 1, '\\') && files.length[i] <= size) {
+      snprintf(name, name_size, "%s", files.name[i]);
+      memcpy(text, files.text[i], files.length[i]);
+      return files.length[i];
+    }
+  snprintf(why, why_size, "no .json file in %s", folder);
+  return 0;
+}
 static const TfpEditorPlatform editor_platform = {NULL, ed_available, ed_menu_close, ed_menu_is_open, ed_busy, ed_acquire, ed_release, ed_focused,
-                                                  ed_sample, ed_down, ed_resolution, ed_draw, ed_window, ed_weapons};
+                                                  ed_sample, ed_down, ed_resolution, ed_draw, ed_window, ed_weapons, ed_file_create, ed_file_newest};
 
 int main(void) {
   static const TfpCameraHelperApi camera = {h_validate_c, h_begin_c, h_end, h_stats_c, h_error, h_generation, h_handoff, h_u32, h_u32};
@@ -579,8 +605,67 @@ int main(void) {
     static TfpWire unbound;
     CHECK(tfp_wire_editor_weapon_list(&unbound, "64ce3d03c0118296", list, TFP_EW_MAX) == 0);              /* no settings bound */
   }
+  /* ---- 0.7.2: the editor's export, import, backups and their undo through the binder and the real settings store ---- */
+  {
+    TfpSettings *store = tfp_wire_settings(&wire);
+    TfpEdArgs a;
+    TfpEdReply r;
+    const TfpSettingsValue *before_p = store->field[TFP_SET_action_placements], *before_l = store->field[TFP_SET_weapon_placements];
+    const uint64_t writes = store->writes;
+    const double revision = wire.has_revision ? wire.revision : 0;
+    memset(&a, 0, sizeof a);
+    /* export every weapon: one file in placements, with the catalogue's names */
+    CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_EXPORT, &a, &r) && r.a.kind == TFP_ED_TRUE && strstr(r.b.s, "Exported 6 weapons to placements\\export-"));
+    CHECK(files.count == 1 && strstr(files.text[0], "\"name\": \"MG-43 Machine Gun\"") && strstr(files.text[0], "\"category\": \"Support\"") &&
+          !strstr(files.text[0], "\"global\""));
+    CHECK(store->writes == writes);                                                                       /* an export writes no setting */
+    /* the weapon in hands only (Shift): its name in the file's name */
+    a.flag = true; a.key.kind = TFP_ED_TEXT; snprintf(a.key.s, sizeof a.key.s, "28131d96503b1846");
+    CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_EXPORT, &a, &r) && r.a.kind == TFP_ED_TRUE && strstr(r.b.s, "Exported 1 weapon to placements\\export-sg-225-breaker-"));
+    snprintf(a.key.s, sizeof a.key.s, "1111222233334444");                                                /* nothing saved for it */
+    CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_EXPORT, &a, &r) && r.a.kind == TFP_ED_FALSE && strstr(r.b.s, "no saved placement") && files.count == 2);
+    /* a snapshot: a backup in placements\backups with the global, and a token */
+    memset(&a, 0, sizeof a); a.text = "reset-all";
+    CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_SNAPSHOT, &a, &r) && r.a.kind == TFP_ED_NUMBER && strstr(r.b.s, "placements\\backups\\before-reset-all-"));
+    CHECK(files.count == 3 && strstr(files.text[2], "\"global\""));
+    const double token = r.a.n;
+    /* a reset of everything (the runtime is off here, so as its store_reset_all writes: empty tables), then the undo */
+    const char *emptied = NULL;
+    CHECK(tfp_settings_set(store, TFP_SET_action_placements, tfp_settings_new_empty(store, TFP_SETTINGS_PROFILES), &emptied));
+    CHECK(tfp_settings_set(store, TFP_SET_weapon_placements, tfp_settings_new_empty(store, TFP_SETTINGS_PLACEMENTS), &emptied));
+    CHECK(store->field[TFP_SET_action_placements] != before_p && store->field[TFP_SET_action_placements]->count == 0);
+    memset(&a, 0, sizeof a); a.number = token;
+    CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_RESTORE, &a, &r) && r.a.kind == TFP_ED_TRUE);
+    CHECK(store->field[TFP_SET_action_placements] == before_p && store->field[TFP_SET_weapon_placements] == before_l);
+    CHECK(wire.has_revision && wire.revision > revision);                                                /* the placements are resolved again */
+    CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_RESTORE, &a, &r) && r.a.kind == TFP_ED_FALSE);            /* used up */
+    /* import: the newest file of placements (not a backup): the one-weapon export, previewed, then applied */
+    TfpActionProfile changed[1];
+    memset(changed, 0, sizeof changed);
+    changed[0].id = "28131d96503b1846"; changed[0].has = 1u << TFP_ACT_IDLE;
+    changed[0].action[TFP_ACT_IDLE] = (TfpActionPlacement){.05, .05, .05, 0, 0, 0, TFP_PLACE_XYZ};
+    const char *why = NULL;
+    CHECK(tfp_settings_set(store, TFP_SET_action_placements, tfp_settings_new_profiles(store, changed, 1), &why));
+    CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_IMPORT_APPLY, NULL, &r) && r.a.kind == TFP_ED_FALSE);       /* nothing previewed */
+    CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_IMPORT_PREVIEW, NULL, &r) && r.a.kind == TFP_ED_TRUE && strstr(r.b.s, "export-sg-225-breaker-") &&
+          strstr(r.b.s, "1 weapon, 2 placements (SG-225 Breaker)"));
+    CHECK(store->field[TFP_SET_action_placements]->profiles[0].action[TFP_ACT_IDLE].x == .05);           /* a preview changes nothing */
+    CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_IMPORT_APPLY, NULL, &r) && r.a.kind == TFP_ED_TRUE && strstr(r.b.s, "Imported 1 weapon from"));
+    CHECK(store->field[TFP_SET_action_placements]->count == 1 && store->field[TFP_SET_action_placements]->profiles[0].action[TFP_ACT_IDLE].x == .1);
+    /* a refused backup file: no token */
+    files.refuse = true; memset(&a, 0, sizeof a); a.text = "import";
+    CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_SNAPSHOT, &a, &r) && r.a.kind == TFP_ED_FALSE && strstr(r.b.s, "takes no file"));
+    files.refuse = false;
+    /* a file that is not an export is refused at the preview */
+    const char not_export[] = "{\"format\": 1, \"first_person\": {}}";
+    files.text[files.count] = malloc(sizeof not_export); memcpy(files.text[files.count], not_export, sizeof not_export);
+    files.length[files.count] = sizeof not_export - 1;
+    snprintf(files.name[files.count++], sizeof files.name[0], "placements\\settings-copy.json");
+    CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_IMPORT_PREVIEW, NULL, &r) && r.a.kind == TFP_ED_FALSE && strstr(r.b.s, "not a placement export"));
+    for (int i = 0; i < files.count; i++) free(files.text[i]);
+  }
   tfp_wire_set_memo(&wire, false);
   printf("wire feel: %u checks passed (all five module binders joined with no game: enable, 90 frames, F11 refused, the placement editor opened and refused, disable, what a live replace finds held; the motion "
-         "binder's shapes and presentation calls; the markers table; the Feel line; the laps and parts; the memo switch, on by default; the editor's list of saved placements)\n", checks);
+         "binder's shapes and presentation calls; the markers table; the Feel line; the laps and parts; the memo switch, on by default; the editor's list of saved placements; 0.7.2's export, import, backups and undo)\n", checks);
   return 0;
 }

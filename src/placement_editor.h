@@ -56,10 +56,18 @@ typedef enum TfpEdCall {
   TFP_ED_V_RELEASE,             /* a, b */
   TFP_ED_V_REFRESH_FONT,
   TFP_ED_S_SHOULDER_AIM,        /* a = game shoulder-aim flag, NIL when unavailable */
+  /* Editor hardening (0.7.2), asked only when TfpEdLook.hardened (never by retail's editor): */
+  TFP_ED_S_SNAPSHOT,            /* args.text = why ("reset-all", "save-all", "import"): keep the saved placements as they are now
+                                 * and write a backup file; a = NUMBER token for S_RESTORE, b = the backup's name; a FALSE, b = why not */
+  TFP_ED_S_RESTORE,             /* args.number = a token of S_SNAPSHOT: the saved placements back as they were; a, b */
+  TFP_ED_S_EXPORT,              /* args.flag = this weapon only, args.key = the weapon; a TRUE, b = what was written; a FALSE, b = why */
+  TFP_ED_S_IMPORT_PREVIEW,      /* read the newest export file; a TRUE, b = what it holds; a FALSE, b = why */
+  TFP_ED_S_IMPORT_APPLY,        /* apply what the preview read; a, b */
   TFP_ED_CALLS
 } TfpEdCall;
 
-typedef enum TfpEdColor { TFP_ED_COLOR_PANEL, TFP_ED_COLOR_FIELD, TFP_ED_COLOR_TEXT, TFP_ED_COLOR_ACCENT, TFP_ED_COLOR_TEXT_DIM } TfpEdColor;
+/* DANGER (0.7.2, the hardened editor only): a destructive action waiting for its confirmation (HD2-UI-Style `danger`). */
+typedef enum TfpEdColor { TFP_ED_COLOR_PANEL, TFP_ED_COLOR_FIELD, TFP_ED_COLOR_TEXT, TFP_ED_COLOR_ACCENT, TFP_ED_COLOR_TEXT_DIM, TFP_ED_COLOR_DANGER } TfpEdColor;
 /* One drawn item, in retail's units: pixels, origin at the bottom left, y up. A text's x, y is its
  * lower left corner and `size` its height. panel_alpha: retail's opacity.panel instead of solid. */
 typedef struct TfpEdCommand {
@@ -69,7 +77,7 @@ typedef struct TfpEdCommand {
   int layer;
   char text[400];
 } TfpEdCommand;
-enum { TFP_ED_COMMANDS = 32, TFP_ED_ACTIONS = 24 };
+enum { TFP_ED_COMMANDS = 48, TFP_ED_ACTIONS = 24 };
 
 typedef struct TfpEdArgs {
   TfpEdPlace place;
@@ -106,6 +114,11 @@ typedef struct TfpEdLook {
    * the identity of its camera_input (0: none). */
   unsigned provider, provider_input;
   bool provider_supported;
+  /* Not in retail (0.7.2, src/wire_editor.c sets it): the hardened editor. Reset, Reset all, Save all and a Cancel or Esc
+   * that would drop edits each take a second press within TFP_ED_CONFIRM_S; Ctrl+Z and the Undo button step back
+   * through the session's edits, a reset and an import included; Export and Import; Ctrl for coarse steps; a lost
+   * focus pauses the editor instead of cancelling it. false (every retail comparison): retail's editor, call for call. */
+  bool hardened;
 } TfpEdLook;
 
 typedef struct TfpEdHost {
@@ -145,4 +158,10 @@ bool tfp_editor_preview_place(const TfpEditor *e, double out[6]);
 bool tfp_editor_original_place(const TfpEditor *e, TfpEdPlace *out);
 /* Not in retail: whether a draft differs from what the editor opened with (the live-replace check). */
 bool tfp_editor_holds_draft(const TfpEditor *e);
+/* Not in retail (0.7.2): the hardened editor's state, for tests and the log. undo_depth: steps Undo can take back.
+ * armed: the action waiting for its confirmation ("reset", "reset-all", "save-all", "cancel", "import"), NULL: none. */
+enum { TFP_ED_UNDO = 32 };
+#define TFP_ED_CONFIRM_S 3.0
+int tfp_editor_undo_depth(const TfpEditor *e);
+const char *tfp_editor_armed(const TfpEditor *e);
 #endif

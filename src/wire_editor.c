@@ -3,6 +3,7 @@
 #include "wire_settings.h"
 #include "editor_motion.h"
 #include <math.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -19,7 +20,16 @@ typedef struct Ed {
   char held[TFP_EW_KEY];      /* store.target()'s last key; "": none, or not text */
   bool listed;                /* the platform has the list of this opening */
   TfpEwWeapon list[TFP_EW_MAX];
+  /* 0.7.2: the saved placements as they were before a Reset all, Save all or import (S_SNAPSHOT), for Undo: the store's
+   * values never change once made (src/tfp_settings.h), so keeping the three pointers keeps the placements. */
+  struct { double token; const TfpSettingsValue *field[3]; } snaps[TFP_ED_UNDO];
+  int nsnaps;
+  double tokens;
+  TfpSettingsImport *pending;  /* what the last import preview read; NULL: none */
+  char pending_name[160];
+  char reply[400];
 } Ed;
+static const TfpSettingsField SNAPPED[3] = {TFP_SET_weapon_placements, TFP_SET_action_placements, TFP_SET_placement};
 static Ed *state(const TfpWire *w) { return w ? w->ext[TFP_WIRE_EXT_EDITOR] : NULL; }
 #define W(h) ((TfpWire *)(h)->user)
 
@@ -112,6 +122,157 @@ static void list_show(Ed *st) {
 static void list_hide(Ed *st) {
   st->listed = false;
   if (st->p.weapons) st->p.weapons(st->p.user, NULL, 0);
+}
+
+/* ---- 0.7.2: export, import, backups and their undo ---- */
+static void say(Ed *st, const char *format, ...) {
+  char line[600];
+  va_list args;
+  va_start(args, format);
+  vsnprintf(line, sizeof line, format, args);
+  va_end(args);
+  tfp_wire_say(st->w, line);
+}
+static void namer(void *user, const char *key, const char **name, const char **category, int *rank) {
+  static const char *const labels[TFP_EW_GROUPS] = {"Primary", "Secondary", "Support", "Other"};
+  Ed *st = user;
+  const TfpActionCatalogue *catalogue = tfp_wire_settings_catalogue(st->w);
+  const TfpActionWeapon *info = catalogue ? tfp_action_weapon_info(catalogue, key) : NULL;
+  const TfpEwGroup group = tfp_ew_group_of_kind(info ? info->kind : 0);
+  *name = info && info->name ? info->name : !strcmp(key, "__all") ? "All weapons (shared)" : NULL;
+  *category = labels[group];
+  *rank = (int)group;
+}
+static void reply_text(TfpEdReply *reply, bool ok, const char *text) {
+  reply->a.kind = ok ? TFP_ED_TRUE : TFP_ED_FALSE;
+  ed_text(&reply->b, text, strlen(text));
+}
+/* The placements as an export file's text (malloc'd), NULL: out of memory. */
+static char *export_text(Ed *st, TfpSettings *store, const char *only, bool global, int *weapons, size_t *length) {
+  *length = tfp_settings_write_export(store, only, global, namer, st, NULL, 0, weapons);
+  char *text = malloc(*length + 1);
+  if (text) tfp_settings_write_export(store, only, global, namer, st, text, *length + 1, weapons);
+  return text;
+}
+static void revised(Ed *st) {   /* what runtime.lua's store does after a write: the placements are read again */
+  st->w->revision = (st->w->has_revision ? st->w->revision : 0) + 1;
+  st->w->has_revision = true;
+  st->listed = false;
+}
+static void snapshot(Ed *st, const char *why, TfpEdReply *reply) {
+  TfpSettings *store = tfp_wire_settings(st->w);
+  char prefix[64], made[200] = "", problem[200] = "";
+  size_t length = 0;
+  int weapons = 0;
+  if (!store) { reply_text(reply, false, "the settings are not loaded"); return; }
+  if (!st->p.file_create) { reply_text(reply, false, "this build cannot write a backup file"); return; }
+  char *text = export_text(st, store, NULL, true, &weapons, &length);
+  if (!text) { reply_text(reply, false, "out of memory"); return; }
+  snprintf(prefix, sizeof prefix, "before-%.40s", why && *why ? why : "change");
+  const bool written = st->p.file_create(st->p.user, TFP_EDITOR_BACKUPS, prefix, text, length, made, sizeof made, problem, sizeof problem);
+  free(text);
+  if (!written) { reply_text(reply, false, problem[0] ? problem : "the backup file was not written"); return; }
+  if (st->nsnaps == TFP_ED_UNDO) memmove(st->snaps, st->snaps + 1, sizeof st->snaps[0] * (TFP_ED_UNDO - 1)), st->nsnaps--;
+  st->snaps[st->nsnaps].token = ++st->tokens;
+  for (int i = 0; i < 3; i++) st->snaps[st->nsnaps].field[i] = store->field[SNAPPED[i]];
+  st->nsnaps++;
+  reply->a.kind = TFP_ED_NUMBER; reply->a.n = st->tokens;
+  ed_text(&reply->b, made, strlen(made));
+  say(st, "Placement editor: the saved placements were backed up before %s to %s", why ? why : "a change", made);
+}
+static void restore(Ed *st, double token, TfpEdReply *reply) {
+  TfpSettings *store = tfp_wire_settings(st->w);
+  for (int i = st->nsnaps - 1; store && i >= 0; i--) {
+    if (st->snaps[i].token != token) continue;
+    for (int k = 0; k < 3; k++) {
+      const char *why = NULL;
+      if (store->field[SNAPPED[k]] != st->snaps[i].field[k] && !tfp_settings_set(store, SNAPPED[k], st->snaps[i].field[k], &why)) {
+        reply_text(reply, false, why ? why : "the settings refused the placements");
+        return;
+      }
+    }
+    st->nsnaps = i;   /* this one and every later one are used up */
+    revised(st);
+    reply->a.kind = TFP_ED_TRUE;
+    return;
+  }
+  reply_text(reply, false, store ? "that step is too old to undo" : "the settings are not loaded");
+}
+static void slug(char *out, size_t size, const char *name) {
+  size_t n = 0;
+  bool dash = false;
+  for (const char *c = name; *c && n + 1 < size; c++) {
+    const char x = *c >= 'A' && *c <= 'Z' ? (char)(*c + 32) : *c;
+    if ((x >= 'a' && x <= 'z') || (x >= '0' && x <= '9')) out[n++] = x, dash = false;
+    else if (!dash && n) out[n++] = '-', dash = true;
+  }
+  while (n && out[n - 1] == '-') n--;
+  out[n] = 0;
+}
+static void export_file(Ed *st, bool one, const TfpEdValue *key, TfpEdReply *reply) {
+  TfpSettings *store = tfp_wire_settings(st->w);
+  char prefix[80] = "export", made[200] = "", problem[200] = "";
+  if (!store) { reply_text(reply, false, "the settings are not loaded"); return; }
+  if (!st->p.file_create) { reply_text(reply, false, "this build cannot write files"); return; }
+  if (one && key->kind != TFP_ED_TEXT) { reply_text(reply, false, "no weapon in hands"); return; }
+  int weapons = 0;
+  size_t length = 0;
+  char *text = export_text(st, store, one ? key->s : NULL, false, &weapons, &length);
+  if (!text) { reply_text(reply, false, "out of memory"); return; }
+  if (!weapons) {
+    free(text);
+    reply_text(reply, false, one ? "the weapon in hands has no saved placement" : "there are no saved placements yet");
+    return;
+  }
+  if (one) {
+    const char *name = NULL, *category = NULL;
+    int rank = 0;
+    char part[48];
+    namer(st, key->s, &name, &category, &rank);
+    slug(part, sizeof part, name ? name : key->s);
+    snprintf(prefix, sizeof prefix, "export-%s", part[0] ? part : "weapon");
+  }
+  const bool written = st->p.file_create(st->p.user, TFP_EDITOR_EXPORTS, prefix, text, length, made, sizeof made, problem, sizeof problem);
+  free(text);
+  if (!written) { reply_text(reply, false, problem[0] ? problem : "the file was not written"); return; }
+  snprintf(st->reply, sizeof st->reply, "Exported %d weapon%s to %s", weapons, weapons == 1 ? "" : "s", made);
+  say(st, "Placement editor: %s", st->reply);
+  reply_text(reply, true, st->reply);
+}
+static void import_preview(Ed *st, TfpEdReply *reply) {
+  static char text[TFP_SETTINGS_MAX];
+  char why[200] = "";
+  if (!st->p.file_newest) { reply_text(reply, false, "this build cannot read files"); return; }
+  if (!st->pending && !(st->pending = malloc(sizeof *st->pending))) { reply_text(reply, false, "out of memory"); return; }
+  const size_t n = st->p.file_newest(st->p.user, TFP_EDITOR_EXPORTS, st->pending_name, sizeof st->pending_name, text, sizeof text, why, sizeof why);
+  if (!n) { free(st->pending); st->pending = NULL; reply_text(reply, false, why[0] ? why : "no .json file in the placements folder"); return; }
+  if (!tfp_settings_read_export(text, n, st->pending, why, sizeof why)) {
+    free(st->pending); st->pending = NULL;
+    snprintf(st->reply, sizeof st->reply, "%.150s is not a placement export: %.200s", st->pending_name, why);
+    reply_text(reply, false, st->reply);
+    return;
+  }
+  size_t used = (size_t)snprintf(st->reply, sizeof st->reply, "%.120s: %zu weapon%s, %zu placement%s", st->pending_name, st->pending->count,
+                                 st->pending->count == 1 ? "" : "s", st->pending->placements, st->pending->placements == 1 ? "" : "s");
+  for (size_t i = 0; i < st->pending->count && i < 2 && used < sizeof st->reply; i++)
+    used += (size_t)snprintf(st->reply + used, sizeof st->reply - used, "%s%.40s", i ? ", " : " (", st->pending->names[i][0] ? st->pending->names[i] : st->pending->ids[i]);
+  if (st->pending->count > 2 && used < sizeof st->reply) used += (size_t)snprintf(st->reply + used, sizeof st->reply - used, ", +%zu", st->pending->count - 2);
+  if (st->pending->count && used < sizeof st->reply) snprintf(st->reply + used, sizeof st->reply - used, ")");
+  say(st, "Placement editor: import preview: %s", st->reply);
+  reply_text(reply, true, st->reply);
+}
+static void import_apply(Ed *st, TfpEdReply *reply) {
+  TfpSettings *store = tfp_wire_settings(st->w);
+  int changed = 0;
+  const char *why = NULL;
+  if (!st->pending) { reply_text(reply, false, "nothing was previewed"); return; }
+  if (!store) { reply_text(reply, false, "the settings are not loaded"); return; }
+  if (!tfp_settings_apply_import(store, st->pending, &changed, &why)) { reply_text(reply, false, why ? why : "the settings refused the placements"); return; }
+  revised(st);
+  snprintf(st->reply, sizeof st->reply, "Imported %zu weapon%s from %.150s", st->pending->count, st->pending->count == 1 ? "" : "s", st->pending_name);
+  say(st, "Placement editor: %s", st->reply);
+  free(st->pending); st->pending = NULL;
+  reply_text(reply, true, st->reply);
 }
 
 /* One of the runtime's own functions. false: it raised (reply->a is the text) or does not exist. */
@@ -236,6 +397,11 @@ static bool host_call(void *user, TfpEdCall which, const TfpEdArgs *a, TfpEdRepl
     case TFP_ED_I_FOCUSED: reply->a.kind = st->p.focused(st->p.user) ? TFP_ED_TRUE : TFP_ED_FALSE; return true;
     case TFP_ED_V_DRAW: list_show(st); st->p.draw(st->p.user, a->commands, a->ncommands); return true;
     case TFP_ED_V_RELEASE: list_hide(st); st->p.draw(st->p.user, NULL, 0); return true;   /* nothing left to draw */
+    case TFP_ED_S_SNAPSHOT: snapshot(st, a->text, reply); return true;
+    case TFP_ED_S_RESTORE: restore(st, a->number, reply); return true;
+    case TFP_ED_S_EXPORT: export_file(st, a->flag, &a->key, reply); return true;
+    case TFP_ED_S_IMPORT_PREVIEW: import_preview(st, reply); return true;
+    case TFP_ED_S_IMPORT_APPLY: import_apply(st, reply); return true;
     default: return true;   /* LUT_STATUS and V_REFRESH_FONT are never asked: look() offers neither */
   }
 }
@@ -250,6 +416,7 @@ static void host_look(void *user, TfpEdLook *l) {
   TfpEdReply unused;
   memset(&unused, 0, sizeof unused);
   l->has_select_mode = l->has_can_start = l->has_target = l->has_action_supported = l->reset_all = true;
+  l->hardened = true;   /* 0.7.2: confirmations, undo, export and import (src/placement_editor.h) */
   l->nactions = -1;
   if (entry(st, TFP_RT_E_store_fields, NULL, r, 8, &unused)) {
     if (r[0].kind == TFP_RT_REF && r[0].ref == tfp_wire_settings_actions) {
@@ -336,6 +503,7 @@ void tfp_wire_editor_unbind(TfpWire *w) {
   if (!st) return;
   if (w->placement_decode == decode) w->placement_decode = st->previous_decode;
   tfp_editor_free(st->editor);
+  free(st->pending);
   free(st);
   w->ext[TFP_WIRE_EXT_EDITOR] = NULL;
 }
@@ -352,4 +520,8 @@ const char *tfp_wire_editor_toggle(TfpWire *w) {
   const TfpEdValue *why = r.raised ? &r.r1 : &r.r2;
   snprintf(st->why, sizeof st->why, "%s", why->kind == TFP_ED_TEXT ? why->s : "Placement editor refused");
   return st->why;
+}
+bool tfp_wire_editor_call(TfpWire *w, TfpEdCall which, const TfpEdArgs *args, TfpEdReply *reply) {
+  Ed *st = state(w);
+  return st && host_call(st, which, args, reply);
 }

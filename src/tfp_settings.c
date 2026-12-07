@@ -1028,3 +1028,188 @@ void tfp_settings_motion_feel(const TfpSettings *s, TfpMotionOptions *out) {
     out->feel[rows[i].feel] = (TfpMotionNumber){TFP_MOTION_NUMBER, n / 100};
   }
 }
+
+/* ================================================================== placement export and import (0.7.2) */
+typedef struct ExportRow { const char *key, *name, *category; int rank; const TfpActionProfile *profile; const TfpActionPlacement *older; } ExportRow;
+static int fold(int c) { return c >= 'A' && c <= 'Z' ? c + 32 : c; }
+static int compare_export(const void *left, const void *right) {
+  const ExportRow *a = left, *b = right;
+  if (a->rank != b->rank) return a->rank < b->rank ? -1 : 1;
+  for (size_t i = 0; a->name[i] || b->name[i]; i++) {
+    const int x = fold((unsigned char)a->name[i]), y = fold((unsigned char)b->name[i]);
+    if (x != y) return x < y ? -1 : 1;
+  }
+  return strcmp(a->key, b->key);
+}
+size_t tfp_settings_write_export(const TfpSettings *s, const char *only_key, bool with_global, TfpSettingsNamer namer, void *user, char *out,
+                                 size_t size, int *weapons) {
+  static const int action_order[TFP_ACT_COUNT] = {TFP_ACT_IDLE, TFP_ACT_AIM, TFP_ACT_ADS, TFP_ACT_SPRINT, TFP_ACT_RELOAD, TFP_ACT_CROUCH,
+                                                  TFP_ACT_PRONE, TFP_ACT_SLIDE, TFP_ACT_DIVE};
+  ExportRow rows[2 * TFP_SETTINGS_ROWS];
+  size_t count = 0;
+  const TfpSettingsValue *profiles = s->field[TFP_SET_action_placements], *older = s->field[TFP_SET_weapon_placements];
+  for (size_t i = 0; profiles && profiles->kind == TFP_SETTINGS_PROFILES && i < profiles->count; i++)
+    if (profiles->profiles[i].has && (!only_key || !strcmp(profiles->ids[i], only_key)))
+      rows[count++] = (ExportRow){profiles->ids[i], NULL, NULL, 3, &profiles->profiles[i], NULL};
+  for (size_t i = 0; older && older->kind == TFP_SETTINGS_PLACEMENTS && i < older->count; i++) {
+    if (only_key && strcmp(older->ids[i], only_key)) continue;
+    ExportRow *r = NULL;
+    for (size_t k = 0; k < count && !r; k++) if (!strcmp(rows[k].key, older->ids[i])) r = &rows[k];
+    if (!r) r = &rows[count++], *r = (ExportRow){older->ids[i], NULL, NULL, 3, NULL, NULL};
+    r->older = &older->placements[i].placement;
+  }
+  for (size_t i = 0; i < count; i++) {
+    const char *name = NULL, *category = "Other";
+    int rank = 3;
+    if (namer) namer(user, rows[i].key, &name, &category, &rank);
+    rows[i].name = name && *name ? name : rows[i].key;
+    rows[i].category = category ? category : "Other";
+    rows[i].rank = rank;
+  }
+  if (count > 1) qsort(rows, count, sizeof *rows, compare_export);
+  Writer w = {out, size, 0};
+  put(&w, "{\n \"format\": \"" TFP_SETTINGS_EXPORT_FORMAT "\",\n \"version\": 1,\n \"weapons\": [");
+  for (size_t i = 0; i < count; i++) {
+    put(&w, i ? ",\n  {\n   \"key\": " : "\n  {\n   \"key\": ");
+    put_string(&w, rows[i].key);
+    put(&w, ",\n   \"name\": "); put_string(&w, rows[i].name);
+    put(&w, ",\n   \"category\": "); put_string(&w, rows[i].category);
+    put(&w, ",\n   \"actions\": {");
+    bool first = true;
+    for (int k = 0; rows[i].profile && k < TFP_ACT_COUNT; k++) {
+      const int action = action_order[k];
+      if (!(rows[i].profile->has & 1u << action)) continue;
+      put(&w, first ? "\n    " : ",\n    ");
+      first = false;
+      put_string(&w, tfp_action_name((TfpAct)action));
+      put(&w, ": ");
+      put_placement(&w, &rows[i].profile->action[action]);
+    }
+    put(&w, first ? "}" : "\n   }");
+    if (rows[i].older) { put(&w, ",\n   \"older\": "); put_placement(&w, rows[i].older); }
+    put(&w, "\n  }");
+  }
+  put(&w, count ? "\n ]" : "]");
+  const TfpSettingsValue *global = s->field[TFP_SET_placement];
+  if (with_global && global && global->kind == TFP_SETTINGS_PLACEMENT && global->placement.present) {
+    put(&w, ",\n \"global\": ");
+    put_placement(&w, &global->placement);
+  }
+  put(&w, "\n}\n");
+  if (out && size) out[w.used < size ? w.used : size - 1] = 0;
+  if (weapons) *weapons = (int)count;
+  return w.used;
+}
+/* One placement of an export: as settings.json's, and one the editor could save. */
+static bool import_placement(Loader *l, const JNode *n, const char *path, const char *key, TfpActionPlacement *out) {
+  if (!load_placement(l, n, path, key, out)) return false;
+  if (!tfp_action_valid(out)) return refuse(l, path, key, "a placement must be finite XYZ within 50 cm and angles within 90 degrees");
+  return true;
+}
+bool tfp_settings_read_export(const char *json, size_t n, TfpSettingsImport *out, char *why, size_t why_size) {
+  JDoc d;
+  Loader l = {&d, NULL, ""};
+  memset(out, 0, sizeof *out);
+  if (why && why_size) *why = 0;
+  bool ok = false;
+  if (!json || !n) snprintf(l.why, sizeof l.why, "the file is empty");
+  else if (n > TFP_SETTINGS_MAX) snprintf(l.why, sizeof l.why, "the file is larger than %d bytes", TFP_SETTINGS_MAX);
+  else if (!jparse(&d, json, n)) snprintf(l.why, sizeof l.why, "not JSON: %s", d.why);
+  else {
+    const JNode *root = &d.nodes[0];
+    const JNode *format = root->type == J_OBJECT ? jmember(&d, root, "format") : NULL, *version = format ? jmember(&d, root, "version") : NULL;
+    const JNode *list = version ? jmember(&d, root, "weapons") : NULL, *global = list ? jmember(&d, root, "global") : NULL;
+    ok = true;
+    if (root->type != J_OBJECT) ok = refuse(&l, "file", NULL, "the document must be an object");
+    else if (!format || format->type != J_STRING || strcmp(format->text, TFP_SETTINGS_EXPORT_FORMAT))
+      ok = refuse(&l, "format", NULL, "expected \"" TFP_SETTINGS_EXPORT_FORMAT "\" (not a placement export)");
+    else if (!version || version->type != J_NUMBER || version->number != 1) ok = refuse(&l, "version", NULL, "expected 1");
+    else if (!list || list->type != J_ARRAY) ok = refuse(&l, "weapons", NULL, "expected a list of weapons");
+    else if (jcount(&d, list) > TFP_SETTINGS_ROWS) ok = refuse(&l, "weapons", NULL, "more weapons than the store holds");
+    for (int at = ok ? list->child : -1; ok && at >= 0; at = d.nodes[at].next) {
+      const JNode *weapon = &d.nodes[at], *key = NULL, *name = NULL, *actions = NULL, *older = NULL;
+      if (weapon->type != J_OBJECT) { ok = refuse(&l, "weapons", NULL, "expected an object per weapon"); break; }
+      key = jmember(&d, weapon, "key"), name = jmember(&d, weapon, "name"), actions = jmember(&d, weapon, "actions"), older = jmember(&d, weapon, "older");
+      if (!key || key->type != J_STRING || !fits(key->text)) { ok = refuse(&l, "weapons", NULL, "a weapon's key must be text of 1 to 31 bytes"); break; }
+      for (size_t i = 0; i < out->count; i++)
+        if (!strcmp(out->ids[i], key->text)) { ok = refuse(&l, "weapons", key->text, "a weapon named twice"); break; }
+      if (!ok) break;
+      const size_t i = out->count++;
+      snprintf(out->ids[i], sizeof out->ids[i], "%s", key->text);
+      if (name && name->type == J_STRING) snprintf(out->names[i], sizeof out->names[i], "%s", name->text);
+      out->profiles[i].id = out->ids[i];
+      if (actions && actions->type != J_OBJECT) { ok = refuse(&l, "weapons", key->text, "\"actions\" must be an object"); break; }
+      for (int inner = actions ? actions->child : -1; ok && inner >= 0; inner = d.nodes[inner].next) {
+        const TfpAct action = tfp_action_from_name(d.nodes[inner].key);
+        if (action == TFP_ACT_NONE) { ok = refuse(&l, "weapons", key->text, "an action this build does not know"); break; }
+        ok = import_placement(&l, &d.nodes[inner], "weapons", key->text, &out->profiles[i].action[action]);
+        out->profiles[i].has |= 1u << action;
+        out->placements++;
+      }
+      if (ok && older) {
+        ok = import_placement(&l, older, "weapons", key->text, &out->older[i]);
+        out->has_older[i] = true;
+        out->placements++;
+      }
+    }
+    if (ok && global) {
+      ok = import_placement(&l, global, "global", NULL, &out->global);
+      out->has_global = true;
+      out->placements++;
+    }
+  }
+  jfree(&d);
+  if (!ok) {
+    if (why && why_size) snprintf(why, why_size, "%s", l.why);
+    memset(out, 0, sizeof *out);
+  }
+  return ok;
+}
+bool tfp_settings_apply_import(TfpSettings *s, const TfpSettingsImport *in, int *changed, const char **why) {
+  static TfpActionProfile profiles[TFP_SETTINGS_ROWS];
+  static TfpActionLegacy legacy[TFP_SETTINGS_ROWS];
+  size_t np = 0, nl = 0;
+  bool any_actions = false, any_older = false;
+  if (changed) *changed = 0;
+  if (why) *why = NULL;
+  const TfpSettingsValue *now_p = s->field[TFP_SET_action_placements], *now_l = s->field[TFP_SET_weapon_placements];
+  for (size_t i = 0; now_p && now_p->kind == TFP_SETTINGS_PROFILES && i < now_p->count; i++) profiles[np++] = now_p->profiles[i];
+  for (size_t i = 0; now_l && now_l->kind == TFP_SETTINGS_PLACEMENTS && i < now_l->count; i++) legacy[nl++] = now_l->placements[i];
+  for (size_t i = 0; i < in->count; i++) {
+    if (in->profiles[i].has) {
+      TfpActionProfile *row = NULL;
+      for (size_t k = 0; k < np && !row; k++) if (!strcmp(profiles[k].id, in->ids[i])) row = &profiles[k];
+      if (!row) {
+        if (np >= TFP_SETTINGS_ROWS) { if (why) *why = "More weapons than the settings hold"; return false; }
+        row = &profiles[np++];
+        memset(row, 0, sizeof *row);
+        row->id = in->ids[i];
+      }
+      for (int a = 0; a < TFP_ACT_COUNT; a++)
+        if (in->profiles[i].has & 1u << a) row->action[a] = in->profiles[i].action[a], row->has |= 1u << a;
+      any_actions = true;
+    }
+    if (in->has_older[i]) {
+      TfpActionLegacy *row = NULL;
+      for (size_t k = 0; k < nl && !row; k++) if (!strcmp(legacy[k].id, in->ids[i])) row = &legacy[k];
+      if (!row) {
+        if (nl >= TFP_SETTINGS_ROWS) { if (why) *why = "More weapons than the settings hold"; return false; }
+        row = &legacy[nl++];
+        row->id = in->ids[i];
+      }
+      row->placement = in->older[i];
+      any_older = true;
+    }
+  }
+  /* Every new value is made before any is set, so a failure changes nothing. */
+  const TfpSettingsValue *made_p = any_actions ? tfp_settings_new_profiles(s, profiles, np) : NULL;
+  const TfpSettingsValue *made_l = any_older ? tfp_settings_new_placements(s, legacy, nl) : NULL;
+  const TfpSettingsValue *made_g = in->has_global ? tfp_settings_new_placement(s, &in->global) : NULL;
+  if ((any_actions && !made_p) || (any_older && !made_l) || (in->has_global && !made_g)) { if (why) *why = "Out of memory for the placements"; return false; }
+  int n = 0;
+  if (made_p && tfp_settings_set(s, TFP_SET_action_placements, made_p, why)) n++;
+  if (made_l && tfp_settings_set(s, TFP_SET_weapon_placements, made_l, why)) n++;
+  if (made_g && tfp_settings_set(s, TFP_SET_placement, made_g, why)) n++;
+  if (changed) *changed = n;
+  return n == (made_p != NULL) + (made_l != NULL) + (made_g != NULL);
+}

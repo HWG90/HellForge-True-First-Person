@@ -303,6 +303,79 @@ static bool write_user_file(void *user, TfpSettingsFile which, const char *text,
   if (!ok) { DeleteFileA(temp); snprintf(why, why_size, "%s could not be written (Windows error %lu)", path, (unsigned long)code); }
   return ok;
 }
+/* 0.7.2: the placement editor's files (src/wire_editor.h file_create / file_newest): Export, Import and the backups
+ * taken before Reset all, Save all and an import, in folders under the user folder, beside settings.json. Game thread. */
+static bool editor_folder(char *path, size_t size, const char *folder, bool make) {
+  char base[MAX_PATH + 32];
+  if (!user_file_path(base, sizeof base, TFP_SETTINGS_FILE, make)) return false;
+  char *slash = strrchr(base, '\\');
+  if (!slash) return false;
+  *slash = 0;
+  if ((size_t)snprintf(path, size, "%s", base) >= size) return false;
+  for (const char *part = folder; part && *part;) {   /* one folder at a time: placements, then placements\backups */
+    const char *end = strchr(part, '\\');
+    const size_t n = end ? (size_t)(end - part) : strlen(part);
+    const size_t used = strlen(path);
+    if (used + n + 2 >= size) return false;
+    snprintf(path + used, size - used, "\\%.*s", (int)n, part);
+    if (make) CreateDirectoryA(path, NULL);   /* one that is there is fine; a real failure shows when the file is made */
+    part = end ? end + 1 : NULL;
+  }
+  return true;
+}
+static bool editor_file_create(void *user, const char *folder, const char *prefix, const char *text, size_t length, char *made, size_t made_size,
+                               char *why, size_t why_size) {
+  char dir[MAX_PATH + 64], path[MAX_PATH + 200];
+  SYSTEMTIME now;
+  (void)user;
+  if (!editor_folder(dir, sizeof dir, folder, true)) { snprintf(why, why_size, "the user folder is not known (LOCALAPPDATA)"); return false; }
+  GetLocalTime(&now);
+  for (int n = 1; n <= 20; n++) {
+    char suffix[8] = "";
+    if (n > 1) snprintf(suffix, sizeof suffix, "-%d", n);
+    snprintf(made, made_size, "%s\\%s-%04u%02u%02u-%02u%02u%02u%s.json", folder, prefix, now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute,
+             now.wSecond, suffix);
+    snprintf(path, sizeof path, "%s\\%s-%04u%02u%02u-%02u%02u%02u%s.json", dir, prefix, now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute,
+             now.wSecond, suffix);
+    HANDLE file = CreateFileA(path, GENERIC_WRITE, 0, NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);   /* CREATE_NEW: never over a file */
+    if (file == INVALID_HANDLE_VALUE) {
+      const DWORD code = GetLastError();
+      if (code == ERROR_FILE_EXISTS || code == ERROR_ALREADY_EXISTS) continue;
+      snprintf(why, why_size, "%s could not be made (Windows error %lu)", path, (unsigned long)code);
+      return false;
+    }
+    DWORD put = 0;
+    const bool ok = WriteFile(file, text, (DWORD)length, &put, NULL) && put == length && FlushFileBuffers(file);
+    const DWORD code = GetLastError();
+    CloseHandle(file);
+    if (!ok) { DeleteFileA(path); snprintf(why, why_size, "%s could not be written (Windows error %lu)", path, (unsigned long)code); }
+    return ok;
+  }
+  snprintf(why, why_size, "twenty files of that name are already there");
+  return false;
+}
+static size_t editor_file_newest(void *user, const char *folder, char *name, size_t name_size, char *text, size_t size, char *why, size_t why_size) {
+  char dir[MAX_PATH + 64], pattern[MAX_PATH + 80], path[MAX_PATH + 340], best[MAX_PATH] = "";
+  WIN32_FIND_DATAA found;
+  FILETIME newest = {0, 0};
+  (void)user;
+  if (!editor_folder(dir, sizeof dir, folder, false)) { snprintf(why, why_size, "the user folder is not known (LOCALAPPDATA)"); return 0; }
+  snprintf(pattern, sizeof pattern, "%s\\*.json", dir);
+  HANDLE search = FindFirstFileA(pattern, &found);
+  if (search == INVALID_HANDLE_VALUE) { snprintf(why, why_size, "no .json file in %s", folder); return 0; }
+  do {
+    if (found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+    if (!best[0] || CompareFileTime(&found.ftLastWriteTime, &newest) > 0) newest = found.ftLastWriteTime, snprintf(best, sizeof best, "%s", found.cFileName);
+  } while (FindNextFileA(search, &found));
+  FindClose(search);
+  if (!best[0]) { snprintf(why, why_size, "no .json file in %s", folder); return 0; }
+  snprintf(path, sizeof path, "%s\\%s", dir, best);
+  snprintf(name, name_size, "%s\\%s", folder, best);
+  const size_t n = read_file(path, text, size);
+  if (!n) snprintf(why, why_size, "%s could not be read, or is empty", name);
+  if (n >= size) { snprintf(why, why_size, "%s is too large", name); return 0; }
+  return n;
+}
 /* TfpSettingsDisk.copy: the file as it is on disk to <name><suffix>, never over a file that is there. */
 static TfpSettingsCopy copy_user_file(void *user, TfpSettingsFile which, const char *suffix, char *why, size_t why_size) {
   char path[MAX_PATH + 32], copy[MAX_PATH + 64];
@@ -2842,6 +2915,7 @@ static void start(void) {
     if (!engine_hooked) say("Refused: engine bridge: %s", engine_refusal[0] ? engine_refusal : eng_status());
     tfp_win_effects_platform(&fx_platform, tfp_win_exe());
     parts.effects = &fx_platform;
+    tfp_mod_editor_files(editor_file_create, editor_file_newest); /* 0.7.2: Export, Import, the backups */
     parts.editor = tfp_mod_editor_platform(&fx_platform);
     tfp_wire_feel_bind(&wire, &feel, &parts);
     tfp_wire_laps_start(&wire, perf_qpc); /* round 32: after every binder's pointers, before on_enable (the Perf frame line) */

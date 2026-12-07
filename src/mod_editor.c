@@ -19,7 +19,7 @@ static ULONGLONG first_try, next_try;
 static bool gave_up;
 
 static SRWLOCK lock = SRWLOCK_INIT;
-static const int KEYS[] = {13, 16, 27, 37, 38, 39, 40};   /* Enter, Shift, Esc, the arrows (no Page Up / Page Down: round 17) */
+static const int KEYS[] = {13, 16, 17, 27, 37, 38, 39, 40, 90};   /* Enter, Shift, Ctrl, Esc, the arrows, Z (no Page Up / Page Down: round 17) */
 static struct {
   bool have_frame;
   float width, height, mouse_x, mouse_y;
@@ -41,6 +41,7 @@ static uint32_t colour(TfpEdColor role) {
     case TFP_ED_COLOR_FIELD: return ov->theme(OV_THEME_ROW);
     case TFP_ED_COLOR_ACCENT: return ov->theme(OV_THEME_ACCENT);
     case TFP_ED_COLOR_TEXT_DIM: return ov->theme(OV_THEME_TEXT_DIM);
+    case TFP_ED_COLOR_DANGER: return ov->theme(OV_THEME_DANGER);
     default: return ov->theme(OV_THEME_TEXT);
   }
 }
@@ -55,7 +56,8 @@ static void paint(const OvFrame *frame, const TfpEdCommand *local, int count, fl
     const TfpEdCommand *c = &local[i];
     if (c->is_text) {
       float top = frame->height - (float)c->y - (float)c->size;
-      ov->draw_text((float)c->x, top, colour(c->color), c->color == TFP_ED_COLOR_ACCENT ? 2 : 1, (float)c->size, c->text);
+      const bool bold = c->color == TFP_ED_COLOR_ACCENT || c->color == TFP_ED_COLOR_DANGER;
+      ov->draw_text((float)c->x, top, colour(c->color), bold ? 2 : 1, (float)c->size, c->text);
       continue;
     }
     float x0 = (float)c->x, y0 = frame->height - (float)(c->y + c->h), x1 = (float)(c->x + c->w), y1 = frame->height - (float)c->y;
@@ -65,6 +67,8 @@ static void paint(const OvFrame *frame, const TfpEdCommand *local, int count, fl
     } else {
       bool hover = x >= x0 && x <= x1 && y >= y0 && y <= y1;
       ov->draw_rect_filled(x0, y0, x1, y1, ov->theme(hover ? OV_THEME_ROW_HOVER : OV_THEME_ROW), 6 * scale);
+      /* 0.7.2: a destructive action waiting for its second press: the control keeps its fill, outlined in `danger` */
+      if (c->color == TFP_ED_COLOR_DANGER) ov->draw_rect(x0, y0, x1, y1, ov->theme(OV_THEME_DANGER), 6 * scale, 1.5f * scale);
     }
   }
 }
@@ -185,9 +189,14 @@ static bool p_window(void *u, bool *mouse_focus, bool *show_cursor) {
          window_platform->window_show_cursor(window_platform->user, show_cursor, &error);
 }
 
+static TfpEditorPlatform platform = {NULL, p_available, p_menu_close, p_menu_is_open, p_busy, p_acquire, p_release, p_focused, p_sample, p_down,
+                                     p_resolution, p_draw, p_window, p_weapons, NULL, NULL};
+void tfp_mod_editor_files(bool (*create)(void *, const char *, const char *, const char *, size_t, char *, size_t, char *, size_t),
+                          size_t (*newest)(void *, const char *, char *, size_t, char *, size_t, char *, size_t)) {
+  platform.file_create = create;
+  platform.file_newest = newest;
+}
 const TfpEditorPlatform *tfp_mod_editor_platform(const TfpFxPlatform *window) {
-  static TfpEditorPlatform platform = {NULL, p_available, p_menu_close, p_menu_is_open, p_busy, p_acquire, p_release, p_focused, p_sample, p_down,
-                                       p_resolution, p_draw, p_window, p_weapons};
   window_platform = window;
   if (!window || !window->window_mouse_focus || !window->window_show_cursor) platform.window = NULL;
   return &platform;

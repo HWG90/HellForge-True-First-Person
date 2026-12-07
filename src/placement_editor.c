@@ -20,7 +20,7 @@
 
 typedef enum Phase { IDLE, QUEUED, HANDOFF, ACTIVE, CLOSING } Phase;
 static const char *const PHASE[] = {"idle", "queued", "handoff", "active", "closing"};
-enum { B_PREVIOUS, B_NEXT, B_SAVE, B_SAVE_ALL, B_CANCEL, B_RESET, B_RESET_ALL, B_COUNT };
+enum { B_PREVIOUS, B_NEXT, B_SAVE, B_SAVE_ALL, B_CANCEL, B_RESET, B_RESET_ALL, B_UNDO, B_EXPORT, B_IMPORT, B_COUNT };   /* the last three: 0.7.2 */
 typedef struct Rect { bool has; double x, y, w, h; } Rect;
 
 struct TfpEditor {
@@ -44,7 +44,17 @@ struct TfpEditor {
   double rotation_x, rotation_y, middle_x;
   bool has_kind;
   char kind[48];
+  /* 0.7.2: the hardened editor (TfpEdLook.hardened at the opening). armed: the button waiting for its second press
+   * (-1: none) until armed_until. undo: the session's steps, oldest first; an edit made of many frames (a drag, a held
+   * arrow, turns of the wheel) is one step: `changing` is set from its first changed frame until the input has been
+   * still for EDIT_GAP_S. paused: the game lost focus; nothing is read until it is back and everything is let go. */
+  bool hardened, paused, changing, undo_held;
+  double clock, last_change, armed_until;
+  int armed;
+  struct { bool settings; double token; int action_index; TfpEdPlace draft, original; char what[32]; } undo[TFP_ED_UNDO];
+  int nundo;
 };
+static const double EDIT_GAP_S = .3;
 
 static const double BASELINE[3] = {.15, 0, -.12};
 static const double LIMIT = .5;
@@ -135,7 +145,9 @@ static void report(TfpEditor *e, const char *message) {   /* :35 */
 }
 static bool now(TfpEditor *e) {   /* :48-52: whether the clock answered a finite number */
   TfpEdArgs none; TfpEdReply r; memset(&none, 0, sizeof none); memset(&r, 0, sizeof r);
-  return e->host.call(e->host.user, TFP_ED_CLOCK, &none, &r) && r.a.kind == TFP_ED_NUMBER && finite_number(r.a.n);
+  if (!e->host.call(e->host.user, TFP_ED_CLOCK, &none, &r) || r.a.kind != TFP_ED_NUMBER || !finite_number(r.a.n)) return false;
+  e->clock = r.a.n;
+  return true;
 }
 static bool clean_controller(TfpEditor *e) {   /* :53-56 */
   TfpEdArgs none; TfpEdReply r; memset(&none, 0, sizeof none); memset(&r, 0, sizeof r);
@@ -260,15 +272,40 @@ static int button_at(const TfpEditor *e, double x, double y) {   /* :144-146 */
   return -1;
 }
 
-/* draw(w, h) (:147-190). false: *why is retail's second result. */
+/* The hardened editor's status: e->label in up to two lines of at most `width` characters, cut at a space. */
+static void status_lines(const char *label, int width, char first[128], char second[128]) {
+  size_t n = strlen(label), cut = n;
+  if ((int)n > width) {
+    cut = (size_t)width;
+    while (cut > (size_t)width / 2 && label[cut] != ' ') cut--;
+    if (label[cut] != ' ') cut = (size_t)width;
+  }
+  snprintf(first, 128, "%.*s", (int)cut, label);
+  snprintf(second, 128, "%.*s", width, label[cut] == ' ' ? label + cut + 1 : label + cut);
+}
+static const char *armed_name(int button) {
+  switch (button) {
+    case B_RESET: return "reset";
+    case B_RESET_ALL: return "reset-all";
+    case B_SAVE_ALL: return "save-all";
+    case B_CANCEL: return "cancel";
+    case B_IMPORT: return "import";
+    default: return NULL;
+  }
+}
+
+/* draw(w, h) (:147-190). false: *why is retail's second result. The hardened editor (0.7.2) draws a taller panel: its
+ * own help, a two-line status, the armed button as "Confirm?" in the danger role, and a second row (Undo, Export,
+ * Import) under retail's buttons; with hardened false every item is retail's. */
 static bool draw(TfpEditor *e, double w, double h, TfpEdValue *why) {
   TfpEdCommand commands[TFP_ED_COMMANDS];
   int n = 0;
   TfpEdLook l;
   char scratch[224];
+  const bool hard = e->hardened;
   double scale = fmax(.6, fmin(1.5, h / 1080));
   memset(commands, 0, sizeof commands);
-  e->panel = (Rect){true, 24 * scale, h - 280 * scale, fmin(w - 48 * scale, 530 * scale), 256 * scale};
+  e->panel = (Rect){true, 24 * scale, h - (hard ? 314 : 280) * scale, fmin(w - 48 * scale, 530 * scale), (hard ? 290 : 256) * scale};
 #define RECT(r, c, pa) (commands[n++] = (TfpEdCommand){false, pa, (r).x, (r).y, (r).w, (r).h, 0, c, 300, ""})
 #define TEXT(value, tx, ty, ts, c) do { commands[n] = (TfpEdCommand){true, false, tx, ty, 0, 0, (ts) * scale, c, 301, ""}; \
     set_text(commands[n].text, sizeof commands[n].text, value); n++; } while (0)
@@ -286,8 +323,12 @@ static bool draw(TfpEditor *e, double w, double h, TfpEdValue *why) {
   snprintf(line, sizeof line, "Yaw %+.1f  Pitch %+.1f  Roll %+.1f deg", e->draft.v[3], e->draft.v[4], e->draft.v[5]);
   TEXT(line, x, top - 94 * scale, 15, TFP_ED_COLOR_TEXT);
   look(e, &l);
-  TEXT(l.rotation_false ? "Left drag: move   Wheel: depth   Shift: fine" : "L: move  R: yaw/pitch  M: roll  Wheel: depth  Shift: fine", x,
-       top - 118 * scale, 15, TFP_ED_COLOR_TEXT);
+  if (hard)
+    TEXT(l.rotation_false ? "Left drag: move   Wheel: depth   Shift: fine   Ctrl: coarse" : "L: move  R: yaw/pitch  M: roll  Wheel: depth  Shift: fine  Ctrl: coarse",
+         x, top - 118 * scale, 15, TFP_ED_COLOR_TEXT);
+  else
+    TEXT(l.rotation_false ? "Left drag: move   Wheel: depth   Shift: fine" : "L: move  R: yaw/pitch  M: roll  Wheel: depth  Shift: fine", x,
+         top - 118 * scale, 15, TFP_ED_COLOR_TEXT);
   bool supported = true;
   if (l.has_action_supported) {
     TfpEdArgs a; TfpEdReply r; memset(&a, 0, sizeof a);
@@ -295,10 +336,23 @@ static bool draw(TfpEditor *e, double w, double h, TfpEdValue *why) {
     plain(e, TFP_ED_S_ACTION_SUPPORTED, &a, &r);
     supported = is_true(&r.a);
   }
-  TEXT(supported ? "Wheel: depth   Arrows: move" TFP_ED_RETAIL_HELP_TAIL : "Preset only: automatic action mapping needs a live trace", x,
-       top - 142 * scale, 14, TFP_ED_COLOR_TEXT);
-  snprintf(line, sizeof line, "%.72s", e->ready ? e->label : "Release the activation click/key to begin");
-  TEXT(line, x, top - 174 * scale, 13, TFP_ED_COLOR_TEXT_DIM);
+  if (hard)
+    TEXT(supported ? "Arrows: move   Ctrl+Z: undo   Enter: save   Esc: cancel" : "Preset only: automatic action mapping needs a live trace", x,
+         top - 142 * scale, 14, TFP_ED_COLOR_TEXT);
+  else
+    TEXT(supported ? "Wheel: depth   Arrows: move" TFP_ED_RETAIL_HELP_TAIL : "Preset only: automatic action mapping needs a live trace", x,
+         top - 142 * scale, 14, TFP_ED_COLOR_TEXT);
+  if (hard) {
+    char first[128], second[128];
+    status_lines(e->ready ? e->label : e->paused ? "Game focus lost: editing paused; your edits are kept" : "Release the keys and buttons to begin",
+                 74, first, second);
+    const TfpEdColor role = e->armed >= 0 ? TFP_ED_COLOR_DANGER : TFP_ED_COLOR_TEXT_DIM;
+    TEXT(first, x, top - 162 * scale, 13, role);
+    if (second[0]) TEXT(second, x, top - 178 * scale, 13, role);
+  } else {
+    snprintf(line, sizeof line, "%.72s", e->ready ? e->label : "Release the activation click/key to begin");
+    TEXT(line, x, top - 174 * scale, 13, TFP_ED_COLOR_TEXT_DIM);
+  }
   for (int i = 0; i < B_COUNT; i++) e->buttons[i].has = false;
   e->has_buttons = true;
   for (int i = 1; i <= 2; i++) {
@@ -309,21 +363,36 @@ static bool draw(TfpEditor *e, double w, double h, TfpEdValue *why) {
   }
   look(e, &l);
   int count = 4 + (l.reset_all ? 1 : 0) - (l.single_save ? 1 : 0);
-  double bw = count == 4 ? 112 * scale : (e->panel.w - 32 * scale - (count - 1) * 10 * scale) / count, gap = 10 * scale, by = e->panel.y + 12 * scale;
-  int names[5], items = 0;
-  const char *labels[5];
+  double bw = count == 4 ? 112 * scale : (e->panel.w - 32 * scale - (count - 1) * 10 * scale) / count, gap = 10 * scale,
+         by = e->panel.y + (hard ? 46 : 12) * scale;
+  int names[8], items = 0;
+  const char *labels[8];
   names[items] = B_SAVE; labels[items++] = l.save_label ? l.save_label : "Save weapon";
   if (!l.single_save) { names[items] = B_SAVE_ALL; labels[items++] = l.all_label ? l.all_label : "Save all"; }
   names[items] = B_CANCEL; labels[items++] = "Cancel [Esc]";
   names[items] = B_RESET; labels[items++] = "Reset";
   if (l.reset_all) { names[items] = B_RESET_ALL; labels[items++] = "Reset all"; }
-  for (int index = 1; index <= items; index++) {
-    Rect bounds = {true, x + (index - 1) * (bw + gap), by, bw, 28 * scale};
-    e->buttons[names[index - 1]] = bounds;
-    RECT(bounds, TFP_ED_COLOR_FIELD, false);
-    TEXT(labels[index - 1], bounds.x + 10 * scale, bounds.y + 7 * scale, 14, TFP_ED_COLOR_TEXT);
+  const int first_row = items;
+  char undo_label[32];
+  if (hard) {
+    snprintf(undo_label, sizeof undo_label, "Undo (%d)", e->nundo);
+    names[items] = B_UNDO; labels[items++] = undo_label;
+    names[items] = B_EXPORT; labels[items++] = "Export";
+    names[items] = B_IMPORT; labels[items++] = "Import";
   }
-  TEXT(l.footer ? l.footer : "Save weapon / all applies to the selected action only", e->panel.x, e->panel.y - 20 * scale, 13, TFP_ED_COLOR_ACCENT);
+  for (int index = 1; index <= items; index++) {
+    const int column = index <= first_row ? index : index - first_row;
+    Rect bounds = {true, x + (column - 1) * (bw + gap), index <= first_row ? by : e->panel.y + 12 * scale, bw, 28 * scale};
+    const int name = names[index - 1];
+    const bool armed = hard && name == e->armed;
+    e->buttons[name] = bounds;
+    RECT(bounds, armed ? TFP_ED_COLOR_DANGER : TFP_ED_COLOR_FIELD, false);
+    TEXT(armed ? "Confirm?" : labels[index - 1], bounds.x + 10 * scale, bounds.y + 7 * scale, 14,
+         armed ? TFP_ED_COLOR_DANGER : name == B_UNDO && !e->nundo ? TFP_ED_COLOR_TEXT_DIM : TFP_ED_COLOR_TEXT);
+  }
+  TEXT(l.footer ? l.footer : hard ? "Save weapon / all: the selected action only.   Shift+Export: the weapon in hands only"
+                                  : "Save weapon / all applies to the selected action only",
+       e->panel.x, e->panel.y - 20 * scale, 13, TFP_ED_COLOR_ACCENT);
 #undef RECT
 #undef TEXT
   TfpEdArgs a; TfpEdReply r; memset(&a, 0, sizeof a);
@@ -340,6 +409,7 @@ TfpEditor *tfp_editor_new(const TfpEdHost *host) {
   TfpEdLook l;
   e->host = *host;
   e->action_index = 1;
+  e->armed = -1;
   look(e, &l);
   take_actions(e, &l, true);
   snprintf(e->label, sizeof e->label, "Placement editor closed");
@@ -390,6 +460,8 @@ bool tfp_editor_original_place(const TfpEditor *e, TfpEdPlace *out) {
   *out = copy(&e->original);
   return true;
 }
+int tfp_editor_undo_depth(const TfpEditor *e) { return e && e->hardened ? e->nundo : 0; }
+const char *tfp_editor_armed(const TfpEditor *e) { return e && e->hardened && e->phase == ACTIVE ? armed_name(e->armed) : NULL; }
 bool tfp_editor_holds_draft(const TfpEditor *e) {
   if (!e->has_draft || !e->has_original || e->committed) return false;
   TfpEdPlace o = copy(&e->original);
@@ -424,6 +496,8 @@ TfpEdResult tfp_editor_request_open(TfpEditor *e, const char *kind) {   /* :197-
   look(e, &l);
   e->api = l.provider;
   if (!l.provider || !l.provider_supported) { e->api = 0; return refuse("DBF-MCM captured placement input is unavailable"); }
+  e->hardened = l.hardened;
+  e->paused = e->changing = e->undo_held = false; e->armed = -1; e->nundo = 0;
   e->phase = QUEUED;
   e->restored = e->committed = false;
   e->ready = e->click_held = e->enter_held = e->escape_held = false; e->drag.has = false;
@@ -455,6 +529,69 @@ static bool down(TfpEditor *e, double key) {
   a.number = key;
   plain(e, TFP_ED_I_DOWN, &a, &r);
   return is_true(&r.a);
+}
+
+/* ---- 0.7.2: the hardened editor's steps ---- */
+static bool place_differs(const TfpEdPlace *a, const TfpEdPlace *b) {
+  for (int i = 0; i < 6; i++) if ((a->has[i] ? a->v[i] : 0) != (b->has[i] ? b->v[i] : 0)) return true;
+  return false;
+}
+/* The draft, the original and the action as they are now, as the newest step; the oldest goes when the list is full. */
+static void push_undo(TfpEditor *e, const char *what, bool settings, double token) {
+  if (e->nundo == TFP_ED_UNDO) { memmove(e->undo, e->undo + 1, sizeof e->undo[0] * (TFP_ED_UNDO - 1)); e->nundo--; }
+  e->undo[e->nundo].settings = settings; e->undo[e->nundo].token = token; e->undo[e->nundo].action_index = e->action_index;
+  e->undo[e->nundo].draft = copy(&e->draft); e->undo[e->nundo].original = e->original;
+  set_text(e->undo[e->nundo].what, sizeof e->undo[e->nundo].what, what);
+  e->nundo++;
+}
+static void arm(TfpEditor *e, int button, const char *message) {
+  e->armed = button; e->armed_until = e->clock + TFP_ED_CONFIRM_S;
+  report(e, message);
+}
+/* The saved placements kept (and written to a backup file) before a change to them. false: refused, reported. */
+static bool snapshot(TfpEditor *e, const char *why, double *token, const char *otherwise) {
+  TfpEdArgs a; TfpEdReply r; memset(&a, 0, sizeof a);
+  a.text = why;
+  plain(e, TFP_ED_S_SNAPSHOT, &a, &r);
+  if (r.a.kind != TFP_ED_NUMBER) {
+    char line[400];
+    snprintf(line, sizeof line, "Backup failed (%.200s): %s", r.b.kind == TFP_ED_TEXT ? r.b.s : "refused", otherwise);
+    report(e, line);
+    return false;
+  }
+  if (token) *token = r.a.n;
+  if (r.b.kind == TFP_ED_TEXT) report(e, r.b.s);   /* the backup's name, for the caller's message (e->label) */
+  return true;
+}
+/* Ctrl+Z / Undo: the newest step back. false: nothing to undo, or the saved placements could not be put back. */
+static bool undo_step(TfpEditor *e, TfpEdPlace *next) {
+  char line[200];
+  if (!e->nundo) { report(e, "Nothing to undo"); return false; }
+  const int last = e->nundo - 1;
+  if (e->undo[last].settings) {
+    TfpEdArgs a; TfpEdReply r; memset(&a, 0, sizeof a);
+    a.number = e->undo[last].token;
+    plain(e, TFP_ED_S_RESTORE, &a, &r);
+    if (!is_true(&r.a)) {
+      snprintf(line, sizeof line, "Undo refused: %.150s", r.b.kind == TFP_ED_TEXT ? r.b.s : "the saved placements could not be put back");
+      report(e, line);
+      return false;
+    }
+  }
+  e->nundo--;
+  e->action_index = e->undo[last].action_index;
+  e->original = e->undo[last].original;
+  *next = e->undo[last].draft;
+  e->drag.has = false; e->has_rotation_drag = false; e->has_middle_drag = false; e->changing = false;
+  snprintf(line, sizeof line, "Undid %s (%d more to undo)", e->undo[last].what, e->nundo);
+  report(e, line);
+  return true;
+}
+static TfpEdResult redraw(TfpEditor *e, double w, double h) {
+  char scratch[224];
+  TfpEdValue why = nil();
+  if (!draw(e, w, h, &why)) return closef(e, "Editor overlay failed: ", tostr(&why, scratch));
+  return ok();
 }
 
 TfpEdResult tfp_editor_update(TfpEditor *e) {   /* :227-394 */
@@ -564,7 +701,16 @@ TfpEdResult tfp_editor_update(TfpEditor *e) {   /* :227-394 */
   plain(e, TFP_ED_A_IS_OPEN, NULL, &r);
   if (r.a.kind != TFP_ED_FALSE) return close_editor(e, "MCM opened; unsaved placement cancelled", false);
   plain(e, TFP_ED_I_FOCUSED, NULL, &r);
-  if (!is_true(&r.a)) return close_editor(e, "Game focus lost; unsaved placement cancelled", false);
+  if (!is_true(&r.a)) {
+    if (!e->hardened) return close_editor(e, "Game focus lost; unsaved placement cancelled", false);
+    /* 0.7.2: paused, not cancelled. Nothing is read until the focus is back and every key and button has been let go. */
+    if (!e->paused) report(e, "Game focus lost: editing paused; your edits are kept");
+    e->paused = true; e->ready = false; e->armed = -1; e->changing = false;
+    e->drag.has = false; e->has_rotation_drag = false; e->has_middle_drag = false;
+  } else if (e->paused) {
+    e->paused = false;
+    report(e, "Focus is back: let go of the keys and buttons to go on editing");
+  }
   TfpEdReply sample;
   plain(e, TFP_ED_I_SAMPLE, NULL, &sample);
   if (sample.a.kind != TFP_ED_TABLE) return closef(e, "Editor input lost: ", tostr_or(&sample.b, "Ownership changed", scratch));
@@ -574,45 +720,95 @@ TfpEdResult tfp_editor_update(TfpEditor *e) {   /* :227-394 */
   double w = NAN, h = NAN;
   if (resolved) { w = r.a.kind == TFP_ED_NUMBER ? r.a.n : NAN; h = r.b.kind == TFP_ED_NUMBER ? r.b.n : NAN; }
   if (!finite_number(w) || !finite_number(h) || w < 1 || h < 1) return close_editor(e, "Editor resolution unavailable", false);
+  if (e->paused) return redraw(e, w, h);
   look(e, &l);
   bool right = !l.rotation_false && down(e, 2);
   look(e, &l);
   bool middle = !l.rotation_false && down(e, 4);
   bool click = sample.sample.click, enter = down(e, 13), escape = down(e, 27);
+  /* 0.7.2: Shift fine, Ctrl coarse, Ctrl+Z undo (retail asks for Shift later, and for nothing else) */
+  bool shift = false, ctrl = false, undo_keys = false;
+  if (e->hardened) { shift = down(e, 16); ctrl = down(e, 17); undo_keys = ctrl && down(e, 90); }
   if (!e->ready) {
     e->ready = !click && !right && !middle && !enter && !escape;
+    if (e->hardened) {   /* also the arrows and Ctrl+Z: nothing held over from before the pause (or the opening) acts */
+      static const int HELD[] = {37, 38, 39, 40};
+      for (size_t i = 0; i < sizeof HELD / sizeof *HELD && e->ready; i++) e->ready = !down(e, HELD[i]);
+      e->ready = e->ready && !undo_keys;
+      e->undo_held = undo_keys;
+    }
     e->right_held = right; e->middle_held = middle;
     e->click_held = click; e->enter_held = enter; e->escape_held = escape;
   } else {
     bool click_edge = click && !e->click_held, enter_edge = enter && !e->enter_held, escape_edge = escape && !e->escape_held;
-    e->click_held = click; e->enter_held = enter; e->escape_held = escape;
-    if (escape_edge) return close_editor(e, "Placement cancelled", false);
+    const bool undo_edge = undo_keys && !e->undo_held;
+    e->click_held = click; e->enter_held = enter; e->escape_held = escape; e->undo_held = undo_keys;
+    bool stepped = false;   /* this frame's change is a step of its own (a button, Ctrl+Z): not an edit to record */
+    if (e->hardened && e->armed >= 0 && e->clock > e->armed_until) {
+      e->armed = -1;
+      report(e, "Not confirmed in time: nothing was changed");
+    }
+    if (escape_edge) {
+      if (!e->hardened) return close_editor(e, "Placement cancelled", false);
+      if (e->armed == B_CANCEL || (e->armed < 0 && !e->nundo)) return close_editor(e, "Placement cancelled", false);
+      if (e->armed >= 0) { e->armed = -1; report(e, "Confirmation cancelled: nothing was changed"); }
+      else arm(e, B_CANCEL, "Unsaved edits: press Esc or Cancel again to discard them, Enter saves them");
+      return redraw(e, w, h);
+    }
     if (enter_edge) { tfp_editor_finish(e, false); return answer(e->phase != CLOSING); }
     TfpEdPlace next = copy(&e->draft);
+    if (undo_edge) { e->armed = -1; stepped = undo_step(e, &next) || stepped; }
     if (click_edge) {
       int hit = button_at(e, sx, sy);
+      const int was = e->armed;
+      const bool confirmed = e->hardened && hit >= 0 && hit == was;
+      if (e->hardened && hit != was) e->armed = -1;
+      if (confirmed) e->armed = -1;
       if (hit == B_SAVE) { tfp_editor_finish(e, false); return answer(e->phase != CLOSING); }
-      else if (hit == B_SAVE_ALL) { tfp_editor_finish(e, true); return answer(e->phase != CLOSING); }
-      else if (hit == B_CANCEL) return close_editor(e, "Placement cancelled", false);
+      else if (hit == B_SAVE_ALL) {
+        if (e->hardened && !confirmed) { arm(e, B_SAVE_ALL, "Save all replaces this action's placement on every weapon. Press again to confirm"); return redraw(e, w, h); }
+        if (e->hardened && !snapshot(e, "save-all", NULL, "nothing was saved")) return redraw(e, w, h);
+        tfp_editor_finish(e, true); return answer(e->phase != CLOSING);
+      }
+      else if (hit == B_CANCEL) {
+        if (e->hardened && !confirmed && e->nundo) { arm(e, B_CANCEL, "Unsaved edits: press Cancel or Esc again to discard them, Enter saves them"); return redraw(e, w, h); }
+        return close_editor(e, "Placement cancelled", false);
+      }
       else if (hit == B_NEXT || hit == B_PREVIOUS) {
+        if (e->hardened) push_undo(e, "the action switch", false, 0), stepped = true;
         int index = e->action_index - 1 + (hit == B_NEXT ? 1 : -1);
         e->action_index = ((index % e->nactions) + e->nactions) % e->nactions + 1;
         memset(&a, 0, sizeof a); a.key = e->weapon_key; a.text = action(e);
         plain(e, TFP_ED_S_GET_ACTION, &a, &r);
         next = valid(r.a.kind == TFP_ED_TABLE, &r.place) ? copy(&r.place) : baseline_place();
         char line[200];
-        snprintf(line, sizeof line, "Editing %s; switching actions discards unsaved edits", e->action_label[e->action_index - 1]);
+        snprintf(line, sizeof line, e->hardened ? "Editing %s; the edits of the other action are not saved (Ctrl+Z goes back)"
+                                                : "Editing %s; switching actions discards unsaved edits", e->action_label[e->action_index - 1]);
         report(e, line);
         e->drag.has = false; e->has_rotation_drag = false;
       } else if (hit == B_RESET_ALL) {
+        double token = 0;
+        char backup[200] = "";
+        if (e->hardened) {
+          if (!confirmed) { arm(e, B_RESET_ALL, "Reset all deletes every saved placement of every weapon. Press again to confirm"); return redraw(e, w, h); }
+          if (!snapshot(e, "reset-all", &token, "nothing was reset")) return redraw(e, w, h);
+          set_text(backup, sizeof backup, e->label);
+        }
         plain(e, TFP_ED_S_RESET_ALL, NULL, &r);
         if (!truthy(&r.a)) { report(e, tostr_or(&r.b, "Reset all refused", scratch)); return ok(); }
+        if (e->hardened) push_undo(e, "Reset all", true, token), stepped = true;
         memset(&a, 0, sizeof a); a.key = e->weapon_key; a.text = action(e);
         plain(e, TFP_ED_S_GET_ACTION, &a, &r);
         if (!valid(r.a.kind == TFP_ED_TABLE, &r.place)) return close_editor(e, "Reset value unavailable", false);
         e->original = copy(&r.place); e->has_original = true; next = copy(&r.place);
-        report(e, "All saved placements in this editor reset");
+        if (e->hardened) {
+          char line[400];
+          snprintf(line, sizeof line, "All saved placements reset (backup %.200s). Ctrl+Z undoes it", backup);
+          report(e, line);
+        } else report(e, "All saved placements in this editor reset");
       } else if (hit == B_RESET) {
+        if (e->hardened && !confirmed) { arm(e, B_RESET, "Reset previews the default placement. Press again to confirm"); return redraw(e, w, h); }
+        if (e->hardened) push_undo(e, "the reset", false, 0), stepped = true;
         bool table = false;
         TfpEdPlace baseline; memset(&baseline, 0, sizeof baseline);
         look(e, &l);
@@ -624,7 +820,43 @@ TfpEdResult tfp_editor_update(TfpEditor *e) {   /* :227-394 */
         if (valid(table, &baseline)) next = copy(&baseline);
         else if (!strcmp(action(e), "ads")) { memset(&next, 0, sizeof next); next.has[0] = next.has[1] = next.has[2] = true; }
         else next = baseline_place();
-        report(e, "Default placement previewed; save to keep it");
+        report(e, e->hardened ? "Default placement previewed; save to keep it, Ctrl+Z undoes it" : "Default placement previewed; save to keep it");
+      } else if (hit == B_UNDO) {
+        stepped = undo_step(e, &next) || stepped;
+      } else if (hit == B_EXPORT) {
+        memset(&a, 0, sizeof a); a.flag = shift; a.key = e->weapon_key;
+        plain(e, TFP_ED_S_EXPORT, &a, &r);
+        char line[400];
+        snprintf(line, sizeof line, "%s%.199s", is_true(&r.a) ? "" : "Export failed: ",
+                 r.b.kind == TFP_ED_TEXT ? r.b.s : is_true(&r.a) ? "Exported" : "the file was not written");
+        report(e, line);
+      } else if (hit == B_IMPORT) {
+        char line[400];
+        if (!confirmed) {
+          plain(e, TFP_ED_S_IMPORT_PREVIEW, NULL, &r);
+          if (!is_true(&r.a)) {
+            snprintf(line, sizeof line, "Import: %.300s", r.b.kind == TFP_ED_TEXT ? r.b.s : "no file to import");
+            report(e, line);
+            return redraw(e, w, h);
+          }
+          snprintf(line, sizeof line, "Import %.200s? Press again to apply (a backup is kept)", r.b.kind == TFP_ED_TEXT ? r.b.s : "the file");
+          arm(e, B_IMPORT, line);
+          return redraw(e, w, h);
+        }
+        double token = 0;
+        if (!snapshot(e, "import", &token, "nothing was imported")) return redraw(e, w, h);
+        plain(e, TFP_ED_S_IMPORT_APPLY, NULL, &r);
+        if (!is_true(&r.a)) {
+          snprintf(line, sizeof line, "Import failed: %.300s", r.b.kind == TFP_ED_TEXT ? r.b.s : "the placements were not changed");
+          report(e, line);
+          return redraw(e, w, h);
+        }
+        push_undo(e, "the import", true, token), stepped = true;
+        snprintf(line, sizeof line, "%.300s. Ctrl+Z undoes it", r.b.kind == TFP_ED_TEXT ? r.b.s : "Imported");
+        memset(&a, 0, sizeof a); a.key = e->weapon_key; a.text = action(e);
+        plain(e, TFP_ED_S_GET_ACTION, &a, &r);
+        if (valid(r.a.kind == TFP_ED_TABLE, &r.place)) { e->original = copy(&r.place); e->has_original = true; next = copy(&r.place); }
+        report(e, line);
       } else if (!e->panel.has || !inside(sx, sy, &e->panel)) {
         if (finite_number(sx) && finite_number(sy)) e->drag = (Rect){true, sx, sy, 0, 0};
       }
@@ -637,7 +869,7 @@ TfpEdResult tfp_editor_update(TfpEditor *e) {   /* :227-394 */
       e->has_middle_drag = true; e->middle_x = sx; e->drag.has = false; e->has_rotation_drag = false;
     }
     e->middle_held = middle;
-    double fine = down(e, 16) ? .1 : 1;
+    double fine = e->hardened ? (shift ? .1 : ctrl ? 4 : 1) : down(e, 16) ? .1 : 1;
     if (middle && !right && !click && e->has_middle_drag && finite_number(sx)) {
       if (!next.has[5]) return raise("src/first_person/placement_editor.lua:368: attempt to perform arithmetic on field 'roll' (a nil value)");
       next.v[5] = fmax(-90, fmin(90, next.v[5] + (sx - e->middle_x) / w * 180 * fine));
@@ -665,6 +897,14 @@ TfpEdResult tfp_editor_update(TfpEditor *e) {   /* :227-394 */
     for (size_t i = 0; i < sizeof BINDINGS / sizeof BINDINGS[0]; i++)
       if (down(e, BINDINGS[i].key)) next.v[BINDINGS[i].axis] = next.v[BINDINGS[i].axis] + step * BINDINGS[i].sign;
     for (int i = 0; i < 3; i++) next.v[i] = clamp(next.v[i]);
+    if (e->hardened) {   /* one undo step per edit: from its first changed frame until the input rests EDIT_GAP_S */
+      const bool differs = !e->has_draft || place_differs(&next, &e->draft);
+      if (stepped) e->changing = false;
+      else if (differs) {
+        if (!e->changing) push_undo(e, "the edit", false, 0);
+        e->changing = true; e->last_change = e->clock;
+      } else if (e->changing && !click && !right && !middle && e->clock - e->last_change > EDIT_GAP_S) e->changing = false;
+    }
     TfpEdValue problem = nil();
     if (!apply(e, &next, &problem)) return closef(e, "Placement update failed: ", tostr(&problem, scratch));
   }

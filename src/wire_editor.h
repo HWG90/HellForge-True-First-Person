@@ -42,7 +42,20 @@ typedef struct TfpEditorPlatform {
    * over at the editor's first drawn frame and again after "Reset all"; NULL, 0 when the editor stops drawing.
    * NULL: the platform shows no list. */
   void (*weapons)(void *user, const TfpEwWeapon *list, int count);
+  /* 0.7.2 (editor hardening): files in the mod's user folder, the one settings.json is saved in, for Export, Import and
+   * the backups taken before Reset all, Save all and an import. NULL: the editor has no export, import or backup (and so
+   * refuses Reset all, Save all and Import). Folders are relative to the user folder, a backslash between names.
+   * file_create: a new file <folder>\<prefix>-<local date and time>.json (another suffix when that name is taken: a file is
+   * never written over), the folder made when needed; *made: its name relative to the user folder. false: `why`.
+   * file_newest: the bytes (at most `size`) of the newest *.json directly in <folder> and its name relative to the user
+   * folder. 0: no such file or it could not be read (`why`). */
+  bool (*file_create)(void *user, const char *folder, const char *prefix, const char *text, size_t length, char *made, size_t made_size,
+                      char *why, size_t why_size);
+  size_t (*file_newest)(void *user, const char *folder, char *name, size_t name_size, char *text, size_t size, char *why, size_t why_size);
 } TfpEditorPlatform;
+/* Where the placement files go, relative to the user folder (docs/guides/POSER-AND-MENU.md "Export and import"). */
+#define TFP_EDITOR_EXPORTS "placements"
+#define TFP_EDITOR_BACKUPS "placements\\backups"
 
 /* After the settings binder, before the runtime's on_enable. false: out of memory. */
 bool tfp_wire_editor_bind(TfpWire *w, const TfpEditorPlatform *platform);
@@ -61,4 +74,7 @@ int tfp_wire_editor_weapon_list(TfpWire *w, const char *held, TfpEwWeapon *out, 
 /* The bound editor, for the motion runtime (src/editor_motion.h): it draws the editor's yaw, pitch and roll.
  * NULL: none is bound yet. */
 const TfpEditor *tfp_wire_editor_of(const TfpWire *w);
+/* The editor's host call as the editor makes it, for tests/wire_feel_test.c: the 0.7.2 export, import, backups and their
+ * undo through the real settings store with no game. false: not bound, or the call raised (reply->a: the text). */
+bool tfp_wire_editor_call(TfpWire *w, TfpEdCall which, const TfpEdArgs *args, TfpEdReply *reply);
 #endif
