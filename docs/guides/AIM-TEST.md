@@ -1363,6 +1363,42 @@ and fired without spending another spare.
 [Before and after footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-decelerating-attachment.xX82Yy/eruptor-attachment-pacing-comparison.mp4) ·
 [Camera, wrist and reload measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-decelerating-attachment.xX82Yy/attachment-comparison.json)
 
+#### Install checks for the updated candidate
+
+Both ZIPs contain the DLL from `e754081`, byte for byte. HellForge
+imported the full bundle into a clean test install and replaced
+RC79 in a second test install using the TFP-only ZIP. Both paths
+produced the same six-file TFP mod hash. The upgrade preserved the
+NEST and DBF-MCM files and the saved TFP settings and placement.
+[TFP-only upgrade](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-eruptor-crouch-return.t6wd0O/packages/True-First-Person-0.7.1-HellForge-25480438-Candidate-e754081-TFP-Only.zip) ·
+[Full bundle](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-eruptor-crouch-return.t6wd0O/packages/True-First-Person-0.7.1-HellForge-25480438-Candidate-e754081.zip) ·
+[Package checksums](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-eruptor-crouch-return.t6wd0O/package-receipt.json)
+
+#### Crouched return with shoulder aim held
+
+The DLL extracted from the TFP-only ZIP repeated the moving Eruptor
+reload at 30 FPS while crouched. The first camera draw on the return
+advanced 76.3 mm with Steady Arms off and 95.5 mm with it on, 25% and
+51% faster than the preceding stride. Both reloads resumed from the
+seated magazine, and all four worn pieces matched their wrists on the
+20 measured return draws. [Packaged baseline measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-eruptor-crouch-return.t6wd0O/crouch-return-results.json)
+
+Shoulder aim was already active on those first draws. The previous
+crouch pacing path required hip fire. The new path verifies the body's
+stride and the crouched view height, then limits the extra travel along
+the preceding stride. It preserves the transverse camera motion made
+by shoulder aim. The native fixture reproduces the double step and
+checks that the transverse movement survives the correction.
+
+The patched run brought the first step down to 63.8 mm with Steady
+Arms off and 54.4 mm with it on. The first draw was 13% and 3% faster
+than the preceding stride. The following draws through 110 ms stayed
+below the preceding stride speed. Both sleeves and gloves matched
+their wrists on all 20 measured return draws. The support palm returned
+to the grip 100–101 ms after reload resumed. The renderer applied and
+restored all 28 corrections. [Before and after footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-crouched-shoulder-paced.xp7NI8/eruptor-crouched-shoulder-comparison.mp4) ·
+[Matched camera and reload measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-crouched-shoulder-paced.xp7NI8/attachment-comparison.json)
+
 ### Moving Liberator ejection on the integrated renderer build
 
 The fitted AR-23 fired eight ten-round bursts in Riggs’ Room with

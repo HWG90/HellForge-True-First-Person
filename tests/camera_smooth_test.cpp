@@ -432,6 +432,42 @@ int main() {
     W.apply(g.s, 0);
   }
 
+  // A moving crouched draw can enter shoulder aim on attachment. Keep
+  // the gait pace while preserving the sideways camera motion of the aim.
+  {
+    fresh(true, true);
+    tfp_camera_set_crouch_entry_rebase(true);
+    Game g; g.pose(3, -2, .5f, 0, 1.08f); g.look(0, 0); g.hip(); g.begin();
+    const uint64_t world = W.a[A_SETTINGS], camera = W.a[A_CAMERA];
+    auto *rendered = reinterpret_cast<float *>(W.a[A_CAM_WORLDS] + 0x30);
+    World::put<uint64_t>(W.a[A_CONTEXT] + 0x180, world);
+    TfpCameraDrawEntry entry{};
+    const float stride = .067f;
+    for (int i = 0; i < 6; ++i) {
+      g.pose(3+i*stride, -2, .5f, 0, 1.08f); g.hip(2); g.frame(33.3);
+      std::memcpy(rendered, g.shown, 12);
+      CHECK(!tfp_camera_draw_entry_begin(world, camera, &entry));
+    }
+    const float last_x = rendered[0], last_y = rendered[1];
+    g.pose(3+6*stride, -2, .5f, 0, 1.08f); g.hip(2);
+    g.s.head[1] += .025f;
+    g.s.flags[10] |= 4; g.s.flags[15] |= 32;
+    g.frame(29.3);
+    const float unpaced_y = g.shown[1];
+    CHECK(std::fabs(unpaced_y-last_y) > .002f);
+    g.pose(3+6.7f*stride, -2, .5f, 0, 1.08f); g.eye[1] -= .10f; g.native(); W.apply(g.s, 0);
+    clock_ms += 4;
+    std::memcpy(rendered, g.s.rig + 12, 12);
+    CHECK(tfp_camera_draw_entry_begin(world, camera, &entry));
+    CHECK(std::fabs(rendered[0]-last_x-stride) < .0003f);
+    CHECK(std::fabs(rendered[1]-unpaced_y) < .0003f);
+    CHECK(tfp_camera_draw_entry_end(&entry));
+    CHECK(std::memcmp(rendered, g.s.rig + 12, 12) == 0);
+    g.end();
+    g.s.camera_split = true;
+    W.apply(g.s, 0);
+  }
+
   // A standing strafe at 30 FPS can advance the rig a full 123 mm
   // after the setter. Only carry a stride that matches the head draws.
   enum ParentDraw { Unchanged, Reseated, Unmatched };

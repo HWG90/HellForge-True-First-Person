@@ -3134,7 +3134,7 @@ static double short_standing_stride_interval(void) {
   return distance(step, draw_move.previous_root_step) <= fminf(.018f, .25f*stride) ? (last + prior)*.5 : last;
 }
 
-static bool matches_standing_step(const float step[3], float stride) {
+static bool matches_draw_step(const float step[3], float stride) {
   const float tolerance = fminf(.018f, .25f*stride);
   if (distance(step, draw_move.root_step) <= tolerance) return true;
   if (slow_standing_stride_interval() <= 26.0) return false;
@@ -3163,7 +3163,8 @@ static bool draw_entry_long_stride(const Policy *p, double tick, const TfpCamera
 
 /* A draw can render after two body updates without rendering the last
  * head-camera setter. Continue the displayed pace through that draw. */
-static bool pace_draw_entry(Policy *p, double tick, TfpCameraDrawEntry *entry, bool long_stride, bool standing_stride) {
+static bool pace_draw_entry(Policy *p, double tick, TfpCameraDrawEntry *entry,
+                            bool long_stride, bool standing_stride, bool crouched_shoulder) {
   const double dt = tick-draw_move.head_at;
   const double standing_dt = standing_stride || long_stride ? slow_standing_stride_interval() : 0.0;
   /* A standing stride can fit the ordinary attachment bound and still
@@ -3172,9 +3173,11 @@ static bool pace_draw_entry(Policy *p, double tick, TfpCameraDrawEntry *entry, b
   double previous_dt = draw_move.step_ms;
   if (slow_standing) previous_dt = standing_dt;
   else if (standing_stride) previous_dt = short_standing_stride_interval();
+  const bool pace_shoulder = crouched_shoulder && dt > 26.0 && previous_dt > 26.0
+      && atomic_load_explicit(&crouch_entry_on, memory_order_relaxed);
   const bool slow_crouch = previous_dt > 26.0 && crouch_entry_hip(p) && crouch_entry_from_head(p, tick)
       && atomic_load_explicit(&crouch_entry_on, memory_order_relaxed);
-  const bool slow_draw = slow_crouch || slow_standing;
+  const bool slow_draw = slow_crouch || slow_standing || pace_shoulder;
   const double max_dt = slow_draw ? CROUCH_ENTRY_DRAW_MS : 26.0;
   /* The outgoing rig can have last drawn in full aim. Use the current
    * aim state and the intervening unscoped head draws for the new rig. */
@@ -3187,16 +3190,20 @@ static bool pace_draw_entry(Policy *p, double tick, TfpCameraDrawEntry *entry, b
   }
   const float shown_step = distance(entry->held, draw_move.eye);
   const float last_step = sqrtf(draw_move.step[0]*draw_move.step[0] + draw_move.step[1]*draw_move.step[1] + draw_move.step[2]*draw_move.step[2]);
+  if (last_step <= .004f || forward < (pace_shoulder ? .8f : .85f)*shown_step*last_step) return false;
   const float expected_step = last_step * (float)(dt / previous_dt);
-  const float extra = shown_step - expected_step;
+  /* Shoulder aim can add a cross-stride camera adjustment. Only pace
+   * the component along the last stride in that case. */
+  const float extra = (pace_shoulder ? forward/last_step : shown_step) - expected_step;
   /* A moving draw can advance twice while the last head frames are
    * still accelerating. Keep the positional and direction bounds even
    * when the extra travel exceeds one and a half recent steps. */
   const float max_extra = long_stride ? DRAW_ENTRY_LONG_STRIDE_M : .095f;
-  if (!(last_step > .004f && extra >= .005f && extra <= fminf(max_extra, 2.0f*expected_step)
-      && forward >= .85f*shown_step*last_step)) return false;
+  if (!(extra >= .005f && extra <= fminf(max_extra, 2.0f*expected_step))) return false;
   float paced[3];
-  for (unsigned i = 0; i < 3; ++i) paced[i] = entry->held[i] - ahead[i] * (extra/shown_step);
+  const float *direction = pace_shoulder ? draw_move.step : ahead;
+  const float fraction = extra/(pace_shoulder ? last_step : shown_step);
+  for (unsigned i = 0; i < 3; ++i) paced[i] = entry->held[i] - direction[i]*fraction;
   if (distance(entry->raw, paced) > smooth_tuning.max_m) return false;
   for (unsigned i = 0; i < 3; ++i) {
     draw_move.offset[i] = paced[i] - entry->held[i];
@@ -3381,7 +3388,8 @@ static void draw_entry_rotation(const Policy *p, double tick, TfpCameraDrawEntry
 /* The previous head eye is still the continuity filter's source, but the
  * render camera already contains the attached rig eye. Carry the former
  * with the body to this draw. The next setter runs the normal handoff. */
-static bool draw_entry_pose(Policy *p, double tick, TfpCameraDrawEntry *entry, bool *long_stride, bool *standing_stride) {
+static bool draw_entry_pose(Policy *p, double tick, TfpCameraDrawEntry *entry,
+                            bool *long_stride, bool *standing_stride, bool *crouched_shoulder) {
   uint8_t physics;
   uint64_t root_poses;
   float root[16], camera_pose[16], rig_eye[3];
@@ -3412,8 +3420,12 @@ static bool draw_entry_pose(Policy *p, double tick, TfpCameraDrawEntry *entry, b
     step[i] = root[12+i] - smooth.root[i];
     entry->held[i] = veil_eye_last[i] + step[i];
   }
-  *standing_stride = stride > .004f && veil_eye_last[2] - smooth.root[2] >= 1.2f
-      && matches_standing_step(step, stride);
+  const bool same_stride = stride > .004f && matches_draw_step(step, stride);
+  const float height = veil_eye_last[2] - smooth.root[2];
+  const float prior_height = draw_move.eye[2] - draw_move.root[2];
+  *standing_stride = same_stride && height >= 1.2f;
+  *crouched_shoulder = same_stride && p->shoulder && draw_entry_unscoped(p)
+      && height >= .9f && height < 1.2f && prior_height >= .9f && prior_height < 1.2f;
   const float correction = distance(entry->raw, entry->held);
   float current[3];
   /* A prone weapon attach can skip the hold and show a one-frame step below 30 mm. */
@@ -3448,9 +3460,9 @@ bool tfp_camera_draw_entry_begin(uint64_t world, uint64_t camera, TfpCameraDrawE
       const bool sample = rebase && atomic_load_explicit(&crouch_entry_sampled, memory_order_relaxed);
       const bool combine = sample && follow && draw_move.step_ms > 26.0;
       if (last_kind == 4 && !follow) {
-        bool long_stride, standing_stride;
-        first = draw_entry_pose(&policy, tick, entry, &long_stride, &standing_stride);
-        paced = first && pace_draw_entry(&policy, tick, entry, long_stride, standing_stride);
+        bool long_stride, standing_stride, crouched_shoulder;
+        first = draw_entry_pose(&policy, tick, entry, &long_stride, &standing_stride, &crouched_shoulder);
+        paced = first && pace_draw_entry(&policy, tick, entry, long_stride, standing_stride, crouched_shoulder);
         qualified = first && (!long_stride || paced);
       } else if (follow) {
         const bool rebased = combine && draw_entry_rebase(&policy, tick, entry);
