@@ -229,28 +229,34 @@ static inline TfpCarryQueueResult tfp_carry_update_pool_result(const TfpCarryNat
   return TFP_QUEUE_OK;
 }
 
-static inline bool tfp_carry_stage_magazine(TfpCarryNativeQueue *packet, const TfpCarryCopyGraph *magazine,
-                                            TfpCarryIndexedWriter writer) {
+static inline bool tfp_carry_stage_graphs(TfpCarryNativeQueue *packet, const TfpCarryCopyGraph *graphs,
+                                          const uint8_t *const *moves, unsigned count, TfpCarryIndexedWriter writer) {
   packet->tail = packet->reader = &packet->first;
-  TfpCarryMissingNodes pending = {.count = magazine->nodes};
-  for (uint32_t i = 0; i < pending.count; ++i) pending.indices[i] = (int32_t)i;
-  return tfp_carry_stage_message(packet, magazine, &pending, writer);
+  for (unsigned g = 0; g < count; ++g) {
+    if (!graphs[g].worlds || !graphs[g].nodes || graphs[g].nodes > TFP_SKIN_MAX_NODES) return false;
+    const uint8_t *mask = moves ? moves[g] : NULL;
+    TfpCarryMissingNodes pending = {0};
+    for (uint32_t n = 0; n < graphs[g].nodes; ++n)
+      if (!mask || mask[n]) pending.indices[pending.count++] = (int32_t)n;
+    if (pending.count && !tfp_carry_stage_message(packet, &graphs[g], &pending, writer)) return false;
+  }
+  return packet->first.next != NULL;
 }
 
 /* Called only after a complete scan found no message for the local
- * magazine, receiver or rig. A worker already carrying a native skin
- * packet can also deliver the magazine's palette in this generation. */
-static inline TfpCarryQueueResult tfp_carry_submit_missing_magazine(const TfpCarryNativeScene *scene,
-    const TfpCarryCopyGraph *magazine, TfpCarryIndexedWriter writer) {
+ * assembly. A worker already carrying a native skin packet can also
+ * deliver its missing palette in this generation. */
+static inline TfpCarryQueueResult tfp_carry_submit_missing_graphs(const TfpCarryNativeScene *scene,
+    const TfpCarryCopyGraph *graphs, const uint8_t *const *moves, unsigned count, TfpCarryIndexedWriter writer) {
   const TfpCarryNativePool *pool = scene->pool;
-  if (!pool || pool->queues > TFP_CARRY_POOL_QUEUES || pool->queues > pool->capacity ||
-      !magazine->worlds || !magazine->nodes || magazine->nodes > TFP_SKIN_MAX_NODES) return TFP_QUEUE_INVALID;
+  if (!pool || pool->queues > TFP_CARRY_POOL_QUEUES || pool->queues > pool->capacity || !graphs || !count)
+    return TFP_QUEUE_INVALID;
   for (uint16_t q = 0; q < pool->queues; ++q) {
     TfpCarryQueueState state = tfp_carry_bind_queue(scene, pool, q);
     TfpSkinMessage native;
     if (!state.queue || state.kind != 3 || !tfp_skin_message((uint8_t *)state.tail, &native)) continue;
     TfpCarryNativeQueue packet = {.allocator = state.allocator, .kind = state.kind};
-    if (!tfp_carry_stage_magazine(&packet, magazine, writer)) return TFP_QUEUE_APPEND;
+    if (!tfp_carry_stage_graphs(&packet, graphs, moves, count, writer)) return TFP_QUEUE_APPEND;
     if (!tfp_carry_queue_unchanged(&state)) return TFP_QUEUE_CHANGED;
     state.tail->next = packet.first.next;
     state.queue->tail = packet.tail;
@@ -260,13 +266,13 @@ static inline TfpCarryQueueResult tfp_carry_submit_missing_magazine(const TfpCar
 }
 
 /* Use only after the full scene scan found no native packet for this
- * assembly. Stage the complete magazine before requesting a worker in
+ * assembly. Stage all selected nodes before requesting a worker in
  * an already allocated chunk. A failed copy leaves the pool untouched. */
-static inline TfpCarryQueueResult tfp_carry_create_magazine_worker(const TfpCarryNativeScene *scene,
-    const TfpCarryCopyGraph *magazine, TfpCarryIndexedWriter writer, TfpCarryAddWorker add_worker) {
+static inline TfpCarryQueueResult tfp_carry_create_skin_worker(const TfpCarryNativeScene *scene,
+    const TfpCarryCopyGraph *graphs, const uint8_t *const *moves, unsigned count,
+    TfpCarryIndexedWriter writer, TfpCarryAddWorker add_worker) {
   const TfpCarryNativePool *pool = scene->pool;
-  if (!pool || !magazine->worlds || !magazine->nodes || magazine->nodes > TFP_SKIN_MAX_NODES)
-    return TFP_QUEUE_INVALID;
+  if (!pool || !graphs || !count) return TFP_QUEUE_INVALID;
   const uint16_t index = pool->queues;
   if (!add_worker || !pool->message_allocator || index >= TFP_CARRY_POOL_QUEUES || index >= pool->capacity ||
       !pool->chunks[index / 16]) return TFP_QUEUE_NO_GRAPH;
@@ -277,7 +283,7 @@ static inline TfpCarryQueueResult tfp_carry_create_magazine_worker(const TfpCarr
   const uint32_t generation = pool->generation;
   const TfpCarryNativeQueue *chunk = pool->chunks[index / 16];
   TfpCarryNativeQueue packet = {.allocator = pool->message_allocator, .kind = 3};
-  if (!tfp_carry_stage_magazine(&packet, magazine, writer)) return TFP_QUEUE_APPEND;
+  if (!tfp_carry_stage_graphs(&packet, graphs, moves, count, writer)) return TFP_QUEUE_APPEND;
   if (scene->pool != pool || pool->generation != generation || pool->queues != index ||
       pool->capacity <= index || pool->chunks[index / 16] != chunk || pool->message_allocator != packet.allocator)
     return TFP_QUEUE_CHANGED;
@@ -290,6 +296,18 @@ static inline TfpCarryQueueResult tfp_carry_create_magazine_worker(const TfpCarr
   queue->first.next = packet.first.next;
   queue->tail = packet.tail;
   return TFP_QUEUE_OK;
+}
+
+static inline TfpCarryQueueResult tfp_carry_submit_missing_magazine(const TfpCarryNativeScene *scene,
+    const TfpCarryCopyGraph *magazine, TfpCarryIndexedWriter writer) {
+  if (!magazine->worlds || !magazine->nodes || magazine->nodes > TFP_SKIN_MAX_NODES) return TFP_QUEUE_INVALID;
+  return tfp_carry_submit_missing_graphs(scene, magazine, NULL, 1, writer);
+}
+
+static inline TfpCarryQueueResult tfp_carry_create_magazine_worker(const TfpCarryNativeScene *scene,
+    const TfpCarryCopyGraph *magazine, TfpCarryIndexedWriter writer, TfpCarryAddWorker add_worker) {
+  if (!magazine->worlds || !magazine->nodes || magazine->nodes > TFP_SKIN_MAX_NODES) return TFP_QUEUE_INVALID;
+  return tfp_carry_create_skin_worker(scene, magazine, NULL, 1, writer, add_worker);
 }
 
 static inline bool tfp_carry_update_pool(const TfpCarryNativeScene *scene, const TfpCarryCopyGraph *graphs,

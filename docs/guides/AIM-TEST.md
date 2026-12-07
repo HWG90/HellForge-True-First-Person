@@ -1050,3 +1050,31 @@ and binary.
 [Producer-to-render timing](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/wide-redraw-ring-trace.bHUst8/producer-to-render-delivery.json) ·
 [Affected draws](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/wide-redraw-ring-trace.bHUst8/affected-delivery.json) ·
 [Producer decisions](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/wide-redraw-ring-trace.bHUst8/redraw-producer-comparison.json)
+
+
+### Staging the support pose before the first rifle redraw
+
+On a local weapon change that keeps the same avatar and rig, the
+first complete scan with no matching skin packet can stage the
+evaluated support arm and worn pieces in the current skin queue.
+The game’s ordinary packets still drive the reload and aim poses.
+The native fixture covers both a populated queue and a new worker,
+verifies the node masks, and checks that a failed second copy leaves
+the queue untouched. All 915 native checks and 471 Python tests passed.
+
+At 30 FPS in Riggs’ Room, the first completed 115° rifle draw had
+matching evaluated, submitted and worn wrist positions in all eight
+takes. The fitted Liberator and Adjudicator each ran once with Steady
+Arms on and three times with it off. Each first draw had 62–72 paired
+samples. The editor cancelled on every sidearm switch and reopened
+on request when the rifle returned.
+[30 FPS frame measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/early-support-redraw-prime.kN0uLc/verified-wide-redraw.json) ·
+[Recorded before and after comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/early-support-redraw-prime.kN0uLc/early-support-redraw.mp4)
+
+The same DLL ran four more swaps at 60 FPS. Each rifle returned
+while moving forward-left with Steady Arms on and forward-right
+with it off. Movement started 0.42–0.70 m before the swap input.
+All four first wide draws matched at the recorded precision across
+30–34 paired samples per draw. The swaps preserved the fitted parts
+and ammunition and passed the same placement editor checks.
+[Moving 60 FPS frame measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/moving-early-support-redraw-60.BYPita/verified-moving-redraw.json)

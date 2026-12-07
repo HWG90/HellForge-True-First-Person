@@ -578,6 +578,41 @@ static void test_carry_native_pool(void) {
   CHECK(worker[0].tail == (TfpCarryQueueLink *)(void *)other_msg && !worker[0].tail->next && first(other_msg, 1) == 52);
   CHECK(tfp_skin_message((uint8_t *)worker[1].tail, &corrected) && corrected.id == lift[0].id);
   assert_matrix_close(unpack_palette_node(corrected.matrices), optic[0]);
+
+  /* The first redraw has other work but no packet for the bound rig
+   * or glove. Deliver their masked nodes together, before the next draw. */
+  pool.queues = 1;
+  test_carry_init_queue(&worker[0], &allocator, 4);
+  test_carry_link(&worker[0], message(other_msg, 99, subset, 2, 40));
+  const TfpCarryQueueLink *unrelated_tail = worker[0].tail;
+  allocator.count = 0;
+  CHECK(tfp_carry_update_pool_result(&scene, redraw, redraw_moves, 2, work, test_carry_write_indices) == TFP_QUEUE_NO_GRAPH);
+  CHECK(tfp_carry_submit_missing_graphs(&scene, redraw, redraw_moves, 2, test_carry_write_indices) == TFP_QUEUE_NO_GRAPH);
+  allocator.fail_at = 2;
+  CHECK(tfp_carry_create_skin_worker(&scene, redraw, redraw_moves, 2,
+      test_carry_write_indices, test_carry_add_worker) == TFP_QUEUE_APPEND);
+  CHECK(pool.queues == 1 && worker[0].tail == unrelated_tail && !unrelated_tail->next);
+  allocator.count = allocator.fail_at = 0;
+  CHECK(tfp_carry_create_skin_worker(&scene, redraw, redraw_moves, 2,
+      test_carry_write_indices, test_carry_add_worker) == TFP_QUEUE_OK);
+  CHECK(pool.queues == 2 && worker[1].kind == 3 && worker[1].first.next->next == worker[1].tail);
+  CHECK(first(other_msg, 0) == 40 && first(other_msg, 1) == 52);
+  CHECK(tfp_skin_message((uint8_t *)worker[1].first.next, &corrected) && corrected.id == redraw[0].id && corrected.count == 2);
+  CHECK(corrected.indices[0] == 1 && corrected.indices[1] == 2);
+  CHECK(tfp_skin_message((uint8_t *)worker[1].tail, &corrected) && corrected.id == redraw[1].id && corrected.count == 1);
+  CHECK(corrected.indices[0] == 1);
+  assert_matrix_close(unpack_palette_node(corrected.matrices), optic[1]);
+
+  pool.queues = 1;
+  worker[0].kind = 3;
+  allocator.count = 0, allocator.fail_at = 2;
+  CHECK(tfp_carry_submit_missing_graphs(&scene, redraw, redraw_moves, 2, test_carry_write_indices) == TFP_QUEUE_APPEND);
+  CHECK(pool.queues == 1 && worker[0].tail == unrelated_tail && !unrelated_tail->next);
+  allocator.count = allocator.fail_at = 0;
+  CHECK(tfp_carry_submit_missing_graphs(&scene, redraw, redraw_moves, 2, test_carry_write_indices) == TFP_QUEUE_OK);
+  CHECK(pool.queues == 1 && unrelated_tail->next->next == worker[0].tail);
+  CHECK(tfp_skin_message((uint8_t *)worker[0].tail, &corrected) && corrected.id == redraw[1].id && corrected.count == 1);
+  CHECK(corrected.indices[0] == 1);
 }
 
 int main(void) {

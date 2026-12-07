@@ -7207,9 +7207,10 @@ static TfpCarryTrialResult magazine_lift_pool(const Units *u, const TfpSnapshot 
 enum { REDRAW_UPPER_ARM = 10, REDRAW_POOL_PASSES = 3, REDRAW_AVATAR_TIMEOUT_MS = 1500 };
 static struct {
   uintptr_t world, body;
-  uint32_t avatar, weapon;
+  uint32_t avatar, weapon, rig;
   uint64_t seen_at;
   unsigned passes;
+  bool prime_pending;
 } redraw_pose;
 
 static void refresh_redrawn_support_arm(const Units *u, const TfpSnapshot *s, uint64_t now, TfpCarryIndexedWriter writer) {
@@ -7217,11 +7218,14 @@ static void refresh_redrawn_support_arm(const Units *u, const TfpSnapshot *s, ui
       redraw_pose.avatar == u->avatar && now >= redraw_pose.seen_at && now - redraw_pose.seen_at <= REDRAW_AVATAR_TIMEOUT_MS;
   if (!continuing || redraw_pose.weapon != u->weapon_ref) {
     redraw_pose.passes = continuing && redraw_pose.weapon ? REDRAW_POOL_PASSES : 0;
+    redraw_pose.prime_pending = redraw_pose.passes && redraw_pose.rig == u->rig_ref;
     redraw_pose.world = u->world;
     redraw_pose.body = u->body;
     redraw_pose.avatar = u->avatar;
     redraw_pose.weapon = u->weapon_ref;
   }
+  if (redraw_pose.rig != u->rig_ref) redraw_pose.prime_pending = false;
+  redraw_pose.rig = u->rig_ref;
   redraw_pose.seen_at = now;
   if (s->reloading || s->aiming || s->shoulder_aim || s->controller_active) redraw_pose.passes = 0;
   if (!redraw_pose.passes) return;
@@ -7255,8 +7259,19 @@ static void refresh_redrawn_support_arm(const Units *u, const TfpSnapshot *s, ui
    * packet as the worker anchor for the missing masked rig nodes. */
   const TfpCarryQueueWork work = {.messages=carry_pool.messages, .edits=carry_pool.edits, .missing=carry_pool.missing,
       .message_capacity=CARRY_MESSAGES, .graph_capacity=CARRY_GRAPHS};
-  tfp_carry_update_pool_result((const TfpCarryNativeScene *)scene,
-      carry_pool.copies, carry_pool.moves, carry_pool.count, work, writer);
+  const TfpCarryNativeScene *native = (const TfpCarryNativeScene *)scene;
+  const TfpCarryQueueResult result = tfp_carry_update_pool_result(native, carry_pool.copies,
+      carry_pool.moves, carry_pool.count, work, writer);
+  if (redraw_pose.prime_pending && result == TFP_QUEUE_NO_GRAPH) {
+    /* The rig already belongs to this avatar. Publish its support pose
+     * on the earlier draw, before its next ordinary skin packet arrives. */
+    redraw_pose.prime_pending = false;
+    if (tfp_carry_submit_missing_graphs(native, carry_pool.copies, carry_pool.moves, carry_pool.count, writer)
+        == TFP_QUEUE_NO_GRAPH)
+      tfp_carry_create_skin_worker(native, carry_pool.copies, carry_pool.moves, carry_pool.count, writer, magazine_add_worker);
+  } else if (result != TFP_QUEUE_NO_GRAPH) {
+    redraw_pose.prime_pending = false;
+  }
 }
 
 TfpCarryTrialResult tfp_arm_drive_carry_pool(uintptr_t world, uint64_t now, TfpCarryIndexedWriter writer,
