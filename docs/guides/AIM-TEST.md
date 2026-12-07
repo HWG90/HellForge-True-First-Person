@@ -1625,6 +1625,41 @@ settings gave the same sequence.
 [Punisher moving reload footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-punisher-pump.I6jlyq/punisher-moving-pump.mp4)
 
 
+
+#### Fitted Punisher at both frame caps
+
+The DLL from `9097f60` ran the same six fitted Punisher
+shots at both 120 and 30 FPS. The pump emitted the six
+shells 426–429 ms after firing at 120 FPS and 499–500 ms
+after firing at 30 FPS. An earlier RC4 control measured
+499–501 ms with a 33.4 ms median draw interval. The
+scene correction positions a shell after the pump emits
+it. The first draw followed emission by 3.0–3.8 ms at
+120 FPS and 3.9–4.6 ms at 30 FPS. The largest first-draw
+distance to the current port was 0.08 mm and 0.98 mm
+respectively.
+
+At 120 FPS, the earlier reload overlapped ejection in
+both Steady Arms settings. At 30 FPS, both reload inputs
+overlapped it. On all eight moving reloads, the support
+hand began returning on the draw that cleared Reload
+and approached the pump on each sampled draw until
+contact. It reached sustained contact in 251–285 ms
+at 120 FPS and 199–234 ms at 30 FPS, measured from the
+reload flag. The last measured gap was at most 0.05 mm.
+
+The 30 FPS run crossed the reused 120 FPS emission
+timing bound. One 30 FPS take also reached a 0.272 mm
+gap before reload, 0.022 mm above the prior trace
+check. Three shells entered the viewport during
+120 FPS tracking, 102–167 ms after their first draw.
+All six 30 FPS tracks stayed outside the view in this
+placement.
+[Pump timing at both frame caps and the RC4 control](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-punisher-regrip-30.gseEzO/pump-frame-rate-review.json) ·
+[Measured grip paths](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-punisher-regrip-30.gseEzO/punisher-regrip-by-frame-cap.png) ·
+[120 FPS footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-punisher-regrip.5DkzXm/punisher-regrip-moving-120.mp4) ·
+[30 FPS footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-punisher-regrip-30.gseEzO/punisher-regrip-moving-30.mp4)
+
 #### Moving rifle ejection on the current package
 
 The TFP-only ZIP from `9097f60` ran eight fitted Liberator
