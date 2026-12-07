@@ -18,6 +18,7 @@
 #define TFP_PLACEMENT_EDITOR_H
 #include <stdbool.h>
 #include <stddef.h>
+#include <math.h>
 
 typedef enum TfpEdKind { TFP_ED_NIL, TFP_ED_FALSE, TFP_ED_TRUE, TFP_ED_NUMBER, TFP_ED_TEXT, TFP_ED_TABLE } TfpEdKind;
 typedef struct TfpEdValue { TfpEdKind kind; double n; char s[200]; } TfpEdValue;
@@ -72,6 +73,8 @@ typedef enum TfpEdCall {
    * where Import merges an export into them. */
   TFP_ED_S_BACKUP_PREVIEW,      /* read the newest backup file; a TRUE, b = what it holds; a FALSE, b = why (none, not a complete backup) */
   TFP_ED_S_BACKUP_APPLY,        /* replace the tables with what the preview read; a TRUE, b = what was done; a FALSE, b = why */
+  /* editor-polish (asked only when TfpEdLook.hardened): the title names the weapon as the list of saved placements does. */
+  TFP_ED_S_WEAPON_NAME,         /* args.key: a = TEXT its name; anything else: no name known (the title shows the key) */
   TFP_ED_CALLS
 } TfpEdCall;
 
@@ -146,6 +149,18 @@ typedef struct TfpEdHost {
 } TfpEdHost;
 
 typedef struct TfpEditor TfpEditor;
+/* The editor's panel in its units (pixels from the bottom left, y up): out = x, y, w, h for a w x h frame. The hardened
+ * panel (0.7.2) is 314 high at 1080 from h - 338 since editor-polish: its footer line ("Save weapon / all: ...") sits in
+ * the TFP_ED_FOOTER_STRIP at its bottom, inside its background; retail's is 256 high from h - 280, footer under it.
+ * src/mod_editor.c places the overlay host's own (empty) window on it. */
+#define TFP_ED_FOOTER_STRIP 24.0
+static inline void tfp_editor_panel_rect(double w, double h, bool hardened, double out[4]) {
+  const double scale = fmax(.6, fmin(1.5, h / 1080));
+  out[0] = 24 * scale;
+  out[1] = h - (hardened ? 314 + TFP_ED_FOOTER_STRIP : 280) * scale;
+  out[2] = fmin(w - 48 * scale, 530 * scale);
+  out[3] = (hardened ? 290 + TFP_ED_FOOTER_STRIP : 256) * scale;
+}
 /* What a public function answered: retail's first two results. raised: the Lua raised (r1 = its text). */
 typedef struct TfpEdResult { bool raised; TfpEdValue r1, r2; } TfpEdResult;
 

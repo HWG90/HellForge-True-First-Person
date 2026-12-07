@@ -308,6 +308,14 @@ typedef struct OvApi
     int64_t (*passive_wheel_total)(void);
     /* API 8 (host 0.6.0): a window or look capture owns game input. Any thread, even with every HUD hidden. */
     int (*input_captured)(void);
+
+    /* ======== API version 9 (host 0.7.0): check ov->version >= 9 (or size) before using this ======== */
+    /* (TFP asks ov_api for version 7 and checks version and size before this; NEST 0.8.3's header, the field as it is.)
+     * Queue a window's position and size in 1080p logical pixels, scaled like OvPanelDef's dimensions. Any thread,
+     * including draw callbacks; applies once before the window's next Begin (even after reopening), overriding saved
+     * placement. The latest request wins. Does not open the window or change its flags; OV_WINDOW_AUTO_SIZE can fit the
+     * contents again on later frames. Returns 1 when queued, 0 for an unknown/NULL/HUD panel or unsupported geometry. */
+    int (*set_panel_rect)(OvPanel* panel, float x, float y, float width, float height);
 } OvApi;
 
 enum OvLayer { OV_LAYER_BACKGROUND = 0, OV_LAYER_WINDOW = 1, OV_LAYER_FOREGROUND = 2 };

@@ -69,13 +69,29 @@ static inline TfpEwGroup tfp_ew_group_of_kind(int kind) {
 /* The name and category of a key (editor-hardening, 2026-12-07: two saved keys showed bare under Other). The placement
  * catalogue first (`info`, tfp_action_weapon_info); then the whole gear table (`row`, tfp_action_gear_find), which
  * also has the weapons no placement family is derived from (the GL-15 Evictor); "__all" is "All weapons (shared)";
- * anything else, a row the kit has no real name for ("Item N", "Unidentified ...") too, reads "Unknown weapon (key)"
+ * anything else, a row with no real name (tfp_ew_gear_name: "Item N", "Unidentified ...") too, reads "Unknown weapon (key)"
  * under its row's slot, or Other. */
+static inline int tfp_ew_fold(int c) { return c >= 'A' && c <= 'Z' ? c + 32 : c; }
+/* The real name of a gear row, or NULL. The kit's catalogue leaves some rows unnamed ("Item N", "Unidentified ..."); the
+ * ones identified since are named here by placement key (editor-polish, 2026-12-07: "Item 1639485025", unit type
+ * b80951732a5f58f4, is content/fac_helldivers/equipment/primary_weapons/assault_rifle_legacy in the game's equipment
+ * packages: the AR-23L Liberator Legacy, which the "AR-23L Liberator Legacy" HellForge mod turns on). */
+static inline const char *tfp_ew_gear_name(const TfpActionGearRow *row, const char *key) {
+  static const char *const known[][2] = {{"f4585f2a735109b8", "AR-23L Liberator Legacy"}};
+  if (!row) return NULL;
+  if (row->name && *row->name && strncmp(row->name, "Item ", 5) && strncmp(row->name, "Unidentified", 12)) return row->name;
+  for (size_t i = 0; key && i < sizeof known / sizeof known[0]; i++) {
+    bool same = strlen(key) == 16;
+    for (int c = 0; same && c < 16; c++) same = tfp_ew_fold((unsigned char)key[c]) == known[i][0][c];
+    if (same) return known[i][1];
+  }
+  return NULL;
+}
 static inline TfpEwGroup tfp_ew_describe(const TfpActionWeapon *info, const TfpActionGearRow *row, const char *key, char *name, size_t size) {
   if (info && info->name && *info->name) { snprintf(name, size, "%s", info->name); return tfp_ew_group_of_kind(info->kind); }
   if (key && !strcmp(key, "__all")) { snprintf(name, size, "All weapons (shared)"); return TFP_EW_OTHER; }
-  const bool named = row && row->name && *row->name && strncmp(row->name, "Item ", 5) && strncmp(row->name, "Unidentified", 12);
-  if (named) snprintf(name, size, "%s", row->name);
+  const char *real = tfp_ew_gear_name(row, key);
+  if (real) snprintf(name, size, "%s", real);
   else snprintf(name, size, "Unknown weapon (%s)", key ? key : "");
   return tfp_ew_group_of_kind(row ? row->kind : 0);
 }
@@ -94,7 +110,6 @@ static inline bool tfp_ew_add(TfpEwWeapon *list, int *count, int capacity, const
   w->saved = saved;
   return true;
 }
-static inline int tfp_ew_fold(int c) { return c >= 'A' && c <= 'Z' ? c + 32 : c; }
 static inline int tfp_ew_compare(const void *left, const void *right) {
   const TfpEwWeapon *a = left, *b = right;
   if (a->held != b->held) return a->held ? -1 : 1;
@@ -128,8 +143,8 @@ static inline int tfp_ew_rows(const TfpEwWeapon *list, int count, unsigned colla
 }
 
 /* The list's panel in the editor's units (pixels from the bottom left, y up), under the editor's own panel
- * (src/placement_editor.c draw: 24, h - 314, 530 x 290 at 1080 since the hardened editor's second row of buttons in
- * 0.7.2; retail's 256 high panel at h - 280 ends above it too), and its footer line under that. has false: the frame
+ * (src/placement_editor.c draw: 24, h - 338, 530 x 314 at 1080 since editor-polish put the hardened editor's footer line
+ * inside its panel; retail's 256 high panel at h - 280, footer under it, ends above it too), 20 clear of it. has false: the frame
  * is too small for a title and three rows. */
 typedef struct TfpEwBox { bool has; double scale, x, y, w, h, pitch; int visible; } TfpEwBox;
 static inline TfpEwBox tfp_ew_box(double w, double h) {
@@ -138,7 +153,7 @@ static inline TfpEwBox tfp_ew_box(double w, double h) {
   b.scale = fmax(.6, fmin(1.5, h / 1080));
   b.x = 24 * b.scale; b.y = 24 * b.scale;
   b.w = fmin(w - 48 * b.scale, 320 * b.scale);
-  b.h = h - 344 * b.scale - b.y;
+  b.h = h - 358 * b.scale - b.y;
   b.pitch = 24 * b.scale;
   b.visible = (int)floor((b.h - 48 * b.scale) / b.pitch);
   b.has = b.w > 120 * b.scale && b.visible >= 3;
