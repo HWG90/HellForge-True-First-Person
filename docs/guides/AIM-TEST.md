@@ -2248,6 +2248,55 @@ included 18 samples above 10 mm.
 [Before and after footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-aim-handoff.zLv6xc/adjudicator-aim-handoff-before-after.mp4) ·
 [Paired sleeve and glove measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-aim-handoff.zLv6xc/aim-handoff-cuff-review.json)
 
+
+### Packaged regular-rig regression replay
+
+The TFP-only ZIP from `9097f60` ran all six fitted Liberator
+shoulder returns at 30 FPS, with three Aim timings and
+both Steady Arms settings. One take entered shoulder Aim
+on the first attached draw. The other five started Aim
+while the camera was releasing its standing stride offset.
+All five retained the offset on the first Aim draw. At
+the 750 ms input timing, both takes entered Aim about
+66 ms after the rifle returned. The camera advanced
+131–133 mm on that draw, with the player's body advancing
+123 mm. The earlier drop had moved the view 223–241 mm.
+
+The lens held at 90° through all six Aim releases. In the
+five-draw windows around those releases, rotation reached
+at most 0.495° per draw and camera displacement differed
+from the body's by at most 8.6 mm. Both sleeves and both
+gloves agreed with their wrists at median trace precision
+on 158 measured draws. Each take retained all four fittings
+and ammunition.
+[Packaged Liberator camera and sleeve measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-liberator-shoulder.7NtpJC/packaged-shoulder-review.json) ·
+[Six shoulder returns in slow motion](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-liberator-shoulder.7NtpJC/liberator-shoulder-return-comparison.mp4)
+
+
+The same DLL ran at a 120 FPS cap. The fitted Liberator
+returned while turning, with Aim held, and before the
+sidearm finished drawing in each Steady Arms setting.
+The sleeve and glove trace also covered the subsequent
+Aim release. All four pieces matched their wrists at
+median trace precision on all 134 sampled draws.
+
+The fitted Adjudicator crouched during a diagonal reload
+with each Steady Arms setting. Both reloads spent one
+spare, replaced the magazine, retained native first
+person and ended at 31 rounds. Stable grip contact
+returned 102–106 ms after the reload flag cleared. The
+sleeve and glove offsets had a zero median on all 338
+sampled completed draws in the two reload windows.
+
+The recorder delivered 104–120 FPS across the measured
+windows. The palette trace also captured 20 individual
+offset samples above 10 mm. Each was followed by an
+aligned paired sample within 2.025 ms.
+[High-rate swaps and Aim releases](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-regular-arms-120-retry.8xTOWr/arm-presentation-review.json) ·
+[Stance-change reload measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-regular-arms-120-retry.8xTOWr/stance-reload-review.json) ·
+[Offsets and subsequent aligned samples](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-regular-arms-120-retry.8xTOWr/worn-cuff-transients.json) ·
+[Fast swaps and moving reloads in slow motion](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-regular-arms-120-retry.8xTOWr/regular-arm-presentation-review.mp4)
+
 ### Wide Bodycam scope returns and moving reloads
 
 The combined build from `00b7e33` ran the four-attachment
