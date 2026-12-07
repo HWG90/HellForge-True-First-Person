@@ -442,16 +442,23 @@ int main() {
     ParentDraw parent;
     bool uneven;
     double late_draw_ms;
+    float stride = .123f;
+    float attach_ratio = 1.f;
   } standing_draws[] = {
     {0, 2, false, Unchanged, false, 0}, {.04f, 0, false, Unchanged, false, 0},
     {0, 2, true, Unchanged, false, 0}, {0, 0x20, false, Unchanged, false, 0},
     {0, 2, false, Reseated, false, 0}, {0, 2, false, Unmatched, false, 0},
     {0, 2, false, Reseated, true, 0},
     {0, 2, false, Reseated, false, 9.5}, {0, 2, false, Reseated, false, 17.2},
+    // The Eruptor return at 30 FPS took two shorter standing steps.
+    {0, 2, false, Unchanged, false, 0, .072f},
+    {0, 2, false, Unchanged, false, 0, .072f, .70f},
   };
   for (const auto &scenario : standing_draws) {
     fresh(true, true);
-    const float stride = .123f;
+    const float stride = scenario.stride;
+    const float attach_stride = stride * scenario.attach_ratio;
+    const float attached_x = 3+6*stride+attach_stride;
     Game g; g.pose(3, -2, .5f, 0, 1.5f); g.look(0, 0); g.hip(); g.begin();
     const uint64_t world = W.a[A_SETTINGS], camera = W.a[A_CAMERA];
     auto *rendered = reinterpret_cast<float *>(W.a[A_CAM_WORLDS] + 0x30);
@@ -468,7 +475,7 @@ int main() {
     }
     const float before = rendered[0];
     g.pose(3+6*stride, -2, .5f, 0, 1.5f); g.hip(2); g.frame(29.3);
-    g.pose(3+7*stride, -2+scenario.sideways, .5f, 0, 1.5f); g.eye[1] -= .10f; g.native(); W.apply(g.s, 0);
+    g.pose(attached_x, -2+scenario.sideways, .5f, 0, 1.5f); g.eye[1] -= .10f; g.native(); W.apply(g.s, 0);
     clock_ms += 4;
     std::memcpy(rendered, g.s.rig + 12, 12);
     const bool held = tfp_camera_draw_entry_begin(world, camera, &entry);
@@ -485,7 +492,7 @@ int main() {
     std::memcpy(rendered, raw, sizeof raw);
     CHECK(tfp_camera_draw_entry_begin(world, camera, &entry) == held);
     if (held) {
-      CHECK(std::fabs(raw[0]-rendered[0]-stride*.84375f) < .001f);
+      CHECK(std::fabs(raw[0]-rendered[0]-attach_stride*.84375f) < .001f);
       CHECK(tfp_camera_draw_entry_end(&entry));
     }
     CHECK(std::memcmp(rendered, raw, sizeof raw) == 0);
@@ -500,7 +507,7 @@ int main() {
         World::put<float>(W.a[A_FPS_WORLD] + 50*64 + 0x30, g.s.rig[12] + stride + dx);
         World::put<float>(W.a[A_FPS_WORLD] + 50*64 + 0x34, g.s.rig[13] + dy);
       };
-      g.pose(3+8*stride, -2, .5f, 0, 1.5f); g.native(scenario.mask);
+      g.pose(attached_x+stride, -2, .5f, 0, 1.5f); g.native(scenario.mask);
       if (scenario.changed_weapon) ++g.s.request[2];
       g.frame(29.3);
       clock_ms += 4;
@@ -512,7 +519,7 @@ int main() {
       const bool continued = tfp_camera_draw_entry_begin(world, camera, &entry);
       CHECK(continued == (scenario.mask == 2 && !scenario.changed_weapon && scenario.parent != Unmatched));
       if (continued) {
-        CHECK(std::fabs(next[0]-rendered[0]-stride*.5f-dx) < .001f);
+        CHECK(std::fabs(next[0]-rendered[0]-attach_stride*.5f-dx) < .001f);
         CHECK(std::fabs(next[1]-rendered[1]-dy) < .001f);
         CHECK(tfp_camera_draw_entry_end(&entry));
       }
@@ -520,7 +527,7 @@ int main() {
       if (continued && reseated) {
         // As the re-seat shrinks into the ordinary bound, keep easing
         // the same correction rather than dropping it on this draw.
-        g.pose(3+9*stride, -2, .5f, 0, 1.5f); g.native(2); g.frame(29.3);
+        g.pose(attached_x+2*stride, -2, .5f, 0, 1.5f); g.native(2); g.frame(29.3);
         clock_ms += 4 + scenario.late_draw_ms;
         re_evaluate(.020f, .015f);
         const float easing[] = {g.shown[0]+stride+.020f, g.shown[1]+.015f, g.shown[2]};
@@ -535,7 +542,7 @@ int main() {
           const float carry = 1 - t*t*(3-2*t);
           const float rebase_t = (t-.625f)/.375f;
           const float rebase = 1 - rebase_t*rebase_t*(3-2*rebase_t);
-          CHECK(std::fabs(easing[0]-rendered[0]-stride*carry-.020f*rebase) < .001f);
+          CHECK(std::fabs(easing[0]-rendered[0]-attach_stride*carry-.020f*rebase) < .001f);
           CHECK(std::fabs(easing[1]-rendered[1]-.015f*rebase) < .001f);
           CHECK(tfp_camera_draw_entry_end(&entry));
         }

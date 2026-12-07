@@ -1336,6 +1336,33 @@ attachment stayed at or below the median pace of the preceding stride.
 [Grip and chamber measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-eruptor-bolt.6MIUWR/eruptor-palm-and-trigger.json) ·
 [Rendered camera measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-eruptor-bolt.6MIUWR/rendered-interruption-results.json)
 
+### Eruptor reload and first rifle draw at 30 FPS
+
+In Riggs’ Room, the four-attachment Eruptor began an empty reload
+while moving forward-right with Steady Arms off and forward-left
+with it on. Each take switched to the sidearm after seating the
+magazine, then returned to the rifle in shoulder aim.
+
+The packaged build could show two body steps on the first rifle
+draw. The last head-camera setter had already advanced the eye
+since the preceding draw, and rifle attachment added another body
+step. The regular rig now carries the measured draw pace through
+a short standing stride at low frame rates. It also carries that
+pace when the stride shortens along the same heading on attachment.
+
+The first rendered camera step fell from 151.2 to 109.0 mm with
+Steady Arms off and from 166.6 to 102.2 mm with it on. That changed
+the first draw from 33% and 54% above the preceding stride speed
+to 11% and 12% below it. The next 110 ms showed no faster draw.
+The renderer applied and restored all 26 camera corrections.
+
+Both sleeves and gloves matched their wrists on all 20 measured
+return draws. The support palm returned to the grip 100–101 ms
+after reload resumed. Both takes chambered from the seated magazine
+and fired without spending another spare.
+[Before and after footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-decelerating-attachment.xX82Yy/eruptor-attachment-pacing-comparison.mp4) ·
+[Camera, wrist and reload measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-decelerating-attachment.xX82Yy/attachment-comparison.json)
+
 ### Moving Liberator ejection on the integrated renderer build
 
 The fitted AR-23 fired eight ten-round bursts in Riggs’ Room with

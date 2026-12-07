@@ -323,7 +323,7 @@ static struct {
   float eye[3], step[3], offset[3], speed;
   float root[3], root_step[3], previous_root_step[3];
   DrawEntryPose native;
-  bool long_stride, rebasing, shoulder;
+  bool slow_standing, rebasing, shoulder;
 } draw_move;
 static atomic_bool draw_move_follow;
 /* A swap can update the rig eye again between the setter and the draw.
@@ -1696,7 +1696,7 @@ static bool smooth_native(Policy *p, const NativeSample *sample, const float *gi
       && tick-entry_rebase.started < CROUCH_ENTRY_END_MS
       && (entry_rebase.stationary ? distance(root + 12, draw_move.root) <= DRAW_ENTRY_STATIONARY_M : !p->shoulder);
   const bool sample_stride = source == SMOOTH_NATIVE && atomic_load_explicit(&draw_move_follow, memory_order_relaxed)
-      && draw_move.long_stride && draw_move.context == p->c.context && draw_move.body == p->c.body
+      && draw_move.slow_standing && draw_move.context == p->c.context && draw_move.body == p->c.body
       && draw_move.weapon && draw_move.weapon == p->current_weapon;
   float root_step[3] = {0};
   const double dt = tick-smooth.tick;
@@ -3134,6 +3134,21 @@ static double short_standing_stride_interval(void) {
   return distance(step, draw_move.previous_root_step) <= fminf(.018f, .25f*stride) ? (last + prior)*.5 : last;
 }
 
+static bool matches_standing_step(const float step[3], float stride) {
+  const float tolerance = fminf(.018f, .25f*stride);
+  if (distance(step, draw_move.root_step) <= tolerance) return true;
+  if (slow_standing_stride_interval() <= 26.0) return false;
+
+  /* The returning weapon can slow the player's stride without changing
+   * its direction. A shorter step can still use the visible draw pace. */
+  const float previous = sqrtf(dot3(draw_move.root_step, draw_move.root_step));
+  if (!(stride < previous && stride >= .5f*previous)) return false;
+  const float fraction = stride/previous;
+  float scaled[3];
+  for (unsigned i = 0; i < 3; ++i) scaled[i] = draw_move.root_step[i]*fraction;
+  return distance(step, scaled) <= tolerance;
+}
+
 /* At low draw cadence a standing step can exceed the ordinary entry
  * bound. Require that the body has repeated its measured stride. */
 static bool draw_entry_long_stride(const Policy *p, double tick, const TfpCameraDrawEntry *entry, const float *root) {
@@ -3150,12 +3165,16 @@ static bool draw_entry_long_stride(const Policy *p, double tick, const TfpCamera
  * head-camera setter. Continue the displayed pace through that draw. */
 static bool pace_draw_entry(Policy *p, double tick, TfpCameraDrawEntry *entry, bool long_stride, bool standing_stride) {
   const double dt = tick-draw_move.head_at;
+  const double standing_dt = standing_stride || long_stride ? slow_standing_stride_interval() : 0.0;
+  /* A standing stride can fit the ordinary attachment bound and still
+   * show two body steps at a slow cadence. Use the measured draw pace. */
+  const bool slow_standing = long_stride || (standing_stride && dt > 26.0 && standing_dt > 26.0);
   double previous_dt = draw_move.step_ms;
-  if (long_stride) previous_dt = slow_standing_stride_interval();
+  if (slow_standing) previous_dt = standing_dt;
   else if (standing_stride) previous_dt = short_standing_stride_interval();
   const bool slow_crouch = previous_dt > 26.0 && crouch_entry_hip(p) && crouch_entry_from_head(p, tick)
       && atomic_load_explicit(&crouch_entry_on, memory_order_relaxed);
-  const bool slow_draw = slow_crouch || long_stride;
+  const bool slow_draw = slow_crouch || slow_standing;
   const double max_dt = slow_draw ? CROUCH_ENTRY_DRAW_MS : 26.0;
   /* The outgoing rig can have last drawn in full aim. Use the current
    * aim state and the intervening unscoped head draws for the new rig. */
@@ -3186,7 +3205,7 @@ static bool pace_draw_entry(Policy *p, double tick, TfpCameraDrawEntry *entry, b
   draw_move.speed = last_step / (float)previous_dt;
   draw_move.step_ms = previous_dt;
   draw_move.follow_at = draw_move.follow_last = tick;
-  draw_move.long_stride = long_stride;
+  draw_move.slow_standing = slow_standing;
   draw_move.rebasing = false;
   draw_move.native.tick = 0;
   draw_move.weapon = p->current_weapon;
@@ -3209,7 +3228,7 @@ static bool follow_matches_setter(const float *eye, double dt) {
   /* Scene evaluation can advance one body step after the setter. A
    * short render interval cannot make that already elapsed step smaller. */
   const float sample_ms = (float)fmax(dt, draw_move.step_ms);
-  const float max_advance = draw_move.long_stride ? DRAW_ENTRY_LONG_STRIDE_M : .12f;
+  const float max_advance = draw_move.slow_standing ? DRAW_ENTRY_LONG_STRIDE_M : .12f;
   if (!(apart <= fminf(max_advance, draw_move.speed * sample_ms * 1.75f))) return false;
   float along = 0;
   for (unsigned i = 0; i < 3; ++i) along += (eye[i] - veil_eye_last[i]) * draw_move.step[i];
@@ -3255,7 +3274,7 @@ static bool draw_entry_follow_base(Policy *p, double age, double dt, TfpCameraDr
   const bool matches = follow_matches_setter(entry->raw, dt);
   if (matches && !draw_move.rebasing) return true;
   float rebuilt[3], root[3];
-  if (!draw_move.long_stride || draw_move.weapon != p->current_weapon || draw_move.native.tick != veil_eye_tick
+  if (!draw_move.slow_standing || draw_move.weapon != p->current_weapon || draw_move.native.tick != veil_eye_tick
       || !draw_entry_project(p, &draw_move.native, true, entry->raw, rebuilt, root)) return matches;
 
   /* Keep the parent re-seat out during the early carry, then ease it in
@@ -3272,7 +3291,7 @@ static bool draw_entry_follow_pose(Policy *p, double tick, TfpCameraDrawEntry *e
   double max_dt = draw_move.step_ms > 26.0 ? CROUCH_ENTRY_DRAW_MS : 26.0;
   /* A proven standing stride can continue through the same uneven draw
    * interval used to establish its cadence. The native setter stays fresh. */
-  if (draw_move.long_stride) max_dt = STANDING_STRIDE_JITTER_MS;
+  if (draw_move.slow_standing) max_dt = STANDING_STRIDE_JITTER_MS;
   if (!(age > 0 && age < draw_move.follow_ms && dt > 0 && dt <= max_dt)
       || !same_draw_motion(p, entry) || !draw_entry_follow_allowed(p)
       || !(veil_eye_known && tick >= veil_eye_tick && tick-veil_eye_tick <= 26.0)) return false;
@@ -3394,7 +3413,7 @@ static bool draw_entry_pose(Policy *p, double tick, TfpCameraDrawEntry *entry, b
     entry->held[i] = veil_eye_last[i] + step[i];
   }
   *standing_stride = stride > .004f && veil_eye_last[2] - smooth.root[2] >= 1.2f
-      && distance(step, draw_move.root_step) <= fminf(.018f, .25f*stride);
+      && matches_standing_step(step, stride);
   const float correction = distance(entry->raw, entry->held);
   float current[3];
   /* A prone weapon attach can skip the hold and show a one-frame step below 30 mm. */
