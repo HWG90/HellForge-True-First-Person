@@ -2921,3 +2921,26 @@ values.
 [30 FPS camera-carry comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/arm-flash-entry-control.hvxNvU/carry-ab-30.jpg) ·
 [Carry on camera steps](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/arm-frame-review.KISXvP/camera-motion-30.json) ·
 [Carry off camera steps](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/arm-flash-entry-control.hvxNvU/camera-motion-30.json)
+
+The 120 FPS visibility test kept the same camera carry on
+all five fitted Liberator returns with Steady Arms on. The
+unmasked take, the avatar-mesh mask, and the base rig mask
+all showed the right-edge intrusion. The avatar replay
+masked and restored 37 camera rows on 23 logged draws. The
+base rig replay did the same for three to five rows on each
+of 23 logged draws.
+
+Masking the four worn arm pieces attached to the
+first-person rig cleared the edge across all 34 captured
+return-window frames. The mask restored all 20 camera rows
+on each of 24 logged draws. The final unmasked replay
+showed a smaller intruding strip on frame 338. The peak
+rendered camera step was 17.2–17.6 mm across the five
+replays. Each reload kept one chambered round through the
+interruption and finished with 31 rounds and all four
+attachments. These observations cover the diagnostic masks.
+
+[Matched right-edge frames](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/return-visibility-mesh-replay.MPzh8l/visibility-groups-120.jpg) ·
+[Complete final unmasked return](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/return-visibility-mesh-replay.MPzh8l/liberator/faster/control-last/all-frames-120.jpg) ·
+[Complete return with worn arm pieces masked](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/return-visibility-mesh-replay.MPzh8l/liberator/faster/rig-worn/all-frames-120.jpg) ·
+[Masked rows, restores, and camera steps](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/return-visibility-mesh-replay.MPzh8l/mask-review.json)
