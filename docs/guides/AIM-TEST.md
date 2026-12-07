@@ -2451,3 +2451,45 @@ and all four attachments retained.
 [Wrist and visibility measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-wide-scope-regrip.T90zgm/wide-scope-review.json) ·
 [Magazine contact measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-wide-scope-regrip.T90zgm/penetrator-visible-magazine-seat.json) ·
 [Moving reload footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-wide-scope-regrip.T90zgm/wide-penetrator-moving-reloads.mp4)
+
+#### Right-edge flash on a scoped holster
+
+On `9097f60`, the fitted Liberator Penetrator switched to
+the sidearm from full scope at 120° Bodycam and a 120 FPS
+cap. When standing with Aim held, both Steady Arms settings
+showed a dark rounded mesh at the far-right edge for two
+captured frames, 13–22 ms after the native transition began.
+The standing take that later released Aim on the sidearm
+showed it for three captured frames with Steady Arms on.
+The inspected strafing take kept the rounded mesh out of
+view. The rear sight or receiver of the lowered gun also
+crossed this part of the frame. The rounded mesh has no
+confirmed identity.
+
+At those times, the primary draw logged zero visible meshes
+among the 34 watched head, torso, and shoulder meshes. The
+swap mask logged 20 sleeve mesh writes and 20 restores per
+draw. A second read-only trace followed both wrist pairs
+through the head-camera transition. On the first sampled
+Steady Arms-on standing holster draw, both trigger-side
+worn pieces were 293 mm from the first-person rig wrist.
+That comparison spans the head-camera interval, when the
+game re-parents the pieces to the body. The video is the
+evidence of visibility. Both wrist pairs agreed at the median
+trace precision after the native sidearm camera resumed.
+
+At the 120 FPS cap, the peak eye steps were 32–34 mm while
+standing and 37–38 mm while strafing, with the lens reaching
+120° on every measured holster. The preceding stationary
+30 FPS replay peaked at 106–108 mm in both settings, close
+to the 107–109 mm control on `00b7e33`. The fast capture
+expired before the last strafing holster with Steady Arms off,
+and before its rifle return with Steady Arms on.
+
+[Standing swap footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-wide-holster-120.8IAeYz/standing-held.mp4) ·
+[Frames of the flash with Steady Arms off](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-wide-holster-120.8IAeYz/edge-standing-held-steady-off.png) ·
+[Frames of the flash with Steady Arms on](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-wide-holster-120.8IAeYz/standing-held-first-holster-edge.png) ·
+[Capture timestamps](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-wide-holster-120.8IAeYz/edge-flash-frames.json) ·
+[Wrist trace across holster](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-wide-holster-120.8IAeYz/transition-cuff-review.json) ·
+[120 FPS camera measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-wide-holster-120.8IAeYz/holster-review.json) ·
+[30 FPS camera measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-wide-scope-regrip.T90zgm/holster-review.json)
