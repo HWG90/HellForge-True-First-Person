@@ -1521,3 +1521,29 @@ brief head-camera handoff.
 [Strafing release measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-strafe-scope-release.BYVjle/strafe-scope-release-review.json) ·
 [Repeated release summary](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-strafe-scope-replay.5tZRi3/replay-summary.json) ·
 [Scope release footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-strafe-scope-release.BYVjle/strafe-scope-release-comparison.mp4)
+
+### Grip contact while moving and changing stance
+
+The fitted Adjudicator ran matching 120 FPS sequences in Riggs’
+Room with Steady Arms off and on. Each sequence covered standing
+and crouched strafe reversals, shoulder aim, crouch entry and
+standing up while aiming, and turning and aiming while prone.
+Native snapshots confirmed the stances and shoulder aim. The
+camera draw trace verified movement in both strafe directions.
+Both runs preserved the four attachments and ammunition.
+
+Across 5,732 sampled draws the support palm stayed within
+0.22 mm of the fitted grip target. Its wrist moved at most
+0.31 mm per draw relative to the grip and turned at most 0.18°.
+The trigger wrist moved at most 0.20 mm per draw relative to the
+weapon socket. The median draw interval was 8.44 ms in both runs.
+
+The worn glove matched the rig wrist at the median sample for
+every measured draw. Seventy individual measurements exceeded
+10 mm. Each was within one sample of the start or end of its
+draw, with at most one such reading per draw. The side-by-side
+crouch footage shows the support hand follow the rifle through
+each reversal in both settings.
+[Crouched strafe footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-adjudicator-grip-replay.36h1EG/adjudicator-crouch-hip-reversal.mp4) ·
+[Standing up with Aim held](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-adjudicator-grip-replay.36h1EG/adjudicator-stand-up-while-aiming.mp4) ·
+[Grip measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-adjudicator-grip-replay.36h1EG/grip-movement-review.json)
