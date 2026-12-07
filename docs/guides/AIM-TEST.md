@@ -1169,3 +1169,13 @@ of the four takes. The remaining take acquired it after submission.
 The first-draw offset between the packed and corrected eyes was
 241–286 mm where the packet had arrived at submission.
 [Matched host and packed graph samples](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/camera-graph-handoff.jpiM67/handoff-phases.json)
+
+A separate trial moved the host correction to entry to the final
+world update. All four returns held the corrected host position
+through render preparation and world submission. The packed graph
+still acquired the original position. On the stationary take with
+Steady Arms off, the original position was already in the packed
+graph by preparation, 285 mm from the corrected host position that
+was still in effect. The take with Steady Arms on still showed the
+backward step on screen. The early-write trial stayed out of the build.
+[Earlier correction trace](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/camera-before-world-end.RTG6bn/handoff-phases.json)
