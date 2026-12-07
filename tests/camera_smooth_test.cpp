@@ -422,11 +422,19 @@ int main() {
   // A standing strafe at 30 FPS can advance the rig a full 123 mm
   // after the setter. Only carry a stride that matches the head draws.
   enum ParentDraw { Unchanged, Reseated, Unmatched };
-  const struct { float sideways; uint32_t mask; bool changed_weapon; ParentDraw parent; bool uneven; } standing_draws[] = {
-    {0, 2, false, Unchanged, false}, {.04f, 0, false, Unchanged, false},
-    {0, 2, true, Unchanged, false}, {0, 0x20, false, Unchanged, false},
-    {0, 2, false, Reseated, false}, {0, 2, false, Unmatched, false},
-    {0, 2, false, Reseated, true},
+  const struct {
+    float sideways;
+    uint32_t mask;
+    bool changed_weapon;
+    ParentDraw parent;
+    bool uneven;
+    double late_draw_ms;
+  } standing_draws[] = {
+    {0, 2, false, Unchanged, false, 0}, {.04f, 0, false, Unchanged, false, 0},
+    {0, 2, true, Unchanged, false, 0}, {0, 0x20, false, Unchanged, false, 0},
+    {0, 2, false, Reseated, false, 0}, {0, 2, false, Unmatched, false, 0},
+    {0, 2, false, Reseated, true, 0},
+    {0, 2, false, Reseated, false, 9.5}, {0, 2, false, Reseated, false, 17.2},
   };
   for (const auto &scenario : standing_draws) {
     fresh(true, true);
@@ -500,14 +508,24 @@ int main() {
         // As the re-seat shrinks into the ordinary bound, keep easing
         // the same correction rather than dropping it on this draw.
         g.pose(3+9*stride, -2, .5f, 0, 1.5f); g.native(2); g.frame(29.3);
-        clock_ms += 4;
+        clock_ms += 4 + scenario.late_draw_ms;
         re_evaluate(.020f, .015f);
         const float easing[] = {g.shown[0]+stride+.020f, g.shown[1]+.015f, g.shown[2]};
         std::memcpy(rendered, easing, sizeof easing);
-        CHECK(tfp_camera_draw_entry_begin(world, camera, &entry));
-        CHECK(std::fabs(easing[0]-rendered[0]-stride*.15625f-.020f*.74074f) < .001f);
-        CHECK(std::fabs(easing[1]-rendered[1]-.015f*.74074f) < .001f);
-        CHECK(tfp_camera_draw_entry_end(&entry));
+        // The live carry dropped on a 42.8 ms draw even though the setter
+        // was fresh and the body kept the proven stride. A 50.5 ms gap
+        // still ends the hold.
+        const bool eased = tfp_camera_draw_entry_begin(world, camera, &entry);
+        CHECK(eased == (33.3 + scenario.late_draw_ms <= 50.0));
+        if (eased) {
+          const float t = (float)((99.9 + scenario.late_draw_ms) / 133.2);
+          const float carry = 1 - t*t*(3-2*t);
+          const float rebase_t = (t-.625f)/.375f;
+          const float rebase = 1 - rebase_t*rebase_t*(3-2*rebase_t);
+          CHECK(std::fabs(easing[0]-rendered[0]-stride*carry-.020f*rebase) < .001f);
+          CHECK(std::fabs(easing[1]-rendered[1]-.015f*rebase) < .001f);
+          CHECK(tfp_camera_draw_entry_end(&entry));
+        }
         CHECK(std::memcmp(rendered, easing, sizeof easing) == 0);
       }
     }

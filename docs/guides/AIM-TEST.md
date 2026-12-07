@@ -1100,3 +1100,40 @@ sample. Each capture also exercised four stationary and four moving
 aim taps. Both sessions preserved the fittings and ammunition.
 [Quarter-speed Adjudicator comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/early-support-arm-flash-normal.w8jnTu/adjudicator-arm-flash-comparison.mp4) ·
 [Matched draws on RC78 and the candidate](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/early-support-arm-flash-normal.w8jnTu/arm-flash-comparison.json)
+
+### Camera carry through a late draw on the rifle return
+
+The Adjudicator camera trace sampled the active eye just before
+and after the engine’s draw call. On the stationary 30 FPS return,
+the large post-draw reading came from the camera object after the
+temporary correction had been restored. The corresponding pair of
+pre-draw eyes moved 1.3 mm. The footage still shows a brief scene
+shift around attachment. It needs a separate projection trace.
+[Stationary eye measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/first-rifle-draw-camera.sVs85r/eye-at-draw-vs-after.png) ·
+[Game-window footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/first-rifle-draw-camera.sVs85r/stationary-camera-return.mp4)
+
+On the moving return, a 42.8 ms frame ended the standing carry
+while the body continued its 123 mm stride. The eye advanced
+238 mm on that draw, and the native setter was still fresh.
+The camera now uses the same 50 ms tolerance for continuing a
+verified standing stride that it uses to recognize uneven stride
+cadence. Continuation requires a fresh setter and a matching pose
+and body.
+
+A regression reproduced the drop at 42.8 ms and verified that the
+hold still expires at 50.5 ms. The camera smooth and veil suites
+passed 1,289 and 2,283 checks. The ordinary 30 FPS patched retakes
+covered both Steady Arms settings and peaked at 33–49 mm of eye
+movement beyond the body step. Their measured draw intervals stayed
+below the late-frame threshold.
+[Unmodified camera trace](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/rifle-camera-before-after-retry.lRBYIL/draw-boundaries.json) ·
+[Ordinary patched retake](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/rifle-draw-late-standing.ytVeO7/late-standing-comparison.json)
+
+A matched live comparison delayed one eligible moving draw to
+44.2–44.8 ms in each build. The body advanced 123 mm in all four
+takes. The prior build dropped the carry and advanced the eye
+252–255 mm. The patched build held the carry and advanced the eye
+170–173 mm. Both Steady Arms settings reproduced the change.
+[Controlled frame measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/standing-carry-controlled-delay.SmzJdg/controlled-delay-result.json)
+ ·
+[Quarter-speed comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/standing-carry-controlled-delay.SmzJdg/standing-rifle-return-late-frame.mp4)

@@ -338,6 +338,7 @@ static struct {
 } entry_rebase;
 static atomic_bool crouch_entry_on, crouch_entry_sampled, crouch_entry_damping_on;
 #define CROUCH_ENTRY_DRAW_MS 42.0
+#define STANDING_STRIDE_JITTER_MS 50.0
 #define DRAW_ENTRY_LONG_STRIDE_M .16f
 #define CROUCH_ENTRY_HOLD_MS 100.0
 #define CROUCH_ENTRY_END_MS 215.0
@@ -3108,7 +3109,8 @@ static double slow_standing_stride_interval(void) {
   if (last > 26.0 && last <= CROUCH_ENTRY_DRAW_MS) return last;
   /* A late draw and the short draw that catches up can still be taking
    * one body step each. Use their cadence once that stride is proven. */
-  if (last >= 18.0 && last <= 50.0 && prior >= 18.0 && prior <= 50.0) return (last + prior)*.5;
+  if (last >= 18.0 && last <= STANDING_STRIDE_JITTER_MS &&
+      prior >= 18.0 && prior <= STANDING_STRIDE_JITTER_MS) return (last + prior)*.5;
   return last;
 }
 
@@ -3257,7 +3259,10 @@ static bool draw_entry_follow_base(Policy *p, double age, double dt, TfpCameraDr
 
 static bool draw_entry_follow_pose(Policy *p, double tick, TfpCameraDrawEntry *entry, bool rebased) {
   const double age = tick-draw_move.follow_at, dt = tick-draw_move.follow_last;
-  const double max_dt = draw_move.step_ms > 26.0 ? CROUCH_ENTRY_DRAW_MS : 26.0;
+  double max_dt = draw_move.step_ms > 26.0 ? CROUCH_ENTRY_DRAW_MS : 26.0;
+  /* A proven standing stride can continue through the same uneven draw
+   * interval used to establish its cadence. The native setter stays fresh. */
+  if (draw_move.long_stride) max_dt = STANDING_STRIDE_JITTER_MS;
   if (!(age > 0 && age < draw_move.follow_ms && dt > 0 && dt <= max_dt)
       || !same_draw_motion(p, entry) || !draw_entry_follow_allowed(p)
       || !(veil_eye_known && tick >= veil_eye_tick && tick-veil_eye_tick <= 26.0)) return false;
