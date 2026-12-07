@@ -28,6 +28,9 @@ void tfp_wire_motion_frame(TfpWire *w);
  * (move / turn: the largest displacement and rotation handed to the pose in that second). Resets
  * the second's numbers. Returns the characters written (0: not bound or no room). */
 size_t tfp_wire_motion_second(TfpWire *w, char *out, size_t size);
+/* The action the motion runtime has its placement of now (src/support_hand.h takes the hand's offset for it); TFP_ACT_IDLE
+ * while the runtime is not running or has no action sampled. */
+TfpAct tfp_wire_motion_action_now(TfpWire *w);
 /* Round 66: the feel model's fragment, written at the very end of the Feel line (after every other module's):
  *   cant=-2.50 sway=0.85 dip=1.70 landings=1
  * cant: the largest-magnitude cant the model added to the weapon's roll in that second (deg, signed: positive is the

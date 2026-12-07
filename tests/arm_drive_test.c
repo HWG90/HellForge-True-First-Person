@@ -12,6 +12,7 @@
 #include "grip_fingers.h"
 #include "grip_pose.h"
 #include "game_ik.h"
+#include "support_hand_pose.h"
 #include "snapshot.h"
 #include "private_arms.h"
 #include "vault_mount.h"
@@ -3934,6 +3935,94 @@ static TfpGraftMatrix gik_choice(bool foregrip_on_slot) {
   TfpGraftMatrix root, optic;
   CHECK(read_fake(&f, worlds_of(GUN), &root, 64) && read_fake(&f, worlds_of(OPTIC) + 64, &optic, 64));
   return tfp_graft_relative(&optic, &root);
+}
+/* The support hand's offset (src/support_hand.h): the hand's target moved along the gun's axes, with and without a fitted
+ * grip, in both arm modes; zero leaves every path as before it, bit for bit. */
+static TfpGraftMatrix sh_expect(const TfpGraftMatrix *target_in_root, const double off[6]) {
+  TfpGraftMatrix root, out;
+  CHECK(read_fake(&f, worlds_of(GUN), &root, 64));
+  const TfpGraftMatrix gun = tfp_graft_relative(&root, &root); /* the IK_left hangs on the gun's root here */
+  CHECK(tfp_sh_apply(target_in_root, &gun, off, &out));
+  return out;
+}
+static void test_support_hand_offset(void) {
+  static const float zero[3] = {0, 0, 0};
+  static const double none[6] = {0, 0, 0, 0, 0, 0}, moved[6] = {.02, .03, -.01, 0, 0, 0}, turned[6] = {.02, .03, -.01, 20, -10, 5};
+  float ahead[3];
+  forward_of_socket(.12f, -.04f, ahead);
+  TfpGraftMatrix hand, socket;
+  TfpArmDriveGrip g;
+  for (int alone = 0; alone < 2; alone++) {
+    fresh();
+    grip_resources();
+    grip_world(&rig_world[TFP_GRAFT_RIG_SOCKET], zero, NULL);
+    gik_gun();
+    const TfpGraftLocal game = gik_node();
+    const TfpGraftMatrix own = tfp_graft_local_matrix(&game);
+    tfp_arm_drive_set(!alone, true, 1);
+    tfp_arm_drive_set_grip(true, false);
+    tfp_arm_drive_set_game_ik(true);
+    tfp_arm_drive_set_game_ik_alone(alone);
+    uint64_t t = 1000;
+    /* zero (also NULL): no grip fitted, the gun's own node is the game's and nothing is written: today's path */
+    tfp_arm_drive_set_support_hand(none);
+    for (int i = 0; i < 20; i++) grip_draw(t += 16, &hand, &socket);
+    tfp_arm_drive_grip_take(&g);
+    CHECK(gik_is(&game) && !g.ik_writes && !g.ik_hand && g.ik_why == TFP_GIK_GUN_OWN && !tfp_arm_drive_held());
+    /* an offset, no grip fitted: the gun's own IK_left moves from where the game keeps it by the offset along the gun's axes */
+    tfp_arm_drive_set_support_hand(moved);
+    const TfpGraftMatrix want = sh_expect(&own, moved);
+    CHECK(fabsf(want.values[12] - game.position[0] - .02f) < 1e-6f && fabsf(want.values[13] - game.position[1] - .03f) < 1e-6f &&
+          fabsf(want.values[14] - game.position[2] + .01f) < 1e-6f);
+    const float d1 = gik_from(&game, want.values + 12);
+    CHECK(gik_until_at(&t, want.values + 12, d1, 60) >= 0);
+    tfp_arm_drive_grip_take(&g);
+    CHECK(g.ik_hand && g.ik_hand_own == g.ik_hand && g.ik_hand == g.ik_frames && tfp_arm_drive_held());
+    CHECK(strstr(tfp_arm_drive_grip_ik_line(&g), "no grip fitted) moved by the support hand's offset"));
+    gik_writes_only_node();
+    { const TfpGraftLocal n = gik_node(); const TfpGraftMatrix m = tfp_graft_local_matrix(&n); CHECK(n.preserved[3] == 7 && grip_degrees(&m, &own) < .001f); } /* moved, not turned */
+    /* and turned: yaw, pitch, roll about the hand's own place */
+    tfp_arm_drive_set_support_hand(turned);
+    const TfpGraftMatrix want2 = sh_expect(&own, turned);
+    for (int i = 0; i < 60; i++) grip_draw(t += 16, &hand, &socket);
+    { const TfpGraftLocal n = gik_node(); const TfpGraftMatrix m = tfp_graft_local_matrix(&n);
+      CHECK(gik_from(&n, want2.values + 12) < 1e-5f && grip_degrees(&m, &want2) < .01f && grip_degrees(&m, &own) > 15); }
+    /* back to zero: eased back onto the game's own record bit for bit, and nothing held */
+    tfp_arm_drive_set_support_hand(NULL);
+    CHECK(gik_until_game(&t, &game, d1, 60) >= 0 && gik_is(&game) && !tfp_arm_drive_held());
+    tfp_arm_drive_grip_take(&g);
+    CHECK(g.ik_why == TFP_GIK_GUN_OWN);
+    /* a fitted grip: with no offset its node exactly, as before; with one, its node moved along the gun's axes */
+    fit_grip(ahead);
+    const TfpGraftMatrix grip = gik_target();
+    CHECK(gik_until_at(&t, grip.values + 12, gik_from(&game, grip.values + 12), 80) >= 0);
+    for (int i = 0; i < 10; i++) grip_draw(t += 16, &hand, &socket);
+    CHECK(gik_node_from(grip.values + 12) < 1e-5f);
+    tfp_arm_drive_grip_take(&g);
+    CHECK(!g.ik_hand);
+    tfp_arm_drive_set_support_hand(turned);
+    const TfpGraftMatrix want3 = sh_expect(&grip, turned);
+    for (int i = 0; i < 60; i++) grip_draw(t += 16, &hand, &socket);
+    { const TfpGraftLocal n = gik_node(); const TfpGraftMatrix m = tfp_graft_local_matrix(&n);
+      CHECK(gik_from(&n, want3.values + 12) < 1e-5f && grip_degrees(&m, &want3) < .01f); }
+    tfp_arm_drive_grip_take(&g);
+    CHECK(g.ik_hand && !g.ik_hand_own && strstr(tfp_arm_drive_grip_ik_line(&g), "with the support hand's offset"));
+    tfp_arm_drive_set_support_hand(none);
+    for (int i = 0; i < 60; i++) grip_draw(t += 16, &hand, &socket);
+    CHECK(gik_node_from(grip.values + 12) < 1e-5f);
+    /* a reload the game flags: the hand is the game's, offset or not, and the record goes back bit for bit */
+    tfp_arm_drive_set_support_hand(moved);
+    reload_flag(true);
+    for (int i = 0; i < 80; i++) grip_draw(t += 16, &hand, &socket);
+    CHECK(gik_is(&game) && !tfp_arm_drive_held());
+    reload_flag(false);
+    tfp_arm_drive_set_support_hand(NULL);
+    tfp_arm_drive_set(false, true, 1);
+    tfp_arm_drive_set_game_ik_alone(false);
+    CHECK(tfp_arm_drive_release() && gik_is(&game));
+    printf("arm drive: support hand (Animated arms %s): an offset moves the game's IK target %.3f m from the gun's own IK_left and onto the fitted grip "
+           "plus the offset, turned within 0.01 degrees; zero is the game's record bit for bit\n", alone ? "off" : "on", (double)d1);
+  }
 }
 static void test_game_ik_foregrip_choice(void) {
   gik_choice(true);
@@ -8469,6 +8558,7 @@ int main(int argc, char **argv) {
   test_game_ik_fingers();
   test_game_ik_follow();
   test_game_ik_foregrip_direct();
+  test_support_hand_offset();
   test_game_ik_foregrip_choice();
   test_animated_foregrip_uses_native_hand();
   test_animated_stock_grip_uses_native_hand();

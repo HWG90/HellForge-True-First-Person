@@ -2,6 +2,7 @@
  * are pure arithmetic on stored values. Line references "menu:N" are retail menu.lua, "fp:N" retail
  * src/first_person.lua, both at 0.5.41-smooth.66 (1d0d453). */
 #include "tfp_settings.h"
+#include "support_hand.h"
 #include <math.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -862,6 +863,80 @@ bool tfp_settings_load_locked(TfpSettings *s, const char *json, size_t n, char *
   return ok;
 }
 
+/* ================================================================== the support hand (support_hand.json) */
+static void note_hand_skipped(TfpSettings *s, const char *what) {
+  size_t used = strlen(s->hand_skipped);
+  if (used < sizeof s->hand_skipped) snprintf(s->hand_skipped + used, sizeof s->hand_skipped - used, "%s%.40s", used ? ", " : "", what);
+}
+/* One weapon's {action: offset}: an action this build does not know is skipped (noted), an offset beyond the limits refuses. */
+static bool load_hand_actions(Loader *l, const JNode *n, const char *path, const char *key, TfpActionProfile *out, size_t *count, bool skip_unknown) {
+  if (n->type != J_OBJECT) return refuse(l, path, key, "expected an object of actions");
+  for (int at = n->child; at >= 0; at = l->d->nodes[at].next) {
+    const TfpAct action = tfp_action_from_name(l->d->nodes[at].key);
+    if (action == TFP_ACT_NONE) {
+      if (!skip_unknown) return refuse(l, path, key, "an action this build does not know");
+      if (l->s) note_hand_skipped(l->s, l->d->nodes[at].key);
+      continue;
+    }
+    if (!load_placement(l, &l->d->nodes[at], path, key, &out->action[action])) return false;
+    if (!tfp_sh_valid(&out->action[action]))
+      return refuse(l, path, key, "a support-hand offset holds all of x, y, z, yaw, pitch, roll, within 15 cm and 45 degrees");
+    out->has |= 1u << action;
+    if (count) (*count)++;
+  }
+  return true;
+}
+bool tfp_settings_load_hand(TfpSettings *s, const char *json, size_t n, char *why, size_t why_size) {
+  JDoc d;
+  TfpSettings scratch;
+  memset(&scratch, 0, sizeof scratch);
+  Loader l = {&d, &scratch, ""};
+  bool ok = false;
+  if (why && why_size) *why = 0;
+  memset(&d, 0, sizeof d);
+  if (!json || !n) snprintf(l.why, sizeof l.why, "no file");
+  else if (n > TFP_SETTINGS_MAX) snprintf(l.why, sizeof l.why, "the file is larger than %d bytes", TFP_SETTINGS_MAX);
+  else if (!jparse(&d, json, n)) snprintf(l.why, sizeof l.why, "not JSON: %s", d.why);
+  else {
+    const JNode *root = &d.nodes[0];
+    const JNode *format = root->type == J_OBJECT ? jmember(&d, root, "format") : NULL, *version = format ? jmember(&d, root, "version") : NULL;
+    const JNode *weapons = version ? jmember(&d, root, "weapons") : NULL;
+    const char *keys[TFP_SETTINGS_ROWS];
+    size_t count = 0;
+    ok = true;
+    if (root->type != J_OBJECT) ok = refuse(&l, "file", NULL, "the document must be an object");
+    else if (!format || format->type != J_STRING || strcmp(format->text, TFP_SETTINGS_HAND_FORMAT))
+      ok = refuse(&l, "format", NULL, "expected \"" TFP_SETTINGS_HAND_FORMAT "\"");
+    else if (!version || version->type != J_NUMBER || version->number != 1) ok = refuse(&l, "version", NULL, "expected 1");
+    else if (!weapons) ok = refuse(&l, "weapons", NULL, "expected an object of weapons");
+    else ok = load_keys(&l, weapons, "weapons", keys, &count);
+    TfpActionProfile *rows = ok ? calloc(count ? count : 1, sizeof *rows) : NULL;
+    if (ok && !rows) ok = refuse(&l, "file", NULL, "out of memory");
+    size_t kept = 0, i = 0;
+    for (int at = ok ? weapons->child : -1; ok && at >= 0; at = d.nodes[at].next, i++) {
+      TfpActionProfile row;
+      memset(&row, 0, sizeof row);
+      row.id = keys[i];
+      ok = load_hand_actions(&l, &d.nodes[at], "weapons", keys[i], &row, NULL, true);
+      if (ok && row.has) rows[kept++] = row;
+    }
+    for (int at = ok ? root->child : -1; at >= 0; at = d.nodes[at].next) {
+      const char *key = d.nodes[at].key;
+      if (strcmp(key, "format") && strcmp(key, "version") && strcmp(key, "weapons")) note_hand_skipped(&scratch, key);
+    }
+    const TfpSettingsValue *made = ok ? tfp_settings_new_profiles(s, rows, kept) : NULL;
+    if (ok && !made) ok = refuse(&l, "file", NULL, "out of memory, or a weapon named twice");
+    free(rows);
+    if (ok) {
+      s->hand = made;
+      memcpy(s->hand_skipped, scratch.hand_skipped, sizeof s->hand_skipped);
+    }
+  }
+  jfree(&d);
+  if (!ok && why && why_size) snprintf(why, why_size, "%s", l.why);
+  return ok;
+}
+
 /* ================================================================== writing */
 typedef struct Writer { char *out; size_t size, used; } Writer;
 static void put(Writer *w, const char *text) {
@@ -1016,6 +1091,69 @@ size_t tfp_settings_write_locked(const TfpSettings *s, char *out, size_t size) {
   return w.used;
 }
 
+size_t tfp_settings_write_hand(const TfpSettings *s, char *out, size_t size) {
+  Writer w = {out, size, 0};
+  put(&w, "{\n \"format\": \"" TFP_SETTINGS_HAND_FORMAT "\",\n \"version\": 1,\n \"weapons\": ");
+  if (s->hand && s->hand->kind == TFP_SETTINGS_PROFILES) put_value(&w, s->hand); else put(&w, "{}");
+  put(&w, "\n}\n");
+  if (out && size) out[w.used < size ? w.used : size - 1] = 0;
+  return w.used;
+}
+static bool same_offset(const TfpActionPlacement *a, const TfpActionPlacement *b) {
+  return a->x == b->x && a->y == b->y && a->z == b->z && a->yaw == b->yaw && a->pitch == b->pitch && a->roll == b->roll && a->present == b->present;
+}
+bool tfp_settings_set_hand(TfpSettings *s, const char *key, TfpAct action, const TfpActionPlacement *value, const char **why) {
+  static TfpActionProfile rows[TFP_SETTINGS_ROWS + 1];
+  static char ids[TFP_SETTINGS_ROWS + 1][TFP_SETTINGS_ID];
+  size_t n = 0, kept = 0;
+  if (why) *why = NULL;
+  if (!fits(key)) { if (why) *why = "A weapon key must be 1 to 31 bytes"; return false; }
+  if ((unsigned)action >= TFP_ACT_COUNT) { if (why) *why = "An action this build does not know"; return false; }
+  if (value && !tfp_sh_valid(value)) { if (why) *why = "A support-hand offset must be within 15 cm and 45 degrees"; return false; }
+  const TfpSettingsValue *now = s->hand && s->hand->kind == TFP_SETTINGS_PROFILES ? s->hand : NULL;
+  int found = -1;
+  for (size_t i = 0; now && i < now->count; i++) {
+    snprintf(ids[n], sizeof ids[n], "%s", now->ids[i]);
+    rows[n] = now->profiles[i], rows[n].id = ids[n];
+    if (!strcmp(ids[n], key)) found = (int)n;
+    n++;
+  }
+  if (found >= 0) {
+    const TfpActionProfile *row = &rows[found];
+    const bool had = row->has & 1u << action;
+    if (!value && !had) return true;
+    if (value && had && same_offset(&row->action[action], value)) return true;
+  } else {
+    if (!value) return true;
+    if (n >= TFP_SETTINGS_ROWS) { if (why) *why = "More weapons than the settings hold"; return false; }
+    snprintf(ids[n], sizeof ids[n], "%s", key);
+    memset(&rows[n], 0, sizeof rows[n]);
+    rows[n].id = ids[n];
+    found = (int)n++;
+  }
+  if (value) rows[found].action[action] = *value, rows[found].has |= 1u << action;
+  else rows[found].has &= ~(1u << action), memset(&rows[found].action[action], 0, sizeof rows[found].action[action]);
+  for (size_t i = 0; i < n; i++) if (rows[i].has) rows[kept++] = rows[i];
+  const TfpSettingsValue *made = tfp_settings_new_profiles(s, rows, kept);
+  if (!made) { if (why) *why = "Out of memory for the support-hand offsets"; return false; }
+  s->hand = made;
+  s->hand_writes++;
+  return true;
+}
+bool tfp_settings_put_hand(TfpSettings *s, const TfpSettingsValue *table, const char **why) {
+  if (why) *why = NULL;
+  if (table && (!tfp_settings_owned(s, table) || table->kind != TFP_SETTINGS_PROFILES)) {
+    if (why) *why = "Support-hand offsets the settings store did not make";
+    return false;
+  }
+  if (table != s->hand) s->hand = table, s->hand_writes++;
+  return true;
+}
+void tfp_settings_hand(const TfpSettings *s, const char *key, TfpAct action, double out[6], const char **source) {
+  const TfpSettingsValue *t = s && s->hand && s->hand->kind == TFP_SETTINGS_PROFILES ? s->hand : NULL;
+  tfp_sh_resolve(t ? t->profiles : NULL, t ? t->count : 0, key, action, out, source);
+}
+
 /* Round 60 (tfp_settings.h TFP_SETTINGS_LOCKED, src/motion_math.h TFP_MOTION_FEEL). */
 void tfp_settings_motion_feel(const TfpSettings *s, TfpMotionOptions *out) {
   static const struct { int feel; TfpSettingsLockedId id; } rows[TFP_MOTION_FEEL_COUNT] = {
@@ -1030,7 +1168,7 @@ void tfp_settings_motion_feel(const TfpSettings *s, TfpMotionOptions *out) {
 }
 
 /* ================================================================== placement export and import (0.7.2) */
-typedef struct ExportRow { const char *key, *name, *category; int rank; const TfpActionProfile *profile; const TfpActionPlacement *older; } ExportRow;
+typedef struct ExportRow { const char *key, *name, *category; int rank; const TfpActionProfile *profile; const TfpActionPlacement *older; const TfpActionProfile *hand; } ExportRow;
 static int fold(int c) { return c >= 'A' && c <= 'Z' ? c + 32 : c; }
 static int compare_export(const void *left, const void *right) {
   const ExportRow *a = left, *b = right;
@@ -1045,18 +1183,26 @@ size_t tfp_settings_write_export(const TfpSettings *s, const char *only_key, boo
                                  size_t size, int *weapons) {
   static const int action_order[TFP_ACT_COUNT] = {TFP_ACT_IDLE, TFP_ACT_AIM, TFP_ACT_ADS, TFP_ACT_SPRINT, TFP_ACT_RELOAD, TFP_ACT_CROUCH,
                                                   TFP_ACT_PRONE, TFP_ACT_SLIDE, TFP_ACT_DIVE};
-  ExportRow rows[2 * TFP_SETTINGS_ROWS];
+  ExportRow rows[3 * TFP_SETTINGS_ROWS];
   size_t count = 0;
   const TfpSettingsValue *profiles = s->field[TFP_SET_action_placements], *older = s->field[TFP_SET_weapon_placements];
   for (size_t i = 0; profiles && profiles->kind == TFP_SETTINGS_PROFILES && i < profiles->count; i++)
     if (profiles->profiles[i].has && (!only_key || !strcmp(profiles->ids[i], only_key)))
-      rows[count++] = (ExportRow){profiles->ids[i], NULL, NULL, 3, &profiles->profiles[i], NULL};
+      rows[count++] = (ExportRow){profiles->ids[i], NULL, NULL, 3, &profiles->profiles[i], NULL, NULL};
   for (size_t i = 0; older && older->kind == TFP_SETTINGS_PLACEMENTS && i < older->count; i++) {
     if (only_key && strcmp(older->ids[i], only_key)) continue;
     ExportRow *r = NULL;
     for (size_t k = 0; k < count && !r; k++) if (!strcmp(rows[k].key, older->ids[i])) r = &rows[k];
-    if (!r) r = &rows[count++], *r = (ExportRow){older->ids[i], NULL, NULL, 3, NULL, NULL};
+    if (!r) r = &rows[count++], *r = (ExportRow){older->ids[i], NULL, NULL, 3, NULL, NULL, NULL};
     r->older = &older->placements[i].placement;
+  }
+  const TfpSettingsValue *hands = s->hand && s->hand->kind == TFP_SETTINGS_PROFILES ? s->hand : NULL;
+  for (size_t i = 0; hands && i < hands->count; i++) { /* the support hand's offsets (src/support_hand.h) */
+    if (!hands->profiles[i].has || (only_key && strcmp(hands->ids[i], only_key))) continue;
+    ExportRow *r = NULL;
+    for (size_t k = 0; k < count && !r; k++) if (!strcmp(rows[k].key, hands->ids[i])) r = &rows[k];
+    if (!r) r = &rows[count++], *r = (ExportRow){hands->ids[i], NULL, NULL, 3, NULL, NULL, NULL};
+    r->hand = &hands->profiles[i];
   }
   for (size_t i = 0; i < count; i++) {
     const char *name = NULL, *category = "Other";
@@ -1087,6 +1233,20 @@ size_t tfp_settings_write_export(const TfpSettings *s, const char *only_key, boo
     }
     put(&w, first ? "}" : "\n   }");
     if (rows[i].older) { put(&w, ",\n   \"older\": "); put_placement(&w, rows[i].older); }
+    if (rows[i].hand) {
+      put(&w, ",\n   \"support_hand\": {");
+      first = true;
+      for (int k = 0; k < TFP_ACT_COUNT; k++) {
+        const int action = action_order[k];
+        if (!(rows[i].hand->has & 1u << action)) continue;
+        put(&w, first ? "\n    " : ",\n    ");
+        first = false;
+        put_string(&w, tfp_action_name((TfpAct)action));
+        put(&w, ": ");
+        put_placement(&w, &rows[i].hand->action[action]);
+      }
+      put(&w, first ? "}" : "\n   }");
+    }
     put(&w, "\n  }");
   }
   put(&w, count ? "\n ]" : "]");
@@ -1127,9 +1287,10 @@ bool tfp_settings_read_export(const char *json, size_t n, TfpSettingsImport *out
     else if (!list || list->type != J_ARRAY) ok = refuse(&l, "weapons", NULL, "expected a list of weapons");
     else if (jcount(&d, list) > TFP_SETTINGS_ROWS) ok = refuse(&l, "weapons", NULL, "more weapons than the store holds");
     for (int at = ok ? list->child : -1; ok && at >= 0; at = d.nodes[at].next) {
-      const JNode *weapon = &d.nodes[at], *key = NULL, *name = NULL, *actions = NULL, *older = NULL;
+      const JNode *weapon = &d.nodes[at], *key = NULL, *name = NULL, *actions = NULL, *older = NULL, *hand = NULL;
       if (weapon->type != J_OBJECT) { ok = refuse(&l, "weapons", NULL, "expected an object per weapon"); break; }
       key = jmember(&d, weapon, "key"), name = jmember(&d, weapon, "name"), actions = jmember(&d, weapon, "actions"), older = jmember(&d, weapon, "older");
+      hand = jmember(&d, weapon, "support_hand");
       if (!key || key->type != J_STRING || !fits(key->text)) { ok = refuse(&l, "weapons", NULL, "a weapon's key must be text of 1 to 31 bytes"); break; }
       for (size_t i = 0; i < out->count; i++)
         if (!strcmp(out->ids[i], key->text)) { ok = refuse(&l, "weapons", key->text, "a weapon named twice"); break; }
@@ -1150,6 +1311,10 @@ bool tfp_settings_read_export(const char *json, size_t n, TfpSettingsImport *out
         ok = import_placement(&l, older, "weapons", key->text, &out->older[i]);
         out->has_older[i] = true;
         out->placements++;
+      }
+      if (ok && hand) { /* the support hand's offsets: refused whole like an action, an unknown action included */
+        out->hand[i].id = out->ids[i];
+        ok = load_hand_actions(&l, hand, "weapons", key->text, &out->hand[i], &out->hands, false);
       }
     }
     if (ok && global) {
@@ -1201,15 +1366,40 @@ bool tfp_settings_apply_import(TfpSettings *s, const TfpSettingsImport *in, int 
       any_older = true;
     }
   }
+  /* the support hand's offsets, merged the same way (src/support_hand.h) */
+  static TfpActionProfile hands[TFP_SETTINGS_ROWS];
+  size_t nh = 0;
+  bool any_hand = false;
+  const TfpSettingsValue *now_h = s->hand && s->hand->kind == TFP_SETTINGS_PROFILES ? s->hand : NULL;
+  for (size_t i = 0; now_h && i < now_h->count; i++) hands[nh++] = now_h->profiles[i];
+  for (size_t i = 0; i < in->count; i++) {
+    if (!in->hand[i].has) continue;
+    TfpActionProfile *row = NULL;
+    for (size_t k = 0; k < nh && !row; k++) if (!strcmp(hands[k].id, in->ids[i])) row = &hands[k];
+    if (!row) {
+      if (nh >= TFP_SETTINGS_ROWS) { if (why) *why = "More weapons than the settings hold"; return false; }
+      row = &hands[nh++];
+      memset(row, 0, sizeof *row);
+      row->id = in->ids[i];
+    }
+    for (int a = 0; a < TFP_ACT_COUNT; a++)
+      if (in->hand[i].has & 1u << a) row->action[a] = in->hand[i].action[a], row->has |= 1u << a;
+    any_hand = true;
+  }
   /* Every new value is made before any is set, so a failure changes nothing. */
   const TfpSettingsValue *made_p = any_actions ? tfp_settings_new_profiles(s, profiles, np) : NULL;
   const TfpSettingsValue *made_l = any_older ? tfp_settings_new_placements(s, legacy, nl) : NULL;
   const TfpSettingsValue *made_g = in->has_global ? tfp_settings_new_placement(s, &in->global) : NULL;
-  if ((any_actions && !made_p) || (any_older && !made_l) || (in->has_global && !made_g)) { if (why) *why = "Out of memory for the placements"; return false; }
+  const TfpSettingsValue *made_h = any_hand ? tfp_settings_new_profiles(s, hands, nh) : NULL;
+  if ((any_actions && !made_p) || (any_older && !made_l) || (in->has_global && !made_g) || (any_hand && !made_h)) {
+    if (why) *why = "Out of memory for the placements";
+    return false;
+  }
   int n = 0;
   if (made_p && tfp_settings_set(s, TFP_SET_action_placements, made_p, why)) n++;
   if (made_l && tfp_settings_set(s, TFP_SET_weapon_placements, made_l, why)) n++;
   if (made_g && tfp_settings_set(s, TFP_SET_placement, made_g, why)) n++;
+  if (made_h && tfp_settings_put_hand(s, made_h, why)) n++;
   if (changed) *changed = n;
-  return n == (made_p != NULL) + (made_l != NULL) + (made_g != NULL);
+  return n == (made_p != NULL) + (made_l != NULL) + (made_g != NULL) + (made_h != NULL);
 }

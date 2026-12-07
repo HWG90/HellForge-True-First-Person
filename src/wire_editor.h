@@ -74,6 +74,10 @@ int tfp_wire_editor_weapon_list(TfpWire *w, const char *held, TfpEwWeapon *out, 
 /* The bound editor, for the motion runtime (src/editor_motion.h): it draws the editor's yaw, pitch and roll.
  * NULL: none is bound yet. */
 const TfpEditor *tfp_wire_editor_of(const TfpWire *w);
+/* The support hand's offset to draw now (src/support_hand.h): the editor's preview while it is open with one, else what
+ * is saved for the weapon in the hands (w->ops.placement_weapon_key) and `action`. *source (may be NULL): "editor", or
+ * tfp_sh_resolve's. false: the settings are not bound (out: zero). */
+bool tfp_wire_support_hand(TfpWire *w, TfpAct action, double out[6], const char **source);
 /* The editor's host call as the editor makes it, for tests/wire_feel_test.c: the 0.7.2 export, import, backups and their
  * undo through the real settings store with no game. false: not bound, or the call raised (reply->a: the text). */
 bool tfp_wire_editor_call(TfpWire *w, TfpEdCall which, const TfpEdArgs *args, TfpEdReply *reply);

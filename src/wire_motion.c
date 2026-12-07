@@ -548,6 +548,13 @@ size_t tfp_wire_motion_feel_second(TfpWire *w, char *out, size_t size) {
   m->peak_cant = m->peak_sway = m->peak_dip = 0, m->landings_second = 0;
   return n < 0 ? 0 : (size_t)n < size ? (size_t)n : size - 1;
 }
+TfpAct tfp_wire_motion_action_now(TfpWire *w) {
+  Motion *m = state(w);
+  if (!m || !m->made) return TFP_ACT_IDLE;
+  const TfpMotionRuntimeState *s = &m->rt.state;
+  if (s->phase == TFP_MOTION_PHASE_IDLE || s->phase == TFP_MOTION_PHASE_NONE || (unsigned)s->action >= TFP_ACT_COUNT) return TFP_ACT_IDLE;
+  return s->action;
+}
 size_t tfp_wire_motion_second(TfpWire *w, char *out, size_t size) {
   Motion *m = state(w);
   if (!out || !size) return 0;

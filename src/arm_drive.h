@@ -283,6 +283,13 @@ void tfp_arm_drive_set_grip_thumb(bool straight);
  * instead of the grip node's own turn. NULL: the node's own frame (up to round 67). Copied. */
 struct TfpGripPose;
 void tfp_arm_drive_set_grip_pose(const struct TfpGripPose *pose);
+/* The support hand's offset (src/support_hand.h): x, y, z metres along the gun's right, forward and up, yaw, pitch, roll
+ * degrees. Added to the left hand's target wherever this mod places it: the game's IK target (the gun's own IK_left, moved
+ * onto a fitted grip's node, or with no grip fitted moved from where the game keeps it) and the drive's reach of the rig's
+ * left arm onto a fitted grip. Easing in and out goes with the IK target's own ease; a change of offset while held is taken
+ * as it comes (the caller eases it, src/support_hand.h tfp_sh_ease). NULL or all zero: no offset, every path as before it,
+ * bit for bit. Copied. */
+void tfp_arm_drive_set_support_hand(const double offset[6]);
 /* What the grip did in the driven frames since the last call, for the "Grip:" line (the call empties it). */
 enum {
   TFP_ARM_GRIP_OFF = 0,   /* switched off */
@@ -371,6 +378,7 @@ typedef struct TfpArmDriveGrip {
   uint32_t ik_why;                /* TFP_GIK_* of the last frame (src/game_ik.h; 0: moved or easing) */
   float ik_share;                 /* how far the gun's IK_left is on its way to the grip, last frame (0 to 1) */
   float ik_m;                     /* the grip's node from where the game keeps the gun's IK_left, last frame it was read */
+  uint32_t ik_hand, ik_hand_own;  /* of ik_frames: with a support-hand offset (tfp_arm_drive_set_support_hand), and of those on the gun's own IK_left */
   uint32_t ik_frames, ik_full;    /* frames the node was moved; of those, all the way onto the grip */
   uint32_t ik_writes, ik_restores;/* writes of the node; times the game's own record went back */
   uint32_t ik_alone;              /* round 63: frames the game's IK target ran with the drive off (Animated arms off) */

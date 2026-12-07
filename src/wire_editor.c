@@ -2,6 +2,7 @@
 #include "wire_editor.h"
 #include "wire_settings.h"
 #include "editor_motion.h"
+#include "support_hand.h"
 #include <math.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -22,12 +23,15 @@ typedef struct Ed {
   TfpEwWeapon list[TFP_EW_MAX];
   /* 0.7.2: the saved placements as they were before a Reset all, Save all or import (S_SNAPSHOT), for Undo: the store's
    * values never change once made (src/tfp_settings.h), so keeping the three pointers keeps the placements. */
-  struct { double token; const TfpSettingsValue *field[3]; } snaps[TFP_ED_UNDO];
+  struct { double token; const TfpSettingsValue *field[3], *hand; } snaps[TFP_ED_UNDO];
   int nsnaps;
   double tokens;
   TfpSettingsImport *pending;  /* what the last import preview read; NULL: none */
   char pending_name[160];
   char reply[400];
+  /* the support hand (src/support_hand.h): the editor's preview of the hand's offset, drawn instead of what is saved */
+  bool hand_preview;
+  double hand_place[6];
 } Ed;
 static const TfpSettingsField SNAPPED[3] = {TFP_SET_weapon_placements, TFP_SET_action_placements, TFP_SET_placement};
 static Ed *state(const TfpWire *w) { return w ? w->ext[TFP_WIRE_EXT_EDITOR] : NULL; }
@@ -179,6 +183,7 @@ static void snapshot(Ed *st, const char *why, TfpEdReply *reply) {
   if (st->nsnaps == TFP_ED_UNDO) memmove(st->snaps, st->snaps + 1, sizeof st->snaps[0] * (TFP_ED_UNDO - 1)), st->nsnaps--;
   st->snaps[st->nsnaps].token = ++st->tokens;
   for (int i = 0; i < 3; i++) st->snaps[st->nsnaps].field[i] = store->field[SNAPPED[i]];
+  st->snaps[st->nsnaps].hand = store->hand;
   st->nsnaps++;
   reply->a.kind = TFP_ED_NUMBER; reply->a.n = st->tokens;
   ed_text(&reply->b, made, strlen(made));
@@ -195,6 +200,8 @@ static void restore(Ed *st, double token, TfpEdReply *reply) {
         return;
       }
     }
+    const char *why = NULL;
+    if (!tfp_settings_put_hand(store, st->snaps[i].hand, &why)) { reply_text(reply, false, why ? why : "the settings refused the support hand"); return; }
     st->nsnaps = i;   /* this one and every later one are used up */
     revised(st);
     reply->a.kind = TFP_ED_TRUE;
@@ -279,6 +286,35 @@ static void import_apply(Ed *st, TfpEdReply *reply) {
   reply_text(reply, true, st->reply);
 }
 
+/* ---- the support hand (src/support_hand.h) ---- */
+static void hand_save(Ed *st, const TfpEdArgs *a, TfpEdReply *reply) {
+  TfpSettings *store = tfp_wire_settings(st->w);
+  const TfpAct action = a->text ? tfp_action_from_name(a->text) : TFP_ACT_NONE;
+  const char *key = a->flag ? "__all" : a->key.kind == TFP_ED_TEXT ? a->key.s : NULL, *why = NULL;
+  if (!store) { reply_text(reply, false, "the settings are not loaded"); return; }
+  if (!key || action == TFP_ACT_NONE) { reply_text(reply, false, "no weapon in hands"); return; }
+  double v[6];
+  for (int i = 0; i < 6; i++) v[i] = a->place.has[i] ? a->place.v[i] : 0;
+  const TfpActionPlacement p = tfp_sh_placement(v);
+  if (!tfp_settings_set_hand(store, key, action, &p, &why)) { reply_text(reply, false, why ? why : "the settings refused the offset"); return; }
+  const char *name = NULL, *category = NULL;
+  int rank = 0;
+  namer(st, key, &name, &category, &rank);
+  say(st, "Placement editor: support-hand offset saved for %s (%s), %s: right %+.1f cm forward %+.1f cm up %+.1f cm yaw %+.1f pitch %+.1f roll %+.1f deg",
+      name ? name : key, key, a->text, v[0] * 100, v[1] * 100, v[2] * 100, v[3], v[4], v[5]);
+  reply->a.kind = TFP_ED_TRUE;
+}
+bool tfp_wire_support_hand(TfpWire *w, TfpAct action, double out[6], const char **source) {
+  Ed *st = state(w);
+  if (st && st->hand_preview && st->editor && tfp_editor_is_active(st->editor)) {
+    for (int i = 0; i < 6; i++) out[i] = st->hand_place[i];
+    if (source) *source = "editor";
+    return true;
+  }
+  const char *key = w && w->ops.has_placement_weapon_key ? w->ops.placement_weapon_key : NULL;
+  return tfp_wire_settings_hand(w, key, action, out, source);
+}
+
 /* One of the runtime's own functions. false: it raised (reply->a is the text) or does not exist. */
 static bool entry(Ed *st, TfpRtEntry which, const TfpRtArgs *args, V *r, int count, TfpEdReply *reply) {
   TfpRtArgs none; memset(&none, 0, sizeof none);
@@ -343,9 +379,34 @@ static bool host_call(void *user, TfpEdCall which, const TfpEdArgs *a, TfpEdRepl
       args.v[0] = reference(&st->argument); args.v[1] = to_rt(&a->key); args.v[2] = to_rt(&a->owner); args.v[3] = boolean(a->flag);
       args.v[4] = text_n(a->text);
       PAIR(TFP_RT_E_store_save, &args);
-    case TFP_ED_S_RESET_ALL:
+    case TFP_ED_S_RESET_ALL: {
       st->listed = false;   /* round 53: the next drawn frame lists what is left */
-      PAIR(TFP_RT_E_store_reset_all, NULL);
+      if (!entry(st, TFP_RT_E_store_reset_all, NULL, r, 8, reply)) return false;
+      reply->a = from_rt(r[0]); reply->b = from_rt(r[1]);
+      TfpSettings *store = tfp_wire_settings(w);
+      if (store && reply->a.kind != TFP_ED_NIL && reply->a.kind != TFP_ED_FALSE && store->hand) { /* the support hand's offsets go too */
+        tfp_settings_put_hand(store, NULL, NULL);
+        tfp_wire_say(w, "Placement editor: Reset all took out every support-hand offset as well");
+      }
+      return true;
+    }
+    case TFP_ED_S_HAND_GET: {
+      const TfpAct action = a->text ? tfp_action_from_name(a->text) : TFP_ACT_NONE;
+      double v[6];
+      if (action == TFP_ACT_NONE || !tfp_wire_settings_hand(w, a->key.kind == TFP_ED_TEXT ? a->key.s : NULL, action, v, NULL)) {
+        reply->a.kind = TFP_ED_FALSE;
+        return true;
+      }
+      reply->a.kind = TFP_ED_TABLE;
+      for (int i = 0; i < 6; i++) reply->place.has[i] = true, reply->place.v[i] = v[i];
+      return true;
+    }
+    case TFP_ED_S_HAND_PREVIEW:
+      st->hand_preview = a->flag;
+      for (int i = 0; i < 6; i++) st->hand_place[i] = a->flag && a->place.has[i] ? a->place.v[i] : 0;
+      reply->a.kind = TFP_ED_TRUE;
+      return true;
+    case TFP_ED_S_HAND_SAVE: hand_save(st, a, reply); return true;
     case TFP_ED_S_BASELINE:
       args.v[0] = to_rt(&a->key); args.v[1] = text_n(a->text);
       if (!entry(st, TFP_RT_E_store_baseline, &args, r, 8, reply)) return false;
@@ -421,6 +482,7 @@ static void host_look(void *user, TfpEdLook *l) {
   memset(&unused, 0, sizeof unused);
   l->has_select_mode = l->has_can_start = l->has_target = l->has_action_supported = l->reset_all = true;
   l->hardened = true;   /* 0.7.2: confirmations, undo, export and import (src/placement_editor.h) */
+  l->support_hand = tfp_wire_settings(st->w) != NULL;   /* the support hand's offset beside the weapon's placement */
   l->nactions = -1;
   if (entry(st, TFP_RT_E_store_fields, NULL, r, 8, &unused)) {
     if (r[0].kind == TFP_RT_REF && r[0].ref == tfp_wire_settings_actions) {

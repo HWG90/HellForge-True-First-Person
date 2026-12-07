@@ -41,6 +41,11 @@ static char calls[4096];
 static int saves, resets_all, exports, previews, applies, restores, snapshots;
 static bool save_all_flag, export_one;
 static double restored_token;
+/* the support hand (src/support_hand.h): what the host saves for idle and ads, and what the editor previews */
+static bool hand_on, hand_preview_on;
+static TfpEdPlace hand_saved[2], hand_preview, hand_written;
+static int hand_calls, hand_saves;
+static char hand_action[16];
 
 static TfpEdPlace place(double x, double y, double z) {
   TfpEdPlace p = {{true, true, true, true, true, true}, {x, y, z, 0, 0, 0}};
@@ -79,6 +84,14 @@ static bool ed_call(void *user, TfpEdCall which, const TfpEdArgs *a, TfpEdReply 
       r->a.kind = TFP_ED_TRUE; r->b.kind = TFP_ED_TEXT; snprintf(r->b.s, sizeof r->b.s, "export.json: 2 weapons, 3 placements");
       return true;
     case TFP_ED_S_IMPORT_APPLY: applies++; note("apply"); saved[0] = place(.2, .02, -.2); r->a.kind = TFP_ED_TRUE; return true;
+    case TFP_ED_S_HAND_GET: hand_calls++; r->a.kind = TFP_ED_TABLE; r->place = hand_saved[action_of(a->text)]; return true;
+    case TFP_ED_S_HAND_PREVIEW: hand_calls++; hand_preview_on = a->flag; if (a->flag) hand_preview = a->place; r->a.kind = TFP_ED_TRUE; return true;
+    case TFP_ED_S_HAND_SAVE:
+      hand_calls++; hand_saves++; note("hand_save"); hand_written = a->place; save_all_flag = a->flag;
+      snprintf(hand_action, sizeof hand_action, "%s", a->text ? a->text : "");
+      hand_saved[action_of(a->text)] = a->place;
+      r->a.kind = TFP_ED_TRUE;
+      return true;
     case TFP_ED_A_IS_OPEN: r->a.kind = TFP_ED_FALSE; return true;
     case TFP_ED_A_INPUT_STATUS: r->a.kind = TFP_ED_TABLE; return true;
     case TFP_ED_A_RESOLUTION: r->a.kind = r->b.kind = TFP_ED_NUMBER; r->a.n = 1920; r->b.n = 1080; return true;
@@ -105,6 +118,7 @@ static void ed_look(void *user, TfpEdLook *l) {
   l->baseline = 2;
   l->provider = l->provider_input = 1; l->provider_supported = true;
   l->hardened = hardened;
+  l->support_hand = hand_on;
 }
 static void ed_log(void *user, const char *text) { (void)user; snprintf(log_text[nlog++ % 64], sizeof log_text[0], "%s", text); }
 static const char *last_log(void) { return nlog ? log_text[(nlog - 1) % 64] : ""; }
@@ -292,6 +306,69 @@ int main(void) {
   focused = true;
   tfp_editor_free(ed);
 
-  printf("editor safety: %u checks passed (confirmations, undo, export and import, focus pause, coarse and fine steps)\n", checks);
+  CHECK(hand_calls == 0);   /* never asked without TfpEdLook.support_hand */
+
+  /* The support hand (src/support_hand.h): the "Edit: weapon / hand" switch, its own draft, preview, limits, undo, reset, save. */
+  hardened = true; hand_on = true;
+  saved[0] = place(.15, .05, -.12);
+  hand_saved[0] = place(.01, 0, 0); hand_saved[1] = place(0, 0, 0);
+  open_editor();
+  const TfpEdPlace weapon0 = live;
+  CHECK(text_of("Edit: weapon") && hand_preview_on && same(&hand_preview, &hand_saved[0]) && !tfp_editor_hand_mode(ed));
+  CHECK(ndrawn <= TFP_ED_COMMANDS);
+  for (int i = 0; i < ndrawn; i++) CHECK(drawn[i].x + drawn[i].w <= 1920 && drawn[i].color <= TFP_ED_COLOR_DANGER);
+  press("Edit: weapon");
+  CHECK(tfp_editor_hand_mode(ed) && text_of("Edit: hand") && text_of("Edit: hand")->color == TFP_ED_COLOR_ACCENT && text_with("(support hand)"));
+  CHECK(text_with("Hand: Right +1.0 cm") && tfp_editor_undo_depth(ed) == 1);
+  /* the wheel moves the hand a quarter as far (2.5 mm a notch); the weapon stays */
+  wheel = 120; frame(); frames(40);
+  CHECK(same(&live, &weapon0) && fabs(hand_preview.v[1] - .0025) < 1e-12 && tfp_editor_undo_depth(ed) == 2);
+  { double out[6]; CHECK(tfp_editor_hand_place(ed, out) && fabs(out[1] - .0025) < 1e-12); }
+  /* held arrows: right; and never past 15 cm */
+  held[39] = true; frames(30); held[39] = false; frames(40);
+  CHECK(same(&live, &weapon0) && hand_preview.v[0] > .01 + .015 && tfp_editor_undo_depth(ed) == 3);
+  held[17] = true; held[39] = true; frames(400); held[39] = false; held[17] = false; frames(40);
+  CHECK(fabs(hand_preview.v[0] - .15) < 1e-12 && same(&live, &weapon0));
+  /* a right drag turns it, within 45 degrees */
+  held[2] = true; mx = 1500; my = 200; frame(); mx = 1900; frames(3); held[2] = false; frames(40);
+  CHECK(hand_preview.v[3] < 0 && hand_preview.v[3] >= -45 && same(&live, &weapon0));
+  /* undo steps back through the hand's edits and then the switch */
+  ctrl_z(); CHECK(hand_preview.v[3] == 0 && fabs(hand_preview.v[0] - .15) < 1e-12);
+  ctrl_z(); ctrl_z(); CHECK(fabs(hand_preview.v[1] - .0025) < 1e-12 && hand_preview.v[0] == .01);
+  ctrl_z(); CHECK(same(&hand_preview, &hand_saved[0]) && tfp_editor_hand_mode(ed));
+  ctrl_z(); CHECK(!tfp_editor_hand_mode(ed) && text_of("Edit: weapon") && tfp_editor_undo_depth(ed) == 0);
+  /* Reset in the hand's mode: no offset, the weapon untouched; asked first */
+  press("Edit: weapon");
+  press("Reset"); CHECK(!strcmp(tfp_editor_armed(ed), "reset") && strstr(last_log(), "support hand"));
+  press("Confirm?");
+  { const TfpEdPlace none = place(0, 0, 0); CHECK(same(&hand_preview, &none) && same(&live, &weapon0)); }
+  ctrl_z(); CHECK(same(&hand_preview, &hand_saved[0]));
+  /* the other action: the hand's draft is that action's */
+  press(">");
+  CHECK(!strcmp(tfp_editor_preview_action(ed), "ads") && same(&hand_preview, &hand_saved[1]) && same(&live, &saved[1]));
+  ctrl_z(); CHECK(!strcmp(tfp_editor_preview_action(ed), "idle") && same(&hand_preview, &hand_saved[0]));
+  /* Save weapon: the hand first (it changed), then the weapon; the preview is taken back on closing */
+  wheel = 240; frame(); frames(40);
+  calls[0] = 0;
+  press("Save weapon");
+  CHECK(!strcmp(calls, "hand_save;save;") && !save_all_flag && !strcmp(hand_action, "idle") && fabs(hand_written.v[1] - .005) < 1e-12);
+  CHECK(!active() && !hand_preview_on);
+  tfp_editor_free(ed);
+  /* nothing changed on the hand: Save writes the weapon alone */
+  open_editor(); calls[0] = 0; press("Save weapon");
+  CHECK(!strcmp(calls, "save;") && !hand_preview_on); tfp_editor_free(ed);
+  /* Cancel: the hand's edit is dropped, the preview taken back, nothing saved */
+  open_editor();
+  const int before_saves = hand_saves;
+  press("Edit: weapon"); wheel = 120; frame(); frames(40);
+  CHECK(hand_preview_on && tfp_editor_holds_draft(ed));
+  key(27); CHECK(!strcmp(tfp_editor_armed(ed), "cancel")); key(27);
+  CHECK(!active() && !hand_preview_on && hand_saves == before_saves);
+  tfp_editor_free(ed);
+  /* retail's editor never asks, whatever the host offers */
+  hardened = false; hand_calls = 0;
+  open_editor(); CHECK(!text_with("Edit:") && hand_calls == 0); key(27); tfp_editor_free(ed);
+
+  printf("editor safety: %u checks passed (confirmations, undo, export and import, focus pause, coarse and fine steps, the support hand)\n", checks);
   return 0;
 }
