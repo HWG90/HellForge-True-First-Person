@@ -529,6 +529,7 @@ static bool rt_backend_new(TfpRtHost *h) {
   memo_keep_off(w);
   tfp_ops_init(&w->ops, &w->ops_host, NULL, w->pose_helper ? w->pose_helper : &w->null_pose);
   if (w->hold.on) tfp_ops_set_hold(&w->ops, true); /* the action hold probe; off without its switch file */
+  tfp_ops_set_orphan_unlink(&w->ops, true); /* a replaced request's camera link to the rig's eye (backend_ops.c unlink_orphaned_camera) */
   if (w->memo_on) memo_apply(w); /* round 35; on by default since round 40 (memo_off.txt) */
   w->ops.perf.clock = w->laps.clock; /* round 35: the snapshot calls' time (NULL: not timed) */
   return true;
@@ -1262,13 +1263,14 @@ bool tfp_wire_hold_on(const TfpWire *w) { return w->hold.on; }
 void tfp_wire_hold_line(const TfpWire *w, const TfpOpsHold *view, const char *unproven, const TfpWireHoldProbe *probe, uint64_t node5_delta,
                         char *out, size_t size) {
   const TfpController *c = &w->controller;
-  char rig[400], eye[64] = "-", rig_eye[64] = "-", camera[4] = "-", armed[4] = "-", error[16] = "-";
+  char rig[440], eye[64] = "-", rig_eye[64] = "-", camera[4] = "-", armed[4] = "-", error[16] = "-", pitch[24] = "-";
   if (probe && probe->has_camera) snprintf(camera, sizeof camera, "%d", (int)probe->camera_parent_is_rig_eye);
   if (probe && probe->has_pose) snprintf(armed, sizeof armed, "%d", (int)probe->pose_armed), snprintf(error, sizeof error, "%u", (unsigned)probe->pose_error);
   if (probe && probe->has_eye) snprintf(eye, sizeof eye, "(%.3f %.3f %.3f)", probe->eye[0], probe->eye[1], probe->eye[2]);
+  if (probe && probe->has_eye) snprintf(pitch, sizeof pitch, "%+.1f", probe->camera_pitch);
   if (probe && probe->has_rig_eye) snprintf(rig_eye, sizeof rig_eye, "(%.3f %.3f %.3f)", probe->rig_eye[0], probe->rig_eye[1], probe->rig_eye[2]);
-  snprintf(rig, sizeof rig, "gun_parent=%.8s camera_parent_is_rig_eye=%s pose_armed=%s pose_error=%s node5_calls=+%llu eye=%s rig_eye=%s",
-           probe && probe->gun_parent ? probe->gun_parent : "-", camera, armed, error, (unsigned long long)node5_delta, eye, rig_eye);
+  snprintf(rig, sizeof rig, "gun_parent=%.8s camera_parent_is_rig_eye=%s pose_armed=%s pose_error=%s node5_calls=+%llu eye=%s rig_eye=%s camera_pitch=%s",
+           probe && probe->gun_parent ? probe->gun_parent : "-", camera, armed, error, (unsigned long long)node5_delta, eye, rig_eye, pitch);
   const char *why = c->hold_why[0] ? c->hold_why : "-";
   if (!view) {
     snprintf(out, size, "Hold: player not proven (%s) %s holding=%d why=%s", unproven && *unproven ? unproven : "no reason given", rig,

@@ -8046,8 +8046,12 @@ void tfp_arm_drive_probe(uint32_t gun, TfpArmDriveProbe *out) {
     out->has_camera = true;
     out->camera_parent_is_rig_eye = rig && rd(camera + L_UNIT_PARENT, &parent, sizeof parent) && parent == rig && ptr(camera + L_UNIT_LINKS, &links) &&
                                     u32(links, &link) && link == (((uint32_t)TFP_GRAFT_RIG_EYE << 16) | 2u);
-    if (ptr(camera + L_UNIT_WORLDS, &worlds) && rd(worlds, &m, sizeof m))
+    if (ptr(camera + L_UNIT_WORLDS, &worlds) && rd(worlds, &m, sizeof m)) {
+      const float length = sqrtf(m.values[4] * m.values[4] + m.values[5] * m.values[5] + m.values[6] * m.values[6]);
+      const float up = length > 0 ? fmaxf(-1.0f, fminf(1.0f, m.values[6] / length)) : 0;
       out->has_eye = true, out->eye[0] = m.values[12], out->eye[1] = m.values[13], out->eye[2] = m.values[14];
+      out->camera_pitch = asinf(up) * 57.29577951f; /* the forward row (y), as the camera hook's held_axes */
+    }
   }
   if (rig && ptr(rig + L_UNIT_WORLDS, &worlds) && rd(worlds + 64 * (uintptr_t)TFP_GRAFT_RIG_EYE, &m, sizeof m))
     out->has_rig_eye = true, out->rig_eye[0] = m.values[12], out->rig_eye[1] = m.values[13], out->rig_eye[2] = m.values[14];

@@ -74,6 +74,7 @@ typedef struct TfpWireHoldProbe {
   uint32_t pose_error;
   uint64_t node5_calls;                   /* running count; the line prints the difference to the line before */
   double eye[3], rig_eye[3];
+  double camera_pitch;                    /* with has_eye: the camera's look above the horizon, degrees */
 } TfpWireHoldProbe;
 struct TfpWire;
 /* The action hold (the Weapon put-away option, src/wire_options.h; tfp_wire_hold_set). Everything false, 0 and NULL while off:

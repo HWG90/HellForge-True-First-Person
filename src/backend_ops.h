@@ -292,6 +292,8 @@ typedef struct TfpOps {
            TfpOpsLayerMap maps[5]; } actions;
   char why[320];                         /* the error being raised */
   bool hold;                             /* not in retail: tfp_ops_set_hold */
+  bool orphan_unlink;                    /* not in retail: tfp_ops_set_orphan_unlink */
+  unsigned orphan_unlinks;               /* not in retail: cameras unlinked from the rig's eye after a replaced request */
   TfpOpsPerf perf;                       /* not in retail: round 32's counts and shadow memo (above); last, outside the compared state */
 } TfpOps;
 
@@ -356,6 +358,10 @@ TfpOpsResult tfp_ops_alignment_status(TfpOps *b, TfpOpsLease *lease, TfpOpsHelpe
 TfpOpsResult tfp_ops_release_body_pose(TfpOps *b, TfpOpsLease *lease, TfpOpsToken *token, TfpOpsText *why);
 TfpOpsResult tfp_ops_keep_aim_view(TfpOps *b, const TfpOpsSnapshot *s, TfpOpsText *why);
 TfpOpsResult tfp_ops_detach_seated_camera(TfpOps *b, TfpOpsText *why);
+/* Not in retail. On: a lease whose native first-person request another camera request replaced without the game's exit
+ * (the first hellpod drop's kind 10) has the exit's unlink of the camera from the first-person rig's eye done by the
+ * release. Off after tfp_ops_init (retail's release); the game's binder turns it on. */
+void tfp_ops_set_orphan_unlink(TfpOps *b, bool on);
 TfpOpsResult tfp_ops_release(TfpOps *b, TfpOpsLease *lease, TfpOpsText *why);
 /* TRUE / FALSE: the Boolean; NIL: unavailable, with the text. */
 TfpOpsResult tfp_ops_renderer_dof_value(TfpOps *b, TfpOpsBinding getter, TfpOpsBinding setter, TfpOpsSetting setting, TfpOpsText *why);

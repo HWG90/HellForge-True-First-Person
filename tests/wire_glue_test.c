@@ -537,16 +537,17 @@ int main(void) {
     extra.gun_parent = "body", extra.has_camera = true, extra.camera_parent_is_rig_eye = true, extra.has_pose = true, extra.pose_armed = true;
     extra.pose_error = 0, extra.has_eye = extra.has_rig_eye = true;
     extra.eye[0] = 1, extra.eye[1] = 2, extra.eye[2] = 3.5, extra.rig_eye[0] = 1, extra.rig_eye[1] = 2, extra.rig_eye[2] = 3.25;
+    extra.camera_pitch = 66.54; /* the first hellpod landing's pitched-up look (2026-12-07) */
     on.controller.holding = true;
     snprintf(on.controller.hold_why, sizeof on.controller.hold_why, "Gameplay action or camera owns the view");
     tfp_wire_hold_line(&on, &view, NULL, &extra, 3, text, sizeof text);
     CHECK(!strcmp(text, "Hold: mask=00000002 active=0 byte5=0 kind=6 record_ours=1 request_weapon=912 wielded=913 gun_parent=body "
                         "camera_parent_is_rig_eye=1 pose_armed=1 pose_error=0 node5_calls=+3 eye=(1.000 2.000 3.500) rig_eye=(1.000 2.000 3.250) "
-                        "holding=1 why=Gameplay action or camera owns the view"));
+                        "camera_pitch=+66.5 holding=1 why=Gameplay action or camera owns the view"));
     view.player.record = 0x1300, extra.has_camera = extra.has_pose = extra.has_eye = extra.has_rig_eye = false, extra.gun_parent = NULL;
     on.controller.holding = false;
     tfp_wire_hold_line(&on, &view, NULL, &extra, 0, text, sizeof text);
-    CHECK(strstr(text, "record_ours=0") && strstr(text, "gun_parent=- camera_parent_is_rig_eye=- pose_armed=- pose_error=- node5_calls=+0 eye=- rig_eye=- holding=0"));
+    CHECK(strstr(text, "record_ours=0") && strstr(text, "gun_parent=- camera_parent_is_rig_eye=- pose_armed=- pose_error=- node5_calls=+0 eye=- rig_eye=- camera_pitch=- holding=0"));
     on.controller.enabled = false, on.controller.lease = NULL, on.controller.phase = TFP_PHASE_IDLE;
     CHECK(tfp_wire_call(&on, TFP_RT_E_on_disable, NULL, r) == TFP_RT_OK);
   }

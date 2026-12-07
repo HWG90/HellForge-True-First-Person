@@ -1116,6 +1116,7 @@ static void hold_probe(TfpWire *w, const TfpOpsHold *view, uint32_t weapon_unit,
   out->has_camera = rig.has_camera, out->camera_parent_is_rig_eye = rig.camera_parent_is_rig_eye;
   out->has_eye = rig.has_eye, out->has_rig_eye = rig.has_rig_eye;
   for (int i = 0; i < 3; i++) out->eye[i] = rig.eye[i], out->rig_eye[i] = rig.rig_eye[i];
+  out->camera_pitch = rig.camera_pitch;
 }
 /* The two hooks are there from the start (nothing calls them while the hold is off); the switch itself is option_hold's. */
 static void hold_start(void) { /* after tfp_wire_init and tfp_wire_options_start, before on_enable */

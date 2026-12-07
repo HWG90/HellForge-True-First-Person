@@ -965,7 +965,9 @@ static bool uses_presentation(const OpsRun *r) {
 }
 #endif
 /* ---- the held release's host: an exit call that takes the top request off (or not), and its lines ---- */
-static struct { uint64_t queue, exit_context; uint32_t tail; unsigned exits, logs; bool pop, exit_logged, replaced_logged; } held;
+static struct { uint64_t queue, exit_context; uint32_t tail; unsigned exits, logs; bool pop, exit_logged, replaced_logged;
+                /* the camera's unlink (TFP_OPS_DETACH): how often, its arguments, the parent cell it clears */
+                unsigned detaches; uint64_t detach_world, detach_unit, camera_parent; bool unlinked_logged; } held;
 static void poke_bytes(uint64_t at, const void *bytes, size_t size) {
   for (size_t i = 0; i < size; i++) poke(at + i, ((const uint8_t *)bytes)[i]);
 }
@@ -979,6 +981,11 @@ static bool held_call(void *user, TfpOpsNative which, uint64_t address, const ui
     held.exits++, held.exit_context = args[0];
     if (held.pop) held_push(0);
   }
+  if (which == TFP_OPS_DETACH) { /* the game's unlink: the camera unit has no parent after it */
+    static const uint8_t none[8] = {0};
+    held.detaches++, held.detach_world = args[0], held.detach_unit = args[1];
+    if (held.camera_parent) poke_bytes(held.camera_parent, none, 8);
+  }
   *result = 1;
   return true;
 }
@@ -987,6 +994,7 @@ static void held_log(void *user, const char *text) {
   held.logs++;
   if (strstr(text, "Hold: owned native camera exit acknowledged")) held.exit_logged = true;
   if (strstr(text, "Hold: lease ended without a native exit")) held.replaced_logged = true;
+  if (strstr(text, "Camera: unlinked from the first-person rig's eye")) held.unlinked_logged = true;
 }
 
 /* A live pose resolves the same units after the registry grows. Preparation
@@ -1318,6 +1326,91 @@ int main(int argc, char **argv) {
           wrong = "on: the game's exit on the first poll";
         poke(full.controller, 0);
       }
+      /* The first hellpod drop (2026-12-07): the avatar appears with the normal camera for one frame, the native view
+       * is entered, and the next frame the hellpod's camera request (kind 10) is on top. The lease ends without the
+       * game's exit, and the exit's unlink of the camera from the first-person rig's eye (node 50) never happens: the
+       * camera stays the rig's child through the drop, and the landing's native entry seeds its look from it. With the
+       * orphan unlink on, the release does the exit's unlink itself, only while no native first-person request is on
+       * top and only for a camera that is the lease's rig's eye's child. */
+      if (!wrong) {
+        static const uint8_t zero8[8] = {0};
+        uint64_t registry = 0, units = 0, rig = 0;
+        const uint32_t rig_index = full.viewmodel % 0x400000;
+        if (!tfp_ops_ptr(&backend, state.exe + FP_REGISTRY, &registry, &why) || !tfp_ops_ptr(&backend, registry + 0x88, &units, &why) ||
+            !tfp_ops_ptr(&backend, units + (uint64_t)rig_index * 8, &rig, &why))
+          wrong = "the test image has no first-person rig in the registry";
+        /* the camera unit's object (camera+0x18 is its scene graph, object+0x60), its parent and its link */
+        const uint64_t object = UINT64_C(0x6f0000001000), graph = object + 0x60, links = object + 0x800;
+        const uint64_t root = UINT64_C(0x6f0000010000), api = UINT64_C(0x6f0000020000), unlink = UINT64_C(0x6f0000030000);
+        const uint64_t world = UINT64_C(0x6f0000040000), elsewhere = UINT64_C(0x6f0000050000);
+        const uint32_t camera_unit = 0x1234, eye_link = (50u << 16) | 2u, root_link = (7u << 16) | 2u;
+        const uint32_t pod[5] = {10, 0, 0, 0, 0};
+        poke_bytes(full.camera + 0x18, &graph, 8);
+        poke_bytes(object + 0x98, &links, 8);
+        poke_bytes(state.game + FP_API_ROOT, &root, 8);
+        poke_bytes(root + 8, &api, 8);
+        poke_bytes(api + 0xf0, &unlink, 8);
+        poke_bytes(full.context + 0x180, &world, 8);
+        poke_bytes(full.context + 8, &camera_unit, 4);
+        held.camera_parent = object + 0x1d0;
+        const uint32_t ours[5] = {6, full.avatar, full.weapon, full.body, 0};
+        poke_bytes(lease.request, ours, sizeof ours);
+        poke_bytes(full.context + 0x200 + (uint64_t)((full.tail + 1) % 32) * 0xe8, pod, sizeof pod);
+        held_push(2);
+        tfp_ops_set_hold(&backend, true);
+        /* off (tfp_ops_init's): as before, the camera is left where it is */
+        poke_bytes(object + 0x1d0, &rig, 8), poke_bytes(links, &eye_link, 4);
+        lease.done = false, held.exits = held.detaches = 0, held.unlinked_logged = false;
+        if (!wrong && (tfp_ops_release(&backend, &lease, &why) != TFP_OPS_TRUE || strcmp(why.text, "Native camera request was replaced") ||
+                       !lease.done || held.exits || held.detaches))
+          wrong = "unlink off: a replaced record ends the lease and leaves the camera";
+        /* on: the exit's unlink, with the context's world and camera unit, and the line that says so */
+        tfp_ops_set_orphan_unlink(&backend, true);
+        lease.done = false, held.detaches = 0, held.unlinked_logged = false;
+        if (!wrong && (tfp_ops_release(&backend, &lease, &why) != TFP_OPS_TRUE || strcmp(why.text, "Native camera request was replaced") ||
+                       !lease.done || held.exits || held.detaches != 1 || held.detach_world != world || held.detach_unit != camera_unit ||
+                       !held.unlinked_logged))
+          wrong = "unlink on: the hellpod's request replaced the lease's: the camera is unlinked from the rig's eye";
+        /* on, the action hold off: the same */
+        tfp_ops_set_hold(&backend, false);
+        poke_bytes(object + 0x1d0, &rig, 8);
+        lease.done = false, held.detaches = 0;
+        if (!wrong && (tfp_ops_release(&backend, &lease, &why) != TFP_OPS_TRUE || !lease.done || held.detaches != 1))
+          wrong = "unlink on, hold off: the camera is unlinked from the rig's eye";
+        tfp_ops_set_hold(&backend, true);
+        /* on, an unlink the game did not take: the lease still ends (the answer never changes) and the line says so */
+        poke_bytes(object + 0x1d0, &rig, 8);
+        held.camera_parent = 0, held.unlinked_logged = false;
+        lease.done = false, held.detaches = 0;
+        if (!wrong && (tfp_ops_release(&backend, &lease, &why) != TFP_OPS_TRUE || strcmp(why.text, "Native camera request was replaced") ||
+                       !lease.done || held.detaches != 1 || held.unlinked_logged || backend.orphan_unlinks != 2))
+          wrong = "unlink on: an unlink that did not take is not counted and the lease still ends";
+        held.camera_parent = object + 0x1d0;
+        /* on, the camera has no parent (the game's exit ran): nothing to do */
+        poke_bytes(object + 0x1d0, zero8, 8);
+        lease.done = false, held.detaches = 0;
+        if (!wrong && (tfp_ops_release(&backend, &lease, &why) != TFP_OPS_TRUE || !lease.done || held.detaches))
+          wrong = "unlink on: a camera with no parent is left alone";
+        /* on, the camera is another unit's child (a camera that links it on purpose): left alone */
+        poke_bytes(object + 0x1d0, &elsewhere, 8);
+        lease.done = false, held.detaches = 0;
+        if (!wrong && (tfp_ops_release(&backend, &lease, &why) != TFP_OPS_TRUE || !lease.done || held.detaches))
+          wrong = "unlink on: a camera on another unit is left alone";
+        /* on, the rig's child on another node than the eye: left alone */
+        poke_bytes(object + 0x1d0, &rig, 8), poke_bytes(links, &root_link, 4);
+        lease.done = false, held.detaches = 0;
+        if (!wrong && (tfp_ops_release(&backend, &lease, &why) != TFP_OPS_TRUE || !lease.done || held.detaches))
+          wrong = "unlink on: the rig's child on another node is left alone";
+        /* on, a native first-person request of the same avatar is on top (the player's aim took the view): its link */
+        poke_bytes(links, &eye_link, 4);
+        const uint32_t another[5] = {6, full.avatar, full.weapon, full.body, 0};
+        poke_bytes(full.context + 0x200 + (uint64_t)((full.tail + 1) % 32) * 0xe8, another, sizeof another);
+        lease.done = false, held.detaches = 0;
+        if (!wrong && (tfp_ops_release(&backend, &lease, &why) != TFP_OPS_TRUE || !lease.done || held.detaches))
+          wrong = "unlink on: a native first-person request on top keeps the camera on the rig";
+        tfp_ops_set_orphan_unlink(&backend, false);
+        held.camera_parent = 0;
+      }
       if (wrong) {
         fprintf(stderr, "held release, run %s: %s (\"%s\")\n", run->name, wrong, why.present ? why.text : "");
         failures++;
@@ -1570,7 +1663,8 @@ int main(int argc, char **argv) {
          hold_worlds);
   printf("Backend operations, held release (not in retail): on %u first images: off as retail; on, the game's exit for the lease's own record "
          "whose weapon the game renamed, an exit that did not take, the player's aim, a replaced record, the exit at once when only the "
-         "player's snapshot can be had\n", held_releases);
+         "player's snapshot can be had; the camera unlinked from the rig's eye when another kind replaced the lease's request (the first "
+         "hellpod drop), and left alone with no parent, on another unit or node, or under a native first-person request\n", held_releases);
   printf("Backend operations, shadow memo (round 32, logging only): on %u first images: hits only in a frame and the same epoch, the same answers "
          "as a backend without it, a change without an invalidate counted as a mismatch at its field\n", memo_worlds);
   printf("Backend operations, live memo (round 35; the game's default since round 40): on %u first images: served hits answer as a fresh take and a backend without "

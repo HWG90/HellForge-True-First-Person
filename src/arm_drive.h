@@ -226,6 +226,7 @@ typedef struct TfpArmDriveProbe {
   bool proven, has_camera, camera_parent_is_rig_eye, has_eye, has_rig_eye;
   const char *gun_parent;      /* "rig", "body", "other" (another unit), "none" (no live gun unit, or no parent) */
   float eye[3], rig_eye[3];    /* world positions: the game's camera unit, the rig's eye node (50) */
+  float camera_pitch;          /* with has_eye: the camera unit's look above the horizon, degrees (its world matrix's forward row) */
 } TfpArmDriveProbe;
 void tfp_arm_drive_probe(uint32_t gun, TfpArmDriveProbe *out);
 

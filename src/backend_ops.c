@@ -50,6 +50,8 @@
 #define L_CAMERA_GRAPH        0x18   /* camera+0x18 = unit object+0x60; scene.c */
 #define L_UNIT_GRAPH          0x60
 #define L_UNIT_PARENT         0x1D0  /* scene.c, visibility_policy.c */
+#define L_UNIT_LINKS          0x98   /* src/arm_drive.c: the unit's link to its parent, (node << 16) | 2 for another unit's node */
+#define L_RIG_EYE_LINK        ((50u << 16) | 2u) /* the first-person rig's eye, node 50 (src/arm_graft.h TFP_GRAFT_RIG_EYE) */
 #define L_UNIT_RESOURCE       0x358  /* action.c, backend.c */
 #define L_UNIT_ANIM           0x178  /* action.c */
 #define L_VT_ANIM_GETTER      0x1B0  /* action.c */
@@ -678,6 +680,7 @@ TfpOpsResult tfp_ops_pin_player_snapshot(TfpOps *b, TfpOpsSnapshot *out, TfpOpsT
 /* ---- the action hold's view (not in retail; backend_ops.h) --------------------------------- */
 #define B_AVATAR_PHYSICS UINT32_C(0x547844) /* src/arm_drive.c B_AVATAR_PHYSICS: a byte per avatar, stride 0x78, bit 0x10 = ragdoll */
 void tfp_ops_set_hold(TfpOps *b, bool on) { b->hold = on; }
+void tfp_ops_set_orphan_unlink(TfpOps *b, bool on) { b->orphan_unlink = on; }
 TfpOpsResult tfp_ops_hold_snapshot(TfpOps *b, TfpOpsHold *out, TfpOpsText *why) {
   TfpOpsHold h;
   uint8_t physics = 0, entry[20];
@@ -2099,6 +2102,44 @@ static TfpOpsResult release_held(TfpOps *b, TfpOpsLease *lease, bool renamed, Tf
                                         : "Hold: owned native camera exit acknowledged at once, on the player's snapshot (no full snapshot during the action)");
   return say(why, TFP_OPS_TRUE, "Native camera exited");
 }
+/* Not in retail (tfp_ops_set_orphan_unlink). The game's native exit unlinks the camera unit from the first-person rig
+ * (FP_EXIT game+0x127ea56..0x127ea6e: root+8, slot 0xF0, with the context's world and camera unit), the link the native
+ * view made to the rig's eye, node 50. A request that another camera request replaced never gets that exit: the game's
+ * exit refuses when the top request is not kind 6, and the ring never comes back to an older record. The camera then
+ * stays the rig's child, and every later camera's pose is put in the rig's frame. On the first hellpod drop (2026-12-07)
+ * the avatar appears with the normal camera for one frame, the native view is entered, and the hellpod's request
+ * (kind 10) is on top the next frame: the drop's view stayed where the rig was left, high above the clouds, and the
+ * landing's native entry took its look from that camera (the kind 6 constructor seeds request+0x1c from context+0xc,
+ * the camera's world matrix), pitched about 50 degrees up. A reinforcement drop has no such frame and lands level.
+ * So: with no native first-person request on top, and the camera still the lease's rig's child at the eye, the exit's
+ * unlink is done here. Anything else is left as it is. Reads only until then; the answer of the release never changes. */
+static void unlink_orphaned_camera(TfpOps *b, const TfpOpsLease *lease, const TfpOpsSnapshot *top_now) {
+  TfpOpsContext rig;
+  uint64_t graph = 0, object, parent = 0, links = 0, root = 0, api = 0, address = 0, world = 0;
+  uint32_t link = 0, unit = 0;
+  const char *left = NULL;
+  char text[sizeof b->why + 160];
+  if (!ptr(b, top_now->camera + L_CAMERA_GRAPH, &graph)) return;
+  object = graph - L_UNIT_GRAPH;
+  if (!rd(b, object + L_UNIT_PARENT, &parent, 8) || !parent) return; /* not linked: the game's exit ran, or nothing linked it */
+  if (!alignment_context(b, lease->origin.viewmodel, false, 0, false, 0, EXE_POSE, &rig)) left = b->why;
+  else if (parent != rig.object) return; /* another unit's child: a camera that links it on purpose */
+  else if (!ptr(b, object + L_UNIT_LINKS, &links) || !u32(b, links, &link)) left = b->why;
+  else if (link != L_RIG_EYE_LINK) return; /* the rig's child on another node: not the native view's link */
+  else if (!ptr(b, top_now->base + B_GAME_API_ROOT, &root) || !ptr(b, root + L_API_CAMERA_LINK, &api) || !ptr(b, api + L_API_UNLINK, &address) ||
+           !ptr(b, top_now->context + L_CAMERA_WORLD, &world) || !u32(b, top_now->context + L_CAMERA_UNIT, &unit)) left = b->why;
+  else if (!executable_page(b, address, 0, false)) left = "the unlink function is not in an executable page";
+  else if (!native(b, TFP_OPS_DETACH, address, world, unit, 0, 0, NULL)) left = b->why;
+  else if (!rd(b, object + L_UNIT_PARENT, &parent, 8)) left = b->why;
+  else if (parent) left = "the camera still has a parent after the unlink";
+  if (!left) b->orphan_unlinks++;
+  if (!b->host->log) return;
+  if (left) snprintf(text, sizeof text, "Camera: left on the first-person rig's eye after kind %u replaced the native request: %s",
+                     (unsigned)top_now->camera_kind, left);
+  else snprintf(text, sizeof text, "Camera: unlinked from the first-person rig's eye after kind %u replaced the native request without the game's exit (%u)",
+                (unsigned)top_now->camera_kind, b->orphan_unlinks);
+  b->host->log(b->host->user, text);
+}
 TfpOpsResult tfp_ops_release(TfpOps *b, TfpOpsLease *lease, TfpOpsText *why) {
   TfpOpsSnapshot top_now, s, after;
   char problem[sizeof b->why];
@@ -2123,6 +2164,7 @@ TfpOpsResult tfp_ops_release(TfpOps *b, TfpOpsLease *lease, TfpOpsText *why) {
         return release_held(b, lease, true, why);
       if (b->host->log) b->host->log(b->host->user, "Hold: lease ended without a native exit: the top camera request is no longer the lease's");
     }
+    if (b->orphan_unlink && top_now.camera_kind != 6) unlink_orphaned_camera(b, lease, &top_now); /* not in retail */
     lease->done = true;
     return say(why, TFP_OPS_TRUE, "Native camera request was replaced");
   }
