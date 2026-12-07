@@ -1429,6 +1429,35 @@ Both reloads resumed with the seated magazine and fired the next shot.
 [Body direction and carry measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-crouch-stride-direction.rqQlUz/stride-direction-results.json) ·
 [Render-aligned wrist samples](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-crouch-stride-direction.rqQlUz/render-aligned-cuff-reads.json)
 
+### Stalwart belt-box reload during diagonal movement
+
+The `bccf16f` TFP-only build reloaded the four-attachment Stalwart in
+its support slot at 30 FPS in Riggs’ Room. The two chambered reloads
+began after diagonal movement was underway. The player reversed the
+strafe during each reload and stayed in motion through completion,
+covering 11.4 m of net travel in each take. Both spent one spare and
+finished at 251 rounds, including the chamber. The first shot from
+the new box brought the count to 250.
+
+Each reload lasted 4.41 s across 133 submitted draws. The named
+`top_cover` joint opened to 113.0°. The original box detached at
+1.40 s and the replacement mounted at 1.97 s in both takes. The
+cover closed within 0.04° of its starting angle. The drawn cover
+matched the evaluated joint within 0.056°, and the receiver's box
+mount position matched at trace precision.
+
+The support wrist traveled about 516 mm relative to the receiver
+in both takes. With Steady Arms on, its position stayed within
+0.15 mm of the incoming animation. The trigger wrist stayed within
+0.11 mm of its starting hold with Steady Arms on and moved 15.9 mm
+with it off. The planted trigger elbow's largest single-draw step
+was 29.7 mm, near the native take's 29.5 mm. The 79.3 mm largest
+elbow pose adjustment occurred around 201 ms into the reload, where
+the written elbow moved 15.0 mm from the preceding draw.
+[Side-by-side footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-stalwart-diagonal-reload.c35Fhh/stalwart-diagonal-belt-reload.mp4) ·
+[Cover, belt exchange, and wrist measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-stalwart-diagonal-reload.c35Fhh/stalwart-moving-belt-results.json) ·
+[Trigger elbow timing](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-stalwart-diagonal-reload.c35Fhh/trigger-elbow-reload-timing.json)
+
 ### Moving Liberator ejection on the integrated renderer build
 
 The fitted AR-23 fired eight ten-round bursts in Riggs’ Room with
