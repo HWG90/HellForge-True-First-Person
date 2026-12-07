@@ -3343,6 +3343,22 @@ static bool draw_entry_rebase(Policy *p, double tick, TfpCameraDrawEntry *entry)
   return distance(entry->raw, entry->held) >= .001f;
 }
 
+/* The rig can supply a fresh world pose one draw before lock_rotation
+ * carries the last head-camera turn and kick through the native setter. */
+static void draw_entry_rotation(const Policy *p, double tick, TfpCameraDrawEntry *entry, const float *pose) {
+  TfpQ raw;
+  if (!p->lock_now || p->full_ads || !lock_turn.known || lock_turn.kind != 4
+      || !(tick >= lock_turn.tick && tick-lock_turn.tick <= 50.0)
+      || !tfp_matrix_q(pose, &raw)) return;
+  raw = tfp_q_normalised(raw);
+  const TfpQ turn = tfp_turn_peek(&lock_turn, raw, true, 6, tick, p->c.max_gap_ms);
+  const TfpQ held = tfp_kick_apply(tfp_turn_apply(raw, turn), lock_last_kick);
+  if (!tfp_q_valid(held) || !(tfp_turn_degrees(tfp_q_mul(tfp_q_inv(raw), held)) > .05f)) return;
+  memcpy(entry->raw_axes, pose, sizeof entry->raw_axes);
+  memcpy(entry->held_axes, pose, sizeof entry->held_axes);
+  tfp_q_write_axes(held, entry->held_axes);
+}
+
 /* The previous head eye is still the continuity filter's source, but the
  * render camera already contains the attached rig eye. Carry the former
  * with the body to this draw. The next setter runs the normal handoff. */
@@ -3382,9 +3398,11 @@ static bool draw_entry_pose(Policy *p, double tick, TfpCameraDrawEntry *entry, b
   const float correction = distance(entry->raw, entry->held);
   float current[3];
   /* A prone weapon attach can skip the hold and show a one-frame step below 30 mm. */
-  return correction >= .020f && correction <= smooth_tuning.max_m && parent_current(p, &parent)
+  const bool current_pose = correction >= .020f && correction <= smooth_tuning.max_m && parent_current(p, &parent)
       && draw_entry_current(entry) && value(entry->poses + L_MATRIX_POSITION, current)
       && memcmp(current, entry->raw, sizeof current) == 0;
+  if (current_pose) draw_entry_rotation(p, tick, entry, camera_pose);
+  return current_pose;
 }
 
 bool tfp_camera_draw_entry_begin(uint64_t world, uint64_t camera, TfpCameraDrawEntry *entry) {
@@ -3426,7 +3444,13 @@ bool tfp_camera_draw_entry_begin(uint64_t world, uint64_t camera, TfpCameraDrawE
     }
   }
   const bool held = qualified && host.write(host.user, (void *)(uintptr_t)(entry->poses + L_MATRIX_POSITION), entry->held, sizeof entry->held);
-  if (held && first) policy.draw_entry_tick = smooth.tick;
+  if (held && first) {
+    float axes[12];
+    if (memcmp(entry->held_axes, entry->raw_axes, sizeof axes) && draw_entry_current(entry)
+        && value(entry->poses, axes) && memcmp(axes, entry->raw_axes, sizeof axes) == 0)
+      entry->rotation_held = host.write(host.user, (void *)(uintptr_t)entry->poses, entry->held_axes, sizeof axes);
+    policy.draw_entry_tick = smooth.tick;
+  }
   if (qualified && !held && rebase) entry_rebase.drawn = 0;
   atomic_store_explicit(&draw_move_follow, held && paced, memory_order_relaxed);
   policy_release();
@@ -3437,9 +3461,15 @@ bool tfp_camera_draw_entry_end(const TfpCameraDrawEntry *entry) {
   float current[3];
   const uint64_t position = entry->poses + L_MATRIX_POSITION;
   /* The renderer may have re-evaluated the camera. Keep any newer pose. */
-  const bool restored = draw_entry_current(entry) && value(position, current)
+  const bool owned = draw_entry_current(entry);
+  const bool restored = owned && value(position, current)
       && memcmp(current, entry->held, sizeof current) == 0
       && host.write(host.user, (void *)(uintptr_t)position, entry->raw, sizeof entry->raw);
+  if (owned && entry->rotation_held) {
+    float axes[12];
+    if (value(entry->poses, axes) && memcmp(axes, entry->held_axes, sizeof axes) == 0)
+      host.write(host.user, (void *)(uintptr_t)entry->poses, entry->raw_axes, sizeof axes);
+  }
   if (!restored) {
     atomic_store_explicit(&draw_move_follow, false, memory_order_relaxed);
     atomic_store_explicit(&crouch_entry_sampled, false, memory_order_relaxed);

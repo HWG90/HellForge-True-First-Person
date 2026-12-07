@@ -216,13 +216,26 @@ int main() {
     clock_ms += 4;
     float raw[3]; std::memcpy(raw, g.s.rig + 12, sizeof raw);
     std::memcpy(reinterpret_cast<void *>(poses + 0x30), raw, sizeof raw);
+    const TfpQ head = tfp_q(0, 0, std::sin(.1f), std::cos(.1f));
+    const TfpQ attached = tfp_q_mul(head, tfp_q(0, std::sin(.019f), 0, std::cos(.019f)));
+    auto *matrix = reinterpret_cast<float *>(poses);
+    for (unsigned axis = 0; axis < 3; ++axis) {
+      float basis[3] = {};
+      basis[axis] = 1;
+      tfp_q_rotate(attached, basis, matrix + axis*4);
+    }
+    float raw_axes[12];
+    std::memcpy(raw_axes, matrix, sizeof raw_axes);
     TfpCameraDrawEntry entry{};
     CHECK(!tfp_camera_draw_entry_begin(world + 8, camera, &entry));
     CHECK(std::memcmp(rendered, raw, sizeof raw) == 0);
     CHECK(tfp_camera_draw_entry_begin(world, camera, &entry));
     CHECK(std::memcmp(rendered, g.shown, sizeof raw) == 0);
+    TfpQ drawn;
+    CHECK(tfp_matrix_q(matrix, &drawn) && tfp_degrees_between(drawn, head) < .12f);
     CHECK(tfp_camera_draw_entry_end(&entry));
     CHECK(std::memcmp(rendered, raw, sizeof raw) == 0);
+    CHECK(std::memcmp(matrix, raw_axes, sizeof raw_axes) == 0);
     CHECK(!tfp_camera_draw_entry_begin(world, camera, &entry));
     g.frame(5);
     CHECK(!tfp_camera_draw_entry_begin(world, camera, &entry));

@@ -24,6 +24,13 @@ static inline void tfp_q_rotate(TfpQ q, const float *v, float *out) {
   const TfpQ r = tfp_q_mul(tfp_q_mul(q, tfp_q(v[0], v[1], v[2], 0)), tfp_q(-q.x, -q.y, -q.z, q.w));
   out[0] = r.x; out[1] = r.y; out[2] = r.z;
 }
+static inline void tfp_q_write_axes(TfpQ q, float *matrix) {
+  for (unsigned axis = 0; axis < 3; ++axis) {
+    float basis[3] = {0};
+    basis[axis] = 1;
+    tfp_q_rotate(q, basis, matrix + axis*4);
+  }
+}
 static inline TfpQ tfp_q_inv(TfpQ q) { return tfp_q(-q.x, -q.y, -q.z, q.w); }
 static inline bool tfp_q_valid(TfpQ q) {
   const float n = q.x*q.x+q.y*q.y+q.z*q.z+q.w*q.w;

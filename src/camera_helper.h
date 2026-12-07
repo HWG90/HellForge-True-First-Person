@@ -496,6 +496,8 @@ bool tfp_camera_draw_sample(uint32_t camera_unit, TfpCameraDrawSample *out);
 typedef struct TfpCameraDrawEntry {
   uint64_t context_slot, context, world, camera, graph, poses;
   float raw[3], held[3];
+  float raw_axes[12], held_axes[12];
+  bool rotation_held;
 } TfpCameraDrawEntry;
 bool tfp_camera_draw_entry_begin(uint64_t world, uint64_t camera, TfpCameraDrawEntry *entry);
 bool tfp_camera_draw_entry_end(const TfpCameraDrawEntry *entry);

@@ -37,6 +37,7 @@
 #include <string.h>
 #include "render_slot.h"
 #include "arm_drive.h"
+#include "camera_math.h"
 #include "profile.h"
 #include "slot_platform.h"
 #include "write_point.h"
@@ -1062,6 +1063,7 @@ enum {
   RENDER_CAMERA_GRAPH_ID = 0x14,
   RENDER_CAMERA_GRAPH = 0x18,
   RENDER_GRAPH_MATRICES = 0x18,
+  RENDER_CAMERA_LOCAL_POSE = 0x238,
   RENDER_CAMERA_LOCAL_POS = 0x268,
 };
 typedef void (*RenderCameraUpdate)(void *, float, float, float);
@@ -1069,7 +1071,13 @@ typedef struct RenderCameraCarry {
   uint64_t object, graph, frame, time;
   uint32_t graph_id;
   float raw[3], held[3];
+  float raw_axes[12], held_axes[12];
+  bool rotation_held;
 } RenderCameraCarry;
+typedef struct RenderCameraWrite {
+  float raw[16], held[16];
+  bool position, rotation;
+} RenderCameraWrite;
 /* The loader retains the address of the original slot for hook chaining. */
 static void *render_camera_original;
 static volatile LONG64 render_camera_offer_frame;
@@ -1089,6 +1097,11 @@ static void render_camera_offer(const TfpCameraDrawEntry *entry) {
   carry.time = GetTickCount64();
   memcpy(carry.raw, entry->raw, sizeof carry.raw);
   memcpy(carry.held, entry->held, sizeof carry.held);
+  carry.rotation_held = entry->rotation_held;
+  if (carry.rotation_held) {
+    memcpy(carry.raw_axes, entry->raw_axes, sizeof carry.raw_axes);
+    memcpy(carry.held_axes, entry->held_axes, sizeof carry.held_axes);
+  }
   AcquireSRWLockExclusive(&render_camera_lock);
   render_camera_carry[carry.frame & 1] = carry;
   InterlockedExchange64(&render_camera_offer_frame, (LONG64)carry.frame);
@@ -1096,7 +1109,13 @@ static void render_camera_offer(const TfpCameraDrawEntry *entry) {
   ReleaseSRWLockExclusive(&render_camera_lock);
 }
 
-static bool render_camera_position(void *camera, float raw[3], float held[3]) {
+static bool render_camera_same_axes(const float *a, const float *b) {
+  for (unsigned axis = 0; axis < 3; ++axis)
+    if (memcmp(a + axis*4, b + axis*4, 3*sizeof *a)) return false;
+  return true;
+}
+
+static bool render_camera_pose(void *camera, RenderCameraWrite *write) {
   const uint8_t *object = camera;
   uint64_t table, graph, matrices;
   uint32_t kind, node, graph_id;
@@ -1129,7 +1148,8 @@ static bool render_camera_position(void *camera, float raw[3], float held[3]) {
     RenderCameraCarry *slot = &render_camera_carry[(frame - i) & 1];
     if (slot->object != (uint64_t)(uintptr_t)camera || slot->graph != graph || slot->graph_id != graph_id ||
         slot->frame != frame - i || time < slot->time || time - slot->time > 55) continue;
-    if (memcmp(slot->raw, eye, sizeof eye)) {
+    const bool needs_rotation = slot->rotation_held && render_camera_same_axes(slot->raw_axes, packed_pose.values);
+    if (memcmp(slot->raw, eye, sizeof eye) && (!needs_rotation || memcmp(slot->held, eye, sizeof eye))) {
       InterlockedIncrement(&render_camera_stats[RC_DIFFERENT]);
       continue;
     }
@@ -1140,16 +1160,38 @@ static bool render_camera_position(void *camera, float raw[3], float held[3]) {
   ReleaseSRWLockExclusive(&render_camera_lock);
   if (!found) return false;
 
-  memcpy(raw, object+RENDER_CAMERA_LOCAL_POS, sizeof carry.raw);
-  for (unsigned axis = 0; axis < 3; ++axis) {
-    if (!isfinite(raw[axis])) return false;
-    held[axis] = raw[axis];
-    for (unsigned row = 0; row < 3; ++row)
-      held[axis] += packed[4*row + axis]*(carry.held[row] - eye[row]);
-    if (!isfinite(held[axis])) return false;
+  write->position = memcmp(carry.raw, eye, sizeof eye) == 0;
+  const bool needs_rotation = carry.rotation_held && render_camera_same_axes(carry.raw_axes, packed_pose.values);
+  if (needs_rotation) {
+    TfpQ raw, held, local;
+    memcpy(write->raw, object+RENDER_CAMERA_LOCAL_POSE, sizeof write->raw);
+    memcpy(write->held, write->raw, sizeof write->held);
+    if (tfp_matrix_q(packed_pose.values, &raw) && tfp_matrix_q(carry.held_axes, &held)
+        && tfp_matrix_q(write->raw, &local)) {
+      /* Put the corrected node ahead of the camera's own local rotation. */
+      const TfpQ delta = tfp_q_mul(tfp_q_inv(tfp_q_normalised(raw)), held);
+      const TfpQ rotated = tfp_q_normalised(tfp_q_mul(delta, local));
+      if (tfp_q_valid(rotated)) {
+        tfp_q_write_axes(rotated, write->held);
+        write->rotation = true;
+      }
+    }
   }
-  memcpy((uint8_t *)camera+RENDER_CAMERA_LOCAL_POS, held, sizeof carry.held);
-  return true;
+  if (write->position) {
+    memcpy(write->raw+12, object+RENDER_CAMERA_LOCAL_POS, sizeof carry.raw);
+    for (unsigned axis = 0; axis < 3; ++axis) {
+      float held = write->raw[12+axis];
+      for (unsigned row = 0; row < 3; ++row)
+        held += packed[4*row + axis]*(carry.held[row] - eye[row]);
+      if (!isfinite(held)) return false;
+      write->held[12+axis] = held;
+    }
+  }
+  if (write->rotation)
+    memcpy((uint8_t *)camera+RENDER_CAMERA_LOCAL_POSE, write->held, 15*sizeof(float));
+  else if (write->position)
+    memcpy((uint8_t *)camera+RENDER_CAMERA_LOCAL_POS, write->held+12, sizeof carry.held);
+  return write->position || write->rotation;
 }
 
 static __declspec(noinline) void render_camera_detour(void *camera, float width, float height, float aspect) {
@@ -1162,13 +1204,13 @@ static __declspec(noinline) void render_camera_detour(void *camera, float width,
     original(camera, width, height, aspect);
     return;
   }
-  float raw[3], held[3];
+  RenderCameraWrite write = {0};
   bool changed = false;
   /* The renderer can finish the previous update while the game submits
    * the next eye. The packet lock only protects copying that submission. */
   const bool locked = TryAcquireSRWLockExclusive(&render_camera_update_lock);
   if (locked) {
-    __try { changed = render_camera_position(camera, raw, held); }
+    __try { changed = render_camera_pose(camera, &write); }
     __except (EXCEPTION_EXECUTE_HANDLER) { InterlockedIncrement(&render_camera_stats[RC_FAULT]); }
     if (changed) InterlockedIncrement(&render_camera_stats[RC_CONSUMED]);
     else ReleaseSRWLockExclusive(&render_camera_update_lock);
@@ -1177,11 +1219,13 @@ static __declspec(noinline) void render_camera_detour(void *camera, float width,
   __finally {
     if (changed) {
       __try {
-        uint8_t *local = (uint8_t *)camera + RENDER_CAMERA_LOCAL_POS;
-        if (!memcmp(local, held, sizeof held)) {
-          memcpy(local, raw, sizeof raw);
-          InterlockedIncrement(&render_camera_stats[RC_RESTORED]);
-        }
+        uint8_t *pose = (uint8_t *)camera + RENDER_CAMERA_LOCAL_POSE;
+        uint8_t *position = (uint8_t *)camera + RENDER_CAMERA_LOCAL_POS;
+        const bool same_axes = !write.rotation || !memcmp(pose, write.held, 12*sizeof(float));
+        const bool same_position = !write.position || !memcmp(position, write.held+12, 3*sizeof(float));
+        if (write.rotation && same_axes) memcpy(pose, write.raw, 12*sizeof(float));
+        if (write.position && same_position) memcpy(position, write.raw+12, 3*sizeof(float));
+        if (same_axes && same_position) InterlockedIncrement(&render_camera_stats[RC_RESTORED]);
       } __except (EXCEPTION_EXECUTE_HANDLER) { InterlockedIncrement(&render_camera_stats[RC_FAULT]); }
       ReleaseSRWLockExclusive(&render_camera_update_lock);
     }

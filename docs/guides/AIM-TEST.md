@@ -1622,3 +1622,35 @@ the same six TFP files and reported the same mod hash.
 [Package receipt](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-candidate-package.KM6tLT/candidate-package-receipt.json) ·
 [TFP-only upgrade](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-candidate-package.KM6tLT/packages/True-First-Person-0.7.1-HellForge-25480438-Candidate-TFP-Only.zip) ·
 [Full bundle](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-candidate-package.KM6tLT/packages/True-First-Person-0.7.1-HellForge-25480438-Candidate.zip)
+
+### Camera roll on return from the Laser Cannon
+
+The DLL extracted from the TFP-only upgrade ran two 5.33 s
+Laser Cannon bursts at 120 FPS in Riggs’ Room. Both held a 90°
+first-person projection through a diagonal strafe, a turn, and
+two releases of shoulder aim. The rifle return exposed a
+one-draw roll reset before the native camera setter took over.
+With Steady Arms on, the displayed roll went from −2.16° to
+zero and back to −2.10° in three successive draws. The same
+reset appeared with Steady Arms off.
+
+The first attached draw now carries the previous view's rotation
+with the position. It uses the existing turn preview and the
+latest head kick. If the renderer still holds the raw packed
+camera, its matching update receives the rotation in the same
+temporary local transform as the position correction. The
+native regression starts with a rolled attachment pose and
+checks the shown pose and the subsequent restore.
+
+Matched 120 FPS replays reduced the largest rendered turn in
+the rifle-return window from 2.17° to 0.41° with Steady Arms
+on, and from 1.02° to 0.33° with it off. The packed node still
+reported zero roll on the first patched draw. The rendered roll
+continued from −0.98° to −0.99° and from −0.87° to −0.90°
+respectively. The first-person firing duration and 90°
+projection matched the packaged run, and the native beam
+pitch step stayed around 0.45°. The fitted Adjudicator kept
+all four parts and its ammunition through both swaps.
+[Slow-motion rifle returns](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-rifle-rotation-trial.Fqqg5N/laser-rifle-rotation-comparison.mp4) ·
+[Packaged baseline](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-laser-cannon-smoke.bUPVry/return-rotation-review.json) ·
+[Patched return measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-rifle-rotation-trial.Fqqg5N/return-rotation-review.json)
