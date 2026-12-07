@@ -15,6 +15,9 @@ void tfp_render_slot_set_visibility_restore(void (*restore)(void), bool (*pendin
  * after the arm drive has prepared the draw. */
 void tfp_render_slot_set_camera_probe(void (*probe)(uint64_t world, uint64_t camera));
 void tfp_render_slot_set_camera_entry_enabled(bool on);
+const char *tfp_render_slot_start_render_camera(HfMod *mod);
+bool tfp_render_slot_render_camera_hooked(void);
+void tfp_render_slot_render_camera_totals(unsigned out[6]);
 void tfp_render_slot_camera_entry_totals(unsigned *held, unsigned *restored);
 void tfp_render_slot_swap_exit_totals(unsigned *held, unsigned *restored);
 /* The contract of build 25480438, reads only: the two images, the primary draw's call bytes, the world

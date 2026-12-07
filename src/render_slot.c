@@ -32,6 +32,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <intrin.h>
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include "render_slot.h"
@@ -1016,6 +1017,199 @@ void tfp_render_slot_hook_cost_line(char *out, size_t size, uint64_t frames) {
   before = now, tsc_before = tsc, qpc_before = q.QuadPart;
 }
 
+static bool render_camera_pointer(uint64_t at, uint64_t *value) {
+  return tfp_win_read(at, value, sizeof *value) && *value >= 65536;
+}
+
+static uint64_t render_camera_object(uint64_t world, uint64_t camera, uint64_t graph) {
+  const uint64_t exe = tfp_win_exe();
+  uint64_t app, manager, table, game_scene, render = 0, owner, sparse, slots, object, vtable;
+  uint32_t rows, mask, mapped, kind, render_graph, host_graph, camera_id;
+  if (!render_camera_pointer(exe + 0x1a10208, &app) || !render_camera_pointer(app + 0x338, &manager) ||
+      !render_camera_pointer(manager + 0x1490, &table) || !tfp_win_read(manager + 0x1488, &rows, 4) ||
+      !rows || rows > 64 || !render_camera_pointer(world + 0x2301f8, &game_scene) ||
+      !tfp_win_read(camera + 4, &camera_id, 4) || camera_id == UINT32_MAX) return 0;
+  for (uint32_t i = 0; i < rows; ++i) {
+    const uint64_t at = table + 32u*i;
+    uint64_t row_world, row_scene;
+    if (!tfp_win_read(at, &row_world, 8)) return 0;
+    if (row_world != world) continue;
+    if (render || !render_camera_pointer(at + 8, &render) || !render_camera_pointer(at + 16, &row_scene) ||
+        row_scene != game_scene) return 0;
+  }
+  if (!render || !render_camera_pointer(render + 0x150, &owner) || !tfp_win_read(owner + 0x40, &mask, 4) ||
+      !mask || mask > 0x3fffff || (mask & (mask + 1)) ||
+      !render_camera_pointer(render + 0x1c0, &sparse) ||
+      !tfp_win_read(sparse + 4u*(camera_id & mask), &mapped, 4) || mapped > mask ||
+      !render_camera_pointer(render + 0x170, &slots) || !render_camera_pointer(slots + 8u*mapped, &object) ||
+      !render_camera_pointer(object, &vtable) || vtable != exe + 0x166aa70 ||
+      !tfp_win_read(object + 8, &kind, 4) || kind != 4 ||
+      !tfp_win_read(object + 0x14, &render_graph, 4) ||
+      !tfp_win_read(graph + 4, &host_graph, 4) || render_graph != host_graph) return 0;
+  return object;
+}
+
+/* The renderer obtains the camera node from the packed graph, then
+ * composes the camera's native local transform into that node. Carry a
+ * submitted eye only into the update of that particular camera and
+ * its matching native packet. */
+enum {
+  RENDER_CAMERA_UPDATE = 0x4cfe40,
+  RENDER_CAMERA_CALL = 0x1ead16,
+  RENDER_CAMERA_RETURN = RENDER_CAMERA_CALL + 5,
+  RENDER_CAMERA_VTABLE = 0x166aa70,
+  RENDER_CAMERA_NODE = 0x10,
+  RENDER_CAMERA_GRAPH_ID = 0x14,
+  RENDER_CAMERA_GRAPH = 0x18,
+  RENDER_GRAPH_MATRICES = 0x18,
+  RENDER_CAMERA_LOCAL_POS = 0x268,
+};
+typedef void (*RenderCameraUpdate)(void *, float, float, float);
+typedef struct RenderCameraCarry {
+  uint64_t object, graph, frame, time;
+  uint32_t graph_id;
+  float raw[3], held[3];
+} RenderCameraCarry;
+/* The loader retains the address of the original slot for hook chaining. */
+static void *render_camera_original;
+static volatile LONG64 render_camera_offer_frame;
+static SRWLOCK render_camera_lock = SRWLOCK_INIT;
+static RenderCameraCarry render_camera_carry[2];
+enum { RC_PUBLISHED, RC_CONSUMED, RC_RESTORED, RC_DIFFERENT, RC_FAULT, RC_BUSY, RC_COUNTS };
+static volatile LONG render_camera_stats[RC_COUNTS];
+
+static void render_camera_offer(const TfpCameraDrawEntry *entry) {
+  if (!render_camera_original) return;
+  RenderCameraCarry carry = {0};
+  carry.object = render_camera_object(entry->world, entry->camera, entry->graph);
+  if (!carry.object || !tfp_win_read(carry.object + RENDER_CAMERA_GRAPH, &carry.graph, 8) || !carry.graph ||
+      !tfp_win_read(entry->graph + 4, &carry.graph_id, 4)) return;
+  carry.frame = (uint64_t)InterlockedCompareExchange64(&skin_frame, 0, 0);
+  carry.time = GetTickCount64();
+  memcpy(carry.raw, entry->raw, sizeof carry.raw);
+  memcpy(carry.held, entry->held, sizeof carry.held);
+  if (!TryAcquireSRWLockExclusive(&render_camera_lock)) {
+    InterlockedIncrement(&render_camera_stats[RC_BUSY]);
+    return;
+  }
+  render_camera_carry[carry.frame & 1] = carry;
+  InterlockedExchange64(&render_camera_offer_frame, (LONG64)carry.frame);
+  InterlockedIncrement(&render_camera_stats[RC_PUBLISHED]);
+  ReleaseSRWLockExclusive(&render_camera_lock);
+}
+
+static bool render_camera_position(void *camera, float raw[3], float held[3]) {
+  const uint8_t *object = camera;
+  uint64_t table, graph, matrices;
+  uint32_t kind, node, graph_id;
+  float packed[12];
+  memcpy(&table, object, 8);
+  memcpy(&kind, object+8, 4);
+  memcpy(&node, object+RENDER_CAMERA_NODE, 4);
+  memcpy(&graph_id, object+RENDER_CAMERA_GRAPH_ID, 4);
+  memcpy(&graph, object+RENDER_CAMERA_GRAPH, 8);
+  if (table != tfp_win_exe() + RENDER_CAMERA_VTABLE || kind != 4 || node != 0 || !graph) return false;
+  memcpy(&matrices, (const uint8_t *)(uintptr_t)graph + RENDER_GRAPH_MATRICES, 8);
+  if (!matrices) return false;
+  memcpy(packed, (const void *)(uintptr_t)matrices, sizeof packed);
+  float eye[3];
+  TfpGraftMatrix packed_pose = {0};
+  packed_pose.values[15] = 1;
+  for (unsigned row = 0; row < 3; ++row) {
+    eye[row] = packed[4*row + 3];
+    for (unsigned col = 0; col < 4; ++col)
+      packed_pose.values[4*col + row] = packed[4*row + col];
+  }
+  if (!tfp_graft_rigid(&packed_pose)) return false;
+
+  const uint64_t frame = (uint64_t)InterlockedCompareExchange64(&skin_frame, 0, 0);
+  const uint64_t time = GetTickCount64();
+  RenderCameraCarry carry = {0};
+  bool found = false;
+  for (unsigned i = 0; i < 2 && !found; ++i) {
+    RenderCameraCarry *slot = &render_camera_carry[(frame - i) & 1];
+    if (slot->object != (uint64_t)(uintptr_t)camera || slot->graph != graph || slot->graph_id != graph_id ||
+        slot->frame != frame - i || time < slot->time || time - slot->time > 55) continue;
+    if (memcmp(slot->raw, eye, sizeof eye)) {
+      InterlockedIncrement(&render_camera_stats[RC_DIFFERENT]);
+      continue;
+    }
+    carry = *slot;
+    slot->object = 0;
+    found = true;
+  }
+  if (!found) return false;
+
+  memcpy(raw, object+RENDER_CAMERA_LOCAL_POS, sizeof carry.raw);
+  for (unsigned axis = 0; axis < 3; ++axis) {
+    if (!isfinite(raw[axis])) return false;
+    held[axis] = raw[axis];
+    for (unsigned row = 0; row < 3; ++row)
+      held[axis] += packed[4*row + axis]*(carry.held[row] - eye[row]);
+    if (!isfinite(held[axis])) return false;
+  }
+  memcpy((uint8_t *)camera+RENDER_CAMERA_LOCAL_POS, held, sizeof carry.held);
+  return true;
+}
+
+static __declspec(noinline) void render_camera_detour(void *camera, float width, float height, float aspect) {
+  const uint64_t from = (uint64_t)(uintptr_t)_ReturnAddress();
+  const RenderCameraUpdate original = (RenderCameraUpdate)(uintptr_t)render_camera_original;
+  const uint64_t offered = (uint64_t)InterlockedCompareExchange64(&render_camera_offer_frame, 0, 0);
+  const uint64_t frame = (uint64_t)InterlockedCompareExchange64(&skin_frame, 0, 0);
+  if (!offered || frame < offered || frame - offered > 1 ||
+      !camera || from != tfp_win_exe() + RENDER_CAMERA_RETURN || !InterlockedCompareExchange(&armed, 0, 0)) {
+    original(camera, width, height, aspect);
+    return;
+  }
+  float raw[3], held[3];
+  bool changed = false;
+  const bool locked = TryAcquireSRWLockExclusive(&render_camera_lock);
+  if (locked) {
+    __try { changed = render_camera_position(camera, raw, held); }
+    __except (EXCEPTION_EXECUTE_HANDLER) { InterlockedIncrement(&render_camera_stats[RC_FAULT]); }
+    if (changed) InterlockedIncrement(&render_camera_stats[RC_CONSUMED]);
+    else ReleaseSRWLockExclusive(&render_camera_lock);
+  }
+  __try { original(camera, width, height, aspect); }
+  __finally {
+    if (changed) {
+      __try {
+        uint8_t *local = (uint8_t *)camera + RENDER_CAMERA_LOCAL_POS;
+        if (!memcmp(local, held, sizeof held)) {
+          memcpy(local, raw, sizeof raw);
+          InterlockedIncrement(&render_camera_stats[RC_RESTORED]);
+        }
+      } __except (EXCEPTION_EXECUTE_HANDLER) { InterlockedIncrement(&render_camera_stats[RC_FAULT]); }
+      ReleaseSRWLockExclusive(&render_camera_lock);
+    }
+  }
+}
+
+bool tfp_render_slot_render_camera_hooked(void) { return render_camera_original != NULL; }
+void tfp_render_slot_render_camera_totals(unsigned out[6]) {
+  for (unsigned i = 0; i < RC_COUNTS; ++i)
+    out[i] = (unsigned)InterlockedCompareExchange(&render_camera_stats[i], 0, 0);
+}
+
+const char *tfp_render_slot_start_render_camera(HfMod *mod) {
+  static const uint8_t entry[] = {0x48,0x8b,0xc4,0x55,0x53,0x48,0x8d,0xa8,0xf8,0xfe,0xff,0xff,
+                                  0x48,0x81,0xec,0xf8,0x01,0x00,0x00};
+  static const uint8_t call[] = {0xe8,0x25,0x51,0x2e,0x00,0x83,0xbe,0x30,0x01,0x00,0x00,0x00};
+  const uintptr_t exe = tfp_win_exe(), function = exe + RENDER_CAMERA_UPDATE, caller = exe + RENDER_CAMERA_CALL;
+  uint8_t saved[sizeof entry], live[sizeof entry], site[sizeof call], live_site[sizeof call];
+  if (!hf || !hf->hook || !hf->read_code || !mod || !exe ||
+      !tfp_win_executable(function) || !tfp_win_executable(caller) ||
+      hf->read_code(function, saved, sizeof saved) || hf->read(function, live, sizeof live) ||
+      hf->read_code(caller, site, sizeof site) || hf->read(caller, live_site, sizeof live_site) ||
+      memcmp(saved, entry, sizeof entry) || memcmp(live, entry, sizeof entry) ||
+      memcmp(site, call, sizeof call) || memcmp(live_site, call, sizeof call))
+    return "renderer camera update does not match build 25480438";
+  if (hf->hook(mod, function, (void *)render_camera_detour, &render_camera_original) || !render_camera_original)
+    return "HellForge refused the renderer camera update hook";
+  return NULL;
+}
+
 /* ---- the function in the slot (host:364-429) ---- */
 static __declspec(noinline) void render_thunk(void *world, void *camera, void *viewport, const float *optional4, void *opaque5, const void *opaque6,
                                               uint32_t opaque7, uint32_t opaque8) {
@@ -1061,6 +1255,7 @@ static __declspec(noinline) void render_thunk(void *world, void *camera, void *v
         eye_held = true;
         ++camera_entries;
       }
+      if (eye_held && !swap_exit) render_camera_offer(&eye);
       if (camera_probe) camera_probe((uint64_t)(uintptr_t)world, (uint64_t)(uintptr_t)camera);
       InterlockedIncrement(&miss_draws);
       if (drawn.missed) InterlockedIncrement(&miss_missed);

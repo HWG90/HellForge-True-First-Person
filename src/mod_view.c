@@ -848,6 +848,16 @@ static void draw_view_sample(uint64_t world, uint64_t camera) {
 }
 
 static void draw_view_note(void) {
+  if (hand_trace) {
+    static unsigned reported[6];
+    unsigned total[6];
+    tfp_render_slot_render_camera_totals(total);
+    if (memcmp(total, reported, sizeof total)) {
+      say("RenderCameraCarry: offered=%u consumed=%u restored=%u different=%u faults=%u busy=%u",
+          total[0],total[1],total[2],total[3],total[4],total[5]);
+      memcpy(reported, total, sizeof total);
+    }
+  }
   if (hand_trace && draw_entry_enabled) {
     static unsigned reported;
     unsigned held, restored;
@@ -1222,6 +1232,11 @@ static void arms_start(void) {
   if (swap_sleeves_on) tfp_render_slot_set_visibility_restore(restore_swap_sleeves, swap_sleeves_pending);
   if (hand_trace) tfp_render_slot_set_camera_probe(draw_view_sample);
   tfp_render_slot_set_camera_entry_enabled(draw_entry_enabled);
+  if (draw_entry_enabled) {
+    const char *camera_consumer = tfp_render_slot_start_render_camera(owner);
+    if (camera_consumer) say("Refused: render camera correction: %s", camera_consumer);
+    else say("Ready: render camera continuity at the primary view update");
+  }
   tfp_arm_drive_set_bend(arms_bend);
   tfp_arm_drive_set_reach_style(TFP_REACH_POLE, TFP_REACH_NATURAL_HOLD, TFP_REACH_THUMB_FORWARD); /* round 70 */
   {
@@ -3541,6 +3556,7 @@ __declspec(dllexport) int hellforge_mod_unload(const HfApi *api, HfMod *mod, uin
     if (!why) why = tfp_arm_drive_held(); /* joint values can only be put back from the game thread */
   }
   unsigned render_restored = 0;
+  if (!why && tfp_render_slot_render_camera_hooked()) why = "the render camera continuity hook stays for the session";
   if (!why && casing_update_hooked) why = "the casing alignment trial's renderer hooks stay for the session";
   if (!why && tfp_render_slot_carry_hooked()) why = "the carry pool trial's renderer hook stays for the session";
   if (!why) {

@@ -1202,8 +1202,29 @@ At 90° and 30 FPS, the fitted Adjudicator matched the submitted eye
 on the first rendered draw of all four stationary and diagonal rifle
 returns, with Steady Arms on and off. The control's rendered eye was
 241–286 mm from the submitted eye on those draws. The largest stationary
-step estimated from the game window fell from 259–270 mm to 18 mm or
+fore-aft step estimated from the game window fell from 259–270 mm to 18 mm or
 less. All four first support-arm draws had zero sampled wrist mismatch.
 The renderer applied and restored all 32 offered corrections.
 [Quarter-speed comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/render-camera-continuity.clLuwR/camera-return-comparison.mp4) ·
 [Render measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/render-camera-continuity.clLuwR/renderer-comparison.txt)
+
+At 60 FPS, the fitted Adjudicator and Liberator were each tested at
+the hip and during diagonal movement, with Steady Arms on and off.
+All 31 matched rendered corrections agreed with their submitted
+eye positions at the recorded precision. The largest stationary
+fore-aft step estimated from the four clips was 15 mm. The renderer applied
+and restored 69 corrections during the session. One of 35 wrist
+samples on the Adjudicator's moving return with Steady Arms on
+measured 10.7 mm of mismatch, and the other 34 stayed within 10 mm.
+Each of the seven other first draws stayed within 10 mm.
+[60 FPS camera measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/render-camera-continuity-60.80jsfK/camera-summary.json) ·
+[First support-arm draws](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/render-camera-continuity-60.80jsfK/first-arm-draw.json)
+
+The regular build also loaded the renderer correction at startup
+with diagnostic flags off. On the four fitted Adjudicator returns
+at 30 FPS, independent reads saw the renderer update to the submitted
+eye while the packed graph still held a position 245–284 mm away.
+The wrist capture found no completed return draw with three or more
+samples above 10 mm of mismatch.
+[Regular-build comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/render-camera-continuity-regular.8QRdkA/standalone-camera-comparison.mp4) ·
+[Independent camera measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/render-camera-continuity-regular.8QRdkA/regular-camera-results.json)
