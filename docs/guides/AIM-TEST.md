@@ -3215,3 +3215,38 @@ because the harness does not support it.
 [Third-person landing](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-matrix.h1lGBtW5/smission-native-drop/landing-sheet.jpg) ·
 [Death and reinforcement](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-matrix.h1lGBtW5/smission/death-respawn-00-sheet.jpg) ·
 [Local RC80 candidate receipt](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-matrix.h1lGBtW5/packages/package-receipt.json)
+
+#### Level view after a first-person hellpod landing
+
+On the first drop from the ship, the avatar appears with a normal camera for
+one frame, and True First Person enters native first person on it. On the
+next frame the hellpod camera (kind 10) goes on top. The lease ends without
+the game's first-person exit, and that exit is the only code that unlinks the
+camera unit from the first-person rig's eye (node 50). The camera stays a
+child of a rig left at the staging altitude, so the drop is viewed from
+above the clouds. At landing, the new first-person request seeds its look
+from that composed camera matrix, so the view and rifle start pitched 66–79°
+up. A reinforcement pod has no such frame, so it was always level.
+
+The fix: when another camera request replaces the lease's request without
+the game's exit, and the camera is still linked to the rig's eye, the mod
+makes the same unlink call the game's exit makes (camera context +0x180,
+unit +8). It then checks that the parent cleared and logs
+`Camera: unlinked from the first-person rig's eye after kind N replaced the
+native request without the game's exit`. The hold probe line now ends with
+`camera_pitch`.
+
+Two first-person drops on the a684295a build both showed the normal hellpod
+camera on the way down. The camera was unlinked when the pod request took
+over, and the landing entry started at -12° and -8° pitch (it had been +66°).
+In the same runs, a death with the automatic reinforcement landed level, an
+abandon back to the ship stayed in first person and level, and a sidearm swap
+and return to the rifle after landing drew both weapons normally. RC79 was
+restored afterwards with the fitted Adjudicator (30 + 1, 8 spares).
+
+[Drop 1 descent](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/landing-pitch/work/tests/landing-pitch-live/fixed-full/sheet-drop-00.jpg) ·
+[Drop 1 landing to death](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/landing-pitch/work/tests/landing-pitch-live/fixed-full/sheet-death-respawn-00.jpg) ·
+[Reinforcement](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/landing-pitch/work/tests/landing-pitch-live/fixed-full/sheet-death-respawn-01.jpg) ·
+[Ship return](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/landing-pitch/work/tests/landing-pitch-live/fixed-full/sheet-leave-00.jpg) ·
+[Drop 2 landing and swap](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/landing-pitch/work/tests/landing-pitch-live/fixed-drop2/sheet-landing-swap.jpg) ·
+[RC79 restore receipt](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/landing-pitch/work/tests/landing-pitch-live/fixed-drop2/restored-loadout.json)
