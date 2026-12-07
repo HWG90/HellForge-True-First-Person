@@ -2967,3 +2967,25 @@ the garment through the return.
 [All six comparison rows](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/return-visibility-right-sleeve.hsqRLw/visibility-groups-120.jpg) ·
 [Draw masks, identities, restores and camera motion](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/return-visibility-right-sleeve.hsqRLw/mask-review.json) ·
 [Capture identity and fitting checks](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/return-visibility-right-sleeve.hsqRLw/capture-verification.json)
+
+#### Moving the right inner sleeve's collar during the return
+
+A diagnostic build lowered the right inner sleeve at its
+two named collar links during the incoming shoulder-Aim
+carry. It used the existing collar pose writer and eased
+the links back to their native positions. The sleeve
+kept its usual camera visibility.
+
+The fitted Liberator ran five returns at the 120 FPS cap.
+Both unmodified takes showed the flash. The 70 mm and
+140 mm collar adjustments cleared it in Steady Arms-on
+takes. A 140 mm take with Steady Arms off also cleared
+it. The trace showed two held collar nodes throughout
+the 26 logged correction draws of each adjusted take.
+The five peak rendered camera steps were 17.4–17.6 mm.
+The arm-drive suite and collar fixture passed.
+
+[Unmodified return and 70 mm collar replay side by side](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/right-sleeve-collar-pose.9Ck8H8/control-first-and-drop-seven.mp4) ·
+[Five capture comparisons](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/right-sleeve-collar-pose.9Ck8H8/visibility-groups-120.jpg) ·
+[Collar and camera measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/right-sleeve-collar-pose.9Ck8H8/collar-review.json) ·
+[Capture identity and fitting checks](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/right-sleeve-collar-pose.9Ck8H8/capture-verification.json)
