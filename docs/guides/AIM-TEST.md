@@ -1495,6 +1495,42 @@ within 0.061° of the native pose.
 [Per-draw camera speed](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/stalwart-interrupt-paced-release.BzkJLX/paced-return-comparison.json) ·
 [Patched reload measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/stalwart-interrupt-paced-release.BzkJLX/stalwart-interrupted-results.json)
 
+#### Shoulder aim during a standing weapon return
+
+In a 30 FPS Stalwart replay, the harness requested Aim 90 ms after
+the native camera returned. The game first reported shoulder aim at
+502 ms with Steady Arms off and 468 ms with it on. The 214–232 ms
+position carry had already ended. The command timestamp preceded
+Wine input-helper startup, so it did not establish when Aim went down.
+[Stalwart timing and draw measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/stalwart-early-shoulder-return.QXeKCJ/stalwart-early-aim-results.json)
+
+The fitted Liberator test held diagonal movement at 30 FPS and drew
+the rifle from the sidearm. In each Steady Arms setting, Aim was
+already held before the switch or pressed 320 or 440 ms after the
+slot key in the same input script. The game reported shoulder aim on
+the first native rifle draw in all six takes. The camera carried
+57–70 mm of along-stride offset, with a scheduled release of
+132–138 ms. The carry was applied on three to four following draws.
+All four attachments and the rifle's ammunition were verified before
+and after the takes.
+
+Camera rotation changed by at most 0.56° per draw at attachment and
+0.42° around Aim release. In the queued cases, Aim release coincided
+with the last part of the carry, and the camera's per-draw travel
+differed from the body's by at most 9.9 mm across the release draw and
+the next three. In the four later releases that difference stayed
+within 1.1 mm. The draw-hook positions were matched to the renderer
+by pose because the readback could publish one counter increment
+later. Matching positions agreed within 0.01 mm.
+
+The matrix covers Aim held at attachment and released as the carry
+ends or afterward. To exercise Aim first taking effect during the
+carry, place the input later in the same slot-switch script and
+verify that the native shoulder flag changes between the first and
+last applied carry draws.
+[Six-take shoulder aim comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-early-shoulder-return.xcUPcw/liberator-shoulder-return-comparison.mp4) ·
+[Native aim timing and renderer measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-early-shoulder-return.xcUPcw/liberator-early-aim-results.json)
+
 ### Moving Liberator ejection on the integrated renderer build
 
 The fitted AR-23 fired eight ten-round bursts in Riggs’ Room with
