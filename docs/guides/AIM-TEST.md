@@ -3031,3 +3031,44 @@ scene-stage code is a diagnostic build.
 [Scene-stage collar and camera trace](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/right-sleeve-collar-scene.BJJTYj/collar-review.json) ·
 [Ordinary reload and Aim-release controls](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/right-sleeve-collar-scene.BJJTYj/no-swap-review.json) ·
 [Capture identity and fitting checks](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/right-sleeve-collar-scene.BJJTYj/capture-verification.json)
+
+
+#### Regular-rig collar fix at 30 and 120 FPS
+
+Commit `e1ce84f` applies the 140 mm correction to the right inner
+sleeve’s two collar links before the engine queues the scene’s skin
+matrices. It follows the correction through preparation and blends
+back to the native pose. The trigger requires a recent local weapon
+swap out of the head camera and a return to the same player's native
+shoulder aim in the same render world. The existing camera carry
+continues through the return.
+
+At 90° in Riggs’ Room, all 80 captured frames around the four fitted
+Liberator returns stayed clear of the right-edge sleeve flash. The
+same default DLL ran at both frame caps with Steady Arms on and off.
+The 120 FPS Steady Arms-on capture had gaps up to 16.7 ms. The trace
+held two collar links on six scene samples per return at 30 FPS and
+on 26 scene samples per return at 120 FPS. Peak rendered eye steps
+were 74.85–75.78 mm at 30 FPS and 17.24–17.31 mm at 120 FPS. Each
+resumed reload finished at 31 rounds with its four attachments
+fitted.
+
+At both caps, a forward-right uninterrupted reload spent one spare
+magazine and finished at 31 rounds. It and an ordinary shoulder-aim
+release triggered zero collar corrections. The Feel build and
+arm-drive, arm-piece, write-point and engine binder fixtures passed.
+Wider FOV and other outfits still need a live check on this DLL.
+
+[30 FPS slow-motion comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/right-sleeve-regular-30.cqmxuum1/liberator-return-comparison.mp4) ·
+[30 FPS collar and camera measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/right-sleeve-regular-30.cqmxuum1/collar-review.json) ·
+[120 FPS collar and camera measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/right-sleeve-regular-120.wjnxud35/collar-review.json) ·
+[120 FPS Steady Arms on](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/right-sleeve-regular-120.wjnxud35/liberator/faster/steady-on/all-return-frames.jpg) ·
+[120 FPS Steady Arms off](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/right-sleeve-regular-120.wjnxud35/liberator/faster/steady-off/all-return-frames.jpg) ·
+[120 FPS reload and ordinary aim release](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/right-sleeve-regular-120.wjnxud35/normal-reload-and-aim-release.jpg)
+
+Both candidate sessions exited cleanly and restored RC79 in Riggs’
+Room. The final loadout check verified the fitted Adjudicator with
+30 rounds, a chambered round and eight spare magazines.
+
+[Restored RC79 session](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/right-sleeve-regular-120.wjnxud35/restored-ready.json) ·
+[Restored fitted loadout](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/right-sleeve-regular-120.wjnxud35/restored-loadout.json)
