@@ -3223,12 +3223,12 @@ static bool pace_draw_entry(Policy *p, double tick, TfpCameraDrawEntry *entry,
   draw_move.shoulder = p->shoulder;
   /* Release over at least four recent draw intervals. */
   draw_move.follow_ms = fmin(slow_draw ? 4*CROUCH_ENTRY_DRAW_MS : 96.0, fmax(42.0, 4*previous_dt));
-  if (!slow_draw && standing_stride) {
-    /* A large offset over four short draws can add a second lurch. The
-     * cubic fade peaks at 1.5 times its average speed. Keep that peak
-     * near a fifth of the measured pace, with a bounded lifetime. */
+  if (long_stride || (!slow_draw && standing_stride)) {
+    /* Releasing a large offset in four draws can add a second lurch.
+     * The cubic fade peaks at 1.5 times its average speed. Keep that
+     * peak near a fifth of the measured pace, with a bounded lifetime. */
     const double paced_ms = 1.5 * extra / (.22 * draw_move.speed);
-    draw_move.follow_ms = fmin(125.0, fmax(draw_move.follow_ms, paced_ms));
+    draw_move.follow_ms = fmin(long_stride ? 240.0 : 125.0, fmax(draw_move.follow_ms, paced_ms));
   }
   return true;
 }

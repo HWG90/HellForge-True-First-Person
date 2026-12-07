@@ -1458,6 +1458,43 @@ the written elbow moved 15.0 mm from the preceding draw.
 [Cover, belt exchange, and wrist measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-stalwart-diagonal-reload.c35Fhh/stalwart-moving-belt-results.json) ·
 [Trigger elbow timing](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-stalwart-diagonal-reload.c35Fhh/trigger-elbow-reload-timing.json)
 
+#### Switching to the sidearm after the Stalwart box mounts
+
+At 30 FPS, the fitted Stalwart accepted a chambered reload while
+moving diagonally in both Steady Arms settings. The replacement box
+mounted at 1.97 s. The player switched to the sidearm about half a
+second later, reversed the diagonal, drew the Stalwart again, and
+resumed Reload. Both the stowed gun and the returned gun still held
+one chambered round. The spare count changed only when the reload
+finished at 251 rounds. Both takes fired the next shot.
+
+The first resumed draw showed the cover closed. The native animation
+reopened it over six draws, mounted a fresh box object, and completed
+the reload in 2.77 s. The submitted cover followed the evaluated
+cover through both phases within 0.067°. The support wrist held within
+0.10 mm of the incoming animation with Steady Arms on.
+[Interrupted reload footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-stalwart-interrupted-belt.MT05Ow/stalwart-interrupted-belt-reload.mp4) ·
+[Cover, box and ammunition measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-stalwart-interrupted-belt.MT05Ow/stalwart-interrupted-results.json)
+
+The game advanced the body about 122.6 mm per draw through the return.
+The displayed camera advanced up to 153.9–156.4 mm on the following
+draws as the renderer released the carried offset. The standing-stride
+release now accounts for both offset size and measured draw speed at
+slow frame rates. The native fixture repeats the full 123 mm carry and
+checks the release against the preceding stride and the parent pose.
+
+In the matched replay, the 118–121 mm offsets eased out over 213–228 ms
+and appeared on six following draws in both takes. Peak early camera
+speed fell from 4.55 to 4.23 m/s with Steady Arms off and from 4.64 to
+4.15 m/s with it on. The peaks were still 12% and 22% above the preceding
+camera pace. The release had cleared by the seventh following draw,
+with no faster step through the ninth. Ammunition and cover sequencing
+matched the earlier takes. The renderer's cover difference stayed
+within 0.061° of the native pose.
+[Slowed camera return comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/stalwart-interrupt-paced-release.BzkJLX/stalwart-swap-camera-pacing.mp4) ·
+[Per-draw camera speed](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/stalwart-interrupt-paced-release.BzkJLX/paced-return-comparison.json) ·
+[Patched reload measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/stalwart-interrupt-paced-release.BzkJLX/stalwart-interrupted-results.json)
+
 ### Moving Liberator ejection on the integrated renderer build
 
 The fitted AR-23 fired eight ten-round bursts in Riggs’ Room with

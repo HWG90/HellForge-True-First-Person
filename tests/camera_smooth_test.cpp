@@ -507,6 +507,13 @@ int main() {
     fresh(true, true);
     const float stride = scenario.stride;
     const float attach_stride = stride * scenario.attach_ratio;
+    // The full 123 mm carry at 30 FPS must release over about 227 ms
+    // to keep the added speed near a fifth of the measured stride.
+    const double release_ms = stride > .08f ? 227.0 : 133.2;
+    const auto carry_weight = [release_ms](double age) {
+      const float t = (float)(age/release_ms);
+      return 1 - t*t*(3-2*t);
+    };
     const float attached_x = 3+6*stride+attach_stride;
     Game g; g.pose(3, -2, .5f, 0, 1.5f); g.look(0, 0); g.hip(); g.begin();
     const uint64_t world = W.a[A_SETTINGS], camera = W.a[A_CAMERA];
@@ -540,8 +547,9 @@ int main() {
     const float raw[] = {g.shown[0]+stride, g.shown[1], g.shown[2]};
     std::memcpy(rendered, raw, sizeof raw);
     CHECK(tfp_camera_draw_entry_begin(world, camera, &entry) == held);
+    const float first_remaining = raw[0] - rendered[0];
     if (held) {
-      CHECK(std::fabs(raw[0]-rendered[0]-attach_stride*.84375f) < .001f);
+      CHECK(std::fabs(first_remaining-attach_stride*carry_weight(33.3)) < .001f);
       CHECK(tfp_camera_draw_entry_end(&entry));
     }
     CHECK(std::memcmp(rendered, raw, sizeof raw) == 0);
@@ -568,7 +576,9 @@ int main() {
       const bool continued = tfp_camera_draw_entry_begin(world, camera, &entry);
       CHECK(continued == (scenario.mask == 2 && !scenario.changed_weapon && scenario.parent != Unmatched));
       if (continued) {
-        CHECK(std::fabs(next[0]-rendered[0]-attach_stride*.5f-dx) < .001f);
+        const float second_remaining = next[0] - rendered[0] - dx;
+        CHECK(std::fabs(second_remaining-attach_stride*carry_weight(66.6)) < .001f);
+        if (stride > .08f) CHECK(first_remaining-second_remaining <= .22f*stride + .001f);
         CHECK(std::fabs(next[1]-rendered[1]-dy) < .001f);
         CHECK(tfp_camera_draw_entry_end(&entry));
       }
@@ -587,9 +597,10 @@ int main() {
         const bool eased = tfp_camera_draw_entry_begin(world, camera, &entry);
         CHECK(eased == (33.3 + scenario.late_draw_ms <= 50.0));
         if (eased) {
-          const float t = (float)((99.9 + scenario.late_draw_ms) / 133.2);
-          const float carry = 1 - t*t*(3-2*t);
-          const float rebase_t = (t-.625f)/.375f;
+          const auto age = 99.9 + scenario.late_draw_ms;
+          const float t = (float)(age/release_ms);
+          const float carry = carry_weight(age);
+          const float rebase_t = std::fmax(0.f, (t-.625f)/.375f);
           const float rebase = 1 - rebase_t*rebase_t*(3-2*rebase_t);
           CHECK(std::fabs(easing[0]-rendered[0]-attach_stride*carry-.020f*rebase) < .001f);
           CHECK(std::fabs(easing[1]-rendered[1]-.015f*rebase) < .001f);
