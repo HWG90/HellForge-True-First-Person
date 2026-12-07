@@ -1360,7 +1360,51 @@ static bool penetrator_clearance_stays_with_the_magazine(void) {
   return !memcmp(start, pose, sizeof pose);
 }
 
+static bool support_redraw_follows_the_returning_weapon(void) {
+  Units u = {.world=1, .body=2, .rig=3, .avatar=4, .body_ref=5, .rig_ref=6, .weapon_ref=7};
+  TfpSnapshot s = {.request_local=true, .avatar=4, .body=5, .viewmodel=6};
+  tfp_arm_drive_reset_carry();
+  if (advance_support_redraw(&u, &s, 1000)) return false;
+
+  /* The sidearm never finishes drawing. The same rifle returns in shoulder aim. */
+  s.weapon_transition = true;
+  note_support_draw_interruption(&s, u.world, 1020);
+  s.weapon_transition = false;
+  s.shoulder_aim = true;
+  for (unsigned i = 0; i < REDRAW_POOL_PASSES; ++i)
+    if (!advance_support_redraw(&u, &s, 1040 + i) || !redraw_pose.prime_pending) return false;
+  if (advance_support_redraw(&u, &s, 1050)) return false;
+
+  /* A completed swap still refreshes while in the native scope. */
+  s.shoulder_aim = false;
+  s.aiming = true;
+  ++u.weapon_ref;
+  if (!advance_support_redraw(&u, &s, 1055) || !redraw_pose.prime_pending) return false;
+  s.reloading = true;
+  if (advance_support_redraw(&u, &s, 1060) || redraw_pose.prime_pending) return false;
+  s.reloading = false;
+
+  /* An old interruption or one on another rig cannot prime this rig. */
+  s.weapon_transition = true;
+  ++s.viewmodel;
+  note_support_draw_interruption(&s, u.world, 1080);
+  --s.viewmodel;
+  s.weapon_transition = false;
+  if (advance_support_redraw(&u, &s, 1090)) return false;
+  s.weapon_transition = true;
+  note_support_draw_interruption(&s, u.world, 1100);
+  s.weapon_transition = false;
+  if (advance_support_redraw(&u, &s, 1090 + REDRAW_AVATAR_TIMEOUT_MS + 1)) return false;
+  ++u.weapon_ref;
+  ++u.rig;
+  return advance_support_redraw(&u, &s, 1100 + REDRAW_AVATAR_TIMEOUT_MS) && !redraw_pose.prime_pending;
+}
+
 int main(void) {
+  if (!support_redraw_follows_the_returning_weapon()) {
+    fputs("The support redraw missed an aimed return or primed an unverified rig.\n", stderr);
+    return 1;
+  }
   if (!pump_return_continues_from_drawn_wrist()) {
     fputs("The pump grip return swung away from the last displayed wrist.\n", stderr);
     return 1;

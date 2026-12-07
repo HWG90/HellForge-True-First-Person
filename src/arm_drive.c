@@ -6776,6 +6776,14 @@ static bool magazine_lift_enabled;
 static TfpCarryAddWorker magazine_add_worker;
 static MagazineLift magazine_lift;
 static MagazineSeat magazine_seat;
+typedef struct {
+  uintptr_t world, body, rig;
+  uint32_t avatar, body_ref, weapon, rig_ref;
+  uint64_t seen_at;
+  unsigned passes;
+  bool interrupted, prime_pending;
+} SupportRedraw;
+static SupportRedraw redraw_pose;
 static uint32_t lift_queue_counts[TFP_LIFT_COUNT];
 static const float magazine_wrist_contact[3] = {-.048748f,-.054618f,-.149569f};
 
@@ -6788,6 +6796,7 @@ void tfp_arm_drive_set_magazine_lift(bool enabled, TfpCarryAddWorker add_worker)
   magazine_add_worker = add_worker;
   magazine_lift = (MagazineLift){0};
   magazine_seat = (MagazineSeat){0};
+  redraw_pose = (SupportRedraw){0};
 }
 static void reset_carry_pose(void) {
   carry_anchor = (TfpCarryAnchor){0};
@@ -6796,6 +6805,7 @@ static void reset_carry_pose(void) {
 void tfp_arm_drive_reset_carry(void) {
   reset_carry_pose();
   magazine_seat = (MagazineSeat){0};
+  redraw_pose = (SupportRedraw){0};
 }
 
 static bool carry_pool_graph(uintptr_t owner, const uint8_t *moves,
@@ -7205,31 +7215,46 @@ static TfpCarryTrialResult magazine_lift_pool(const Units *u, const TfpSnapshot 
 /* A weapon change can publish one of the worn pieces before its rig.
  * Refresh the pending support-arm copies from the evaluated local pose. */
 enum { REDRAW_UPPER_ARM = 10, REDRAW_POOL_PASSES = 3, REDRAW_AVATAR_TIMEOUT_MS = 1500 };
-static struct {
-  uintptr_t world, body;
-  uint32_t avatar, weapon, rig;
-  uint64_t seen_at;
-  unsigned passes;
-  bool prime_pending;
-} redraw_pose;
 
-static void refresh_redrawn_support_arm(const Units *u, const TfpSnapshot *s, uint64_t now, TfpCarryIndexedWriter writer) {
-  const bool continuing = redraw_pose.world == u->world && redraw_pose.body == u->body &&
-      redraw_pose.avatar == u->avatar && now >= redraw_pose.seen_at && now - redraw_pose.seen_at <= REDRAW_AVATAR_TIMEOUT_MS;
-  if (!continuing || redraw_pose.weapon != u->weapon_ref) {
-    redraw_pose.passes = continuing && redraw_pose.weapon ? REDRAW_POOL_PASSES : 0;
-    redraw_pose.prime_pending = redraw_pose.passes && redraw_pose.rig == u->rig_ref;
+static bool support_redraw_continues(const TfpSnapshot *s, uintptr_t world, uint64_t now) {
+  return redraw_pose.weapon && redraw_pose.world == world &&
+      redraw_pose.avatar == s->avatar && redraw_pose.body_ref == s->body &&
+      now >= redraw_pose.seen_at && now - redraw_pose.seen_at <= REDRAW_AVATAR_TIMEOUT_MS;
+}
+
+static void note_support_draw_interruption(const TfpSnapshot *s, uintptr_t world, uint64_t now) {
+  /* A quick return can leave the rig and come back to the same weapon
+   * without a completed draw for the other one. */
+  if (s->request_local && s->weapon_transition && s->viewmodel == redraw_pose.rig_ref &&
+      support_redraw_continues(s, world, now)) redraw_pose.interrupted = true;
+}
+
+static bool advance_support_redraw(const Units *u, const TfpSnapshot *s, uint64_t now) {
+  const bool continuing = support_redraw_continues(s, u->world, now) && redraw_pose.body == u->body;
+  const bool same_rig = redraw_pose.rig == u->rig && redraw_pose.rig_ref == u->rig_ref;
+  if (!continuing || redraw_pose.weapon != u->weapon_ref || redraw_pose.interrupted) {
+    redraw_pose.passes = continuing && (redraw_pose.weapon != u->weapon_ref || same_rig) ? REDRAW_POOL_PASSES : 0;
+    redraw_pose.prime_pending = redraw_pose.passes && same_rig;
+    redraw_pose.interrupted = false;
     redraw_pose.world = u->world;
     redraw_pose.body = u->body;
+    redraw_pose.body_ref = u->body_ref;
     redraw_pose.avatar = u->avatar;
     redraw_pose.weapon = u->weapon_ref;
   }
-  if (redraw_pose.rig != u->rig_ref) redraw_pose.prime_pending = false;
-  redraw_pose.rig = u->rig_ref;
+  if (!same_rig) redraw_pose.prime_pending = false;
+  redraw_pose.rig = u->rig;
+  redraw_pose.rig_ref = u->rig_ref;
   redraw_pose.seen_at = now;
-  if (s->reloading || s->aiming || s->shoulder_aim || s->controller_active) redraw_pose.passes = 0;
-  if (!redraw_pose.passes) return;
+  /* Aiming still uses the evaluated pose. Reload has its own skin writes. */
+  if (s->reloading || s->controller_active) redraw_pose.passes = 0, redraw_pose.prime_pending = false;
+  if (!redraw_pose.passes) return false;
   --redraw_pose.passes;
+  return true;
+}
+
+static void refresh_redrawn_support_arm(const Units *u, const TfpSnapshot *s, uint64_t now, TfpCarryIndexedWriter writer) {
+  if (!advance_support_redraw(u, s, now)) return;
 
   uintptr_t scene, rig_worlds, links, names;
   uint32_t hierarchy[TFP_GRAFT_RIG_NODES], shoulder, hand;
@@ -7295,7 +7320,12 @@ TfpCarryTrialResult tfp_arm_drive_carry_pool(uintptr_t world, uint64_t now, TfpC
   const bool vault = has_snapshot && vault_action_mask(&s) == 0x20;
   const bool bound = has_snapshot && (s.safe || vault) && s.request_local && s.camera_kind == 6 && !s.seated &&
                      prove(world, &s, false, &u) == TFP_ARM_NONE;
-  if (bound && s.safe && magazine_lift_enabled) refresh_redrawn_support_arm(&u, &s, now, writer);
+  if (magazine_lift_enabled) {
+    if (bound && s.safe) refresh_redrawn_support_arm(&u, &s, now, writer);
+    else if (redraw_pose.weapon &&
+             (has_snapshot || tfp_snapshot(mem(), TFP_SNAPSHOT_PLAYER, &s, NULL, 0)))
+      note_support_draw_interruption(&s, world, now);
+  }
   if (!bound || s.weapon_transition) {
     reset_carry_pose();
     return TFP_CARRY_TRIAL_IDLE;

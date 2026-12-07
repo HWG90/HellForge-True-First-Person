@@ -1118,6 +1118,34 @@ worn-wrist mismatch above 10 mm in their sampled draws.
 [Moving Liberator slow motion](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-arm-flash-120.jKJM4e/liberator/steady-on/moving-liberator-return.mp4) ·
 [Measurements around the draw boundary](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-arm-flash-120.jKJM4e/pose-boundary-audit.json)
 
+#### Holding aim and cancelling a sidearm draw
+
+A separate 120 FPS replay found two more stale glove poses on the
+fitted Adjudicator. With Steady Arms off, holding shoulder aim through
+the return displaced the glove by 803 mm. Selecting the rifle again
+before the sidearm finished drawing displaced it by 422 mm. The first
+completed rifle draw showed the mismatch in all 15 and all 12 paired
+samples, respectively.
+
+The support-arm refresh now uses the evaluated pose during aim. It
+also remembers an interrupted weapon transition on the same local rig
+so that returning to the same weapon can refresh the worn pieces.
+Reloads retain their own skin writes. The native fixture covers the
+interrupted swap, aimed returns, expiry, and rig ownership.
+
+The patched build replayed five return sequences with each Steady
+Arms setting at 90°. Nine first completed draws matched at the
+recorded precision, including both previously mismatched returns.
+On the tenth, pressing Aim again as the rifle returned, one sample
+at the end of the draw measured 9.7 mm while the median was 0 mm.
+Across 119 completed draws, eight observations above 10 mm fell at
+the first or last sample of a draw. Each affected draw had a median
+wrist difference of 0 mm. All 16 stationary and strafing aim taps
+registered. The fittings and ammunition were verified after both
+replays.
+[Matched return measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-support-return-fix.o1WY9p/return-comparison.json) ·
+[Patched shoulder-aim return](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-support-return-fix.o1WY9p/adjudicator/steady-off/held-aim-through-swap-slow-motion.mp4)
+
 ### Camera carry through a late draw on the rifle return
 
 The Adjudicator camera trace sampled the active eye just before
