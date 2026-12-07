@@ -509,6 +509,9 @@ void tfp_arm_drive_set_piece_drop(float metres, uint64_t sockets, unsigned piece
 /* Since the last call: driven draws with a node held lower, draws that wrote, records written, pieces refused, records given
  * back; held: records held lower now. */
 typedef struct TfpArmPieceDrop { uint64_t frames, writes, nodes, refused, restored, held; } TfpArmPieceDrop;
+void tfp_arm_drive_set_return_drop(float metres);
+unsigned tfp_arm_drive_collar_held(void);
+unsigned tfp_arm_drive_return_drop_scene(uint64_t world, float metres);
 void tfp_arm_drive_piece_drop_counts(TfpArmPieceDrop *out);
 /* Round 80b: the bound arm units (appearance layer, slot), for the log; the count. */
 unsigned tfp_arm_drive_arm_units(uint32_t *refs, uint8_t *layers, uint8_t *slots, unsigned max);

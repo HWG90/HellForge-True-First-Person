@@ -7,6 +7,8 @@
 /* Once: the HellForge API (for reads of code as it is now, beside the reads from before any hook), and the
  * arm drive's host (tfp_arm_drive_set_host). */
 void tfp_render_slot_setup(const HfApi *api);
+/* Update the sleeve before the scene queues skin matrices. */
+void tfp_render_slot_set_return_collar_scene(void (*apply)(uint64_t world));
 /* Optional game-thread observer at preparation and draw. Returns the
  * approved local body reference for a scoped exit, or zero. */
 void tfp_render_slot_set_visibility_probe(uint32_t (*probe)(uint64_t world, bool prepare));

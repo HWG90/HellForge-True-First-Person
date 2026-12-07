@@ -138,6 +138,8 @@ typedef struct TfpWireEngine {
   bool has_body;
   /* the session log */
   double grip_frames_seen, grip_corr, grip_max_m, grip_max_deg;
+  TfpOpsSnapshot return_owner;
+  uint64_t return_world, return_head_at;
   uint32_t head_kind; /* the camera kind of the snapshot the head module took in its last update, 0: none (the "Head:" line) */
   /* Round 38 (tfp_wire_engine_set_seat): the seated body, the suit found for it and how, the next frame a search may
    * be made, and what the last search saw; the seat and the suit as last said in the log. */
@@ -1825,6 +1827,37 @@ const char *tfp_wire_engine_swap_sleeves_begin(const TfpWire *w, uint32_t body, 
       scoped_receiver = armed.weapon_unit;
   }
   return tfp_head_sleeves_begin(st->head, body, s.viewmodel, world, swap_weapon, scoped_receiver, pass, mask);
+}
+float tfp_wire_engine_return_collar(const TfpWire *w, uint64_t world, uint64_t now) {
+  St *st = ST(w);
+  if (!st) return 0;
+  if (!head_on(st) || !w->controller.enabled) {
+    st->return_head_at = 0;
+    return 0;
+  }
+  const uint64_t elapsed = now - st->return_head_at;
+  if (st->head_kind != 4 && (!st->return_head_at || elapsed >= 220)) return 0;
+
+  TfpOpsSnapshot s;
+  TfpOpsText why = {0};
+  if (tfp_ops_player_snapshot(&st->w->ops, &s, &why) != TFP_OPS_TRUE ||
+      !s.request_local || s.seated) {
+    st->return_head_at = 0;
+    return 0;
+  }
+  if (s.camera_kind == 4 && s.weapon_transition) {
+    st->return_owner = s;
+    st->return_head_at = now;
+    st->return_world = world;
+    return 0;
+  }
+  if (s.camera_kind != 6 || s.weapon_transition || !s.safe || !s.shoulder_aim ||
+      !st->return_head_at || elapsed >= 220 || world != st->return_world ||
+      s.viewmodel != st->return_owner.viewmodel || !tfp_ops_same_player(&s, &st->return_owner)) return 0;
+
+  /* Clear the two collar links during the camera carry, then blend back to the native sleeve. */
+  const float t = fmaxf(0, ((float)elapsed - 110.f) / 110.f);
+  return .14f * (1 - t*t*(3 - 2*t));
 }
 unsigned tfp_wire_engine_swap_sleeves_end(const TfpWire *w, TfpHeadCameraPass pass, TfpHeadSleeveMask *mask) {
   St *st = ST(w);

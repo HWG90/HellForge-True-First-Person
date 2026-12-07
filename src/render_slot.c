@@ -87,6 +87,7 @@ static volatile ULONGLONG tick_ms;
 static unsigned depth;                   /* game thread only */
 static char contract_text[200];
 static uint32_t (*visibility_probe)(uint64_t world, bool prepare);
+static void (*return_collar_scene)(uint64_t world);
 static void (*visibility_restore)(void);
 static bool (*visibility_pending)(void);
 static uint32_t prepared_body;
@@ -97,6 +98,7 @@ static uint64_t crouch_world;
 static unsigned camera_entries, camera_entry_restores; /* game thread */
 static unsigned swap_exits, swap_exit_restores;
 void tfp_render_slot_set_visibility_probe(uint32_t (*probe)(uint64_t world, bool prepare)) { visibility_probe = probe; }
+void tfp_render_slot_set_return_collar_scene(void (*apply)(uint64_t world)) { return_collar_scene = apply; }
 void tfp_render_slot_set_visibility_restore(void (*restore)(void), bool (*pending)(void)) {
   visibility_restore = restore;
   visibility_pending = pending;
@@ -1362,7 +1364,10 @@ static void write_point(int i, uint64_t world) {
   }
   depth = 1;
   if (i < 3) stamp(i); /* round 73: the main update's end is not one of the Timing line's points */
-  if (i == TFP_WRITE_POINT_SCENE - 1) skin_carry_scene(world);
+  if (i == TFP_WRITE_POINT_SCENE - 1) {
+    if (return_collar_scene) return_collar_scene(world);
+    skin_carry_scene(world);
+  }
   if (i == 2 && visibility_probe) {
     prepared_world = world;
     prepared_body = visibility_probe(world, true);

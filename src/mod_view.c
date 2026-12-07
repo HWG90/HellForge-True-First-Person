@@ -790,6 +790,7 @@ static void orphan_note(void) {
  * helper's veil (round 14): armed while the module is active, closed by the update that switched the body off. */
 static bool head_draw_probe_on, head_draw_hide_on;
 static bool swap_sleeves_on;
+static float prepared_return_collar;
 static TfpHeadSleeveMask swap_sleeves;
 static unsigned sleeve_draws, sleeve_writes, sleeve_restores, swap_weapon_writes;
 static const char *sleeve_refusal;
@@ -888,6 +889,15 @@ static void draw_view_note(void) {
   draw_view_count = 0;
 }
 
+static float return_collar_metres(uint64_t world) {
+  return lock_view_now() ? tfp_wire_engine_return_collar(&wire, world, GetTickCount64()) : 0;
+}
+static void return_collar_scene(uint64_t world) {
+  const float metres = return_collar_metres(world);
+  if (!(metres > 0)) return;
+  const unsigned held = tfp_arm_drive_return_drop_scene(world, metres);
+  if (hand_trace) say("Return collar scene: mm=%.2f held=%u", (double)(1000.f * metres), held);
+}
 static uint32_t head_draw_sample(uint64_t world, bool prepare) {
   static uint64_t held_world;
   static uint32_t held_body;
@@ -918,6 +928,10 @@ static uint32_t head_draw_sample(uint64_t world, bool prepare) {
         }
       }
     }
+  }
+  if (prepare && swap_exit_supported) {
+    prepared_return_collar = return_collar_metres(world);
+    tfp_arm_drive_set_return_drop(prepared_return_collar);
   }
   const uint32_t swap_body = tfp_camera_swap_exit_body();
   if (!swap_body && !armor_body && !head_draw_probe_on) return 0;
@@ -950,6 +964,9 @@ static void head_note(void) {
   TfpHeadTick tick;
   char text[800];
   if (swap_sleeves_on) restore_swap_sleeves();
+  if (hand_trace && prepared_return_collar > 0)
+    say("Return collar prepare: mm=%.2f held=%u", (double)(1000.f * prepared_return_collar), tfp_arm_drive_collar_held());
+  prepared_return_collar = 0;
   if (swap_sleeves_on && hand_trace) {
     static unsigned reported;
     static const char *last_refusal;
@@ -1230,6 +1247,7 @@ static void arms_start(void) {
   tfp_render_slot_setup(hf);
   const bool watch_head_draw = head_draw_probe_on || swap_exit_supported || swap_sleeves_on;
   if (watch_head_draw) tfp_render_slot_set_visibility_probe(head_draw_sample);
+  if (swap_exit_supported) tfp_render_slot_set_return_collar_scene(return_collar_scene);
   if (swap_sleeves_on) tfp_render_slot_set_visibility_restore(restore_swap_sleeves, swap_sleeves_pending);
   if (hand_trace) tfp_render_slot_set_camera_probe(draw_view_sample);
   tfp_render_slot_set_camera_entry_enabled(draw_entry_enabled);
@@ -1726,7 +1744,8 @@ static void arms_tick(void) {
       want.slots |= 1u << (TFP_WRITE_POINT_PREPARE - 1);
     /* Add the scene hook once the usual drawing path is ready, so a scene slot
      * refusal cannot prevent that path from starting. */
-    if (plant_skin_requested && want.early && (animated || (ik_alone && want.reach)) && skin_hooked && (points & want.slots) == want.slots)
+    const bool carry_skin = plant_skin_requested && want.early && (animated || (ik_alone && want.reach)) && skin_hooked;
+    if ((swap_exit_supported || carry_skin) && tfp_render_slot_installed() && (points & want.slots) == want.slots)
       want.slots |= 1u << (TFP_WRITE_POINT_SCENE - 1);
 #endif
     const TfpWritePointSync sync = tfp_write_point_sync(points, skin_hooked, want);

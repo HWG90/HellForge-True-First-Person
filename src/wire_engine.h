@@ -137,6 +137,7 @@ bool tfp_wire_engine_head_render_watch(const TfpWire *w, uint32_t body, uint64_t
                                       bool (*hide)(uint64_t setter, uint64_t mesh), struct TfpHeadRenderWatch *out);
 const char *tfp_wire_engine_swap_sleeves_begin(const TfpWire *w, uint32_t body, uint64_t world, bool scoped_exit,
                                                TfpHeadCameraPass pass, TfpHeadSleeveMask *mask, bool *held_swap);
+float tfp_wire_engine_return_collar(const TfpWire *w, uint64_t world, uint64_t now);
 unsigned tfp_wire_engine_swap_sleeves_end(const TfpWire *w, TfpHeadCameraPass pass, TfpHeadSleeveMask *mask);
 
 /* The 27 Vector3 / Quaternion / Matrix4x4 value functions, computed here on 32-bit floats with the
