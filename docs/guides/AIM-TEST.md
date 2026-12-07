@@ -1757,3 +1757,36 @@ around attachment was 0.745°, and none moved against the turn.
 The renderer applied and restored all 26 camera corrections.
 [Fast hip phase measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-fast-hip-phases.fU3OVA/phase-review.json) ·
 [RC79 and the matched queued-pulse retake](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-fast-hip-phases.fU3OVA/liberator-rendered-turn-comparison.mp4)
+
+### Trigger-side sleeve and glove on RC79
+
+A new report described an occasional one-frame arm flash. The
+RC79 replay ran the fitted Liberator at 90° and 30 FPS and
+sampled the sleeve and glove on each wrist. On two fast hip
+returns with Steady Arms off, the right sleeve and glove held
+a wrist 533.3 mm out of place for a completed draw. The left
+garments matched their rig wrist on both draws. The head and
+body visibility probe reported zero visible watched meshes
+at the primary draw.
+
+The redraw refresh now updates both named arm branches. Their
+worn pieces use the same evaluated pose for the matching
+skin update. The arm mask leaves the weapon socket and camera
+out of the update. The fixture checks both wrist branches and
+rejects an invalid wrist or camera link.
+
+The arm-only build on RC79 replayed the three hip timings and
+the shoulder-aim return with Steady Arms off. All 110
+completed swap draws matched both rig wrists across the four
+worn pieces, including the two timings with the RC79 gap.
+The moving reload in that pass chambered a round and spent
+one spare. Brief between-draw cuff offsets still appeared in
+the raw samples. These readings settled before the completed
+draws in the matched return windows.
+[Matched cuff measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/rc79-both-arms-redraw.lADvwG/paired-cuff-review-early.json) ·
+[Right sleeve first-draw comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/rc79-both-arms-redraw.lADvwG/right-sleeve-frame-offset.png)
+
+With Steady Arms on, the same arm-only DLL repeated the four
+swaps. Both sleeves and gloves agreed with the rig wrists on
+all 112 completed swap draws at the precision of the trace.
+[Steady Arms on replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/rc79-trigger-arm-steady-on.VFU42l/arm-replay-review.json)

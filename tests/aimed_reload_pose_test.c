@@ -1360,49 +1360,73 @@ static bool penetrator_clearance_stays_with_the_magazine(void) {
   return !memcmp(start, pose, sizeof pose);
 }
 
-static bool support_redraw_follows_the_returning_weapon(void) {
+static bool arm_redraw_follows_the_returning_weapon(void) {
   Units u = {.world=1, .body=2, .rig=3, .avatar=4, .body_ref=5, .rig_ref=6, .weapon_ref=7};
   TfpSnapshot s = {.request_local=true, .avatar=4, .body=5, .viewmodel=6};
   tfp_arm_drive_reset_carry();
-  if (advance_support_redraw(&u, &s, 1000)) return false;
+  if (advance_arm_redraw(&u, &s, 1000)) return false;
 
   /* The sidearm never finishes drawing. The same rifle returns in shoulder aim. */
   s.weapon_transition = true;
-  note_support_draw_interruption(&s, u.world, 1020);
+  note_arm_draw_interruption(&s, u.world, 1020);
   s.weapon_transition = false;
   s.shoulder_aim = true;
   for (unsigned i = 0; i < REDRAW_POOL_PASSES; ++i)
-    if (!advance_support_redraw(&u, &s, 1040 + i) || !redraw_pose.prime_pending) return false;
-  if (advance_support_redraw(&u, &s, 1050)) return false;
+    if (!advance_arm_redraw(&u, &s, 1040 + i) || !redraw_pose.prime_pending) return false;
+  if (advance_arm_redraw(&u, &s, 1050)) return false;
 
   /* A completed swap still refreshes while in the native scope. */
   s.shoulder_aim = false;
   s.aiming = true;
   ++u.weapon_ref;
-  if (!advance_support_redraw(&u, &s, 1055) || !redraw_pose.prime_pending) return false;
+  if (!advance_arm_redraw(&u, &s, 1055) || !redraw_pose.prime_pending) return false;
   s.reloading = true;
-  if (advance_support_redraw(&u, &s, 1060) || redraw_pose.prime_pending) return false;
+  if (advance_arm_redraw(&u, &s, 1060) || redraw_pose.prime_pending) return false;
   s.reloading = false;
 
   /* An old interruption or one on another rig cannot prime this rig. */
   s.weapon_transition = true;
   ++s.viewmodel;
-  note_support_draw_interruption(&s, u.world, 1080);
+  note_arm_draw_interruption(&s, u.world, 1080);
   --s.viewmodel;
   s.weapon_transition = false;
-  if (advance_support_redraw(&u, &s, 1090)) return false;
+  if (advance_arm_redraw(&u, &s, 1090)) return false;
   s.weapon_transition = true;
-  note_support_draw_interruption(&s, u.world, 1100);
+  note_arm_draw_interruption(&s, u.world, 1100);
   s.weapon_transition = false;
-  if (advance_support_redraw(&u, &s, 1090 + REDRAW_AVATAR_TIMEOUT_MS + 1)) return false;
+  if (advance_arm_redraw(&u, &s, 1090 + REDRAW_AVATAR_TIMEOUT_MS + 1)) return false;
   ++u.weapon_ref;
   ++u.rig;
-  return advance_support_redraw(&u, &s, 1100 + REDRAW_AVATAR_TIMEOUT_MS) && !redraw_pose.prime_pending;
+  return advance_arm_redraw(&u, &s, 1100 + REDRAW_AVATAR_TIMEOUT_MS) && !redraw_pose.prime_pending;
+}
+
+static bool redraw_includes_both_arms(void) {
+  uint32_t links[TFP_GRAFT_RIG_NODES] = {0};
+  uint8_t mask[TFP_GRAFT_RIG_NODES];
+  links[RIG_ELBOW] = (REDRAW_LEFT_SHOULDER << 16) | 1;
+  links[RIG_HAND] = (RIG_ELBOW << 16) | 1;
+  links[RIG_HAND+1] = (RIG_HAND << 16) | 1;
+  links[RIG_RIGHT_ELBOW] = (RIG_RIGHT_SHOULDER << 16) | 1;
+  links[RIG_RIGHT_HAND] = (RIG_RIGHT_ELBOW << 16) | 1;
+  links[RIG_RIGHT_HAND+1] = (RIG_RIGHT_HAND << 16) | 1;
+  links[TFP_GRAFT_RIG_SOCKET] = (TFP_GRAFT_RIG_ROOT << 16) | 1;
+  links[TFP_GRAFT_RIG_EYE] = (TFP_GRAFT_RIG_ROOT << 16) | 1;
+  if (!redraw_arm_mask(links, mask) || mask[RIG_HAND+1] != 1 ||
+      mask[RIG_RIGHT_HAND+1] != 2 || mask[TFP_GRAFT_RIG_SOCKET] || mask[TFP_GRAFT_RIG_EYE]) return false;
+  links[TFP_GRAFT_RIG_EYE] = (RIG_RIGHT_SHOULDER << 16) | 1;
+  if (redraw_arm_mask(links, mask)) return false;
+  links[TFP_GRAFT_RIG_EYE] = (TFP_GRAFT_RIG_ROOT << 16) | 1;
+  links[RIG_RIGHT_HAND] = (RIG_ELBOW << 16) | 1;
+  return !redraw_arm_mask(links, mask);
 }
 
 int main(void) {
-  if (!support_redraw_follows_the_returning_weapon()) {
-    fputs("The support redraw missed an aimed return or primed an unverified rig.\n", stderr);
+  if (!redraw_includes_both_arms()) {
+    fputs("A weapon redraw must refresh both arm branches without changing the camera or weapon socket.\n", stderr);
+    return 1;
+  }
+  if (!arm_redraw_follows_the_returning_weapon()) {
+    fputs("The arm redraw missed an aimed return or primed an unverified rig.\n", stderr);
     return 1;
   }
   if (!pump_return_continues_from_drawn_wrist()) {

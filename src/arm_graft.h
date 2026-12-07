@@ -32,6 +32,7 @@ enum { TFP_GRAFT_RIG_ROOT = 7, TFP_GRAFT_RIG_SOCKET = 8, TFP_GRAFT_RIG_EYE = 50 
 #define TFP_GRAFT_NAME_L_HAND     UINT32_C(0x5c0c68d3) /* rig node 13: l_hand */
 #define TFP_GRAFT_NAME_R_HAND     UINT32_C(0x248004f5) /* rig node 34: r_hand */
 #define TFP_GRAFT_NAME_L_SHOULDER UINT32_C(0x03752c98) /* rig node 10: l_shoulder */
+#define TFP_GRAFT_NAME_R_SHOULDER UINT32_C(0x1620b2ce) /* rig node 30: r_shoulder */
 #define TFP_GRAFT_NAME_RIG_EYE    UINT32_C(0x60ed8c39) /* rig node 50: where the game's camera is linked */
 
 typedef struct TfpGraftMatrix {

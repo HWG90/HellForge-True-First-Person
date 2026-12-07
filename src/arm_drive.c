@@ -6782,8 +6782,8 @@ typedef struct {
   uint64_t seen_at;
   unsigned passes;
   bool interrupted, prime_pending;
-} SupportRedraw;
-static SupportRedraw redraw_pose;
+} ArmRedraw;
+static ArmRedraw redraw_pose;
 static uint32_t lift_queue_counts[TFP_LIFT_COUNT];
 static const float magazine_wrist_contact[3] = {-.048748f,-.054618f,-.149569f};
 
@@ -6796,7 +6796,7 @@ void tfp_arm_drive_set_magazine_lift(bool enabled, TfpCarryAddWorker add_worker)
   magazine_add_worker = add_worker;
   magazine_lift = (MagazineLift){0};
   magazine_seat = (MagazineSeat){0};
-  redraw_pose = (SupportRedraw){0};
+  redraw_pose = (ArmRedraw){0};
 }
 static void reset_carry_pose(void) {
   carry_anchor = (TfpCarryAnchor){0};
@@ -6805,7 +6805,7 @@ static void reset_carry_pose(void) {
 void tfp_arm_drive_reset_carry(void) {
   reset_carry_pose();
   magazine_seat = (MagazineSeat){0};
-  redraw_pose = (SupportRedraw){0};
+  redraw_pose = (ArmRedraw){0};
 }
 
 static bool carry_pool_graph(uintptr_t owner, const uint8_t *moves,
@@ -7212,25 +7212,25 @@ static TfpCarryTrialResult magazine_lift_pool(const Units *u, const TfpSnapshot 
   return TFP_CARRY_TRIAL_APPLIED;
 }
 
-/* A weapon change can publish one of the worn pieces before its rig.
- * Refresh the pending support-arm copies from the evaluated local pose. */
-enum { REDRAW_UPPER_ARM = 10, REDRAW_POOL_PASSES = 3, REDRAW_AVATAR_TIMEOUT_MS = 1500 };
+/* A weapon change can publish a worn sleeve or glove before its rig.
+ * Refresh both arms from the evaluated pose in the same skin batch. */
+enum { REDRAW_LEFT_SHOULDER = 10, REDRAW_POOL_PASSES = 3, REDRAW_AVATAR_TIMEOUT_MS = 1500 };
 
-static bool support_redraw_continues(const TfpSnapshot *s, uintptr_t world, uint64_t now) {
+static bool arm_redraw_continues(const TfpSnapshot *s, uintptr_t world, uint64_t now) {
   return redraw_pose.weapon && redraw_pose.world == world &&
       redraw_pose.avatar == s->avatar && redraw_pose.body_ref == s->body &&
       now >= redraw_pose.seen_at && now - redraw_pose.seen_at <= REDRAW_AVATAR_TIMEOUT_MS;
 }
 
-static void note_support_draw_interruption(const TfpSnapshot *s, uintptr_t world, uint64_t now) {
+static void note_arm_draw_interruption(const TfpSnapshot *s, uintptr_t world, uint64_t now) {
   /* A quick return can leave the rig and come back to the same weapon
    * without a completed draw for the other one. */
   if (s->request_local && s->weapon_transition && s->viewmodel == redraw_pose.rig_ref &&
-      support_redraw_continues(s, world, now)) redraw_pose.interrupted = true;
+      arm_redraw_continues(s, world, now)) redraw_pose.interrupted = true;
 }
 
-static bool advance_support_redraw(const Units *u, const TfpSnapshot *s, uint64_t now) {
-  const bool continuing = support_redraw_continues(s, u->world, now) && redraw_pose.body == u->body;
+static bool advance_arm_redraw(const Units *u, const TfpSnapshot *s, uint64_t now) {
+  const bool continuing = arm_redraw_continues(s, u->world, now) && redraw_pose.body == u->body;
   const bool same_rig = redraw_pose.rig == u->rig && redraw_pose.rig_ref == u->rig_ref;
   if (!continuing || redraw_pose.weapon != u->weapon_ref || redraw_pose.interrupted) {
     redraw_pose.passes = continuing && (redraw_pose.weapon != u->weapon_ref || same_rig) ? REDRAW_POOL_PASSES : 0;
@@ -7253,26 +7253,31 @@ static bool advance_support_redraw(const Units *u, const TfpSnapshot *s, uint64_
   return true;
 }
 
-static void refresh_redrawn_support_arm(const Units *u, const TfpSnapshot *s, uint64_t now, TfpCarryIndexedWriter writer) {
-  if (!advance_support_redraw(u, s, now)) return;
+static bool redraw_arm_mask(const uint32_t *hierarchy, uint8_t *mask) {
+  memset(mask, 0, TFP_GRAFT_RIG_NODES);
+  mask[REDRAW_LEFT_SHOULDER] = 1;
+  mask[RIG_RIGHT_SHOULDER] = 2;
+  for (unsigned i = REDRAW_LEFT_SHOULDER + 1; i < TFP_GRAFT_RIG_NODES; ++i) {
+    const unsigned link = hierarchy[i], parent = link >> 16;
+    if (!mask[i] && (link & 65535) == 1 && parent < i) mask[i] = mask[parent];
+  }
+  return mask[RIG_ELBOW] == 1 && mask[RIG_HAND] == 1 &&
+      mask[RIG_RIGHT_ELBOW] == 2 && mask[RIG_RIGHT_HAND] == 2 &&
+      !mask[TFP_GRAFT_RIG_SOCKET] && !mask[TFP_GRAFT_RIG_EYE];
+}
 
-  uintptr_t scene, rig_worlds, links, names;
-  uint32_t hierarchy[TFP_GRAFT_RIG_NODES], shoulder, hand;
+static void refresh_redrawn_arms(const Units *u, const TfpSnapshot *s, uint64_t now, TfpCarryIndexedWriter writer) {
+  if (!advance_arm_redraw(u, s, now)) return;
+
+  uintptr_t scene, rig_worlds, links, name_at;
+  uint32_t hierarchy[TFP_GRAFT_RIG_NODES], names[TFP_GRAFT_RIG_NODES];
+  uint8_t *const mask = carry_pool.masks[0];
   if (!ptr(u->world + TFP_SKIN_WORLD_SCENE, &scene) ||
       !ptr(u->rig + L_UNIT_WORLDS, &rig_worlds) || !ptr(u->rig + L_UNIT_LINKS, &links) ||
-      !rd(links, hierarchy, sizeof hierarchy) || !ptr(u->rig + L_UNIT_NAMES, &names) ||
-      !u32(names + REDRAW_UPPER_ARM * 4, &shoulder) || shoulder != TFP_GRAFT_NAME_L_SHOULDER ||
-      !u32(names + RIG_HAND * 4, &hand) || hand != TFP_GRAFT_NAME_L_HAND) return;
-
-  uint8_t *const mask = carry_pool.masks[0];
-  memset(mask, 0, TFP_GRAFT_RIG_NODES);
-  mask[REDRAW_UPPER_ARM] = 1;
-  for (unsigned i = REDRAW_UPPER_ARM + 1; i < TFP_GRAFT_RIG_NODES; ++i) {
-    const unsigned link = hierarchy[i], parent = link >> 16;
-    if ((link & 65535) == 1 && parent < i) mask[i] = mask[parent];
-  }
-  if (!mask[RIG_ELBOW] || !mask[RIG_HAND] || mask[TFP_GRAFT_RIG_SOCKET] || mask[TFP_GRAFT_RIG_EYE] ||
-      mask[RIG_RIGHT_HAND]) return;
+      !rd(links, hierarchy, sizeof hierarchy) || !ptr(u->rig + L_UNIT_NAMES, &name_at) || !rd(name_at, names, sizeof names) ||
+      names[REDRAW_LEFT_SHOULDER] != TFP_GRAFT_NAME_L_SHOULDER || names[RIG_HAND] != TFP_GRAFT_NAME_L_HAND ||
+      names[RIG_RIGHT_SHOULDER] != TFP_GRAFT_NAME_R_SHOULDER || names[RIG_RIGHT_HAND] != TFP_GRAFT_NAME_R_HAND ||
+      !redraw_arm_mask(hierarchy, mask)) return;
   static const TfpGraftMatrix identity = {.values = {[0]=1,[5]=1,[10]=1,[15]=1}};
   carry_pool.count = carry_pool.nodes = 0;
   if (!carry_pool_graph(u->rig, mask, NULL, NULL) || carry_pool.nodes != TFP_GRAFT_RIG_NODES ||
@@ -7281,14 +7286,14 @@ static void refresh_redrawn_support_arm(const Units *u, const TfpSnapshot *s, ui
                                      &identity, carry_pool.posed, CARRY_NODES, carry_pool.copies)) return;
 
   /* A worn piece may have a skin packet before its rig. Use that scene
-   * packet as the worker anchor for the missing masked rig nodes. */
+   * packet as the worker anchor for the missing arm nodes. */
   const TfpCarryQueueWork work = {.messages=carry_pool.messages, .edits=carry_pool.edits, .missing=carry_pool.missing,
       .message_capacity=CARRY_MESSAGES, .graph_capacity=CARRY_GRAPHS};
   const TfpCarryNativeScene *native = (const TfpCarryNativeScene *)scene;
   const TfpCarryQueueResult result = tfp_carry_update_pool_result(native, carry_pool.copies,
       carry_pool.moves, carry_pool.count, work, writer);
   if (redraw_pose.prime_pending && result == TFP_QUEUE_NO_GRAPH) {
-    /* The rig already belongs to this avatar. Publish its support pose
+    /* The rig already belongs to this avatar. Publish its arm poses
      * on the earlier draw, before its next ordinary skin packet arrives. */
     redraw_pose.prime_pending = false;
     if (tfp_carry_submit_missing_graphs(native, carry_pool.copies, carry_pool.moves, carry_pool.count, writer)
@@ -7321,10 +7326,10 @@ TfpCarryTrialResult tfp_arm_drive_carry_pool(uintptr_t world, uint64_t now, TfpC
   const bool bound = has_snapshot && (s.safe || vault) && s.request_local && s.camera_kind == 6 && !s.seated &&
                      prove(world, &s, false, &u) == TFP_ARM_NONE;
   if (magazine_lift_enabled) {
-    if (bound && s.safe) refresh_redrawn_support_arm(&u, &s, now, writer);
+    if (bound && s.safe) refresh_redrawn_arms(&u, &s, now, writer);
     else if (redraw_pose.weapon &&
              (has_snapshot || tfp_snapshot(mem(), TFP_SNAPSHOT_PLAYER, &s, NULL, 0)))
-      note_support_draw_interruption(&s, world, now);
+      note_arm_draw_interruption(&s, world, now);
   }
   if (!bound || s.weapon_transition) {
     reset_carry_pose();
