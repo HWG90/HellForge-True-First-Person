@@ -32,6 +32,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "placement_editor.h"
+#include "action_select.h"
 
 enum { TFP_EW_MAX = 192, TFP_EW_KEY = 32, TFP_EW_NAME = 64, TFP_EW_ROWS = TFP_EW_MAX + 5, TFP_EW_COMMANDS = 128 };
 typedef enum TfpEwGroup { TFP_EW_PRIMARY, TFP_EW_SECONDARY, TFP_EW_SUPPORT, TFP_EW_OTHER, TFP_EW_GROUPS } TfpEwGroup;
@@ -64,6 +65,19 @@ static inline const char *tfp_ew_group_label(TfpEwGroup group) {
 /* The catalogue's loadout slot of a weapon. kind 0, or any other number: no row, or not a weapon slot. */
 static inline TfpEwGroup tfp_ew_group_of_kind(int kind) {
   return kind == 1 ? TFP_EW_PRIMARY : kind == 3 ? TFP_EW_SECONDARY : kind == 2 ? TFP_EW_SUPPORT : TFP_EW_OTHER;
+}
+/* The name and category of a key (editor-hardening, 2026-12-07: two saved keys showed bare under Other). The placement
+ * catalogue first (`info`, tfp_action_weapon_info); then the whole gear table (`row`, tfp_action_gear_find), which
+ * also has the weapons no placement family is derived from (the GL-15 Evictor); "__all" is "All weapons (shared)";
+ * anything else, a row the kit has no real name for ("Item N", "Unidentified ...") too, reads "Unknown weapon (key)"
+ * under its row's slot, or Other. */
+static inline TfpEwGroup tfp_ew_describe(const TfpActionWeapon *info, const TfpActionGearRow *row, const char *key, char *name, size_t size) {
+  if (info && info->name && *info->name) { snprintf(name, size, "%s", info->name); return tfp_ew_group_of_kind(info->kind); }
+  if (key && !strcmp(key, "__all")) { snprintf(name, size, "All weapons (shared)"); return TFP_EW_OTHER; }
+  const bool named = row && row->name && *row->name && strncmp(row->name, "Item ", 5) && strncmp(row->name, "Unidentified", 12);
+  if (named) snprintf(name, size, "%s", row->name);
+  else snprintf(name, size, "Unknown weapon (%s)", key ? key : "");
+  return tfp_ew_group_of_kind(row ? row->kind : 0);
 }
 /* One more weapon. name NULL or "": the key is shown. false: no room, no key, or the key is already there (a key
  * already there that was not `saved` becomes so when this one is). */

@@ -95,6 +95,18 @@ bool tfp_action_configure_catalogue(TfpActionCatalogue *c, const TfpActionGearRo
   return true;
 }
 
+const TfpActionGearRow *tfp_action_gear_find(const TfpActionGearRow *rows, size_t count, const char *key) {
+  if (!rows || !key || strlen(key) != 16) return NULL;
+  for (size_t r = 0; r < count; r++) {
+    const char *id = rows[r].type;
+    if (!id || strlen(id) != 16) continue;
+    bool same = true;
+    for (int pair = 0; pair < 8 && same; pair++)
+      same = lower(id[14 - pair * 2]) == lower(key[pair * 2]) && lower(id[15 - pair * 2]) == lower(key[pair * 2 + 1]);
+    if (same) return rows + r;
+  }
+  return NULL;
+}
 const TfpActionWeapon *tfp_action_weapon_info(const TfpActionCatalogue *c, const char *key) { /* :42-45 */
   const TfpActionWeapon *v = find(c, key);
   return v && !v->ambiguous ? v : NULL;

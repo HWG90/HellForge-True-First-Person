@@ -54,6 +54,9 @@ typedef struct TfpActionCatalogue { TfpActionWeapon *weapons; size_t capacity, c
 bool tfp_action_configure_catalogue(TfpActionCatalogue *catalogue, const TfpActionGearRow *rows, size_t count);
 /* M.weapon_info(key): NULL for an unknown or ambiguous key. */
 const TfpActionWeapon *tfp_action_weapon_info(const TfpActionCatalogue *catalogue, const char *key);
+/* Beyond retail (the placement editor's names): the first row of the whole gear table whose `type`, its eight bytes
+ * reversed, is `key` (16 hex characters, either case), with or without a placement family; NULL: none. */
+const TfpActionGearRow *tfp_action_gear_find(const TfpActionGearRow *rows, size_t count, const char *key);
 
 /* ---- placements ---- */
 enum { TFP_PLACE_X = 1, TFP_PLACE_Y = 2, TFP_PLACE_Z = 4, TFP_PLACE_YAW = 8, TFP_PLACE_PITCH = 16, TFP_PLACE_ROLL = 32,

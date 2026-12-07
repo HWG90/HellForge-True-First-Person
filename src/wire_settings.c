@@ -136,6 +136,7 @@ TfpRtValue tfp_wire_settings_markers(TfpWire *w, const char *const *keys, size_t
 }
 TfpSettings *tfp_wire_settings(TfpWire *w) { Settings *st = state(w); return st ? &st->store : NULL; }
 const TfpActionCatalogue *tfp_wire_settings_catalogue(TfpWire *w) { Settings *st = state(w); return st ? &st->catalogue : NULL; }
+const TfpActionGearRow *tfp_wire_settings_gear_row(const char *key) { return tfp_action_gear_find(tfp_action_gear, TFP_ACTION_GEAR_COUNT, key); }
 bool tfp_wire_settings_resolve(TfpWire *w, const char *key, TfpAct action, TfpActionPlacement *out, bool *is_explicit) {
   Settings *st = state(w);
   TfpActionConfig config;

@@ -26,6 +26,8 @@ void tfp_wire_settings_free(TfpWire *w);
 /* ---- for the other binders ---- */
 TfpSettings *tfp_wire_settings(TfpWire *w);                          /* NULL: not bound */
 const TfpActionCatalogue *tfp_wire_settings_catalogue(TfpWire *w);   /* NULL: not bound */
+/* The row of the whole gear table (src/action_placement_data.h) for a placement key, placement family or not; NULL: none. */
+const TfpActionGearRow *tfp_wire_settings_gear_row(const char *key);
 /* A placement as a value the runtime can carry: the ref stays valid for the next 63 placements made
  * here (the runtime passes a placement on within the call that got it and keeps copies). */
 TfpRtValue tfp_wire_settings_placement(TfpWire *w, const TfpActionPlacement *p);

@@ -42,6 +42,31 @@ int main(void) {
   const TfpActionWeapon *liberator = tfp_action_weapon_info(&catalogue, "64ce3d03c0118296");   /* AR-23 Liberator, the type's bytes reversed */
   CHECK(liberator && !strcmp(liberator->name, "AR-23 Liberator") && tfp_ew_group_of_kind(liberator->kind) == TFP_EW_PRIMARY);
 
+  /* ---- names the placement catalogue leaves out (editor-hardening shot 01: two bare keys under Other) ----
+   * The catalogue keeps only the rows a placement family is derived from; the GL-15 Evictor (no family for "GL-")
+   * and the kit's unnamed "Item 1639485025" are dropped, so the list showed their keys. The full gear table names the
+   * one and slots both; a row with no real name reads "Unknown weapon (key)". */
+  char name[TFP_EW_NAME];
+  const TfpActionGearRow *evictor = tfp_action_gear_find(tfp_action_gear, TFP_ACTION_GEAR_COUNT, "fe53b97b32446e00");
+  CHECK(evictor && !strcmp(evictor->name, "GL-15 Evictor") && !tfp_action_weapon_info(&catalogue, "fe53b97b32446e00"));
+  CHECK(tfp_ew_describe(NULL, evictor, "fe53b97b32446e00", name, sizeof name) == TFP_EW_PRIMARY && !strcmp(name, "GL-15 Evictor"));
+  const TfpActionGearRow *unnamed = tfp_action_gear_find(tfp_action_gear, TFP_ACTION_GEAR_COUNT, "F4585F2A735109B8");
+  CHECK(unnamed && unnamed->id == 1639485025u);
+  CHECK(tfp_ew_describe(NULL, unnamed, "f4585f2a735109b8", name, sizeof name) == TFP_EW_PRIMARY
+        && !strcmp(name, "Unknown weapon (f4585f2a735109b8)"));
+  CHECK(!tfp_action_gear_find(tfp_action_gear, TFP_ACTION_GEAR_COUNT, "0123456789abcdef") && !tfp_action_gear_find(tfp_action_gear, TFP_ACTION_GEAR_COUNT, NULL)
+        && !tfp_action_gear_find(NULL, 0, "fe53b97b32446e00") && !tfp_action_gear_find(tfp_action_gear, TFP_ACTION_GEAR_COUNT, "fe53b97b"));
+  CHECK(tfp_ew_describe(NULL, NULL, "0123456789abcdef", name, sizeof name) == TFP_EW_OTHER && !strcmp(name, "Unknown weapon (0123456789abcdef)"));
+  CHECK(tfp_ew_describe(NULL, NULL, "__all", name, sizeof name) == TFP_EW_OTHER && !strcmp(name, "All weapons (shared)"));
+  CHECK(tfp_ew_describe(liberator, tfp_action_gear_find(tfp_action_gear, TFP_ACTION_GEAR_COUNT, "64ce3d03c0118296"), "64ce3d03c0118296", name, sizeof name)
+        == TFP_EW_PRIMARY && !strcmp(name, "AR-23 Liberator"));
+  /* every row of the gear table is found by its own key, and every key of the catalogue names as the catalogue does */
+  for (size_t i = 0; i < catalogue.count; i++) {
+    const TfpActionWeapon *info = &catalogue.weapons[i];
+    CHECK(tfp_ew_describe(info, tfp_action_gear_find(tfp_action_gear, TFP_ACTION_GEAR_COUNT, info->key), info->key, name, sizeof name)
+          == tfp_ew_group_of_kind(info->kind) && !strcmp(name, info->name));
+  }
+
   /* ---- the order ---- */
   TfpEwWeapon list[12];
   int count = 0;

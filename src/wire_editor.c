@@ -98,8 +98,9 @@ static bool decode(TfpWire *w, V value, TfpOpsPlacement *out) {
 static void list_add(TfpWire *w, const char *key, bool saved, TfpEwWeapon *out, int *count, int capacity) {
   const TfpActionCatalogue *catalogue = tfp_wire_settings_catalogue(w);
   const TfpActionWeapon *info = catalogue ? tfp_action_weapon_info(catalogue, key) : NULL;
-  const char *name = info && info->name ? info->name : !strcmp(key, "__all") ? "All weapons (shared)" : key;
-  tfp_ew_add(out, count, capacity, key, name, tfp_ew_group_of_kind(info ? info->kind : 0), saved);
+  char name[TFP_EW_NAME];
+  const TfpEwGroup group = tfp_ew_describe(info, tfp_wire_settings_gear_row(key), key, name, sizeof name);
+  tfp_ew_add(out, count, capacity, key, name, group, saved);
 }
 int tfp_wire_editor_weapon_list(TfpWire *w, const char *held, TfpEwWeapon *out, int capacity) {
   TfpSettings *store = tfp_wire_settings(w);
@@ -138,8 +139,11 @@ static void namer(void *user, const char *key, const char **name, const char **c
   Ed *st = user;
   const TfpActionCatalogue *catalogue = tfp_wire_settings_catalogue(st->w);
   const TfpActionWeapon *info = catalogue ? tfp_action_weapon_info(catalogue, key) : NULL;
-  const TfpEwGroup group = tfp_ew_group_of_kind(info ? info->kind : 0);
-  *name = info && info->name ? info->name : !strcmp(key, "__all") ? "All weapons (shared)" : NULL;
+  const TfpActionGearRow *row = info ? NULL : tfp_wire_settings_gear_row(key);
+  /* The export names a weapon the gear table names too (the GL-15 Evictor); an unnamed row keeps its key (NULL). */
+  const bool named = row && row->name && strncmp(row->name, "Item ", 5) && strncmp(row->name, "Unidentified", 12);
+  const TfpEwGroup group = tfp_ew_group_of_kind(info ? info->kind : row ? row->kind : 0);
+  *name = info && info->name ? info->name : !strcmp(key, "__all") ? "All weapons (shared)" : named ? row->name : NULL;
   *category = labels[group];
   *rank = (int)group;
 }

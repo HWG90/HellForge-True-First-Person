@@ -578,11 +578,13 @@ int main(void) {
     CHECK(tfp_wire_editor_weapon_list(&wire, NULL, list, TFP_EW_MAX) == 0);                              /* nothing saved, nothing held */
     CHECK(tfp_wire_editor_weapon_list(&wire, "64ce3d03c0118296", list, TFP_EW_MAX) == 1 && list[0].held && !list[0].saved &&
           !strcmp(list[0].name, "AR-23 Liberator") && list[0].group == TFP_EW_PRIMARY);                    /* the held weapon alone */
-    TfpActionProfile rows[6];
+    TfpActionProfile rows[8];
     memset(rows, 0, sizeof rows);
-    static const char *const ids[6] = {"5689b3ab3b7dc211" /* MG-43 Machine Gun */, "0294f1b2a3523d8d" /* P-4 Senator */, "28131d96503b1846" /* SG-225 Breaker */,
-                                       "__all", "ffff000011112222" /* not in the catalogue */, "a2446edbc2e5e405" /* P-2 Peacemaker: a row without an action */};
-    for (int i = 0; i < 6; i++) {
+    static const char *const ids[8] = {"5689b3ab3b7dc211" /* MG-43 Machine Gun */, "0294f1b2a3523d8d" /* P-4 Senator */, "28131d96503b1846" /* SG-225 Breaker */,
+                                       "__all", "ffff000011112222" /* not in the catalogue */, "a2446edbc2e5e405" /* P-2 Peacemaker: a row without an action */,
+                                       /* editor-hardening shot 01: in the gear table, not the placement catalogue */
+                                       "fe53b97b32446e00" /* GL-15 Evictor */, "f4585f2a735109b8" /* the kit's unnamed "Item 1639485025" */};
+    for (int i = 0; i < 8; i++) {
       rows[i].id = ids[i];
       if (i == 5) continue;
       rows[i].has = 1u << TFP_ACT_IDLE;
@@ -590,17 +592,18 @@ int main(void) {
     }
     const TfpActionLegacy legacy[2] = {{"64ce3d03c0118296" /* AR-23 Liberator */, {.1, .2, .3, 0, 0, 0, TFP_PLACE_XYZ}},
                                        {"28131d96503b1846" /* also in action_placements: once */, {.1, .2, .3, 0, 0, 0, TFP_PLACE_XYZ}}};
-    CHECK(tfp_settings_set(store, TFP_SET_action_placements, tfp_settings_new_profiles(store, rows, 6), &why));
+    CHECK(tfp_settings_set(store, TFP_SET_action_placements, tfp_settings_new_profiles(store, rows, 8), &why));
     CHECK(tfp_settings_set(store, TFP_SET_weapon_placements, tfp_settings_new_placements(store, legacy, 2), &why));
     int n = tfp_wire_editor_weapon_list(&wire, "0294f1b2a3523d8d", list, TFP_EW_MAX);
-    static const struct { const char *name; TfpEwGroup group; } want[6] = {
-      {"P-4 Senator", TFP_EW_SECONDARY}, {"AR-23 Liberator", TFP_EW_PRIMARY}, {"SG-225 Breaker", TFP_EW_PRIMARY}, {"MG-43 Machine Gun", TFP_EW_SUPPORT},
-      {"All weapons (shared)", TFP_EW_OTHER}, {"ffff000011112222", TFP_EW_OTHER}};
-    CHECK(n == 6);
-    for (int i = 0; i < 6; i++) CHECK(!strcmp(list[i].name, want[i].name) && list[i].group == want[i].group && list[i].saved && list[i].held == (i == 0));
+    static const struct { const char *name; TfpEwGroup group; } want[8] = {
+      {"P-4 Senator", TFP_EW_SECONDARY}, {"AR-23 Liberator", TFP_EW_PRIMARY}, {"GL-15 Evictor", TFP_EW_PRIMARY}, {"SG-225 Breaker", TFP_EW_PRIMARY},
+      {"Unknown weapon (f4585f2a735109b8)", TFP_EW_PRIMARY}, {"MG-43 Machine Gun", TFP_EW_SUPPORT},
+      {"All weapons (shared)", TFP_EW_OTHER}, {"Unknown weapon (ffff000011112222)", TFP_EW_OTHER}};
+    CHECK(n == 8);
+    for (int i = 0; i < 8; i++) CHECK(!strcmp(list[i].name, want[i].name) && list[i].group == want[i].group && list[i].saved && list[i].held == (i == 0));
     n = tfp_wire_editor_weapon_list(&wire, "a2446edbc2e5e405", list, TFP_EW_MAX);                          /* held, its row holds no action: listed as not saved */
-    CHECK(n == 7 && list[0].held && !list[0].saved && !strcmp(list[0].name, "P-2 Peacemaker") && !strcmp(list[1].name, "AR-23 Liberator") &&
-          !strcmp(list[3].name, "P-4 Senator") && list[3].group == TFP_EW_SECONDARY && !list[3].held);
+    CHECK(n == 9 && list[0].held && !list[0].saved && !strcmp(list[0].name, "P-2 Peacemaker") && !strcmp(list[1].name, "AR-23 Liberator") &&
+          !strcmp(list[5].name, "P-4 Senator") && list[5].group == TFP_EW_SECONDARY && !list[5].held);
     CHECK(tfp_wire_editor_weapon_list(&wire, NULL, list, 3) == 3);                                         /* a short list is filled, not overrun */
     static TfpWire unbound;
     CHECK(tfp_wire_editor_weapon_list(&unbound, "64ce3d03c0118296", list, TFP_EW_MAX) == 0);              /* no settings bound */
@@ -615,9 +618,11 @@ int main(void) {
     const double revision = wire.has_revision ? wire.revision : 0;
     memset(&a, 0, sizeof a);
     /* export every weapon: one file in placements, with the catalogue's names */
-    CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_EXPORT, &a, &r) && r.a.kind == TFP_ED_TRUE && strstr(r.b.s, "Exported 6 weapons to placements\\export-"));
+    CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_EXPORT, &a, &r) && r.a.kind == TFP_ED_TRUE && strstr(r.b.s, "Exported 8 weapons to placements\\export-"));
     CHECK(files.count == 1 && strstr(files.text[0], "\"name\": \"MG-43 Machine Gun\"") && strstr(files.text[0], "\"category\": \"Support\"") &&
           !strstr(files.text[0], "\"global\""));
+    /* the gear table names what the placement catalogue leaves out; an unnamed row keeps its key */
+    CHECK(strstr(files.text[0], "\"name\": \"GL-15 Evictor\"") && strstr(files.text[0], "\"name\": \"f4585f2a735109b8\""));
     CHECK(store->writes == writes);                                                                       /* an export writes no setting */
     /* the weapon in hands only (Shift): its name in the file's name */
     a.flag = true; a.key.kind = TFP_ED_TEXT; snprintf(a.key.s, sizeof a.key.s, "28131d96503b1846");
