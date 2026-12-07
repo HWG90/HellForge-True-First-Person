@@ -20,9 +20,9 @@ enum { RING = 64, TEXTS = 8, TEXT = 64 };
 typedef struct NearAnswer { double hip, aim; bool profile; } NearAnswer;
 typedef struct Settings {
   TfpSettingsDisk disk;
-  uint64_t saved_revision[2], tried_revision[2]; /* per TfpSettingsFile: its change count last written, and last tried */
-  bool refused[2];           /* per file: the text was refused at load, and no copy of the file has been kept yet */
-  bool unread[2];            /* per file: no byte of the user's file was bound (it is not there, or it could not be opened),
+  uint64_t saved_revision[TFP_SETTINGS_FILES], tried_revision[TFP_SETTINGS_FILES]; /* per TfpSettingsFile: its change count last written, and last tried */
+  bool refused[TFP_SETTINGS_FILES];           /* per file: the text was refused at load, and no copy of the file has been kept yet */
+  bool unread[TFP_SETTINGS_FILES];            /* per file: no byte of the user's file was bound (it is not there, or it could not be opened),
                               * and it has not been looked for since: what is there is copied aside before the first write */
   bool loaded, locked_loaded; /* settings.json / locked_view.json was read and taken */
   bool convert;              /* the user's settings.json still holds "locked_view": see convert_first */
@@ -31,6 +31,7 @@ typedef struct Settings {
   char split_kept[24];       /* this session's copy of the settings.json that held the member: its suffix; "": not made yet */
   char stale_kept[24];       /* the suffix of the copy of the locked_view.json whose values were replaced; "": none made */
   bool locked_newer;         /* locked_view.json as read named what this build skipped (a later build wrote it), and it has no copy yet */
+  bool hand_newer;           /* support_hand.json likewise (src/support_hand.h) */
   bool record_on_disk;       /* locked_view.json as it is on disk holds "taken_from_settings" (see tfp_wire_settings_disk) */
   TfpWire *w;
   TfpSettings store;
@@ -445,6 +446,7 @@ bool tfp_wire_settings_bind(TfpWire *w, const char *json, size_t length, const c
   }
   st->loaded = loaded, st->refused[TFP_SETTINGS_FILE] = !loaded;
   st->unread[TFP_LOCKED_FILE] = true; /* until tfp_wire_settings_bind_locked is handed the file's bytes */
+  st->unread[TFP_HAND_FILE] = true;   /* likewise, tfp_wire_settings_bind_hand */
   st->catalogue = (TfpActionCatalogue){st->weapons, TFP_ACTION_GEAR_COUNT, 0};
   tfp_action_configure_catalogue(&st->catalogue, tfp_action_gear, TFP_ACTION_GEAR_COUNT);
   w->ext[TFP_WIRE_EXT_SETTINGS] = st;
@@ -521,10 +523,36 @@ void tfp_wire_settings_bind_locked(TfpWire *w, const char *json, size_t length, 
   else snprintf(line, sizeof line, "Ready: locked view options read from %s", origin);
   tfp_wire_say(w, line);
 }
+void tfp_wire_settings_bind_hand(TfpWire *w, const char *json, size_t length, const char *origin) {
+  Settings *st = state(w);
+  char line[500], why[200] = "";
+  if (!st || !json || !length) return;
+  if (!origin) origin = "support_hand.json";
+  st->unread[TFP_HAND_FILE] = false;
+  const bool loaded = tfp_settings_load_hand(&st->store, json, length, why, sizeof why);
+  st->refused[TFP_HAND_FILE] = !loaded;
+  st->hand_newer = loaded && st->store.hand_skipped[0];
+  const TfpSettingsValue *t = st->store.hand;
+  size_t offsets = 0;
+  for (size_t i = 0; loaded && t && i < t->count; i++)
+    for (int a = 0; a < TFP_ACT_COUNT; a++) offsets += t->profiles[i].has >> a & 1;
+  if (!loaded) snprintf(line, sizeof line, "Refused: support-hand offsets: %s: %s; the hand stays where the game and the grip put it", origin, why);
+  else if (st->store.hand_skipped[0])
+    snprintf(line, sizeof line, "Note: support-hand offsets: %s names what this build does not know; skipped: %s (%zu offsets of %zu weapons read)", origin,
+             st->store.hand_skipped, offsets, t ? t->count : 0);
+  else snprintf(line, sizeof line, "Ready: support-hand offsets read from %s: %zu offsets of %zu weapons", origin, offsets, t ? t->count : 0);
+  tfp_wire_say(w, line);
+}
+bool tfp_wire_settings_hand(TfpWire *w, const char *key, TfpAct action, double out[6], const char **source) {
+  Settings *st = state(w);
+  if (!st) { for (int i = 0; i < 6; i++) out[i] = 0; if (source) *source = "none"; return false; }
+  tfp_settings_hand(&st->store, key, action, out, source);
+  return true;
+}
 /* ---- saving ---- */
-static const char *const file_names[2] = {"settings.json", "locked_view.json"};
+static const char *const file_names[TFP_SETTINGS_FILES] = {"settings.json", "locked_view.json", "support_hand.json"};
 static uint64_t revision(const Settings *st, TfpSettingsFile file) {
-  return file == TFP_LOCKED_FILE ? st->store.locked_writes : st->store.writes + st->store.menu_writes;
+  return file == TFP_LOCKED_FILE ? st->store.locked_writes : file == TFP_HAND_FILE ? st->store.hand_writes : st->store.writes + st->store.menu_writes;
 }
 /* Is one of <name><stem>, <name><stem>-2 .. -9 a copy that holds the file's bytes as they are now? true: `suffix` is
  * that one, and no further copy is needed. So a start whose write fails after the copy does not take another name at
@@ -618,7 +646,8 @@ static bool convert_first(Settings *st, char *why, size_t why_size) {
 }
 /* One file from the store. true: written (and counted as saved). false: `why`. */
 static bool write_file(Settings *st, TfpSettingsFile file, size_t *written, char *why, size_t why_size) {
-  size_t (*const text_of_store)(const TfpSettings *, char *, size_t) = file == TFP_LOCKED_FILE ? tfp_settings_write_locked : tfp_settings_write;
+  size_t (*const text_of_store)(const TfpSettings *, char *, size_t) =
+      file == TFP_LOCKED_FILE ? tfp_settings_write_locked : file == TFP_HAND_FILE ? tfp_settings_write_hand : tfp_settings_write;
   const uint64_t now = revision(st, file);
   st->tried_revision[file] = now;
   if (!st->disk.write) { snprintf(why, why_size, "there is nowhere to write to"); return false; }
@@ -648,16 +677,29 @@ static bool write_file(Settings *st, TfpSettingsFile file, size_t *written, char
       tfp_wire_say(st->w, line);
     }
   }
+  if (file == TFP_HAND_FILE && st->hand_newer) {
+    /* a later build's offsets or members this build skipped: its file is not written over without a copy, once */
+    char suffix[24], line[300];
+    TfpSettingsCopy copy = copy_free_name(st, file, TFP_HAND_NEWER, suffix, sizeof suffix, why, why_size);
+    if (copy == TFP_COPY_FAILED) return false;
+    st->hand_newer = false;
+    if (copy == TFP_COPY_DONE) {
+      snprintf(line, sizeof line, "Kept: the support_hand.json that names what this build does not know is now support_hand.json%s; nothing of it was changed", suffix);
+      tfp_wire_say(st->w, line);
+    }
+  }
   size_t length = text_of_store(&st->store, NULL, 0);
-  char *text = length < TFP_SETTINGS_MAX ? malloc(length + 1) : NULL;
+  const size_t most = file == TFP_HAND_FILE ? TFP_SETTINGS_HAND_MAX : TFP_SETTINGS_MAX; /* what the loader takes back */
+  char *text = length < most ? malloc(length + 1) : NULL;
   bool ok = false;
-  if (!text) snprintf(why, why_size, "the text is %zu bytes (most: %d)", length, TFP_SETTINGS_MAX);
+  if (!text) snprintf(why, why_size, "the text is %zu bytes (most: %zu)", length, most);
   else if (text_of_store(&st->store, text, length + 1) != length) snprintf(why, why_size, "the store changed while it was written");
   else ok = st->disk.write(st->disk.user, file, text, length, why, why_size);
   free(text);
   if (ok) {
     st->saved_revision[file] = now, *written = length;
     if (file == TFP_LOCKED_FILE) st->locked_stale = false, st->record_on_disk = st->store.locked_taken;
+    else if (file == TFP_HAND_FILE) {}
     else {
       /* settings.json no longer holds the member: the record of which member locked_view.json was taken from has
        * done its work and is taken out again, so that a member an older build writes later is never mistaken for
@@ -682,7 +724,7 @@ void tfp_wire_settings_disk(TfpWire *w, const TfpSettingsDisk *disk, bool user_f
   size_t length = 0;
   if (!st) return;
   if (disk) st->disk = *disk; else memset(&st->disk, 0, sizeof st->disk);
-  for (int file = 0; file < 2; file++) st->saved_revision[file] = st->tried_revision[file] = revision(st, (TfpSettingsFile)file); /* what is loaded is what the files hold */
+  for (int file = 0; file < TFP_SETTINGS_FILES; file++) st->saved_revision[file] = st->tried_revision[file] = revision(st, (TfpSettingsFile)file); /* what is loaded is what the files hold */
   /* Not the user's file: whatever was refused was not it either, and what is in its place has not been seen. */
   st->unread[TFP_SETTINGS_FILE] = !user_file;
   if (!user_file) st->refused[TFP_SETTINGS_FILE] = false;
@@ -743,7 +785,8 @@ void tfp_wire_settings_mirror_end(TfpWire *w, uint64_t mark) {
 bool tfp_wire_settings_unsaved(TfpWire *w) {
   Settings *st = state(w);
   return st && st->disk.write && (revision(st, TFP_SETTINGS_FILE) != st->saved_revision[TFP_SETTINGS_FILE] ||
-                                  revision(st, TFP_LOCKED_FILE) != st->saved_revision[TFP_LOCKED_FILE]);
+                                  revision(st, TFP_LOCKED_FILE) != st->saved_revision[TFP_LOCKED_FILE] ||
+                                  revision(st, TFP_HAND_FILE) != st->saved_revision[TFP_HAND_FILE]);
 }
 bool tfp_wire_settings_menu_set(TfpWire *w, TfpSettingsMenuId id, bool is_bool, bool boolean, double number) {
   Settings *st = state(w);
@@ -784,10 +827,10 @@ bool tfp_wire_settings_sidearm(TfpWire *w) {
   return info && info->family == TFP_FAMILY_SIDEARM;
 }
 void tfp_wire_settings_save_frame(TfpWire *w) {
-  static const char *const what[2] = {"settings", "locked view options"};
+  static const char *const what[TFP_SETTINGS_FILES] = {"settings", "locked view options", "support-hand offsets"};
   Settings *st = state(w);
   if (!st || !st->disk.write) return;
-  for (int file = 0; file < 2; file++) {
+  for (int file = 0; file < TFP_SETTINGS_FILES; file++) {
     const uint64_t now = revision(st, (TfpSettingsFile)file);
     if (now == st->tried_revision[file]) continue;
     char line[500], why[300] = "";

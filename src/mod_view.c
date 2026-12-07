@@ -40,6 +40,7 @@ void tfp_wire_engine_allow_arms(bool allowed); /* wire_engine.c: beyond-retail s
 #include "copy_watch.h"
 #include "private_arms.h" /* round 82 */
 #include "grip_pose.h"
+#include "support_hand.h"
 #include "arm_drive.h"
 #include "arm_anchor.h"
 #include "wire_options.h"
@@ -231,7 +232,7 @@ static bool hold_lease;
 static char arms_refusal[200]; /* why the render hook may not go in, as last logged: one line per reason */
 static bool engine_hooked, pose_hook_told[TFP_WIN_POSE_HOOKS];
 static char engine_refusal[240]; /* round 57: why the engine bridge is off when it is not lua51.dll's own status */
-static char settings_text[TFP_SETTINGS_MAX], locked_text[1 << 16];
+static char settings_text[TFP_SETTINGS_MAX], locked_text[1 << 16], hand_text[TFP_SETTINGS_HAND_MAX]; /* support_hand.json: the loader's and the writer's limit */
 /* Two places hold settings.json. The one beside this DLL is made at build time (tools/convert_settings.py)
  * and is the first run's; HellForge holds a session's mod files read-only, so what the menu and the poser
  * change is saved to the user's own file, which is read first from then on:
@@ -239,7 +240,7 @@ static char settings_text[TFP_SETTINGS_MAX], locked_text[1 << 16];
  * The locked view's options are in locked_view.json in that folder, and only there (src/wire_settings.h says why
  * they are not in settings.json, and what is copied aside before a file is replaced). */
 #define TFP_USER_FOLDERS {"Goose", "Goose\\HellForge", "Goose\\HellForge\\TrueFirstPerson"}
-static const char *const user_file_names[2] = {"settings.json", "locked_view.json"}; /* by TfpSettingsFile */
+static const char *const user_file_names[TFP_SETTINGS_FILES] = {"settings.json", "locked_view.json", "support_hand.json"}; /* by TfpSettingsFile */
 static bool user_file_path(char *path, size_t size, TfpSettingsFile file, bool make_folders) {
   char base[MAX_PATH];
   static const char *const folders[] = TFP_USER_FOLDERS;
@@ -285,6 +286,11 @@ static size_t read_locked(char *where, size_t where_size) { /* 0: no locked_view
   where[0] = 0;
   if (!user_file_path(where, where_size, TFP_LOCKED_FILE, false)) { where[0] = 0; return 0; }
   return read_file(where, locked_text, sizeof locked_text);
+}
+static size_t read_hand(char *where, size_t where_size) { /* 0: no support_hand.json (src/support_hand.h) */
+  where[0] = 0;
+  if (!user_file_path(where, where_size, TFP_HAND_FILE, false)) { where[0] = 0; return 0; }
+  return read_file(where, hand_text, sizeof hand_text);
 }
 /* TfpSettingsDisk.write: a temporary file beside the target, flushed, then renamed over it. Game thread only
  * (tfp_wire_settings_disk is called from the first tick's start-up, tfp_wire_settings_save_frame from the tick). */
@@ -1778,11 +1784,41 @@ static void carry_pool_tick(uint64_t now) {
   }
 }
 #endif
+/* The support hand's offset (src/support_hand.h), once a tick: the placement editor's preview while it holds one (taken at
+ * once, so a drag moves the hand live), else what is saved for the weapon in the hands and the motion's action, eased over
+ * TFP_SH_EASE_S. One `Hand:` line when the offset in force or its weapon or action changes (never per frame). */
+static void support_hand_tick(uint64_t now) {
+  static double shown[6];
+  static uint64_t last;
+  static char told[200];
+  double want[6];
+  const char *source = "none";
+  const TfpAct action = tfp_wire_motion_action_now(&wire);
+  tfp_wire_support_hand(&wire, action, want, &source);
+  const bool editor = !strcmp(source, "editor");
+  tfp_sh_ease(shown, want, last && now > last && now - last < 250 ? (double)(now - last) / 1000 : 0, editor);
+  last = now;
+  tfp_arm_drive_set_support_hand(shown);
+  const char *key = wire.ops.has_placement_weapon_key ? wire.ops.placement_weapon_key : "none";
+  char line[200];
+  snprintf(line, sizeof line, "%s %s %s %+.4f %+.4f %+.4f %+.2f %+.2f %+.2f", key, tfp_action_name(action), source, want[0], want[1], want[2], want[3], want[4],
+           want[5]);
+  if (!strcmp(line, told) || (editor && told[0] && strstr(told, " editor "))) return;
+  snprintf(told, sizeof told, "%s", line);
+  if (tfp_sh_zero6(want) && !strcmp(source, "none")) {
+    say("Hand: no support-hand offset for weapon %s, action %s: the hand where the game and the grip put it", key, tfp_action_name(action));
+    return;
+  }
+  say("Hand: support-hand offset for weapon %s, action %s (%s): right %+.1f cm forward %+.1f cm up %+.1f cm yaw %+.1f pitch %+.1f roll %+.1f deg; "
+      "applied to the game's IK target and the left arm's reach while \"Align left hand to grip\" holds the hand", key, tfp_action_name(action),
+      editor ? "the editor's preview" : source, want[0] * 100, want[1] * 100, want[2] * 100, want[3], want[4], want[5]);
+}
 static void arms_tick(void) {
   static uint64_t next_try, next_note;
   static bool hook_fired_told;
   static TfpArmDriveStats before;
   const uint64_t now = GetTickCount64();
+  support_hand_tick(now);
 #ifdef TFP_FEEL
   shake_try_poll(now);
   piece_try_poll(now);
@@ -2911,6 +2947,12 @@ static void start(void) {
     parts.locked_length = read_locked(where_locked, sizeof where_locked);
     parts.locked_json = parts.locked_length ? locked_text : NULL;
     parts.locked_origin = where_locked[0] ? where_locked : "locked_view.json";
+    {
+      static char where_hand[MAX_PATH + 32];
+      parts.hand_length = read_hand(where_hand, sizeof where_hand);
+      parts.hand_json = parts.hand_length ? hand_text : NULL;
+      parts.hand_origin = where_hand[0] ? where_hand : "support_hand.json";
+    }
     parts.pose = tfp_wire_pose_linked(), parts.pose_io = tfp_win_pose_io();
     parts.engine = engine_hooked ? tfp_win_engine_api() : NULL;
     if (!engine_hooked) say("Refused: engine bridge: %s", engine_refusal[0] ? engine_refusal : eng_status());

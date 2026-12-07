@@ -29,6 +29,9 @@ typedef struct TfpWireFeelParts {
   const char *locked_json;             /* the bytes of locked_view.json; NULL: no such file */
   size_t locked_length;
   const char *locked_origin;
+  const char *hand_json;               /* the bytes of support_hand.json (src/support_hand.h); NULL: no such file, no offsets */
+  size_t hand_length;
+  const char *hand_origin;
 } TfpWireFeelParts;
 typedef struct TfpWireFeel {
   TfpWirePose pose;

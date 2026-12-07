@@ -67,6 +67,7 @@
 #include "arm_anchor.h"
 #include "arm_weight.h"
 #include "game_ik.h"
+#include "support_hand_pose.h"
 #include "profile.h"
 #include "snapshot.h"
 #include "private_arms.h"
@@ -465,7 +466,11 @@ static struct {
     TfpGraftMatrix shown, from; /* the target as aimed at last frame; where a change of grip node slides from */
     double cross, cross_s;   /* that slide's progress (1: on the new target) and how long it takes */
     uint64_t at;             /* the clock at the last frame (0: none) */
+    bool own_moved;          /* the support hand's offset has the gun's own IK_left as its target (no grip fitted) */
   } gik;
+  /* the support hand's offset (src/support_hand.h; tfp_arm_drive_set_support_hand): on the game's IK target and the reach's
+   * grip, along the gun's axes. any: not all zero (all zero: every path is the one before it, bit for bit) */
+  struct { double off[6]; bool any; } sh;
   /* round 67: the left arm's reach with the drive off (Animated arms off; tfp_arm_drive_set_visible_hand) */
   bool visible_hand;
   bool reach_alone;          /* the last frame the grip's reach ran was one of the drive off (a change of mode starts the reach again) */
@@ -1891,7 +1896,11 @@ static void gik_frame(const Units *u, const Api *a, bool settle_for_skin) {
   else if (d.grip.action) why = TFP_GIK_ACTION;
   else if (d.on && d.grip.held && d.grip.latched && d.grip.attachment && d.grip.target_object && d.grip.target_object != u->weapon)
     target_object = d.grip.target_object, target_node = d.grip.target_node; /* the node the drive's own reach holds: the two agree */
-  else if (!chosen) why = TFP_GIK_GUN_OWN;
+  else if (!chosen && !d.sh.any) why = TFP_GIK_GUN_OWN;
+  /* the support hand's offset with no grip fitted: the target is the gun's own IK_left where the game keeps it, moved by the
+   * offset (below, once the game's record is read) */
+  const bool own_moved = why == TFP_GIK_NONE && !chosen && d.sh.any && !target_object;
+  if (own_moved) target_object = u->weapon, target_node = d.gik.node;
   /* the same gun made again with its IK_left on another node: the record kept is of the first */
   if (d.gik.owned && d.gik.bound && d.gik.bound_object == u->weapon && d.gik.own_node != d.gik.node) {
     d.gik.has_target = false;
@@ -1908,12 +1917,19 @@ static void gik_frame(const Units *u, const Api *a, bool settle_for_skin) {
   uintptr_t gun_worlds, gun_locals, grip_worlds;
   TfpGraftMatrix parent, grip;
   const bool want = why == TFP_GIK_NONE;
-  if (want) {
+  if (want && !own_moved) {
     /* the attachment's grip node in the frame of the node the gun's IK_left hangs on, both as evaluated now */
     if (ptr(u->weapon + L_UNIT_WORLDS, &gun_worlds) && rd(gun_worlds + 64 * (uintptr_t)d.gik.parent, &parent, sizeof parent) &&
         tfp_graft_rigid(&parent) && ptr(target_object + L_UNIT_WORLDS, &grip_worlds) &&
         rd(grip_worlds + 64 * (uintptr_t)target_node, &grip, sizeof grip) && tfp_graft_rigid(&grip)) {
-      const TfpGraftMatrix target = tfp_graft_relative(&grip, &parent);
+      TfpGraftMatrix target = tfp_graft_relative(&grip, &parent);
+      if (d.sh.any) { /* the support hand's offset along the gun's axes, in the same frame */
+        TfpGraftMatrix root, moved;
+        if (rd(gun_worlds, &root, sizeof root) && tfp_graft_rigid(&root)) {
+          const TfpGraftMatrix gun = tfp_graft_relative(&root, &parent);
+          if (tfp_sh_apply(&target, &gun, d.sh.off, &moved)) target = moved;
+        }
+      }
       if (tfp_graft_rigid(&target)) {
         if (!d.gik.has_target || d.gik.target_object != target_object || d.gik.target_node != target_node) {
           /* another grip node while the node is on its way or there: it slides from where it was aimed, never jumps */
@@ -1933,6 +1949,24 @@ static void gik_frame(const Units *u, const Api *a, bool settle_for_skin) {
   }
   /* the game's own record: what this mod saved where the record is still ours, what the game wrote since elsewhere */
   const TfpGraftLocal game = tfp_graft_underlying(d.gik.owned, &d.gik.original, &d.gik.applied, now);
+  if (want && own_moved) { /* the gun's own IK_left where the game keeps it, moved by the support hand's offset, in its parent's frame */
+    TfpGraftMatrix root, parent, target;
+    const TfpGraftMatrix own = tfp_graft_local_matrix(&game);
+    if (ptr(u->weapon + L_UNIT_WORLDS, &gun_worlds) && rd(gun_worlds, &root, sizeof root) && tfp_graft_rigid(&root) &&
+        rd(gun_worlds + 64 * (uintptr_t)d.gik.parent, &parent, sizeof parent) && tfp_graft_rigid(&parent)) {
+      const TfpGraftMatrix gun = tfp_graft_relative(&root, &parent);
+      if (tfp_sh_apply(&own, &gun, d.sh.off, &target) && tfp_graft_rigid(&target)) {
+        if (!d.gik.has_target || d.gik.target_object != target_object || d.gik.target_node != target_node) {
+          if (d.gik.has_target && d.gik.progress > 0)
+            d.gik.from = d.gik.shown, d.gik.cross = 0, d.gik.cross_s = tfp_gik_seconds((double)grip_gap(d.gik.shown.values + 12, target.values + 12));
+          else d.gik.cross = 1;
+          d.gik.target_object = target_object, d.gik.target_node = target_node;
+        }
+        d.gik.target = target, d.gik.has_target = true;
+      } else why = TFP_GIK_UNREAD;
+    } else why = TFP_GIK_UNREAD;
+  }
+  d.gik.own_moved = own_moved && why == TFP_GIK_NONE;
   /* held and read: towards the grip; else back towards the game's own on the last target read. The slide takes the time
    * its length asks (tfp_gik_seconds), so the node's own speed stays at half of what the gate lets go at. */
   const float *far_end = d.gik.target.values + 12;
@@ -1984,6 +2018,10 @@ static void gik_frame(const Units *u, const Api *a, bool settle_for_skin) {
   seen->ik_m = sqrtf((g[0] - o[0]) * (g[0] - o[0]) + (g[1] - o[1]) * (g[1] - o[1]) + (g[2] - o[2]) * (g[2] - o[2]));
   seen->ik_why = why, seen->ik_share = (float)share;
   seen->ik_frames++, seen->ik_full += share >= 1;
+  /* the frames with an offset; and the frames whose target is the gun's own IK_left moved by one (no grip fitted), also while
+   * it eases back (a reload, the offset gone), so the line never names a fitted grip that is not there */
+  seen->ik_hand += d.sh.any;
+  seen->ik_hand_own += d.gik.own_moved || (d.gik.has_target && d.gik.target_object == u->weapon);
 }
 
 /* ---- round 67: the hand that is drawn (arm_drive.h TfpArmDriveVisible), and the left arm's reach with the drive off ---- */
@@ -3182,6 +3220,10 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   if ((fit_in_socket || support_skin) && tfp_plant_skin_parent(&base[TFP_GRAFT_JOINTS - 1], &rig_now[TFP_GRAFT_RIG_SOCKET], &draw_parent))
     root = &draw_parent;
   bool have = wanted && world_of(d.vis.grip, d.vis.grip_node, &grip) && tfp_graft_rigid(root);
+  if (have && d.sh.any) { /* the support hand's offset along the gun's axes: the reach aims where the game's IK target is aimed */
+    TfpGraftMatrix gun, moved;
+    if (world_of(u->weapon, 0, &gun) && tfp_sh_apply(&grip, &gun, d.sh.off, &moved) && tfp_graft_rigid(&moved)) grip = moved;
+  }
   const bool carry_hold = (reload_allowed || aiming) && !reloading && !d.grip.action && !recovering &&
                           !d.grip.hip_reload_at && !d.grip.aim_reload.grip_return_at;
   const bool braced_hold = retained && same_grip && d.grip.has_held_fingers;
@@ -7610,6 +7652,13 @@ void tfp_arm_drive_set_reach_shoulder(const double *eye) {
   d.grip.has_receiver_shoulder = false;
   if (eye) memcpy(d.grip.anchor_eye, eye, sizeof d.grip.anchor_eye);
 }
+void tfp_arm_drive_set_support_hand(const double offset[6]) {
+  d.sh.any = false;
+  for (int i = 0; i < 6; i++) {
+    d.sh.off[i] = offset && isfinite(offset[i]) ? offset[i] : 0;
+    d.sh.any = d.sh.any || d.sh.off[i] != 0;
+  }
+}
 void tfp_arm_drive_set_grip_pose(const TfpGripPose *pose) {
   if (pose) d.grip.pose = *pose;
   d.grip.pose_on = pose != NULL, d.grip.has_k = false, d.grip.has_hold = false;
@@ -7720,6 +7769,10 @@ const char *tfp_arm_drive_grip_ik_line(const TfpArmDriveGrip *g) {
    * what nothing had measured (the "visible hand" lines measure it) */
   const char *who = alone ? "Animated arms off" : "Animated arms on";
   if (!g->ik_on) snprintf(line, sizeof line, "%s: the game's IK target is not moved (switched off)", who);
+  else if (g->ik_frames && g->ik_hand_own == g->ik_frames)
+    snprintf(line, sizeof line, "%s: the game's IK target (the gun's own IK_left, no grip fitted) moved by the support hand's offset, or easing back: %u of %u frames "
+             "(%u all the way), %.3f m from where the game keeps it, now %.2f of the way; %u writes, %u put back", who, (unsigned)g->ik_frames, frames,
+             (unsigned)g->ik_full, (double)g->ik_m, (double)g->ik_share, (unsigned)g->ik_writes, (unsigned)g->ik_restores);
   else if (g->ik_frames)
     snprintf(line, sizeof line, "%s: the game's IK target (the gun's own IK_left) moved onto the fitted grip: %u of %u frames (%u all the way), "
              "%.3f m from where the game keeps it, now %.2f of the way; %u writes, %u put back (the target only: whether the drawn hand follows it is "
@@ -7728,7 +7781,9 @@ const char *tfp_arm_drive_grip_ik_line(const TfpArmDriveGrip *g) {
   else
     snprintf(line, sizeof line, "%s: the game's IK target stays on the gun's own IK_left: %s; %u writes, %u put back", who,
              tfp_gik_why_name(g->ik_why), (unsigned)g->ik_writes, (unsigned)g->ik_restores);
-  const size_t used = strlen(line);
+  size_t used = strlen(line);
+  if (g->ik_hand && g->ik_hand_own != g->ik_frames) snprintf(line + used, sizeof line - used, "; with the support hand's offset: %u frames", (unsigned)g->ik_hand);
+  used = strlen(line);
   if (g->thumb_straight) snprintf(line + used, sizeof line - used, "; a vertical grip, the thumb straight along it: %u frames", (unsigned)g->thumb_straight);
   else if (g->vertical) snprintf(line + used, sizeof line - used, "; a vertical grip, the thumb wrapped");
   return line;

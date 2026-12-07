@@ -42,7 +42,7 @@ static const Control CONTROLS[] = {
   /* retail's label is "Fird Person Arms", a typo; the stored key keeps retail's name */
   ROW("fird_person_arms", TFP_MK_CHECK, "Align left hand to grip", 0, M(fird_person_arms),
       TIP("Guide your left hand onto the fitted foregrip or the weapon's own grip. Turn this off to let the animation place the hand. "
-          "Handguns stay one-handed at the hip."),
+          "Handguns stay one-handed at the hip. The support hand's offset from the placement editor applies only while this is on."),
       .note = "The arm drive is refused on this build, so the hand grip cannot run."),
   ROW("animated_arms", TFP_MK_TOGGLE, "Steady arms while moving", 0, L(animated_arms),
       TIP("Keep your hands steady as you look around or strafe. Reloads and other actions still move the arms. "

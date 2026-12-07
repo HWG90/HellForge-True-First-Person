@@ -63,6 +63,15 @@ typedef enum TfpEdCall {
   TFP_ED_S_EXPORT,              /* args.flag = this weapon only, args.key = the weapon; a TRUE, b = what was written; a FALSE, b = why */
   TFP_ED_S_IMPORT_PREVIEW,      /* read the newest export file; a TRUE, b = what it holds; a FALSE, b = why */
   TFP_ED_S_IMPORT_APPLY,        /* apply what the preview read; a, b */
+  /* The support hand (src/support_hand.h), asked only when TfpEdLook.hardened and TfpEdLook.support_hand: */
+  TFP_ED_S_HAND_GET,            /* args.key, args.text = action: the offset in force; a TABLE + place (all six), or a FALSE */
+  TFP_ED_S_HAND_PREVIEW,        /* args.flag: show args.place as the hand's offset now (false: stop; what is saved shows again) */
+  TFP_ED_S_HAND_SAVE,           /* args.place, key, owner, flag = all weapons, text = action; a, b */
+  TFP_ED_S_HAND_ROLLBACK,       /* the last TFP_ED_S_HAND_SAVE taken back (the weapon's save after it failed: no half saves); a, b */
+  /* Restore backup (asked only when TfpEdLook.hardened): the tables replaced by the newest backup's (tfp_settings_restore_backup),
+   * where Import merges an export into them. */
+  TFP_ED_S_BACKUP_PREVIEW,      /* read the newest backup file; a TRUE, b = what it holds; a FALSE, b = why (none, not a complete backup) */
+  TFP_ED_S_BACKUP_APPLY,        /* replace the tables with what the preview read; a TRUE, b = what was done; a FALSE, b = why */
   TFP_ED_CALLS
 } TfpEdCall;
 
@@ -119,6 +128,13 @@ typedef struct TfpEdLook {
    * through the session's edits, a reset and an import included; Export and Import; Ctrl for coarse steps; a lost
    * focus pauses the editor instead of cancelling it. false (every retail comparison): retail's editor, call for call. */
   bool hardened;
+  /* Not in retail: the support hand (src/support_hand.h; the hardened editor only). The "Edit: weapon / hand" button switches
+   * what the mouse, wheel and arrows move between the weapon's placement and the left hand's offset on it, for the same
+   * weapon and action; Save, Cancel, Reset, Undo, Export and Import cover both. */
+  bool support_hand;
+  /* Not in retail: "Align left hand to grip" is off, so the support hand's offset does nothing (the editor says so in the
+   * hand's mode). */
+  bool support_hand_inert;
 } TfpEdLook;
 
 typedef struct TfpEdHost {
@@ -159,9 +175,13 @@ bool tfp_editor_original_place(const TfpEditor *e, TfpEdPlace *out);
 /* Not in retail: whether a draft differs from what the editor opened with (the live-replace check). */
 bool tfp_editor_holds_draft(const TfpEditor *e);
 /* Not in retail (0.7.2): the hardened editor's state, for tests and the log. undo_depth: steps Undo can take back.
- * armed: the action waiting for its confirmation ("reset", "reset-all", "save-all", "cancel", "import"), NULL: none. */
+ * armed: the action waiting for its confirmation ("reset", "reset-all", "save-all", "cancel", "import", "restore"), NULL: none. */
 enum { TFP_ED_UNDO = 32 };
 #define TFP_ED_CONFIRM_S 3.0
 int tfp_editor_undo_depth(const TfpEditor *e);
 const char *tfp_editor_armed(const TfpEditor *e);
+/* Not in retail (the support hand): whether the mouse moves the hand now, and the hand's draft offset (x, y, z metres,
+ * yaw, pitch, roll degrees); false: none (not active, or the host has no support hand). */
+bool tfp_editor_hand_mode(const TfpEditor *e);
+bool tfp_editor_hand_place(const TfpEditor *e, double out[6]);
 #endif

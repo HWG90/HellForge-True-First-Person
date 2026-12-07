@@ -19,7 +19,9 @@
 
 enum { TFP_SETTINGS_ID = 32,     /* a key's text with its NUL */
        TFP_SETTINGS_ROWS = 256,  /* most rows of one saved table */
-       TFP_SETTINGS_MAX = 1 << 20 /* most bytes of settings.json */ };
+       TFP_SETTINGS_MAX = 1 << 20, /* most bytes of settings.json */
+       /* most bytes of support_hand.json: the loader's and the writer's limit and src/mod_view.c's read buffer, one number */
+       TFP_SETTINGS_HAND_MAX = 1 << 20 };
 
 typedef enum TfpSettingsKind {
   TFP_SETTINGS_BOOL, TFP_SETTINGS_NUMBER,
@@ -150,6 +152,13 @@ typedef struct TfpSettings {
   bool locked_taken;
   uint32_t locked_taken_named;                  /* bit per TfpSettingsLockedId */
   TfpSettingsMenuValue locked_taken_values[TFP_LOCKED_COUNT];
+  /* The support hand's offsets (src/support_hand.h), their own file support_hand.json beside settings.json: never in
+   * settings.json, which every build up to 0.7.2 refuses whole for a member it does not know. hand: key -> action ->
+   * offset, a PROFILES value the store made (NULL: none saved); hand_writes counts the changes, as `writes` does;
+   * hand_skipped: what the last load of that file skipped (a later build's members or actions); "": nothing. */
+  const TfpSettingsValue *hand;
+  uint64_t hand_writes;
+  char hand_skipped[160];
 } TfpSettings;
 
 const char *tfp_settings_field_name(TfpSettingsField field);
@@ -231,6 +240,29 @@ void tfp_settings_motion_feel(const TfpSettings *s, TfpMotionOptions *out);
  * for the weapon `key` (NULL: no current weapon). *profile: a saved clipping profile supplied them. */
 void tfp_settings_near_options(const TfpSettings *s, const char *key, double *hip, double *aim, bool *profile);
 
+/* ---- the support hand's offsets (src/support_hand.h) -------------------------------------------------------
+ * support_hand.json: {"format": "true-first-person-support-hand", "version": 1, "weapons": {key: {action: offset}}}, an
+ * offset being {x, y, z, yaw, pitch, roll} with all six and within TFP_SH_MOVE_M / TFP_SH_TURN_DEG. A build that does not
+ * know the file never opens it, so a settings.json stays readable by every build. */
+#define TFP_SETTINGS_HAND_FORMAT "true-first-person-support-hand"
+/* The text of support_hand.json over *s (a loaded store or the defaults), at most TFP_SETTINGS_HAND_MAX - 1 bytes (the
+ * writer's limit too); offsets are kept to 0.01 mm and 0.001 degrees. false: `why` (not JSON, another format or version, an
+ * offset beyond the limits, too large) and s->hand is left as it was. An action this build does not know and a member
+ * beside "format", "version" and "weapons" are skipped (s->hand_skipped). The change counter is left alone. */
+bool tfp_settings_load_hand(TfpSettings *s, const char *json, size_t n, char *why, size_t why_size);
+/* The offsets as support_hand.json text; lengths as tfp_settings_write. */
+size_t tfp_settings_write_hand(const TfpSettings *s, char *out, size_t size);
+/* One weapon's (or "__all"'s) offset for one action, kept to 0.01 mm and 0.001 degrees. value NULL: that action's offset
+ * taken out (the action then follows "__all"'s, then the weapon's idle, then "__all"'s idle). "__all" with a value is Save all:
+ * the action is also taken out of every weapon's own row, as the weapon's Save all does (action_select.c tfp_action_saved),
+ * so every weapon reads it; a weapon's row left with nothing goes. false: `why` (a key that does not fit, an offset beyond
+ * the limits, out of memory); nothing changed. A value equal to what is saved changes nothing and counts no write. */
+bool tfp_settings_set_hand(TfpSettings *s, const char *key, TfpAct action, const TfpActionPlacement *value, const char **why);
+/* The whole table put back (an undo of Reset all or an import; NULL: none saved). false: not a table the store made. */
+bool tfp_settings_put_hand(TfpSettings *s, const TfpSettingsValue *table, const char **why);
+/* The offset in force (tfp_sh_resolve over s->hand). source may be NULL. */
+void tfp_settings_hand(const TfpSettings *s, const char *key, TfpAct action, double out[6], const char **source);
+
 /* ---- placement export and import (editor hardening, 0.7.2) --------------------------------------------------
  * A file of weapon placements a player can read, keep and share, apart from settings.json (whose format is unchanged):
  *
@@ -242,8 +274,19 @@ void tfp_settings_near_options(const TfpSettings *s, const char *key, double *hi
  *      "actions": {"idle": {"pitch": 0, "roll": 0, "x": 0.15, "y": 0, "yaw": 0, "z": -0.12}, "ads": {...}},
  *      "older": {...}}                     one weapon_placements row of a build before action placements, when there is one
  *    ],
- *    "global": {...}                       config.placement: in backups only (with_global)
+ *    "global": {...},                      config.placement: in backups only (with_global)
+ *    "complete": {"actions": 2, "older": 0, "support_hand": 1, "global": true}
  *   }
+ *
+ * "complete" (backups only, with_global and every weapon): the file holds the whole tables, and says how many rows each
+ * holds (weapons with action placements, older rows, weapons with support-hand offsets; "__all" counted as a weapon) and
+ * whether there is a global, zeros and false included. Restore backup (tfp_settings_restore_backup) replaces the tables
+ * with such a file, so a table the file leaves empty is emptied; the ordinary Import merges. A build before it skips the
+ * member, so a backup still imports there (as a merge).
+ *
+ * Since the support hand (src/support_hand.h) a weapon may also hold "support_hand": {action: offset}, and a weapon with
+ * only support-hand offsets is listed with "actions": {}. A build before it skips the member (it reads only "key",
+ * "name", "actions" and "older" of a weapon), so its files stay importable there.
  *
  * The key is what the placements are saved under (the name and category are read by people: an import takes the key);
  * "__all" is the placement saved for all weapons. Weapons are written in the editor list's order: Primary, Secondary,
@@ -253,8 +296,9 @@ enum { TFP_SETTINGS_NAME = 64 };
 /* The name and category label ("Primary", "Secondary", "Support", "Other") of a key, and the category's rank in that
  * order (0 .. 3). NULL name: the key is written as its name. */
 typedef void (*TfpSettingsNamer)(void *user, const char *key, const char **name, const char **category, int *rank);
-/* The placements as an export file. only_key: that weapon alone (NULL: every weapon). with_global: config.placement too
- * (a backup). Lengths as tfp_settings_write; *weapons (may be NULL): how many weapons it holds. */
+/* The placements as an export file. only_key: that weapon alone (NULL: every weapon). with_global: a backup:
+ * config.placement too, and (every weapon) the "complete" record. Lengths as tfp_settings_write; *weapons (may be NULL):
+ * how many weapons it holds. */
 size_t tfp_settings_write_export(const TfpSettings *s, const char *only_key, bool with_global, TfpSettingsNamer namer, void *user, char *out,
                                  size_t size, int *weapons);
 /* An export file read, not yet applied. */
@@ -268,14 +312,26 @@ typedef struct TfpSettingsImport {
   bool has_global;
   TfpActionPlacement global;
   size_t placements;                              /* action placements + older rows + global */
+  TfpActionProfile hand[TFP_SETTINGS_ROWS];       /* the weapon's "support_hand" (src/support_hand.h); has 0: none */
+  size_t hands;                                   /* support-hand offsets in the file */
+  bool complete;                                  /* a backup with the "complete" record, checked against what was read */
 } TfpSettingsImport;
 /* false: `why` says what is wrong and *out holds nothing usable. Every placement must be one the editor could save
  * (finite, XYZ within 50 cm, angles within 90 degrees); a weapon named twice, an action this build does not know or a
  * member of a placement other than x, y, z, yaw, pitch, roll refuses the file. Members it does not read (name,
  * category, a later build's) are skipped. */
 bool tfp_settings_read_export(const char *json, size_t n, TfpSettingsImport *out, char *why, size_t why_size);
+/* (The "complete" record, when there is one, must be an object of the three counts and "global", and match what the file
+ * holds; anything else refuses the file.) */
 /* The file's placements into the store: each weapon's actions replace the same weapon's same actions, and the weapon's
- * other actions, and every weapon the file does not name, stay as they are. "older" and "global" likewise. false:
- * nothing changed (`why`: too many weapons, out of memory). *changed: how many fields were written (0 .. 3). */
+ * other actions, and every weapon the file does not name, stay as they are. "older", "global" and "support_hand"
+ * likewise. false: nothing changed (`why`: too many weapons, out of memory). *changed: how many tables were written
+ * (0 .. 4: the three fields and the support hand's). */
 bool tfp_settings_apply_import(TfpSettings *s, const TfpSettingsImport *in, int *changed, const char **why);
+/* Restore backup: a complete backup (in->complete) replaces the four tables, action_placements, weapon_placements,
+ * config.placement (the default when the backup has none) and the support hand's offsets (none when it has none), so the
+ * store holds exactly what it held when the backup was written: what Save all and Reset all take out comes back, and what
+ * they put in ("__all" rows) goes. false: nothing changed (`why`: not a complete backup, out of memory). *changed: how
+ * many tables were written (4). */
+bool tfp_settings_restore_backup(TfpSettings *s, const TfpSettingsImport *in, int *changed, const char **why);
 #endif

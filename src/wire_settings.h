@@ -66,9 +66,17 @@ void tfp_wire_settings_frame(TfpWire *w);
  * (the options then stay as they were; settings.json is never refused for anything in either place). */
 void tfp_wire_settings_bind_locked(TfpWire *w, const char *json, size_t length, const char *origin);
 
+/* The support hand's offsets have their own file too, support_hand.json beside settings.json (src/support_hand.h, src/tfp_settings.h).
+ * json NULL or length 0: no such file, no offsets. Logs `Ready: support-hand offsets read ...`, or `Refused: ...` when
+ * the file could not be used (the offsets stay zero, and the file is copied to support_hand.json.refused before this build
+ * writes it). Call after tfp_wire_settings_bind and before tfp_wire_settings_disk. */
+void tfp_wire_settings_bind_hand(TfpWire *w, const char *json, size_t length, const char *origin);
+/* The offset in force for a weapon key and action (tfp_settings_hand). false: the settings are not bound (out: zero). */
+bool tfp_wire_settings_hand(TfpWire *w, const char *key, TfpAct action, double out[6], const char **source);
+
 /* ---- saving (docs/guides/POSER-AND-MENU.md) ---------------------------------------------------------
- * Two files in the user's folder: settings.json (first_person and menu: readable by every build since
- * 0.6.0-feel.1) and locked_view.json (the locked view's options). Each is written when what it holds changed,
+ * Three files in the user's folder: settings.json (first_person and menu: readable by every build since
+ * 0.6.0-feel.1), locked_view.json (the locked view's options) and support_hand.json (the support hand's offsets). Each is written when what it holds changed,
  * never on a timer: tfp_wire_settings_save_frame compares the store's change counters with what was last
  * written and writes a file once per change. (One compare a tick instead of a callback in every unit that
  * calls mod.set.) A failed write leaves that file unsaved until its next change, so a failing disk is tried
@@ -88,9 +96,11 @@ void tfp_wire_settings_bind_locked(TfpWire *w, const char *json, size_t length, 
  *   - a locked_view.json that names options, or members beside "locked_view", that this build skipped (a later build
  *     wrote it; the `Note:` line of tfp_wire_settings_bind_locked): this build's text has none of them, so before
  *     the session's first write of it the file is copied to locked_view.json.newer (.newer-2 .. .newer-9).
+ *   - a support_hand.json that names actions, or members beside "format", "version" and "weapons", that this build
+ *     skipped (a later build wrote it): the same, to support_hand.json.newer (.newer-2 .. .newer-9).
  * In every case a copy that already holds the file's bytes (`same`) is the copy: a start whose write fails after the
  * copy does not take another name at the next start, and the nine names are only used up by nine different files. */
-typedef enum TfpSettingsFile { TFP_SETTINGS_FILE, TFP_LOCKED_FILE } TfpSettingsFile;
+typedef enum TfpSettingsFile { TFP_SETTINGS_FILE, TFP_LOCKED_FILE, TFP_HAND_FILE, TFP_SETTINGS_FILES } TfpSettingsFile;
 typedef enum TfpSettingsCopy {
   TFP_COPY_DONE,    /* the copy was made */
   TFP_COPY_NONE,    /* there is no such file to copy */
@@ -110,6 +120,7 @@ typedef struct TfpSettingsDisk {
 #define TFP_SETTINGS_BEFORE_SPLIT ".before-feel25"
 #define TFP_LOCKED_REPLACED ".replaced"
 #define TFP_LOCKED_NEWER ".newer"
+#define TFP_HAND_NEWER ".newer"
 /* Where the two files are kept; NULL: nothing is ever written. Not kept: the struct is copied. user_file: the text
  * bound as settings.json was the user's own file, the one `write` replaces (false: the one shipped beside the DLL,
  * or none). What is loaded counts as what the files hold, with one exception that is done here, at once: when the

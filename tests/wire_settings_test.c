@@ -344,10 +344,10 @@ static bool foreign_decode(TfpWire *w, V value, TfpOpsPlacement *out) {
 
 /* ---- the two files in the user's folder, in memory: what src/mod_view.c does with Windows calls ---- */
 static struct DiskFile { char name[64]; char *text; size_t length; } disk_files[24];
-static unsigned disk_writes[2], disk_copies;
+static unsigned disk_writes[3], disk_copies;
 static int disk_fail_write = -1, disk_fail_copy; /* the file whose write fails; copies fail */
-static const char *const disk_names[2] = {"settings.json", "locked_view.json"};
-static bool disk_unreadable[2];
+static const char *const disk_names[3] = {"settings.json", "locked_view.json", "support_hand.json"};
+static bool disk_unreadable[3];
 static const char *disk_beside;
 static struct DiskFile *disk_find(const char *name) {
   for (size_t i = 0; i < COUNT(disk_files); i++) if (disk_files[i].text && !strcmp(disk_files[i].name, name)) return &disk_files[i];
@@ -363,8 +363,8 @@ static void disk_put(const char *name, const char *text, size_t length) {
 }
 static void disk_clear(void) {
   for (size_t i = 0; i < COUNT(disk_files); i++) free(disk_files[i].text), disk_files[i].text = NULL;
-  disk_writes[0] = disk_writes[1] = disk_copies = 0, disk_fail_write = -1, disk_fail_copy = 0;
-  disk_unreadable[0] = disk_unreadable[1] = false, disk_beside = NULL;
+  disk_writes[0] = disk_writes[1] = disk_writes[2] = disk_copies = 0, disk_fail_write = -1, disk_fail_copy = 0;
+  disk_unreadable[0] = disk_unreadable[1] = disk_unreadable[2] = false, disk_beside = NULL;
 }
 static const char *disk_text(const char *name) { struct DiskFile *f = disk_find(name); return f ? f->text : NULL; }
 static unsigned disk_count(void) { unsigned n = 0; for (size_t i = 0; i < COUNT(disk_files); i++) n += disk_files[i].text != NULL; return n; }
@@ -404,8 +404,63 @@ static bool start_on_disk(void) {
   new_wire();
   if (!tfp_wire_settings_bind(&wire, text, settings ? settings->length : text ? strlen(text) : 0, "settings.json")) return false;
   tfp_wire_settings_bind_locked(&wire, locked ? locked->text : NULL, locked ? locked->length : 0, "locked_view.json");
+  struct DiskFile *hand = disk_unreadable[2] ? NULL : disk_find("support_hand.json");
+  tfp_wire_settings_bind_hand(&wire, hand ? hand->text : NULL, hand ? hand->length : 0, "support_hand.json");
   tfp_wire_settings_disk(&wire, &disk, settings != NULL);
   return true;
+}
+/* The support hand's offsets (src/support_hand.h) in support_hand.json: written on a change and only then, settings.json
+ * untouched; read at the next start; a file that was refused is copied aside before it is written. */
+static int hand_disk_part(void) {
+  const TfpActionPlacement off = {.01, 0, 0, 0, 0, 0, TFP_PLACE_ALL};
+  double v[6];
+  disk_clear();
+  CHECK(start_on_disk());
+  tfp_wire_settings_save_frame(&wire);
+  CHECK(!disk_writes[2] && !disk_text("support_hand.json"));                                 /* no offsets: no file */
+  CHECK(tfp_settings_set_hand(tfp_wire_settings(&wire), "64ce3d03c0118296", TFP_ACT_IDLE, &off, NULL) && tfp_wire_settings_unsaved(&wire));
+  const unsigned settings_writes = disk_writes[0];
+  tfp_wire_settings_save_frame(&wire);
+  CHECK(disk_writes[2] == 1 && disk_writes[0] == settings_writes && disk_text("support_hand.json") &&
+        strstr(disk_text("support_hand.json"), "\"64ce3d03c0118296\"") && !tfp_wire_settings_unsaved(&wire));
+  tfp_wire_settings_save_frame(&wire);
+  CHECK(disk_writes[2] == 1);                                                                /* once per change */
+  CHECK(start_on_disk() && tfp_wire_settings_hand(&wire, "64ce3d03c0118296", TFP_ACT_AIM, v, NULL) && v[0] == .01);
+  disk_put("support_hand.json", "not json", 8);
+  CHECK(start_on_disk() && tfp_wire_settings_hand(&wire, "64ce3d03c0118296", TFP_ACT_IDLE, v, NULL) && v[0] == 0);
+  CHECK(tfp_settings_set_hand(tfp_wire_settings(&wire), "64ce3d03c0118296", TFP_ACT_IDLE, &off, NULL));
+  tfp_wire_settings_save_frame(&wire);
+  CHECK(disk_text("support_hand.json.refused") && !strcmp(disk_text("support_hand.json.refused"), "not json") &&
+        strstr(disk_text("support_hand.json"), TFP_SETTINGS_HAND_FORMAT));
+  /* a later build's support_hand.json (a member or an action this build skips): nothing touched until a change; the first
+   * write keeps the file as it was in support_hand.json.newer, once, as locked_view.json does */
+  static const char later[] = "{\"format\": \"true-first-person-support-hand\", \"version\": 1, \"weapons\": {\"64ce3d03c0118296\": {\"idle\": "
+                              "{\"x\": 0.02, \"y\": 0, \"z\": 0, \"yaw\": 0, \"pitch\": 0, \"roll\": 0}, \"cartwheel\": {\"x\": 0}}}, \"grip\": 3}";
+  disk_clear();
+  disk_put("support_hand.json", later, sizeof later - 1);
+  CHECK(start_on_disk() && logged("skipped: cartwheel, grip") && tfp_wire_settings_hand(&wire, "64ce3d03c0118296", TFP_ACT_IDLE, v, NULL) && v[0] == .02);
+  for (int k = 0; k < 3; k++) tfp_wire_settings_save_frame(&wire);
+  CHECK(!disk_writes[2] && !disk_copies && !disk_text("support_hand.json" TFP_HAND_NEWER));
+  CHECK(tfp_settings_set_hand(tfp_wire_settings(&wire), "64ce3d03c0118296", TFP_ACT_IDLE, &off, NULL));
+  tfp_wire_settings_save_frame(&wire);
+  CHECK(disk_writes[2] == 1 && disk_copies == 1 && disk_text("support_hand.json" TFP_HAND_NEWER) &&
+        !strcmp(disk_text("support_hand.json" TFP_HAND_NEWER), later) && !strstr(disk_text("support_hand.json"), "cartwheel"));
+  CHECK(logged("Kept: the support_hand.json that names what this build does not know is now support_hand.json" TFP_HAND_NEWER "; nothing of it was changed"));
+  CHECK(tfp_settings_set_hand(tfp_wire_settings(&wire), "64ce3d03c0118296", TFP_ACT_AIM, &off, NULL));
+  tfp_wire_settings_save_frame(&wire);
+  CHECK(disk_writes[2] == 2 && disk_copies == 1);                                           /* once */
+  /* the copy failing: the write is refused, the later build's file is not written over */
+  disk_clear();
+  disk_put("support_hand.json", later, sizeof later - 1);
+  CHECK(start_on_disk());
+  disk_fail_copy = 1;
+  CHECK(tfp_settings_set_hand(tfp_wire_settings(&wire), "64ce3d03c0118296", TFP_ACT_IDLE, &off, NULL));
+  tfp_wire_settings_save_frame(&wire);
+  CHECK(!disk_writes[2] && !strcmp(disk_text("support_hand.json"), later));
+  disk_clear();
+  printf("wire settings: support_hand.json written once per change of the offsets (settings.json untouched), read at the next start, a refused one kept aside, "
+         "a later build's kept as support_hand.json.newer before the first write\n");
+  return 0;
 }
 /* The top-level member names of a text tfp_settings_write made (one space, then the name), joined by commas. */
 static void top_level_names(const char *text, char *out, size_t size) {
@@ -653,6 +708,8 @@ static int list_part(void) {
   for (int i = 0; i < count; i++)
     if (!strcmp(controls[i].id, "fird_person_arms")) {
       CHECK(!strcmp(controls[i].label, "Align left hand to grip") && controls[i].page == 0);
+      /* the support hand's offset (src/support_hand.h) is applied only while this holds the hand: the tip says so */
+      CHECK(controls[i].description && strstr(controls[i].description, "support hand's offset") && strstr(controls[i].description, "only while this is on"));
       CHECK(i + 1 < count && !strcmp(controls[i+1].id, "animated_arms") && controls[i+1].page == 0 &&
             !strcmp(controls[i+1].label, "Steady arms while moving"));
     }
@@ -1437,6 +1494,7 @@ static int compat_part(void) {
 
 int main(int argc, char **argv) {
   if (argc == 3 && (!strcmp(argv[1], "--dump") || !strcmp(argv[1], "--write"))) return file_mode(argv[1], argv[2]);
+  if (hand_disk_part()) return 1;
   static TfpSettings s, defaults;
   static char written[1 << 16], expected[1 << 16];
   char why[200];
