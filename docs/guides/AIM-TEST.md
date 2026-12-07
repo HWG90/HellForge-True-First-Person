@@ -2553,3 +2553,24 @@ the 120 FPS cap.
 
 [Frames from all six fixed holsters](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/scoped-optic-mask-candidate.YANmWK/automatic-optic-mask-frames.png) ·
 [Mask, restore, and camera measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/scoped-optic-mask-candidate.YANmWK/automatic-optic-mask-review.json)
+
+The same `7f14b07` DLL repeated the swap at the 30 FPS cap
+with the 120° Bodycam setting. Each optic ran three standing
+swaps and one strafing swap. The 4× ran with Steady Arms off
+and the 2× ran with it on. On all eight first head-camera
+draws, the render log recorded all four optic rows masked and
+restored. The rounded flash stayed out of the captured
+frames. Every rifle returned to full Aim with the optic
+visible and all four fittings present. Direct Aim release
+and the hip swap produced zero optic-mask writes on both
+fittings.
+
+The standing eye steps peaked at 104–110 mm on the 4× and
+86–91 mm on the 2×. Each strafing take peaked at about
+115 mm. The capture stream had gaps of up to 50 ms. The
+first-draw mask and restore records cover the holster edge
+independently of those gaps.
+
+[First frames of all eight holsters](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/scoped-optic-mask-30.6Q50L4/optic-mask-30-first-draws.png) ·
+[Strafing swaps at 30 FPS](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/scoped-optic-mask-30.6Q50L4/scoped-strafe-swap-30.mp4) ·
+[First-draw mask and camera measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/scoped-optic-mask-30.6Q50L4/optic-mask-30-review.json)
