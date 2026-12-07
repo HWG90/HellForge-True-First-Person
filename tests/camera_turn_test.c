@@ -125,6 +125,43 @@ int main(void) {
       CHECK(pan_kinds(6, 4, -rates[r], -rates[r], 0, frames[d], frames[d], twice, NULL, NULL, NULL) == 0);
     }
   }
+  /* The Liberator replay moved by about .74 degrees each 20 ms while
+   * the camera sampled every 8 ms. The moment of the handoff should
+   * advance by about one draw's share of the pan for either pulse phase. */
+  for (unsigned phase = 0; phase <= 12; phase += 4) {
+    TfpTurn t;
+    tfp_turn_reset(&t);
+    for (unsigned ms = 0; ms <= 80; ms += 8)
+      tfp_turn_step(&t, about(0, 0, 1, .744f*((ms+phase)/20)), true, 4, 1000+ms, 250, NULL);
+    const TfpQ last = t.shown;
+    const TfpQ rig = tfp_q_mul(last, about(0, 0, 1, -1.4f));
+    const TfpQ shown = tfp_turn_apply(rig, tfp_turn_step(&t, rig, true, 6, 1088, 250, NULL));
+    const float step = between(last, shown);
+    CHECK(step > .20f && step < .40f);
+  }
+  /* A small backwards step in an otherwise steady pan is visible on
+   * attachment even if it would fall under the stationary skip. */
+  {
+    TfpTurn t;
+    tfp_turn_reset(&t);
+    for (unsigned ms = 0; ms <= 80; ms += 8)
+      tfp_turn_step(&t, about(0, 0, 1, .08f*(ms/20)), true, 4, 1000+ms, 250, NULL);
+    const TfpQ rig = about(0, 0, 1, .21f);
+    const TfpQ preview = tfp_turn_peek(&t, rig, true, 6, 1088, 250);
+    const TfpQ shown = tfp_turn_apply(rig, tfp_turn_step(&t, rig, true, 6, 1088, 250, NULL));
+    CHECK(same(shown, tfp_turn_apply(rig, preview)));
+    CHECK(between(shown, about(0, 0, 1, .352f)) < .03f);
+  }
+  {
+    TfpTurn t;
+    tfp_turn_reset(&t);
+    for (unsigned ms = 0; ms <= 72; ms += 8)
+      tfp_turn_step(&t, about(0, 0, 1, .16f*(ms/8)), true, 4, 1000+ms, 250, NULL);
+    tfp_turn_step(&t, about(0, 0, 1, 1.24f), true, 4, 1080, 250, NULL);
+    const TfpQ rig = about(0, 0, 1, 1.35f);
+    const TfpQ shown = tfp_turn_apply(rig, tfp_turn_step(&t, rig, true, 6, 1088, 250, NULL));
+    CHECK(between(shown, about(0, 0, 1, 1.04f)) < .03f);
+  }
   /* The same pan with the cameras really 29 degrees apart at the change: the 29 degrees are carried (not 29 and the
    * pan's frame), the frame of the change is shown where the pan would have taken the last one, and from there what
    * is carried is what the still view carries frame for frame: the pan goes through whole while the 29 degrees ease. */

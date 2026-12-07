@@ -19,7 +19,8 @@
  *     TFP_TURN_LEAST_MS at least: 29 degrees take 218 ms, 73 take 548;
  *   - what the game's own direction does meanwhile (the mouse, recoil) goes through whole: the carry is applied on top
  *     of the game's rotation of each frame, it is not a hold;
- *   - a difference under TFP_TURN_SKIP_DEG carries nothing, and a frame nothing is carried in gets the identity back,
+ *   - a difference under TFP_TURN_SKIP_DEG normally carries nothing. A small backwards step into the rig can
+ *     still interrupt an ongoing pan, and starts a carry there. A frame with no carry gets the identity back,
  *     bit for bit, which the caller does not multiply by: such frames are main's;
  *   - a difference over TFP_TURN_MOST_DEG is another view (a camera cut the game means) and is shown as it is;
  *   - a second change while a carry is under way starts again from what is shown then;
@@ -28,8 +29,8 @@
  *     to 34 ms apart, three a whole 33.6 ms frame), so the
  *     game's new direction is off the one last shown by one frame of mouse turn as well, and carrying that froze a pan
  *     for a frame (100 degrees a second at 16.7 ms: 1.67, 0.00, 1.76, 1.90 degrees a frame where main turns 1.67 in
- *     each). So at a change either way the direction last shown is first advanced by the turn the game's
- *     own direction made over the ordinary camera's last frame, about the world's axes, in proportion to the time
+ *     each). At a change the last shown direction advances by the recent turn, about the world's axes.
+ *     A return from the ordinary camera can use several draws to estimate that turn, in proportion to the time
  *     since; the difference is taken from there and the skip applies to what is left. A pan through agreeing cameras
  *     carries nothing; with the cameras 29 degrees apart the frame of the change is shown where the pan would have
  *     taken the last one and the 29 degrees ease out under the pan. What cannot be told apart is a turn that changes
@@ -49,13 +50,26 @@
 #define TFP_TURN_FRAME_MS 4.0       /* calls closer than this are one game frame (a camera set twice in a frame) */
 #define TFP_TURN_AHEAD_MOST 4.0f    /* the player's own turn is carried forward over this many of its frames at most */
 #define TFP_TURN_OWN_LEAST_DEG 0.01f /* a turn under this over a frame is a still view: the direction is not advanced */
+#define TFP_TURN_LOOK_MIN_MS 24.0
+#define TFP_TURN_LOOK_WINDOW_MS 42.0
+enum { TFP_TURN_LOOK_SAMPLES = 8 };
 
 /* shown: the rotation last shown, in the world, without the kick; kind, tick: of that frame; known: there is one.
  * from: the carry as the ease began (in the view's own frame: shown = the game's rotation times the carry); started,
  * duration_ms: of the ease; active: one is under way. degrees: what the last change of camera began with (0: nothing
  * was carried), for the log. game: the game's own direction in that frame (where known); prior, prior_tick: the
- * game's own direction a frame of the same camera earlier (prior_known), which the player's own turn is read from. */
-typedef struct TfpTurn { TfpQ shown, from, game, prior; double tick, started, prior_tick; float duration_ms, degrees; uint32_t kind; bool known, active, prior_known; } TfpTurn;
+ * game's own direction a frame of the same camera earlier (prior_known).
+ * look contains recent timed samples from the ordinary camera for the return to the rig. */
+typedef struct TfpTurnLook { TfpQ game; double tick; } TfpTurnLook;
+typedef struct TfpTurn {
+  TfpQ shown, from, game, prior;
+  double tick, started, prior_tick;
+  float duration_ms, degrees;
+  uint32_t kind;
+  bool known, active, prior_known;
+  unsigned look_next, look_count;
+  TfpTurnLook look[TFP_TURN_LOOK_SAMPLES];
+} TfpTurn;
 
 static inline void tfp_turn_reset(TfpTurn *t) { memset(t, 0, sizeof *t); t->shown = t->from = t->game = t->prior = tfp_q_identity(); }
 static inline bool tfp_turn_none(TfpQ carry) { return carry.x == 0 && carry.y == 0 && carry.z == 0 && carry.w == 1; }
@@ -102,22 +116,54 @@ static inline TfpQ tfp_turn_carry_at(TfpQ from, float passed_ms, float duration_
  * is the same and its direction known; a second call within one game frame replaces the first. Called with the old
  * frame still in t->kind, t->tick and `was_known`. */
 static inline void tfp_turn_note(TfpTurn *t, TfpQ game, bool game_known, bool was_known, uint32_t kind, double tick) {
-  if (!(game_known && was_known && kind == t->kind && tick >= t->tick)) t->prior_known = false;
-  else if (tick-t->tick >= TFP_TURN_FRAME_MS) { t->prior = t->game; t->prior_tick = t->tick; t->prior_known = true; }
+  if (!(game_known && was_known && kind == t->kind && tick >= t->tick)) {
+    t->prior_known = false;
+    t->look_next = t->look_count = 0;
+  } else if (tick-t->tick >= TFP_TURN_FRAME_MS) {
+    t->prior = t->game; t->prior_tick = t->tick; t->prior_known = true;
+    if (kind == 4) {
+      t->look[t->look_next].game = t->game;
+      t->look[t->look_next].tick = t->tick;
+      t->look_next = (t->look_next+1) % TFP_TURN_LOOK_SAMPLES;
+      if (t->look_count < TFP_TURN_LOOK_SAMPLES) ++t->look_count;
+    }
+  }
   if (game_known) t->game = game;
 }
-/* THE PLAYER'S OWN TURN: the direction last shown, advanced to `tick` by the turn the game's own direction made over
- * the last frame of the camera it was shown in. The direction itself, bit for bit, where there is no such frame or the
- * view stood still in it. */
-static inline TfpQ tfp_turn_ahead(const TfpTurn *t, double tick, uint32_t max_gap_ms) {
-  const double span = t->tick-t->prior_tick;
+
+static inline TfpQ tfp_turn_world_delta(TfpQ from, TfpQ to) {
+  const TfpQ q = tfp_q_normalised(tfp_q_mul(to, tfp_q_inv(from)));
+  return q.w < 0 ? tfp_q(-q.x, -q.y, -q.z, -q.w) : q;
+}
+
+static inline bool tfp_turn_opposed(TfpQ a, TfpQ b) {
+  return a.x*b.x + a.y*b.y + a.z*b.z < 0;
+}
+
+/* The ordinary camera can see the mouse in pulses across several draws.
+ * Average the motion it sampled before attachment. If the latest
+ * movement reversed, use that instead of extending the old direction. */
+static inline TfpQ tfp_turn_ahead(const TfpTurn *t, double tick, uint32_t max_gap_ms, TfpQ *look) {
+  *look = tfp_q_identity();
+  const double frame_span = t->tick-t->prior_tick;
+  double span = frame_span;
   if (!t->prior_known || !(span >= TFP_TURN_FRAME_MS) || !(span <= max_gap_ms) || !(tick > t->tick)) return t->shown;
-  TfpQ own = tfp_q_normalised(tfp_q_mul(t->game, tfp_q_inv(t->prior))); /* about the world's axes: a pan is about up */
-  if (own.w < 0) own = tfp_q(-own.x, -own.y, -own.z, -own.w);
+  const TfpQ latest = tfp_turn_world_delta(t->prior, t->game);
+  TfpQ own = latest;
+  for (unsigned i = 1; i <= t->look_count; ++i) {
+    const TfpTurnLook *sample = &t->look[(t->look_next+TFP_TURN_LOOK_SAMPLES-i)%TFP_TURN_LOOK_SAMPLES];
+    const double age = t->tick-sample->tick;
+    if (age > TFP_TURN_LOOK_WINDOW_MS || age > max_gap_ms) break;
+    if (age >= TFP_TURN_LOOK_MIN_MS) {
+      const TfpQ average = tfp_turn_world_delta(sample->game, t->game);
+      if (tfp_turn_degrees(latest) >= TFP_TURN_OWN_LEAST_DEG && tfp_turn_opposed(latest, average)) break;
+      own = average; span = age;
+    }
+  }
   const float length = sqrtf(own.x*own.x+own.y*own.y+own.z*own.z), degrees = tfp_turn_degrees(own);
   if (!tfp_q_valid(own) || !(degrees >= TFP_TURN_OWN_LEAST_DEG) || !(length > 0)) return t->shown;
-  float part = (float)((tick-t->tick)/span);
-  if (part > TFP_TURN_AHEAD_MOST) part = TFP_TURN_AHEAD_MOST;
+  *look = own;
+  const float part = (float)(fmin(tick-t->tick, TFP_TURN_AHEAD_MOST*frame_span)/span);
   const float half = atan2f(length, own.w)*part, s = sinf(half)/length;
   const TfpQ ahead = tfp_q_normalised(tfp_q_mul(tfp_q(own.x*s, own.y*s, own.z*s, cosf(half)), t->shown));
   return tfp_q_valid(ahead) ? ahead : t->shown;
@@ -135,10 +181,13 @@ static inline TfpQ tfp_turn_step(TfpTurn *t, TfpQ game, bool game_known, uint32_
     /* the frame before may be a frame earlier, either way (into the native view always; out of it usually 0-1 ms, but
      * the logs hold 6 -> 4 changes a whole frame apart): the player's own turn since is not the cameras'. The advance
      * scales with the time since that frame, so a change 0-1 ms apart is advanced by almost nothing. */
-    const TfpQ last = tfp_turn_ahead(t, tick, max_gap_ms);
+    TfpQ look;
+    const TfpQ last = tfp_turn_ahead(t, tick, max_gap_ms, &look);
     const TfpQ apart = tfp_q_normalised(tfp_q_mul(tfp_q_inv(game), last));
     const float degrees = tfp_turn_degrees(apart);
-    if (tfp_q_valid(apart) && degrees >= TFP_TURN_SKIP_DEG && degrees <= TFP_TURN_MOST_DEG) {
+    const bool reversed = t->kind == 4 && kind == 6 && tfp_turn_opposed(look, tfp_turn_world_delta(t->shown, game));
+    const float skip = reversed ? .05f : TFP_TURN_SKIP_DEG;
+    if (tfp_q_valid(apart) && degrees >= skip && degrees <= TFP_TURN_MOST_DEG) {
       t->from = apart.w < 0 ? tfp_q(-apart.x, -apart.y, -apart.z, -apart.w) : apart; t->started = tick;
       t->duration_ms = tfp_turn_duration_ms(degrees); t->degrees = degrees; t->active = true;
       if (began) *began = degrees;

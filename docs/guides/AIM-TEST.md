@@ -1687,3 +1687,33 @@ pacing remains open.
 [Faster turn measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-moderate-turn-returns.0SsA2w/turning-return-review.json) ·
 [Gentle return camera comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-turning-rifle-return.gVCUOc/yaw-reversal-audit.json) ·
 [Faster return camera comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-moderate-turn-returns.0SsA2w/yaw-reversal-audit.json)
+
+#### Pacing the first draw during a turn
+
+The ordinary camera now estimates turn speed over recent
+samples spanning up to 42 ms. That keeps a single mouse pulse
+from setting the speed for the handoff. A recent reversal
+takes precedence over the earlier motion. When the incoming
+rig would move briefly against an ongoing turn, the carry can
+correct it below the stationary angular threshold. The draw
+preview and setter use the same estimate. Six native assertions
+reproduced the pulse timing and direction errors on the
+previous code and passed with the change.
+
+The eight matched fitted Liberator returns ran at 120 FPS,
+with both Steady Arms settings. In the gentle hip turns the
+largest wrong-way draw fell from 0.124° to below 0.001°.
+The faster moving shoulder returns lost the 0.19° wrong-way
+draw and the 1.17° forward jump. Their biggest yaw steps
+around attachment were 0.74°, the size of a nearby input
+pulse. One faster hip return advanced 0.95° on attachment.
+That route still has a brief acceleration to investigate.
+
+All eight returns held 90° and the largest roll step was
+0.043°. The median glove position agreed with the rig wrist
+across all 116 sampled rifle draws. The four later shoulder
+releases had individual rendered turn steps of at most 0.31°.
+The renderer applied and restored all 42 camera corrections.
+[Fast shoulder return comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-yaw-pacing-trial.MNCw0P/liberator-turn-pacing-comparison.mp4) ·
+[Matched turn measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-yaw-pacing-trial.MNCw0P/yaw-pacing-comparison.json) ·
+[Faster first-draw camera reads](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-yaw-pacing-trial.MNCw0P/faster-yaw-edge.json)
