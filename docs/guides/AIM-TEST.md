@@ -1577,3 +1577,29 @@ than the reproduced sleeve flash on rifle returns above.
 [Stance transition footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-adjudicator-stance-reload.JTdpuE/adjudicator-stance-reload-comparison.mp4) ·
 [Reload measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-adjudicator-stance-reload.JTdpuE/stance-reload-review.json) ·
 [Individual wrist reads](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-adjudicator-stance-reload.JTdpuE/stance-reload-wrist-audit.json)
+
+### Sprint stops and rifle returns
+
+The fitted Adjudicator ran six 90° takes in Riggs’ Room at
+120 FPS. In each Steady Arms setting the player stopped a sprint
+with the rifle out, drew the sidearm during a sprint before
+returning to the rifle, and selected the rifle from a sprint
+with the sidearm out. The camera advanced at 4.89–4.97 m/s
+before the swap inputs. Native weapon reads confirmed the
+sidearm and rifle draws. All four fittings and ammunition
+were verified after each take.
+
+The worn support glove and rig wrist agreed at the median
+sample of all 1,211 completed rifle draws, including 55
+around the four returns. Three first draws agreed within
+1.68 mm on every sampled read. The Steady Arms on return
+from the sidearm sprint had one divergent read at the
+start of its first completed draw. The rig palette still
+held the previous wrist fingerprint while the evaluated
+palm was already in the new pose. The next read agreed
+0.74 ms later. The recorded frames around the handoff
+showed the rifle rising without the sleeve flash seen
+in the RC78 comparison.
+[Sprint return footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-adjudicator-sprint-replay.dUy29B/adjudicator-sprint-return.mp4) ·
+[Sprint and weapon state measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-adjudicator-sprint-replay.dUy29B/sprint-review.json) ·
+[First draw wrist reads](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-adjudicator-sprint-replay.dUy29B/first-return-wrist-order.json)
