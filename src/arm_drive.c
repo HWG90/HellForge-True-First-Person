@@ -2477,6 +2477,7 @@ static void vis_begin(const Units *u, bool drive_on) {
 }
 static void hand_trace_reach(const Units *u, const TfpGraftMatrix *root, const TfpGraftMatrix *aim, const TfpGraftMatrix arm[3],
                              const TfpOffhandResult *solve, bool reload_path);
+static bool same_rifle_redraw_pending(const Units *u, uint64_t now);
 
 /* The eye can travel quickly relative to the rifle as it leaves ADS.
  * Limit shoulder motion in the rifle's frame before solving the
@@ -3049,10 +3050,14 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
       (d.grip.reload_retention == TFP_RELOAD_GRIP_ACQUIRING ||
        (first_reload_draw && (empty_magazine || eruptor_bolt_only)));
   const bool retained = !acquiring && tfp_reload_retain_grip(&d.grip.reload_retention, reloading, seated, retention_gap);
+  const bool aimed_liberator_raise = aiming && d.grip.fingers.wrapped_liberator_grip && d.grip.fingers.fitted_grasp;
+  if (aimed_liberator_raise && same_rifle_redraw_pending(u, d.now)) d.grip.raising_fitted_weapon = true;
   if (acquiring) {
     d.grip.reload_retention = TFP_RELOAD_GRIP_ACQUIRING;
     d.grip.hip_reload_at = 0;
-  } else if (reloading || (aiming && !aimed_bolt_raise) || d.sprinting || d.fire) d.grip.raising_fitted_weapon = false;
+  } else if (reloading || (aiming && !aimed_bolt_raise && !aimed_liberator_raise) || d.sprinting || d.fire) {
+    d.grip.raising_fitted_weapon = false;
+  }
   /* A cut from fire or a retained hold can leave the native arm
    * ahead of the displayed pose as the reload ends. */
   const uint64_t reload_pose_at = d.grip.aim_reload.reload_pose_at;
@@ -3291,10 +3296,13 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
    * same_grip requires a settled hold on the preceding draw, so it drops
    * throughout the return that the wrist presentation needs to pace. */
   const bool pace_wrist = have_mount && hip_return && at_native_carry && !aimed_path;
-  /* Once the palm seats during the aimed bolt cycle, it can track the
-   * grip while the shoulder is still catching up to the camera anchor. */
-  d.grip.ik.pace_shoulder = !aimed_path && have && eruptor_bolt_only && aimed_reload &&
-      !d.hold && !d.sprinting && !d.fire && (acquiring || (retained && d.grip.ik.pace_shoulder));
+  const bool raise_anchor = guided && d.grip.raising_fitted_weapon && !d.grip.action &&
+                            !returning && !recovering && !d.grip.hip_reload_at;
+  /* An aimed redraw or bolt cycle can move the native shoulder under
+   * the hand as it reaches. Solve from the shoulder it can draw here. */
+  const bool paced_bolt = eruptor_bolt_only && aimed_reload && (acquiring || (retained && d.grip.ik.pace_shoulder));
+  d.grip.ik.pace_shoulder = !aimed_path && have && !d.hold && !d.sprinting && !d.fire &&
+                           ((raise_anchor && aimed_liberator_raise) || paced_bolt);
   if (aimed_path) d.grip.ik.has_carry_wrist = false;
   if (!aimed_path) {
     if (!reloading) {
@@ -3308,8 +3316,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
         carry_gap <= .01f && !have && d.grip.reload_retention == TFP_RELOAD_GRIP_RELEASED &&
         d.grip.ik.reaching && d.grip.ik.eased >= 1;
     d.grip.ik.native_carry_return = native_carry || (at_native_carry && d.grip.ik.shoulder_return_s > 0);
-    d.grip.ik.limit_raise_anchor = acquiring || d.grip.ik.pace_shoulder ||
-        (guided && d.grip.raising_fitted_weapon && !d.grip.action && !returning && !recovering && !d.grip.hip_reload_at);
+    d.grip.ik.limit_raise_anchor = acquiring || d.grip.ik.pace_shoulder || raise_anchor;
     d.grip.ik.share_reach_progress = acquiring && eruptor_bolt_only;
     r = tfp_offhand_step(&d.grip.ik, &arm[0], &arm[1], &arm[2], have ? &aim : NULL, have, seated_release ? 0 : seconds);
     if (pace_wrist && have && (r.reason == TFP_OG_EASING || r.reason == TFP_OG_HELD)) {
@@ -7258,21 +7265,29 @@ static TfpCarryTrialResult magazine_lift_pool(const Units *u, const TfpSnapshot 
  * Refresh both arms from the evaluated pose in the same skin batch. */
 enum { REDRAW_LEFT_SHOULDER = 10, REDRAW_POOL_PASSES = 3, REDRAW_AVATAR_TIMEOUT_MS = 1500 };
 
-static bool arm_redraw_continues(const TfpSnapshot *s, uintptr_t world, uint64_t now) {
+static bool arm_redraw_continues(uintptr_t world, uint32_t avatar, uint32_t body_ref, uint64_t now) {
   return redraw_pose.weapon && redraw_pose.world == world &&
-      redraw_pose.avatar == s->avatar && redraw_pose.body_ref == s->body &&
+      redraw_pose.avatar == avatar && redraw_pose.body_ref == body_ref &&
       now >= redraw_pose.seen_at && now - redraw_pose.seen_at <= REDRAW_AVATAR_TIMEOUT_MS;
+}
+
+/* A cut before the sidearm draws can keep the same rifle binding. Use
+ * the recorded transition to start its fitted reach on the return. */
+static bool same_rifle_redraw_pending(const Units *u, uint64_t now) {
+  return redraw_pose.interrupted && arm_redraw_continues(u->world, u->avatar, u->body_ref, now) &&
+      redraw_pose.body == u->body && redraw_pose.rig == u->rig && redraw_pose.rig_ref == u->rig_ref &&
+      redraw_pose.weapon == u->weapon_ref;
 }
 
 static void note_arm_draw_interruption(const TfpSnapshot *s, uintptr_t world, uint64_t now) {
   /* A quick return can leave the rig and come back to the same weapon
    * without a completed draw for the other one. */
   if (s->request_local && s->weapon_transition && s->viewmodel == redraw_pose.rig_ref &&
-      arm_redraw_continues(s, world, now)) redraw_pose.interrupted = true;
+      arm_redraw_continues(world, s->avatar, s->body, now)) redraw_pose.interrupted = true;
 }
 
 static bool advance_arm_redraw(const Units *u, const TfpSnapshot *s, uint64_t now) {
-  const bool continuing = arm_redraw_continues(s, u->world, now) && redraw_pose.body == u->body;
+  const bool continuing = arm_redraw_continues(u->world, s->avatar, s->body, now) && redraw_pose.body == u->body;
   const bool same_rig = redraw_pose.rig == u->rig && redraw_pose.rig_ref == u->rig_ref;
   if (!continuing || redraw_pose.weapon != u->weapon_ref || redraw_pose.interrupted) {
     redraw_pose.passes = continuing && (redraw_pose.weapon != u->weapon_ref || same_rig) ? REDRAW_POOL_PASSES : 0;

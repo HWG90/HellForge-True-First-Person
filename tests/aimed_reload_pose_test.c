@@ -203,6 +203,37 @@ static bool first_hip_shot_draw(bool approaching) {
   return step > .010f && step <= TFP_OG_RELEASE_MPS * .033 + .0001 && gap < .149f;
 }
 
+/* The reach reads the same-rifle cue before the skin refresh consumes
+ * it. Another rifle, rig, avatar or stale draw must never inherit it. */
+static bool same_rifle_redraw_is_local_and_fresh(void) {
+  const Units rifle = {.world=1, .body=2, .rig=3, .avatar=4, .body_ref=5, .rig_ref=6, .weapon_ref=7};
+  const TfpSnapshot transition = {.request_local=true, .weapon_transition=true,
+                                  .avatar=4, .body=5, .viewmodel=6};
+  redraw_pose = (ArmRedraw){.world=1, .body=2, .rig=3, .avatar=4, .body_ref=5,
+                          .rig_ref=6, .weapon=7, .seen_at=1000};
+  const bool idle = same_rifle_redraw_pending(&rifle, 1008);
+  TfpSnapshot foreign = transition;
+  foreign.viewmodel++;
+  note_arm_draw_interruption(&foreign, rifle.world, 1008);
+  const bool wrong_viewmodel = same_rifle_redraw_pending(&rifle, 1016);
+  note_arm_draw_interruption(&transition, rifle.world, 1016);
+  const bool matches = same_rifle_redraw_pending(&rifle, 1024);
+  Units other = rifle;
+  other.weapon_ref++;
+  const bool wrong_weapon = same_rifle_redraw_pending(&other, 1024);
+  other = rifle;
+  other.rig++;
+  const bool wrong_rig = same_rifle_redraw_pending(&other, 1024);
+  other = rifle;
+  other.avatar++;
+  const bool wrong_avatar = same_rifle_redraw_pending(&other, 1024);
+  const bool stale = same_rifle_redraw_pending(&rifle, 2600);
+  const bool refreshed = advance_arm_redraw(&rifle, &transition, 1024);
+  const bool reused = same_rifle_redraw_pending(&rifle, 1032);
+  redraw_pose = (ArmRedraw){0};
+  return matches && refreshed && !(idle || wrong_viewmodel || wrong_weapon || wrong_rig || wrong_avatar || stale || reused);
+}
+
 /* Aim can become active once the native reload has already started
  * bringing the wrist back. The fitted reach then follows the grip. */
 static bool adjudicator_continues_late_aim_return(void) {
@@ -1527,6 +1558,10 @@ int main(void) {
   }
   if (!first_hip_shot_draw(true) || !first_hip_shot_draw(false)) {
     fputs("The first hip draw paused an approaching wrist or advanced a canceled reload.\n", stderr);
+    return 1;
+  }
+  if (!same_rifle_redraw_is_local_and_fresh()) {
+    fputs("An interrupted rifle return lost its cue or inherited it from another binding.\n", stderr);
     return 1;
   }
   if (!adjudicator_continues_late_aim_return()) {
