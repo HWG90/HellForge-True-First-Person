@@ -839,7 +839,7 @@ TfpEdResult tfp_editor_update(TfpEditor *e) {   /* :227-394 */
             report(e, line);
             return redraw(e, w, h);
           }
-          snprintf(line, sizeof line, "Import %.200s? Press again to apply (a backup is kept)", r.b.kind == TFP_ED_TEXT ? r.b.s : "the file");
+          snprintf(line, sizeof line, "Import %.200s? Press again to apply", r.b.kind == TFP_ED_TEXT ? r.b.s : "the file");
           arm(e, B_IMPORT, line);
           return redraw(e, w, h);
         }

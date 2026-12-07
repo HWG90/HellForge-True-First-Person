@@ -310,6 +310,18 @@ switches these on (`TfpEdLook.hardened`), and with it off the editor is retail's
 taller for the second row of buttons (Undo, Export, Import), and the list of saved placements under it starts 34 px
 lower.
 
+**Seen in the game (2026-12-07, build e791833, devnew/light 1280x720, Riggs' Room, the fitted BR-14 Adjudicator in
+hands):** the editor opened on Page Up with the saved-placements list under it grouped PRIMARY (13), SECONDARY (2),
+SUPPORT (3), OTHER (3) and the held weapon first; two wheel notches moved Forward from +17.0 to +19.0 cm; Reset's first
+press drew **Confirm?** outlined in `danger` with the red status line, the second previewed the default, Ctrl+Z took it
+back ("Undid the reset (1 more to undo)"); a third Reset left unconfirmed for 3.6 s timed out with nothing changed;
+Export wrote `placements\export-20261207-103152.json` (22 weapons: 14 Primary, 2 Secondary, 3 Support, 3 Other, with
+names); Import previewed it ("22 weapons, 46 placements (AR-2 Coyote, AR-23 Liberator, +20)") and applied it on the
+second press after writing `placements\backups\before-import-20261207-103155.json`; Ctrl+Z undid the import; Esc with
+edits asked first and the second Esc cancelled. The import and its undo saved settings.json twice with the same 6927
+bytes: the user's placement files were byte for byte as before. The import prompt then lost its "(a backup is kept)"
+tail, which did not fit the status line's two lines. Not run in the game: Reset all, Save all, a lost focus.
+
 **Saving:** a save goes through the same store as the menu, so the file is written once, on the save.
 
 **How rotation is shown (fixed in round 16, after 0.6.0-feel.50):** moving and rotating take different roads. A move goes to the controller and the pose helper, which take x, y, z only. Yaw, pitch and roll are drawn by the motion runtime, as in retail: while the editor is open it asks the editor for the draft's rotation and hands it to the pose helper as the motion rotation, on the rig node that carries the arms and the gun (`src/arm_graft.h`, `tfp_graft_view_node`). In play it adds the saved placement's yaw, pitch and roll to its own bob and sway. Up to feel.50 the motion runtime was never given the editor (`src/wire_motion.c` had both editor hooks empty). A right or middle drag changed the numbers on the panel, but nothing on screen moved until the placement was saved and used in play. Now `src/editor_motion.h` hands the editor over, and `tests/run-editor-rotation.sh` drags each axis through the real editor and motion runtime and checks that the drawn rotation changes during the drag, that the save keeps it, and that it is drawn in play. As in retail, bob and sway pause while the editor is open: only the edited rotation is drawn.
