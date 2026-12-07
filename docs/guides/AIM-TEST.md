@@ -2218,8 +2218,11 @@ build took 245–268 ms with a brief 7–12 mm outward movement.
 Four late-Aim replays on the same build settled in 139–152 ms
 with no outward movement after reload exit. One Aim-and-fire
 take fired as the reload flag cleared, about 26 ms earlier than
-its preceding take. Each test used one spare, retained the
-four fittings and stayed in native first person.
+its preceding take. That take also had a 32 mm grip-relative
+palm step 56 ms before reload exit as the grip-relative return
+began. Repeat that Aim timing to check the handoff. Each test
+used one spare, retained the four fittings and stayed in native
+first person.
 [Hip-shot and late-Aim replays](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-hip-shot-regrip.YnNZYB/guided-regrip-comparison.json) ·
 [Hip-shot comparison footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-hip-shot-regrip.YnNZYB/adjudicator-hip-shot-before-after.mp4) ·
 [Grip solver trace](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-hip-shot-regrip.YnNZYB/regrip-limiters.json)
