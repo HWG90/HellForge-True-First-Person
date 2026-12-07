@@ -2624,3 +2624,42 @@ optic-mask writes on either direct release or hip swap.
 [Consecutive draw measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/scoped-clearance-rate-120.bapZoo/clearance-fast-comparison.json) ·
 [First-draw optic records](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/scoped-clearance-rate-120.bapZoo/first-optic-draws.json) ·
 [Rendered lens on direct Aim release](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/scoped-clearance-rate-120.bapZoo/direct-lens-review.json)
+
+### Starting a reload while moving diagonally
+
+The DLL extracted from the `11847f2` TFP-only package
+ran eight reloads at the 30 FPS cap on the four-fitted
+Adjudicator in Riggs’ Room. Each Steady Arms setting ran
+a straight diagonal reload, late shoulder Aim, first
+chambered hip shot, and a change of strafe direction with
+late Aim and an early shot. Player positions confirmed
+movement along both axes before Reload and during the
+return to the grip in all eight takes.
+
+The worn glove touched the replacement magazine on its
+first visible draw in every take. The median visible
+surface gap stayed at 0 mm through seating at 1.220–1.223 s.
+The four sleeve and glove pairs had zero median separation
+on each take. For the straight, late-Aim, and reversing
+takes, the palm settled within 2 mm of the foregrip
+148–155 ms after Reload cleared. The maximum subsequent
+gap across all eight takes was 0.154 mm.
+
+In the two hip takes that fired the instant Reload cleared,
+the hand was still 126–159 mm from the foregrip at the shot
+and settled after 183–187 ms. Its largest measured steps
+near the end of those reloads were 47–60 mm. The reversing
+late-Aim takes fired around 40 ms after Reload cleared, with
+51–52 mm left to the grip. The Steady Arms off hip take
+also held almost the same palm position over the 33 ms
+interval spanning the shot. The earlier 120 FPS hip takes
+used different native reload timings, so comparing those
+shots directly leaves the effect of frame rate unresolved.
+
+[Straight diagonal reload, slowed to half speed](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-adjudicator-moving-reloads-30.2RfDER/adjudicator-hip-30.mp4) ·
+[Diagonal reversal with late Aim and early shot](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-adjudicator-moving-reloads-30.2RfDER/adjudicator-reversing-late-aim-early-shot-30.mp4) ·
+[First available hip shot](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-adjudicator-moving-reloads-30.2RfDER/adjudicator-early-shot-30.mp4) ·
+[Visible magazine contact](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-adjudicator-moving-reloads-30.2RfDER/diagonal-visible-magazine-seat.json) ·
+[Movement](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-adjudicator-moving-reloads-30.2RfDER/regrip-movement.json) ·
+[Return to the grip](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-adjudicator-moving-reloads-30.2RfDER/regrip-review.json) ·
+[Sleeve and glove continuity](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-adjudicator-moving-reloads-30.2RfDER/aim-handoff-cuff-review.json)
