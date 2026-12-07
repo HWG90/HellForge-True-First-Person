@@ -1327,3 +1327,17 @@ and the first sustained camera translation began at 1,921 ms. The
 strafe without firing kept the renderer's local pitch at zero. At
 both firing steps the submitted pitch changed by less than 0.04°.
 [Stationary, delayed strafe and dry strafe measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-renderer-local-pitch.sx8z2t/local-pitch-results.json)
+
+Matched stationary bursts at 120 FPS reproduced the local pitch reset
+after about 510 ms in both Bodycam and Stable. The local transform fell
+by 0.49° in each take. The submitted camera's pitch changed by less than
+0.01° on those draws.
+
+With True First Person toggled off, a separate stationary burst at the
+same rate used native camera kind 4 throughout the firing window. Its
+renderer local pitch also fell by 0.49°, about half a second after the
+trigger press. The submitted pitch stayed steady on that draw. The
+comparison preserves the game's firing motion and keeps the position
+correction for the rifle handoff.
+[Bodycam, Stable and native third-person footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-pitch-native-control.e9ADRM/laser-camera-styles.mp4) ·
+[Matched pitch measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-pitch-native-control.e9ADRM/camera-style-comparison.json)
