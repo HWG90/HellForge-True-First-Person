@@ -2777,3 +2777,52 @@ in the aimed rifle raise.
 [Completed sleeve and glove draws](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-liberator-interrupted-reload.gtZRCm/arm-presentation-review.json) ·
 [Grip-relative palm paths](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-liberator-interrupted-reload.gtZRCm/liberator-return-grip-contact.json) ·
 [Shoulder limit measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-liberator-interrupted-reload.gtZRCm/liberator-return-limiter-review.json)
+
+#### Solving the aimed return from the shoulder's current position
+
+Aim cleared the ordinary fitted-weapon raise state before
+the support arm could finish its reach. The fitted
+Liberator now retains that state in Aim and solves from
+the shoulder position available on the current draw.
+A sidearm draw interrupted before completion uses the
+existing local redraw cue to start the same reach when
+the rifle returns.
+
+At the 120 FPS cap, the six aimed returns reached the
+foregrip in 184–191 ms, compared with 383–396 ms on
+the previous build. The peak grip-relative palm step
+across these aimed reaches was 10.9 mm. The two hip
+controls settled within 3 ms of their earlier takes.
+Both interrupted reloads preserved the chambered round
+and resumed with the four fitted parts and 31 rounds.
+The sleeve and glove medians were zero on all 250 paired
+draws around the returns and Aim releases.
+
+[Magazine-out return before and after](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-aimed-interrupted-redraw.Nvoxwm/liberator-aimed-return-steady-off-before-after.mp4) ·
+[Matched timings and frame-to-frame movement](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-aimed-interrupted-redraw.Nvoxwm/fitted-raise-comparison.json) ·
+[Sleeve and glove measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-aimed-interrupted-redraw.Nvoxwm/arm-presentation-review.json)
+
+The same `e7e7a59` DLL ran the eight routes at the
+30 FPS cap. The six aimed returns settled in 213–217 ms.
+Peak grip-relative palm motion reached 38.4 mm on the
+crouched fast return at a median interval of 33.4 ms.
+The two hip controls settled in 284 and 317 ms. All 64
+paired sleeve and glove draws in the return and release
+windows had zero median offset. Both interrupted reloads
+retained one chambered round with the magazine out and finished
+at 31 rounds and four fittings when resumed.
+
+Both sessions quit with exit code zero. RC79 was restored
+in Riggs’ Room with the fitted Adjudicator, 30 rounds and
+eight spare magazines. Both preview ZIPs contain the DLL
+tested at 30 and 120 FPS. The extracted full bundle
+passed a clean import and the TFP-only ZIP updated the
+previous preview with its companion files and saved
+settings intact.
+
+[30 FPS return footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-aimed-interrupted-redraw-30.Qcp6kY/liberator-chained-returns-30.mp4) ·
+[30 FPS grip motion](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-aimed-interrupted-redraw-30.Qcp6kY/liberator-return-kinematics.json) ·
+[TFP-only ZIP](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-aimed-interrupted-redraw.Nvoxwm/packages/True-First-Person-0.7.1-HellForge-25480438-Candidate-e7e7a59-TFP-Only.zip) ·
+[Full bundle](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-aimed-interrupted-redraw.Nvoxwm/packages/True-First-Person-0.7.1-HellForge-25480438-Candidate-e7e7a59.zip) ·
+[Package receipt](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-aimed-interrupted-redraw.Nvoxwm/package-receipt.json) ·
+[Import checks](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-aimed-interrupted-redraw.Nvoxwm/import-upgrade.json)
