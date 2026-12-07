@@ -1399,6 +1399,14 @@ to the grip 100–101 ms after reload resumed. The renderer applied and
 restored all 28 corrections. [Before and after footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-crouched-shoulder-paced.xp7NI8/eruptor-crouched-shoulder-comparison.mp4) ·
 [Matched camera and reload measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-crouched-shoulder-paced.xp7NI8/attachment-comparison.json)
 
+Both candidate ZIPs now carry the replayed DLL from `0efe6f5`.
+The full bundle had a clean three-mod import. The TFP-only ZIP
+replaced RC79 and preserved all 49 checked files across NEST,
+DBF-MCM, and the saved TFP settings. Both imports reported the same
+six-file TFP hash. [TFP-only upgrade](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-crouched-shoulder-paced.xp7NI8/packages/True-First-Person-0.7.1-HellForge-25480438-Candidate-0efe6f5-TFP-Only.zip) ·
+[Full bundle](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-crouched-shoulder-paced.xp7NI8/packages/True-First-Person-0.7.1-HellForge-25480438-Candidate-0efe6f5.zip) ·
+[Package receipt](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-crouched-shoulder-paced.xp7NI8/package-receipt.json)
+
 ### Moving Liberator ejection on the integrated renderer build
 
 The fitted AR-23 fired eight ten-round bursts in Riggs’ Room with
