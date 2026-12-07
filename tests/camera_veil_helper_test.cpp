@@ -162,12 +162,14 @@ int main() {
     float crouched_ahead = .061f;
     bool scope_from_continuity = false;
     float scope_ahead = .018f;
+    bool slow = false;
   };
   for (const auto draw : {DrawExit{true, false, false, true, true},
                          DrawExit{true, false, false, true, false},
                          DrawExit{true, false, false, true, true, false, .061f, true},
                          DrawExit{true, false, false, true, false, false, .061f, true},
                          DrawExit{true, false, false, true, true, false, .061f, true, -.089f},
+                         DrawExit{true, false, false, true, true, false, .061f, true, -.089f, true},
                          DrawExit{true, false, false, true, false, false, .061f, true, -.089f},
                          DrawExit{false, true, false, true, true},
                          DrawExit{false, true, false, true, false},
@@ -221,6 +223,25 @@ int main() {
       CHECK(std::fabs(evaluated[1]-native_eye) < .002f);
       CHECK(tfp_camera_draw_entry_end(&entry));
       CHECK(std::memcmp(evaluated, g.shown, 12) == 0);
+      if (draw.slow) {
+        float previous = native_eye, largest = 0.0f;
+        for (int i = 0; i < 5; ++i) {
+          g.hip(2);
+          g.frame(33.3);
+          std::memcpy(evaluated, g.shown, 12);
+          const bool held = tfp_camera_draw_swap_exit_begin(world, camera, body, &entry);
+          const float step = evaluated[1] - previous;
+          CHECK(step >= -.002f);
+          largest = std::fmax(largest, step);
+          previous = evaluated[1];
+          if (held) CHECK(tfp_camera_draw_entry_end(&entry));
+        }
+        std::printf("  30 FPS scoped exit: largest forward step %.4f m\n", largest);
+        CHECK(largest < .075f);
+        CHECK(tfp_camera_scope_exit_body() == 0 && std::fabs(previous-g.shown[1]) < .002f);
+        g.end();
+        continue;
+      }
       for (int i = 0; i < 6; ++i) { g.hip(2); g.frame(8); }
       std::memcpy(evaluated, g.shown, 12);
       CHECK(tfp_camera_draw_swap_exit_begin(world, camera, body, &entry));

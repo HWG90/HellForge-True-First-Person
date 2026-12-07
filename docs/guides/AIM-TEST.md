@@ -2574,3 +2574,32 @@ independently of those gaps.
 [First frames of all eight holsters](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/scoped-optic-mask-30.6Q50L4/optic-mask-30-first-draws.png) ·
 [Strafing swaps at 30 FPS](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/scoped-optic-mask-30.6Q50L4/scoped-strafe-swap-30.mp4) ·
 [First-draw mask and camera measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/scoped-optic-mask-30.6Q50L4/optic-mask-30-review.json)
+
+#### Pacing the forward move at 30 FPS
+
+During a standing scoped holster, the head clearance
+could move the eye forward by about 220 mm in 100 ms.
+The renderer now gives larger scoped corrections more
+time to ease in. The fixed-cadence fixture measured a
+93 mm peak step before the change and 72 mm after it.
+The camera veil, smoothing, and continuity suites passed
+2,366, 1,415, and 3,394 checks.
+
+At the 30 FPS cap and 120° Bodycam, the fitted 4× Combat
+Scope replayed three standing holsters with Steady Arms
+off. Peak forward steps fell from 102–108 mm to 73–74 mm.
+The eye reached within 8 mm of its final observed clearance
+in 132–134 ms, about one draw later. On the fitted 2× Tube
+Red Dot with Steady Arms on, peak forward steps fell from
+82–88 mm to 75 mm. During the strafing replays, the peak
+forward steps were about 45 mm on the 4× and 22 mm on the 2×.
+
+All eight scoped replays masked and restored the optic on
+the first holster draw, opened to 120° on the sidearm, and
+returned the rifle to full Aim. The captured holster frames
+showed no optic flash. Ordinary Aim release and hip swaps
+recorded zero optic masks on both fittings.
+
+[Standing holster before and after](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/scoped-clearance-rate.1UFjkd/scope-clearance-30-before-after.mp4) ·
+[Consecutive primary draw measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/scoped-clearance-rate.1UFjkd/clearance-draw-comparison.json) ·
+[First-draw optic measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/scoped-clearance-rate.1UFjkd/optic-mask-30-review.json)

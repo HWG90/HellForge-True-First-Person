@@ -354,12 +354,13 @@ static _Atomic uint64_t veil_clamped;
 #define SWAP_EXIT_MS 100.0
 #define SWAP_EXIT_MAX_M .16f
 #define SCOPE_SWAP_EXIT_MAX_M .22f
+#define SCOPE_SWAP_EXIT_CLEARANCE_MPS 2.0
 #define SWAP_EXIT_SAMPLE_MS 35.0
 static atomic_bool scope_exit_on, low_hip_exit_on;
 /* Publish the local body and the kind of exit together. */
 static _Atomic uint64_t swap_exit_subject;
 static struct {
-  double start, tick;
+  double start, tick, duration;
   float before[3], cleared[3], basis[9];
   bool low_hip;
 } swap_exit; /* policy lock */
@@ -1798,7 +1799,7 @@ static void swap_exit_sample(const Policy *p, double tick, bool from_native, boo
   const bool fresh = from_native && (p->native_full_ads || low_hip) && tick >= p->native6_at
       && tick-p->native6_at <= SWAP_EXIT_SAMPLE_MS && push >= min_push;
   const bool continuing = !from_native && (!hip_exit || low_hip) && tfp_camera_swap_exit_body() == p->c.body
-      && tick > swap_exit.tick && tick-swap_exit.tick <= SWAP_EXIT_SAMPLE_MS && tick-swap_exit.start < SWAP_EXIT_MS;
+      && tick > swap_exit.tick && tick-swap_exit.tick <= SWAP_EXIT_SAMPLE_MS && tick-swap_exit.start < swap_exit.duration;
   if (!covered || !(fresh || continuing)) {
     atomic_store_explicit(&swap_exit_subject, 0, memory_order_relaxed);
     return;
@@ -1806,6 +1807,10 @@ static void swap_exit_sample(const Policy *p, double tick, bool from_native, boo
   if (fresh) {
     swap_exit.start = tick;
     swap_exit.low_hip = low_hip;
+    /* Smoothstep peaks at 1.5 times the average velocity. Give the longer
+     * scoped clearance moves time to pass the eye at the same pace. */
+    swap_exit.duration = hip_exit ? SWAP_EXIT_MS
+        : fmax(SWAP_EXIT_MS, 1500.0 * push / SCOPE_SWAP_EXIT_CLEARANCE_MPS);
   }
   memcpy(swap_exit.before, before, sizeof swap_exit.before);
   memcpy(swap_exit.cleared, cleared, sizeof swap_exit.cleared);
@@ -3587,7 +3592,7 @@ bool tfp_camera_draw_swap_exit_begin(uint64_t world, uint64_t camera, uint32_t h
       && draw_entry_current(entry) && value(entry->poses + L_MATRIX_POSITION, current) && memcmp(pose+12, current, sizeof current) == 0;
   bool held = false;
   if (valid) {
-    const float t = (float)((swap_exit.tick-swap_exit.start)/SWAP_EXIT_MS);
+    const float t = (float)((swap_exit.tick-swap_exit.start)/swap_exit.duration);
     const float carry = 1-t*t*(3-2*t);
     memcpy(entry->raw, current, sizeof current);
     for (unsigned i = 0; i < 3; ++i)
