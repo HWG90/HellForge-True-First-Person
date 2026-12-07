@@ -3248,10 +3248,12 @@ static bool follow_matches_setter(const float *eye, double dt) {
 
 static bool draw_entry_follow_allowed(const Policy *p) {
   /* The swap bit can return while the incoming weapon still owns the
-   * native camera. Shoulder aim can already be active at attachment. */
+   * native camera. Keep easing a proven standing stride when the same
+   * weapon enters shoulder aim before the position carry has cleared. */
   const bool same_weapon = p->current_weapon && p->current_weapon == draw_move.weapon;
   const bool same_swap = p->control_mask == 2 && same_weapon;
-  const bool compatible_aim = !p->full_ads && (!p->shoulder || (draw_move.shoulder && same_weapon));
+  const bool compatible_aim = !p->full_ads
+      && (!p->shoulder || (same_weapon && (draw_move.shoulder || draw_move.slow_standing)));
   return p->safe && p->lock_now && (p->control_mask == 0 || same_swap)
       && !p->lock_off_foot && !p->lock_down && compatible_aim && !p->fire && !p->ads_gap_active;
 }

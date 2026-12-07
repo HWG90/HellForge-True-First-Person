@@ -484,6 +484,7 @@ int main() {
   // A standing strafe at 30 FPS can advance the rig a full 123 mm
   // after the setter. Only carry a stride that matches the head draws.
   enum ParentDraw { Unchanged, Reseated, Unmatched };
+  enum FollowAim { HipFollow, ShoulderFollow, FullAimFollow };
   const struct {
     float sideways;
     uint32_t mask;
@@ -493,6 +494,7 @@ int main() {
     double late_draw_ms;
     float stride = .123f;
     float attach_ratio = 1.f;
+    FollowAim aim = HipFollow;
   } standing_draws[] = {
     {0, 2, false, Unchanged, false, 0}, {.04f, 0, false, Unchanged, false, 0},
     {0, 2, true, Unchanged, false, 0}, {0, 0x20, false, Unchanged, false, 0},
@@ -502,6 +504,10 @@ int main() {
     // The Eruptor return at 30 FPS took two shorter standing steps.
     {0, 2, false, Unchanged, false, 0, .072f},
     {0, 2, false, Unchanged, false, 0, .072f, .70f},
+    // Aim can first take effect two draws after the weapon returns.
+    {0, 0, false, Unchanged, false, 0, .123f, 1.f, ShoulderFollow},
+    {0, 0, true, Unchanged, false, 0, .123f, 1.f, ShoulderFollow},
+    {0, 0, false, Unchanged, false, 0, .123f, 1.f, FullAimFollow},
   };
   for (const auto &scenario : standing_draws) {
     fresh(true, true);
@@ -564,7 +570,8 @@ int main() {
         World::put<float>(W.a[A_FPS_WORLD] + 50*64 + 0x30, g.s.rig[12] + stride + dx);
         World::put<float>(W.a[A_FPS_WORLD] + 50*64 + 0x34, g.s.rig[13] + dy);
       };
-      g.pose(attached_x+stride, -2, .5f, 0, 1.5f); g.native(scenario.mask);
+      g.pose(attached_x+stride, -2, .5f, 0, 1.5f); g.native(scenario.mask, scenario.aim == FullAimFollow);
+      if (scenario.aim == ShoulderFollow) { g.s.flags[10] |= 4; g.s.flags[15] |= 32; }
       if (scenario.changed_weapon) ++g.s.request[2];
       g.frame(29.3);
       clock_ms += 4;
@@ -574,7 +581,8 @@ int main() {
       const float next[] = {g.shown[0]+stride+dx, g.shown[1]+dy, g.shown[2]+(scenario.parent == Unmatched ? .008f : 0)};
       std::memcpy(rendered, next, sizeof next);
       const bool continued = tfp_camera_draw_entry_begin(world, camera, &entry);
-      CHECK(continued == (scenario.mask == 2 && !scenario.changed_weapon && scenario.parent != Unmatched));
+      const bool compatible = scenario.mask == 2 || scenario.aim == ShoulderFollow;
+      CHECK(continued == (compatible && !scenario.changed_weapon && scenario.parent != Unmatched));
       if (continued) {
         const float second_remaining = next[0] - rendered[0] - dx;
         CHECK(std::fabs(second_remaining-attach_stride*carry_weight(66.6)) < .001f);

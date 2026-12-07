@@ -1523,13 +1523,34 @@ within 1.1 mm. The draw-hook positions were matched to the renderer
 by pose because the readback could publish one counter increment
 later. Matching positions agreed within 0.01 mm.
 
-The matrix covers Aim held at attachment and released as the carry
-ends or afterward. To exercise Aim first taking effect during the
-carry, place the input later in the same slot-switch script and
-verify that the native shoulder flag changes between the first and
-last applied carry draws.
 [Six-take shoulder aim comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-early-shoulder-return.xcUPcw/liberator-shoulder-return-comparison.mp4) ·
 [Native aim timing and renderer measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-early-shoulder-return.xcUPcw/liberator-early-aim-results.json)
+
+#### Entering shoulder aim after the first rifle draw
+
+A second matrix pressed Aim 690, 750 or 850 ms after the Liberator
+slot key during the same diagonal movement. At the 750 ms input
+timing, shoulder aim took effect two draws after attachment in
+both Steady Arms settings. The camera released its position carry
+on that draw. Its step reached 223 mm with Steady Arms off and 241 mm
+with it on, while the body advanced about 123 mm in either take.
+
+The camera now finishes releasing a proven standing-stride offset
+when the same weapon enters shoulder aim. The fixture checks
+continued carry through the shoulder-aim draw, plus rejection on a
+different rifle or entry into full aim. On the 750 ms replay, the
+camera held the carry through Aim and advanced 135 mm with Steady
+Arms off and 131 mm with it on.
+
+All five replay takes with Aim entering during the carry kept the
+offset active on the Aim draw. The sixth take was already in
+shoulder aim at attachment. All six preserved four fittings and
+ammunition. Across 158 sampled completed draws, the largest median
+sleeve or glove position difference from its rig wrist was
+0.061 mm. That sample covers these returns and Aim transitions.
+[Matched renderer draw comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-shoulder-carry-replay.65fIZ4/carry-comparison.json) ·
+[Before and after at one-third speed](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-shoulder-carry-replay.65fIZ4/liberator-aim-before-and-after.mp4) ·
+[Worn sleeve and glove measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-shoulder-carry-replay.65fIZ4/worn-arm-review.json)
 
 ### Moving Liberator ejection on the integrated renderer build
 
