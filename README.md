@@ -56,6 +56,8 @@ bash build.sh --feel
 
 The result is in `dist/true-first-person-feel/`. `HF=<HellForge folder>` points the script at an installation elsewhere. `bash build.sh` lists the other targets.
 
+To build a TFP-only installer, copy the built DLL, manifest, and default settings into a clean staging folder named `true-first-person`. Add `LICENSE`, `NOTICE.md`, and the tester guide as `README-TEST.md`. Run `HellForge.Cli package-mod --mod <staging folder> --out <output folder> --history no` with the CLI from the HellForge installation. The Mods page can import the resulting ZIP directly.
+
 ## Tests
 
 ```bash

@@ -1603,3 +1603,22 @@ in the RC78 comparison.
 [Sprint return footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-adjudicator-sprint-replay.dUy29B/adjudicator-sprint-return.mp4) ·
 [Sprint and weapon state measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-adjudicator-sprint-replay.dUy29B/sprint-review.json) ·
 [First draw wrist reads](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-adjudicator-sprint-replay.dUy29B/first-return-wrist-order.json)
+
+### Local regular rig candidate packages
+
+An ordinary `build.sh --feel` rebuild matched the DLL used in the
+Adjudicator movement and Penetrator scope sessions byte for byte.
+The renderer traces in those sessions recorded 104 camera
+corrections, all consumed and restored, with zero mismatched
+packets, faults, or busy updates. Eleven offline suites passed
+across camera continuity, field of view, grip, skin, head
+logging, the placement editor, and casing measurements.
+
+HellForge imported all three mods from the unpacked full bundle
+into a clean test installation. In a second installation, the
+TFP-only ZIP replaced RC78. NEST, DBF-MCM, and the saved TFP
+settings retained their checksums. Both import paths contained
+the same six TFP files and reported the same mod hash.
+[Package receipt](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-candidate-package.KM6tLT/candidate-package-receipt.json) ·
+[TFP-only upgrade](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-candidate-package.KM6tLT/packages/True-First-Person-0.7.1-HellForge-25480438-Candidate-TFP-Only.zip) ·
+[Full bundle](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-candidate-package.KM6tLT/packages/True-First-Person-0.7.1-HellForge-25480438-Candidate.zip)
