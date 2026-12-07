@@ -1624,6 +1624,29 @@ settings gave the same sequence.
 [Liberator shoulder-aim reversals](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-regular-rig-casing.B47dMF/casing-shoulder-reversal.mp4) ·
 [Punisher moving reload footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-punisher-pump.I6jlyq/punisher-moving-pump.mp4)
 
+
+#### Moving rifle ejection on the current package
+
+The TFP-only ZIP from `9097f60` ran eight fitted Liberator
+bursts and four fitted Adjudicator sequences in Riggs’
+Room at 120 FPS. Both rifles turned while reversing
+diagonal movement with Steady Arms on and off, in hip
+fire and shoulder aim. Every case matched the intended
+Aim state and every shot had a matched first draw.
+
+All 100 first casing draws were within 0.29 mm of the
+current port. The previous port was 9.32–31.48 mm away.
+The first draw followed the ammo change by 1.75–3.05 ms
+on the Liberator and 2.13–3.00 ms on the Adjudicator.
+
+At 90° FOV, all 20 Adjudicator casing centers were in
+view on the first draw. The 80 Liberator centers started
+below the viewport. Of those, 55 entered the view during
+tracking, 13–66 ms after their first draw.
+[Port and render timing measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-rifle-casings.EBpwqj/packaged-rifle-casing-review.json) ·
+[Adjudicator shoulder-aim reversals](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-rifle-casings.EBpwqj/reports/adjudicator/casing-shoulder-reversal.mp4) ·
+[Liberator hip-fire reversals](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-rifle-casings.EBpwqj/reports/liberator/casing-hip-reversal.mp4)
+
 ### Fitted Liberator vault and aim continuity
 
 The integrated build crossed the Riggs’ Room obstacle at 120 FPS
