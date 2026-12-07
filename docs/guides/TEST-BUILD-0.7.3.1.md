@@ -1,4 +1,4 @@
-# True First Person 0.7.1 for HellForge
+# True First Person 0.7.3.1 for HellForge
 
 This preview targets HellForge’s offline game build 25480438. Switch off other first-person mods before enabling True First Person.
 
@@ -9,7 +9,7 @@ Exit the game, then open the Mods page in the HellForge launcher.
 - **Existing NEST installation.** Add the `TFP-Only.zip` directly with **Add Mods**. This archive contains True First Person only. Keep your current compatible NEST and shared settings installation.
 - **New installation.** Extract the full bundle. Add the manifests from `true-first-person` and `overlay-host` individually. To use the shared DBF-MCM settings menu, also add the `mcm` manifest.
 
-Enable True First Person and one copy of NEST for the settings panel and placement editor. The full bundle supplies NEST 0.8.3-tfp.4 and DBF-MCM 0.1.74-hellforge.4.
+Enable True First Person and one copy of NEST for the settings panel and placement editor. The full bundle supplies NEST 0.8.3-tfp.5 and DBF-MCM 0.1.74-hellforge.4. If you update with the TFP-Only ZIP, update NEST to 0.8.3-tfp.5 from the full bundle as well: it brings the mouse cursor back in the menus.
 
 ## Use
 
@@ -19,9 +19,25 @@ Enable True First Person and one copy of NEST for the settings panel and placeme
 - **Steady arms while moving** steadies your hands while looking around and strafing. Reloads and other actions still animate. Both controls are together on the **First person** tab and can be switched independently.
 - For less camera motion while standing, choose **Stable** under **Camera style** on the **Locked view** tab. The rifle can still rise and fall with your stride.
 - **Page Up** opens the weapon placement editor in a mission. To edit **Normal aim**, press Page Up while in shoulder aim, then release Aim. The rifle keeps its shoulder rotation as the editor opens. Switching weapons before releasing Aim cancels the pending edit. Save the pose and hold Aim again to see it. If you see the view through the sights instead, switch aim mode while holding Aim (middle mouse by default). **ADS** has its own saved placement.
+- In the placement editor, **Edit: weapon / Edit: hand** switches between moving the weapon and moving your support hand. The hand position is saved per weapon and per action, like the weapon’s.
+- **Undo** (or Ctrl+Z) steps back through your last 32 changes. **Reset**, **Reset all**, **Save all**, **Import** and leaving with unsaved changes ask you to press again to confirm. Hold Ctrl for bigger steps.
+- **Export** saves every weapon’s positions to a file you can keep or share, and **Import** loads the newest one. Before a Save all, Reset all, Import or Restore, the editor keeps a backup; **Restore** puts the last backup back exactly as it was.
 - **Page Down** lists NEST panels.
 
 ## Changes in this preview
+
+- Dropping in a hellpod in first person: the view now comes out of the pod level, instead of staring up at the sky after landing.
+- The mouse cursor shows again in the settings panel and the placement editor at every screen size (NEST 0.8.3-tfp.5).
+- You can now move your support hand in the placement editor, for each weapon and each action. Handy for custom weapon models where the grip sits somewhere else. **Restore** brings back the last backup if you change your mind.
+- The placement editor is much harder to mess up by accident: confirmations on the big buttons, Undo, automatic backups, and Export/Import of your weapon positions. Switching away from the game pauses the editor instead of throwing away your changes.
+- Weapons the editor used to list as bare codes now show their names (the GL-15 Evictor, for one). Anything without a name shows as “Unknown weapon”.
+- Sleeves and collar on the regular rig: the right sleeve no longer flashes at the edge of the screen when you come back into shoulder aim, and the left sleeve stays put whatever your arm options are. Both arms refresh on the first draw after a weapon switch.
+- Switching weapons while moving glides the camera smoothly again with the locked view off.
+- The fitted Adjudicator brings the support hand back to the grip more smoothly when you fire or aim right after a reload. The fitted Liberator brings its grip up with the rifle when you redraw it, at the hip or in aim.
+- Holstering a scoped rifle from full aim hides the scope as it leaves and eases bigger camera moves.
+- Coming back to a rifle in shoulder aim while standing, crouching or turning is smoother, at 30 FPS too.
+
+## Earlier changes in the 0.7.1 previews
 
 - The regular rig refreshes the support arm as a rifle comes back from the sidearm. The first-person sleeve flash reproduced on the fitted Liberator and Adjudicator cleared in the matched swaps, including when Aim stays held or the sidearm draw is interrupted.
 - The view carries through rifle and scope swaps while moving. Releasing a magnified scope during a strafe also eases the return to the regular view.

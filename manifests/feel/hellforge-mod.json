@@ -2,7 +2,7 @@
   "format": 1,
   "id": "goose.true-first-person",
   "name": "True First Person",
-  "version": "0.7.1",
+  "version": "0.7.3.1",
   "description": "Press U in a mission to toggle first person. F10 opens settings through DBF-MCM, or through NEST when DBF-MCM is disabled. Page Up opens the weapon placement editor through NEST. Switch off other first-person mods before enabling True First Person.",
   "gameplay": false,
   "code": {"dll": "goose_true_first_person.dll", "sdk": 16, "live": true, "prebuilt": true, "game": "25480438"}
