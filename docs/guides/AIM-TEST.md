@@ -2663,3 +2663,41 @@ shots directly leaves the effect of frame rate unresolved.
 [Movement](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-adjudicator-moving-reloads-30.2RfDER/regrip-movement.json) ·
 [Return to the grip](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-adjudicator-moving-reloads-30.2RfDER/regrip-review.json) ·
 [Sleeve and glove continuity](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-adjudicator-moving-reloads-30.2RfDER/aim-handoff-cuff-review.json)
+
+#### First hip shot while the support hand is still returning
+
+At 30 FPS, firing can clear a chambered Adjudicator reload
+on the first draw that enters the normal return window.
+The arm then redraws its saved pose for a second time
+before advancing toward the foregrip. The fix gives the
+existing curve the elapsed draw time when the native wrist
+is approaching after a sustained departure and the saved
+pose came from the preceding draw.
+
+Riggs’ Room reproduced that transition on the fitted rifle
+with both Steady Arms settings. The native wrist entered
+the shot draw with a 159 mm grip gap and a 25 mm carry gap,
+matching the original pause. The packaged build moved the
+mod's wrist by 0.08 mm over that draw interval. The revised
+build moved it 21.6 mm toward the grip in each setting.
+The palm settled 148–154 ms after reload clear, compared
+with 183 ms in the original pause. The game could still
+fire as the hand returned.
+
+The other four early-fire takes crossed the reload boundary
+after the grip solver already owned the reach. All six
+takes confirmed diagonal movement and maintained magazine
+contact from the first visible draw through seating. A replay
+using the original recorded arm chain and draw cadence
+also moved the palm on the first firing draw and reached
+the same hold one draw earlier.
+
+After the six takes, the game window closed but the
+crash-handler process held the session open. HellForge
+ended it after 30 seconds. The run produced no dump.
+
+[Matched hip-shot footage at half speed](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-hip-shot-elapsed.D4Jnfp/adjudicator-matched-hip-shot-30.mp4) ·
+[First firing draw and settled contact measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-hip-shot-elapsed.D4Jnfp/hip-shot-draw-comparison.json) ·
+[Visible magazine contact](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-hip-shot-elapsed.D4Jnfp/diagonal-visible-magazine-seat.json) ·
+[Packaged solver replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-hip-shot-elapsed.D4Jnfp/replay-baseline.csv) ·
+[Revised solver replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-hip-shot-elapsed.D4Jnfp/replay-verified-source.csv)

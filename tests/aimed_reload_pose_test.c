@@ -164,6 +164,45 @@ static bool hip_return_continues_from_drawn_wrist(bool early_shot) {
   return previous < .0001f && d.grip.aim_reload.planted;
 }
 
+/* At a 33 ms cadence, a chambered shot can end reload before the
+ * ordinary solver sees the return. Advance from the last drawn wrist. */
+static bool first_hip_shot_draw(bool approaching) {
+  const Units units = {0};
+  const TfpGraftMatrix mount = {.values = {0,1,0,0, -1,0,0,0, 0,0,1,0, .08f,-.04f,.03f,1}};
+  TfpGraftMatrix arm[3], target;
+  TfpOffhandResult result;
+  memset(&d.grip, 0, sizeof d.grip);
+  d.grip.reload = (TfpReloadGrip){.tick = 967, .away = 900, .gap = .193f};
+  d.grip.aim_reload.reload_pose_at = 967;
+  d.grip.reload_node_home = .162f;
+  d.now = 1000;
+  d.fire = d.vis.adjudicator_vertical_grip = true;
+  const float carry_gap = approaching ? .025f : .115f;
+  const float approach = tfp_reload_grip_approach(.162f, carry_gap);
+  const bool forward = hip_shot_on_approach(true, .159f, approach, carry_gap);
+  const bool empty = hip_shot_on_approach(false, .159f, approach, carry_gap);
+  const bool retreat = hip_shot_on_approach(true, .20f, approach, carry_gap);
+  d.grip.aim_reload.reload_pose_at -= 8;
+  const bool stale = hip_shot_on_approach(true, .159f, approach, carry_gap);
+  d.fire = d.vis.adjudicator_vertical_grip = false;
+  if (forward != approaching || empty || retreat || stale) return false;
+  memcpy(d.grip.aim_reload.carry, lowered, sizeof lowered);
+  memcpy(d.grip.aim_reload.reload_pose, lowered, sizeof lowered);
+  d.grip.aim_reload.reload_pose[0].values[13] += .159f;
+  d.grip.aim_reload.has_carry = d.grip.aim_reload.departed = d.grip.aim_reload.canceled = true;
+  memcpy(arm, lowered, sizeof arm);
+  arm[0] = tfp_graft_product(&arm[0], &mount);
+  if (!aimed_reload_reach(&units, &mount, false, true, false, forward ? 967 : 0, .033, arm, &target, &result)) return false;
+  const TfpGraftMatrix previous = reach_wrist(d.grip.aim_reload.reload_pose);
+  const TfpGraftMatrix landed = reach_wrist(lowered);
+  const TfpGraftMatrix wrist = reach_wrist(arm);
+  const TfpGraftMatrix relative = tfp_graft_relative(&wrist, &mount);
+  const float step = grip_gap(previous.values + 12, relative.values + 12);
+  const float gap = grip_gap(landed.values + 12, relative.values + 12);
+  if (!approaching) return step < .0001f;
+  return step > .010f && step <= TFP_OG_RELEASE_MPS * .033 + .0001 && gap < .149f;
+}
+
 /* Aim can become active once the native reload has already started
  * bringing the wrist back. The fitted reach then follows the grip. */
 static bool adjudicator_continues_late_aim_return(void) {
@@ -1484,6 +1523,10 @@ int main(void) {
   }
   if (!hip_return_continues_from_drawn_wrist(false) || !hip_return_continues_from_drawn_wrist(true)) {
     fputs("The hip regrip lost its owned chain after a pump reload or an early shot.\n", stderr);
+    return 1;
+  }
+  if (!first_hip_shot_draw(true) || !first_hip_shot_draw(false)) {
+    fputs("The first hip draw paused an approaching wrist or advanced a canceled reload.\n", stderr);
     return 1;
   }
   if (!adjudicator_continues_late_aim_return()) {

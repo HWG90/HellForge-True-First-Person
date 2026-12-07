@@ -2600,6 +2600,18 @@ static bool continue_hip_regrip(const Units *u, bool was_returning, float approa
       eligible && aimed_reload_carry(u, NULL);
 }
 
+/* At a coarse cadence fire can clear reload on the first draw that
+ * reaches the native return window. Require the previous departure
+ * and an approach on this draw before advancing the saved pose. */
+static bool hip_shot_on_approach(bool chambered_reload, float gap, float approach, float carry_gap) {
+  const TfpReloadGrip *reload = &d.grip.reload;
+  return d.fire && !d.grip.action && !d.sprinting && chambered_reload && d.vis.adjudicator_vertical_grip &&
+      reload->away >= 100 && !reload->returning && d.now > reload->tick && d.now - reload->tick <= 40 &&
+      d.grip.aim_reload.reload_pose_at == reload->tick &&
+      carry_gap <= .04f && gap < reload->gap &&
+      gap <= tfp_reload_node_approach(approach, d.grip.reload_node_home, carry_gap);
+}
+
 static bool aimed_reload_departure(const Units *u, bool aiming, bool returning) {
   const bool away = !returning && isfinite(d.vis.entry_m) && d.vis.entry_m >= .28f;
   /* Aim can come in after the magazine hand has started back. The
@@ -2615,8 +2627,8 @@ static bool aimed_reload_departure(const Units *u, bool aiming, bool returning) 
 static bool aimed_reload_reach(const Units *u, const TfpGraftMatrix *mount, bool aiming, bool from_drawn, bool native_carry, uint64_t previous_reload_at, double seconds,
                                 TfpGraftMatrix arm[3], TfpGraftMatrix *aim, TfpOffhandResult *result) {
   TfpOffhand *ik = &d.grip.ik;
-  const bool native_approach = d.grip.aim_reload.departed && aiming && !from_drawn && !ik->return_owned &&
-      previous_reload_at && d.now > previous_reload_at && d.now - previous_reload_at <= 40;
+  const bool fresh_reload_motion = previous_reload_at && d.now > previous_reload_at && d.now - previous_reload_at <= 40;
+  const bool native_approach = d.grip.aim_reload.departed && aiming && !from_drawn && !ik->return_owned && fresh_reload_motion;
   /* The native draw can advance sharply as the rifle rises late in a
    * chambered reload. Keep the last displayed chain as the reach starts. */
   const bool use_previous_draw = native_approach && d.vis.adjudicator_vertical_grip &&
@@ -2666,8 +2678,10 @@ static bool aimed_reload_reach(const Units *u, const TfpGraftMatrix *mount, bool
   }
   if (d.grip.aim_reload.departed || retarget) {
     /* The forward hip path starts from the previous draw's owned chain.
-     * Native and retargeted poses already describe the current draw. */
-    const bool previous_draw = d.grip.aim_reload.departed && d.grip.aim_reload.forward_hip && !aiming && !from_drawn;
+     * When fire ends a confirmed approach, the saved pose is also from
+     * the preceding draw and can advance on this one. */
+    const bool previous_draw = d.grip.aim_reload.departed && !aiming &&
+        (from_drawn ? fresh_reload_motion : d.grip.aim_reload.forward_hip);
     memcpy(d.grip.aim_reload.from, d.grip.aim_reload.drawn, sizeof d.grip.aim_reload.from);
     if ((aiming && d.grip.aim_reload.has_hold) || !aimed_reload_carry(u, d.grip.aim_reload.landing))
       memcpy(d.grip.aim_reload.landing, d.grip.aim_reload.hold, sizeof d.grip.aim_reload.landing);
@@ -3007,6 +3021,8 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
    * trigger hand is still working the bolt, including with aim held. */
   const bool was_returning = d.grip.reload.returning && d.now >= d.grip.reload.tick && d.now - d.grip.reload.tick <= 40;
   const bool at_carry = !aimed_reload && d.grip.reload_start_ammo == RELOAD_AMMO_CHAMBERED && carry_gap <= .01f;
+  const bool hip_shot_approaching = guided && !reloading && !aiming && !was_aimed &&
+      hip_shot_on_approach(chambered_reload, return_gap, approach, carry_gap);
   const bool returning = tfp_reload_grip_return(&d.grip.reload, guided && reloading, d.now, return_gap, approach, at_carry);
   const bool first_reload_draw = d.grip.reload_retention == TFP_RELOAD_GRIP_IDLE;
   const bool was_retained = d.grip.reload_retention == TFP_RELOAD_GRIP_RETAINED;
@@ -3264,10 +3280,12 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   if (guided && have && (!reloading || returning)) {
     mount = tfp_graft_relative(&grip, root);
     have_mount = tfp_graft_rigid(&mount);
+    const uint64_t previous_reload_at = reloading || (from_drawn && !finish_retained && hip_shot_approaching)
+        ? reload_pose_at : 0;
     /* Keep the finished chain as the carry blend starts. A fresh IK
      * solve on the same grip can put the elbow on a different bend. */
     aimed_path = have_mount && (d.grip.aim_reload.departed || d.grip.aim_reload.started || d.grip.aim_reload.planted) &&
-                 aimed_reload_reach(u, &mount, aiming, from_drawn, native_carry, reloading ? reload_pose_at : 0, seconds, arm, &aim, &r);
+                 aimed_reload_reach(u, &mount, aiming, from_drawn, native_carry, previous_reload_at, seconds, arm, &aim, &r);
   }
   /* The reload identity check resets wrist history on a fitting change.
    * same_grip requires a settled hold on the preceding draw, so it drops
