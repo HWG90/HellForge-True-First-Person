@@ -1190,3 +1190,20 @@ matched 2,663 sampled render poses within 0.031 mm, including 216 poses
 with native translation in the camera transform.
 [Packet origins and timing](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/camera-packet-origin.uatQRh/packet-origin.json) ·
 [Camera composition check](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/camera-packet-origin.uatQRh/camera-local-translation-model.json)
+
+### Carrying the corrected position into the renderer
+
+The trial applies the position difference during the renderer's own
+camera update, once the packed pose matches the native position from
+the same submitted frame. It composes that difference with the camera's
+native local transform and restores the local values after the update.
+
+At 90° and 30 FPS, the fitted Adjudicator matched the submitted eye
+on the first rendered draw of all four stationary and diagonal rifle
+returns, with Steady Arms on and off. The control's rendered eye was
+241–286 mm from the submitted eye on those draws. The largest stationary
+step estimated from the game window fell from 259–270 mm to 18 mm or
+less. All four first support-arm draws had zero sampled wrist mismatch.
+The renderer applied and restored all 32 offered corrections.
+[Quarter-speed comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/render-camera-continuity.clLuwR/camera-return-comparison.mp4) ·
+[Render measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/render-camera-continuity.clLuwR/renderer-comparison.txt)
