@@ -1228,3 +1228,24 @@ The wrist capture found no completed return draw with three or more
 samples above 10 mm of mismatch.
 [Regular-build comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/render-camera-continuity-regular.8QRdkA/standalone-camera-comparison.mp4) ·
 [Independent camera measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/render-camera-continuity-regular.8QRdkA/regular-camera-results.json)
+
+### Diagonal reload check after the renderer change
+
+Build `082645d` replayed six fitted Liberator reloads in Riggs' Room.
+The test covered empty reloads in both forward diagonals and chambered
+reloads forward-right, with Steady Arms on and off. The player moved
+356–384 mm before the reload began within the measured stride window.
+The median draw interval was 8.39–8.45 ms.
+
+The sampled glove contacted the old magazine as it began moving and
+the replacement on its first visible draw in all six takes. All 1,217
+sampled reload draws had a rendered wrist matching the submitted pose
+within 0.5 mm in at least one sample. After the hand settled on the
+foregrip, measured wrist drift stayed below 0.16 mm. One opening draw
+in the chambered right diagonal with Steady Arms off had a 0.10 mm
+mesh overlap. The four empty reloads cleared the grip on the sampled
+opening and return draws.
+[Empty reload footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-diagonal-reload.G6qXg5/liberator-diagonal-empty-comparison.mp4) ·
+[Chambered reload footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-diagonal-reload.G6qXg5/liberator-diagonal-chambered-comparison.mp4) ·
+[Rendered-wrist measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-diagonal-reload.G6qXg5/reload-series-review.json) ·
+[Magazine contact measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-diagonal-reload.G6qXg5/magazine-contact-results.json)
