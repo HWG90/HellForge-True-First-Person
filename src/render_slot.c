@@ -1074,6 +1074,7 @@ typedef struct RenderCameraCarry {
 static void *render_camera_original;
 static volatile LONG64 render_camera_offer_frame;
 static SRWLOCK render_camera_lock = SRWLOCK_INIT;
+static SRWLOCK render_camera_update_lock = SRWLOCK_INIT;
 static RenderCameraCarry render_camera_carry[2];
 enum { RC_PUBLISHED, RC_CONSUMED, RC_RESTORED, RC_DIFFERENT, RC_FAULT, RC_BUSY, RC_COUNTS };
 static volatile LONG render_camera_stats[RC_COUNTS];
@@ -1088,10 +1089,7 @@ static void render_camera_offer(const TfpCameraDrawEntry *entry) {
   carry.time = GetTickCount64();
   memcpy(carry.raw, entry->raw, sizeof carry.raw);
   memcpy(carry.held, entry->held, sizeof carry.held);
-  if (!TryAcquireSRWLockExclusive(&render_camera_lock)) {
-    InterlockedIncrement(&render_camera_stats[RC_BUSY]);
-    return;
-  }
+  AcquireSRWLockExclusive(&render_camera_lock);
   render_camera_carry[carry.frame & 1] = carry;
   InterlockedExchange64(&render_camera_offer_frame, (LONG64)carry.frame);
   InterlockedIncrement(&render_camera_stats[RC_PUBLISHED]);
@@ -1126,6 +1124,7 @@ static bool render_camera_position(void *camera, float raw[3], float held[3]) {
   const uint64_t time = GetTickCount64();
   RenderCameraCarry carry = {0};
   bool found = false;
+  AcquireSRWLockExclusive(&render_camera_lock);
   for (unsigned i = 0; i < 2 && !found; ++i) {
     RenderCameraCarry *slot = &render_camera_carry[(frame - i) & 1];
     if (slot->object != (uint64_t)(uintptr_t)camera || slot->graph != graph || slot->graph_id != graph_id ||
@@ -1138,6 +1137,7 @@ static bool render_camera_position(void *camera, float raw[3], float held[3]) {
     slot->object = 0;
     found = true;
   }
+  ReleaseSRWLockExclusive(&render_camera_lock);
   if (!found) return false;
 
   memcpy(raw, object+RENDER_CAMERA_LOCAL_POS, sizeof carry.raw);
@@ -1164,13 +1164,15 @@ static __declspec(noinline) void render_camera_detour(void *camera, float width,
   }
   float raw[3], held[3];
   bool changed = false;
-  const bool locked = TryAcquireSRWLockExclusive(&render_camera_lock);
+  /* The renderer can finish the previous update while the game submits
+   * the next eye. The packet lock only protects copying that submission. */
+  const bool locked = TryAcquireSRWLockExclusive(&render_camera_update_lock);
   if (locked) {
     __try { changed = render_camera_position(camera, raw, held); }
     __except (EXCEPTION_EXECUTE_HANDLER) { InterlockedIncrement(&render_camera_stats[RC_FAULT]); }
     if (changed) InterlockedIncrement(&render_camera_stats[RC_CONSUMED]);
-    else ReleaseSRWLockExclusive(&render_camera_lock);
-  }
+    else ReleaseSRWLockExclusive(&render_camera_update_lock);
+  } else InterlockedIncrement(&render_camera_stats[RC_BUSY]);
   __try { original(camera, width, height, aspect); }
   __finally {
     if (changed) {
@@ -1181,7 +1183,7 @@ static __declspec(noinline) void render_camera_detour(void *camera, float width,
           InterlockedIncrement(&render_camera_stats[RC_RESTORED]);
         }
       } __except (EXCEPTION_EXECUTE_HANDLER) { InterlockedIncrement(&render_camera_stats[RC_FAULT]); }
-      ReleaseSRWLockExclusive(&render_camera_lock);
+      ReleaseSRWLockExclusive(&render_camera_update_lock);
     }
   }
 }
@@ -1255,7 +1257,7 @@ static __declspec(noinline) void render_thunk(void *world, void *camera, void *v
         eye_held = true;
         ++camera_entries;
       }
-      if (eye_held && !swap_exit) render_camera_offer(&eye);
+      if (eye_held) render_camera_offer(&eye);
       if (camera_probe) camera_probe((uint64_t)(uintptr_t)world, (uint64_t)(uintptr_t)camera);
       InterlockedIncrement(&miss_draws);
       if (drawn.missed) InterlockedIncrement(&miss_missed);

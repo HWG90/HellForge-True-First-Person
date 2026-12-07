@@ -1457,3 +1457,37 @@ comparison preserves the game's firing motion and keeps the position
 correction for the rifle handoff.
 [Bodycam, Stable and native third-person footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-pitch-native-control.e9ADRM/laser-camera-styles.mp4) ·
 [Matched pitch measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-pitch-native-control.e9ADRM/camera-style-comparison.json)
+
+### Full scope to sidearm
+
+With the fitted Liberator Penetrator in Riggs’ Room at 120 FPS,
+the renderer settled at 25.715° in full aim. Releasing Aim at rest
+or during a strafe opened the lens to 90°. Swapping to the sidearm
+from full aim moved the rendered eye by 190–195 mm on the first
+stationary holster draw. While strafing with Aim held, the first
+step was 99–103 mm. The camera setter’s continuity had already
+matched the previous eye before head clearance moved it forward.
+
+Scoped holsters can now ease the clearance when camera continuity
+has the native eye and the renderer verifies the local armor is
+hidden. The scope-specific limit covers the measured stationary
+push. Camera submissions use a short lock independent of the
+renderer’s update so the previous draw cannot cause the next
+correction to be dropped. The intermediate moving replay recorded
+one such skipped offer and a 91 mm step.
+
+With Steady Arms off and on, the largest stationary holster step
+fell to 33.0 and 32.7 mm. The two strafing takes peaked at 37.7
+and 38.1 mm. All 49 measured draw corrections reached the renderer
+and restored their temporary positions. Holding Aim through the
+swap returned to full scope on the rifle. Releasing Aim on the
+sidearm returned the rifle at the hip. The first completed rifle
+draws kept the worn wrist within 8.5 mm of its submitted pose.
+
+The camera veil, continuity, smoothing, and zoom suites passed.
+One baseline release during a strafe also showed an 86 mm camera
+step without a swap. The matched retakes peaked at 31 mm. This
+change targets weapon transitions.
+[Side-by-side footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-scoped-handoff.er1Xp6/penetrator-scope-swap-comparison.mp4) ·
+[Measured camera steps](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-scoped-handoff.er1Xp6/scope-exit-comparison.json) ·
+[Renderer corrections and restores](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-scoped-handoff.er1Xp6/scope-clearance-proof.json)

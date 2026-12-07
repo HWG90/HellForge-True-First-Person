@@ -160,9 +160,15 @@ int main() {
     bool scope, low_hip, raised_standing, enabled, body_hidden;
     bool crouched = false;
     float crouched_ahead = .061f;
+    bool scope_from_continuity = false;
+    float scope_ahead = .018f;
   };
   for (const auto draw : {DrawExit{true, false, false, true, true},
                          DrawExit{true, false, false, true, false},
+                         DrawExit{true, false, false, true, true, false, .061f, true},
+                         DrawExit{true, false, false, true, false, false, .061f, true},
+                         DrawExit{true, false, false, true, true, false, .061f, true, -.089f},
+                         DrawExit{true, false, false, true, false, false, .061f, true, -.089f},
                          DrawExit{false, true, false, true, true},
                          DrawExit{false, true, false, true, false},
                          DrawExit{false, true, false, false, true},
@@ -187,7 +193,8 @@ int main() {
     g.look(0, draw.low_hip ? -.36f : 0);
     g.hip();
     g.begin();
-    const float ahead = draw.low_hip ? -.04f : draw.crouched ? draw.crouched_ahead : raised ? .061f : .018f;
+    if (draw.scope_from_continuity) CHECK(tfp_camera_set_cut_hold(g.gen, 13) == 1);
+    const float ahead = draw.low_hip ? -.04f : draw.crouched ? draw.crouched_ahead : raised ? .061f : draw.scope_ahead;
     const float up = draw.low_hip ? .28f : draw.crouched ? .178f : draw.raised_standing ? .199f : .15f;
     g.eye[1] = ahead*g.ahead[1]+up*g.ahead[2]-.01f;
     g.eye[2] = ahead*g.above[1]+up*g.above[2]-.03f;
@@ -206,6 +213,7 @@ int main() {
     CHECK(tfp_camera_swap_exit_body() == (active ? body : 0));
     const float full_push_min = draw.crouched ? .096f - draw.crouched_ahead : raised ? .035f : .07f;
     CHECK(evaluated[1]-native_eye > full_push_min);
+    if (draw.scope_ahead < 0) CHECK(evaluated[1]-native_eye > .16f && evaluated[1]-native_eye < .22f);
     TfpCameraDrawEntry entry{};
     CHECK(tfp_camera_draw_swap_exit_begin(world, camera, draw.body_hidden ? body : 0, &entry) == corrected);
     if (corrected) {

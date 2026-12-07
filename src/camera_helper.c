@@ -353,6 +353,7 @@ static _Atomic uint64_t veil_clamped;
  * after it proves the local armor camera passes are hidden. */
 #define SWAP_EXIT_MS 100.0
 #define SWAP_EXIT_MAX_M .16f
+#define SCOPE_SWAP_EXIT_MAX_M .22f
 #define SWAP_EXIT_SAMPLE_MS 35.0
 static atomic_bool scope_exit_on, low_hip_exit_on;
 static _Atomic uint32_t swap_exit_body;
@@ -1786,9 +1787,13 @@ static void swap_exit_sample(const Policy *p, double tick, bool from_native, boo
   const bool enabled = atomic_load_explicit(hip_exit ? &low_hip_exit_on : &scope_exit_on, memory_order_relaxed);
   const float push = distance(before, cleared);
   const float min_push = hip_exit ? .015f : .025f;
-  const bool covered = enabled && p->lock_now && !p->lock_down && !p->lock_off_foot && p->control_mask == 2 && eye_held
+  /* After full aim, smooth_present can already be carrying the native
+   * eye when the separate weapon-eye hold has no sample. */
+  const bool scoped_carry = !hip_exit
+      && (from_native ? p->native_full_ads : tfp_camera_swap_exit_body() == p->c.body);
+  const bool covered = enabled && p->lock_now && !p->lock_down && !p->lock_off_foot && p->control_mask == 2 && (eye_held || scoped_carry)
       && !atomic_load_explicit(&dive_on, memory_order_relaxed) && smooth.known && smooth.tick == tick
-      && push <= SWAP_EXIT_MAX_M && fabsf(cleared[2]-before[2]) <= .005f;
+      && push <= (hip_exit ? SWAP_EXIT_MAX_M : SCOPE_SWAP_EXIT_MAX_M) && fabsf(cleared[2]-before[2]) <= .005f;
   const bool fresh = from_native && (p->native_full_ads || low_hip) && tick >= p->native6_at
       && tick-p->native6_at <= SWAP_EXIT_SAMPLE_MS && push >= min_push;
   const bool continuing = !from_native && (!hip_exit || low_hip) && tfp_camera_swap_exit_body() == p->c.body
