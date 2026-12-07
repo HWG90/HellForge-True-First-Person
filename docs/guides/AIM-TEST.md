@@ -3005,3 +3005,29 @@ adjusted Steady Arms-off leg. RC79 restored cleanly.
 [30 FPS unmodified control](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/right-sleeve-collar-30.i9FgRq/liberator/faster/control-first/visibility-30.jpg) ·
 [70 mm return](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/right-sleeve-collar-30.i9FgRq/liberator/faster/drop-seven/visibility-30.jpg) ·
 [140 mm return](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/right-sleeve-collar-30.i9FgRq/liberator/faster/drop-fourteen/visibility-30.jpg)
+
+Applying the same collar pose before the scene update
+cleared the first 30 FPS return frame. The unmodified
+Steady Arms-off control showed the sleeve at the edge.
+The 70 mm early replay with Steady Arms off and the two
+140 mm early replays, one in each setting, stayed clear
+in the inspected return frames with the sleeve visible.
+Both collar links were held in the scene stage on each
+of the six recorded correction draws per adjusted take.
+The 70 mm take’s first scene write preceded the next
+preparation sample by 33 ms. The four peak camera steps
+were 74.4–75.8 mm. All interrupted reloads finished at
+31 rounds with the four fittings intact.
+
+An ordinary shoulder Aim release and an uninterrupted
+diagonal reload triggered zero collar corrections.
+The reload covered both movement axes, spent one spare
+magazine, and finished with 31 rounds. The collar
+fixture and all 77 write-point checks passed. The
+scene-stage code is a diagnostic build.
+
+[30 FPS control and early 70 mm replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/right-sleeve-collar-scene.BJJTYj/control-off-and-early-seven-off.mp4) ·
+[All four right-edge comparisons](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/right-sleeve-collar-scene.BJJTYj/visibility-groups-30.jpg) ·
+[Scene-stage collar and camera trace](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/right-sleeve-collar-scene.BJJTYj/collar-review.json) ·
+[Ordinary reload and Aim-release controls](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/right-sleeve-collar-scene.BJJTYj/no-swap-review.json) ·
+[Capture identity and fitting checks](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/right-sleeve-collar-scene.BJJTYj/capture-verification.json)
