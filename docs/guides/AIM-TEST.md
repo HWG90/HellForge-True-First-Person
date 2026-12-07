@@ -1308,6 +1308,29 @@ attachment stayed at or below the median pace of the preceding stride.
 [Grip and chamber measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-eruptor-bolt.6MIUWR/eruptor-palm-and-trigger.json) ·
 [Rendered camera measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-eruptor-bolt.6MIUWR/rendered-interruption-results.json)
 
+### Moving Liberator ejection on the integrated renderer build
+
+The fitted AR-23 fired eight ten-round bursts in Riggs’ Room with
+the 120 FPS cap. The test covered both diagonal reversals in hip fire
+and shoulder aim, with Steady Arms on and off. The weapon kept its
+four attachments and every shot matched the expected aim state.
+
+All 80 first casing draws matched the current port within 0.39 mm.
+The previous port was 9.7–31.3 mm away. The owned ejection event
+followed the ammunition change by 0.58–1.34 ms and the first draw
+followed that event by 1.00–2.89 ms. Of the 79 casings with a
+measured first millimetre of travel, that threshold was observed
+6.66–9.49 ms after the first draw.
+
+At 90° FOV all casing centers projected below the bottom edge at
+birth. During the tracked trajectories, 58 centers entered the frame
+after 14.7–169.7 ms. The slow-motion footage shows casings crossing
+the right side of the frame. The original primary and ammunition
+were restored before the candidate exited.
+[Hip-fire footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-casing-matrix-120.h3pPjO/casing-hip-reversal.mp4) ·
+[Shoulder-aim footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-casing-matrix-120.h3pPjO/casing-shoulder-reversal.mp4) ·
+[Position, timing and aim measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-casing-matrix-120.h3pPjO/casing-matrix-summary.json)
+
 ### Laser Cannon sustained fire and rifle return
 
 At 90° and 30 FPS, the regular build held native first person throughout
