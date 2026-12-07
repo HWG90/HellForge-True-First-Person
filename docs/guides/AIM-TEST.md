@@ -1268,3 +1268,19 @@ median steps of 28.9 and 40.8 mm while moving.
 [Interrupted reload footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-interrupted-reload.QXfVdD/liberator-interrupted-diagonal-reload.mp4) ·
 [Reload and first-shot measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-interrupted-reload.QXfVdD/interruption-results.json) ·
 [Rendered camera movement](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-interrupted-reload.QXfVdD/rendered-interruption-results.json)
+
+### Laser Cannon sustained fire and rifle return
+
+At 90° and 30 FPS, the regular build held native first person throughout
+both 5.31-second Laser Cannon bursts. Each take included diagonal
+movement, turning, and two releases of shoulder aim while firing.
+The field of view remained at 90°. During the stationary portion of
+each burst, the rendered eye moved at most 1.23 mm per draw and
+rotated at most 0.33° per draw.
+
+The first rendered eye on return to the fitted Adjudicator matched
+the submitted eye in both Steady Arms settings. The packed graph
+still held positions 238 and 251 mm away on those draws. The largest
+rendered steps within the rifle-return windows were 29.3 and 30.5 mm.
+[Sustained-fire footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-laser-cannon.sSoJm5/laser-sustained-comparison.mp4) ·
+[Rendered eye measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-laser-cannon.sSoJm5/rendered-laser-verification.json)
