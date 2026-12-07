@@ -1790,3 +1790,25 @@ With Steady Arms on, the same arm-only DLL repeated the four
 swaps. Both sleeves and gloves agreed with the rig wrists on
 all 112 completed swap draws at the precision of the trace.
 [Steady Arms on replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/rc79-trigger-arm-steady-on.VFU42l/arm-replay-review.json)
+
+### Combined camera and sleeve fixes
+
+One build from `00b7e33` ran both fixes at 90° and 120 FPS in
+Riggs’ Room. Eight fitted Liberator hip returns covered four
+swap timings with each Steady Arms setting. The largest yaw
+step near the return was 0.745°, the size of one mouse pulse.
+The renderer used the new heading anchor on two returns.
+On those same draws, yaw advanced by 0.151° and 0.178° and
+all four worn pieces matched their rig wrists. The renderer
+applied and restored all 19 camera corrections.
+
+The same session ran four fitted Adjudicator chambered reloads.
+The player started walking diagonally before reloading and
+either crouched or stood up during the reload. Both Steady
+Arms settings stayed in native first person. Each reload
+spent one spare, ended at 31 rounds and kept all four fittings.
+The median sleeve and glove offsets were zero on both sides
+in the completed draws of the sampled swap and reload windows.
+[Camera and worn wrists on the same draws](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/rc79-integrated-regular-rig.oM7Any/same-draw-camera-and-arm-examples.json) ·
+[Moving reload measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/rc79-integrated-regular-rig.oM7Any/stance-reload-review.json) ·
+[Moving reload footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/rc79-integrated-regular-rig.oM7Any/adjudicator-stance-reload-comparison.mp4)
