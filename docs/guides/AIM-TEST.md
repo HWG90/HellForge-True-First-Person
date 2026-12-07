@@ -2493,3 +2493,29 @@ and before its rifle return with Steady Arms on.
 [Wrist trace across holster](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-wide-holster-120.8IAeYz/transition-cuff-review.json) ·
 [120 FPS camera measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-wide-holster-120.8IAeYz/holster-review.json) ·
 [30 FPS camera measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-wide-scope-regrip.T90zgm/holster-review.json)
+
+The same packaged DLL ran nine standing holsters at the
+120 FPS cap with Steady Arms on and Aim held. The fitted
+Penetrator used the 4× Combat Scope, then the 2× Tube Red
+Dot, then the 4× again. Each fitting ran three swaps and
+kept the same three other attachments. Each rifle returned
+directly to full Aim after the sidearm. The view started at
+25.7° on the 4× and 30.0° on the 2×. Both reached 120°
+during the swap. Peak camera steps were 31–34 mm on the
+4× and 28–30 mm on the 2×.
+
+The rounded right-edge mesh appeared in all nine takes.
+It showed a wider rim with visible raised details on the
+4× and a slimmer rim on the 2×. Projecting the exact
+mounted optic from its sampled world nodes aligned with
+the optic during steady Aim. During holster, the computed
+silhouette covered only part of the visible flash in some
+frames and missed it in others. Testing a closer projection
+plane did not change those bounds. The visual changes
+point to the optic. A draw-time isolation of the attachment
+is still needed to confirm which mesh causes the flash.
+
+[All nine right-edge frames](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-holster-optic-pair.tS53ki/optic-holster-edge-comparison.png) ·
+[4× projection and footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-holster-optic-pair.tS53ki/combat-before-holster-swap-standing-held-1-projection.png) ·
+[2× projection and footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-holster-optic-pair.tS53ki/tube-holster-swap-standing-held-1-projection.png) ·
+[Camera and attachment measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-holster-optic-pair.tS53ki/holster-review.json)
