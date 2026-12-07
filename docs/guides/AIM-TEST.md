@@ -3178,3 +3178,40 @@ return with grip alignment enabled and disabled.
 The revised test exited cleanly, removed both temporary switches and
 restored RC79 at 90° on the original profile. The fitted Adjudicator
 had 30 rounds and eight spare magazines. [Verified restore](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/roadblock-native-collar-revised.9mt1xxla/restored-loadout.json)
+
+#### Weapon matrix and mission transitions on e26496d
+
+The e26496d DLL (898dc800, byte-identical to the e412069 build) ran the
+handoff's moving reload, sidearm and shoulder-Aim return with six fitted or
+default weapons: the fitted Adjudicator and Liberator, the fitted SG-8
+Punisher (pump fore-end), the loadout sidearm, the LAS-5 Scythe and an
+M-105 Stalwart picked up from the ground. Each ran at 90° and 120°, with
+Steady Arms on and off, at the 30 and 120 FPS caps: 48 takes.
+
+Every return reached native shoulder Aim on the returning weapon. No dark
+cloth appeared at the right edge in the 962 return frames (contact sheets plus a
+right-edge strip measurement); the strip darkened only where the weapon passed. The two right
+collar links held on every logged scene and preparation sample. Rifle
+reloads resumed to 31 rounds after the interruption. The largest rendered eye
+steps were 70–76 mm at 30 FPS and 16–22 mm at 120 FPS. One 30 FPS
+Adjudicator take at 120° with Steady Arms on showed a 113 mm step on the
+first return frame. The draw caught up one tick early, and the other 23 takes
+at 30 FPS did not show it.
+
+A solo drop, a death with the automatic reinforcement, and an abandon back to
+the ship all stayed in first person. Each re-entry was clean, the death view
+matched the earlier death notes, and all sessions quit cleanly without dumps.
+After a hellpod landing in first person, the view and rifle stayed pitched
+steeply upward in both e26496d drops and in a matched RC79 drop. A
+third-person landing then entering first person was level. This is a
+pre-existing landing issue, not a regression. Extraction was not exercised
+because the harness does not support it.
+
+[Matrix summary](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-matrix.h1lGBtW5/matrix-summary.json) ·
+[120 FPS Liberator returns](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-matrix.h1lGBtW5/s120/fps120/liberator-right-edge-returns-bright.jpg) ·
+[30 FPS Punisher returns](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-matrix.h1lGBtW5/s30b/fps30/punisher-right-edge-returns.jpg) ·
+[First-person landing](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-matrix.h1lGBtW5/smission-fp-drop2/landing-sheet.jpg) ·
+[RC79 landing](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-matrix.h1lGBtW5/smission-rc79-fp-drop/landing-sheet.jpg) ·
+[Third-person landing](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-matrix.h1lGBtW5/smission-native-drop/landing-sheet.jpg) ·
+[Death and reinforcement](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-matrix.h1lGBtW5/smission/death-respawn-00-sheet.jpg) ·
+[Local RC80 candidate receipt](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-matrix.h1lGBtW5/packages/package-receipt.json)
