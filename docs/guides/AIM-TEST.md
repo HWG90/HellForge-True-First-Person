@@ -1353,6 +1353,27 @@ at 2.37–2.55 m/s forward and 2.47–2.67 m/s sideways at contact.
 [Moving reload footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-punisher-120.6qbtzB/punisher-regrip-moving-120.mp4) ·
 [Pump timing and grip measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-punisher-120.6qbtzB/moving-regrip-results.json)
 
+### Fitted Liberator vault and aim continuity
+
+The integrated build crossed the Riggs’ Room obstacle at 120 FPS
+with the four-attachment Liberator. The route covered sprint vaults
+with Steady Arms off and on and a walking vault with it on.
+All three retained the same rifle and native first-person camera.
+
+The sprint vaults rose 1.00–1.06 m. Around vault release, the
+largest receiver rotation steps at draw entry were 24.1–24.4°.
+The corrected steps were 1.75–1.94°, with 15 correction draws in
+each take. The walking vault used zero mount correction draws and
+its largest receiver rotation step was 0.66°.
+
+The independently observed render camera rotated at most 0.21°
+per draw around the three releases. Both sprint takes entered and
+released shoulder aim after landing. The largest rendered camera
+step around those aim changes was 2.63 mm and 0.08°. The traversal
+suite passed all 809 offline checks.
+[Vault and aim footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-fitted-traversal.3cOZOq/fitted-traversal-comparison.mp4) ·
+[Receiver and camera measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-fitted-traversal.3cOZOq/fitted-traversal-verification.json)
+
 ### Laser Cannon sustained fire and rifle return
 
 At 90° and 30 FPS, the regular build held native first person throughout
