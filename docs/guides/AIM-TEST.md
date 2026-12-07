@@ -1943,6 +1943,39 @@ settings. Both import paths returned the same mod hash.
 [Candidate package receipt](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/combined-regular-rig-package.o5NX3e/package-receipt.json) ·
 [RC79 upgrade receipt](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/combined-regular-rig-package.o5NX3e/import-upgrade.json)
 
+
+#### Laser Cannon retest from the packaged regular rig
+
+The TFP-only ZIP from `9097f60` ran four 5.33-second
+bursts at a 120 FPS cap in Riggs’ Room. Each Steady Arms
+setting covered a turning hip return and an Aim-held
+return to the fitted Adjudicator. Native samples
+confirmed the intended Aim state on every first rifle
+draw. Both diagonal strafing and two Aim releases during
+each beam kept the 90° projection.
+
+The renderer's local pitch moved 0.488–0.489° about
+501–508 ms into each burst. The submitted camera moved
+at most 0.041° on those draws. The same 0.490° local
+pitch step appeared at 506 ms in the native third-person
+control. No other local pitch step in the measured
+wind-up window exceeded 0.16°. At the Aim transitions
+during the beam, the largest rendered turn was 0.218°.
+
+All four rifle returns kept turning in the input
+direction across attachment. The largest orientation
+step was 0.746° and the largest roll step was 0.034°.
+All four sleeves and gloves matched their rig wrists
+at median trace precision on 167 completed draws.
+The renderer consumed and restored all 49 camera
+corrections. Every take preserved the rifle's four
+attachments and ammunition. The return clips sampled
+104–115 FPS with occasional 17 ms gaps.
+[Beam pitch, projection and Aim state](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-laser-turns.mInlq3/laser-pitch-and-video-review.json) ·
+[Turning return and wrist measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-laser-turns.mInlq3/combined-matrix-review.json) ·
+[Beam opening in slow motion](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-laser-turns.mInlq3/laser-beam-opening.mp4) ·
+[Hip and Aim-held rifle returns](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-laser-turns.mInlq3/combined-laser-rifle-returns.mp4)
+
 ### Turning while returning to the fitted Liberator
 
 Eight sidearm-to-Liberator returns ran at 120 FPS in Riggs’
