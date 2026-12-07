@@ -1107,8 +1107,8 @@ The Adjudicator camera trace sampled the active eye just before
 and after the engine’s draw call. On the stationary 30 FPS return,
 the large post-draw reading came from the camera object after the
 temporary correction had been restored. The corresponding pair of
-pre-draw eyes moved 1.3 mm. The footage still shows a brief scene
-shift around attachment. It needs a separate projection trace.
+pre-draw eyes moved 1.3 mm. The renderer trace below explains the
+brief scene shift in the game-window footage.
 [Stationary eye measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/first-rifle-draw-camera.sVs85r/eye-at-draw-vs-after.png) ·
 [Game-window footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/first-rifle-draw-camera.sVs85r/stationary-camera-return.mp4)
 
@@ -1137,3 +1137,21 @@ takes. The prior build dropped the carry and advanced the eye
 [Controlled frame measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/standing-carry-controlled-delay.SmzJdg/controlled-delay-result.json)
  ·
 [Quarter-speed comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/standing-carry-controlled-delay.SmzJdg/standing-rifle-return-late-frame.mp4)
+
+### Camera position used to render the rifle return
+
+Floor and background measurements at 90° and 30 FPS put the backward
+step at 241–257 mm on stationary Adjudicator returns in both Steady
+Arms settings. The camera passed to world submission remained near
+its prior position.
+
+Keeping the correction through the next primary draw still left a
+jump. In the Steady Arms off capture, the active camera and world
+submission held the same corrected position as the render camera
+updated roughly 2 ms later. The render camera took the earlier
+evaluated position exactly, 281 mm behind that submission in
+three-dimensional distance. The stationary footage showed a 284 mm
+backward step. Retaining the correction through the mod update also
+left the jump in both modes. Both restore-timing trials were set aside.
+[Render camera handoff](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/camera-through-next-draw.06xSr0/render-camera-handoff.json) ·
+[Game-window motion measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/camera-through-next-draw.06xSr0/image-motion.json)
