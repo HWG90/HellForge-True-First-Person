@@ -315,6 +315,8 @@ static struct {
    * sockets: the rig nodes (bit n); pieces: which arm units (bit i of `arms`; 0: by tfp_piece_drop_takes_piece). */
   struct {
     float m, return_m; uint64_t sockets; unsigned pieces;
+    uint64_t scene_world; /* collar records verified before this world's scene queues skin matrices */
+    bool scene_hip;
     DropNode held[DROP_NODES]; unsigned count;  /* what is written now, and the game's record under it */
     uint64_t nodes, frames, writes, refused, restored;
   } drop;
@@ -6743,7 +6745,15 @@ void tfp_arm_drive_set_return_drop(float metres) {
   d.drop.return_m = isfinite(metres) && metres > 0 ? fminf(metres, .15f) : 0;
 }
 unsigned tfp_arm_drive_collar_held(void) { return d.drop.count; }
-unsigned tfp_arm_drive_return_drop_scene(uint64_t world, float metres) {
+static bool native_hip_pose(const TfpSnapshot *s) {
+  return s->request_local && s->safe && s->weapon_ready && !s->weapon_transition &&
+      !s->aiming && !s->shoulder_aim && !s->seated && !s->reloading && !d.hold;
+}
+unsigned tfp_arm_drive_collar_scene(uint64_t world, float return_metres, bool allow_hip) {
+  const bool had_scene_pose = world && d.drop.scene_world == world;
+  if (had_scene_pose) d.drop.scene_world = 0;
+  const bool returning = return_metres > 0;
+  const bool native_hip = allow_hip && !returning && !d.on && !d.bend && d.grip.one_handed && d.drop.m > 0;
   TfpSnapshot s;
   Units u;
   Api a;
@@ -6751,14 +6761,22 @@ unsigned tfp_arm_drive_return_drop_scene(uint64_t world, float metres) {
   uint32_t arms[ARM_UNITS];
   uint8_t layers[ARM_UNITS], slots[ARM_UNITS];
   unsigned count;
-  if (!d.has_host || !(metres > 0) || !tfp_snapshot(mem(), TFP_SNAPSHOT_FULL, &s, NULL, 0) ||
-      s.camera_kind != 6 || s.weapon_transition || prove((uintptr_t)world, &s, false, &u) != TFP_ARM_NONE ||
-      u.gun_away || !api(&a) || !ptr(u.rig + L_UNIT_WORLDS, &rig_worlds) ||
-      !arm_rows(&u, arms, layers, slots, &count)) return 0;
-  tfp_arm_drive_set_return_drop(metres);
-  if (!drop_bound_pieces(&a, u.world, u.rig, rig_worlds, arms, layers, slots, count, 0)) {
+  if (!d.has_host || !(returning || native_hip) || !tfp_snapshot(mem(), TFP_SNAPSHOT_FULL, &s, NULL, 0) ||
+      s.camera_kind != 6 || s.weapon_transition || (native_hip && !native_hip_pose(&s)) ||
+      prove((uintptr_t)world, &s, false, &u) != TFP_ARM_NONE || u.gun_away ||
+      !api(&a) || !ptr(u.rig + L_UNIT_WORLDS, &rig_worlds) ||
+      !arm_rows(&u, arms, layers, slots, &count)) {
+    if (had_scene_pose) drop_release(NULL);
+    return 0;
+  }
+  tfp_arm_drive_set_return_drop(return_metres);
+  if (!drop_bound_pieces(&a, u.world, u.rig, rig_worlds, arms, layers, slots, count, native_hip ? d.drop.m : 0)) {
     drop_release(&a);
     return 0;
+  }
+  if (!d.on && d.drop.count) {
+    d.drop.scene_world = world;
+    d.drop.scene_hip = native_hip;
   }
   return d.drop.count;
 }
@@ -7793,7 +7811,8 @@ static bool gik_alone_frame(uint64_t world) {
   const bool ready = !d.hold && !s.seated && !s.weapon_transition && s.weapon_ready;
   const bool aiming = s.aiming || s.shoulder_aim;
   uintptr_t rig_worlds;
-  if (d.drop.return_m > 0 || d.drop.count) {
+  const bool hip_pose = d.drop.scene_world == world && d.drop.scene_hip;
+  if (d.drop.return_m > 0 || (d.drop.count && !(hip_pose && native_hip_pose(&s)))) {
     if (d.bound && ptr(u.rig + L_UNIT_WORLDS, &rig_worlds)) {
       if (!drop_pieces(&a, u.world, u.rig, rig_worlds, 0)) return false;
     } else if (!drop_release(&a)) return false;
@@ -7897,7 +7916,10 @@ static bool arm_drive_render(uint64_t world, bool game_thread) {
   d.vault.turn = (TfpVaultTurn){0};
   restore();
   gik_restore(); /* round 42b: the gun's IK_left too, at once */
-  drop_release(NULL); /* round 80b: the pieces' own records */
+  /* Keep the scene's collar pose through preparation when grip alignment is off. */
+  const float scene_metres = d.drop.scene_hip ? d.drop.m : d.drop.return_m;
+  if (!world || d.drop.scene_world != world || d.gik.alone || d.on || !(scene_metres > 0))
+    drop_release(NULL);
   return false;
 }
 bool tfp_arm_drive_render(uint64_t world, bool game_thread) {
@@ -7931,6 +7953,7 @@ bool tfp_arm_drive_release(void) {
   d.vault.timing = (TfpVaultMount){0};
   d.vault.turn = (TfpVaultTurn){0};
   d.drop.return_m = 0;
+  d.drop.scene_world = 0;
   const bool crouch = tfp_arm_drive_crouch_restore(0);
   d.crouch.tick = 0;
   d.crouch.degrees = 0;

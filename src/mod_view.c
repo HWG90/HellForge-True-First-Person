@@ -892,11 +892,12 @@ static void draw_view_note(void) {
 static float return_collar_metres(uint64_t world) {
   return lock_view_now() ? tfp_wire_engine_return_collar(&wire, world, GetTickCount64()) : 0;
 }
-static void return_collar_scene(uint64_t world) {
+static void collar_scene(uint64_t world) {
   const float metres = return_collar_metres(world);
-  if (!(metres > 0)) return;
-  const unsigned held = tfp_arm_drive_return_drop_scene(world, metres);
-  if (hand_trace) say("Return collar scene: mm=%.2f held=%u", (double)(1000.f * metres), held);
+  const bool allow_hip = wire.controller.enabled && lock_view_now();
+  const unsigned held = tfp_arm_drive_collar_scene(world, metres, allow_hip);
+  if (hand_trace && metres > 0) say("Return collar scene: mm=%.2f held=%u", (double)(1000.f * metres), held);
+  if (hand_trace && !(metres > 0) && held) say("Native hip collar scene: held=%u", held);
 }
 static uint32_t head_draw_sample(uint64_t world, bool prepare) {
   static uint64_t held_world;
@@ -1247,7 +1248,7 @@ static void arms_start(void) {
   tfp_render_slot_setup(hf);
   const bool watch_head_draw = head_draw_probe_on || swap_exit_supported || swap_sleeves_on;
   if (watch_head_draw) tfp_render_slot_set_visibility_probe(head_draw_sample);
-  if (swap_exit_supported) tfp_render_slot_set_return_collar_scene(return_collar_scene);
+  if (swap_exit_supported) tfp_render_slot_set_collar_scene(collar_scene);
   if (swap_sleeves_on) tfp_render_slot_set_visibility_restore(restore_swap_sleeves, swap_sleeves_pending);
   if (hand_trace) tfp_render_slot_set_camera_probe(draw_view_sample);
   tfp_render_slot_set_camera_entry_enabled(draw_entry_enabled);

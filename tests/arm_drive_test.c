@@ -8146,7 +8146,47 @@ static void test_piece_drop(void) {
   #undef PIECE_LOCAL
 }
 
-static void test_return_collar_with_steady_arms_off(void) {
+static void test_native_sidearm_wide_hip(bool align_grip) {
+  enum { RIGHT_INNER = 905 };
+  fresh();
+  n32(names_of(RIG) + 59 * 4, TFP_PIECE_DROP_NAME_A);
+  n32(names_of(RIG) + 60 * 4, TFP_PIECE_DROP_NAME_B);
+  make_unit(RIGHT_INNER, 3, object_of(RIG), (11u << 16) | 2);
+  n32(links_of(RIGHT_INNER) + 4, (59u << 16) | 2);
+  n32(links_of(RIGHT_INNER) + 8, (60u << 16) | 2);
+  uint32_t pieces[30] = {[6] = SLEEVE, [17] = RIGHT_INNER};
+  put(AVATAR + 0x546a70 + 0xdc, pieces, sizeof pieces);
+  tfp_arm_drive_set(false, true, 1);
+  tfp_arm_drive_set_game_ik_alone(align_grip);
+  tfp_arm_drive_set_grip(align_grip, false);
+  tfp_arm_drive_set_piece_drop(.07f, 0, 0);
+  CHECK(!tfp_arm_drive_collar_scene(WORLD, 0, true));
+  tfp_arm_drive_set_grip(align_grip, true);
+  CHECK(!tfp_arm_drive_collar_scene(WORLD, 0, false));
+
+  CHECK(tfp_arm_drive_collar_scene(WORLD, 0, true) == 2);
+  CHECK(!tfp_arm_drive_render(WORLD, true));
+  CHECK(local_cmp(RIGHT_INNER, 1, &REST, 48));
+  CHECK(local_cmp(RIGHT_INNER, 2, &REST, 48));
+  CHECK(!local_cmp(RIGHT_INNER, 0, &REST, 64));
+  CHECK(tfp_arm_drive_collar_held() == 2);
+
+  tfp_arm_drive_set_piece_drop(0, 0, 0);
+  CHECK(!tfp_arm_drive_collar_scene(WORLD, 0, true));
+  CHECK(!local_cmp(RIGHT_INNER, 1, &REST, 64));
+  CHECK(!tfp_arm_drive_collar_held());
+  tfp_arm_drive_set_piece_drop(.07f, 0, 0);
+  CHECK(tfp_arm_drive_collar_scene(WORLD, 0, true) == 2);
+
+  request(4);
+  CHECK(!tfp_arm_drive_collar_scene(WORLD, 0, true));
+  CHECK(!tfp_arm_drive_render(WORLD, true));
+  CHECK(!local_cmp(RIGHT_INNER, 1, &REST, 64));
+  CHECK(!local_cmp(RIGHT_INNER, 2, &REST, 64));
+  CHECK(!tfp_arm_drive_collar_held());
+}
+
+static void test_return_collar_with_steady_arms_off(bool align_grip) {
   enum { RIGHT_INNER = 905, LEFT_INNER = 906 };
   fresh();
   n32(names_of(RIG) + 59 * 4, TFP_PIECE_DROP_NAME_A);
@@ -8159,12 +8199,12 @@ static void test_return_collar_with_steady_arms_off(void) {
   uint32_t pieces[30] = {[6] = SLEEVE, [16] = LEFT_INNER, [17] = RIGHT_INNER};
   put(AVATAR + 0x546a70 + 0xdc, pieces, sizeof pieces);
   tfp_arm_drive_set(false, true, 1);
-  tfp_arm_drive_set_grip(true, false);
-  tfp_arm_drive_set_game_ik_alone(true);
+  tfp_arm_drive_set_grip(align_grip, false);
+  tfp_arm_drive_set_game_ik_alone(align_grip);
 
   /* The hip offset may be present when the return starts or Aim is released. */
   tfp_arm_drive_set_piece_drop(.07f, 0, 0);
-  CHECK(tfp_arm_drive_return_drop_scene(WORLD, .14f) == 2);
+  CHECK(tfp_arm_drive_collar_scene(WORLD, .14f, true) == 2);
   const TfpGraftLocal lowered = piece_local(RIGHT_INNER, 1);
   CHECK(memcmp(&lowered, &REST, 48) != 0);
   CHECK(!local_cmp(LEFT_INNER, 1, &REST, 64));
@@ -8437,7 +8477,10 @@ int main(int argc, char **argv) {
   test_visible_hand_probe();
   test_gun_kept_together();
   test_piece_drop();
-  test_return_collar_with_steady_arms_off();
+  test_native_sidearm_wide_hip(false);
+  test_native_sidearm_wide_hip(true);
+  test_return_collar_with_steady_arms_off(true);
+  test_return_collar_with_steady_arms_off(false);
   test_piece_drop_redress();
   test_private_arms();
   if (argc == 3) test_rest_recorded(argv[2]);
