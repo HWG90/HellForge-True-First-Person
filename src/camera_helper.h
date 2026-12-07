@@ -500,6 +500,7 @@ typedef struct TfpCameraDrawEntry {
   bool rotation_held;
 } TfpCameraDrawEntry;
 bool tfp_camera_draw_entry_begin(uint64_t world, uint64_t camera, TfpCameraDrawEntry *entry);
+void tfp_camera_draw_entry_rebase_turn(TfpCameraDrawEntry *entry, const float rendered[16]);
 bool tfp_camera_draw_entry_end(const TfpCameraDrawEntry *entry);
 /* Ease swap clearance only in a draw which proves its
  * current local armor hidden. The draw-end restore is shared with entry. */

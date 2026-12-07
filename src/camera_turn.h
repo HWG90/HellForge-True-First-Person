@@ -66,7 +66,7 @@ typedef struct TfpTurn {
   double tick, started, prior_tick;
   float duration_ms, degrees;
   uint32_t kind;
-  bool known, active, prior_known;
+  bool known, active, prior_known, draw_rebased;
   unsigned look_next, look_count;
   TfpTurnLook look[TFP_TURN_LOOK_SAMPLES];
 } TfpTurn;
@@ -168,6 +168,35 @@ static inline TfpQ tfp_turn_ahead(const TfpTurn *t, double tick, uint32_t max_ga
   const TfpQ ahead = tfp_q_normalised(tfp_q_mul(tfp_q(own.x*s, own.y*s, own.z*s, cosf(half)), t->shown));
   return tfp_q_valid(ahead) ? ahead : t->shown;
 }
+
+static inline float tfp_turn_yaw_between(TfpQ from, TfpQ to) {
+  const float forward[3] = {0, 1, 0};
+  float a[3], b[3];
+  tfp_q_rotate(from, forward, a);
+  tfp_q_rotate(to, forward, b);
+  if (!(hypotf(a[0], a[1]) > .1f && hypotf(b[0], b[1]) > .1f)) return 0;
+  return atan2f(a[0]*b[1]-a[1]*b[0], a[0]*b[0]+a[1]*b[1]);
+}
+
+/* The head setter can already include input the previous draw never used.
+ * Rebase the return on the rendered heading only when the difference fits
+ * the latest input pulse and follows the ongoing turn. */
+static inline bool tfp_turn_rebase_draw(TfpTurn *t, TfpQ rendered, TfpQ setter, double tick, uint32_t max_gap_ms) {
+  if (!t->known || t->kind != 4 || !t->prior_known || t->draw_rebased ||
+      !(tick >= t->tick && tick-t->tick <= max_gap_ms)) return false;
+  TfpQ look;
+  tfp_turn_ahead(t, tick, max_gap_ms, &look);
+  const float recent = tfp_turn_yaw_between(t->game, tfp_q_mul(look, t->game));
+  const float pulse = tfp_turn_yaw_between(t->prior, t->game);
+  const float queued = tfp_turn_yaw_between(rendered, setter);
+  const float tolerance = .05f*TFP_PI/180;
+  if (!(queued*recent > 0 && queued*pulse > 0 &&
+        fabsf(queued) >= tolerance && fabsf(queued) <= fabsf(pulse)+tolerance)) return false;
+  const float half = -.5f*queued;
+  t->shown = tfp_q_normalised(tfp_q_mul(tfp_q(0, 0, sinf(half), cosf(half)), t->shown));
+  t->draw_rebased = true;
+  return true;
+}
 /* One frame the lock shows with the game's own direction. `game`: the rotation the game means in the world (kind 4:
  * its argument; kind 6: tfp_turn_world), used only where `game_known`; a frame that does not know it carries on with
  * an ease under way and is no start for the next change. `kind`: 4 or 6. Returns the carry: the rotation to apply
@@ -186,7 +215,7 @@ static inline TfpQ tfp_turn_step(TfpTurn *t, TfpQ game, bool game_known, uint32_
     const TfpQ apart = tfp_q_normalised(tfp_q_mul(tfp_q_inv(game), last));
     const float degrees = tfp_turn_degrees(apart);
     const bool reversed = t->kind == 4 && kind == 6 && tfp_turn_opposed(look, tfp_turn_world_delta(t->shown, game));
-    const float skip = reversed ? .05f : TFP_TURN_SKIP_DEG;
+    const float skip = reversed || (t->draw_rebased && t->kind == 4 && kind == 6) ? .05f : TFP_TURN_SKIP_DEG;
     if (tfp_q_valid(apart) && degrees >= skip && degrees <= TFP_TURN_MOST_DEG) {
       t->from = apart.w < 0 ? tfp_q(-apart.x, -apart.y, -apart.z, -apart.w) : apart; t->started = tick;
       t->duration_ms = tfp_turn_duration_ms(degrees); t->degrees = degrees; t->active = true;
@@ -199,6 +228,7 @@ static inline TfpQ tfp_turn_step(TfpTurn *t, TfpQ game, bool game_known, uint32_
     if (tfp_turn_none(carry) || tfp_turn_degrees(carry) < .02f) { carry = tfp_q_identity(); t->active = false; }
   }
   const bool was_known = t->known;
+  t->draw_rebased = false;
   if (game_known) { t->shown = tfp_turn_none(carry) ? game : tfp_q_normalised(tfp_q_mul(game, carry)); t->known = tfp_q_valid(t->shown); }
   else t->known = false;
   tfp_turn_note(t, game, t->known, was_known, kind, tick);
@@ -218,6 +248,7 @@ static inline TfpQ tfp_turn_peek(const TfpTurn *t, TfpQ game, bool game_known, u
 static inline void tfp_turn_drop(TfpTurn *t, TfpQ game, bool game_known, uint32_t kind, double tick) {
   const bool was_known = t->known;
   t->active = false; t->degrees = 0;
+  t->draw_rebased = false;
   t->shown = game; t->known = game_known && tfp_q_valid(game);
   tfp_turn_note(t, game, t->known, was_known, kind, tick);
   t->kind = kind; t->tick = tick;

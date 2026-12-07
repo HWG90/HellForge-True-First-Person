@@ -1717,3 +1717,32 @@ The renderer applied and restored all 42 camera corrections.
 [Fast shoulder return comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-yaw-pacing-trial.MNCw0P/liberator-turn-pacing-comparison.mp4) ·
 [Matched turn measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-yaw-pacing-trial.MNCw0P/yaw-pacing-comparison.json) ·
 [Faster first-draw camera reads](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-yaw-pacing-trial.MNCw0P/faster-yaw-edge.json)
+
+#### Starting the turn from the rendered heading
+
+On the RC79 fast hip return, one mouse pulse reached the head
+setter before it reached the renderer. The first rifle draw
+advanced from that queued heading and added the turn estimate,
+stepping 0.947°. The first attached draw now reads the matching
+renderer camera and removes a queued yaw lead when it fits the
+latest pulse and follows the pan. The next native setter starts
+its usual ease from the same heading.
+
+Eight fitted Liberator returns replayed the original gentle
+and fast turns with both Steady Arms settings. The two fast
+hip returns advanced 0.093° and 0.248° on their first attached
+draws. Their largest steps around attachment were 0.745°,
+the size of one mouse pulse. The renderer trace confirmed the
+new anchor during the moving shoulder return with Steady Arms
+off. The setter was 0.74° ahead of the previous view and the
+first attached draw advanced 0.44°. A subsequent 23.2 ms draw
+advanced 1.15° as that take briefly slowed.
+
+The eight returns held 90°. Across 105 sampled rifle draws,
+the median worn wrist matched its rig pose. The renderer
+applied and restored all 43 corrections. The synthetic
+turn replay checks the queued pulse, the following native
+setter and the guards against a stale or opposing heading.
+[Fast hip-return comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-rendered-yaw-anchor.vxE8dA/liberator-rendered-turn-comparison.mp4) ·
+[Renderer anchor trace](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-rendered-yaw-anchor.vxE8dA/rendered-anchor-use.json) ·
+[Faster return measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-rendered-yaw-anchor.vxE8dA/turning-return-faster.json)

@@ -3457,6 +3457,36 @@ bool tfp_camera_draw_entry_begin(uint64_t world, uint64_t camera, TfpCameraDrawE
   return held;
 }
 
+void tfp_camera_draw_entry_rebase_turn(TfpCameraDrawEntry *entry, const float rendered[16]) {
+  TfpQ last, raw;
+  if (!entry->rotation_held || !tfp_matrix_q(rendered, &last) ||
+      !tfp_matrix_q(entry->raw_axes, &raw) || !(distance(rendered + 12, entry->held) <= .5f)) return;
+  policy_acquire();
+  const double tick = now();
+  uint32_t kind;
+  float axes[12];
+  TfpTurn rebased = lock_turn;
+  const TfpQ setter = tfp_kick_apply(lock_turn.shown, lock_last_kick);
+  if (atomic_load_explicit(&armed, memory_order_acquire) && policy.lock_now && !policy.full_ads &&
+      entry->camera == policy.c.camera && policy.draw_entry_tick == smooth.tick &&
+      tick >= smooth.tick && tick-smooth.tick <= 50.0 && top(&policy, &kind) && kind == 6 &&
+      draw_entry_current(entry) && value(entry->poses, axes) &&
+      memcmp(axes, entry->held_axes, sizeof axes) == 0 &&
+      tfp_turn_rebase_draw(&rebased, tfp_q_normalised(last), setter, tick, policy.c.max_gap_ms)) {
+    raw = tfp_q_normalised(raw);
+    const TfpQ carry = tfp_turn_peek(&rebased, raw, true, kind, tick, policy.c.max_gap_ms);
+    const TfpQ held = tfp_kick_apply(tfp_turn_apply(raw, carry), lock_last_kick);
+    if (tfp_q_valid(held)) {
+      tfp_q_write_axes(held, axes);
+      if (host.write(host.user, (void *)(uintptr_t)entry->poses, axes, sizeof axes)) {
+        memcpy(entry->held_axes, axes, sizeof axes);
+        lock_turn = rebased;
+      }
+    }
+  }
+  policy_release();
+}
+
 bool tfp_camera_draw_entry_end(const TfpCameraDrawEntry *entry) {
   float current[3];
   const uint64_t position = entry->poses + L_MATRIX_POSITION;

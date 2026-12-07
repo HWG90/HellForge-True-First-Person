@@ -1062,6 +1062,7 @@ enum {
   RENDER_CAMERA_NODE = 0x10,
   RENDER_CAMERA_GRAPH_ID = 0x14,
   RENDER_CAMERA_GRAPH = 0x18,
+  RENDER_CAMERA_WORLD_POSE = 0xb8,
   RENDER_GRAPH_MATRICES = 0x18,
   RENDER_CAMERA_LOCAL_POSE = 0x238,
   RENDER_CAMERA_LOCAL_POS = 0x268,
@@ -1087,12 +1088,30 @@ static RenderCameraCarry render_camera_carry[2];
 enum { RC_PUBLISHED, RC_CONSUMED, RC_RESTORED, RC_DIFFERENT, RC_FAULT, RC_BUSY, RC_COUNTS };
 static volatile LONG render_camera_stats[RC_COUNTS];
 
-static void render_camera_offer(const TfpCameraDrawEntry *entry) {
+static void render_camera_rebase_turn(const RenderCameraCarry *carry, TfpCameraDrawEntry *entry) {
+  if (!entry->rotation_held) return;
+  const uint64_t object = carry->object;
+  float rendered[16], verify[16];
+  uint64_t graph, table;
+  uint32_t graph_id;
+  /* During submission this is the camera composed by the preceding
+   * renderer update. Require a coherent read of that same camera. */
+  if (tfp_win_read(object + RENDER_CAMERA_WORLD_POSE, rendered, sizeof rendered) &&
+      tfp_win_read(object + RENDER_CAMERA_WORLD_POSE, verify, sizeof verify) &&
+      memcmp(rendered, verify, sizeof rendered) == 0 && rendered[15] == 1.0f &&
+      tfp_win_read(object, &table, sizeof table) && table == tfp_win_exe() + RENDER_CAMERA_VTABLE &&
+      tfp_win_read(object + RENDER_CAMERA_GRAPH, &graph, sizeof graph) && graph == carry->graph &&
+      tfp_win_read(object + RENDER_CAMERA_GRAPH_ID, &graph_id, sizeof graph_id) && graph_id == carry->graph_id)
+    tfp_camera_draw_entry_rebase_turn(entry, rendered);
+}
+
+static void render_camera_offer(TfpCameraDrawEntry *entry) {
   if (!render_camera_original) return;
   RenderCameraCarry carry = {0};
   carry.object = render_camera_object(entry->world, entry->camera, entry->graph);
   if (!carry.object || !tfp_win_read(carry.object + RENDER_CAMERA_GRAPH, &carry.graph, 8) || !carry.graph ||
       !tfp_win_read(entry->graph + 4, &carry.graph_id, 4)) return;
+  render_camera_rebase_turn(&carry, entry);
   carry.frame = (uint64_t)InterlockedCompareExchange64(&skin_frame, 0, 0);
   carry.time = GetTickCount64();
   memcpy(carry.raw, entry->raw, sizeof carry.raw);

@@ -78,7 +78,40 @@ static float pan_kinds(uint32_t k0, uint32_t k1, float rate, float after, float 
 static float pan(float rate, float after, float degrees, double dt, double gap, int twice, TfpQ *carried, TfpQ *shown, TfpQ *last_before) {
   return pan_kinds(4, 6, rate, after, degrees, dt, gap, twice, carried, shown, last_before);
 }
+
+static void queued_rifle_turn(float direction) {
+  TfpTurn t;
+  tfp_turn_reset(&t);
+  const TfpQ tilt = about(1, 0, 0, 18);
+  const float yaw[] = {-1.488f, -1.488f, -.744f, -.744f, 0, .744f};
+  TfpQ displayed = tfp_q_identity();
+  for (unsigned i = 0; i < sizeof yaw/sizeof *yaw; ++i) {
+    const TfpQ sample = tfp_q_mul(about(0, 0, 1, direction*yaw[i]), tilt);
+    tfp_turn_step(&t, sample, true, 4, 1000 + 8*i, 50, NULL);
+    if (i == 4) displayed = t.shown;
+  }
+  const TfpQ raw = tfp_q_mul(about(0, 0, 1, direction*.10f), tilt);
+  const TfpQ setter = t.shown;
+  const TfpQ before = tfp_turn_apply(raw, tfp_turn_peek(&t, raw, true, 6, 1043.2, 50));
+  CHECK(between(displayed, before) > .85f);
+  CHECK(!tfp_turn_rebase_draw(&t, setter, setter, 1043.2, 50));
+  CHECK(!tfp_turn_rebase_draw(&t, about(1, 0, 0, 90), setter, 1043.2, 50));
+  CHECK(!tfp_turn_rebase_draw(&t, tfp_q_mul(about(0, 0, 1, 8), tilt), setter, 1043.2, 50));
+  CHECK(!tfp_turn_rebase_draw(&t, tfp_q_mul(about(0, 0, 1, direction*1.2f), tilt), setter, 1043.2, 50));
+  CHECK(!tfp_turn_rebase_draw(&t, displayed, setter, 1091, 50));
+  CHECK(tfp_turn_rebase_draw(&t, displayed, setter, 1043.2, 50));
+  CHECK(!tfp_turn_rebase_draw(&t, displayed, setter, 1043.2, 50));
+  CHECK(between(t.shown, displayed) < .001f && same(t.game, setter));
+  const TfpQ drawn = tfp_turn_apply(raw, tfp_turn_peek(&t, raw, true, 6, 1043.2, 50));
+  CHECK(between(displayed, drawn) > .15f && between(displayed, drawn) < .24f);
+  const TfpQ next = tfp_q_mul(about(0, 0, 1, direction*1.4f), tilt);
+  const TfpQ native = tfp_turn_apply(next, tfp_turn_step(&t, next, true, 6, 1051.5, 50, NULL));
+  CHECK(between(drawn, native) > .3f && between(drawn, native) < .6f && !t.draw_rebased);
+}
+
 int main(void) {
+  queued_rifle_turn(1);
+  queued_rifle_turn(-1);
   /* How long: the steepest point at 200 degrees a second, 120 ms at least. */
   CHECK(fabsf(tfp_turn_duration_ms(29)-217.5f) < .01f && fabsf(tfp_turn_duration_ms(39.5f)-296.25f) < .01f && fabsf(tfp_turn_duration_ms(73)-547.5f) < .01f);
   CHECK(tfp_turn_duration_ms(2) == TFP_TURN_LEAST_MS && tfp_turn_duration_ms(.5f) == TFP_TURN_LEAST_MS);
