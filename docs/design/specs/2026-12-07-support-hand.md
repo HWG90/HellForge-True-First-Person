@@ -140,6 +140,19 @@ button a control, its text the accent while the hand is edited.
   `support_hand.json.newer` (`tests/run-wire-settings.sh`); the rollback of a half save (`tests/run-editor-safety.sh`,
   `tests/run-wire-feel.sh`); Esc after a mode switch alone; the "Align left hand to grip" text.
 
+## In the game (2026-12-07, cf22cc2, DLL 7e4e830d...)
+
+Riggs' Room, the fitted BR-14 Adjudicator, Animated arms off, standing (evidence in
+`work/tests/support-hand-live2.fz4DlN/`, RECEIPTS.txt):
+
+- No `support_hand.json`: the `Grip: IK target` line is RC79's word for word in the same pose (0.101 m from the gun's
+  own `IK_left`, no offset suffix).
+- An offset saved (up 3.9 cm, forward 1 cm: 0.066 m), then Reset and saved: the file holds idle all zeros and the line
+  is the zero line again (0.101 m, no suffix).
+- The weapon's own idle up 5.0 cm (0.052 m), then Save all for the hand at down 3.0 cm: the weapon's own idle row is
+  gone, `Hand: ... (all): up -3.0 cm`, 0.131 m. Undo by Importing the Save all backup: `(own): up +5.0 cm`, 0.052 m.
+- Esc straight after only switching to Edit: hand closed at once.
+
 ## Not covered
 
 - With "Align left hand to grip" off nothing of the hand is this mod's, so the offset does nothing (the editor and the
