@@ -1679,6 +1679,27 @@ on RC79 with the original fittings, 30 rounds and eight spares.
 [Follow-up timing measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/combined-laser-paced-turn.lMVWhG/combined-matrix-review.json) ·
 [Slow-motion rifle returns](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/combined-laser-rifle-matrix.q1JoCx/combined-laser-rifle-returns.mp4)
 
+
+The next replay used stronger turn input across the switch itself.
+Both 120 FPS takes kept turning in the input direction through
+attachment, including the take with Aim held. The largest rendered
+step around the return was 0.745°. With Steady Arms on, the new
+heading anchor advanced by 0.170° on the first rifle draw. All four
+sleeves and gloves matched their rig wrists on that same draw and
+on the other 83 sampled return draws. All 32 camera corrections
+were consumed and restored. The 90° projection held through both
+5.33 s bursts.
+[Turning rifle-return footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-attaching-during-pan.xbNZCy/combined-laser-rifle-returns.mp4) ·
+[Camera and wrist measurements on the first rifle draw](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-attaching-during-pan.xbNZCy/combined-matrix-review.json)
+
+The two local candidate archives contain the same tested DLL.
+HellForge imported the full bundle into an empty test installation.
+The TFP-only ZIP replaced RC79 in a separate installation and
+preserved the checksums of NEST, DBF-MCM and the saved TFP
+settings. Both import paths returned the same mod hash.
+[Candidate package receipt](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/combined-regular-rig-package.o5NX3e/package-receipt.json) ·
+[RC79 upgrade receipt](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/combined-regular-rig-package.o5NX3e/import-upgrade.json)
+
 ### Turning while returning to the fitted Liberator
 
 Eight sidearm-to-Liberator returns ran at 120 FPS in Riggs’
