@@ -2826,3 +2826,54 @@ settings intact.
 [Full bundle](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-aimed-interrupted-redraw.Nvoxwm/packages/True-First-Person-0.7.1-HellForge-25480438-Candidate-e7e7a59.zip) ·
 [Package receipt](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-aimed-interrupted-redraw.Nvoxwm/package-receipt.json) ·
 [Import checks](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-aimed-interrupted-redraw.Nvoxwm/import-upgrade.json)
+
+#### Quick hip return before the sidearm finishes drawing
+
+The same-rifle redraw cue now starts the fitted Liberator's
+bounded reach at the hip. At 30 FPS the native sidearm
+transition had begun in both matched quick returns. The
+rifle came back before the sidearm finished drawing.
+The support palm settled in about 215 ms with either
+Steady Arms setting. The previous build took 284 ms
+with Steady Arms off and 317 ms with it on. The
+shoulder translation limit flagged one write per take,
+down from seven and eight. Peak grip-relative palm
+steps on the matched hip returns were about 32 mm.
+
+The later hip returns also settled in 214–216 ms.
+All six aimed controls remained within 7 ms of their
+previous takes. The sleeve and glove medians were zero
+on 74 paired completed return and Aim-release draws.
+Both magazine-out returns still resumed to 31 rounds
+and all four fitted parts.
+
+[Matched 30 FPS hip return at half speed](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-hip-redraw-cue.62ZmVl/liberator-hip-return-steady-on-before-after.mp4) ·
+[Timing, palm motion, and native switch states](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-hip-redraw-cue.62ZmVl/hip-redraw-comparison.json)
+
+At the 120 FPS cap, the matched Steady Arms quick hip
+return settled in 194 ms, down from 278 ms. With
+Steady Arms off it remained within 4 ms of the
+previous take. Both later hip returns began during
+diagonal movement, with regrip in 187–191 ms and peak
+palm steps under 10 mm. The six aimed controls stayed
+within 7 ms of the previous takes, including both
+magazine-out returns. All 285 paired completed return
+and Aim-release draws had zero median sleeve and
+glove offsets. The recording had gaps up to 17.3 ms.
+
+Both runs exited cleanly and restored RC79 in Riggs’
+Room with the fitted Adjudicator, 30 rounds, a chambered
+round and eight spare magazines. Both preview archives
+contain the same tested DLL from `b4aad8b`. HellForge
+imported the extracted full bundle into a clean profile
+and applied the TFP-only ZIP over the previous preview
+with saved settings intact.
+
+[Matched 120 FPS hip return at half speed](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-hip-redraw-cue-120.jMlCKn/liberator-hip-return-steady-on-before-after.mp4) ·
+[120 FPS return and movement measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-hip-redraw-cue-120.jMlCKn/arm-presentation-review.json) ·
+[120 FPS grip comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-hip-redraw-cue-120.jMlCKn/hip-redraw-comparison.json) ·
+[TFP-only ZIP](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-hip-redraw-cue-120.jMlCKn/packages/True-First-Person-0.7.1-HellForge-25480438-Candidate-b4aad8b-TFP-Only.zip) ·
+[Full bundle](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-hip-redraw-cue-120.jMlCKn/packages/True-First-Person-0.7.1-HellForge-25480438-Candidate-b4aad8b.zip) ·
+[Package receipt](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-hip-redraw-cue-120.jMlCKn/package-receipt.json) ·
+[Clean import](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-hip-redraw-cue-120.jMlCKn/import-clean.json) ·
+[Upgrade import](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-hip-redraw-cue-120.jMlCKn/import-upgrade.json)
