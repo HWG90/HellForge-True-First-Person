@@ -2742,3 +2742,38 @@ the companion files and saved settings byte-for-byte.
 [Archive receipt](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-hip-shot-120.vfNFxw/package-receipt.json) ·
 [Clean import](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-hip-shot-120.vfNFxw/import-clean.json) ·
 [Upgrade import](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-hip-shot-120.vfNFxw/import-upgrade.json)
+
+### Fitted Liberator returns after stance and reload interruptions
+
+The `4bbc919` TFP-only ZIP ran eight fitted Liberator
+returns at the 120 FPS cap. Each Steady Arms setting
+ran a quick hip return, a sprint into a crouched Aim
+return, a quick crouched Aim return, and a sidearm draw
+that interrupted a moving reload. Both interrupted
+reloads put the rifle back in shoulder Aim with one
+round chambered and the magazine removed. Resuming
+reload spent one spare and restored all four fittings
+and 31 rounds.
+
+The median sleeve and glove offsets were zero across
+250 paired completed draws spanning the returns and
+Aim releases. Six draws contained a brief larger raw
+reading. The first measured draw in each of the eight
+returns was within 6.4 ms of the native return state.
+The recording delivered 104–121 FPS across the
+measured windows, with gaps up to 17 ms.
+
+The support palm settled within 2 mm of its fitted hold
+189 ms after the hip return with Steady Arms off and
+277 ms with it on. The six aimed returns entered
+shoulder Aim on the first native rifle draw and seated
+the hand 383–396 ms later. Their grip traces flagged
+the shoulder translation limit on 43–45 writes each
+before contact. At 220–300 ms the median palm gap was
+74–85 mm. This leaves a repeatable delay to investigate
+in the aimed rifle raise.
+
+[The four returns in both Steady Arms settings](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-liberator-interrupted-reload.gtZRCm/liberator-chained-returns-120.mp4) ·
+[Completed sleeve and glove draws](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-liberator-interrupted-reload.gtZRCm/arm-presentation-review.json) ·
+[Grip-relative palm paths](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-liberator-interrupted-reload.gtZRCm/liberator-return-grip-contact.json) ·
+[Shoulder limit measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-liberator-interrupted-reload.gtZRCm/liberator-return-limiter-review.json)
