@@ -1547,3 +1547,33 @@ each reversal in both settings.
 [Crouched strafe footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-adjudicator-grip-replay.36h1EG/adjudicator-crouch-hip-reversal.mp4) ·
 [Standing up with Aim held](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-adjudicator-grip-replay.36h1EG/adjudicator-stand-up-while-aiming.mp4) ·
 [Grip measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-adjudicator-grip-replay.36h1EG/grip-movement-review.json)
+
+### Diagonal reloads through stance changes
+
+The fitted Adjudicator completed six tactical reloads at 120 FPS
+in Riggs’ Room. Each run started with diagonal movement before
+Reload and kept it through completion. With each Steady Arms
+setting, the runs stayed standing, crouched during the reload,
+or stood up during the reload. The stance changes occurred
+about 0.59 s into the reload. Native first person stayed active.
+Each reload consumed one spare and left 31 rounds. A follow-up
+shot left 30. All four attachments remained fitted.
+
+Across 1,005 sampled reload draws, the worn support glove matched
+the submitted wrist at the median sample, and 1,467 observations
+of the departing or replacement magazine matched its evaluated
+position to the recorded precision. Around a stance change, the
+support wrist moved by at most 6.72 mm between successive sampled
+draws. The palm settled within 2 mm of the grip target 103–132 ms
+after the native reload ended, then stayed within 0.14 mm in the
+final measured draws.
+
+The raw wrist reads also caught brief disagreements. The largest
+was 153.1 mm on the last sample of a draw during the crouched
+run-up, before Reload. The preceding nine samples agreed, and
+the next sample agreed 0.62 ms later. The footage around that
+read shows a continuous arm pose. This is a narrower check
+than the reproduced sleeve flash on rifle returns above.
+[Stance transition footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-adjudicator-stance-reload.JTdpuE/adjudicator-stance-reload-comparison.mp4) ·
+[Reload measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-adjudicator-stance-reload.JTdpuE/stance-reload-review.json) ·
+[Individual wrist reads](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-rig-adjudicator-stance-reload.JTdpuE/stance-reload-wrist-audit.json)
