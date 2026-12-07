@@ -432,9 +432,9 @@ int main() {
     W.apply(g.s, 0);
   }
 
-  // A moving crouched draw can enter shoulder aim on attachment. Keep
-  // the gait pace while preserving the sideways camera motion of the aim.
-  {
+  // A crouched attachment in shoulder aim can follow head draws whose
+  // camera is shifting sideways relative to the player's movement.
+  for (const bool strafe_with_aim_shift : {false, true}) {
     fresh(true, true);
     tfp_camera_set_crouch_entry_rebase(true);
     Game g; g.pose(3, -2, .5f, 0, 1.08f); g.look(0, 0); g.hip(); g.begin();
@@ -444,13 +444,15 @@ int main() {
     TfpCameraDrawEntry entry{};
     const float stride = .067f;
     for (int i = 0; i < 6; ++i) {
-      g.pose(3+i*stride, -2, .5f, 0, 1.08f); g.hip(2); g.frame(33.3);
+      g.pose(3+i*stride, -2, .5f, 0, 1.08f);
+      if (strafe_with_aim_shift && i == 5) g.s.head[1] += .055f;
+      g.hip(2); g.frame(33.3);
       std::memcpy(rendered, g.shown, 12);
       CHECK(!tfp_camera_draw_entry_begin(world, camera, &entry));
     }
     const float last_x = rendered[0], last_y = rendered[1];
     g.pose(3+6*stride, -2, .5f, 0, 1.08f); g.hip(2);
-    g.s.head[1] += .025f;
+    g.s.head[1] += strafe_with_aim_shift ? .080f : .025f;
     g.s.flags[10] |= 4; g.s.flags[15] |= 32;
     g.frame(29.3);
     const float unpaced_y = g.shown[1];
@@ -463,6 +465,17 @@ int main() {
     CHECK(std::fabs(rendered[1]-unpaced_y) < .0003f);
     CHECK(tfp_camera_draw_entry_end(&entry));
     CHECK(std::memcmp(rendered, g.s.rig + 12, 12) == 0);
+    if (strafe_with_aim_shift) {
+      g.pose(3+7.7f*stride, -2, .5f, 0, 1.08f); g.native(); g.frame(29.3);
+      clock_ms += 4;
+      const float raw[] = {g.shown[0]+stride, g.shown[1], g.shown[2]};
+      std::memcpy(rendered, raw, 12);
+      CHECK(tfp_camera_draw_entry_begin(world, camera, &entry));
+      CHECK(std::fabs(raw[0]-rendered[0]-.7f*stride*.84375f) < .001f);
+      CHECK(std::fabs(raw[1]-rendered[1]) < .0003f);
+      CHECK(tfp_camera_draw_entry_end(&entry));
+      CHECK(std::memcmp(rendered, raw, 12) == 0);
+    }
     g.end();
     g.s.camera_split = true;
     W.apply(g.s, 0);

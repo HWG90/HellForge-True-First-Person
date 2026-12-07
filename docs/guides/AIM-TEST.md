@@ -1407,6 +1407,28 @@ six-file TFP hash. [TFP-only upgrade](/home/goose/Projects/HellForge/Backports/t
 [Full bundle](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-crouched-shoulder-paced.xp7NI8/packages/True-First-Person-0.7.1-HellForge-25480438-Candidate-0efe6f5.zip) ·
 [Package receipt](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-crouched-shoulder-paced.xp7NI8/package-receipt.json)
 
+The next trace showed that the shoulder-aim shift changed the last
+camera step's direction. Pacing along that step applied a 15.9 mm
+sideways correction in the rightward take and dropped the correction
+after one draw. The latest pass paces against the player's body stride
+and uses that same direction to verify the following draws.
+
+In the matched replay, the transverse correction was at most 0.001 mm
+and the correction continued for three more draws in both directions.
+The rightward first draw moved at 1.76 m/s against a preceding pace of
+1.61 m/s, down from 13% above the preceding pace to 9%. The rightward
+follow-up peak fell from 1.56 to 1.13 m/s. The leftward first draw
+was 2% below the preceding pace. The renderer applied and restored
+all 32 corrections.
+
+The closest sleeve and glove reads, within 0.44 ms of all 20 sampled
+return draws, matched the rig wrists. Later samples on the first draw
+showed brief discrepancies about 31 ms after the renderer sample.
+Both reloads resumed with the seated magazine and fired the next shot.
+[Before and after footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-crouch-stride-direction.rqQlUz/eruptor-stride-direction-comparison.mp4) ·
+[Body direction and carry measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-crouch-stride-direction.rqQlUz/stride-direction-results.json) ·
+[Render-aligned wrist samples](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/eruptor-crouch-stride-direction.rqQlUz/render-aligned-cuff-reads.json)
+
 ### Moving Liberator ejection on the integrated renderer build
 
 The fitted AR-23 fired eight ten-round bursts in Riggs’ Room with

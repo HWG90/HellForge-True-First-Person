@@ -3183,13 +3183,16 @@ static bool pace_draw_entry(Policy *p, double tick, TfpCameraDrawEntry *entry,
    * aim state and the intervening unscoped head draws for the new rig. */
   if (p->full_ads || p->ads_gap_active || !same_draw_motion(p, entry)
       || !(dt >= 3.0 && dt <= max_dt && previous_dt >= 3.0 && previous_dt <= max_dt)) return false;
+  /* The eye can move sideways into shoulder aim while the body keeps
+   * its heading. Use body motion for both pacing and the follow check. */
+  const float *stride = pace_shoulder ? draw_move.root_step : draw_move.step;
   float ahead[3], forward = 0;
   for (unsigned i = 0; i < 3; ++i) {
     ahead[i] = entry->held[i] - draw_move.eye[i];
-    forward += ahead[i] * draw_move.step[i];
+    forward += ahead[i] * stride[i];
   }
   const float shown_step = distance(entry->held, draw_move.eye);
-  const float last_step = sqrtf(draw_move.step[0]*draw_move.step[0] + draw_move.step[1]*draw_move.step[1] + draw_move.step[2]*draw_move.step[2]);
+  const float last_step = sqrtf(dot3(stride, stride));
   if (last_step <= .004f || forward < (pace_shoulder ? .8f : .85f)*shown_step*last_step) return false;
   const float expected_step = last_step * (float)(dt / previous_dt);
   /* Shoulder aim can add a cross-stride camera adjustment. Only pace
@@ -3201,7 +3204,7 @@ static bool pace_draw_entry(Policy *p, double tick, TfpCameraDrawEntry *entry,
   const float max_extra = long_stride ? DRAW_ENTRY_LONG_STRIDE_M : .095f;
   if (!(extra >= .005f && extra <= fminf(max_extra, 2.0f*expected_step))) return false;
   float paced[3];
-  const float *direction = pace_shoulder ? draw_move.step : ahead;
+  const float *direction = pace_shoulder ? stride : ahead;
   const float fraction = extra/(pace_shoulder ? last_step : shown_step);
   for (unsigned i = 0; i < 3; ++i) paced[i] = entry->held[i] - direction[i]*fraction;
   if (distance(entry->raw, paced) > smooth_tuning.max_m) return false;
@@ -3209,6 +3212,7 @@ static bool pace_draw_entry(Policy *p, double tick, TfpCameraDrawEntry *entry,
     draw_move.offset[i] = paced[i] - entry->held[i];
     entry->held[i] = paced[i];
   }
+  if (pace_shoulder) memcpy(draw_move.step, stride, sizeof draw_move.step);
   draw_move.speed = last_step / (float)previous_dt;
   draw_move.step_ms = previous_dt;
   draw_move.follow_at = draw_move.follow_last = tick;
