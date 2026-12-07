@@ -1746,3 +1746,14 @@ setter and the guards against a stale or opposing heading.
 [Fast hip-return comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-rendered-yaw-anchor.vxE8dA/liberator-rendered-turn-comparison.mp4) ·
 [Renderer anchor trace](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-rendered-yaw-anchor.vxE8dA/rendered-anchor-use.json) ·
 [Faster return measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-rendered-yaw-anchor.vxE8dA/turning-return-faster.json)
+
+The fast hip replay then ran six timings with each Steady Arms
+setting. The sidearm wait varied by 0–37 ms while the mouse sweep
+stayed the same. Four of the twelve returns caught a queued
+0.745° pulse, two in each setting. Their first rendered rifle
+steps were 0.170–0.203°. Their next steps were 0.498–0.595°
+over 8.0–8.6 ms. Across all twelve returns the largest step
+around attachment was 0.745°, and none moved against the turn.
+The renderer applied and restored all 26 camera corrections.
+[Fast hip phase measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-fast-hip-phases.fU3OVA/phase-review.json) ·
+[RC79 and the matched queued-pulse retake](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/liberator-fast-hip-phases.fU3OVA/liberator-rendered-turn-comparison.mp4)
