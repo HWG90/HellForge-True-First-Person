@@ -1812,3 +1812,36 @@ in the completed draws of the sampled swap and reload windows.
 [Camera and worn wrists on the same draws](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/rc79-integrated-regular-rig.oM7Any/same-draw-camera-and-arm-examples.json) ·
 [Moving reload measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/rc79-integrated-regular-rig.oM7Any/stance-reload-review.json) ·
 [Moving reload footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/rc79-integrated-regular-rig.oM7Any/adjudicator-stance-reload-comparison.mp4)
+
+### Wide Bodycam scope returns and moving reloads
+
+The combined build from `00b7e33` ran the four-attachment
+Liberator Penetrator at 30 FPS in Riggs’ Room. The rendered
+projection settled at 25.7° in scope and returned to the
+120° Bodycam setting after a sidearm round trip, a stationary
+release, four strafe releases and a diagonal reload in each
+Steady Arms setting. The reloads began in scope with movement
+already underway. The rendered lens passed through nine
+intermediate projections and reached 120° about 0.38 seconds
+after reload began.
+
+Both reloads retained native first person, spent one spare
+and ended with 46 rounds and all four attachments. Both
+sleeves and gloves matched their rig wrists at the median
+of all 92 sampled reload draws and 61 return draws. No
+watched head or body mesh was visible on the 33 sampled
+primary draws. The support palm returned within 2 mm of its
+settled grip position about 54–59 ms after reload ended.
+
+With Steady Arms off, the glove already touched the replacement
+magazine on its first measured visible draw and remained in
+contact through the 14 measured draws to its sustained seat.
+The probe had kept the original magazine reference for the
+second take, so that take covers the wrists, camera and reload
+state. The replay now reacquires the mounted magazine for
+each take. RC79 was restored in first person with the original
+Adjudicator, its four fittings, 30 rounds and eight spares.
+[Both Steady Arms settings during the reload](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-wide-scope-reloads.jGSvg8/wide-penetrator-moving-reloads.mp4) ·
+[Wrist and camera measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-wide-scope-reloads.jGSvg8/wide-scope-review.json) ·
+[Projection through reload](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-wide-scope-reloads.jGSvg8/reload-projection-draws.json) ·
+[Visible magazine contact](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/integrated-wide-scope-reloads.jGSvg8/penetrator-visible-magazine-seat.json)
