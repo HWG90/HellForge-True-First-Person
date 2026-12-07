@@ -2141,6 +2141,44 @@ flash.
 [Higher-rate footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-arm-video-120.nRFVq5/regular-arm-presentation-review.mp4) ·
 [Capture cadence and completed draw measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-arm-video-120.nRFVq5/arm-presentation-review.json)
 
+#### Aim and fire during the Adjudicator's moving regrip
+
+On six uninterrupted diagonal reloads, the evaluated palm and the
+renderer submitted the same grip-relative position near the end of
+reload. In both Steady Arms settings, the palm settled within 2 mm
+of its final position on the same draw, 102–108 ms after the reload
+flag cleared.
+[Paired palm trajectories](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-regrip-timing.yw2ryx/paired-adjudicator-regrips.json)
+
+The fitted Adjudicator then kept moving diagonally through six tests
+with late Aim, an early shot, or both. The magazine filled 126–139 ms
+before the reload flag cleared. With the early shot alone, the game
+cleared the flag and consumed the round in the same sampled update.
+The palm was 82–94 mm from the fitted grip on that shot, and reached
+stable contact at 240–242 ms. With Aim held from the last 265–278 ms
+of reload, stable contact took 279–291 ms. Adding the shot to those
+aimed reloads fired 20–27 ms after the flag cleared with the palm
+64–68 mm from the grip. The tests retained native first person and
+used one spare each.
+
+The trace reported the shoulder shift limit during most of the late-Aim
+return. The renderer and evaluated positions agreed near the end of the
+reload. The long return is visible in grip space even when those two
+poses agree.
+[Late Aim and early-shot measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-regrip-interrupts.7UUHjw/regrip-review.json) ·
+[Grip solver trace](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-regrip-interrupts.7UUHjw/regrip-limiters.json) ·
+[Moving regrip footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-regrip-interrupts.7UUHjw/adjudicator-regrip-inputs.mp4)
+
+The same DLL replayed the six sequences with the temporary
+`fitted_reload=adaptive` arm capture enabled. Stable contact changed
+by at most 9.5 ms across the matched takes. Late Aim still included
+20–22 mm of outward hand travel before contact, or 25–26 mm
+when the player also fired early. The shoulder shift limit was
+active on 39–40 measured draws in each late-Aim return with either
+setting. The standard return remains the default.
+[Matched standard and captured-arm timings](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-captured-regrip.V3CF1Z/captured-regrip-comparison.json) ·
+[Grip-relative palm trajectories](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-captured-regrip.V3CF1Z/captured-regrip-trajectories.png)
+
 ### Wide Bodycam scope returns and moving reloads
 
 The combined build from `00b7e33` ran the four-attachment
