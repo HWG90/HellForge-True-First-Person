@@ -576,6 +576,29 @@ uint64_t tfp_arm_drive_private_worlds(void);
  * avatar's sleeves, gloves and gauntlets linked to the rig node to node; at most max): what the tick hides while the private
  * arms are shown. Reads only. */
 unsigned tfp_arm_drive_private_source(uint32_t *rig, unsigned *camera_kind, uint32_t *arms, unsigned max);
+/* Arm shadows (src/arm_shadow.h, docs/design/specs/2026-12-07-arm-shadows.md): what the tick needs of the local player's
+ * arm pieces (appearance slots 6 and 7 of each layer) and body. Reads only, through the snapshot and the unit registry. */
+typedef struct TfpArmShadowPiece {
+  uint32_t ref;           /* the piece's reference (0: none in this slot) */
+  bool alive;             /* resolved in the unit registry, in the body's world */
+  bool on_body, casts;    /* hung on the body (parent +0x1D0, its external worlds the body's); any mesh with the shadow pass */
+  uint64_t resource;      /* unit +0x358: what a copy is spawned from */
+  uint32_t nodes;
+} TfpArmShadowPiece;
+typedef struct TfpArmShadowScene {
+  uint32_t body, rig, camera_kind;
+  bool seated, body_casts;
+  uintptr_t world;
+  unsigned count;
+  TfpArmShadowPiece pieces[6];
+} TfpArmShadowScene;
+bool tfp_arm_drive_shadow_scene(TfpArmShadowScene *out);
+/* The copy's links: which body node each of a piece's nodes follows (src/arm_shadow.h tfp_arm_shadow_map, from the piece's
+ * link words on its mount now and the mount's and the body's node names). false: a unit not readable or over the bound. */
+bool tfp_arm_drive_shadow_map(uint32_t piece, uint32_t body, int16_t *map, unsigned max, unsigned *nodes, unsigned *linked, unsigned *missing);
+/* A copy as it is: alive, hung on the body (parent the body, external worlds the body's), and the readback's gap (metres,
+ * src/arm_shadow.h tfp_arm_shadow_gap; -1 when not compared). */
+bool tfp_arm_drive_shadow_copy(uint32_t copy, uint32_t body, const int16_t *map, unsigned nodes, bool *on_body, float *gap);
 #define TFP_REACH_SHOULDER_EYE {-.15, -.02, -.32}
 #define TFP_REACH_SHOULDER_ANCHORED true
 /* Round 70: the defaults (the feel build's reach_try.txt changes them live, a test) */

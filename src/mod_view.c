@@ -39,6 +39,7 @@ void tfp_wire_engine_allow_arms(bool allowed); /* wire_engine.c: beyond-retail s
 #include "write_point.h"
 #include "copy_watch.h"
 #include "private_arms.h" /* round 82 */
+#include "arm_shadow.h" /* 2026-12-07: the arms in the player's shadow */
 #include "grip_pose.h"
 #include "support_hand.h"
 #include "arm_drive.h"
@@ -1610,6 +1611,160 @@ static void private_arms_tick(uint64_t now) {
     pa.rehides = pa.hide_calls = 0;
   }
 }
+/* ---- 2026-12-07: the arms in the player's shadow (src/arm_shadow.h; docs/design/specs/2026-12-07-arm-shadows.md) ----------
+ * In the first-person view the game hangs the arm pieces on the first-person rig at the camera and head visibility switches
+ * their shadow off; the body's shadow then has no arms. For each piece off the body this keeps a shadow-only copy (its own
+ * resource, World.spawn_unit; every mesh out of the camera's pass) hung on the body where the game hangs the piece in third
+ * person (World.link_unit node to node, local poses the identity), shown only while the piece has no shadow of its own and the
+ * body has its own (not a seat). Off: arm_shadow.txt beside locked_view.json starting with "off" (a test, for comparisons).
+ * Game thread, through the engine's Lua; Unit handles as World.units makes them (reference * 4 + 1). */
+typedef struct ArmShadowCopy {
+  uint32_t source, body, copy;
+  uint64_t resource;
+  uintptr_t world;
+  int16_t map[TFP_ARM_SHADOW_MAX_NODES];
+  unsigned nodes, linked, missing;
+  bool shown;
+} ArmShadowCopy;
+static struct {
+  bool off, told_off;
+  ArmShadowCopy copies[TFP_ARM_SHADOW_PIECES];
+  uint64_t retry_at[TFP_ARM_SHADOW_PIECES];
+  uint64_t spawns, destroys, shows, hides, errors;
+  float gap;
+} as;
+static void as_fail(const char *what) {
+  as.errors++;
+  if (as.errors <= 20) say("Arm shadows: %s failed: %s", what, eng_error());
+}
+static void as_destroy(ArmShadowCopy *c, bool alive) {
+  if (alive) {
+    EngRef world = 0;
+    if (!eng_call("Application.main_world", ">r", &world) || !world || !eng_call("World.destroy_unit", "rl", world, pa_handle(c->copy)))
+      as_fail("World.destroy_unit");
+    eng_unref(&world);
+  }
+  say("Arm shadows: the copy %u of piece %#x %s", c->copy, c->source, alive ? "destroyed" : "gone with its world");
+  memset(c, 0, sizeof *c);
+  as.destroys++;
+}
+static bool as_spawn(ArmShadowCopy *c, const TfpArmShadowScene *sc, const TfpArmShadowPiece *piece) {
+  ArmShadowCopy made = {.source = piece->ref, .body = sc->body, .resource = piece->resource, .world = sc->world};
+  if (!tfp_arm_drive_shadow_map(piece->ref, sc->body, made.map, TFP_ARM_SHADOW_MAX_NODES, &made.nodes, &made.linked, &made.missing) ||
+      !made.linked) {
+    as.errors++;
+    if (as.errors <= 20) say("Arm shadows: piece %#x: no node of it is hung by a name the body has (%u nodes)", piece->ref, made.nodes);
+    return false;
+  }
+  EngRef world = 0, unit = 0, identity = 0;
+  static const float origin[3] = {0, 0, 0}, turn[4] = {0, 0, 0, 1};
+  if (!eng_call("Application.main_world", ">r", &world) || !world) { as_fail("Application.main_world"); return false; }
+  const bool spawned = eng_call("World.spawn_unit", "ruvq>r", world, piece->resource, origin, turn, &unit) && unit;
+  const uintptr_t handle = spawned ? eng_pointer(unit) : 0;
+  eng_unref(&unit);
+  if (!spawned || (handle & 3) != 1 || (handle >> 2) >= UINT32_MAX) {
+    if (spawned) say("Arm shadows: World.spawn_unit gave a handle %#llx that is not a Unit's", (unsigned long long)handle), as.errors++;
+    else as_fail("World.spawn_unit");
+    eng_unref(&world);
+    return false;
+  }
+  made.copy = (uint32_t)(handle >> 2);
+  *c = made;
+  as.spawns++;
+  /* hidden while it is made; its camera pass off for good, its shadow pass on */
+  if (!eng_call("Unit.set_unit_visibility", "lb", pa_handle(c->copy), 0)) as_fail("Unit.set_unit_visibility");
+  int has = 0;
+  if (eng_call("Unit.has_animation_state_machine", "l>b", pa_handle(c->copy), &has) && has &&
+      !eng_call("Unit.disable_animation_state_machine", "l", pa_handle(c->copy))) as_fail("Unit.disable_animation_state_machine");
+  const int meshes = pa_meshes(c->copy);
+  for (int index = 1; index <= meshes; ++index)
+    if (!eng_call("Unit.set_mesh_visibility", "lnbs", pa_handle(c->copy), (double)index, 0, "default") ||
+        !eng_call("Unit.set_mesh_visibility", "lnbs", pa_handle(c->copy), (double)index, 1, "shadow_caster")) { as_fail("Unit.set_mesh_visibility"); break; }
+  unsigned links = 0;
+  if (!eng_call("Matrix4x4.identity", ">r", &identity) || !identity) as_fail("Matrix4x4.identity");
+  else
+    for (unsigned i = 0; i < c->nodes; ++i) {
+      if (c->map[i] < 0) continue;
+      if (!eng_call("World.link_unit", "rlnln", world, pa_handle(c->copy), (double)(i + 1), pa_handle(c->body), (double)(c->map[i] + 1)) ||
+          !eng_call("Unit.set_local_pose", "lnr", pa_handle(c->copy), (double)(i + 1), identity)) { as_fail("World.link_unit"); break; }
+      links++;
+    }
+  eng_unref(&identity);
+  eng_unref(&world);
+  say("Arm shadows: piece %#x (resource %#llx, %u nodes): copy %u spawned, %d meshes shadow only, %u of %u mounted nodes hung on the "
+      "body %u (%u with no body node)", c->source, (unsigned long long)c->resource, c->nodes, c->copy, meshes, links, c->linked, c->body, c->missing);
+  if (links == c->linked && meshes > 0) return true;
+  as_destroy(c, true); /* half made: never shown */
+  return false;
+}
+static void arm_shadow_tick(uint64_t now) {
+  static uint64_t next_read, next_line;
+  if (now >= next_read) {
+    char path[MAX_PATH + 32], text[16] = "";
+    next_read = now + 1000;
+    if (user_file_path(path, sizeof path, TFP_SETTINGS_FILE, false)) {
+      char *slash = strrchr(path, '\\');
+      if (slash) {
+        strcpy(slash + 1, "arm_shadow.txt");
+        const size_t n = read_file(path, text, sizeof text - 1);
+        text[n] = 0;
+      }
+    }
+    as.off = !strncmp(text, "off", 3);
+    if (as.off != as.told_off) as.told_off = as.off, say("Test: arm_shadow.txt: the arms in the shadow %s", as.off ? "off" : "on");
+  }
+  bool any = false;
+  for (unsigned i = 0; i < TFP_ARM_SHADOW_PIECES; ++i) any = any || as.copies[i].copy;
+  const bool view = wire.controller.enabled && !as.off;
+  if (!view && !any) return;
+  if (!eng_ready()) return;
+  TfpArmShadowScene sc;
+  const bool known = tfp_arm_drive_shadow_scene(&sc);
+  unsigned shown = 0, copies = 0;
+  for (unsigned i = 0; i < TFP_ARM_SHADOW_PIECES; ++i) {
+    ArmShadowCopy *c = &as.copies[i];
+    const TfpArmShadowPiece *piece = known && i < sc.count ? &sc.pieces[i] : NULL;
+    const bool source = piece && piece->alive && piece->ref;
+    const bool have = c->copy != 0, alive = have && pa_alive(c->copy);
+    const bool same = source && c->source == piece->ref && c->body == sc.body && c->world == sc.world && c->resource == piece->resource;
+    switch (tfp_arm_shadow_step(view && known, source, source && !piece->on_body, have, alive, same)) {
+    case TFP_ARM_SHADOW_SPAWN:
+      if (now >= as.retry_at[i] && !as_spawn(c, &sc, piece)) as.retry_at[i] = now + 1000;
+      break;
+    case TFP_ARM_SHADOW_DESTROY: as_destroy(c, true); break;
+    case TFP_ARM_SHADOW_FORGET: as_destroy(c, false); break;
+    default: break;
+    }
+    if (!c->copy) continue;
+    copies++;
+    bool on_body = false;
+    float gap = -1;
+    tfp_arm_drive_shadow_copy(c->copy, c->body, c->map, c->nodes, &on_body, &gap);
+    if (gap > as.gap) as.gap = gap;
+    const TfpArmShadowFacts f = {.view = view && known, .body_casts = sc.body_casts, .source_alive = source,
+                                 .source_on_body = source && piece->on_body, .source_casts = source && piece->casts,
+                                 .copy_alive = true, .copy_on_body = on_body};
+    const bool show = tfp_arm_shadow_shown(&f);
+    shown += show;
+    if (show != c->shown) {
+      if (!eng_call("Unit.set_unit_visibility", "lb", pa_handle(c->copy), show ? 1 : 0)) as_fail("Unit.set_unit_visibility");
+      else {
+        c->shown = show;
+        show ? as.shows++ : as.hides++;
+        say("Arm shadows: copy %u of piece %#x %s (kind %u: the piece %s, %s; the body %s)", c->copy, c->source, show ? "casts" : "hidden",
+            known ? sc.camera_kind : 0, !source ? "gone" : piece->on_body ? "on the body" : "off the body",
+            !source ? "-" : piece->casts ? "casting" : "not casting", sc.body_casts ? "casting" : "not casting");
+      }
+    }
+  }
+  if (copies && now >= next_line) {
+    next_line = now + 1000;
+    say("Arm shadows: %u copies, %u casting; readback at most %.6f m from the body's nodes; %llu spawns, %llu destroyed, %llu shown, "
+        "%llu hidden, %llu errors", copies, shown, (double)as.gap, (unsigned long long)as.spawns, (unsigned long long)as.destroys,
+        (unsigned long long)as.shows, (unsigned long long)as.hides, (unsigned long long)as.errors);
+    as.gap = 0;
+  }
+}
 #endif
 #ifdef TFP_FEEL
 /* Pair the local casing with its queued emit. The receiver may still have
@@ -2241,6 +2396,7 @@ static void arms_tick(void) {
       }
     }
     private_arms_tick(now); /* round 82 (a test): the private arms */
+    arm_shadow_tick(now); /* 2026-12-07: the arms in the player's shadow */
     { /* round 85 lever (feel build, a test): anim_try.txt in the user's folder (beside locked_view.json), read once a second:
        * point=draw|prepare, anchor=on|off, socket=game|write, left=X,Y,Z, right=X,Y,Z; a word left out, or no file: the default */
       static uint64_t next_anim;
