@@ -3072,3 +3072,38 @@ Room. The final loadout check verified the fitted Adjudicator with
 
 [Restored RC79 session](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/right-sleeve-regular-120.wjnxud35/restored-ready.json) ·
 [Restored fitted loadout](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/right-sleeve-regular-120.wjnxud35/restored-loadout.json)
+
+
+#### Wide-view Adjudicator and an early Aim release
+
+At 120° hip FOV, the arm-drive fixture found that the shoulder
+return could bring the normal hip collar offset into the native
+arm path while Steady Arms was off. This moved the left inner
+sleeve during a right-sleeve correction. Commit `262d4a3`
+limits that path to the right inner sleeve. The fixture now
+checks that the left sleeve stays on its game pose and that the
+right sleeve returns to its game pose when the correction ends.
+The fixture failed before the change. The Feel build and the arm
+drive suite passed after it.
+
+The same fitted Adjudicator ran four 30 FPS returns in Riggs’
+Room on each build. The revised build ran a held Aim return and
+a release about 165 ms after native shoulder Aim in both Steady
+Arms settings. The render trace verified the 120° hip projection.
+The right edge stayed clear in all 33 recorded return frames.
+Peak rendered eye steps were 69.23–71.60 mm. Each interrupted
+reload returned to 31 rounds with all four attachments. The
+uninterrupted diagonal reload also finished at 31 rounds and
+used one spare magazine. It and the ordinary Aim release
+triggered zero right-sleeve return corrections.
+
+[Quick Aim release with both Steady Arms settings](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/wide-adjudicator-isolated-collar.repj0_jo/adjudicator-quick-return-120-degree.mp4) ·
+[All four return frame sets](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/wide-adjudicator-isolated-collar.repj0_jo/all-four-wide-returns.jpg) ·
+[Revised build measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/wide-adjudicator-isolated-collar.repj0_jo/wide-review.json) ·
+[Earlier build measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/wide-adjudicator-candidate._pt79si6/wide-review.json) ·
+[Fixture failure before the fix](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/wide-adjudicator-candidate._pt79si6/arm-drive-before.log) ·
+[Passing arm drive suite](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/wide-adjudicator-candidate._pt79si6/arm-drive-after.log)
+
+Both sessions quit cleanly. The final session restored RC79, the
+usual 90° settings, and the fitted Adjudicator with 30 rounds and
+eight spare magazines. [Verified live restore](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/wide-adjudicator-isolated-collar.repj0_jo/restored-loadout.json)
