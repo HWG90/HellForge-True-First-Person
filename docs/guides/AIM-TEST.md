@@ -1249,3 +1249,22 @@ opening and return draws.
 [Chambered reload footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-diagonal-reload.G6qXg5/liberator-diagonal-chambered-comparison.mp4) ·
 [Rendered-wrist measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-diagonal-reload.G6qXg5/reload-series-review.json) ·
 [Magazine contact measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-diagonal-reload.G6qXg5/magazine-contact-results.json)
+
+The same build also interrupted a forward-diagonal reload by switching
+to the sidearm. It returned to the fitted Liberator, resumed the reload
+with one round chambered, and fired the first follow-up shot while
+still moving. The test ran forward-right with Steady Arms on and
+forward-left with it off. Both takes finished with 31 rounds and
+spent one spare magazine before firing.
+
+The glove contacted the replacement magazine on its first visible
+draw, 345 ms after the resumed reload started in both takes. The
+wrist returned to within 3 mm of the settled foregrip position for
+five consecutive draws starting 92–94 ms after the reload ended.
+The first shot's wrist position matched the settled grip within
+0.01 mm in both captures. The largest rendered camera step near
+the rifle return was 38.1 mm right and 44.1 mm left, with preceding
+median steps of 28.9 and 40.8 mm while moving.
+[Interrupted reload footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-interrupted-reload.QXfVdD/liberator-interrupted-diagonal-reload.mp4) ·
+[Reload and first-shot measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-interrupted-reload.QXfVdD/interruption-results.json) ·
+[Rendered camera movement](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-interrupted-reload.QXfVdD/rendered-interruption-results.json)
