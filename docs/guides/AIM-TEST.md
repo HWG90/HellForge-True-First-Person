@@ -2519,3 +2519,37 @@ is still needed to confirm which mesh causes the flash.
 [4× projection and footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-holster-optic-pair.tS53ki/combat-before-holster-swap-standing-held-1-projection.png) ·
 [2× projection and footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-holster-optic-pair.tS53ki/tube-holster-swap-standing-held-1-projection.png) ·
 [Camera and attachment measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/packaged-holster-optic-pair.tS53ki/holster-review.json)
+
+An in-game isolation on the same fitted 4× rifle confirmed
+the optic caused this flash. The diagnostic hid only the
+optic's four camera mesh rows during the local head-camera
+swap. It left the receiver available to draw and restored
+the optic's camera visibility after each draw. The rounded
+mesh appeared in both original takes, disappeared in both
+masked takes, and returned in both takes after turning the
+mask off. All six swaps returned to full Aim with the same
+rifle and attachments.
+
+[Optic visible, hidden, and visible again](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/optic-only-holster-control.N5GkFR/optic-isolation-comparison.png) ·
+[Visibility writes and captured frame times](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/optic-only-holster-control.N5GkFR/optic-isolation-review.json)
+
+The fix finds the optic on the equipped local receiver
+during a scoped swap and uses the existing camera-pass
+restore. The 120 FPS candidate replayed three standing
+holsters per optic. The 4× ran with Steady Arms off and
+the 2× ran with it on. All six masked the optic in the
+first part of the holster and recorded the corresponding
+restores. None showed the rounded flash in the inspected
+frames. The receiver remained visible where it crossed
+the frame, and all six returned to full Aim with the
+optic visible and the four fittings unchanged.
+
+Peak eye steps were 32–34 mm on the 4× and 29–31 mm on
+the 2×. Both lenses reached 120°. Direct Aim release and
+hip swaps produced zero optic-mask writes on both fittings.
+The head visibility, camera veil, smoothing, continuity,
+and engine binder tests passed. This candidate was run at
+the 120 FPS cap.
+
+[Frames from all six fixed holsters](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/scoped-optic-mask-candidate.YANmWK/automatic-optic-mask-frames.png) ·
+[Mask, restore, and camera measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/scoped-optic-mask-candidate.YANmWK/automatic-optic-mask-review.json)

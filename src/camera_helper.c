@@ -356,7 +356,8 @@ static _Atomic uint64_t veil_clamped;
 #define SCOPE_SWAP_EXIT_MAX_M .22f
 #define SWAP_EXIT_SAMPLE_MS 35.0
 static atomic_bool scope_exit_on, low_hip_exit_on;
-static _Atomic uint32_t swap_exit_body;
+/* Publish the local body and the kind of exit together. */
+static _Atomic uint64_t swap_exit_subject;
 static struct {
   double start, tick;
   float before[3], cleared[3], basis[9];
@@ -1778,7 +1779,7 @@ static void veil_forget(void) {
   memset(&entry_rebase, 0, sizeof entry_rebase);
   atomic_store_explicit(&crouch_entry_sampled, false, memory_order_relaxed);
   clear_state = (TfpClear){0}; clear_project_run = false; /* round 44 */
-  atomic_store_explicit(&swap_exit_body, 0, memory_order_relaxed);
+  atomic_store_explicit(&swap_exit_subject, 0, memory_order_relaxed);
 }
 
 static void swap_exit_sample(const Policy *p, double tick, bool from_native, bool eye_held, bool low_hip,
@@ -1799,7 +1800,7 @@ static void swap_exit_sample(const Policy *p, double tick, bool from_native, boo
   const bool continuing = !from_native && (!hip_exit || low_hip) && tfp_camera_swap_exit_body() == p->c.body
       && tick > swap_exit.tick && tick-swap_exit.tick <= SWAP_EXIT_SAMPLE_MS && tick-swap_exit.start < SWAP_EXIT_MS;
   if (!covered || !(fresh || continuing)) {
-    atomic_store_explicit(&swap_exit_body, 0, memory_order_relaxed);
+    atomic_store_explicit(&swap_exit_subject, 0, memory_order_relaxed);
     return;
   }
   if (fresh) {
@@ -1810,7 +1811,7 @@ static void swap_exit_sample(const Policy *p, double tick, bool from_native, boo
   memcpy(swap_exit.cleared, cleared, sizeof swap_exit.cleared);
   memcpy(swap_exit.basis, basis, sizeof swap_exit.basis);
   swap_exit.tick = tick;
-  atomic_store_explicit(&swap_exit_body, p->c.body, memory_order_relaxed);
+  atomic_store_explicit(&swap_exit_subject, (uint64_t)p->c.body | ((uint64_t)hip_exit << 32), memory_order_relaxed);
 }
 /* Round 32: a kept leave's frame (veil_same_frame_leave) whose eye is more than tfp_camera_veil_let_in(1) from the eye
  * the game was last handed (`seen`, at `seen_tick`; the native frame of full aim of the same game frame) is clamped
@@ -2649,7 +2650,7 @@ void tfp_camera_setter_from(uint64_t caller, void *camera, uint32_t unit, const 
   if (diagnostics_changed && !eye_damped) { tfp_eye_damp_reset(&lock_eye_damp); tfp_eye_catch_reset(&lock_eye_catch); tfp_eye_damp_reset(&lock_eye_alone); } /* any other frame of this camera: the damping starts again */
   if (diagnostics_changed && !clear_ran) { clear_state = (TfpClear){0}; clear_project_run = false; }
   if (diagnostics_changed && (lock_kind != 4 || output != adjusted))
-    atomic_store_explicit(&swap_exit_body, 0, memory_order_relaxed);
+    atomic_store_explicit(&swap_exit_subject, 0, memory_order_relaxed);
   /* Round 38: a seat left on a frame that is not the head camera's has no glide back; any frame the lock did not show
    * is no start for a glide; without the lock nothing of a seat is kept. */
   if (diagnostics_changed) {
@@ -3546,16 +3547,21 @@ bool tfp_camera_draw_entry_end(const TfpCameraDrawEntry *entry) {
 
 void tfp_camera_set_scope_exit(bool on) {
   atomic_store_explicit(&scope_exit_on, on, memory_order_relaxed);
-  if (!on) atomic_store_explicit(&swap_exit_body, 0, memory_order_relaxed);
+  if (!on) atomic_store_explicit(&swap_exit_subject, 0, memory_order_relaxed);
 }
 
 void tfp_camera_set_low_hip_exit(bool on) {
   atomic_store_explicit(&low_hip_exit_on, on, memory_order_relaxed);
-  if (!on) atomic_store_explicit(&swap_exit_body, 0, memory_order_relaxed);
+  if (!on) atomic_store_explicit(&swap_exit_subject, 0, memory_order_relaxed);
 }
 
 uint32_t tfp_camera_swap_exit_body(void) {
-  return atomic_load_explicit(&swap_exit_body, memory_order_relaxed);
+  return (uint32_t)atomic_load_explicit(&swap_exit_subject, memory_order_relaxed);
+}
+
+uint32_t tfp_camera_scope_exit_body(void) {
+  const uint64_t subject = atomic_load_explicit(&swap_exit_subject, memory_order_relaxed);
+  return subject >> 32 ? 0 : (uint32_t)subject;
 }
 
 bool tfp_camera_draw_swap_exit_begin(uint64_t world, uint64_t camera, uint32_t hidden_body, TfpCameraDrawEntry *entry) {
@@ -3597,7 +3603,7 @@ bool tfp_camera_draw_swap_exit_begin(uint64_t world, uint64_t camera, uint32_t h
       }
     }
   }
-  if (!held) atomic_store_explicit(&swap_exit_body, 0, memory_order_relaxed);
+  if (!held) atomic_store_explicit(&swap_exit_subject, 0, memory_order_relaxed);
   policy_release();
   return held;
 }

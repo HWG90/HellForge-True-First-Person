@@ -2073,7 +2073,46 @@ static bool swap_mask_unit(TfpHead *h, uint32_t ref, uint64_t object, TfpHeadCam
   return true;
 }
 
+/* A mounted scope can cross the still-narrow frame when the game drops
+ * from the rifle camera to the head camera. Find the optical housing and
+ * lens on the receiver's own attachment graph. */
+static uint32_t scoped_optic(const TfpHead *h, const Registry *registry, uint32_t receiver,
+                             uint64_t world, uint64_t body, uint64_t rig, uint64_t *optic) {
+  uint64_t gun, parent, gun_worlds, child;
+  if (!sleeve_unit(h, registry, receiver, world, &gun)
+      || !render_read(h, gun+0x1D0, &parent, sizeof parent) || (parent != rig && parent != body)
+      || !render_read(h, gun+0x88, &gun_worlds, sizeof gun_worlds) || !gun_worlds
+      || !render_read(h, gun+0x1D8, &child, sizeof child)) return 0;
+  uint32_t result = 0;
+  for (unsigned checked = 0; child; ++checked) {
+    uint64_t next, object, attached, external, names;
+    uint32_t ref, count, nodes[64];
+    if (checked == 32 || !render_read(h, child+0x1E0, &next, sizeof next)
+        || !render_read(h, child+8, &ref, sizeof ref)
+        || !sleeve_unit(h, registry, ref, world, &object) || object != child
+        || !render_read(h, child+0x1D0, &attached, sizeof attached) || attached != gun) return 0;
+    if (render_read(h, child+0x78, &external, sizeof external) && external == gun_worlds
+        && render_read(h, child+0x70, &count, sizeof count) && count && count <= sizeof nodes/sizeof nodes[0]
+        && render_read(h, child+0xA0, &names, sizeof names)
+        && render_read(h, names, nodes, count * sizeof nodes[0])) {
+      bool housing = false, lens = false;
+      for (uint32_t i = 0; i < count; ++i) {
+        housing |= nodes[i] == UINT32_C(0x3be75c1e); /* g_scope */
+        lens |= nodes[i] == UINT32_C(0x4517e2b9); /* g_lens */
+      }
+      if (housing && lens) {
+        if (result) return 0;
+        result = ref;
+        *optic = child;
+      }
+    }
+    child = next;
+  }
+  return result;
+}
+
 const char *tfp_head_sleeves_begin(TfpHead *h, uint32_t body, uint32_t rig, uint64_t world, uint32_t swap_weapon,
+                                   uint32_t scoped_receiver,
                                    TfpHeadCameraPass pass, TfpHeadSleeveMask *mask) {
   const Observed *seen = h->observed;
   Registry registry;
@@ -2117,6 +2156,15 @@ const char *tfp_head_sleeves_begin(TfpHead *h, uint32_t body, uint32_t rig, uint
       const unsigned before = mask->count;
       swap_mask_unit(h, swap_weapon, object, pass, mask);
       mask->weapon_count = mask->count - before;
+    }
+  }
+  if (scoped_receiver && scoped_receiver != body && scoped_receiver != rig) {
+    uint64_t object;
+    const uint32_t ref = scoped_optic(h, &registry, scoped_receiver, world, (uint64_t)seen->body, rig_object, &object);
+    if (ref && ref != swap_weapon) {
+      const unsigned before = mask->count;
+      swap_mask_unit(h, ref, object, pass, mask);
+      mask->weapon_count += mask->count - before;
     }
   }
   return mask->count ? NULL : matched ? "verified sleeves already hidden" : "no sleeve renderers qualified";

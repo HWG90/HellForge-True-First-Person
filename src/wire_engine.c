@@ -1803,7 +1803,7 @@ bool tfp_wire_engine_head_render_watch(const TfpWire *w, uint32_t body, uint64_t
   St *st = ST(w);
   return st && head_on(st) && tfp_head_render_watch(st->head, body, world, hide, out);
 }
-const char *tfp_wire_engine_swap_sleeves_begin(const TfpWire *w, uint32_t body, uint64_t world,
+const char *tfp_wire_engine_swap_sleeves_begin(const TfpWire *w, uint32_t body, uint64_t world, bool scoped_exit,
                                                TfpHeadCameraPass pass, TfpHeadSleeveMask *mask, bool *held_swap) {
   St *st = ST(w);
   TfpOpsSnapshot s;
@@ -1817,7 +1817,14 @@ const char *tfp_wire_engine_swap_sleeves_begin(const TfpWire *w, uint32_t body, 
     return "snapshot no longer in held swap";
   *held_swap = true;
   const uint32_t swap_weapon = tfp_ops_swap_occluder(&st->w->ops, &s);
-  return tfp_head_sleeves_begin(st->head, body, s.viewmodel, world, swap_weapon, pass, mask);
+  uint32_t scoped_receiver = 0;
+  if (scoped_exit) {
+    TfpOpsSnapshot armed;
+    if (tfp_ops_snapshot(&st->w->ops, &armed, &why) == TFP_OPS_TRUE && armed.camera_kind == 4
+        && armed.weapon_transition && tfp_ops_same_player(&s, &armed) && armed.viewmodel == s.viewmodel)
+      scoped_receiver = armed.weapon_unit;
+  }
+  return tfp_head_sleeves_begin(st->head, body, s.viewmodel, world, swap_weapon, scoped_receiver, pass, mask);
 }
 unsigned tfp_wire_engine_swap_sleeves_end(const TfpWire *w, TfpHeadCameraPass pass, TfpHeadSleeveMask *mask) {
   St *st = ST(w);

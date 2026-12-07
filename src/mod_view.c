@@ -897,8 +897,9 @@ static uint32_t head_draw_sample(uint64_t world, bool prepare) {
     if (prepare) restore_swap_sleeves();
     if (!swap_sleeves.count) {
       const uint32_t body = tfp_camera_lock_eye_held_body();
+      const bool scoped_exit = body && body == tfp_camera_scope_exit_body();
       bool held_swap;
-      sleeve_refusal = tfp_wire_engine_swap_sleeves_begin(&wire, body, world,
+      sleeve_refusal = tfp_wire_engine_swap_sleeves_begin(&wire, body, world, scoped_exit,
                                                          tfp_win_engine_set_camera_mesh, &swap_sleeves, &held_swap);
       if (swap_sleeves.count) {
         ++sleeve_draws;

@@ -211,6 +211,7 @@ int main() {
     g.frame(8);
     std::memcpy(evaluated, g.shown, 12);
     CHECK(tfp_camera_swap_exit_body() == (active ? body : 0));
+    CHECK(tfp_camera_scope_exit_body() == (active && draw.scope ? body : 0));
     const float full_push_min = draw.crouched ? .096f - draw.crouched_ahead : raised ? .035f : .07f;
     CHECK(evaluated[1]-native_eye > full_push_min);
     if (draw.scope_ahead < 0) CHECK(evaluated[1]-native_eye > .16f && evaluated[1]-native_eye < .22f);

@@ -891,13 +891,13 @@ static bool swap_sleeve_cases(void) {
   TfpHeadSleeveMask mask = {0};
   vf_poke_byte(weapon.mesh[0]+0xDC, 7);
   vf_poke_byte(weapon.mesh[1]+0xDC, 2);
-  tfp_head_sleeves_begin(head, body, rig, world+1, (uint32_t)weapon.ref, fake_camera_pass, &mask);
+  tfp_head_sleeves_begin(head, body, rig, world+1, (uint32_t)weapon.ref, 0, fake_camera_pass, &mask);
   CCHECK(!mask.count);
   poke64(sleeve.object+0x1D0, 0);
-  tfp_head_sleeves_begin(head, body, rig, world, 0, fake_camera_pass, &mask);
+  tfp_head_sleeves_begin(head, body, rig, world, 0, 0, fake_camera_pass, &mask);
   CCHECK(!mask.count);
   poke64(sleeve.object+0x1D0, (uint64_t)body_object);
-  tfp_head_sleeves_begin(head, body, rig, world, (uint32_t)weapon.ref, fake_camera_pass, &mask);
+  tfp_head_sleeves_begin(head, body, rig, world, (uint32_t)weapon.ref, 0, fake_camera_pass, &mask);
   CCHECK(mask.count == 3 && mask.weapon_count == 1 && unit_masks(&shared, 255));
   CCHECK(vf_byte(weapon.mesh[0]+0xDC) == 6 && vf_byte(weapon.mesh[1]+0xDC) == 2);
   CCHECK(vf_byte(sleeve.mesh[0]+0xDC) == 2 && vf_byte(sleeve.mesh[1]+0xDC) == 2 &&
@@ -910,8 +910,29 @@ static bool swap_sleeve_cases(void) {
   CCHECK(vf_byte(sleeve.mesh[0]+0xDC) == 3 && vf_byte(sleeve.mesh[1]+0xDC) == 2 &&
          vf_byte(sleeve.mesh[2]+0xDC) == 0);
   poke64(weapon.object+0x18, world+1);
-  tfp_head_sleeves_begin(head, body, rig, world, (uint32_t)weapon.ref, fake_camera_pass, &mask);
+  tfp_head_sleeves_begin(head, body, rig, world, (uint32_t)weapon.ref, 0, fake_camera_pass, &mask);
   CCHECK(!mask.weapon_count && vf_byte(weapon.mesh[0]+0xDC) == 7);
+  tfp_head_sleeves_end(head, fake_camera_pass, &mask);
+  poke64(weapon.object+0x18, world);
+  FakeUnit optic = fake_unit(13, weapon.object, 2);
+  FakeUnit neighbor = fake_unit(14, weapon.object, 1);
+  const uint64_t weapon_worlds = (uint64_t)(weapon.object+0x4000);
+  poke64(weapon.object+0x88, weapon_worlds);
+  hang(weapon.object, optic.object, 1);
+  hang(weapon.object, neighbor.object, 2);
+  poke64(optic.object+0x78, weapon_worlds);
+  poke32(optic.object+0x70, 2);
+  poke64(optic.object+0xA0, (uint64_t)(optic.object+0x4400));
+  poke32(optic.object+0x4400, UINT32_C(0x3be75c1e));
+  poke32(optic.object+0x4404, UINT32_C(0x4517e2b9));
+  tfp_head_sleeves_begin(head, body, rig, world, 0, (uint32_t)weapon.ref, fake_camera_pass, &mask);
+  CCHECK(mask.weapon_count == 2 && unit_masks(&optic, 254));
+  CCHECK(vf_byte(weapon.mesh[0]+0xDC) == 7 && unit_masks(&neighbor, 255));
+  tfp_head_sleeves_end(head, fake_camera_pass, &mask);
+  CCHECK(unit_masks(&optic, 255));
+  poke64(optic.object+0x78, weapon_worlds+0x40);
+  tfp_head_sleeves_begin(head, body, rig, world, 0, (uint32_t)weapon.ref, fake_camera_pass, &mask);
+  CCHECK(!mask.weapon_count && unit_masks(&optic, 255));
   tfp_head_sleeves_end(head, fake_camera_pass, &mask);
   CCHECK(seat_step("Vtick=103780", true) && tfp_head_is_clean(head));
   tfp_head_free(head); head = NULL;
