@@ -2989,3 +2989,19 @@ The arm-drive suite and collar fixture passed.
 [Five capture comparisons](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/right-sleeve-collar-pose.9Ck8H8/visibility-groups-120.jpg) ·
 [Collar and camera measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/right-sleeve-collar-pose.9Ck8H8/collar-review.json) ·
 [Capture identity and fitting checks](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/right-sleeve-collar-pose.9Ck8H8/capture-verification.json)
+
+The same DLL ran the completed 30 FPS Steady Arms-on
+control and both collar offsets. The control showed
+the right inner sleeve on several captured frames.
+At 70 mm and 140 mm, a strip still appeared on the
+first captured return frame. The next frames were
+clear with either offset. Peak camera steps for
+those three takes were 74.5–76.2 mm. The unmodified
+Steady Arms-off take peaked at 75.8 mm. The added
+uninterrupted reload then crossed the firing-area
+guard and ended the session during the first
+adjusted Steady Arms-off leg. RC79 restored cleanly.
+
+[30 FPS unmodified control](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/right-sleeve-collar-30.i9FgRq/liberator/faster/control-first/visibility-30.jpg) ·
+[70 mm return](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/right-sleeve-collar-30.i9FgRq/liberator/faster/drop-seven/visibility-30.jpg) ·
+[140 mm return](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/right-sleeve-collar-30.i9FgRq/liberator/faster/drop-fourteen/visibility-30.jpg)
