@@ -3128,7 +3128,7 @@ stayed in the settled view with Steady Arms off. The view was clear
 with Steady Arms on. Both modes spent more than a second in the
 native sidearm state at 120°. A fixture reproduced the missing hip
 collar adjustment with native arms and grip alignment off. This
-steady hip clipping remains open.
+steady hip clipping was still present in that build.
 
 The isolated session restored the starting Cinderblock outfit and
 closed cleanly. The harness restored RC79, the 90° configuration and
@@ -3140,3 +3140,41 @@ the user’s fitted Adjudicator with 30 rounds and eight spare magazines.
 [Sidearm and field-of-view evidence](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/roadblock-wide-120-capture._7r_os40/sidearm-hip-review.json) ·
 [Reproducing arm-drive fixture](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/roadblock-wide-120-capture._7r_os40/native-wide-hip-fixture.patch) ·
 [Live restore](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/roadblock-wide-120-capture._7r_os40/restored-loadout.json)
+
+
+#### Sidearm collar clearance with native arms
+
+Commit `e412069` applies the existing wide-field collar offset
+before the scene queues skin matrices for a local native sidearm
+held at the hip. It releases the collar as that case ends and
+keeps the existing two-link shoulder-return correction through
+preparation when grip alignment is disabled.
+
+The SR-18 Roadblock sidearm view stayed clear with both Steady
+Arms settings at 120° FOV and 120 FPS. Grip alignment was disabled
+for this session through the startup test switch. The native hip
+trace held three collar nodes on 99 updates during the matched
+settled comparison. The facing and weapon remained stable.
+
+All four fitted Adjudicator interruptions completed with 31
+rounds and four mounted attachments. The two Steady Arms-off
+returns reported two right collar nodes at preparation on all
+38 sampled updates during the correction. The right-edge sleeve
+flash did not appear in 134 inspected return frames. The largest
+capture gap was 16.70 ms. The uninterrupted diagonal reload
+and ordinary Aim release triggered no shoulder-return correction.
+
+The Feel build, the 123-check collar fixture, and the arm-drive
+suite passed. The fixture covers the native sidearm and shoulder
+return with grip alignment enabled and disabled.
+
+[Sidearm before and after](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/roadblock-native-collar-revised.9mt1xxla/sidearm-hip-before-and-after.mp4) ·
+[Settled sidearm frames](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/roadblock-native-collar-revised.9mt1xxla/roadblock-sidearm-hip.jpg) ·
+[Native hip collar trace](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/roadblock-native-collar-revised.9mt1xxla/native-hip-correction.json) ·
+[Rifle returns](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/roadblock-native-collar-revised.9mt1xxla/revised-rifle-return-frames.jpg) ·
+[Return timing and state](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/roadblock-native-collar-revised.9mt1xxla/wide-review.json) ·
+[Arm-drive suite](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/roadblock-native-hip-fix.mrjgrf0y/revised-arm-drive.log)
+
+The revised test exited cleanly, removed both temporary switches and
+restored RC79 at 90° on the original profile. The fitted Adjudicator
+had 30 rounds and eight spare magazines. [Verified restore](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/roadblock-native-collar-revised.9mt1xxla/restored-loadout.json)
