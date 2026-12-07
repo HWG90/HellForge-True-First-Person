@@ -2701,3 +2701,44 @@ ended it after 30 seconds. The run produced no dump.
 [Visible magazine contact](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-hip-shot-elapsed.D4Jnfp/diagonal-visible-magazine-seat.json) ·
 [Packaged solver replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-hip-shot-elapsed.D4Jnfp/replay-baseline.csv) ·
 [Revised solver replay](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-hip-shot-elapsed.D4Jnfp/replay-verified-source.csv)
+
+#### 120 FPS checks and preview archives
+
+The same `4bbc919` DLL ran eight diagonal reloads at the
+120 FPS cap on the four-fitted Adjudicator. The median
+draw interval was 8.37–8.42 ms. Six replays matched the
+previous late-Aim, early hip shot, and combined inputs
+with Steady Arms on and off. Their palms settled within
+2 mm of the foregrip 120–136 ms after Reload cleared,
+within 12 ms of the corresponding earlier takes. The
+two direction reversals settled in 128–133 ms.
+
+The glove and replacement magazine touched on their
+first jointly visible draw in all eight takes. The
+magazine draw preceded glove visibility by 8–18 ms,
+while the measured median surface gap was zero through
+seating. On 1,795 paired sleeve and glove draws, the
+median wrist offsets were zero. Each of the 24 readings
+above 10 mm occurred once within its render stamp.
+Other readings from those same stamps showed alignment.
+
+The candidate quit with exit code zero. RC79 was then
+restored in Riggs’ Room with the same four fittings,
+30 rounds and eight spare magazines.
+
+[Diagonal reversal footage at half speed](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-hip-shot-120.vfNFxw/adjudicator-reversing-late-aim-early-shot-120.mp4) ·
+[Matched timing and movement measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-hip-shot-120.vfNFxw/high-cadence-review.json) ·
+[Magazine visibility and seating](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-hip-shot-120.vfNFxw/diagonal-visible-magazine-seat.json) ·
+[Brief cuff readings](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-hip-shot-120.vfNFxw/brief-cuff-samples.json)
+
+Both local preview ZIPs contain the exact DLL loaded in
+the 30 and 120 FPS runs. A clean install from the extracted
+full bundle imported True First Person, NEST and DBF-MCM.
+A direct TFP-only import over the previous preview kept
+the companion files and saved settings byte-for-byte.
+
+[TFP-only upgrade ZIP](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-hip-shot-120.vfNFxw/packages/True-First-Person-0.7.1-HellForge-25480438-Candidate-4bbc919-TFP-Only.zip) ·
+[Full bundle ZIP](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-hip-shot-120.vfNFxw/packages/True-First-Person-0.7.1-HellForge-25480438-Candidate-4bbc919.zip) ·
+[Archive receipt](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-hip-shot-120.vfNFxw/package-receipt.json) ·
+[Clean import](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-hip-shot-120.vfNFxw/import-clean.json) ·
+[Upgrade import](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-hip-shot-120.vfNFxw/import-upgrade.json)
