@@ -1301,3 +1301,29 @@ still held positions 238 and 251 mm away on those draws. The largest
 rendered steps within the rifle-return windows were 29.3 and 30.5 mm.
 [Sustained-fire footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-laser-cannon.sSoJm5/laser-sustained-comparison.mp4) ·
 [Rendered eye measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-laser-cannon.sSoJm5/rendered-laser-verification.json)
+
+At 120 FPS in the current Bodycam setting, each Steady Arms setting
+recorded 635 firing draws over 5.33 seconds. Both shoulder-aim releases
+and the turn during each burst preserved the 90° projection. The rendered eye moved
+at most 0.13 mm per sample in the stationary opening. On both
+Adjudicator returns the renderer matched the submitted position
+while the packed graph still held a position 281–283 mm away.
+The largest rendered position step around the returns was 9.1 mm.
+
+About half a second into each burst, the renderer's local pitch
+fell by 0.49° in one draw.
+The submitted view rotated by about 0.04° on those draws.
+The renderer composed the local rotation into the camera and
+produced a 0.46° step. The 30 FPS recordings contain the same
+transition at 0.32–0.34° of rendered movement per draw.
+[120 FPS sustained-fire footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-laser-cannon-120.NNOuoy/laser-sustained-comparison.mp4) ·
+[120 FPS render measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-laser-cannon-120.NNOuoy/rendered-laser-verification.json) ·
+[Pitch at the draw boundary](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-laser-cannon-120.NNOuoy/quiet-beam-rotation.txt)
+
+A separate 120 FPS replay held shoulder aim in all three takes.
+Starting the beam while stationary produced a 0.45° rendered pitch step
+after 522 ms. With movement delayed, the same step happened at 510 ms
+and the first sustained camera translation began at 1,921 ms. The
+strafe without firing kept the renderer's local pitch at zero. At
+both firing steps the submitted pitch changed by less than 0.04°.
+[Stationary, delayed strafe and dry strafe measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/laser-renderer-local-pitch.sx8z2t/local-pitch-results.json)
