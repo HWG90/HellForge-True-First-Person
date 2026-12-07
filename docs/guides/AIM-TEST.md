@@ -1179,3 +1179,14 @@ graph by preparation, 285 mm from the corrected host position that
 was still in effect. The take with Steady Arms on still showed the
 backward step on screen. The early-write trial stayed out of the build.
 [Earlier correction trace](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/camera-before-world-end.RTG6bn/handoff-phases.json)
+
+Tracing the active graph's packed node located two producers for the
+original position. The worker emitted it 0.34–0.37 ms before entry
+to the final world update, with identical game-thread packets
+following roughly 0.03 ms before that entry. Each packet targeted the
+active camera's graph ID. The shared renderer camera update composes
+the graph row matrix with its native camera transform. That composition
+matched 2,663 sampled render poses within 0.031 mm, including 216 poses
+with native translation in the camera transform.
+[Packet origins and timing](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/camera-packet-origin.uatQRh/packet-origin.json) ·
+[Camera composition check](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/camera-packet-origin.uatQRh/camera-local-translation-model.json)
