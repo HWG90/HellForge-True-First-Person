@@ -230,4 +230,52 @@ void tfp_settings_motion_feel(const TfpSettings *s, TfpMotionOptions *out);
 /* menu:near_options(), menu.lua:144-149, 172-182: the two distances in metres (0: the game's own)
  * for the weapon `key` (NULL: no current weapon). *profile: a saved clipping profile supplied them. */
 void tfp_settings_near_options(const TfpSettings *s, const char *key, double *hip, double *aim, bool *profile);
+
+/* ---- placement export and import (editor hardening, 0.7.2) --------------------------------------------------
+ * A file of weapon placements a player can read, keep and share, apart from settings.json (whose format is unchanged):
+ *
+ *   {
+ *    "format": "true-first-person-placements",
+ *    "version": 1,
+ *    "weapons": [
+ *     {"key": "5fecab819f96a3e8", "name": "AR-23 Liberator", "category": "Primary",
+ *      "actions": {"idle": {"pitch": 0, "roll": 0, "x": 0.15, "y": 0, "yaw": 0, "z": -0.12}, "ads": {...}},
+ *      "older": {...}}                     one weapon_placements row of a build before action placements, when there is one
+ *    ],
+ *    "global": {...}                       config.placement: in backups only (with_global)
+ *   }
+ *
+ * The key is what the placements are saved under (the name and category are read by people: an import takes the key);
+ * "__all" is the placement saved for all weapons. Weapons are written in the editor list's order: Primary, Secondary,
+ * Support, Other, by name. */
+#define TFP_SETTINGS_EXPORT_FORMAT "true-first-person-placements"
+enum { TFP_SETTINGS_NAME = 64 };
+/* The name and category label ("Primary", "Secondary", "Support", "Other") of a key, and the category's rank in that
+ * order (0 .. 3). NULL name: the key is written as its name. */
+typedef void (*TfpSettingsNamer)(void *user, const char *key, const char **name, const char **category, int *rank);
+/* The placements as an export file. only_key: that weapon alone (NULL: every weapon). with_global: config.placement too
+ * (a backup). Lengths as tfp_settings_write; *weapons (may be NULL): how many weapons it holds. */
+size_t tfp_settings_write_export(const TfpSettings *s, const char *only_key, bool with_global, TfpSettingsNamer namer, void *user, char *out,
+                                 size_t size, int *weapons);
+/* An export file read, not yet applied. */
+typedef struct TfpSettingsImport {
+  size_t count;                                   /* weapons */
+  char ids[TFP_SETTINGS_ROWS][TFP_SETTINGS_ID];
+  char names[TFP_SETTINGS_ROWS][TFP_SETTINGS_NAME]; /* the file's "name"; "": none */
+  TfpActionProfile profiles[TFP_SETTINGS_ROWS];   /* id points into ids; has 0: no actions */
+  bool has_older[TFP_SETTINGS_ROWS];
+  TfpActionPlacement older[TFP_SETTINGS_ROWS];
+  bool has_global;
+  TfpActionPlacement global;
+  size_t placements;                              /* action placements + older rows + global */
+} TfpSettingsImport;
+/* false: `why` says what is wrong and *out holds nothing usable. Every placement must be one the editor could save
+ * (finite, XYZ within 50 cm, angles within 90 degrees); a weapon named twice, an action this build does not know or a
+ * member of a placement other than x, y, z, yaw, pitch, roll refuses the file. Members it does not read (name,
+ * category, a later build's) are skipped. */
+bool tfp_settings_read_export(const char *json, size_t n, TfpSettingsImport *out, char *why, size_t why_size);
+/* The file's placements into the store: each weapon's actions replace the same weapon's same actions, and the weapon's
+ * other actions, and every weapon the file does not name, stay as they are. "older" and "global" likewise. false:
+ * nothing changed (`why`: too many weapons, out of memory). *changed: how many fields were written (0 .. 3). */
+bool tfp_settings_apply_import(TfpSettings *s, const TfpSettingsImport *in, int *changed, const char **why);
 #endif

@@ -114,7 +114,8 @@ static inline int tfp_ew_rows(const TfpEwWeapon *list, int count, unsigned colla
 }
 
 /* The list's panel in the editor's units (pixels from the bottom left, y up), under the editor's own panel
- * (src/placement_editor.c draw: 24, h - 280, 530 x 256 at 1080, and its footer line under that). has false: the frame
+ * (src/placement_editor.c draw: 24, h - 314, 530 x 290 at 1080 since the hardened editor's second row of buttons in
+ * 0.7.2; retail's 256 high panel at h - 280 ends above it too), and its footer line under that. has false: the frame
  * is too small for a title and three rows. */
 typedef struct TfpEwBox { bool has; double scale, x, y, w, h, pitch; int visible; } TfpEwBox;
 static inline TfpEwBox tfp_ew_box(double w, double h) {
@@ -123,7 +124,7 @@ static inline TfpEwBox tfp_ew_box(double w, double h) {
   b.scale = fmax(.6, fmin(1.5, h / 1080));
   b.x = 24 * b.scale; b.y = 24 * b.scale;
   b.w = fmin(w - 48 * b.scale, 320 * b.scale);
-  b.h = h - 310 * b.scale - b.y;
+  b.h = h - 344 * b.scale - b.y;
   b.pitch = 24 * b.scale;
   b.visible = (int)floor((b.h - 48 * b.scale) / b.pitch);
   b.has = b.w > 120 * b.scale && b.visible >= 3;

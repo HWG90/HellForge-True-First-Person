@@ -230,22 +230,97 @@ A `Test:` line says when it is on. The `Aim:` line is the same either way.
 
 | Input | Effect |
 |---|---|
-| `<` `>` buttons | The action being edited (idle, aim, ADS, sprint, …). Switching discards unsaved edits of the action you leave |
+| `<` `>` buttons | The action being edited (idle, aim, ADS, sprint, …). The edits of the action you leave are not saved; Ctrl+Z goes back to them |
 | Left drag (outside the panel) | Right / left and up / down |
 | Right drag | Yaw and pitch |
 | Middle drag | Roll |
-| Wheel | Forward / back (depth) |
-| Arrow keys | Right / left and up / down |
+| Wheel | Forward / back (depth): 1 cm a notch |
+| Arrow keys (held) | Right / left and up / down: 15 cm a second |
 | Shift | Fine steps (a tenth) |
+| Ctrl (0.7.2) | Coarse steps (four times) |
+| Ctrl+Z, Undo (0.7.2) | One step back: a drag, a held arrow, turns of the wheel, an action switch, a reset, Reset all or an import (up to 32) |
 | Save weapon / Enter | Saves this action for this weapon and closes |
-| Save all | Saves this action for all weapons and closes |
-| Cancel / Esc / Page Up | Closes and puts the placement back |
-| Reset | Previews the default for this weapon and action; save to keep it |
-| Reset all | Clears every saved placement the editor manages (retail's rule), at once |
+| Save all | Saves this action for all weapons and closes. Asks first (0.7.2), and backs up the saved placements before saving |
+| Cancel / Esc | Closes and puts the placement back. With edits made, asks first (0.7.2): press again |
+| Page Up | Closes and puts the placement back |
+| Reset | Previews the default for this weapon and action; save to keep it. Asks first (0.7.2); Ctrl+Z undoes it |
+| Reset all | Clears every saved placement the editor manages (retail's rule). Asks first (0.7.2), backs up first, Ctrl+Z undoes it |
+| Export (0.7.2) | Writes every weapon's saved placements to a new file; Shift+Export only the weapon in your hands |
+| Import (0.7.2) | Reads the newest export file and says what it holds; press again to apply it (backed up first; Ctrl+Z undoes it) |
 | Click on a category header of the list | Folds or unfolds that category (round 53, below) |
 | Wheel over the list | Scrolls the list instead of moving the depth |
 
-Limits are retail's: 50 cm on each axis, 90 degrees on each angle. A weapon swap, the first-person view ending, the settings menu opening or the game losing focus cancels the edit and puts the placement back.
+Limits are retail's: 50 cm on each axis, 90 degrees on each angle. A weapon swap, the first-person view ending or the settings menu opening cancels the edit and puts the placement back. The game losing focus pauses the editor (0.7.2): nothing is read until the game has focus again and every key and button has been let go, and the edits are kept.
+
+### Harder to break (0.7.2)
+
+A tester lost his poses to a Reset he did not mean to press, and asked for a confirmation on everything destructive, an
+undo and an export of his weapon positions. With the user's "harder to break and smoother to edit":
+
+- **Confirmations.** Reset, Reset all, Save all, Import, and Cancel or Esc when there are edits, do nothing on the first
+  press: the button then reads **Confirm?** with a `danger` outline and the status line says what the second press
+  will do. Press it again within 3 seconds to go on. The wait running out, Esc, or any other button cancels the
+  question and nothing changes. Save weapon and Enter save at once: they only write the action and weapon you are on.
+- **Undo.** The editor keeps the last 32 steps of the session (until it closes): a drag, a held arrow or a run of wheel
+  notches is one step (it ends when the input has been still for 0.3 s); an action switch, a Reset, Reset all and an
+  import are a step each. Ctrl+Z or the **Undo (n)** button takes the newest one back. Reset all and an import are
+  undone by putting back the saved placements as they were (the store's values never change once made, so the editor's
+  binder keeps them, `src/wire_editor.c`).
+- **Backups.** Before Reset all, Save all or an import the saved placements are written to a new file in
+  `placements\backups\` (`before-reset-all-<date>-<time>.json` and so on) in the user folder. If that file cannot be
+  written the action is refused. To bring one back, move it up into `placements\` and Import it.
+- **Export.** Writes `placements\export-<date>-<time>.json` (Shift+Export: `export-<weapon name>-<date>-<time>.json`,
+  only the weapon in your hands) in the user folder, beside `settings.json`:
+  `%LOCALAPPDATA%\Goose\HellForge\TrueFirstPerson\`. A file is never written over. The format is readable, with each
+  weapon's name and category beside the key its placements are saved under:
+
+  ```json
+  {
+   "format": "true-first-person-placements",
+   "version": 1,
+   "weapons": [
+    {
+     "key": "5fecab819f96a3e8",
+     "name": "AR-23 Liberator",
+     "category": "Primary",
+     "actions": {
+      "idle": {"pitch": 0, "roll": 0, "x": 0.15, "y": 0.02, "yaw": 0, "z": -0.12}
+     }
+    }
+   ]
+  }
+  ```
+
+  The name and category are for people: an import goes by the key. `"older"` holds a placement saved by a build before
+  action placements; a backup also holds `"global"`.
+- **Import.** Reads the newest `.json` directly in `placements\` (a file someone sent you: put it there) and says what it
+  holds (`<file>: 3 weapons, 5 placements (AR-23 Liberator, SG-225 Breaker, +1)`). Nothing changes until the second
+  press. Then each weapon's actions in the file replace that weapon's same actions; its other actions and every weapon
+  the file does not name stay as they are. A file that is not an export, names an action this build does not know, or
+  holds a placement the editor could not save (beyond 50 cm or 90 degrees) is refused whole.
+- **settings.json is unchanged:** placements are saved in it as before, and every build since 0.6.0-feel.1 reads it.
+- **Smoother editing:** Ctrl for coarse steps beside Shift for fine; the help lines name Ctrl+Z, Enter and Esc; the
+  status line has two lines so a whole message shows; a lost focus pauses instead of throwing the edits away; Ctrl+Z,
+  the arrows and the buttons only act once everything held from before the pause or the opening has been let go.
+
+`tests/run-editor-safety.sh` drives the real editor through all of it with no game; `tests/run-placement-io.sh` checks
+the file, the import's merge and its refusals; `tests/run-wire-feel.sh` checks the binder's files, backups and undo
+through the real settings store. Retail's comparison (`tests/run-vectors-placement-editor.sh`) is unchanged: the binder
+switches these on (`TfpEdLook.hardened`), and with it off the editor is retail's, call for call. The panel is 34 px
+taller for the second row of buttons (Undo, Export, Import), and the list of saved placements under it starts 34 px
+lower.
+
+**Seen in the game (2026-12-07, build e791833, devnew/light 1280x720, Riggs' Room, the fitted BR-14 Adjudicator in
+hands):** the editor opened on Page Up with the saved-placements list under it grouped PRIMARY (13), SECONDARY (2),
+SUPPORT (3), OTHER (3) and the held weapon first; two wheel notches moved Forward from +17.0 to +19.0 cm; Reset's first
+press drew **Confirm?** outlined in `danger` with the red status line, the second previewed the default, Ctrl+Z took it
+back ("Undid the reset (1 more to undo)"); a third Reset left unconfirmed for 3.6 s timed out with nothing changed;
+Export wrote `placements\export-20261207-103152.json` (22 weapons: 14 Primary, 2 Secondary, 3 Support, 3 Other, with
+names); Import previewed it ("22 weapons, 46 placements (AR-2 Coyote, AR-23 Liberator, +20)") and applied it on the
+second press after writing `placements\backups\before-import-20261207-103155.json`; Ctrl+Z undid the import; Esc with
+edits asked first and the second Esc cancelled. The import and its undo saved settings.json twice with the same 6927
+bytes: the user's placement files were byte for byte as before. The import prompt then lost its "(a backup is kept)"
+tail, which did not fit the status line's two lines. Not run in the game: Reset all, Save all, a lost focus.
 
 **Saving:** a save goes through the same store as the menu, so the file is written once, on the save.
 

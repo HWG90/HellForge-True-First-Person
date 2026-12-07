@@ -93,8 +93,8 @@ int main(void) {
   double wheel = 0;
   tfp_ew_sort(list, count, "k-senator");
   const TfpEwBox box = tfp_ew_box(1920, 1080);
-  CHECK(box.has && box.x == 24 && box.y == 24 && box.w == 320 && box.y + box.h == 1080 - 310 && box.visible >= 20);
-  CHECK(box.y + box.h < 1080 - 280 - 20);                                                          /* under the editor's panel and its footer line */
+  CHECK(box.has && box.x == 24 && box.y == 24 && box.w == 320 && box.y + box.h == 1080 - 344 && box.visible >= 20);
+  CHECK(box.y + box.h < 1080 - 314 - 20);                                                          /* under the editor's (0.7.2: taller) panel and its footer line */
   n = tfp_ew_frame(&view, list, count, 1920, 1080, 1000, 500, false, &wheel, items, TFP_EW_COMMANDS);
   CHECK(n == 1 + 1 + 11 + 4);                                                                      /* panel, title, a text a row, a field a header */
   CHECK(!items[0].is_text && items[0].color == TFP_ED_COLOR_PANEL && items[0].x == box.x && items[0].h == box.h);
