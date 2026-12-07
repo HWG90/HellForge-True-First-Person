@@ -1078,3 +1078,25 @@ All four first wide draws matched at the recorded precision across
 30–34 paired samples per draw. The swaps preserved the fitted parts
 and ammunition and passed the same placement editor checks.
 [Moving 60 FPS frame measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/moving-early-support-redraw-60.BYPita/verified-moving-redraw.json)
+
+### Reported arm flash at the normal field of view
+
+RC78 reproduced the flash at 90° and 30 FPS in Riggs’ Room. The
+fitted Liberator and Adjudicator each returned from a sidearm at
+the hip and during diagonal movement after releasing shoulder aim.
+Both Steady Arms settings showed the same issue. The worn support
+glove differed from the submitted wrist by 381–785 mm on the first
+completed rifle draw in the eight swaps. The footage shows a strip
+of the Adjudicator’s sleeve entering along the bottom edge for one
+frame, then dropping out as the rifle rises.
+
+The earlier support pose removed the sustained mismatch on all
+eight matched returns. The first completed draws contained 23–74
+paired observations each. One Adjudicator hip return had a stale
+sample at the start of that interval, followed by 69 aligned
+samples. The corresponding video showed the sleeve rise with the
+rifle. The other seven first draws were aligned across every paired
+sample. Each capture also exercised four stationary and four moving
+aim taps. Both sessions preserved the fittings and ammunition.
+[Quarter-speed Adjudicator comparison](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/early-support-arm-flash-normal.w8jnTu/adjudicator-arm-flash-comparison.mp4) ·
+[Matched draws on RC78 and the candidate](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/early-support-arm-flash-normal.w8jnTu/arm-flash-comparison.json)
