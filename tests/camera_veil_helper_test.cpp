@@ -903,6 +903,41 @@ int main() {
       }
     }
   }
+  {
+    float next_head[2], returned[2];
+    for (int clear = 0; clear < 2; ++clear) {
+      fresh(true, true);
+      tfp_camera_set_veil(true);
+      tfp_camera_set_clear(clear != 0);
+      Game g;
+      g.pose(0, 0, 0, 0);
+      g.look(0, 0);
+      g.hip();
+      g.begin();
+      g.eye[1] = -.10f;
+      g.eye[2] = .12f;
+      for (int i = 0; i < 30; ++i) {
+        g.pose(-.017f*i, 0, 0, 0);
+        g.native(0, true);
+        g.frame(8.3);
+      }
+      g.hip();
+      g.frame(.6);
+      tfp_camera_veil_tick(false);
+      g.pose(-.510f, 0, 0, 0);
+      g.hip();
+      g.frame(7.7);
+      next_head[clear] = g.shown[1];
+      g.pose(-.527f, 0, 0, 0);
+      g.native(0, false);
+      g.frame(8.3);
+      returned[clear] = g.shown[1];
+      CHECK(veil().held_back == 1 && veil().moved == 1);
+      g.end();
+    }
+    CHECK(std::fabs(next_head[1]-next_head[0]) < .002f);
+    CHECK(std::fabs(returned[1]-returned[0]) < .002f);
+  }
   // ---- 22. Round 30 (review): the let-in is a kept leave's only. A lone release of full aim (kept pending, the native
   // view straight back), then a second later a swap leaves out of the hip: that leave is veiled the whole way at once,
   // in its first frame and the next, as every leave before round 30. ----

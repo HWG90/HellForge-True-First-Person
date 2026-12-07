@@ -2469,7 +2469,12 @@ void tfp_camera_setter_from(uint64_t caller, void *camera, uint32_t unit, const 
             /* Round 44, THE PUSH (src/camera_clear.h): in a head-camera frame of the lock with head visibility active, the
              * eye the frame is built on is moved along the level view to TFP_CAMERA_CLEAR_M in front of the head node,
              * before the continuity and the damping, so they and the way back into the native view start from it. */
-            if (policy.lock_now && kind == 4 && !held_view && atomic_load_explicit(&veil_armed, memory_order_relaxed) && atomic_load_explicit(&clear_on, memory_order_relaxed)) {
+            const bool scope_veil_let_in = policy.control_mask == 0 && !policy.lock_down && !policy.lock_off_foot
+                && veil_in_on && (veil_kept || veil_frame);
+            /* The veil already paces clearance during a scope release. An earlier push
+             * would enter continuity as camera movement and be added to the veil. */
+            if (policy.lock_now && kind == 4 && !held_view && !scope_veil_let_in
+                && atomic_load_explicit(&veil_armed, memory_order_relaxed) && atomic_load_explicit(&clear_on, memory_order_relaxed)) {
               const TfpClearMode mode = policy.lock_down ? TFP_CLEAR_DOWN : policy.lock_off_foot ? TFP_CLEAR_LET_GO : TFP_CLEAR_ON;
               const float ahead = tfp_clear_ahead(adjusted, head, horizontal);
               if (mode != TFP_CLEAR_ON) clear_project_run = false;

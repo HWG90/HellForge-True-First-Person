@@ -1491,3 +1491,33 @@ change targets weapon transitions.
 [Side-by-side footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-scoped-handoff.er1Xp6/penetrator-scope-swap-comparison.mp4) ·
 [Measured camera steps](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-scoped-handoff.er1Xp6/scope-exit-comparison.json) ·
 [Renderer corrections and restores](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-scoped-handoff.er1Xp6/scope-clearance-proof.json)
+
+### Releasing full scope during a strafe
+
+One 120 FPS Penetrator replay briefly passed through the head
+camera when Aim was released during a strafe. Two head-camera
+evaluations preceded the return to the rifle. The rendered eye
+stepped 86.4 mm, with 78.9 mm along the previous view direction.
+Clearance moved the eye before continuity and the veil added a
+second push after continuity. The native rig inherited the
+combined displacement.
+
+During the brief, on-foot release with no weapon transition,
+the veil now applies the clearance once. The native regression
+replays two head-camera evaluations during a left strafe and
+checks the first native eye on return. It failed both position
+checks before the change. The patched veil, smoothing, and
+continuity suites passed 2,329, 1,289, and 3,394 checks.
+
+Two patched sessions on the fitted Penetrator covered 32
+strafing releases and four standing controls at 120 FPS, with
+Steady Arms off and on. The second session ran a scoped sidearm
+swap before the release sequence in each setting. The scope
+projection was 25.7° and the hip projection was 90°. The largest
+measured forward step was 9.7 mm, and the largest step in any
+direction was 36.4 mm. The ordinary releases in both sessions
+stayed on the native rig. The native regression exercises the
+brief head-camera handoff.
+[Strafing release measurements](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-strafe-scope-release.BYVjle/strafe-scope-release-review.json) ·
+[Repeated release summary](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-strafe-scope-replay.5tZRi3/replay-summary.json) ·
+[Scope release footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/regular-renderer-strafe-scope-release.BYVjle/strafe-scope-release-comparison.mp4)
