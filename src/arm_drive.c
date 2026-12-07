@@ -2591,11 +2591,13 @@ static bool aimed_reload_carry(const Units *u, TfpGraftMatrix pose[3]) {
   return true;
 }
 
-static bool continue_hip_regrip(const Units *u, bool was_returning, float approach) {
-  /* The pump may already be close to the wrist when the reload flag clears.
-   * Finish the owned reach in grip space so the joints do not swing it away. */
+static bool continue_hip_regrip(const Units *u, bool was_returning, float approach, bool chambered_reload) {
+  /* A shot can clear reload while the chambered Adjudicator is still
+   * reaching. Keep the owned chain moving through the shot. */
+  const bool eligible = d.fire ? chambered_reload && d.vis.adjudicator_vertical_grip :
+                        approach > TFP_RELOAD_GRIP_APPROACH_M || d.vis.punisher_pump;
   return was_returning && d.grip.ik.return_owned && d.grip.ik.active && d.grip.reload_return_gap > .025f &&
-      (approach > TFP_RELOAD_GRIP_APPROACH_M || d.vis.punisher_pump) && aimed_reload_carry(u, NULL);
+      eligible && aimed_reload_carry(u, NULL);
 }
 
 static bool aimed_reload_departure(const Units *u, bool aiming, bool returning) {
@@ -2977,8 +2979,9 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   }
   empty_grip_tick(guided && empty_grip_supported && !d.hold && !d.fire && (reloading || !d.grip.action),
                   reloading, watch_empty_grip ? ammo : RELOAD_AMMO_UNKNOWN);
+  const bool chambered_reload = d.grip.reload_start_ammo == RELOAD_AMMO_CHAMBERED;
   if (guided && reloading && !aimed_reload) {
-    if (d.grip.reload_start_ammo == RELOAD_AMMO_CHAMBERED &&
+    if (chambered_reload &&
         fabsf(d.vis.entry_m - d.vis.entry_node_m) <= .0005f)
       approach = tfp_reload_node_approach(approach, d.grip.reload_node_home, carry_gap);
     if (d.grip.reload_start_ammo == RELOAD_AMMO_EMPTY) {
@@ -3031,8 +3034,9 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   const bool can_land = guided && (reloading || reload_pose_at) &&
                         ((aiming && d.grip.aim_reload.has_hold) || aimed_reload_carry(u, NULL));
   /* Finish the hip reach from the last displayed arm after reload clears. */
-  if (guided && !reloading && !aiming && !was_aimed && !d.grip.action && !d.fire &&
-      continue_hip_regrip(u, was_returning, approach)) {
+  const bool continues_hip = guided && !reloading && !aiming && !was_aimed && !d.grip.action &&
+                             continue_hip_regrip(u, was_returning, approach, chambered_reload);
+  if (continues_hip) {
     d.grip.aim_reload.departed = true;
     d.grip.aim_reload.forward_hip = true;
   }
@@ -3040,7 +3044,7 @@ static void reach_alone(const Units *u, const Api *a, TfpGraftLocal *carry_pose,
   const bool use_retained_pose = aiming ? d.grip.aim_reload.has_hold : carry_pose != NULL;
   const bool finish_retained = was_retained && same_grip && use_retained_pose;
   const bool canceled = !was_retained && d.fire;
-  const bool from_drawn = !reloading && (finish_retained || canceled) && can_land &&
+  const bool from_drawn = !reloading && !(continues_hip && d.fire) && (finish_retained || canceled) && can_land &&
                          reload_pose_at && d.now >= reload_pose_at && d.now - reload_pose_at <= 40;
   if (from_drawn) {
     d.grip.aim_reload.departed = true;

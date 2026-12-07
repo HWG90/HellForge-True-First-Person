@@ -2205,6 +2205,25 @@ through each reload.
 [Late-Aim comparison footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-aim-regrip-candidate.tAt8oJ/adjudicator-late-aim-before-after.mp4) ·
 [Grip solver trace](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-aim-regrip-candidate.tAt8oJ/regrip-limiters.json)
 
+
+The next build also keeps an owned hip reach active when fire
+coincides with the end of a chambered Adjudicator reload. It
+starts from the last displayed joints and finishes against the
+moving grip. In both Steady Arms settings, repeat hip shots
+stayed within one sampled update of reload exit. The palm was
+82–93 mm off the grip on the shot. It then closed the distance
+on every sampled draw and settled in 124–132 ms. The preceding
+build took 245–268 ms with a brief 7–12 mm outward movement.
+
+Four late-Aim replays on the same build settled in 139–152 ms
+with no outward movement after reload exit. One Aim-and-fire
+take fired as the reload flag cleared, about 26 ms earlier than
+its preceding take. Each test used one spare, retained the
+four fittings and stayed in native first person.
+[Hip-shot and late-Aim replays](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-hip-shot-regrip.YnNZYB/guided-regrip-comparison.json) ·
+[Hip-shot comparison footage](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-hip-shot-regrip.YnNZYB/adjudicator-hip-shot-before-after.mp4) ·
+[Grip solver trace](/home/goose/Projects/HellForge/Backports/true-first-person/.worktrees/liberator-reload-opening-rc78/work/tests/adjudicator-hip-shot-regrip.YnNZYB/regrip-limiters.json)
+
 ### Wide Bodycam scope returns and moving reloads
 
 The combined build from `00b7e33` ran the four-attachment

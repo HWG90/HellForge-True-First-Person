@@ -118,9 +118,9 @@ static bool finishes_regrip(bool release, unsigned *arrived) {
   return *arrived > 5 && d.grip.aim_reload.planted;
 }
 
-/* A short pump reach can still own the previous draw when reload clears.
- * Continue from its displayed chain as the fitted pump moves. */
-static bool pump_return_continues_from_drawn_wrist(void) {
+/* The reload can still own the last draw as a pump return or an early
+ * shot ends it. The fitted grip should move with the existing reach. */
+static bool hip_return_continues_from_drawn_wrist(bool early_shot) {
   const Units units = {0};
   TfpGraftMatrix mount = {.values = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1}};
   TfpGraftMatrix arm[3], target, drawn[3];
@@ -138,10 +138,15 @@ static bool pump_return_continues_from_drawn_wrist(void) {
     memcpy(d.grip.ik.o[joint], pose.r, sizeof pose.r);
   }
   const float approach = TFP_RELOAD_GRIP_APPROACH_M;
-  d.vis.punisher_pump = false;
-  if (continue_hip_regrip(&units, true, approach)) return false;
-  d.vis.punisher_pump = true;
-  if (continue_hip_regrip(&units, false, approach) || !continue_hip_regrip(&units, true, approach)) return false;
+  d.fire = early_shot;
+  if (continue_hip_regrip(&units, true, approach, true)) return false;
+  d.vis.punisher_pump = !early_shot;
+  d.vis.adjudicator_vertical_grip = early_shot;
+  const bool eligible = continue_hip_regrip(&units, true, approach, true);
+  const bool no_prior_return = continue_hip_regrip(&units, false, approach, true);
+  const bool empty = early_shot && continue_hip_regrip(&units, true, approach, false);
+  d.vis.punisher_pump = d.vis.adjudicator_vertical_grip = d.fire = false;
+  if (!eligible || no_prior_return || empty) return false;
   d.grip.aim_reload.departed = d.grip.aim_reload.forward_hip = true;
   const TfpGraftMatrix end = reach_wrist(lowered);
   float previous = .046f;
@@ -1472,8 +1477,8 @@ int main(void) {
     fputs("The arm redraw missed an aimed return or primed an unverified rig.\n", stderr);
     return 1;
   }
-  if (!pump_return_continues_from_drawn_wrist()) {
-    fputs("The pump grip return swung away from the last displayed wrist.\n", stderr);
+  if (!hip_return_continues_from_drawn_wrist(false) || !hip_return_continues_from_drawn_wrist(true)) {
+    fputs("The hip regrip lost its owned chain after a pump reload or an early shot.\n", stderr);
     return 1;
   }
   if (!adjudicator_continues_late_aim_return()) {
