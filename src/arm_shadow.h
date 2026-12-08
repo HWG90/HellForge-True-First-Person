@@ -7,12 +7,12 @@
  * model shadow rows: the rig's arms would cast at the camera). The third-person body keeps its own shadow (head visibility
  * forces it on) but has no arms in it. So the player's shadow has none.
  *
- * The copy: a unit of the piece's own resource (unit +0x358), spawned in the main world, its camera pass ("default") off on
+ * The copy: a unit of the piece's own resource (named by Unit.debug_name; +0x358 is 0 for armour pieces), spawned in the main world, its camera pass ("default") off on
  * every mesh and its shadow pass on, hung on the body where the game hangs the piece in third person: each node the game has
  * linked to the piece's mount (mode 2 in the low half of its link word, the mount's node in the high half) is linked to the
  * body's node of the same name (the mount's root, when the body has no such name, to the body's root), its local pose the
  * identity. So the body's own animation poses it: the shadow's arms are where the body's are, whatever the view shows. Shown
- * (Unit.set_unit_visibility) only where the piece has no shadow of its own at the body; never in the camera's pass. */
+ * (only each mesh's shadow pass is switched; the camera pass is checked every tick and kept off) only where the piece has no shadow of its own at the body; never in the camera's pass. */
 #ifndef TFP_ARM_SHADOW_H
 #define TFP_ARM_SHADOW_H
 #include "arm_graft.h"
