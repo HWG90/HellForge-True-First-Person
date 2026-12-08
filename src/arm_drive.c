@@ -71,6 +71,7 @@
 #include "profile.h"
 #include "snapshot.h"
 #include "private_arms.h"
+#include "arm_shadow.h"
 #include "vault_mount.h"
 #include "crouch_pose.h"
 #include <float.h>
@@ -7636,6 +7637,103 @@ unsigned tfp_arm_drive_private_source(uint32_t *rig, unsigned *camera_kind, uint
     if (arm && ptr(arm + L_UNIT_PARENT, &parent) && parent == object && ptr(arm + L_UNIT_EXTERNAL, &external) && external == rig_worlds) arms[n++] = d.arms[i];
   }
   return n;
+}
+/* Arm shadows (src/arm_shadow.h): the pieces, the body, their shadow bits. */
+static bool shadow_masks(uintptr_t object, bool *casts) { /* unit +0xC8 mesh count, +0xD0 mesh array (16 a row), mesh +0xDC pass mask */
+  uint32_t count;
+  uintptr_t array;
+  *casts = false;
+  if (!u32(object + 0xc8, &count) || count > 512 || !ptr(object + 0xd0, &array) || (count && !array)) return false;
+  for (uint32_t i = 0; i < count && !*casts; ++i) {
+    uintptr_t mesh;
+    uint8_t mask;
+    if (!ptr(array + 16 * (uintptr_t)i, &mesh) || !mesh || !rd(mesh + 0xdc, &mask, 1)) return false;
+    *casts = tfp_arm_shadow_casts(&mask, 1);
+  }
+  return true;
+}
+bool tfp_arm_drive_shadow_scene(TfpArmShadowScene *out) {
+  static TfpSnapshot s;
+  memset(out, 0, sizeof *out);
+  if (!d.has_host || !tfp_snapshot(mem(), TFP_SNAPSHOT_PLAYER, &s, NULL, 0)) return false;
+  const uintptr_t body = unit(s.body);
+  uintptr_t world, body_worlds;
+  if (!body || !ptr(body + L_UNIT_WORLD, &world) || !ptr(body + L_UNIT_WORLDS, &body_worlds) || !shadow_masks(body, &out->body_casts))
+    return false;
+  out->body = s.body, out->rig = s.viewmodel, out->camera_kind = s.camera_kind, out->seated = s.seated, out->world = world;
+  const Units owner = {.avatar_owner = s.avatar_owner, .avatar_index = s.avatar_index};
+  uint32_t refs[ARM_UNITS];
+  uint8_t layers[ARM_UNITS], slots[ARM_UNITS];
+  unsigned count = 0;
+  if (!arm_rows(&owner, refs, layers, slots, &count)) return false;
+  for (unsigned i = 0; i < count && out->count < 6; ++i) {
+    TfpArmShadowPiece *piece = &out->pieces[out->count++];
+    piece->ref = refs[i];
+    const uintptr_t object = unit(refs[i]);
+    uintptr_t piece_world, parent, external;
+    if (!object || !ptr(object + L_UNIT_WORLD, &piece_world) || piece_world != world || !ptr(object + L_UNIT_PARENT, &parent) ||
+        !ptr(object + L_UNIT_EXTERNAL, &external) || !u32(object + L_UNIT_NODES, &piece->nodes) || !shadow_masks(object, &piece->casts))
+      continue;
+    piece->alive = true;
+    piece->on_body = parent == body && external == body_worlds;
+  }
+  return true;
+}
+static bool shadow_names(uintptr_t object, uint32_t *names, unsigned max, unsigned *n) {
+  uint32_t count;
+  uintptr_t at;
+  if (!object || !u32(object + L_UNIT_NODES, &count) || !count || count > max || !ptr(object + L_UNIT_NAMES, &at) ||
+      !rd(at, names, count * sizeof *names)) return false;
+  *n = count;
+  return true;
+}
+bool tfp_arm_drive_shadow_map(uint32_t piece, uint32_t body, int16_t *map, unsigned max, unsigned *nodes, unsigned *linked, unsigned *missing) {
+  static uint32_t links[TFP_ARM_SHADOW_MAX_NODES], mount_names[512], body_names[512];
+  unsigned n, mount_n, body_n;
+  const uintptr_t object = unit(piece);
+  uintptr_t mount, at;
+  if (!d.has_host || !object || !ptr(object + L_UNIT_PARENT, &mount) || !mount || !u32(object + L_UNIT_NODES, &n) || !n ||
+      n > TFP_ARM_SHADOW_MAX_NODES || n > max || !ptr(object + L_UNIT_LINKS, &at) || !rd(at, links, n * sizeof *links) ||
+      !shadow_names(mount, mount_names, 512, &mount_n) || !shadow_names(unit(body), body_names, 512, &body_n))
+    return false;
+  const TfpArmShadowMap m = tfp_arm_shadow_map(links, n, mount_names, mount_n, body_names, body_n, map);
+  *nodes = n, *linked = m.linked, *missing = m.missing;
+  return true;
+}
+bool tfp_arm_drive_shadow_passes(uint32_t copy, bool *drawn, bool *casts) {
+  const uintptr_t object = unit(copy);
+  uint32_t count;
+  uintptr_t array;
+  *drawn = *casts = false;
+  if (!d.has_host || !object || !u32(object + 0xc8, &count) || !count || count > 512 || !ptr(object + 0xd0, &array) || !array) return false;
+  for (uint32_t i = 0; i < count; ++i) {
+    uintptr_t mesh;
+    uint8_t mask;
+    if (!ptr(array + 16 * (uintptr_t)i, &mesh) || !mesh || !rd(mesh + 0xdc, &mask, 1)) return false;
+    *drawn = *drawn || (mask & 1u), *casts = *casts || (mask & 2u);
+  }
+  return true;
+}
+bool tfp_arm_drive_shadow_twin(uint32_t copy, uint32_t piece) {
+  static uint32_t a[TFP_ARM_SHADOW_MAX_NODES], b[TFP_ARM_SHADOW_MAX_NODES];
+  unsigned na, nb;
+  return d.has_host && copy != piece && shadow_names(unit(copy), a, TFP_ARM_SHADOW_MAX_NODES, &na) &&
+         shadow_names(unit(piece), b, TFP_ARM_SHADOW_MAX_NODES, &nb) && na == nb && !memcmp(a, b, na * sizeof *a);
+}
+bool tfp_arm_drive_shadow_copy(uint32_t copy, uint32_t ref_body, const int16_t *map, unsigned nodes, bool *on_body, float *gap) {
+  static TfpGraftMatrix copy_worlds[TFP_ARM_SHADOW_MAX_NODES], body_worlds[512];
+  const uintptr_t object = unit(copy), body = unit(ref_body);
+  uintptr_t parent, external, worlds, matrices;
+  uint32_t n, body_n;
+  *on_body = false, *gap = -1;
+  if (!d.has_host || !object || !body || !ptr(object + L_UNIT_PARENT, &parent) || !ptr(object + L_UNIT_EXTERNAL, &external) ||
+      !ptr(body + L_UNIT_WORLDS, &matrices) || !u32(object + L_UNIT_NODES, &n) || !u32(body + L_UNIT_NODES, &body_n))
+    return false;
+  *on_body = parent == body && external == matrices;
+  if (*on_body && map && n == nodes && n <= TFP_ARM_SHADOW_MAX_NODES && body_n && body_n <= 512 && ptr(object + L_UNIT_WORLDS, &worlds) &&
+      rd(worlds, copy_worlds, n * sizeof *copy_worlds) && rd(matrices, body_worlds, body_n * sizeof *body_worlds))
+    *gap = tfp_arm_shadow_gap(copy_worlds, body_worlds, map, n, body_n);
+  return true;
 }
 bool tfp_arm_drive_keep_written(void) {
   const bool keep = d.reach_keep && d.owned && d.own_reach && !(d.owned & VAULT_ROOT_BIT);
