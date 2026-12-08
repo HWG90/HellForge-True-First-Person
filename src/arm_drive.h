@@ -582,7 +582,6 @@ typedef struct TfpArmShadowPiece {
   uint32_t ref;           /* the piece's reference (0: none in this slot) */
   bool alive;             /* resolved in the unit registry, in the body's world */
   bool on_body, casts;    /* hung on the body (parent +0x1D0, its external worlds the body's); any mesh with the shadow pass */
-  uint64_t resource;      /* unit +0x358: what a copy is spawned from */
   uint32_t nodes;
 } TfpArmShadowPiece;
 typedef struct TfpArmShadowScene {
@@ -599,6 +598,11 @@ bool tfp_arm_drive_shadow_map(uint32_t piece, uint32_t body, int16_t *map, unsig
 /* A copy as it is: alive, hung on the body (parent the body, external worlds the body's), and the readback's gap (metres,
  * src/arm_shadow.h tfp_arm_shadow_gap; -1 when not compared). */
 bool tfp_arm_drive_shadow_copy(uint32_t copy, uint32_t body, const int16_t *map, unsigned nodes, bool *on_body, float *gap);
+/* The copy's pass bits: drawn, any mesh in the camera's pass (bit 1); casts, any in the shadow pass (bit 2). false: unreadable. */
+bool tfp_arm_drive_shadow_passes(uint32_t copy, bool *drawn, bool *casts);
+/* A freshly spawned copy is the piece's twin: the same node count and the same node names in the same order. Checked before
+ * anything is linked: World.link_unit and Unit.set_local_pose on a node the unit does not have fault in the engine. */
+bool tfp_arm_drive_shadow_twin(uint32_t copy, uint32_t piece);
 #define TFP_REACH_SHOULDER_EYE {-.15, -.02, -.32}
 #define TFP_REACH_SHOULDER_ANCHORED true
 /* Round 70: the defaults (the feel build's reach_try.txt changes them live, a test) */

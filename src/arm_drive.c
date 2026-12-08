@@ -7672,8 +7672,7 @@ bool tfp_arm_drive_shadow_scene(TfpArmShadowScene *out) {
     const uintptr_t object = unit(refs[i]);
     uintptr_t piece_world, parent, external;
     if (!object || !ptr(object + L_UNIT_WORLD, &piece_world) || piece_world != world || !ptr(object + L_UNIT_PARENT, &parent) ||
-        !ptr(object + L_UNIT_EXTERNAL, &external) || !rd(object + L_UNIT_RESOURCE, &piece->resource, 8) ||
-        !u32(object + L_UNIT_NODES, &piece->nodes) || !shadow_masks(object, &piece->casts))
+        !ptr(object + L_UNIT_EXTERNAL, &external) || !u32(object + L_UNIT_NODES, &piece->nodes) || !shadow_masks(object, &piece->casts))
       continue;
     piece->alive = true;
     piece->on_body = parent == body && external == body_worlds;
@@ -7700,6 +7699,26 @@ bool tfp_arm_drive_shadow_map(uint32_t piece, uint32_t body, int16_t *map, unsig
   const TfpArmShadowMap m = tfp_arm_shadow_map(links, n, mount_names, mount_n, body_names, body_n, map);
   *nodes = n, *linked = m.linked, *missing = m.missing;
   return true;
+}
+bool tfp_arm_drive_shadow_passes(uint32_t copy, bool *drawn, bool *casts) {
+  const uintptr_t object = unit(copy);
+  uint32_t count;
+  uintptr_t array;
+  *drawn = *casts = false;
+  if (!d.has_host || !object || !u32(object + 0xc8, &count) || !count || count > 512 || !ptr(object + 0xd0, &array) || !array) return false;
+  for (uint32_t i = 0; i < count; ++i) {
+    uintptr_t mesh;
+    uint8_t mask;
+    if (!ptr(array + 16 * (uintptr_t)i, &mesh) || !mesh || !rd(mesh + 0xdc, &mask, 1)) return false;
+    *drawn = *drawn || (mask & 1u), *casts = *casts || (mask & 2u);
+  }
+  return true;
+}
+bool tfp_arm_drive_shadow_twin(uint32_t copy, uint32_t piece) {
+  static uint32_t a[TFP_ARM_SHADOW_MAX_NODES], b[TFP_ARM_SHADOW_MAX_NODES];
+  unsigned na, nb;
+  return d.has_host && copy != piece && shadow_names(unit(copy), a, TFP_ARM_SHADOW_MAX_NODES, &na) &&
+         shadow_names(unit(piece), b, TFP_ARM_SHADOW_MAX_NODES, &nb) && na == nb && !memcmp(a, b, na * sizeof *a);
 }
 bool tfp_arm_drive_shadow_copy(uint32_t copy, uint32_t ref_body, const int16_t *map, unsigned nodes, bool *on_body, float *gap) {
   static TfpGraftMatrix copy_worlds[TFP_ARM_SHADOW_MAX_NODES], body_worlds[512];

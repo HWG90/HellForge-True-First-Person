@@ -1630,7 +1630,7 @@ static struct {
   bool off, told_off;
   ArmShadowCopy copies[TFP_ARM_SHADOW_PIECES];
   uint64_t retry_at[TFP_ARM_SHADOW_PIECES];
-  uint64_t spawns, destroys, shows, hides, errors;
+  uint64_t spawns, destroys, shows, hides, errors, redrawn;
   float gap;
 } as;
 static void as_fail(const char *what) {
@@ -1648,8 +1648,31 @@ static void as_destroy(ArmShadowCopy *c, bool alive) {
   memset(c, 0, sizeof *c);
   as.destroys++;
 }
+/* The piece's unit resource: its debug name "#ID[<16 hex digits>]" (the name World.units' units carry in this build). */
+static bool as_resource(uint32_t ref, uint64_t *resource) {
+  char name[64] = "";
+  unsigned long long value = 0;
+  char tail = 0;
+  if (!eng_call("Unit.debug_name", "l>s", pa_handle(ref), name, sizeof name)) { as_fail("Unit.debug_name"); return false; }
+  if (strlen(name) != 21 || sscanf(name, "#ID[%16llx%c", &value, &tail) != 2 || tail != ']' || !value) {
+    as.errors++;
+    if (as.errors <= 20) say("Arm shadows: piece %#x: its debug name \"%s\" names no resource", ref, name);
+    return false;
+  }
+  *resource = value;
+  return true;
+}
+/* One pass on every mesh of a copy. Never Unit.set_unit_visibility: showing a unit switches every pass of every mesh back on, the
+ * camera's too (in the game: the copy's grey arms drawn over the first-person arms). */
+static bool as_pass(uint32_t copy, const char *pass, bool on) {
+  const int meshes = pa_meshes(copy);
+  for (int index = 1; index <= meshes; ++index)
+    if (!eng_call("Unit.set_mesh_visibility", "lnbs", pa_handle(copy), (double)index, on ? 1 : 0, pass)) { as_fail("Unit.set_mesh_visibility"); return false; }
+  return meshes > 0;
+}
 static bool as_spawn(ArmShadowCopy *c, const TfpArmShadowScene *sc, const TfpArmShadowPiece *piece) {
-  ArmShadowCopy made = {.source = piece->ref, .body = sc->body, .resource = piece->resource, .world = sc->world};
+  ArmShadowCopy made = {.source = piece->ref, .body = sc->body, .world = sc->world};
+  if (!as_resource(piece->ref, &made.resource)) return false;
   if (!tfp_arm_drive_shadow_map(piece->ref, sc->body, made.map, TFP_ARM_SHADOW_MAX_NODES, &made.nodes, &made.linked, &made.missing) ||
       !made.linked) {
     as.errors++;
@@ -1659,7 +1682,7 @@ static bool as_spawn(ArmShadowCopy *c, const TfpArmShadowScene *sc, const TfpArm
   EngRef world = 0, unit = 0, identity = 0;
   static const float origin[3] = {0, 0, 0}, turn[4] = {0, 0, 0, 1};
   if (!eng_call("Application.main_world", ">r", &world) || !world) { as_fail("Application.main_world"); return false; }
-  const bool spawned = eng_call("World.spawn_unit", "ruvq>r", world, piece->resource, origin, turn, &unit) && unit;
+  const bool spawned = eng_call("World.spawn_unit", "ruvq>r", world, made.resource, origin, turn, &unit) && unit;
   const uintptr_t handle = spawned ? eng_pointer(unit) : 0;
   eng_unref(&unit);
   if (!spawned || (handle & 3) != 1 || (handle >> 2) >= UINT32_MAX) {
@@ -1671,15 +1694,22 @@ static bool as_spawn(ArmShadowCopy *c, const TfpArmShadowScene *sc, const TfpArm
   made.copy = (uint32_t)(handle >> 2);
   *c = made;
   as.spawns++;
-  /* hidden while it is made; its camera pass off for good, its shadow pass on */
-  if (!eng_call("Unit.set_unit_visibility", "lb", pa_handle(c->copy), 0)) as_fail("Unit.set_unit_visibility");
+  if (!tfp_arm_drive_shadow_twin(c->copy, c->source)) { /* not the piece's twin: never linked, never shown */
+    say("Arm shadows: piece %#x: the unit spawned from %#llx (%u) is not its twin (node count or names differ); destroyed", c->source,
+        (unsigned long long)c->resource, c->copy);
+    eng_unref(&world);
+    as_destroy(c, true);
+    as.errors++;
+    return false;
+  }
+  /* hidden while it is made: both passes off; the camera's stays off for good, the shadow's is what shows and hides it */
   int has = 0;
   if (eng_call("Unit.has_animation_state_machine", "l>b", pa_handle(c->copy), &has) && has &&
       !eng_call("Unit.disable_animation_state_machine", "l", pa_handle(c->copy))) as_fail("Unit.disable_animation_state_machine");
   const int meshes = pa_meshes(c->copy);
-  for (int index = 1; index <= meshes; ++index)
-    if (!eng_call("Unit.set_mesh_visibility", "lnbs", pa_handle(c->copy), (double)index, 0, "default") ||
-        !eng_call("Unit.set_mesh_visibility", "lnbs", pa_handle(c->copy), (double)index, 1, "shadow_caster")) { as_fail("Unit.set_mesh_visibility"); break; }
+  bool drawn = true, casts = true;
+  const bool passes = as_pass(c->copy, "default", false) && as_pass(c->copy, "shadow_caster", false) &&
+                      tfp_arm_drive_shadow_passes(c->copy, &drawn, &casts) && !drawn && !casts;
   unsigned links = 0;
   if (!eng_call("Matrix4x4.identity", ">r", &identity) || !identity) as_fail("Matrix4x4.identity");
   else
@@ -1693,7 +1723,8 @@ static bool as_spawn(ArmShadowCopy *c, const TfpArmShadowScene *sc, const TfpArm
   eng_unref(&world);
   say("Arm shadows: piece %#x (resource %#llx, %u nodes): copy %u spawned, %d meshes shadow only, %u of %u mounted nodes hung on the "
       "body %u (%u with no body node)", c->source, (unsigned long long)c->resource, c->nodes, c->copy, meshes, links, c->linked, c->body, c->missing);
-  if (links == c->linked && meshes > 0) return true;
+  if (links == c->linked && meshes > 0 && passes) return true;
+  if (!passes) say("Arm shadows: copy %u: its passes did not read back off (camera %d, shadow %d)", c->copy, drawn, casts);
   as_destroy(c, true); /* half made: never shown */
   return false;
 }
@@ -1726,7 +1757,7 @@ static void arm_shadow_tick(uint64_t now) {
     const TfpArmShadowPiece *piece = known && i < sc.count ? &sc.pieces[i] : NULL;
     const bool source = piece && piece->alive && piece->ref;
     const bool have = c->copy != 0, alive = have && pa_alive(c->copy);
-    const bool same = source && c->source == piece->ref && c->body == sc.body && c->world == sc.world && c->resource == piece->resource;
+    const bool same = source && c->source == piece->ref && c->body == sc.body && c->world == sc.world;
     switch (tfp_arm_shadow_step(view && known, source, source && !piece->on_body, have, alive, same)) {
     case TFP_ARM_SHADOW_SPAWN:
       if (now >= as.retry_at[i] && !as_spawn(c, &sc, piece)) as.retry_at[i] = now + 1000;
@@ -1746,9 +1777,15 @@ static void arm_shadow_tick(uint64_t now) {
                                  .copy_alive = true, .copy_on_body = on_body};
     const bool show = tfp_arm_shadow_shown(&f);
     shown += show;
-    if (show != c->shown) {
-      if (!eng_call("Unit.set_unit_visibility", "lb", pa_handle(c->copy), show ? 1 : 0)) as_fail("Unit.set_unit_visibility");
-      else {
+    bool drawn = false, casts = false;
+    if (tfp_arm_drive_shadow_passes(c->copy, &drawn, &casts) && drawn) { /* something showed it to the camera: off again */
+      as.redrawn++;
+      if (as.redrawn <= 20) say("Arm shadows: copy %u was in the camera's pass; taken out again", c->copy);
+      as_pass(c->copy, "default", false);
+    }
+    if (show != c->shown || casts != show) {
+      if (!as_pass(c->copy, "shadow_caster", show)) as.errors++;
+      else if (show != c->shown) {
         c->shown = show;
         show ? as.shows++ : as.hides++;
         say("Arm shadows: copy %u of piece %#x %s (kind %u: the piece %s, %s; the body %s)", c->copy, c->source, show ? "casts" : "hidden",
@@ -1760,8 +1797,9 @@ static void arm_shadow_tick(uint64_t now) {
   if (copies && now >= next_line) {
     next_line = now + 1000;
     say("Arm shadows: %u copies, %u casting; readback at most %.6f m from the body's nodes; %llu spawns, %llu destroyed, %llu shown, "
-        "%llu hidden, %llu errors", copies, shown, (double)as.gap, (unsigned long long)as.spawns, (unsigned long long)as.destroys,
-        (unsigned long long)as.shows, (unsigned long long)as.hides, (unsigned long long)as.errors);
+        "%llu hidden, %llu taken out of the camera's pass again, %llu errors", copies, shown, (double)as.gap, (unsigned long long)as.spawns,
+        (unsigned long long)as.destroys, (unsigned long long)as.shows, (unsigned long long)as.hides, (unsigned long long)as.redrawn,
+        (unsigned long long)as.errors);
     as.gap = 0;
   }
 }
