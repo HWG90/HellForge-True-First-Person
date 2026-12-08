@@ -50,10 +50,19 @@ int main(void) {
   const TfpActionGearRow *evictor = tfp_action_gear_find(tfp_action_gear, TFP_ACTION_GEAR_COUNT, "fe53b97b32446e00");
   CHECK(evictor && !strcmp(evictor->name, "GL-15 Evictor") && !tfp_action_weapon_info(&catalogue, "fe53b97b32446e00"));
   CHECK(tfp_ew_describe(NULL, evictor, "fe53b97b32446e00", name, sizeof name) == TFP_EW_PRIMARY && !strcmp(name, "GL-15 Evictor"));
-  const TfpActionGearRow *unnamed = tfp_action_gear_find(tfp_action_gear, TFP_ACTION_GEAR_COUNT, "F4585F2A735109B8");
-  CHECK(unnamed && unnamed->id == 1639485025u);
-  CHECK(tfp_ew_describe(NULL, unnamed, "f4585f2a735109b8", name, sizeof name) == TFP_EW_PRIMARY
-        && !strcmp(name, "Unknown weapon (f4585f2a735109b8)"));
+  /* editor-polish (0.7.3.1 candidate check): the kit's "Item 1639485025" is a real weapon. Its unit type b80951732a5f58f4 is
+   * content/fac_helldivers/equipment/primary_weapons/assault_rifle_legacy (the game's equipment packages), the AR-23L
+   * Liberator Legacy that the "AR-23L Liberator Legacy" HellForge mod turns on: named, under Primary. */
+  const TfpActionGearRow *legacy = tfp_action_gear_find(tfp_action_gear, TFP_ACTION_GEAR_COUNT, "F4585F2A735109B8");
+  CHECK(legacy && legacy->id == 1639485025u && !strcmp(legacy->name, "Item 1639485025"));
+  CHECK(tfp_ew_describe(NULL, legacy, "f4585f2a735109b8", name, sizeof name) == TFP_EW_PRIMARY && !strcmp(name, "AR-23L Liberator Legacy"));
+  CHECK(tfp_ew_gear_name(legacy, "f4585f2a735109b8") && !strcmp(tfp_ew_gear_name(legacy, "f4585f2a735109b8"), "AR-23L Liberator Legacy"));
+  /* a row the kit has no real name for, and nothing names: "Unknown weapon (key)" under its slot */
+  const TfpActionGearRow *unnamed = tfp_action_gear_find(tfp_action_gear, TFP_ACTION_GEAR_COUNT, "594b6384f4def241");
+  CHECK(unnamed && unnamed->id == 3800614722u && !tfp_ew_gear_name(unnamed, "594b6384f4def241"));
+  CHECK(tfp_ew_describe(NULL, unnamed, "594b6384f4def241", name, sizeof name) == TFP_EW_PRIMARY
+        && !strcmp(name, "Unknown weapon (594b6384f4def241)"));
+  CHECK(tfp_ew_gear_name(evictor, "fe53b97b32446e00") && !strcmp(tfp_ew_gear_name(evictor, "fe53b97b32446e00"), "GL-15 Evictor") && !tfp_ew_gear_name(NULL, "fe53b97b32446e00"));
   CHECK(!tfp_action_gear_find(tfp_action_gear, TFP_ACTION_GEAR_COUNT, "0123456789abcdef") && !tfp_action_gear_find(tfp_action_gear, TFP_ACTION_GEAR_COUNT, NULL)
         && !tfp_action_gear_find(NULL, 0, "fe53b97b32446e00") && !tfp_action_gear_find(tfp_action_gear, TFP_ACTION_GEAR_COUNT, "fe53b97b"));
   CHECK(tfp_ew_describe(NULL, NULL, "0123456789abcdef", name, sizeof name) == TFP_EW_OTHER && !strcmp(name, "Unknown weapon (0123456789abcdef)"));
@@ -118,8 +127,9 @@ int main(void) {
   double wheel = 0;
   tfp_ew_sort(list, count, "k-senator");
   const TfpEwBox box = tfp_ew_box(1920, 1080);
-  CHECK(box.has && box.x == 24 && box.y == 24 && box.w == 320 && box.y + box.h == 1080 - 344 && box.visible >= 20);
-  CHECK(box.y + box.h < 1080 - 314 - 20);                                                          /* under the editor's (0.7.2: taller) panel and its footer line */
+  CHECK(box.has && box.x == 24 && box.y == 24 && box.w == 320 && box.y + box.h == 1080 - 358 && box.visible >= 20);
+  /* under the editor's panel, which (editor-polish) holds its footer line: 314 high from 1080 - 338, 20 clear of it */
+  CHECK(box.y + box.h <= 1080 - 338 - 20);
   n = tfp_ew_frame(&view, list, count, 1920, 1080, 1000, 500, false, &wheel, items, TFP_EW_COMMANDS);
   CHECK(n == 1 + 1 + 11 + 4);                                                                      /* panel, title, a text a row, a field a header */
   CHECK(!items[0].is_text && items[0].color == TFP_ED_COLOR_PANEL && items[0].x == box.x && items[0].h == box.h);

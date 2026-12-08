@@ -52,6 +52,9 @@ static TfpEdPlace hand_before[2];
 static TfpEdPlace hand_saved[2], hand_preview, hand_written;
 static int hand_calls, hand_saves;
 static char hand_action[16];
+/* editor-polish: the weapon's name for the title (TFP_ED_S_WEAPON_NAME) */
+static bool name_known = true;
+static int name_calls;
 
 static TfpEdPlace place(double x, double y, double z) {
   TfpEdPlace p = {{true, true, true, true, true, true}, {x, y, z, 0, 0, 0}};
@@ -115,6 +118,10 @@ static bool ed_call(void *user, TfpEdCall which, const TfpEdArgs *a, TfpEdReply 
       r->a.kind = TFP_ED_TRUE;
       return true;
     case TFP_ED_S_HAND_ROLLBACK: hand_calls++; note("hand_rollback"); memcpy(hand_saved, hand_before, sizeof hand_saved); r->a.kind = TFP_ED_TRUE; return true;
+    case TFP_ED_S_WEAPON_NAME:
+      name_calls++;
+      if (name_known && a->key.kind == TFP_ED_TEXT && !strcmp(a->key.s, "5fecab819f96a3e8")) { r->a.kind = TFP_ED_TEXT; snprintf(r->a.s, sizeof r->a.s, "BR-14 Adjudicator"); }
+      return true;
     case TFP_ED_A_IS_OPEN: r->a.kind = TFP_ED_FALSE; return true;
     case TFP_ED_A_INPUT_STATUS: r->a.kind = TFP_ED_TABLE; return true;
     case TFP_ED_A_RESOLUTION: r->a.kind = r->b.kind = TFP_ED_NUMBER; r->a.n = 1920; r->b.n = 1080; return true;
@@ -204,7 +211,31 @@ int main(void) {
   for (int i = 0; i < ndrawn; i++) CHECK(drawn[i].color >= TFP_ED_COLOR_PANEL && drawn[i].color <= TFP_ED_COLOR_DANGER);
   for (int i = 0; i < ndrawn; i++)   /* every item inside the frame and the panel above the saved-placements list (src/editor_weapons.h) */
     CHECK(drawn[i].x >= 0 && drawn[i].y >= 0 && drawn[i].x + drawn[i].w <= 1920 && drawn[i].y + drawn[i].h <= 1080);
-  CHECK(!drawn[0].is_text && drawn[0].color == TFP_ED_COLOR_PANEL && drawn[0].y >= 1080 - 344 + 20);
+  CHECK(!drawn[0].is_text && drawn[0].color == TFP_ED_COLOR_PANEL && drawn[0].y >= 1080 - 358 + 20);
+  {   /* the panel where src/mod_editor.c lays the overlay host's window before the first frame */
+    double r[4];
+    tfp_editor_panel_rect(1920, 1080, true, r);
+    CHECK(drawn[0].x == r[0] && drawn[0].y == r[1] && drawn[0].w == r[2] && drawn[0].h == r[3]);
+  }
+  /* editor-polish (0.7.3.1 candidate check, editor-panels-sheet.png): the footer line ("Save weapon / all: ...") drew
+   * under the panel's bottom edge, outside its background. It is the last item and lies inside the panel now, clear of
+   * the second row of buttons; every text item does. */
+  {
+    const TfpEdCommand *panel = &drawn[0], *footer = &drawn[ndrawn - 1];
+    CHECK(footer->is_text && strstr(footer->text, "Save weapon / all") && footer->color == TFP_ED_COLOR_ACCENT);
+    for (int i = 1; i < ndrawn; i++)
+      if (drawn[i].is_text)
+        CHECK(drawn[i].x >= panel->x && drawn[i].y >= panel->y && drawn[i].y + drawn[i].size <= panel->y + panel->h);
+    const TfpEdCommand *undo = button_of(text_of("Undo (0)"));
+    CHECK(undo && footer->y + footer->size <= undo->y);
+  }
+  /* editor-polish: the title names the weapon in hands as the list does (the host's TFP_ED_S_WEAPON_NAME), its key only
+   * when no name is known; the name is asked once for the key, not every frame */
+  CHECK(text_of("WEAPON PLACEMENT  BR-14 Adjudicator") && !text_with("[5fecab819f96a3e8]"));
+  CHECK(text_of("WEAPON PLACEMENT  BR-14 Adjudicator")->color == TFP_ED_COLOR_ACCENT);
+  CHECK(name_calls == 1);
+  frames(30);
+  CHECK(name_calls == 1);
 
   /* Reset: the first press only arms it. */
   press("Reset");
@@ -474,9 +505,13 @@ int main(void) {
   }
   key(27); tfp_editor_free(ed);
   hand_inert = false;
+  /* no name known: the key, as before */
+  name_known = false; name_calls = 0;
+  open_editor(); CHECK(text_of("WEAPON PLACEMENT  [5fecab819f96a3e8]") && name_calls == 1); key(27); tfp_editor_free(ed);
+  name_known = true;
   /* retail's editor never asks, whatever the host offers */
-  hardened = false; hand_calls = 0;
-  open_editor(); CHECK(!text_with("Edit:") && hand_calls == 0); key(27); tfp_editor_free(ed);
+  hardened = false; hand_calls = 0; name_calls = 0;
+  open_editor(); CHECK(!text_with("Edit:") && hand_calls == 0 && name_calls == 0 && text_of("WEAPON PLACEMENT  [5fecab819f96a3e8]")); key(27); tfp_editor_free(ed);
 
   printf("editor safety: %u checks passed (confirmations, undo, export and import, Restore backup, focus pause, coarse and fine steps, the support hand and its footer)\n", checks);
   return 0;

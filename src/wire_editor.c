@@ -148,10 +148,11 @@ static void namer(void *user, const char *key, const char **name, const char **c
   const TfpActionCatalogue *catalogue = tfp_wire_settings_catalogue(st->w);
   const TfpActionWeapon *info = catalogue ? tfp_action_weapon_info(catalogue, key) : NULL;
   const TfpActionGearRow *row = info ? NULL : tfp_wire_settings_gear_row(key);
-  /* The export names a weapon the gear table names too (the GL-15 Evictor); an unnamed row keeps its key (NULL). */
-  const bool named = row && row->name && strncmp(row->name, "Item ", 5) && strncmp(row->name, "Unidentified", 12);
+  /* The export names a weapon as the editor's list does (the GL-15 Evictor, the AR-23L Liberator Legacy:
+   * tfp_ew_gear_name); an unnamed row keeps its key (NULL). */
+  const char *real = tfp_ew_gear_name(row, key);
   const TfpEwGroup group = tfp_ew_group_of_kind(info ? info->kind : row ? row->kind : 0);
-  *name = info && info->name ? info->name : !strcmp(key, "__all") ? "All weapons (shared)" : named ? row->name : NULL;
+  *name = info && info->name ? info->name : !strcmp(key, "__all") ? "All weapons (shared)" : real;
   *category = labels[group];
   *rank = (int)group;
 }
@@ -501,6 +502,19 @@ static bool host_call(void *user, TfpEdCall which, const TfpEdArgs *a, TfpEdRepl
     case TFP_ED_I_FOCUSED: reply->a.kind = st->p.focused(st->p.user) ? TFP_ED_TRUE : TFP_ED_FALSE; return true;
     case TFP_ED_V_DRAW: list_show(st); st->p.draw(st->p.user, a->commands, a->ncommands); return true;
     case TFP_ED_V_RELEASE: list_hide(st); st->p.draw(st->p.user, NULL, 0); return true;   /* nothing left to draw */
+    case TFP_ED_S_WEAPON_NAME: {   /* editor-polish: the title names the weapon as the list does; no name: nil (the title shows the key) */
+      char key[TFP_EW_KEY], name[TFP_EW_NAME];
+      if (a->key.kind != TFP_ED_TEXT || !a->key.s[0]) return true;
+      snprintf(key, sizeof key, "%.*s", TFP_EW_KEY - 1, a->key.s);
+      for (char *c = key; *c; c++) *c = (char)tfp_ew_fold((unsigned char)*c);
+      const TfpActionCatalogue *catalogue = tfp_wire_settings_catalogue(w);
+      const TfpActionWeapon *info = catalogue ? tfp_action_weapon_info(catalogue, key) : NULL;
+      if (info && info->name && *info->name) snprintf(name, sizeof name, "%s", info->name);
+      else if (!tfp_ew_gear_name(tfp_wire_settings_gear_row(key), key)) return true;
+      else snprintf(name, sizeof name, "%s", tfp_ew_gear_name(tfp_wire_settings_gear_row(key), key));
+      ed_text(&reply->a, name, strlen(name));
+      return true;
+    }
     case TFP_ED_S_SNAPSHOT: snapshot(st, a->text, reply); return true;
     case TFP_ED_S_RESTORE: restore(st, a->number, reply); return true;
     case TFP_ED_S_EXPORT: export_file(st, a->flag, &a->key, reply); return true;

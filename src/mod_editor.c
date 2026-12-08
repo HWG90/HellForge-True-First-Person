@@ -31,7 +31,12 @@ static struct {
   bool has_weapons, list_press;   /* list_press: the left button's press began on the list, so it is not the editor's */
   TfpEwWeapon weapons[TFP_EW_MAX];
   int weapon_count;
+  /* editor-polish: the host's window lies on the editor's panel (place_window); what was last asked, in its logical
+   * pixels, and the host's interface scale of the last frame (0: none drawn yet) */
+  bool placed;
+  float place[4], ui_scale;
 } shared;
+static bool placeable;   /* the host places windows (set_panel_rect, API 9): the window is not auto-sized */
 static TfpEwView list_view;   /* the render thread's: what is folded and scrolled, for the session (until this DLL is loaded again) */
 
 /* ---- the render thread ---- */
@@ -72,6 +77,20 @@ static void paint(const OvFrame *frame, const TfpEdCommand *local, int count, fl
     }
   }
 }
+/* editor-polish: the host's own window for the panel is empty and transparent, but ImGui still draws its 1 px border; left
+ * auto-sized at the host's first-use place it was a small rounded square beside the editor (0.7.3.1 candidate check).
+ * It is laid exactly on the editor's panel instead, its border under the panel's own. x, y, w, h: pixels from the top
+ * left; scale: the host's interface scale. Under the lock: true when the place is new and `out` is to be asked of the
+ * host (outside the lock); asked again only when the panel moves. */
+static bool place_window(float x, float y, float w, float h, float scale, float out[4]) {
+  if (!placeable || !(scale > 0) || !(w > 0) || !(h > 0)) return false;
+  const float logical[4] = {x / scale, y / scale, w / scale, h / scale};
+  if (shared.placed && !memcmp(logical, shared.place, sizeof logical)) return false;
+  memcpy(shared.place, logical, sizeof logical);
+  memcpy(out, logical, sizeof logical);
+  shared.placed = true;
+  return true;
+}
 static void draw(const OvFrame *frame, void *user) {
   static TfpEdCommand local[TFP_ED_COMMANDS], list_local[TFP_EW_COMMANDS];
   int count, list_count = 0;
@@ -89,6 +108,14 @@ static void draw(const OvFrame *frame, void *user) {
   for (size_t i = 0; i < sizeof KEYS / sizeof KEYS[0]; i++) shared.key[KEYS[i]] = ov->key_down(KEYS[i]) != 0;
   count = shared.count;
   memcpy(local, shared.commands, sizeof local[0] * (size_t)count);
+  shared.ui_scale = frame->scale;
+  float place[4];
+  bool replace = false;
+  for (int i = 0; i < count && !replace; i++)   /* the editor's panel: its first panel rectangle */
+    if (!local[i].is_text && local[i].color == TFP_ED_COLOR_PANEL) {
+      replace = place_window((float)local[i].x, frame->height - (float)(local[i].y + local[i].h), (float)local[i].w, (float)local[i].h, frame->scale, place);
+      break;
+    }
   /* Round 53: the list of saved placements under the editor's panel, while the editor draws. A click on a header folds
    * it; a press that began on the list and the wheel over it stay the list's (the editor would move the weapon). */
   if (count && shared.has_weapons)
@@ -99,6 +126,7 @@ static void draw(const OvFrame *frame, void *user) {
   shared.wheel += wheel;
   shared.dt += frame->delta;
   ReleaseSRWLockExclusive(&lock);
+  if (replace) ov->set_panel_rect(panel, place[0], place[1], place[2], place[3]);   /* from the next frame */
   if (!count) return;
   ov->draw_layer(OV_LAYER_FOREGROUND);
   paint(frame, local, count, x, y);
@@ -111,13 +139,25 @@ static bool p_available(void *u) { (void)u; return panel != NULL && !Interlocked
 static bool p_menu_close(void *u) { (void)u; return tfp_mod_menu_close(); }
 static bool p_menu_is_open(void *u) { (void)u; return tfp_mod_menu_is_open(); }
 static bool p_busy(void *u) { (void)u; return ov && ov->look_capture && ov->look_capture(); }
+static bool p_resolution(void *u, double *width, double *height);
 static bool p_acquire(void *u) {
   if (!p_available(u)) return false;
+  double width = 0, height = 0;
+  float place[4];
+  bool replace = false;
+  const bool sized = placeable && p_resolution(u, &width, &height) && width > 0 && height > 0;
   AcquireSRWLockExclusive(&lock);
+  if (sized) {   /* editor-polish: the window on the (hardened) panel before it opens, not at the host's first-use place */
+    double r[4];
+    tfp_editor_panel_rect(width, height, true, r);
+    const float scale = shared.ui_scale > 0 ? shared.ui_scale : (float)(height / 1080);
+    replace = place_window((float)r[0], (float)(height - (r[1] + r[3])), (float)r[2], (float)r[3], scale, place);
+  }
   shared.have_frame = false; shared.wheel = shared.dt = 0; shared.count = 0;
   shared.has_weapons = shared.list_press = false; shared.weapon_count = 0;   /* the binder hands the list over at the first drawn frame */
   memset(shared.button, 0, sizeof shared.button); memset(shared.key, 0, sizeof shared.key);
   ReleaseSRWLockExclusive(&lock);
+  if (replace) ov->set_panel_rect(panel, place[0], place[1], place[2], place[3]);
   ov->set_open(panel, 1);   /* the host takes the game's input and shows its cursor while a window is open */
   return ov->is_open(panel) != 0;
 }
@@ -222,12 +262,15 @@ void tfp_mod_editor_tick(const HfApi *hf, HfMod *mod, int editor_key) {
     return;
   }
   ov = host;
+  /* editor-polish: a host that places windows (API 9) gets a window that is not auto-sized, laid on the editor's panel */
+  placeable = host->version >= 9 && host->size >= offsetof(OvApi, set_panel_rect) + sizeof host->set_panel_rect && host->set_panel_rect;
   /* The host cannot take a panel out and refuses a second one with the same id, and a replaced build of this
    * mod leaves its panel behind: every load registers under an id of its own. */
   char id[96];
   snprintf(id, sizeof id, "goose.true-first-person/placement@%lx-%llx", (unsigned long)GetCurrentProcessId(), (unsigned long long)now);
   OvPanelDef def = {sizeof def, id, "True First Person: placement", OV_PANEL_WINDOW, 0,
-                    OV_WINDOW_NO_RESIZE | OV_WINDOW_AUTO_SIZE | OV_WINDOW_NO_TITLE | OV_WINDOW_NO_SCROLLBAR | OV_WINDOW_NO_MOVE, 0, 0, draw, NULL};
+                    OV_WINDOW_NO_RESIZE | (placeable ? 0 : OV_WINDOW_AUTO_SIZE) | OV_WINDOW_NO_TITLE | OV_WINDOW_NO_SCROLLBAR | OV_WINDOW_NO_MOVE, 0, 0,
+                    draw, NULL};
   /* round 57: the start-up breadcrumb (src/start_trace.h); skipped this start: no panel, no editor */
   if (!tfp_start_begin(TFP_START_EDITOR_PANEL)) {
     gave_up = true;

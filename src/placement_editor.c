@@ -60,6 +60,9 @@ struct TfpEditor {
    * (taken back on closing); hand_original: what is saved for this weapon and action. */
   bool hand_ok, hand_mode, hand_shown;
   TfpEdPlace hand_draft, hand_original;
+  /* editor-polish (hardened only): the title's weapon name (TFP_ED_S_WEAPON_NAME), asked once for named_key; "" none known */
+  bool has_named;
+  char named_key[200], weapon_name[200];
 };
 static const double EDIT_GAP_S = .3;
 #define TFP_ED_HAND_INERT_TEXT "Align left hand to grip is off: the hand's offset does nothing"
@@ -291,6 +294,7 @@ static TfpEdResult release_all(TfpEditor *e) {   /* :107-136 */
   e->weapon_key = e->weapon_owner = nil();
   e->input_owned = e->placement_owned = false;
   e->hand_ok = e->hand_mode = false;
+  e->has_named = false;
   e->drag.has = e->panel.has = false; e->has_buttons = false;
   e->has_rotation_drag = false; e->right_held = false; e->has_middle_drag = false; e->middle_held = false;
   e->phase = IDLE;
@@ -338,6 +342,23 @@ static const char *armed_name(int button) {
   }
 }
 
+/* editor-polish: the name of the weapon being edited, or NULL (none known, or no key). Asked of the host once for each
+ * key: the title is drawn every frame, the name changes only with the key. */
+static const char *weapon_name(TfpEditor *e) {
+  char key[224];
+  if (e->weapon_key.kind != TFP_ED_TEXT || !e->weapon_key.s[0]) return NULL;
+  snprintf(key, sizeof key, "%s", e->weapon_key.s);
+  if (!e->has_named || strcmp(key, e->named_key)) {
+    TfpEdArgs a; TfpEdReply r;
+    memset(&a, 0, sizeof a);
+    a.key = e->weapon_key;
+    plain(e, TFP_ED_S_WEAPON_NAME, &a, &r);
+    e->has_named = true;
+    set_text(e->named_key, sizeof e->named_key, key);
+    set_text(e->weapon_name, sizeof e->weapon_name, r.a.kind == TFP_ED_TEXT ? r.a.s : "");
+  }
+  return e->weapon_name[0] ? e->weapon_name : NULL;
+}
 /* draw(w, h) (:147-190). false: *why is retail's second result. The hardened editor (0.7.2) draws a taller panel: its
  * own help, a two-line status, the armed button as "Confirm?" in the danger role, and a second row (Undo, Export,
  * Import) under retail's buttons; with hardened false every item is retail's. */
@@ -349,7 +370,14 @@ static bool draw(TfpEditor *e, double w, double h, TfpEdValue *why) {
   const bool hard = e->hardened;
   double scale = fmax(.6, fmin(1.5, h / 1080));
   memset(commands, 0, sizeof commands);
-  e->panel = (Rect){true, 24 * scale, h - (hard ? 314 : 280) * scale, fmin(w - 48 * scale, 530 * scale), (hard ? 290 : 256) * scale};
+  /* editor-polish: the hardened panel reaches TFP_ED_FOOTER_STRIP lower than 0.7.2's and holds its footer line there;
+   * everything above the strip keeps its place (src/placement_editor.h tfp_editor_panel_rect) */
+  {
+    double r[4];
+    tfp_editor_panel_rect(w, h, hard, r);
+    e->panel = (Rect){true, r[0], r[1], r[2], r[3]};
+  }
+  const double base = e->panel.y + (hard ? TFP_ED_FOOTER_STRIP * scale : 0);   /* the bottom of the panel's buttons' area */
 #define RECT(r, c, pa) (commands[n++] = (TfpEdCommand){false, pa, (r).x, (r).y, (r).w, (r).h, 0, c, 300, ""})
 #define TEXT(value, tx, ty, ts, c) do { commands[n] = (TfpEdCommand){true, false, tx, ty, 0, 0, (ts) * scale, c, 301, ""}; \
     set_text(commands[n].text, sizeof commands[n].text, value); n++; } while (0)
@@ -357,7 +385,9 @@ static bool draw(TfpEditor *e, double w, double h, TfpEdValue *why) {
   double x = e->panel.x + 16 * scale, top = e->panel.y + e->panel.h - 28 * scale;
   char line[400];
   look(e, &l);
-  if (truthy(&e->weapon_key)) snprintf(line, sizeof line, "%s  [%s]", l.title ? l.title : "WEAPON PLACEMENT", tostr(&e->weapon_key, scratch));
+  const char *name = hard ? weapon_name(e) : NULL;   /* editor-polish: the weapon's name as the list has it, the key only without one */
+  if (name) snprintf(line, sizeof line, "%s  %s", l.title ? l.title : "WEAPON PLACEMENT", name);
+  else if (truthy(&e->weapon_key)) snprintf(line, sizeof line, "%s  [%s]", l.title ? l.title : "WEAPON PLACEMENT", tostr(&e->weapon_key, scratch));
   else snprintf(line, sizeof line, "%s", l.title ? l.title : "WEAPON PLACEMENT");
   TEXT(line, x, top, 17, TFP_ED_COLOR_ACCENT);
   const bool hand = hard && e->hand_mode;   /* not in retail: the support hand's offset is what is shown and moved */
@@ -410,7 +440,7 @@ static bool draw(TfpEditor *e, double w, double h, TfpEdValue *why) {
   look(e, &l);
   int count = 4 + (l.reset_all ? 1 : 0) - (l.single_save ? 1 : 0);
   double bw = count == 4 ? 112 * scale : (e->panel.w - 32 * scale - (count - 1) * 10 * scale) / count, gap = 10 * scale,
-         by = e->panel.y + (hard ? 46 : 12) * scale;
+         by = base + (hard ? 46 : 12) * scale;
   int names[12], items = 0;
   const char *labels[12];
   names[items] = B_SAVE; labels[items++] = l.save_label ? l.save_label : "Save weapon";
@@ -434,7 +464,7 @@ static bool draw(TfpEditor *e, double w, double h, TfpEdValue *why) {
   for (int index = 1; index <= items; index++) {
     const int column = index <= first_row ? index : index - first_row;
     const double width = index <= first_row ? bw : bw2;
-    Rect bounds = {true, x + (column - 1) * (width + gap), index <= first_row ? by : e->panel.y + 12 * scale, width, 28 * scale};
+    Rect bounds = {true, x + (column - 1) * (width + gap), index <= first_row ? by : base + 12 * scale, width, 28 * scale};
     const int name = names[index - 1];
     const bool armed = hard && name == e->armed;
     e->buttons[name] = bounds;
@@ -449,7 +479,7 @@ static bool draw(TfpEditor *e, double w, double h, TfpEdValue *why) {
   TEXT(inert ? TFP_ED_HAND_INERT_TEXT
        : l.footer ? l.footer : hard ? "Save weapon / all: the selected action only.   Shift+Export: the weapon in hands only"
                                     : "Save weapon / all applies to the selected action only",
-       e->panel.x, e->panel.y - 20 * scale, 13, TFP_ED_COLOR_ACCENT);
+       hard ? x : e->panel.x, hard ? e->panel.y + 8 * scale : e->panel.y - 20 * scale, 13, TFP_ED_COLOR_ACCENT);   /* hardened: inside, in the strip */
 #undef RECT
 #undef TEXT
   TfpEdArgs a; TfpEdReply r; memset(&a, 0, sizeof a);
