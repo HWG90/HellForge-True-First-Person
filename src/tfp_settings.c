@@ -1165,6 +1165,60 @@ void tfp_settings_hand(const TfpSettings *s, const char *key, TfpAct action, dou
   tfp_sh_resolve(t ? t->profiles : NULL, t ? t->count : 0, key, action, out, source);
 }
 
+/* ---- one weapon's saved placement deleted (tfp_settings.h) ---- */
+static int count_actions(unsigned has) {
+  int n = 0;
+  for (int a = 0; a < TFP_ACT_COUNT; a++) n += (has >> a) & 1u;
+  return n;
+}
+static const TfpSettingsValue *table_of(const TfpSettingsValue *v, TfpSettingsKind kind) { return v && v->kind == kind ? v : NULL; }
+bool tfp_settings_weapon_saved(const TfpSettings *s, const char *key) {
+  if (!s || !key || !*key) return false;
+  const TfpSettingsValue *p = table_of(s->field[TFP_SET_action_placements], TFP_SETTINGS_PROFILES);
+  const TfpSettingsValue *l = table_of(s->field[TFP_SET_weapon_placements], TFP_SETTINGS_PLACEMENTS);
+  const TfpSettingsValue *h = table_of(s->hand, TFP_SETTINGS_PROFILES);
+  int i = tfp_settings_row(p, key);
+  if (i >= 0 && p->profiles[i].has) return true;
+  if (tfp_settings_row(l, key) >= 0) return true;
+  i = tfp_settings_row(h, key);
+  return i >= 0 && h->profiles[i].has;
+}
+bool tfp_settings_delete_weapon(TfpSettings *s, const char *key, TfpSettingsDeleted *deleted, const char **why) {
+  static TfpActionProfile profiles[TFP_SETTINGS_ROWS], hands[TFP_SETTINGS_ROWS];
+  static TfpActionLegacy legacy[TFP_SETTINGS_ROWS];
+  TfpSettingsDeleted gone = {0, false, 0};
+  if (deleted) *deleted = gone;
+  if (why) *why = NULL;
+  if (!fits(key)) { if (why) *why = "A weapon key must be 1 to 31 bytes"; return false; }
+  const TfpSettingsValue *p = table_of(s->field[TFP_SET_action_placements], TFP_SETTINGS_PROFILES);
+  const TfpSettingsValue *l = table_of(s->field[TFP_SET_weapon_placements], TFP_SETTINGS_PLACEMENTS);
+  const TfpSettingsValue *h = table_of(s->hand, TFP_SETTINGS_PROFILES);
+  const int ip = tfp_settings_row(p, key), il = tfp_settings_row(l, key), ih = tfp_settings_row(h, key);
+  size_t np = 0, nl = 0, nh = 0;
+  for (size_t i = 0; ip >= 0 && i < p->count; i++) if ((int)i != ip) profiles[np++] = p->profiles[i];
+  for (size_t i = 0; il >= 0 && i < l->count; i++) if ((int)i != il) legacy[nl++] = l->placements[i];
+  for (size_t i = 0; ih >= 0 && i < h->count; i++) if ((int)i != ih) hands[nh++] = h->profiles[i];
+  /* Every new value is made before any is set, so a failure changes nothing. */
+  const TfpSettingsValue *made_p = ip >= 0 ? tfp_settings_new_profiles(s, profiles, np) : NULL;
+  const TfpSettingsValue *made_l = il >= 0 ? tfp_settings_new_placements(s, legacy, nl) : NULL;
+  const TfpSettingsValue *made_h = ih >= 0 && nh ? tfp_settings_new_profiles(s, hands, nh) : NULL;
+  if ((ip >= 0 && !made_p) || (il >= 0 && !made_l) || (ih >= 0 && nh && !made_h)) {
+    if (why) *why = "Out of memory for the placements";
+    return false;
+  }
+  if (made_p && !tfp_settings_set(s, TFP_SET_action_placements, made_p, why)) return false;
+  if (made_l && !tfp_settings_set(s, TFP_SET_weapon_placements, made_l, why)) {
+    tfp_settings_set(s, TFP_SET_action_placements, p, NULL);   /* no half deletes */
+    return false;
+  }
+  if (ih >= 0) s->hand = made_h, s->hand_writes++;   /* the last offsets gone: none saved, as tfp_settings_put_hand(NULL) */
+  if (ip >= 0) gone.actions = count_actions(p->profiles[ip].has);
+  gone.older = il >= 0;
+  if (ih >= 0) gone.hands = count_actions(h->profiles[ih].has);
+  if (deleted) *deleted = gone;
+  return true;
+}
+
 /* Round 60 (tfp_settings.h TFP_SETTINGS_LOCKED, src/motion_math.h TFP_MOTION_FEEL). */
 void tfp_settings_motion_feel(const TfpSettings *s, TfpMotionOptions *out) {
   static const struct { int feel; TfpSettingsLockedId id; } rows[TFP_MOTION_FEEL_COUNT] = {

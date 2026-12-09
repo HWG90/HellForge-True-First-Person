@@ -313,6 +313,34 @@ static void apply_pending(Ed *st, bool backup, TfpEdReply *reply) {
   reply_text(reply, true, st->reply);
 }
 
+/* ---- editor-weapon-delete: Delete this weapon's saved placement ---- */
+static void delete_weapon(Ed *st, const TfpEdValue *key, TfpEdReply *reply) {
+  TfpSettings *store = tfp_wire_settings(st->w);
+  TfpSettingsDeleted gone;
+  const char *why = NULL, *name = NULL, *category = NULL;
+  int rank = 0;
+  if (!store) { reply_text(reply, false, "the settings are not loaded"); return; }
+  if (key->kind != TFP_ED_TEXT || !key->s[0]) { reply_text(reply, false, "no weapon in hands"); return; }
+  namer(st, key->s, &name, &category, &rank);
+  if (!tfp_settings_weapon_saved(store, key->s)) {
+    snprintf(st->reply, sizeof st->reply, "%.150s has no saved placement", name ? name : key->s);
+    reply_text(reply, false, st->reply);
+    return;
+  }
+  if (!tfp_settings_delete_weapon(store, key->s, &gone, &why)) { reply_text(reply, false, why ? why : "the settings refused the delete"); return; }
+  st->hand_undoable = false;
+  revised(st);   /* the placements are resolved again, and the list is handed over anew */
+  size_t used = 0;
+  st->reply[0] = 0;
+  if (gone.actions) used += (size_t)snprintf(st->reply + used, sizeof st->reply - used, "%d action%s", gone.actions, gone.actions == 1 ? "" : "s");
+  if (gone.older && used < sizeof st->reply) used += (size_t)snprintf(st->reply + used, sizeof st->reply - used, "%s1 older placement", used ? ", " : "");
+  if (gone.hands && used < sizeof st->reply)
+    used += (size_t)snprintf(st->reply + used, sizeof st->reply - used, "%s%d hand offset%s", used ? ", " : "", gone.hands, gone.hands == 1 ? "" : "s");
+  if (!used) snprintf(st->reply, sizeof st->reply, "an empty row");
+  say(st, "Placement editor: deleted the saved placement of %s (%s): %s; it follows the defaults now", name ? name : key->s, key->s, st->reply);
+  reply_text(reply, true, st->reply);
+}
+
 /* ---- the support hand (src/support_hand.h) ---- */
 static void hand_save(Ed *st, const TfpEdArgs *a, TfpEdReply *reply) {
   TfpSettings *store = tfp_wire_settings(st->w);
@@ -522,6 +550,12 @@ static bool host_call(void *user, TfpEdCall which, const TfpEdArgs *a, TfpEdRepl
     case TFP_ED_S_IMPORT_APPLY: apply_pending(st, false, reply); return true;
     case TFP_ED_S_BACKUP_PREVIEW: preview(st, true, reply); return true;
     case TFP_ED_S_BACKUP_APPLY: apply_pending(st, true, reply); return true;
+    case TFP_ED_S_WEAPON_SAVED: {   /* editor-weapon-delete: the Delete control is enabled while anything is saved */
+      TfpSettings *store = tfp_wire_settings(w);
+      reply->a.kind = store && a->key.kind == TFP_ED_TEXT && tfp_settings_weapon_saved(store, a->key.s) ? TFP_ED_TRUE : TFP_ED_FALSE;
+      return true;
+    }
+    case TFP_ED_S_DELETE_WEAPON: delete_weapon(st, &a->key, reply); return true;
     default: return true;   /* LUT_STATUS and V_REFRESH_FONT are never asked: look() offers neither */
   }
 }

@@ -21,7 +21,7 @@
 
 typedef enum Phase { IDLE, QUEUED, HANDOFF, ACTIVE, CLOSING } Phase;
 static const char *const PHASE[] = {"idle", "queued", "handoff", "active", "closing"};
-enum { B_PREVIOUS, B_NEXT, B_SAVE, B_SAVE_ALL, B_CANCEL, B_RESET, B_RESET_ALL, B_UNDO, B_EXPORT, B_IMPORT, B_HAND, B_RESTORE, B_COUNT };   /* from B_UNDO: not in retail */
+enum { B_PREVIOUS, B_NEXT, B_SAVE, B_SAVE_ALL, B_CANCEL, B_RESET, B_RESET_ALL, B_UNDO, B_EXPORT, B_IMPORT, B_HAND, B_RESTORE, B_DELETE, B_COUNT };   /* from B_UNDO: not in retail */
 typedef struct Rect { bool has; double x, y, w, h; } Rect;
 
 struct TfpEditor {
@@ -63,6 +63,9 @@ struct TfpEditor {
   /* editor-polish (hardened only): the title's weapon name (TFP_ED_S_WEAPON_NAME), asked once for named_key; "" none known */
   bool has_named;
   char named_key[200], weapon_name[200];
+  /* editor-weapon-delete (hardened only): whether the host holds a saved placement for the weapon (TFP_ED_S_WEAPON_SAVED):
+   * -1 not asked yet (asked again after anything that changes the saved placements), 0 nothing (Delete disabled), 1 */
+  int saved_state;
 };
 static const double EDIT_GAP_S = .3;
 #define TFP_ED_HAND_INERT_TEXT "Align left hand to grip is off: the hand's offset does nothing"
@@ -338,6 +341,7 @@ static const char *armed_name(int button) {
     case B_CANCEL: return "cancel";
     case B_IMPORT: return "import";
     case B_RESTORE: return "restore";
+    case B_DELETE: return "delete";
     default: return NULL;
   }
 }
@@ -358,6 +362,25 @@ static const char *weapon_name(TfpEditor *e) {
     set_text(e->weapon_name, sizeof e->weapon_name, r.a.kind == TFP_ED_TEXT ? r.a.s : "");
   }
   return e->weapon_name[0] ? e->weapon_name : NULL;
+}
+/* editor-weapon-delete: the weapon as the question and the status line name it: its name, else its key as the title shows it. */
+static const char *weapon_label(TfpEditor *e, char out[224]) {
+  const char *name = weapon_name(e);
+  char scratch[224];
+  if (name) snprintf(out, 224, "%s", name);
+  else snprintf(out, 224, "[%.200s]", tostr(&e->weapon_key, scratch));
+  return out;
+}
+/* Whether anything is saved for the weapon: asked of the host once, and again after a change to the saved placements. */
+static bool weapon_saved(TfpEditor *e) {
+  if (e->saved_state < 0) {
+    TfpEdArgs a; TfpEdReply r;
+    memset(&a, 0, sizeof a);
+    a.key = e->weapon_key;
+    plain(e, TFP_ED_S_WEAPON_SAVED, &a, &r);
+    e->saved_state = is_true(&r.a) ? 1 : 0;
+  }
+  return e->saved_state == 1;
 }
 /* draw(w, h) (:147-190). false: *why is retail's second result. The hardened editor (0.7.2) draws a taller panel: its
  * own help, a two-line status, the armed button as "Confirm?" in the danger role, and a second row (Undo, Export,
@@ -456,6 +479,7 @@ static bool draw(TfpEditor *e, double w, double h, TfpEdValue *why) {
     names[items] = B_EXPORT; labels[items++] = "Export";
     names[items] = B_IMPORT; labels[items++] = "Import";
     names[items] = B_RESTORE; labels[items++] = "Restore";   /* Restore backup: the newest backup replaces the tables */
+    names[items] = B_DELETE; labels[items++] = "Delete";     /* editor-weapon-delete: this weapon's saved placement */
     if (e->hand_ok) { names[items] = B_HAND; labels[items++] = e->hand_mode ? "Edit: hand" : "Edit: weapon"; }
   }
   /* the second row as wide as the first, or narrower when it holds more buttons than the first */
@@ -471,6 +495,7 @@ static bool draw(TfpEditor *e, double w, double h, TfpEdValue *why) {
     RECT(bounds, armed ? TFP_ED_COLOR_DANGER : TFP_ED_COLOR_FIELD, false);
     const TfpEdColor label_role = armed ? TFP_ED_COLOR_DANGER
                                 : name == B_UNDO && !e->nundo ? TFP_ED_COLOR_TEXT_DIM
+                                : name == B_DELETE && !weapon_saved(e) ? TFP_ED_COLOR_TEXT_OFF   /* nothing to delete: disabled */
                                 : name == B_HAND && e->hand_mode ? TFP_ED_COLOR_ACCENT : TFP_ED_COLOR_TEXT;
     TEXT(armed ? "Confirm?" : labels[index - 1], bounds.x + 10 * scale, bounds.y + 7 * scale, 14, label_role);
   }
@@ -593,6 +618,7 @@ TfpEdResult tfp_editor_request_open(TfpEditor *e, const char *kind) {   /* :197-
   e->hardened = l.hardened;
   e->paused = e->changing = e->undo_held = false; e->armed = -1; e->nundo = 0;
   e->hand_ok = e->hand_mode = e->hand_shown = false;
+  e->saved_state = -1;
   e->phase = QUEUED;
   e->restored = e->committed = false;
   e->ready = e->click_held = e->enter_held = e->escape_held = false; e->drag.has = false;
@@ -708,6 +734,7 @@ static bool undo_step(TfpEditor *e, TfpEdPlace *next, TfpEdPlace *hand_next) {
       report(e, line);
       return false;
     }
+    e->saved_state = -1;
   }
   e->nundo--;
   e->action_index = e->undo[last].action_index;
@@ -939,6 +966,7 @@ TfpEdResult tfp_editor_update(TfpEditor *e) {   /* :227-394 */
         plain(e, TFP_ED_S_RESET_ALL, NULL, &r);
         if (!truthy(&r.a)) { report(e, tostr_or(&r.b, "Reset all refused", scratch)); return ok(); }
         if (e->hardened) push_undo(e, "Reset all", true, token), stepped = true;
+        e->saved_state = -1;
         memset(&a, 0, sizeof a); a.key = e->weapon_key; a.text = action(e);
         plain(e, TFP_ED_S_GET_ACTION, &a, &r);
         if (!valid(r.a.kind == TFP_ED_TABLE, &r.place)) return close_editor(e, "Reset value unavailable", false);
@@ -1013,6 +1041,7 @@ TfpEdResult tfp_editor_update(TfpEditor *e) {   /* :227-394 */
           return redraw(e, w, h);
         }
         push_undo(e, "the import", true, token), stepped = true;
+        e->saved_state = -1;
         snprintf(line, sizeof line, "%.300s. Ctrl+Z undoes it", r.b.kind == TFP_ED_TEXT ? r.b.s : "Imported");
         memset(&a, 0, sizeof a); a.key = e->weapon_key; a.text = action(e);
         plain(e, TFP_ED_S_GET_ACTION, &a, &r);
@@ -1041,11 +1070,44 @@ TfpEdResult tfp_editor_update(TfpEditor *e) {   /* :227-394 */
           return redraw(e, w, h);
         }
         push_undo(e, "the restore", true, token), stepped = true;
+        e->saved_state = -1;
         snprintf(line, sizeof line, "%.300s. Ctrl+Z undoes it", r.b.kind == TFP_ED_TEXT ? r.b.s : "Restored");
         memset(&a, 0, sizeof a); a.key = e->weapon_key; a.text = action(e);
         plain(e, TFP_ED_S_GET_ACTION, &a, &r);
         if (valid(r.a.kind == TFP_ED_TABLE, &r.place)) { e->original = copy(&r.place); e->has_original = true; next = copy(&r.place); }
         if (e->hand_ok) { TfpEdPlace hand; if (hand_fetch(e, &hand)) hand_next = e->hand_original = hand; }
+        report(e, line);
+      } else if (hit == B_DELETE) {   /* editor-weapon-delete: this weapon's saved placement out; it follows the defaults */
+        char line[640], who[224];
+        weapon_label(e, who);
+        if (!weapon_saved(e)) {   /* disabled: says why, asks nothing */
+          snprintf(line, sizeof line, "%.200s has no saved placement to delete", who);
+          report(e, line);
+          return redraw(e, w, h);
+        }
+        if (!confirmed) {
+          snprintf(line, sizeof line, "Delete %.200s's saved placement (every action and the support hand's offsets)? Press again to confirm", who);
+          arm(e, B_DELETE, line);
+          return redraw(e, w, h);
+        }
+        double token = 0;
+        if (!snapshot(e, "delete", &token, "nothing was deleted")) return redraw(e, w, h);
+        memset(&a, 0, sizeof a); a.key = e->weapon_key;
+        plain(e, TFP_ED_S_DELETE_WEAPON, &a, &r);
+        e->saved_state = -1;
+        if (!is_true(&r.a)) {
+          snprintf(line, sizeof line, "Delete failed for %.200s: %.200s", who, r.b.kind == TFP_ED_TEXT ? r.b.s : "the saved placement was not changed");
+          report(e, line);
+          return redraw(e, w, h);
+        }
+        push_undo(e, "the delete", true, token), stepped = true;
+        char what[200];
+        set_text(what, sizeof what, r.b.kind == TFP_ED_TEXT && r.b.s[0] ? r.b.s : "every action");
+        memset(&a, 0, sizeof a); a.key = e->weapon_key; a.text = action(e);
+        plain(e, TFP_ED_S_GET_ACTION, &a, &r);
+        if (valid(r.a.kind == TFP_ED_TABLE, &r.place)) { e->original = copy(&r.place); e->has_original = true; next = copy(&r.place); }
+        if (e->hand_ok) { TfpEdPlace hand; if (hand_fetch(e, &hand)) hand_next = e->hand_original = hand; }
+        snprintf(line, sizeof line, "Deleted %.200s's saved placement (%.200s); the default is shown. Ctrl+Z undoes it", who, what);
         report(e, line);
       } else if (!e->panel.has || !inside(sx, sy, &e->panel)) {
         if (finite_number(sx) && finite_number(sy)) e->drag = (Rect){true, sx, sy, 0, 0};

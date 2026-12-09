@@ -47,6 +47,7 @@ static uint32_t colour(TfpEdColor role) {
     case TFP_ED_COLOR_ACCENT: return ov->theme(OV_THEME_ACCENT);
     case TFP_ED_COLOR_TEXT_DIM: return ov->theme(OV_THEME_TEXT_DIM);
     case TFP_ED_COLOR_DANGER: return ov->theme(OV_THEME_DANGER);
+    case TFP_ED_COLOR_TEXT_OFF: return ov->theme(OV_THEME_TEXT_OFF);   /* a disabled control (editor-weapon-delete); host 0.4.0+ */
     default: return ov->theme(OV_THEME_TEXT);
   }
 }

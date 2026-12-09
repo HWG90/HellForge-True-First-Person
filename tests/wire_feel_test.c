@@ -805,8 +805,94 @@ int main(void) {
     for (int i = 0; i < files.count; i++) free(files.text[i]);
     files.count = 0;
   }
+  /* ---- editor-weapon-delete: Delete this weapon's saved placement through the binder and the real store: asked whether
+   * anything is saved, backed up, deleted (every action, the older row, the hand's offsets), the others untouched, the
+   * list without it, undone exactly ---- */
+  {
+    TfpSettings *store = tfp_wire_settings(&wire);
+    TfpEdArgs a;
+    TfpEdReply r;
+    const char *why = NULL;
+    static TfpEwWeapon list[TFP_EW_MAX];
+    files.count = 0;
+    TfpActionProfile rows[2];
+    memset(rows, 0, sizeof rows);
+    rows[0].id = "28131d96503b1846";   /* SG-225 Breaker: idle and ads */
+    rows[0].has = 1u << TFP_ACT_IDLE | 1u << TFP_ACT_ADS;
+    rows[0].action[TFP_ACT_IDLE] = (TfpActionPlacement){.12, .02, -.1, 1, 0, 0, TFP_PLACE_ALL};
+    rows[0].action[TFP_ACT_ADS] = (TfpActionPlacement){0, .01, 0, 0, 0, 0, TFP_PLACE_XYZ};
+    rows[1].id = "0294f1b2a3523d8d";   /* P-4 Senator */
+    rows[1].has = 1u << TFP_ACT_IDLE;
+    rows[1].action[TFP_ACT_IDLE] = (TfpActionPlacement){.1, 0, -.1, 0, 0, 0, TFP_PLACE_XYZ};
+    const TfpActionLegacy older[2] = {{"28131d96503b1846", {.05, 0, -.05, 0, 0, 0, TFP_PLACE_XYZ}}, {"64ce3d03c0118296", {.04, 0, -.04, 0, 0, 0, TFP_PLACE_XYZ}}};
+    CHECK(tfp_settings_set(store, TFP_SET_action_placements, tfp_settings_new_profiles(store, rows, 2), &why));
+    CHECK(tfp_settings_set(store, TFP_SET_weapon_placements, tfp_settings_new_placements(store, older, 2), &why));
+    CHECK(tfp_settings_put_hand(store, NULL, &why));
+    const TfpActionPlacement offset = {.01, 0, 0, 0, 0, 0, TFP_PLACE_ALL};
+    CHECK(tfp_settings_set_hand(store, "28131d96503b1846", TFP_ACT_IDLE, &offset, &why) && tfp_settings_set_hand(store, "0294f1b2a3523d8d", TFP_ACT_IDLE, &offset, &why));
+    /* asked: something saved for the Breaker, nothing for a weapon without a row, nothing without a key */
+    memset(&a, 0, sizeof a);
+    a.key.kind = TFP_ED_TEXT; snprintf(a.key.s, sizeof a.key.s, "28131d96503b1846");
+    CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_WEAPON_SAVED, &a, &r) && r.a.kind == TFP_ED_TRUE);
+    snprintf(a.key.s, sizeof a.key.s, "1111222233334444");
+    CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_WEAPON_SAVED, &a, &r) && r.a.kind != TFP_ED_TRUE);
+    TfpEdArgs none;
+    memset(&none, 0, sizeof none);
+    CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_WEAPON_SAVED, &none, &r) && r.a.kind != TFP_ED_TRUE);
+    CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_DELETE_WEAPON, &none, &r) && r.a.kind == TFP_ED_FALSE);          /* no weapon in hands */
+    /* the editor's order: the backup first (it holds what goes), then the delete */
+    const TfpSettingsValue *was_p = store->field[TFP_SET_action_placements], *was_l = store->field[TFP_SET_weapon_placements], *was_h = store->hand;
+    const TfpSettingsValue *was_g = store->field[TFP_SET_placement];
+    const size_t senator_n = tfp_settings_write_export(store, "0294f1b2a3523d8d", false, NULL, NULL, NULL, 0, NULL);
+    char *senator = malloc(senator_n + 1);
+    tfp_settings_write_export(store, "0294f1b2a3523d8d", false, NULL, NULL, senator, senator_n + 1, NULL);
+    memset(&a, 0, sizeof a); a.text = "delete";
+    CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_SNAPSHOT, &a, &r) && r.a.kind == TFP_ED_NUMBER && strstr(r.b.s, "placements\\backups\\before-delete-"));
+    const double token = r.a.n;
+    CHECK(files.count == 1 && strstr(files.text[0], "\"28131d96503b1846\"") && strstr(files.text[0], "\"complete\": {"));
+    const double revision = wire.has_revision ? wire.revision : 0;
+    const uint64_t writes = store->writes, hand_writes = store->hand_writes;
+    memset(&a, 0, sizeof a);
+    a.key.kind = TFP_ED_TEXT; snprintf(a.key.s, sizeof a.key.s, "28131d96503b1846");
+    CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_DELETE_WEAPON, &a, &r) && r.a.kind == TFP_ED_TRUE);
+    CHECK(!strcmp(r.b.s, "2 actions, 1 older placement, 1 hand offset"));
+    CHECK(store->writes == writes + 2 && store->hand_writes == hand_writes + 1);       /* settings.json and support_hand.json saved */
+    CHECK(wire.has_revision && wire.revision > revision);                                /* the placements are resolved again */
+    CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_WEAPON_SAVED, &a, &r) && r.a.kind != TFP_ED_TRUE);
+    CHECK(store->field[TFP_SET_placement] == was_g);
+    {   /* the others byte for byte */
+      char *now = malloc(senator_n + 1);
+      CHECK(tfp_settings_write_export(store, "0294f1b2a3523d8d", false, NULL, NULL, now, senator_n + 1, NULL) == senator_n && !strcmp(now, senator));
+      free(now);
+      CHECK(tfp_settings_row(store->field[TFP_SET_weapon_placements], "64ce3d03c0118296") >= 0);
+    }
+    double v[6];
+    const char *source = NULL;
+    tfp_settings_hand(store, "28131d96503b1846", TFP_ACT_IDLE, v, &source);
+    CHECK(v[0] == 0 && !strcmp(source, "none"));
+    tfp_settings_hand(store, "0294f1b2a3523d8d", TFP_ACT_IDLE, v, &source);
+    CHECK(v[0] == .01 && !strcmp(source, "own"));
+    /* the list of saved placements no longer has it (held: listed as not saved) */
+    int n = tfp_wire_editor_weapon_list(&wire, NULL, list, TFP_EW_MAX);
+    for (int i = 0; i < n; i++) CHECK(strcmp(list[i].key, "28131d96503b1846"));
+    n = tfp_wire_editor_weapon_list(&wire, "28131d96503b1846", list, TFP_EW_MAX);
+    CHECK(n >= 1 && list[0].held && !list[0].saved && !strcmp(list[0].name, "SG-225 Breaker"));
+    /* again: nothing left, said with the weapon's name; nothing written */
+    CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_DELETE_WEAPON, &a, &r) && r.a.kind == TFP_ED_FALSE && strstr(r.b.s, "SG-225 Breaker has no saved placement"));
+    CHECK(store->writes == writes + 2 && store->hand_writes == hand_writes + 1);
+    /* the undo: the snapshot's values back, the very same ones */
+    memset(&a, 0, sizeof a); a.number = token;
+    CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_RESTORE, &a, &r) && r.a.kind == TFP_ED_TRUE);
+    CHECK(store->field[TFP_SET_action_placements] == was_p && store->field[TFP_SET_weapon_placements] == was_l && store->hand == was_h);
+    memset(&a, 0, sizeof a);
+    a.key.kind = TFP_ED_TEXT; snprintf(a.key.s, sizeof a.key.s, "28131d96503b1846");
+    CHECK(tfp_wire_editor_call(&wire, TFP_ED_S_WEAPON_SAVED, &a, &r) && r.a.kind == TFP_ED_TRUE);
+    free(senator);
+    for (int i = 0; i < files.count; i++) free(files.text[i]);
+    files.count = 0;
+  }
   tfp_wire_set_memo(&wire, false);
   printf("wire feel: %u checks passed (all five module binders joined with no game: enable, 90 frames, F11 refused, the placement editor opened and refused, disable, what a live replace finds held; the motion "
-         "binder's shapes and presentation calls; the markers table; the Feel line; the laps and parts; the memo switch, on by default; the editor's list of saved placements; 0.7.2's export, import, backups and undo; the support hand's get, preview, save, Save all, its undo, Restore backup and the rollback of a half save)\n", checks);
+         "binder's shapes and presentation calls; the markers table; the Feel line; the laps and parts; the memo switch, on by default; the editor's list of saved placements; 0.7.2's export, import, backups and undo; the support hand's get, preview, save, Save all, its undo, Restore backup and the rollback of a half save; Delete this weapon's saved placement and its undo)\n", checks);
   return 0;
 }

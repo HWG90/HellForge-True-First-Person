@@ -16,7 +16,11 @@
  *   - with hardened false the editor is retail's: Reset previews at once;
  *   - the support hand: its own draft, preview, limits, undo, reset and save; the weapon's save failing after the hand's
  *     takes the hand's back (no half saves); a switch between weapon and hand alone is no edit for Esc or Cancel; with
- *     "Align left hand to grip" off the hand's mode says the offset does nothing. */
+ *     "Align left hand to grip" off the hand's mode says the offset does nothing;
+ *   - Delete (editor-weapon-delete): this weapon's saved placement taken out, the weapon named in the question and the
+ *     status line; disabled (text_off) when the weapon has nothing saved; asked first like Reset all, backed up first,
+ *     undone by Ctrl+Z exactly (the host's snapshot put back, the hand's offset too); the wait, Esc or another button
+ *     change nothing; then Save all and then Import go on from the default. */
 #ifdef TFP_ED_RETAIL_PAGE_KEYS
 #error "this test checks the shipped editor: build without TFP_ED_RETAIL_PAGE_KEYS"
 #endif
@@ -55,6 +59,12 @@ static char hand_action[16];
 /* editor-polish: the weapon's name for the title (TFP_ED_S_WEAPON_NAME) */
 static bool name_known = true;
 static int name_calls;
+/* editor-weapon-delete: whether the host holds a saved placement for the weapon (TFP_ED_S_WEAPON_SAVED), the deletes
+ * (TFP_ED_S_DELETE_WEAPON), and what each snapshot token kept, so that S_RESTORE puts back exactly that */
+static bool weapon_saved = true, delete_fail;
+static int saved_asks, deletes;
+static TfpEdPlace save_place;
+static struct { TfpEdPlace saved[2], hand[2]; bool weapon_saved; } kept[256];
 
 static TfpEdPlace place(double x, double y, double z) {
   TfpEdPlace p = {{true, true, true, true, true, true}, {x, y, z, 0, 0, 0}};
@@ -77,7 +87,7 @@ static bool ed_call(void *user, TfpEdCall which, const TfpEdArgs *a, TfpEdReply 
     case TFP_ED_S_GET_ACTION: r->a.kind = TFP_ED_TABLE; r->place = saved[action_of(a->text)]; return true;
     case TFP_ED_S_BASELINE: r->a.kind = TFP_ED_TABLE; r->place = defaults[action_of(a->text)]; return true;
     case TFP_ED_S_SAVE:
-      saves++; save_all_flag = a->flag; note("save");
+      saves++; save_all_flag = a->flag; save_place = a->place; note("save");
       if (save_fail) { r->a.kind = TFP_ED_FALSE; r->b.kind = TFP_ED_TEXT; snprintf(r->b.s, sizeof r->b.s, "disk full"); return true; }
       r->a.kind = TFP_ED_TRUE; return true;
     case TFP_ED_S_RESET_ALL: resets_all++; note("reset_all"); saved[0] = defaults[0]; saved[1] = defaults[1]; r->a.kind = TFP_ED_TRUE; return true;
@@ -85,8 +95,27 @@ static bool ed_call(void *user, TfpEdCall which, const TfpEdArgs *a, TfpEdReply 
       snapshots++; note("snapshot");
       if (!snapshot_ok) { r->a.kind = TFP_ED_FALSE; r->b.kind = TFP_ED_TEXT; snprintf(r->b.s, sizeof r->b.s, "disk full"); return true; }
       r->a.kind = TFP_ED_NUMBER; r->a.n = 40 + snapshots; r->b.kind = TFP_ED_TEXT; snprintf(r->b.s, sizeof r->b.s, "backups/%s.json", a->text);
+      memcpy(kept[(40 + snapshots) & 255].saved, saved, sizeof saved); memcpy(kept[(40 + snapshots) & 255].hand, hand_saved, sizeof hand_saved);
+      kept[(40 + snapshots) & 255].weapon_saved = weapon_saved;
       return true;
-    case TFP_ED_S_RESTORE: restores++; restored_token = a->number; note("restore"); saved[0] = place(.15, .05, -.12); r->a.kind = TFP_ED_TRUE; return true;
+    case TFP_ED_S_RESTORE: {   /* what the snapshot of that token kept, exactly */
+      const int t = (int)a->number & 255;
+      restores++; restored_token = a->number; note("restore");
+      memcpy(saved, kept[t].saved, sizeof saved); memcpy(hand_saved, kept[t].hand, sizeof hand_saved); weapon_saved = kept[t].weapon_saved;
+      r->a.kind = TFP_ED_TRUE; return true;
+    }
+    case TFP_ED_S_WEAPON_SAVED:
+      saved_asks++;
+      r->a.kind = weapon_saved && a->key.kind == TFP_ED_TEXT && !strcmp(a->key.s, "5fecab819f96a3e8") ? TFP_ED_TRUE : TFP_ED_FALSE;
+      return true;
+    case TFP_ED_S_DELETE_WEAPON:
+      deletes++; note("delete");
+      r->b.kind = TFP_ED_TEXT;
+      if (delete_fail) { r->a.kind = TFP_ED_FALSE; snprintf(r->b.s, sizeof r->b.s, "disk full"); return true; }
+      if (a->key.kind != TFP_ED_TEXT || strcmp(a->key.s, "5fecab819f96a3e8")) { r->a.kind = TFP_ED_FALSE; snprintf(r->b.s, sizeof r->b.s, "wrong key"); return true; }
+      saved[0] = defaults[0]; saved[1] = defaults[1]; hand_saved[0] = hand_saved[1] = place(0, 0, 0); weapon_saved = false;
+      r->a.kind = TFP_ED_TRUE; snprintf(r->b.s, sizeof r->b.s, "2 actions, 1 hand offset");
+      return true;
     case TFP_ED_S_EXPORT:
       exports++; export_one = a->flag; note("export");
       r->a.kind = TFP_ED_TRUE; r->b.kind = TFP_ED_TEXT; snprintf(r->b.s, sizeof r->b.s, "Exported 3 weapons to placements/export.json");
@@ -95,7 +124,7 @@ static bool ed_call(void *user, TfpEdCall which, const TfpEdArgs *a, TfpEdReply 
       previews++; note("preview");
       r->a.kind = TFP_ED_TRUE; r->b.kind = TFP_ED_TEXT; snprintf(r->b.s, sizeof r->b.s, "export.json: 2 weapons, 3 placements");
       return true;
-    case TFP_ED_S_IMPORT_APPLY: applies++; note("apply"); saved[0] = place(.2, .02, -.2); r->a.kind = TFP_ED_TRUE; return true;
+    case TFP_ED_S_IMPORT_APPLY: applies++; note("apply"); saved[0] = place(.2, .02, -.2); weapon_saved = true; r->a.kind = TFP_ED_TRUE; return true;
     case TFP_ED_S_BACKUP_PREVIEW:
       backup_previews++; note("backup_preview");
       r->b.kind = TFP_ED_TEXT;
@@ -208,7 +237,7 @@ int main(void) {
   CHECK(text_of("Undo (0)")->color == TFP_ED_COLOR_TEXT_DIM);                             /* nothing to undo: dimmed */
   CHECK(text_with("Ctrl+Z: undo") && text_with("Ctrl: coarse") && !text_with("PgUp") && !text_with("PgDn"));
   CHECK(ndrawn <= TFP_ED_COMMANDS);
-  for (int i = 0; i < ndrawn; i++) CHECK(drawn[i].color >= TFP_ED_COLOR_PANEL && drawn[i].color <= TFP_ED_COLOR_DANGER);
+  for (int i = 0; i < ndrawn; i++) CHECK(drawn[i].color >= TFP_ED_COLOR_PANEL && drawn[i].color <= TFP_ED_COLOR_TEXT_OFF);
   for (int i = 0; i < ndrawn; i++)   /* every item inside the frame and the panel above the saved-placements list (src/editor_weapons.h) */
     CHECK(drawn[i].x >= 0 && drawn[i].y >= 0 && drawn[i].x + drawn[i].w <= 1920 && drawn[i].y + drawn[i].h <= 1080);
   CHECK(!drawn[0].is_text && drawn[0].color == TFP_ED_COLOR_PANEL && drawn[0].y >= 1080 - 358 + 20);
@@ -395,11 +424,11 @@ int main(void) {
   const TfpEdPlace weapon0 = live;
   CHECK(text_of("Edit: weapon") && hand_preview_on && same(&hand_preview, &hand_saved[0]) && !tfp_editor_hand_mode(ed));
   CHECK(ndrawn <= TFP_ED_COMMANDS);
-  for (int i = 0; i < ndrawn; i++) CHECK(drawn[i].x + drawn[i].w <= 1920 && drawn[i].color <= TFP_ED_COLOR_DANGER);
-  /* five buttons on the second row (Undo, Export, Import, Restore, Edit): each inside the panel, none over the next */
+  for (int i = 0; i < ndrawn; i++) CHECK(drawn[i].x + drawn[i].w <= 1920 && drawn[i].color <= TFP_ED_COLOR_TEXT_OFF);
+  /* six buttons on the second row (Undo, Export, Import, Restore, Delete, Edit): each inside the panel, none over the next */
   {
-    const char *row[5] = {"Undo (0)", "Export", "Import", "Restore", "Edit: weapon"};
-    for (int i = 0; i < 5; i++) {
+    const char *row[6] = {"Undo (0)", "Export", "Import", "Restore", "Delete", "Edit: weapon"};
+    for (int i = 0; i < 6; i++) {
       const TfpEdCommand *b = button_of(text_of(row[i]));
       CHECK(b && b->x >= drawn[0].x && b->x + b->w <= drawn[0].x + drawn[0].w);
       if (i) CHECK(b->x >= button_of(text_of(row[i - 1]))->x + button_of(text_of(row[i - 1]))->w);
@@ -505,6 +534,117 @@ int main(void) {
   }
   key(27); tfp_editor_free(ed);
   hand_inert = false;
+  /* ---- Delete this weapon's saved placement (editor-weapon-delete) ---- */
+  hand_on = false; snapshots = 0; restores = 0; saves = 0;
+  saved[0] = place(.15, .05, -.12); saved[1] = place(.01, .02, .03); weapon_saved = true; saved_asks = 0;
+  open_editor();
+  const TfpEdPlace kept0 = live;
+  /* the control: on the second row, in the text role while there is something to delete; asked once, not every frame */
+  CHECK(text_of("Delete") && text_of("Delete")->color == TFP_ED_COLOR_TEXT && button_of(text_of("Delete"))->color == TFP_ED_COLOR_FIELD);
+  CHECK(button_of(text_of("Delete"))->y == button_of(text_of("Undo (0)"))->y);
+  CHECK(saved_asks == 1);
+  frames(30);
+  CHECK(saved_asks == 1);
+  {   /* five buttons on the second row without the support hand: inside the panel, none over the next */
+    const char *row[5] = {"Undo (0)", "Export", "Import", "Restore", "Delete"};
+    for (int i = 0; i < 5; i++) {
+      const TfpEdCommand *b = button_of(text_of(row[i]));
+      CHECK(b && b->x >= drawn[0].x && b->x + b->w <= drawn[0].x + drawn[0].w);
+      if (i) CHECK(b->x >= button_of(text_of(row[i - 1]))->x + button_of(text_of(row[i - 1]))->w);
+    }
+  }
+  /* the first press only asks, naming the weapon; nothing is backed up or deleted */
+  calls[0] = 0;
+  press("Delete");
+  CHECK(tfp_editor_armed(ed) && !strcmp(tfp_editor_armed(ed), "delete") && !calls[0] && deletes == 0 && same(&live, &kept0));
+  CHECK(strstr(last_log(), "Delete BR-14 Adjudicator's saved placement") && strstr(last_log(), "again"));
+  CHECK(strstr(tfp_editor_status(ed), "BR-14 Adjudicator"));                     /* the status line is the question */
+  CHECK(text_of("Confirm?") && text_of("Confirm?")->color == TFP_ED_COLOR_DANGER && button_of(text_of("Confirm?"))->color == TFP_ED_COLOR_DANGER);
+  CHECK(!text_of("Delete"));
+  /* cancel: the wait running out, Esc, another button: nothing changed */
+  frames(60 * 3 + 30);
+  CHECK(!tfp_editor_armed(ed) && text_of("Delete") && strstr(last_log(), "nothing was changed"));
+  press("Delete"); key(27);
+  CHECK(active() && !tfp_editor_armed(ed));
+  press("Delete"); press("Export");
+  CHECK(!tfp_editor_armed(ed));
+  CHECK(!strcmp(calls, "export;") && deletes == 0 && snapshots == 0 && weapon_saved && same(&live, &kept0) && tfp_editor_undo_depth(ed) == 0);
+  /* confirmed: the backup first, then the delete; the default shown; the status names the weapon; one undo step */
+  calls[0] = 0;
+  press("Delete"); press("Confirm?");
+  CHECK(!strcmp(calls, "snapshot;delete;") && deletes == 1 && snapshots == 1);
+  CHECK(same(&live, &defaults[0]) && tfp_editor_undo_depth(ed) == 1 && text_of("Undo (1)"));
+  CHECK(strstr(log_text[(nlog - 2) % 64], "backups/delete.json"));
+  CHECK(strstr(last_log(), "Deleted BR-14 Adjudicator's saved placement") && strstr(last_log(), "2 actions, 1 hand offset") && strstr(last_log(), "Ctrl+Z"));
+  CHECK(strstr(tfp_editor_status(ed), "BR-14 Adjudicator"));
+  /* nothing saved now: the control is disabled (text_off); a press says so and asks nothing */
+  CHECK(text_of("Delete") && text_of("Delete")->color == TFP_ED_COLOR_TEXT_OFF && saved_asks == 2);
+  calls[0] = 0;
+  press("Delete");
+  CHECK(!tfp_editor_armed(ed) && !calls[0] && deletes == 1 && strstr(last_log(), "BR-14 Adjudicator has no saved placement to delete"));
+  /* the other action shows its default too (what the host holds now) */
+  press(">");
+  CHECK(same(&live, &defaults[1]));
+  ctrl_z();
+  CHECK(same(&live, &defaults[0]) && tfp_editor_undo_depth(ed) == 1);
+  /* Ctrl+Z: what the snapshot kept, exactly; the weapon's placement shown again; the control enabled again */
+  ctrl_z();
+  CHECK(restores == 1 && restored_token == 41 && same(&live, &kept0) && weapon_saved && tfp_editor_undo_depth(ed) == 0);
+  CHECK(same(&saved[0], &kept0) && same(&saved[1], &(TfpEdPlace){{true, true, true, true, true, true}, {.01, .02, .03, 0, 0, 0}}));
+  CHECK(text_of("Delete") && text_of("Delete")->color == TFP_ED_COLOR_TEXT);
+  /* a refused backup refuses the delete */
+  snapshot_ok = false;
+  press("Delete"); press("Confirm?");
+  CHECK(deletes == 1 && weapon_saved && same(&live, &kept0) && strstr(last_log(), "nothing was deleted") && tfp_editor_undo_depth(ed) == 0);
+  snapshot_ok = true;
+  /* a refused delete: said, no undo step, the placement as it was */
+  delete_fail = true;
+  press("Delete"); press("Confirm?");
+  CHECK(deletes == 2 && same(&live, &kept0) && tfp_editor_undo_depth(ed) == 0 && strstr(last_log(), "Delete failed") && strstr(last_log(), "disk full"));
+  delete_fail = false;
+  /* delete, then Import: the import goes on from the default; Ctrl+Z takes back the import, then the delete */
+  calls[0] = 0;
+  press("Delete"); press("Confirm?"); press("Import"); press("Confirm?");
+  CHECK(!strcmp(calls, "snapshot;delete;preview;snapshot;apply;") && fabs(live.v[0] - .2) < 1e-12 && weapon_saved && tfp_editor_undo_depth(ed) == 2);
+  ctrl_z();
+  CHECK(same(&live, &defaults[0]) && !weapon_saved);
+  ctrl_z();
+  CHECK(same(&live, &kept0) && weapon_saved && tfp_editor_undo_depth(ed) == 0);
+  /* delete, then Save all: asked, backed up, the default saved for every weapon */
+  calls[0] = 0;
+  press("Delete"); press("Confirm?"); press("Save all"); press("Confirm?");
+  CHECK(!strcmp(calls, "snapshot;delete;snapshot;save;") && saves == 1 && save_all_flag && same(&save_place, &defaults[0]) && !active());
+  tfp_editor_free(ed);
+  /* a weapon with nothing saved: disabled from the opening */
+  weapon_saved = false; saved[0] = defaults[0];
+  open_editor();
+  CHECK(text_of("Delete") && text_of("Delete")->color == TFP_ED_COLOR_TEXT_OFF);
+  press("Delete");
+  CHECK(!tfp_editor_armed(ed) && deletes == 4 && strstr(last_log(), "no saved placement to delete"));
+  key(27); tfp_editor_free(ed);
+  /* in the support hand's mode: the hand's offset goes too, and comes back with Ctrl+Z */
+  hand_on = true; weapon_saved = true; saved[0] = place(.15, .05, -.12);
+  hand_saved[0] = place(.01, 0, 0); hand_saved[1] = place(0, 0, 0);
+  open_editor();
+  press("Edit: weapon");
+  press("Delete"); press("Confirm?");
+  { const TfpEdPlace none = place(0, 0, 0); CHECK(deletes == 5 && same(&hand_preview, &none) && same(&live, &defaults[0])); }
+  ctrl_z();
+  CHECK(same(&hand_preview, &hand_saved[0]) && hand_saved[0].v[0] == .01 && same(&live, &kept0) && tfp_editor_hand_mode(ed));
+  key(27); key(27); tfp_editor_free(ed);
+  hand_on = false;
+  /* no name known: the key names the weapon */
+  name_known = false;
+  open_editor();
+  press("Delete");
+  CHECK(strstr(last_log(), "[5fecab819f96a3e8]"));
+  key(27); key(27); tfp_editor_free(ed);
+  name_known = true;
+  /* retail's editor: no Delete, never asked */
+  hardened = false; saved_asks = 0;
+  open_editor(); CHECK(!text_of("Delete") && saved_asks == 0); key(27); tfp_editor_free(ed);
+  hardened = true;
+
   /* no name known: the key, as before */
   name_known = false; name_calls = 0;
   open_editor(); CHECK(text_of("WEAPON PLACEMENT  [5fecab819f96a3e8]") && name_calls == 1); key(27); tfp_editor_free(ed);
@@ -513,6 +653,6 @@ int main(void) {
   hardened = false; hand_calls = 0; name_calls = 0;
   open_editor(); CHECK(!text_with("Edit:") && hand_calls == 0 && name_calls == 0 && text_of("WEAPON PLACEMENT  [5fecab819f96a3e8]")); key(27); tfp_editor_free(ed);
 
-  printf("editor safety: %u checks passed (confirmations, undo, export and import, Restore backup, focus pause, coarse and fine steps, the support hand and its footer)\n", checks);
+  printf("editor safety: %u checks passed (confirmations, undo, export and import, Restore backup, focus pause, coarse and fine steps, the support hand and its footer, Delete this weapon's saved placement)\n", checks);
   return 0;
 }
