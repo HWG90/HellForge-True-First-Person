@@ -106,4 +106,8 @@ int tfp_wire_menu_editor_key(TfpWire *w, int fallback);
  * Zero-initialised to start. */
 typedef struct TfpKeyEdge { int key; bool held; } TfpKeyEdge;
 bool tfp_wire_menu_key_edge(TfpKeyEdge *edge, int key, bool down);
+/* Round 2 of the Photo Mode handshake: a tick on which the mod's keys are off (Photo Mode has the camera, look capture).
+ * Instead of telling the edge "up" (which would make a key still held when the keys come back a press), the key is
+ * counted as held until it is seen up with the keys on again: a key already down when they come back is no press. */
+void tfp_wire_menu_key_hold(TfpKeyEdge *edge, int key);
 #endif

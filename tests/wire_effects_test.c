@@ -645,7 +645,7 @@ int main(int argc, char **argv) {
   eng_up = false;
   load_case(&p, 2);
   CHECK(logged("Ready: markers (setter game+0x144cfb0, HUD game+0x346d538, crosshair +0x19aaf8") && logged("Ready: aimopt (player game+0x3326468"));
-  CHECK(logged("Off: camera sharing with Photo Mode") && logged_count("Waiting: dof, vignette, movement") == 1 && !logged("Refused"));
+  CHECK(logged("Camera sharing with Photo Mode: through goose_photo.dll's goose_photo_camera_wanted") && logged_count("Waiting: dof, vignette, movement") == 1 && !logged("Refused"));
   CHECK(fx.state[TFP_FX_DOF] == TFP_FX_WAITING && fx.state[TFP_FX_VIGNETTE] == TFP_FX_WAITING && fx.state[TFP_FX_MOVEMENT] == TFP_FX_WAITING);
   CHECK(fx.state[TFP_FX_MARKERS] == TFP_FX_READY && fx.state[TFP_FX_AIM_OPTION] == TFP_FX_READY);
   char second[160];
@@ -729,7 +729,7 @@ int main(int argc, char **argv) {
   tfp_wire_effects_bind(&wire, &fx, &p, &options);
   CHECK(tfp_wire_effects_of(&wire) == &fx && fx.dof_host.build == &tfp_dof_build_25480438 && fx.markers_host.build == &tfp_aim_markers_build_25480438 &&
         fx.movement_host.build == &tfp_movement_build_25480438 && fx.aim_host.build == &tfp_native_aim_build_25480438);
-  /* exactly the wired modules' pointers changed; camera sharing and the two sources are the off answers */
+  /* exactly the wired modules' pointers changed; camera sharing (the wire's Photo Mode handshake) and the two sources stay the wire's */
   CHECK(h->dof_update != view.dof_update && h->movement_update != view.movement_update && h->native_aim_update != view.native_aim_update &&
         h->aim_markers_update != view.aim_markers_update && h->aim_markers_fault != view.aim_markers_fault);
   CHECK(h->compat_update == view.compat_update && h->compat_foreign == view.compat_foreign && h->native_aim_source == view.native_aim_source &&

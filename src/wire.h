@@ -184,6 +184,8 @@ typedef struct TfpWire {
    * this session, what did (every backend made after it starts with the memo off). */
   bool memo_on, memo_off;
   struct { bool moved; int mode; size_t offset; const char *field; uint64_t epoch; } memo_off_cause;
+  /* Photo Mode wants the camera (src/photo_handshake.h; tfp_wire_set_photo_camera). false after tfp_wire_init. */
+  bool photo_camera;
 } TfpWire;
 /* Round 32: the clock's now (0 without one), and the time since *mark added to lap (mark moved to now). */
 static inline int64_t tfp_wire_lap_now(const TfpWire *w) { return w->laps.clock ? w->laps.clock() : 0; }
@@ -209,6 +211,13 @@ int tfp_wire_memo_state(const TfpWire *w);
  * (tfp_transition_set_enter) before each of its updates. 0 .. 300; anything else is ignored. 180 after tfp_wire_init, the
  * clock's own time, so a wire that is never told (the view build) is as before. Game thread. */
 void tfp_wire_set_aim_in(TfpWire *w, double ms);
+
+/* The camera handshake with War Journalist's HellForge port (src/photo_handshake.h): true while goose_photo.dll's
+ * goose_photo_camera_wanted() answers 1. The runtime's compat:foreign() (retail's camera sharing with Photo Mode,
+ * runtime.lua:718) answers it, so backend.foreign_camera() is true and the next on_update takes the foreign branch
+ * (:618-622: fov, blur, camera, head, movement and near stop, the effects follow); false: they run again. Off (false)
+ * after tfp_wire_init, which is the off answer wire_off.c gave before. Game thread, before tfp_wire_frame. */
+void tfp_wire_set_photo_camera(TfpWire *w, bool wanted);
 
 /* Builds the host (off answers first, then the wired view) and the runtime's start state. The
  * TfpOpsHost's four hook pointers are filled in here; its other members are the caller's. */

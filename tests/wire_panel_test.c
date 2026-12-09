@@ -469,6 +469,10 @@ static unsigned mcm_editing_asks;
 static bool p_editing(void *u) { (void)u; mcm_editing_asks++; return mcm_editing_now; }
 static const char *mcm_refusal;
 static bool p_tapped(void *u, int vk) { (void)u; return vk == TFP_PANEL_KEY && f10_tapped; }
+/* Round 2 of the Photo Mode handshake: the mod's keys are off (Photo Mode has the camera, or look capture is held) */
+static bool keys_off_now;
+static unsigned keys_off_asks;
+static bool p_keys_off(void *u) { (void)u; keys_off_asks++; return keys_off_now; }
 static const char *p_show(void *u, bool *opened) {
   (void)u;
   mcm_shows++;
@@ -480,7 +484,7 @@ static const char *p_show(void *u, bool *opened) {
 static const char *test_edit(TfpWire *w) { (void)w; edits++; return NULL; }
 /* panel_on.txt: the panel at once, DBF-MCM is not tried (the parts below about the panel itself) */
 static const TfpPanelPlatform platform = {NULL, p_lock, p_unlock, p_connect, p_mcm, true, "goose.true-first-person/settings", "goose.true-first-person/settings@test", 33,
-                                          p_key, p_show, p_tapped, p_editing};
+                                          p_key, p_show, p_tapped, p_editing, NULL};
 static int log_count(const char *part) {
   int n = 0;
   for (int i = 0; i < line_count; i++) if (strstr(lines[i], part)) n++;
@@ -965,6 +969,37 @@ static int choice_part(void) {
   mcm_editing_now = false; f10_down = true; tfp_wire_panel_tick(&wire, &mcm, 3980, 0, test_edit);
   f10_down = false; tfp_wire_panel_tick(&wire, &mcm, 3990, 0, test_edit);
   CHECK(mcm_shows == shows + 2);
+  /* Round 2 of the Photo Mode handshake: while the keys are off (Photo Mode has the camera, or look capture), F10 does
+   * nothing, held or tapped; a key still down when they come back is no press; let go and pressed again, it is one */
+  {
+    TfpPanelPlatform off = mcm;
+    off.keys_off = p_keys_off;
+    const unsigned before = mcm_shows;
+    f10_down = false; tfp_wire_panel_tick(&wire, &off, 3991, 0, test_edit);
+    keys_off_now = true;
+    f10_down = true; tfp_wire_panel_tick(&wire, &off, 3992, 0, test_edit);
+    f10_down = false; tfp_wire_panel_tick(&wire, &off, 3993, 0, test_edit);
+    f10_tapped = true; tfp_wire_panel_tick(&wire, &off, 3994, 0, test_edit);
+    f10_tapped = false; f10_down = true; tfp_wire_panel_tick(&wire, &off, 3995, 0, test_edit); /* down as Photo Mode closes */
+    CHECK(mcm_shows == before && keys_off_asks > 0);
+    keys_off_now = false;
+    tfp_wire_panel_tick(&wire, &off, 3996, 0, test_edit);
+    CHECK(mcm_shows == before);                                   /* held across the end: no press */
+    f10_down = false; tfp_wire_panel_tick(&wire, &off, 3997, 0, test_edit);
+    f10_down = true; tfp_wire_panel_tick(&wire, &off, 3998, 0, test_edit);
+    CHECK(mcm_shows == before + 1);                               /* a new press after it: one */
+    f10_down = false; tfp_wire_panel_tick(&wire, &off, 3999, 0, test_edit);
+    /* the edge itself (the toggle and editor keys' too): held while off, a key down when it ends is no press */
+    TfpKeyEdge e = {0, false};
+    CHECK(!tfp_wire_menu_key_edge(&e, 85, false));
+    tfp_wire_menu_key_hold(&e, 85);
+    CHECK(!tfp_wire_menu_key_edge(&e, 85, true));
+    CHECK(!tfp_wire_menu_key_edge(&e, 85, false) && tfp_wire_menu_key_edge(&e, 85, true));
+    tfp_wire_menu_key_hold(&e, 85);                               /* off with the key up: the first press after it counts */
+    CHECK(!tfp_wire_menu_key_edge(&e, 85, false) && tfp_wire_menu_key_edge(&e, 85, true));
+    tfp_wire_menu_key_hold(&e, 33);                               /* another key bound meanwhile: held until seen up, as before */
+    CHECK(e.key == 33 && !tfp_wire_menu_key_edge(&e, 33, true));
+  }
   /* a registration lost later and refused when made again (after a refused live replace): the panel takes over */
   mcm_answer = TFP_MCM_REFUSED;
   for (uint64_t ms = 4000; ms < 6000; ms += 100) tfp_wire_panel_tick(&wire, &mcm, ms, 0, test_edit);

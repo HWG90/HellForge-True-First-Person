@@ -81,6 +81,10 @@ static ULONGLONG scene_casing_recorded;
 #endif
 static TfpWire wire;
 static enum { WAIT_MODULES, WAIT_PINS, RUNNING, REFUSED } stage;
+/* Photo Mode has the camera this tick (src/photo_handshake.h): set by photo_camera_tick at the top of the tick, before
+ * the per-tick paths outside the runtime's gate read it (src/photo_yield.h). */
+#include "photo_yield.h"
+static bool photo_now;
 static bool told_waiting, told_fields_waiting, told_tick_thread, hook_told[TFP_WIN_HOOKS];
 #ifdef TFP_FEEL
 /* The two bound keys' presses. A key bound in the menu is still down at the next tick: it acts only once it has been let go. */
@@ -1571,7 +1575,8 @@ static void private_arms_tick(uint64_t now) {
   unsigned kind = 0;
   const unsigned arm_count = tfp_arm_drive_private_source(&rig, &kind, arms, 8);
   const bool alive = pa.spawned && pa_alive(pa.ref);
-  switch (tfp_private_arms_step(pa.want && wire.controller.enabled, rig != 0, pa.spawned, alive)) {
+  /* round 2: the private arm rig stands aside while Photo Mode has the camera (src/photo_yield.h) */
+  switch (tfp_private_arms_step(pa.want && tfp_photo_yield_first_person(wire.controller.enabled, photo_now), rig != 0, pa.spawned, alive)) {
   case TFP_PRIVATE_ARMS_SPAWN: if (pa.spawned) pa_destroy(false); pa_spawn(); break;
   case TFP_PRIVATE_ARMS_DESTROY: pa_destroy(true); return;
   case TFP_PRIVATE_ARMS_FORGET: pa_destroy(false); return;
@@ -2018,16 +2023,20 @@ static void arms_tick(void) {
   casing_align_tick();
   if (carry_pool_trial || magazine_lift_enabled) carry_pool_tick(now);
 #endif
-  const bool wanted = (arms_live || arms_bend) && wire.controller.enabled;
+  /* round 2 of the Photo Mode handshake: "first person on" for everything below is the controller enabled and no Photo
+   * Mode, so the arm drive, the game-IK target, the crouch preparation and the swap clearance stand aside on the first
+   * tick Photo Mode has the camera, and come back on the first tick it gave it back (src/photo_yield.h) */
+  const bool fp_on = tfp_photo_yield_first_person(wire.controller.enabled, photo_now);
+  const bool wanted = (arms_live || arms_bend) && fp_on;
   /* Round 63: with Animated arms off the game's own arms are posed by the game's IK onto the gun's IK_left, so the hook is
    * also wanted for the IK target alone (src/arm_drive.h tfp_arm_drive_set_game_ik_alone): the grip option on, no test file
    * against it. Nothing of the rig is written then. */
   /* round 67b: also with game_ik_off.txt, for the probe ("Grip: visible hand:"); the left arm's reach only with visible_hand_on.txt */
-  const bool ik_alone = !arms_live && !arms_bend && !grip_off && tfp_wire_settings_first_person_arms(&wire) && wire.controller.enabled;
-  const double crouch_fov = wire.controller.enabled && tfp_locked_view_camera_lock(&wire) &&
+  const bool ik_alone = !arms_live && !arms_bend && !grip_off && tfp_wire_settings_first_person_arms(&wire) && fp_on;
+  const double crouch_fov = fp_on && tfp_locked_view_camera_lock(&wire) &&
       tfp_locked_view_fov_lock(&wire) && !crouch_try_off ? shown_fov_degrees() : 0;
-  const bool crouch_prepare = tfp_arm_drive_crouch_set((float)crouch_fov, wire.controller.enabled);
-  const bool hooked = wanted || ik_alone || crouch_prepare || (swap_exit_supported && wire.controller.enabled);
+  const bool crouch_prepare = tfp_arm_drive_crouch_set((float)crouch_fov, fp_on);
+  const bool hooked = wanted || ik_alone || crouch_prepare || (swap_exit_supported && fp_on);
   if (!arm_points) { /* round 70: the option is live: Animated arms on at the draw, off before the preparation. Round 81's check: the
                       * preparation's slot, the skin hook, the early refill and the quiet put-back follow it (src/write_point.h
                       * tfp_write_point_sync / _live): with Animated arms on nothing of them is in or runs (main's frame) */
@@ -3216,10 +3225,12 @@ static void start(void) {
       "their checks pass: see the Ready / Check / Refused lines). F10 opens the settings menu: DBF-MCM's page when DBF-MCM is loaded, "
       "else the mod's own panel through NEST (Goose Overlay Host; also in the host's panel list, Page Down); a file panel_on.txt beside "
       "the DLL asks for the panel. Settings are saved when they change. Page Up (the menu's editor key) opens the placement "
-      "editor; F8 is HellForge's own editor. Not in this build: the eye-camera editor, Photo Mode camera sharing.");
+      "editor; F8 is HellForge's own editor. Photo Mode (War Journalist 1.4.0-hellforge.8 or later): while it has the camera, from "
+      "its P press until it closes, first person pauses and its keys are off, then resumes. Not in this build: the eye-camera editor.");
 #else
   say("Ready. U toggles the view (F11 is HellForge's Armor LUT editor). Not in this build: arms and weapon placement, sleeves, hand grips, motion, head and body hiding, "
-      "depth of field, vignette, aiming markers, movement policy, the F8 editor, the menu, Photo Mode camera sharing.");
+      "depth of field, vignette, aiming markers, movement policy, the F8 editor, the menu. Photo Mode (War Journalist 1.4.0-hellforge.8 "
+      "or later): while it has the camera the view pauses and U is off.");
 #endif
 }
 
@@ -3304,20 +3315,21 @@ static void fov_lock_tick(void) { /* every tick: the field of view is locked whi
   /* (frames the view is shown, not frames the camera lock held: the two are separate toggles in the panel) */
   const uint64_t now = GetTickCount64(), held = tfp_camera_view_frames();
   if (held != frames) { frames = held; shown_at = now; }
-  const bool view = shown_at && now - shown_at < 250 && lock_wanted, shown = view && tfp_locked_view_fov_lock(&wire);
+  /* round 2: not while Photo Mode has the camera, from its first tick (before: up to 250 ms after the view stopped) */
+  const bool view = tfp_photo_yield_fov_view(shown_at, now, lock_wanted, photo_now), shown = view && tfp_locked_view_fov_lock(&wire);
   /* "Aim field of view" (round 20): a chosen value holds in full aim with the lock off too, while the view is shown */
   const float aim = tfp_locked_view_aim_field(&wire);
   tfp_fov_set_lock_aim(shown ? (float)(shown_fov_degrees()*3.14159265358979/180) : 0, view || !(aim > 0) ? aim : TFP_FOV_AIM_ZOOM, (double)now);
   tfp_fov_set_optic_zoom(tfp_locked_view_optic_zoom(&wire)); /* round 77: "Scopes: the game's zoom" (src/fov_lock.h) */
 }
 static void lock_note(void) { /* once a second while the view is on: frames by camera, frames missed, the largest kick */
-  static uint64_t next, told_frames, told_foreign, told_missed;
+  static uint64_t told_frames, told_foreign, told_missed;
+  static TfpPhotoYieldNote due; /* once a second, and at once when Photo Mode takes or gives back the camera (round 2) */
   const uint64_t now = GetTickCount64();
-  if (now < next) return;
-  next = now + 1000;
+  if (!tfp_photo_yield_note_due(&due, now, photo_now)) return;
   /* The Locked view tab's options (src/wire_settings.h); lock_off.txt beside the DLL overrides the toggle. */
   const bool bodycam = shake_style >= 0 ? shake_style == 1 : tfp_locked_view_bodycam(&wire); /* the camera style (src/camera_damp.h): live, like the sliders; round 78: shake_try.txt overrides it */
-  tfp_camera_set_lock(lock_wanted && tfp_locked_view_camera_lock(&wire), (float)(tfp_locked_view_kick_strength(&wire)/100),
+  tfp_camera_set_lock(tfp_photo_yield_camera_lock(lock_wanted, tfp_locked_view_camera_lock(&wire), photo_now), (float)(tfp_locked_view_kick_strength(&wire)/100),
                       (float)tfp_locked_view_kick_max_degrees(&wire), 300.0f, (float)(tfp_locked_view_thrown_kick_strength(&wire)/100), 35.0f,
                       tfp_camera_damping_ms(tfp_locked_view_camera_damping(&wire)), bodycam);
   static int told_style = -1;
@@ -3483,6 +3495,13 @@ static bool guard_overlay(void *u) { /* a host window open or look capture held:
     return ov->input_captured() != 0;
   return ov->look_capture && ov->look_capture() != 0;
 }
+/* Round 2: the overlay host's free-look capture (a panel steering the camera; not an open window), for F10 */
+static bool look_captured(void) {
+  HMODULE host = GetModuleHandleA(OV_HOST_DLL);
+  OvApiFn get = host ? (OvApiFn)(void *)GetProcAddress(host, "ov_api") : NULL;
+  const OvApi *ov = get ? get(3) : NULL;
+  return ov && ov->look_capture && ov->look_capture() != 0;
+}
 static bool guard_panel(void *u) {
   (void)u;
 #ifdef TFP_FEEL
@@ -3504,7 +3523,37 @@ static bool guard_edge(void *u, int key, bool down) {
   return pressed;
 #endif
 }
+/* Round 2: a tick on which Photo Mode has the camera: the toggle key's edge is held, not told "up", so a key still down
+ * when Photo Mode gives the camera back is no press (tfp_wire_menu_key_hold) */
+static void toggle_hold(int key) {
+#ifdef TFP_FEEL
+  tfp_wire_menu_key_hold(&toggle_edge, key);
+#else
+  (void)key;
+  key_held = true;
+#endif
+}
 static const TfpKeyGuardIo guard_io = {NULL, guard_key, guard_edge, guard_keyboard, guard_chat, guard_overlay, guard_panel, guard_say, guard_tapped, guard_enter};
+/* The camera handshake with War Journalist's HellForge port (src/photo_handshake.h): goose_photo.dll's
+ * goose_photo_camera_wanted() answers 1 from the P press until Photo Mode has given the camera back. While it does, this
+ * mod's hotkeys are off as under look capture, and the runtime sees another camera owner (tfp_wire_set_photo_camera):
+ * the camera, FOV, blur, near, head and movement policies stop on the next update and run again once it is 0. */
+#include "photo_handshake.h"
+static TfpPhotoHandshake photo_handshake;
+/* round 2: pinned for the poll (a reference of this mod's own), given back by photo_release after the export's call */
+static void *photo_module(void *u) { (void)u; HMODULE m = NULL; return GetModuleHandleExW(0, L"" TFP_PHOTO_DLL, &m) ? (void *)m : NULL; }
+static void photo_release(void *u, void *module) { (void)u; FreeLibrary((HMODULE)module); }
+static TfpPhotoWantedFn photo_proc(void *u, void *module) {
+  (void)u;
+  return (TfpPhotoWantedFn)(void *)GetProcAddress((HMODULE)module, TFP_PHOTO_EXPORT);
+}
+static void photo_say(void *u, const char *line) { (void)u; say("%s", line); }
+static bool photo_camera_tick(void) { /* once a tick, game thread: true while Photo Mode wants the camera */
+  static const TfpPhotoHandshakeIo io = {NULL, photo_module, photo_proc, photo_say, photo_release};
+  const bool wanted = tfp_photo_handshake_poll(&photo_handshake, &io, GetTickCount64());
+  tfp_wire_set_photo_camera(&wire, wanted); /* again after start() (its tfp_wire_init clears it): tick_body */
+  return photo_now = wanted;
+}
 /* Round 41: F11 (the old toggle key, HellForge's Armor LUT editor now) pressed in the game gets one notice naming the
  * toggle key (src/f11_hint.h): the host's HUD, the chat/overlay/panel answers of the guard above, F11 only read. */
 #include "f11_hint.h"
@@ -3662,6 +3711,8 @@ static void engine_step_done(int what) { start_done(engine_step(what)); }
 static bool pins_passed;
 static void tick_body(void) {
   if (stage == WAIT_MODULES && !first_tick_ready()) return; /* round 57 */
+  /* Photo Mode's camera handshake, first: the per-tick paths just below (fov_lock_tick, lock_note) and arms_tick read it */
+  const bool photo = stage != REFUSED && photo_camera_tick();
 #ifdef TFP_FEEL
   int64_t mark = perf_qpc(); /* round 28: the sections of the Perf line */
   if (stage == RUNNING) { gate_note(); steady_note(); ads_seat_tick(); }
@@ -3704,7 +3755,11 @@ static void tick_body(void) {
 #else
   const int toggle_key = TFP_TOGGLE_KEY;
 #endif
-  const bool focused = tfp_win_focused();
+  /* Photo Mode's camera handshake (polled at the top of the tick): while it wants the camera the hotkeys below see an
+   * unfocused game, so nothing is pressed, and the runtime pauses. Their edges are held meanwhile (toggle_hold, and the
+   * editor's below; tfp_wire_menu_key_hold), not told "up": a key still down when Photo Mode gives the camera back is
+   * no press, only a new press after it is. F10 is off as well (tfp_mod_panel_set_keys_off). */
+  const bool focused = tfp_win_focused() && !photo;
   /* round 50: the keys below are level-polled once a tick, and a tap that began and ended between two ticks (20 to 30
    * ticks a second in a heavy mission, fewer in a hitch) is a press too: src/key_tap.h, tfp_win_keys_begin */
   tfp_win_keys_begin(focused);
@@ -3712,6 +3767,7 @@ static void tick_body(void) {
   if (toggle_key && focused) guard_resolve();
   /* round 36b/36c: the press, refused while text is typed (src/key_guard.h tfp_key_guard_toggle) */
   const bool pressed = tfp_key_guard_toggle(&key_guard, &guard_io, GetTickCount64(), toggle_key, focused, !chat_layout.resolved);
+  if (photo) toggle_hold(toggle_key);
   f11_hint_tick(toggle_key, focused); /* round 41: F11 pressed in the game, one notice naming the toggle key */
   if (stage == WAIT_PINS) {
     uint64_t now = GetTickCount64();
@@ -3744,6 +3800,7 @@ static void tick_body(void) {
     start_done(TFP_START_SETTINGS);
     if (stage != RUNNING) return;
     running_since = GetTickCount64();
+    tfp_wire_set_photo_camera(&wire, photo); /* round 2: start()'s tfp_wire_init cleared it; this tick's frame already yields */
   }
   if (pressed) wire.toggle_requested = true;
 
@@ -3763,10 +3820,12 @@ static void tick_body(void) {
   const bool editor_tapped = editor_key && focused && !editor_down && tfp_win_key_tapped(editor_key); /* round 50: down and up in one tick */
   const bool editor_pressed = tfp_wire_menu_key_edge(&editor_edge, editor_key, editor_down || editor_tapped);
   if (editor_tapped) tfp_wire_menu_key_edge(&editor_edge, editor_key, false);
+  if (photo) tfp_wire_menu_key_hold(&editor_edge, editor_key); /* round 2: a key held across Photo Mode's end is no press */
   if (editor_pressed) {
     const char *refused = tfp_wire_editor_toggle(&wire);
     if (refused) say("Placement editor: %s", refused);
   }
+  tfp_mod_panel_set_keys_off(photo || look_captured()); /* round 2: F10 off while Photo Mode has the camera or look capture is held */
   if (tfp_mod_editor_settled()) tfp_mod_panel_tick(hf, owner, &wire, panel_wanted, menu_unavailable(), tfp_wire_editor_toggle);
   perf_lap(TFP_PERF_MENUS, &mark);
   tfp_wire_frame(&wire, extra);

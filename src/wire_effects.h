@@ -10,8 +10,9 @@
  * WriteProcessMemory and the guarded call of the game's widget setter come in as a TfpFxPlatform.
  * src/wire_win_effects.c supplies the real one, tests/wire_effects_test.c a scripted one.
  *
- * Camera sharing with Photo Mode (camera_compat) is not bound: it stays the off answer of
- * wire_off.c (no other camera mod is detected on HellForge). */
+ * Camera sharing with Photo Mode: retail's camera_compat unit is not bound; the runtime's compat:foreign() answers War
+ * Journalist's camera handshake instead (src/photo_handshake.h, tfp_wire_set_photo_camera), and every module here asks
+ * backend.foreign_camera(), which follows it. */
 #ifndef TFP_WIRE_EFFECTS_H
 #define TFP_WIRE_EFFECTS_H
 #include "wire.h"

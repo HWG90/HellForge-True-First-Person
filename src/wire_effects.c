@@ -1116,7 +1116,8 @@ void tfp_wire_effects_frame(TfpWire *w) {
       if (fx->state[i] == TFP_FX_REFUSED) line(fx, "Refused: %s: %s", module_name[i], fx->reason[i]);
       else if (fx->state[i] == TFP_FX_READY) announce_ready(fx, (TfpFxModule)i);
     }
-    line(fx, "Off: camera sharing with Photo Mode (not detected on HellForge: do not open it while the view is on)");
+    line(fx, "Camera sharing with Photo Mode: through goose_photo.dll's goose_photo_camera_wanted (War Journalist 1.4.0-hellforge.8 "
+             "or later); while it answers 1 depth of field, vignette, aiming markers and movement stand aside with the view");
     if (fx->state[TFP_FX_DOF] == TFP_FX_WAITING || fx->state[TFP_FX_VIGNETTE] == TFP_FX_WAITING || fx->state[TFP_FX_MOVEMENT] == TFP_FX_WAITING) {
       bool up = P(fx)->engine_ready(P(fx)->user, &why);
       if (!up) line(fx, "Waiting: dof, vignette, movement: the engine's script functions cannot be checked yet (%s)", why ? why : "no script state");

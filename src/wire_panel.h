@@ -65,6 +65,10 @@ typedef struct TfpPanelPlatform {
    * asked at every update F10 is up while MCM holds the menu, so that a tap of F10 is refused when MCM was taking
    * input at the previous update and finished in the gap (F10 was the key it took): mcm_show sees only now. */
   bool (*mcm_editing)(void *user);
+  /* Round 2 of the Photo Mode handshake, may be NULL: the mod's keys are off now (Photo Mode has the camera, or the
+   * overlay host's look capture is held). F10 then does nothing, held or tapped, and a key still down when they come
+   * back is no press (tfp_wire_menu_key_hold). */
+  bool (*keys_off)(void *user);
 } TfpPanelPlatform;
 
 /* Every game update while the mode runs, before tfp_wire_panel_frame: the rule above. now_ms: any millisecond clock

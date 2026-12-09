@@ -1039,6 +1039,9 @@ static bool rt_transition_update(TfpRtHost *h, const TfpRtTable *value, double n
   tfp_transition_update(&w->transition, p ? &input : NULL, now, truthy(enabled), truthy(foreign), &packet);
   return true;
 }
+void tfp_wire_set_photo_camera(TfpWire *w, bool wanted) { w->photo_camera = wanted; } /* src/wire.h */
+/* compat:foreign() (runtime.lua:718): Photo Mode's camera handshake. Unset, this is wire_off.c's FALSE. */
+static bool rt_compat_foreign(TfpRtHost *h, V *o1) { *o1 = boolean(W(h)->photo_camera); return true; }
 void tfp_wire_set_aim_in(TfpWire *w, double ms) { /* round 42 (src/wire.h) */
   if (w && ms == ms && ms >= 0 && ms <= 300) w->aim_in_ms = ms;
 }
@@ -1192,6 +1195,7 @@ void tfp_wire_init(TfpWire *w, const TfpOpsHost *memory, const TfpWirePlatform *
   TfpRtHost *h = &w->host;
   h->user = w;
   tfp_wire_off_bind(h);
+  h->compat_foreign = rt_compat_foreign; /* the camera handshake with Photo Mode (tfp_wire_set_photo_camera) */
   tfp_wire_recovery_bind(h, failure_of);
   h->backend_new = rt_backend_new;
   h->backend_snapshot = rt_backend_snapshot;

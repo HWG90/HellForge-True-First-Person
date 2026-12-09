@@ -12,6 +12,9 @@
 void tfp_mod_panel_tick(const HfApi *hf, HfMod *mod, TfpWire *w, bool panel_forced, unsigned unavailable, TfpMenuEditFn edit);
 /* The panel's window, for the placement editor. Game thread. */
 bool tfp_mod_panel_is_open(void);
+/* Round 2 of the Photo Mode handshake: the mod's keys are off this tick (Photo Mode has the camera, or the overlay
+ * host's look capture is held): F10 does nothing then (src/wire_panel.h keys_off). Before tfp_mod_panel_tick. */
+void tfp_mod_panel_set_keys_off(bool off);
 void tfp_mod_panel_close(void);
 /* A live replace: the panel is closed and draws nothing from here on. Any thread. */
 void tfp_mod_panel_retire(void);
