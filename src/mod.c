@@ -28,6 +28,20 @@ static bool focused(void) {
   return window && GetWindowThreadProcessId(window, &process) &&
          process == GetCurrentProcessId();
 }
+/* Photo Mode's camera handshake (src/photo_handshake.h): while goose_photo.dll's goose_photo_camera_wanted() answers 1,
+ * this is look capture: the hotkeys are off and the runtime pauses as for another camera owner. */
+#include "photo_handshake.h"
+static TfpPhotoHandshake photo_handshake;
+static void *photo_module(void *u) { (void)u; return (void *)GetModuleHandleW(L"" TFP_PHOTO_DLL); }
+static TfpPhotoWantedFn photo_proc(void *u, void *module) {
+  (void)u;
+  return (TfpPhotoWantedFn)(void *)GetProcAddress((HMODULE)module, TFP_PHOTO_EXPORT);
+}
+static void photo_say(void *u, const char *line) { (void)u; hf->log(owner, "%s", line); }
+static bool photo_camera_wanted(void) {
+  static const TfpPhotoHandshakeIo io = {NULL, photo_module, photo_proc, photo_say};
+  return tfp_photo_handshake_poll(&photo_handshake, &io, GetTickCount64());
+}
 static void editor(bool open) {
   bool accepted = fp_runtime_editor(&runtime, open);
   if (open && !accepted) {
@@ -57,7 +71,8 @@ static void tick(HfMod *mod, float dt, void *unused) {
   }
   bool focus = focused(), captured = ov && ov->input_captured(),
        own_editor = ov && ui.editor_panel && ov->is_open(ui.editor_panel);
-  bool foreign = ov && ov->look_capture();
+  const bool photo = photo_camera_wanted(); /* polled every tick, look capture or not: its edges are logged */
+  bool foreign = (ov && ov->look_capture()) || photo;
   unsigned commands = 0;
   bool binding_capture = false;
   int toggle_key = VK_F11, editor_key = VK_F8;

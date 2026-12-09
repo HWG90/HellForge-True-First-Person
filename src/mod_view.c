@@ -3216,10 +3216,12 @@ static void start(void) {
       "their checks pass: see the Ready / Check / Refused lines). F10 opens the settings menu: DBF-MCM's page when DBF-MCM is loaded, "
       "else the mod's own panel through NEST (Goose Overlay Host; also in the host's panel list, Page Down); a file panel_on.txt beside "
       "the DLL asks for the panel. Settings are saved when they change. Page Up (the menu's editor key) opens the placement "
-      "editor; F8 is HellForge's own editor. Not in this build: the eye-camera editor, Photo Mode camera sharing.");
+      "editor; F8 is HellForge's own editor. Photo Mode (War Journalist 1.4.0-hellforge.8 or later): while it has the camera, from "
+      "its P press until it closes, first person pauses and its keys are off, then resumes. Not in this build: the eye-camera editor.");
 #else
   say("Ready. U toggles the view (F11 is HellForge's Armor LUT editor). Not in this build: arms and weapon placement, sleeves, hand grips, motion, head and body hiding, "
-      "depth of field, vignette, aiming markers, movement policy, the F8 editor, the menu, Photo Mode camera sharing.");
+      "depth of field, vignette, aiming markers, movement policy, the F8 editor, the menu. Photo Mode (War Journalist 1.4.0-hellforge.8 "
+      "or later): while it has the camera the view pauses and U is off.");
 #endif
 }
 
@@ -3505,6 +3507,24 @@ static bool guard_edge(void *u, int key, bool down) {
 #endif
 }
 static const TfpKeyGuardIo guard_io = {NULL, guard_key, guard_edge, guard_keyboard, guard_chat, guard_overlay, guard_panel, guard_say, guard_tapped, guard_enter};
+/* The camera handshake with War Journalist's HellForge port (src/photo_handshake.h): goose_photo.dll's
+ * goose_photo_camera_wanted() answers 1 from the P press until Photo Mode has given the camera back. While it does, this
+ * mod's hotkeys are off as under look capture, and the runtime sees another camera owner (tfp_wire_set_photo_camera):
+ * the camera, FOV, blur, near, head and movement policies stop on the next update and run again once it is 0. */
+#include "photo_handshake.h"
+static TfpPhotoHandshake photo_handshake;
+static void *photo_module(void *u) { (void)u; return (void *)GetModuleHandleW(L"" TFP_PHOTO_DLL); }
+static TfpPhotoWantedFn photo_proc(void *u, void *module) {
+  (void)u;
+  return (TfpPhotoWantedFn)(void *)GetProcAddress((HMODULE)module, TFP_PHOTO_EXPORT);
+}
+static void photo_say(void *u, const char *line) { (void)u; say("%s", line); }
+static bool photo_camera_tick(void) { /* once a tick, game thread: true while Photo Mode wants the camera */
+  static const TfpPhotoHandshakeIo io = {NULL, photo_module, photo_proc, photo_say};
+  const bool wanted = tfp_photo_handshake_poll(&photo_handshake, &io, GetTickCount64());
+  tfp_wire_set_photo_camera(&wire, wanted);
+  return wanted;
+}
 /* Round 41: F11 (the old toggle key, HellForge's Armor LUT editor now) pressed in the game gets one notice naming the
  * toggle key (src/f11_hint.h): the host's HUD, the chat/overlay/panel answers of the guard above, F11 only read. */
 #include "f11_hint.h"
@@ -3704,7 +3724,10 @@ static void tick_body(void) {
 #else
   const int toggle_key = TFP_TOGGLE_KEY;
 #endif
-  const bool focused = tfp_win_focused();
+  /* Photo Mode's camera handshake: while it wants the camera the hotkeys below see an unfocused game (no press, and a
+   * key held across its end is no press either), and the runtime pauses (photo_camera_tick). */
+  const bool photo = photo_camera_tick();
+  const bool focused = tfp_win_focused() && !photo;
   /* round 50: the keys below are level-polled once a tick, and a tap that began and ended between two ticks (20 to 30
    * ticks a second in a heavy mission, fewer in a hitch) is a press too: src/key_tap.h, tfp_win_keys_begin */
   tfp_win_keys_begin(focused);
