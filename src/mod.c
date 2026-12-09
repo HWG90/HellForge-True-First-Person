@@ -32,14 +32,16 @@ static bool focused(void) {
  * this is look capture: the hotkeys are off and the runtime pauses as for another camera owner. */
 #include "photo_handshake.h"
 static TfpPhotoHandshake photo_handshake;
-static void *photo_module(void *u) { (void)u; return (void *)GetModuleHandleW(L"" TFP_PHOTO_DLL); }
+/* round 2: pinned for the poll (a reference of this mod's own), given back by photo_release after the export's call */
+static void *photo_module(void *u) { (void)u; HMODULE m = NULL; return GetModuleHandleExW(0, L"" TFP_PHOTO_DLL, &m) ? (void *)m : NULL; }
+static void photo_release(void *u, void *module) { (void)u; FreeLibrary((HMODULE)module); }
 static TfpPhotoWantedFn photo_proc(void *u, void *module) {
   (void)u;
   return (TfpPhotoWantedFn)(void *)GetProcAddress((HMODULE)module, TFP_PHOTO_EXPORT);
 }
 static void photo_say(void *u, const char *line) { (void)u; hf->log(owner, "%s", line); }
 static bool photo_camera_wanted(void) {
-  static const TfpPhotoHandshakeIo io = {NULL, photo_module, photo_proc, photo_say};
+  static const TfpPhotoHandshakeIo io = {NULL, photo_module, photo_proc, photo_say, photo_release};
   return tfp_photo_handshake_poll(&photo_handshake, &io, GetTickCount64());
 }
 static void editor(bool open) {

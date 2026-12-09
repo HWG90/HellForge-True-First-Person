@@ -3513,14 +3513,16 @@ static const TfpKeyGuardIo guard_io = {NULL, guard_key, guard_edge, guard_keyboa
  * the camera, FOV, blur, near, head and movement policies stop on the next update and run again once it is 0. */
 #include "photo_handshake.h"
 static TfpPhotoHandshake photo_handshake;
-static void *photo_module(void *u) { (void)u; return (void *)GetModuleHandleW(L"" TFP_PHOTO_DLL); }
+/* round 2: pinned for the poll (a reference of this mod's own), given back by photo_release after the export's call */
+static void *photo_module(void *u) { (void)u; HMODULE m = NULL; return GetModuleHandleExW(0, L"" TFP_PHOTO_DLL, &m) ? (void *)m : NULL; }
+static void photo_release(void *u, void *module) { (void)u; FreeLibrary((HMODULE)module); }
 static TfpPhotoWantedFn photo_proc(void *u, void *module) {
   (void)u;
   return (TfpPhotoWantedFn)(void *)GetProcAddress((HMODULE)module, TFP_PHOTO_EXPORT);
 }
 static void photo_say(void *u, const char *line) { (void)u; say("%s", line); }
 static bool photo_camera_tick(void) { /* once a tick, game thread: true while Photo Mode wants the camera */
-  static const TfpPhotoHandshakeIo io = {NULL, photo_module, photo_proc, photo_say};
+  static const TfpPhotoHandshakeIo io = {NULL, photo_module, photo_proc, photo_say, photo_release};
   const bool wanted = tfp_photo_handshake_poll(&photo_handshake, &io, GetTickCount64());
   tfp_wire_set_photo_camera(&wire, wanted);
   return wanted;
