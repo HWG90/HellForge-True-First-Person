@@ -36,13 +36,23 @@ static void mouse_pos(float *x, float *y) { *x = 640; *y = 360; }
 static int key_down(int vk) { (void)vk; return 0; }
 static void draw_rect(float x0, float y0, float x1, float y1, uint32_t c, float r, float t) { (void)x0; (void)y0; (void)x1; (void)y1; (void)c; (void)r; (void)t; }
 static void draw_rect_filled(float x0, float y0, float x1, float y1, uint32_t c, float r) { (void)x0; (void)y0; (void)x1; (void)y1; (void)c; (void)r; }
-static void draw_text(float x, float y, uint32_t c, int f, float s, const char *t) { (void)x; (void)y; (void)c; (void)f; (void)s; (void)t; }
+/* editor-weapon-delete: the colour each text was drawn in (theme() answers 0x1000 + the token), to check the roles' tokens */
+static struct { char text[64]; uint32_t colour; } texts[16];
+static int ntexts;
+static void draw_text(float x, float y, uint32_t c, int f, float s, const char *t) {
+  (void)x; (void)y; (void)f; (void)s;
+  if (ntexts < 16) snprintf(texts[ntexts].text, sizeof texts[ntexts].text, "%s", t), texts[ntexts++].colour = c;
+}
+static uint32_t drawn_colour(const char *t) {
+  for (int i = 0; i < ntexts; i++) if (!strcmp(texts[i].text, t)) return texts[i].colour;
+  return 0;
+}
 static void set_open(OvPanel *handle, int open) {
   if (open && !drawing) return;
   handle->open = open != 0;
 }
 static int is_open(OvPanel *handle) { return drawing && handle->open; }
-static uint32_t theme(int token) { (void)token; return 0; }
+static uint32_t theme(int token) { return 0x1000u + (uint32_t)token; }
 static int mouse_down(int button) { (void)button; return 0; }
 static void draw_layer(int layer) { (void)layer; }
 static float mouse_wheel(void) { return 0; }
@@ -106,6 +116,22 @@ int main(void) {
     assert(rect_calls == 3 && near(rect[0], 24 / 1.25f) && near(rect[3], 256 / 1.25f));
     registered.draw(&bigger, registered.user);
     assert(rect_calls == 3);
+  }
+  /* editor-weapon-delete: every role is a theme token; a disabled control's label is `text_off` (HD2-UI-Style "Disabled") */
+  {
+    TfpEdCommand items[4];
+    memset(items, 0, sizeof items);
+    items[0] = (TfpEdCommand){false, true, 16, 400, 530, 314, 0, TFP_ED_COLOR_PANEL, 300, ""};
+    items[1] = (TfpEdCommand){true, false, 30, 420, 0, 0, 12, TFP_ED_COLOR_TEXT_OFF, 301, "Delete"};
+    items[2] = (TfpEdCommand){true, false, 30, 440, 0, 0, 12, TFP_ED_COLOR_DANGER, 301, "Confirm?"};
+    items[3] = (TfpEdCommand){true, false, 30, 460, 0, 0, 12, TFP_ED_COLOR_TEXT_DIM, 301, "Undo (0)"};
+    platform->draw(platform->user, items, 4);
+    const OvFrame frame = {1280, 720, 1.0f / 60, 3, 720.0f / 1080 * 1.25f, 1};
+    ntexts = 0;
+    registered.draw(&frame, registered.user);
+    assert(drawn_colour("Delete") == 0x1000u + OV_THEME_TEXT_OFF);
+    assert(drawn_colour("Confirm?") == 0x1000u + OV_THEME_DANGER);
+    assert(drawn_colour("Undo (0)") == 0x1000u + OV_THEME_TEXT_DIM);
   }
   assert(platform->sample(platform->user, &sample));
   set_open(&panel, 0);

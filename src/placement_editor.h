@@ -75,11 +75,18 @@ typedef enum TfpEdCall {
   TFP_ED_S_BACKUP_APPLY,        /* replace the tables with what the preview read; a TRUE, b = what was done; a FALSE, b = why */
   /* editor-polish (asked only when TfpEdLook.hardened): the title names the weapon as the list of saved placements does. */
   TFP_ED_S_WEAPON_NAME,         /* args.key: a = TEXT its name; anything else: no name known (the title shows the key) */
+  /* editor-weapon-delete (asked only when TfpEdLook.hardened): Delete this weapon's saved placement. */
+  TFP_ED_S_WEAPON_SAVED,        /* args.key: a TRUE when anything is saved for the weapon (an action placement, an older row, a
+                                 * support-hand offset); anything else: nothing (the Delete control is drawn disabled) */
+  TFP_ED_S_DELETE_WEAPON,       /* args.key: every saved placement of that weapon taken out, the support hand's offsets included,
+                                 * so it follows the defaults; a TRUE, b = what went ("2 actions, 1 hand offset"); a FALSE, b = why */
   TFP_ED_CALLS
 } TfpEdCall;
 
-/* DANGER (0.7.2, the hardened editor only): a destructive action waiting for its confirmation (HD2-UI-Style `danger`). */
-typedef enum TfpEdColor { TFP_ED_COLOR_PANEL, TFP_ED_COLOR_FIELD, TFP_ED_COLOR_TEXT, TFP_ED_COLOR_ACCENT, TFP_ED_COLOR_TEXT_DIM, TFP_ED_COLOR_DANGER } TfpEdColor;
+/* DANGER (0.7.2, the hardened editor only): a destructive action waiting for its confirmation (HD2-UI-Style `danger`).
+ * TEXT_OFF (editor-weapon-delete, the hardened editor only): a disabled control's label (HD2-UI-Style `text_off`). */
+typedef enum TfpEdColor { TFP_ED_COLOR_PANEL, TFP_ED_COLOR_FIELD, TFP_ED_COLOR_TEXT, TFP_ED_COLOR_ACCENT, TFP_ED_COLOR_TEXT_DIM, TFP_ED_COLOR_DANGER,
+                          TFP_ED_COLOR_TEXT_OFF } TfpEdColor;
 /* One drawn item, in retail's units: pixels, origin at the bottom left, y up. A text's x, y is its
  * lower left corner and `size` its height. panel_alpha: retail's opacity.panel instead of solid. */
 typedef struct TfpEdCommand {

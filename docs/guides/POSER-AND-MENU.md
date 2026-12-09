@@ -244,7 +244,7 @@ A `Test:` line says when it is on. The `Aim:` line is the same either way.
 | Arrow keys (held) | Right / left and up / down: 15 cm a second |
 | Shift | Fine steps (a tenth) |
 | Ctrl (0.7.2) | Coarse steps (four times) |
-| Ctrl+Z, Undo (0.7.2) | One step back: a drag, a held arrow, turns of the wheel, an action switch, a reset, Reset all, an import or a restore (up to 32) |
+| Ctrl+Z, Undo (0.7.2) | One step back: a drag, a held arrow, turns of the wheel, an action switch, a reset, Reset all, an import, a restore or a delete (up to 32) |
 | Save weapon / Enter | Saves this action for this weapon and closes |
 | Save all | Saves this action for all weapons and closes. Asks first (0.7.2), and backs up the saved placements before saving |
 | Cancel / Esc | Closes and puts the placement back. With edits made, asks first (0.7.2): press again |
@@ -255,6 +255,7 @@ A `Test:` line says when it is on. The `Aim:` line is the same either way.
 | Edit: weapon / Edit: hand (support hand) | Switches what the mouse, wheel and arrows move: the weapon's placement, or the left hand's offset on the weapon (below) |
 | Import (0.7.2) | Reads the newest export file and says what it holds; press again to merge it in (backed up first; Ctrl+Z undoes it) |
 | Restore (support hand) | Reads the newest backup and says what it holds; press again to put everything back exactly as it was then (backed up first; Ctrl+Z undoes it) |
+| Delete | Deletes the saved placement of the weapon in your hands (every action, its older row and its support-hand offsets), so it follows the defaults again. Asks first, naming the weapon; backs up first; Ctrl+Z undoes it. Drawn in `text_off` and does nothing when the weapon has nothing saved (below) |
 | Click on a category header of the list | Folds or unfolds that category (round 53, below) |
 | Wheel over the list | Scrolls the list instead of moving the depth |
 
@@ -265,7 +266,7 @@ Limits are retail's: 50 cm on each axis, 90 degrees on each angle. A weapon swap
 A tester lost his poses to a Reset he did not mean to press, and asked for a confirmation on everything destructive, an
 undo and an export of his weapon positions. With the user's "harder to break and smoother to edit":
 
-- **Confirmations.** Reset, Reset all, Save all, Import, Restore, and Cancel or Esc when there are edits, do nothing on the first
+- **Confirmations.** Reset, Reset all, Save all, Import, Restore, Delete, and Cancel or Esc when there are edits, do nothing on the first
   press: the button then reads **Confirm?** with a `danger` outline and the status line says what the second press
   will do. Press it again within 3 seconds to go on. The wait running out, Esc, or any other button cancels the
   question and nothing changes. Save weapon and Enter save at once: they only write the action and weapon you are on.
@@ -274,9 +275,9 @@ undo and an export of his weapon positions. With the user's "harder to break and
   import and a restore are a step each. Ctrl+Z or the **Undo (n)** button takes the newest one back. Reset all, an
   import and a restore are undone by putting back the saved placements as they were (the store's values never change
   once made, so the editor's binder keeps them, `src/wire_editor.c`).
-- **Backups.** Before Reset all, Save all, an import or a restore the saved placements and the support hand's offsets
-  are written to a new file in `placements\backups\` (`before-reset-all-<date>-<time>.json`, `before-save-all-...`,
-  `before-import-...`, `before-restore-...`) in the user folder. If that file cannot be written the action is refused.
+- **Backups.** Before Reset all, Save all, an import, a restore or a delete the saved placements and the support hand's
+  offsets are written to a new file in `placements\backups\` (`before-reset-all-<date>-<time>.json`, `before-save-all-...`,
+  `before-import-...`, `before-restore-...`, `before-delete-...`) in the user folder. If that file cannot be written the action is refused.
   A backup holds the whole tables, the shared (`"__all"`) rows included, and a `"complete"` record of how many rows each
   table holds (zeros too), so it can put back exactly what was there.
 - **Undoing a change once the editor has closed: Restore, not Import.** Ctrl+Z only reaches the steps of the open
@@ -328,7 +329,7 @@ undo and an export of his weapon positions. With the user's "harder to break and
 the file, the import's merge and its refusals; `tests/run-wire-feel.sh` checks the binder's files, backups and undo
 through the real settings store. Retail's comparison (`tests/run-vectors-placement-editor.sh`) is unchanged: the binder
 switches these on (`TfpEdLook.hardened`), and with it off the editor is retail's, call for call. The panel is 34 px
-taller for the second row of buttons (Undo, Export, Import, and since the support hand Restore and Edit: weapon), and the list of saved placements under it starts 34 px
+taller for the second row of buttons (Undo, Export, Import, and since the support hand Restore and Edit: weapon, and Delete since editor-weapon-delete), and the list of saved placements under it starts 34 px
 lower.
 
 **Seen in the game (2026-12-07, build e791833, devnew/light 1280x720, Riggs' Room, the fitted BR-14 Adjudicator in
@@ -342,6 +343,37 @@ second press after writing `placements\backups\before-import-20261207-103155.jso
 edits asked first and the second Esc cancelled. The import and its undo saved settings.json twice with the same 6927
 bytes: the user's placement files were byte for byte as before. The import prompt then lost its "(a backup is kept)"
 tail, which did not fit the status line's two lines. Not run in the game: Reset all, Save all, a lost focus.
+
+### Delete this weapon's saved placement (editor-weapon-delete, December 2026)
+
+Reset only previews the default (it is kept when you save), and Reset all takes out every weapon's placements. **Delete**
+(second row, after Restore) takes out one weapon's: the one in your hands.
+
+- **What goes:** the weapon's whole `action_placements` row (every action, not only the one you are editing), its older
+  `weapon_placements` row and its support-hand offsets in `support_hand.json`. The weapon then follows what a weapon with
+  nothing saved follows: the shared ("__all") placement, then the family or global default; the hand likewise. Every
+  other weapon, the global placement and every other setting keep their values, so each is written byte for byte as
+  before (`tests/run-weapon-delete.sh` compares the files with those of a store that never held the weapon).
+- **Disabled when there is nothing to delete:** the label is drawn in `text_off` (HD2-UI-Style "Disabled", the overlay
+  host's `OV_THEME_TEXT_OFF`), and a press only says `<weapon> has no saved placement to delete`. The editor asks the
+  binder once when it opens and again after anything that changes the saved placements (a delete, its undo, Reset all,
+  an import, a restore), not every frame.
+- **Asked first, like Reset all:** the first press arms it (the button reads **Confirm?** outlined in `danger`) and the
+  status line names the weapon: `Delete BR-14 Adjudicator's saved placement (every action and the support hand's
+  offsets)? Press again to confirm`. The 3 s wait running out, Esc or another button changes nothing.
+- **Backed up first, like Save all:** the second press writes `placements\backups\before-delete-<date>-<time>.json` (the
+  whole tables, the `"complete"` record included) before anything changes; if the backup cannot be written nothing is
+  deleted. The settings files are then saved once each (`settings.json`, and `support_hand.json` when it had offsets).
+- **Undo:** Ctrl+Z or Undo puts back the very values the store held before (the store never changes a value once made,
+  `src/wire_editor.c` keeps them), so the files are written again with the same bytes. After the editor has closed,
+  **Restore** of that newest backup does the same.
+- **The status line names the weapon too:** `Deleted BR-14 Adjudicator's saved placement (2 actions, 1 hand offset); the
+  default is shown. Ctrl+Z undoes it`. The draft shows the default at once; saving it afterwards writes a new row as any
+  save does. A weapon with no name known is named by its key, as the title does.
+
+`tests/run-weapon-delete.sh` (the store), `tests/run-editor-safety.sh` (the editor: the question, the order backup then
+delete, cancel, undo, disabled, then Save all and Import) and `tests/run-wire-feel.sh` (the binder through the real store)
+check it with no game.
 
 ### The support hand (December 2026)
 
