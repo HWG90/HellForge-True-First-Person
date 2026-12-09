@@ -4,12 +4,12 @@ This preview targets HellForge’s offline game build 25480438. Switch off other
 
 ## Install
 
-Exit the game, then open the Mods page in the HellForge launcher.
+There is one ZIP. It holds three mods, one folder each: `true-first-person`, `overlay-host` (NEST 0.8.3-tfp.5, the in-game UI) and `mcm` (DBF-MCM 0.1.74-hellforge.4, the shared settings menu). HellForge takes one mod per ZIP, so extract it rather than adding the ZIP itself.
 
-- **Existing NEST installation.** Add the `TFP-Only.zip` directly with **Add Mods**. This archive contains True First Person only. Keep your current compatible NEST and shared settings installation.
-- **New installation.** Extract the full bundle. Add the manifests from `true-first-person` and `overlay-host` individually. To use the shared DBF-MCM settings menu, also add the `mcm` manifest.
+- **New installation.** Extract the ZIP. In the HellForge launcher's Mods page, add the manifests from `true-first-person` and `overlay-host`. To use the shared DBF-MCM settings menu, also add the `mcm` manifest.
+- **Updating.** Replace your `true-first-person` folder with the new one. Take `overlay-host` too if your NEST is older than 0.8.3-tfp.5: that version brings the mouse cursor back in the menus. Keep your own `mcm` if it is newer.
 
-Enable True First Person and one copy of NEST for the settings panel and placement editor. The full bundle supplies NEST 0.8.3-tfp.5 and DBF-MCM 0.1.74-hellforge.4. If you update with the TFP-Only ZIP, update NEST to 0.8.3-tfp.5 from the full bundle as well: it brings the mouse cursor back in the menus.
+Enable True First Person and one copy of NEST for the settings panel and placement editor.
 
 ## Use
 
@@ -26,11 +26,12 @@ Enable True First Person and one copy of NEST for the settings panel and placeme
 
 ## Changes in this preview
 
+- Your arms show in your shadow again in first person.
 - Dropping in a hellpod in first person: the view now comes out of the pod level, instead of staring up at the sky after landing.
 - The mouse cursor shows again in the settings panel and the placement editor at every screen size (NEST 0.8.3-tfp.5).
 - You can now move your support hand in the placement editor, for each weapon and each action. Handy for custom weapon models where the grip sits somewhere else. **Restore** brings back the last backup if you change your mind.
-- The placement editor is much harder to mess up by accident: confirmations on the big buttons, Undo, automatic backups, and Export/Import of your weapon positions. Switching away from the game pauses the editor instead of throwing away your changes.
-- Weapons the editor used to list as bare codes now show their names (the GL-15 Evictor, for one). Anything without a name shows as “Unknown weapon”.
+- The placement editor is much harder to mess up by accident: confirmations on the big buttons, Undo, automatic backups, and Export/Import of your weapon positions.
+- Weapons the editor used to list as bare codes now show their names (the GL-15 Evictor and the AR-23L Liberator Legacy, for two). Anything without a name shows as “Unknown weapon”. The editor's title shows the name of the weapon you are editing, its bottom line no longer falls below the panel, and the small empty square that sat beside the panel is gone.
 - Sleeves and collar on the regular rig: the right sleeve no longer flashes at the edge of the screen when you come back into shoulder aim, and the left sleeve stays put whatever your arm options are. Both arms refresh on the first draw after a weapon switch.
 - Switching weapons while moving glides the camera smoothly again with the locked view off.
 - The fitted Adjudicator brings the support hand back to the grip more smoothly when you fire or aim right after a reload. The fitted Liberator brings its grip up with the rifle when you redraw it, at the hip or in aim.
