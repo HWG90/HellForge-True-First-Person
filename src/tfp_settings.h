@@ -263,6 +263,22 @@ bool tfp_settings_put_hand(TfpSettings *s, const TfpSettingsValue *table, const 
 /* The offset in force (tfp_sh_resolve over s->hand). source may be NULL. */
 void tfp_settings_hand(const TfpSettings *s, const char *key, TfpAct action, double out[6], const char **source);
 
+/* ---- one weapon's saved placement deleted (editor-weapon-delete) --------------------------------------------------
+ * Whether anything is saved for the weapon `key`: an action placement (a row of action_placements holding an action), a row
+ * of the older weapon_placements, or a support-hand offset. NULL or "": false. */
+bool tfp_settings_weapon_saved(const TfpSettings *s, const char *key);
+/* What a delete took out: the actions of the weapon's action_placements row, whether it had an older weapon_placements row,
+ * and its support-hand offsets. */
+typedef struct TfpSettingsDeleted { int actions; bool older; int hands; } TfpSettingsDeleted;
+/* Delete this weapon's saved placement: the weapon's row of action_placements (every action, and a row that holds none), of
+ * weapon_placements and of the support hand's offsets taken out, so that it follows what a weapon with nothing saved follows
+ * ("__all", then the family or global placement; the hand likewise). Every other row, config.placement and every other
+ * field keep their values, so each other weapon is written byte for byte as before. A table that loses no row is not
+ * written; a weapon with nothing saved: true, nothing counted, nothing written. The old values stay readable (the store never
+ * changes a value), so putting them back with tfp_settings_set / tfp_settings_put_hand undoes it exactly. deleted (may be
+ * NULL): what went. false: `why` (a key that does not fit, out of memory) and nothing changed. */
+bool tfp_settings_delete_weapon(TfpSettings *s, const char *key, TfpSettingsDeleted *deleted, const char **why);
+
 /* ---- placement export and import (editor hardening, 0.7.2) --------------------------------------------------
  * A file of weapon placements a player can read, keep and share, apart from settings.json (whose format is unchanged):
  *
