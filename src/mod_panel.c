@@ -59,6 +59,9 @@ static bool p_key(void *u, int vk) { (void)u; return tfp_win_focused() && tfp_wi
 static bool p_tapped(void *u, int vk) { (void)u; return tfp_win_key_tapped(vk); }
 static const char *p_show(void *u, bool *opened) { (void)u; return tfp_mod_menu_show(opened); }
 static bool p_editing(void *u) { (void)u; return tfp_mod_menu_editing(); }
+static bool keys_off_now; /* round 2: tfp_mod_panel_set_keys_off */
+static bool p_keys_off(void *u) { (void)u; return keys_off_now; }
+void tfp_mod_panel_set_keys_off(bool off) { keys_off_now = off; }
 
 void tfp_mod_panel_tick(const HfApi *hf, HfMod *mod, TfpWire *w, bool panel_forced, unsigned unavailable, TfpMenuEditFn edit) {
   ULONGLONG now = GetTickCount64();
@@ -69,7 +72,7 @@ void tfp_mod_panel_tick(const HfApi *hf, HfMod *mod, TfpWire *w, bool panel_forc
    * case every load also has an id of its own, tried when the host does not take the first. */
   if (!panel_id[0])
     snprintf(panel_id, sizeof panel_id, "%s@%lx-%llx", PANEL_ID, (unsigned long)GetCurrentProcessId(), (unsigned long long)now);
-  const TfpPanelPlatform platform = {NULL, p_lock, p_unlock, p_connect, p_mcm, panel_forced, PANEL_ID, panel_id, TFP_EDITOR_KEY, p_key, p_show, p_tapped, p_editing};
+  const TfpPanelPlatform platform = {NULL, p_lock, p_unlock, p_connect, p_mcm, panel_forced, PANEL_ID, panel_id, TFP_EDITOR_KEY, p_key, p_show, p_tapped, p_editing, p_keys_off};
   tfp_wire_panel_tick(w, &platform, now, unavailable, edit);
   if (panel_step_begun && !panel_step_skipped) tfp_start_done(TFP_START_SETTINGS_PANEL); /* the registration, if any, was in that update */
 }

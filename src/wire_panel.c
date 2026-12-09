@@ -318,7 +318,10 @@ void tfp_wire_panel_tick(TfpWire *w, const TfpPanelPlatform *platform, uint64_t 
   }
   if (p->choice == TFP_CHOICE_MCM) {
     /* F10: MCM's window on this mod's page, or closed; one press, one change */
-    if (platform->key_down && platform->mcm_show) {
+    if (platform->key_down && platform->mcm_show && platform->keys_off && platform->keys_off(platform->user)) {
+      tfp_wire_menu_key_hold(&p->f10, TFP_PANEL_KEY); /* round 2: off; a key held across the end is no press */
+      p->f10_editing_seen = false;
+    } else if (platform->key_down && platform->mcm_show) {
       /* round 50: a tap between two updates is down and up within this one (src/key_tap.h): one press, the edge left up */
       const bool down = platform->key_down(platform->user, TFP_PANEL_KEY);
       const bool tapped = !down && platform->key_tapped && platform->key_tapped(platform->user, TFP_PANEL_KEY);

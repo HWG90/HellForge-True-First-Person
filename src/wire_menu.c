@@ -454,6 +454,7 @@ bool tfp_wire_menu_key_edge(TfpKeyEdge *edge, int key, bool down) {
   edge->held = down;
   return pressed;
 }
+void tfp_wire_menu_key_hold(TfpKeyEdge *edge, int key) { edge->key = key, edge->held = true; } /* src/wire_menu.h */
 
 /* ---- callbacks ---- */
 static void put_back(TfpWire *w, Menu *m, const char *id, const TfpMenuValue *previous) {
